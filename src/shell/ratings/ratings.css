@@ -1,0 +1,171 @@
+/* Ratings of the player. Loaded after shell.css; colours and sizes come from the default theme. */
+
+.star {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+/* The filled star tells the state without the colour. */
+.star-on {
+  fill: currentColor;
+}
+
+.stars-shown {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--st-foundation-spacing-2);
+}
+
+.stars-row {
+  display: inline-flex;
+  color: var(--st-semantic-action-primary);
+  font-size: 1.125rem;
+}
+
+.rating {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-3);
+  max-width: 40rem;
+  margin-top: var(--st-foundation-spacing-8);
+}
+
+.rating .stars-row {
+  font-size: 1.75rem;
+}
+
+/* The line breaks of the player are kept, and a long word never widens the page. */
+.rating-comment {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rating-privacy,
+.rating-counter {
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+}
+
+.rating-editor {
+  justify-self: stretch;
+  margin-top: 0;
+}
+
+/* 44 CSS px at least, even with a smaller text size. */
+.stars-input {
+  display: flex;
+}
+
+.stars-input label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: max(2.75rem, 44px);
+  height: max(2.75rem, 44px);
+  border-radius: var(--st-radius-md);
+  color: var(--st-semantic-action-primary);
+  font-size: 2rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The radio button covers its star, invisible: it receives the touch and the focus. */
+.stars-input input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stars-input label:has(:focus-visible) {
+  outline: var(--st-component-button-anatomy-focus-outline);
+  outline-offset: -2px;
+}
+
+.rating-missing {
+  font-weight: 600;
+}
+
+.rating-comment-field {
+  display: grid;
+  justify-self: stretch;
+  gap: var(--st-foundation-spacing-1);
+}
+
+.rating-comment-field label {
+  font-size: var(--st-typography-label-size);
+  font-weight: var(--st-typography-label-weight);
+}
+
+/* A font size of 1rem at least: below it, iOS zooms on the page when the field takes the focus. */
+.rating-comment-field textarea {
+  width: 100%;
+  margin: 0;
+  padding: var(--st-foundation-spacing-2) var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-border-strong);
+  border-radius: var(--st-component-input-radius);
+  background: var(--st-component-input-background);
+  color: var(--st-semantic-text-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.rating-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-foundation-spacing-2) var(--st-foundation-spacing-3);
+}
+
+/*
+ * End of a round. The line sits above the buttons of the panel, so that these never move. It keeps its place but takes no
+ * touch at first: a finger still playing must not answer it.
+ */
+.rating-invitation {
+  animation: rating-invitation 700ms step-end;
+}
+
+@keyframes rating-invitation {
+  from {
+    visibility: hidden;
+  }
+}
+
+.rating-invitation:focus {
+  outline: none;
+}
+
+.rating-invitation .rating-news {
+  justify-content: center;
+}
+
+.rating-dialog {
+  width: min(26rem, 100% - 2 * var(--st-foundation-spacing-4));
+  padding: var(--st-foundation-spacing-4);
+  border: 0;
+  border-radius: var(--st-radius-lg);
+  background: var(--st-semantic-surface-raised);
+  box-shadow: var(--st-shadow-floating);
+  color: inherit;
+  text-align: start;
+}
+
+.rating-dialog::backdrop {
+  background: var(--st-semantic-surface-overlay);
+}
+
+.rating-dialog h2 {
+  margin-bottom: var(--st-foundation-spacing-3);
+}
