@@ -1,19 +1,11 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import type { PlayFullRound } from './play';
+import { fullRounds, ids, phone, roundOf } from './games';
+import { FIXED, requested } from './selection';
 
-const directory = join(import.meta.dirname, '../src/games');
-const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
-
-const fullRounds = new Map<string, PlayFullRound>();
-for (const id of ids) {
-  const script = join(directory, id, 'play.e2e.ts');
-  if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
-}
+/** E2E_GAMES limits a run to some games: see selection.ts. */
+const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
 async function playable(driver: Driver) {
   await driver.openFromCatalogue();
@@ -47,9 +39,10 @@ test('the catalogue lists every game', async ({ page }) => {
 
 // Guards the tool, not a game. When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
 test.describe('test driver', () => {
-  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test.use(phone);
+  test.skip(!played.includes(FIXED[0]), 'Needed once: the job that plays this game runs it.');
   test('a button answers right after a swipe', async ({ page }, testInfo) => {
-    const driver = new Driver(page, 'phone', ids[0]);
+    const driver = new Driver(page, 'phone', FIXED[0]);
     await driver.openFromCatalogue();
     await driver.start();
     await driver.swipe('right');
@@ -66,14 +59,14 @@ test.describe('test driver', () => {
 });
 
 const devices: Record<Device, Parameters<typeof test.use>[0]> = {
-  phone: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  phone,
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 
 for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
-    for (const id of ids) {
+    for (const id of played) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
     }
   });
@@ -82,21 +75,11 @@ for (const device of ['phone', 'desktop'] as const) {
 test.describe('full round', () => {
   test.use(devices.phone);
   for (const [id, play] of fullRounds) {
+    if (!played.includes(id)) continue;
     test(id, async ({ page }) => {
       const driver = new Driver(page, 'phone', id);
       await driver.openFromCatalogue();
-      await play({
-        page,
-        status: driver.status,
-        choose: async (label) => {
-          const choice = page.getByRole('radio', { name: label, exact: true });
-          await choice.tap();
-          await expect(choice).toBeChecked();
-        },
-        start: () => driver.start(),
-        tap: (x, y) => driver.tap(x, y),
-        swipe: (direction) => driver.swipe(direction),
-      });
+      await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
     });

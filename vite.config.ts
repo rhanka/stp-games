@@ -8,5 +8,5 @@ export default defineConfig({
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
   },
-  test: { include: ['src/**/*.test.ts'], environment: 'node', css: true },
+  test: { include: ['src/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true },
 });
