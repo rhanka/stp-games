@@ -5,7 +5,7 @@
  *
  * Guarantees, by construction:
  * - Mines are placed only after the first uncover attempt, outside that
- *   cell and its neighbours, so the first cell always opens a whole area.
+ *   cell and its neighbors, so the first cell always opens a whole area.
  * - A placement is accepted only when `solvesByLogic` proves it can be
  *   finished by deduction alone (basic constraints plus subset reasoning),
  *   simulating only certain reveals and flags. `generateMines` returns
@@ -27,10 +27,11 @@ export interface LevelConfig {
 
 export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = {
   facile: { id: 'facile', cols: 8, rows: 10, mines: 10 },
-  moyen: { id: 'moyen', cols: 9, rows: 13, mines: 20 },
-  // Fewer columns and more rows than a plain larger grid, so the cells
-  // stay as large as the portrait view allows (see layoutFor).
-  difficile: { id: 'difficile', cols: 9, rows: 15, mines: 28 },
+  // Grid shapes follow the board-area ratio of the view (see
+  // layoutFor), so the cells are as large as the view allows; mine
+  // counts keep roughly the old densities on the new cell counts.
+  moyen: { id: 'moyen', cols: 9, rows: 12, mines: 18 },
+  difficile: { id: 'difficile', cols: 10, rows: 13, mines: 27 },
 };
 
 export function parseLevel(value: string | undefined): LevelConfig {
@@ -50,7 +51,7 @@ export function colOf(cols: number, index: number): number {
   return index % cols;
 }
 
-export function neighboursOf(cols: number, rows: number, index: number): number[] {
+export function neighborsOf(cols: number, rows: number, index: number): number[] {
   const row = rowOf(cols, index);
   const col = colOf(cols, index);
   const result: number[] = [];
@@ -65,28 +66,28 @@ export function neighboursOf(cols: number, rows: number, index: number): number[
   return result;
 }
 
-/** Hidden (covered, unflagged) and flagged neighbour counts of a cell. */
-export function neighbourStats(
+/** Hidden (covered, unflagged) and flagged neighbor counts of a cell. */
+export function neighborStats(
   board: BoardState,
   index: number,
 ): { hidden: number; flagged: number } {
   let hidden = 0;
   let flagged = 0;
-  for (const neighbour of neighboursOf(board.config.cols, board.config.rows, index)) {
-    if (board.flagged[neighbour] && !board.revealed[neighbour]) flagged++;
-    else if (!board.revealed[neighbour]) hidden++;
+  for (const neighbor of neighborsOf(board.config.cols, board.config.rows, index)) {
+    if (board.flagged[neighbor] && !board.revealed[neighbor]) flagged++;
+    else if (!board.revealed[neighbor]) hidden++;
   }
   return { hidden, flagged };
 }
 
-/** Neighbouring mine count for every cell (mine cells count their neighbours too, unused). */
+/** Neighboring mine count for every cell (mine cells count their neighbors too, unused). */
 export function computeCounts(cols: number, rows: number, mines: ReadonlySet<number> | readonly boolean[]): number[] {
   const isMine = (index: number): boolean =>
     Array.isArray(mines) ? mines[index] === true : (mines as ReadonlySet<number>).has(index);
   const counts: number[] = [];
   for (let index = 0; index < cols * rows; index++) {
     let count = 0;
-    for (const neighbour of neighboursOf(cols, rows, index)) if (isMine(neighbour)) count++;
+    for (const neighbor of neighborsOf(cols, rows, index)) if (isMine(neighbor)) count++;
     counts.push(count);
   }
   return counts;
@@ -172,9 +173,9 @@ function floodReveal(board: BoardState, start: number, into: number[]): void {
     board.revealed[index] = true;
     into.push(index);
     if (board.count[index] === 0) {
-      for (const neighbour of neighboursOf(cols, rows, index)) {
-        if (!board.revealed[neighbour] && !board.flagged[neighbour] && !board.mine[neighbour]) {
-          stack.push(neighbour);
+      for (const neighbor of neighborsOf(cols, rows, index)) {
+        if (!board.revealed[neighbor] && !board.flagged[neighbor] && !board.mine[neighbor]) {
+          stack.push(neighbor);
         }
       }
     }
@@ -195,8 +196,8 @@ export interface UncoverResult {
  * Uncovers a cell, or chords a revealed number.
  * - Covered safe cell: flood reveal.
  * - Covered mine: wakes it, reveals nothing.
- * - Revealed number with exactly as many flagged neighbours as its count:
- *   uncovers every other covered neighbour (flooding zeros). A wrong mark
+ * - Revealed number with exactly as many flagged neighbors as its count:
+ *   uncovers every other covered neighbor (flooding zeros). A wrong mark
  *   therefore wakes the hedgehog it hid.
  * - Flagged cells and unsatisfied numbers never change.
  */
@@ -209,16 +210,16 @@ export function uncover(board: BoardState, index: number): UncoverResult {
   if (board.revealed[index]) {
     const count = board.count[index];
     if (count === 0) return noop;
-    const neighbours = neighboursOf(cols, rows, index);
-    const flagged = neighbours.filter((neighbour) => board.flagged[neighbour]).length;
+    const neighbors = neighborsOf(cols, rows, index);
+    const flagged = neighbors.filter((neighbor) => board.flagged[neighbor]).length;
     if (flagged !== count) return noop;
     let woke: number | null = null;
-    for (const neighbour of neighbours) {
-      if (board.revealed[neighbour] || board.flagged[neighbour]) continue;
-      if (board.mine[neighbour]) {
-        woke = neighbour;
+    for (const neighbor of neighbors) {
+      if (board.revealed[neighbor] || board.flagged[neighbor]) continue;
+      if (board.mine[neighbor]) {
+        woke = neighbor;
       } else {
-        floodReveal(board, neighbour, revealed);
+        floodReveal(board, neighbor, revealed);
       }
     }
     return { changed: revealed.length > 0 || woke !== null, chord: true, revealed, woke, won: woke === null && isWon(board) };
@@ -261,8 +262,8 @@ export function solvesByLogic(config: LevelConfig, mineIndices: readonly number[
       if (knowledge[index] !== 0 || mine[index]) continue;
       knowledge[index] = 1;
       if (count[index] === 0) {
-        for (const neighbour of neighboursOf(cols, rows, index)) {
-          if (knowledge[neighbour] === 0 && !mine[neighbour]) stack.push(neighbour);
+        for (const neighbor of neighborsOf(cols, rows, index)) {
+          if (knowledge[neighbor] === 0 && !mine[neighbor]) stack.push(neighbor);
         }
       }
     }
@@ -283,9 +284,9 @@ export function solvesByLogic(config: LevelConfig, mineIndices: readonly number[
       if (knowledge[index] !== 1 || count[index] === 0) continue;
       const hidden: number[] = [];
       let flagged = 0;
-      for (const neighbour of neighboursOf(cols, rows, index)) {
-        if (knowledge[neighbour] === 0) hidden.push(neighbour);
-        else if (knowledge[neighbour] === 2) flagged++;
+      for (const neighbor of neighborsOf(cols, rows, index)) {
+        if (knowledge[neighbor] === 0) hidden.push(neighbor);
+        else if (knowledge[neighbor] === 2) flagged++;
       }
       if (hidden.length > 0) constraints.push({ hidden, remaining: count[index] - flagged });
     }
@@ -298,7 +299,7 @@ export function solvesByLogic(config: LevelConfig, mineIndices: readonly number[
     };
     for (const constraint of constraints) consider(constraint.hidden, constraint.remaining);
 
-    // Subset reasoning: when one number's hidden neighbours sit inside
+    // Subset reasoning: when one number's hidden neighbors sit inside
     // another's, the difference carries the difference of the counts.
     for (let i = 0; i < constraints.length; i++) {
       for (let j = 0; j < constraints.length; j++) {
@@ -323,7 +324,7 @@ export function solvesByLogic(config: LevelConfig, mineIndices: readonly number[
 
 /**
  * Tries up to `maxAttempts` random placements (seeded `random`, mines kept
- * out of `safeIndex` and its neighbours) and returns the first sorted
+ * out of `safeIndex` and its neighbors) and returns the first sorted
  * placement that `solvesByLogic` accepts, or null when the budget runs out.
  * Callers that must guarantee a solvable board retry with fresh attempts
  * (for example one slice per frame) until a placement comes back.
@@ -335,7 +336,7 @@ export function generateMines(
   maxAttempts: number,
 ): number[] | null {
   const { cols, rows, mines } = config;
-  const forbidden = new Set<number>([safeIndex, ...neighboursOf(cols, rows, safeIndex)]);
+  const forbidden = new Set<number>([safeIndex, ...neighborsOf(cols, rows, safeIndex)]);
   const candidates: number[] = [];
   for (let index = 0; index < cols * rows; index++) if (!forbidden.has(index)) candidates.push(index);
   if (candidates.length < mines) return null;
@@ -355,9 +356,15 @@ export function generateMines(
   return null;
 }
 
-/** Logical view size. At 360 CSS px wide the shell scales by about 336/360, so sizes below stay legible there. */
+/**
+ * Logical view size. At a 360x640 window the shell leaves about
+ * 336 x 494 CSS px for the canvas, so the view keeps that 336:494
+ * ratio: at 360 wide that is 360 x 529, and the shell scale is about
+ * 336/360 in BOTH dimensions — the whole canvas is used, with no
+ * letterboxing on either side.
+ */
 export const VIEW_WIDTH = 360;
-export const VIEW_HEIGHT = 560;
+export const VIEW_HEIGHT = 529;
 
 /** Toolbar holding the uncover/mark switch and the remaining-marks count. */
 export const TOOLBAR_X = 8;
@@ -381,10 +388,11 @@ export interface BoardLayout {
 
 /**
  * Square cells fitting both the usable width and the height under the
- * toolbar, centred in the free rectangle. Every level fits the portrait
+ * toolbar, centered in the free rectangle. Every level fits the portrait
  * view without scrolling, so the whole field stays visible for deduction:
- * Facile cells reach 42 logical units, Moyen 35 and Difficile 30 — the
- * largest squares this view holds for each grid. Together with the aim
+ * Facile cells reach 42 logical units, Moyen 36 and Difficile 33 — the
+ * largest squares this view holds for each grid (about 39.2, 33.6 and
+ * 30.8 CSS px at the real 336/360 scale). Together with the aim
  * bubble shown while a finger is down (see index.ts), that is the aiming
  * aid for cells smaller than a fingertip.
  */
@@ -430,7 +438,7 @@ export function cellAt(layout: BoardLayout, config: LevelConfig, x: number, y: n
 }
 
 /**
- * Aim assistance for a finger: the cell whose centre is nearest to the
+ * Aim assistance for a finger: the cell whose center is nearest to the
  * point, when the point lies within half a cell of the board rectangle.
  * Edge cells therefore accept releases that land just outside them.
  */
@@ -447,8 +455,8 @@ export function nearestCellAt(layout: BoardLayout, config: LevelConfig, x: numbe
   let best: number | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (let index = 0; index < config.cols * config.rows; index++) {
-    const centre = cellCenter(layout, config.cols, index);
-    const distance = Math.hypot(centre.x - x, centre.y - y);
+    const center = cellCenter(layout, config.cols, index);
+    const distance = Math.hypot(center.x - x, center.y - y);
     if (distance < bestDistance) {
       bestDistance = distance;
       best = index;

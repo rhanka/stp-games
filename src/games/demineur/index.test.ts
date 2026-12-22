@@ -10,19 +10,20 @@ import {
   testTheme,
 } from '../../core/testing';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import module, { NUMBER_TEXT_SIZE, contrastRatio, numberColour, revealedBackground } from './index';
+import module, { MIN_TEXT_SIZE, NUMBER_TEXT_SIZE, aimBubblePlacement, contrastRatio, numberColor, revealedBackground } from './index';
 import {
   LEVELS,
   TOOLBAR_HEIGHT,
   TOOLBAR_X,
   TOOLBAR_Y,
   VIEW_HEIGHT,
+  VIEW_WIDTH,
   cellCenter,
   cellRect,
   createBoard,
   generateMines,
   layoutFor,
-  neighboursOf,
+  neighborsOf,
   placeMines,
   uncover,
 } from './rules';
@@ -36,8 +37,8 @@ function makeGame(seed = 7, niveau: LevelId = 'facile'): GameInstance {
 }
 
 function tapCell(game: GameInstance, index: number): void {
-  const centre = cellCenter(layout, facile.cols, index);
-  tap(game, centre.x, centre.y);
+  const center = cellCenter(layout, facile.cols, index);
+  tap(game, center.x, center.y);
 }
 
 function tapSegment(game: GameInstance, segment: 'uncover' | 'mark'): void {
@@ -72,9 +73,9 @@ function upAt(game: GameInstance, x: number, y: number): void {
 }
 
 /** A point well outside the board: sliding there aims at no cell. */
-const outsideBelow = { x: 180, y: VIEW_HEIGHT - 2 } as const;
+const outsideBelow = { x: VIEW_WIDTH + 40, y: VIEW_HEIGHT - 2 } as const;
 
-/** Fill colour of a cell in a rendering, from its recorded rect call. */
+/** Fill color of a cell in a rendering, from its recorded rect call. */
 function cellFillAt(r: ReturnType<typeof createRecordingRenderer>, index: number): Color | undefined {
   const rect = cellRect(layout, facile.cols, index);
   for (const call of r.calls) {
@@ -94,6 +95,30 @@ function isHighlighted(r: ReturnType<typeof createRecordingRenderer>, index: num
     if (x === rect.x && y === rect.y && w === rect.size && h === rect.size && color[3] === 0.25) return true;
   }
   return false;
+}
+
+/**
+ * Shell scale at a 360x640 window: the canvas gets about 336 x 494 CSS
+ * px, so the scale is the smaller of the width and height ratios
+ * (about 336/360 in both dimensions for this view).
+ */
+const SHELL_SCALE = Math.min(336 / VIEW_WIDTH, 494 / VIEW_HEIGHT);
+
+/** The aim bubble's border rect in a rendering, if one is drawn. */
+function bubbleRectOf(r: ReturnType<typeof createRecordingRenderer>): { x: number; y: number; width: number; height: number } | null {
+  for (const call of r.calls) {
+    if (call.method !== 'rect') continue;
+    const [x, y, w, h, , options] = call.args;
+    if (options?.radius === 14 && options?.stroke === 3) return { x, y, width: w, height: h };
+  }
+  return null;
+}
+
+/** Distance in CSS px from a finger point to a logical-units rect (0 when inside). */
+function fingerDistanceCss(rect: { x: number; y: number; width: number; height: number }, fx: number, fy: number): number {
+  const dx = Math.max(rect.x - fx, 0, fx - (rect.x + rect.width));
+  const dy = Math.max(rect.y - fy, 0, fy - (rect.y + rect.height));
+  return Math.hypot(dx, dy) * SHELL_SCALE;
 }
 
 /** Every text call of one rendering, with its position and size. */
@@ -124,11 +149,11 @@ const darkTheme: Theme = {
 describe('real input order', () => {
   it('acts on release, not on press', () => {
     const game = makeGame(7);
-    const centre = cellCenter(layout, facile.cols, 0);
-    game.input({ type: 'pointer', phase: 'down', x: centre.x, y: centre.y });
+    const center = cellCenter(layout, facile.cols, 0);
+    game.input({ type: 'pointer', phase: 'down', x: center.x, y: center.y });
     expect(game.score.value).toBe(0);
     expect(game.status.value).toBe('Facile : découvre une case.');
-    game.input({ type: 'pointer', phase: 'up', x: centre.x, y: centre.y });
+    game.input({ type: 'pointer', phase: 'up', x: center.x, y: center.y });
     advance(game, 0.5);
     expect(game.score.value ?? 0).toBeGreaterThan(0);
     game.dispose();
@@ -205,48 +230,113 @@ describe('real input order', () => {
     game.dispose();
   });
 
-  it('shows an enlarged aim bubble with the action while the finger is down', () => {
+  it('shows an enlarged aim bubble with the action while the finger is down, clear of the finger', () => {
     const game = makeGame(7);
     const start = cellCenter(layout, facile.cols, 0);
     const aimed = cellCenter(layout, facile.cols, 1);
     downAt(game, start.x, start.y);
     moveAt(game, aimed.x, aimed.y);
-    const bubble = renderedTextCalls(game).filter(
-      (call) => call.value === 'Découvrir' && call.y > TOOLBAR_Y + TOOLBAR_HEIGHT + 30,
-    );
-    expect(bubble).toHaveLength(1);
-    expect(bubble[0].size * (336 / 360)).toBeGreaterThanOrEqual(12);
     const r = createRecordingRenderer(module.meta.view);
     game.render(r);
-    const hasMiniCell = r.calls.some(
+    const rect = bubbleRectOf(r);
+    expect(rect).not.toBeNull();
+    // The bubble label sits inside the bubble, at a legible size.
+    const label = renderedTextCalls(game).find(
       (call) =>
-        call.method === 'rect' &&
-        call.args[2] > layout.cell * 1.4 &&
-        call.args[2] < 110 &&
-        call.args[3] > layout.cell * 1.4 &&
-        call.args[1] > TOOLBAR_Y + TOOLBAR_HEIGHT,
+        call.value === 'Découvrir' &&
+        rect !== null &&
+        call.x >= rect.x &&
+        call.x <= rect.x + rect.width &&
+        call.y >= rect.y &&
+        call.y <= rect.y + rect.height,
     );
+    expect(label).toBeDefined();
+    expect(label?.size).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
+    expect((label?.size ?? 0) * SHELL_SCALE).toBeGreaterThanOrEqual(12);
+    // A magnified copy of the cell sits inside the bubble too.
+    const hasMiniCell =
+      rect !== null &&
+      r.calls.some(
+        (call) =>
+          call.method === 'rect' &&
+          call.args[2] >= 36 &&
+          call.args[2] === call.args[3] &&
+          call.args[0] >= rect.x &&
+          call.args[1] >= rect.y &&
+          call.args[0] + call.args[2] <= rect.x + rect.width &&
+          call.args[1] + call.args[3] <= rect.y + rect.height,
+      );
     expect(hasMiniCell).toBe(true);
+    // Top row: the bubble is beside the finger, never under it.
+    if (rect) {
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(VIEW_WIDTH);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(VIEW_HEIGHT);
+      expect(fingerDistanceCss(rect, aimed.x, aimed.y)).toBeGreaterThanOrEqual(24);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(aimed.y);
+    }
     upAt(game, aimed.x, aimed.y);
     advance(game, 0.5);
     game.dispose();
-    // With the mark tool pressed, the bubble announces marking instead.
+    // With the mark tool selected, the bubble announces marking instead.
     const marking = makeGame(7);
     tapSegment(marking, 'mark');
     const other = cellCenter(layout, facile.cols, 2);
     downAt(marking, other.x, other.y);
-    const markBubble = renderedTextCalls(marking).filter(
-      (call) => call.value === 'Marquer' && call.y > TOOLBAR_Y + TOOLBAR_HEIGHT + 30,
+    const markRectRenderer = createRecordingRenderer(module.meta.view);
+    marking.render(markRectRenderer);
+    const markRect = bubbleRectOf(markRectRenderer);
+    const markLabel = renderedTextCalls(marking).find(
+      (call) =>
+        call.value === 'Marquer' &&
+        markRect !== null &&
+        call.x >= markRect.x &&
+        call.x <= markRect.x + markRect.width &&
+        call.y >= markRect.y &&
+        call.y <= markRect.y + markRect.height,
     );
-    expect(markBubble).toHaveLength(1);
+    expect(markLabel).toBeDefined();
+    if (markRect) expect(fingerDistanceCss(markRect, other.x, other.y)).toBeGreaterThanOrEqual(24);
     upAt(marking, other.x, other.y);
     marking.dispose();
   });
 
+  it('keeps the aim bubble inside the view and clear of the finger for every cell of every level', () => {
+    const r = createRecordingRenderer(module.meta.view);
+    // The bubble sizes the drawing can produce, from the widest labels.
+    for (const niveau of ['facile', 'moyen', 'difficile'] as LevelId[]) {
+      const config = LEVELS[niveau];
+      const levelLayout = layoutFor(config);
+      const mini = Math.max(36, Math.min(64, levelLayout.cell * 1.9));
+      const bubbleH = mini + 44;
+      for (const labelText of ['Découvrir', 'Marquer', 'Ouvrir les voisines']) {
+        const labelWidth = r.measureText(labelText, 15, { weight: 'bold' });
+        const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
+        const compactW = Math.ceil(44 + labelWidth + 24);
+        for (let index = 0; index < config.cols * config.rows; index++) {
+          const finger = cellCenter(levelLayout, config.cols, index);
+          const place = aimBubblePlacement(finger.x, finger.y, bubbleW, bubbleH, compactW);
+          const where = `${niveau} cell ${index} label "${labelText}"`;
+          expect(place.x, where).toBeGreaterThanOrEqual(0);
+          expect(place.y, where).toBeGreaterThanOrEqual(0);
+          expect(place.x + place.width, where).toBeLessThanOrEqual(VIEW_WIDTH);
+          expect(place.y + place.height, where).toBeLessThanOrEqual(VIEW_HEIGHT);
+          // Never overlapping a circle of 24 CSS px around the finger.
+          expect(fingerDistanceCss(place, finger.x, finger.y), where).toBeGreaterThanOrEqual(24);
+          // Never below the contact point.
+          expect(place.y + place.height, where).toBeLessThanOrEqual(finger.y);
+          if (index === 0) expect(place.beside, where).toBe(true);
+          if (index === config.cols * config.rows - 1) expect(place.beside, where).toBe(false);
+        }
+      }
+    }
+  });
+
   it('aims at the edge cell when the press starts just outside the grid', () => {
     const game = makeGame(7);
-    const centre = cellCenter(layout, facile.cols, 0);
-    tap(game, layout.left - 2, centre.y);
+    const center = cellCenter(layout, facile.cols, 0);
+    tap(game, layout.left - 2, center.y);
     advance(game, 0.5);
     expect(game.score.value ?? 0).toBeGreaterThan(0);
     const mines = replicatedMines(7, 'facile', 0);
@@ -258,8 +348,8 @@ describe('real input order', () => {
 
   it('moves the cursor on a hovering move with no press before it', () => {
     const game = makeGame(7);
-    const centre = cellCenter(layout, facile.cols, 9);
-    game.input({ type: 'pointer', phase: 'move', x: centre.x, y: centre.y });
+    const center = cellCenter(layout, facile.cols, 9);
+    game.input({ type: 'pointer', phase: 'move', x: center.x, y: center.y });
     press(game, 'primary');
     advance(game, 0.5);
     expect(game.score.value ?? 0).toBeGreaterThan(0);
@@ -273,29 +363,88 @@ describe('real input order', () => {
 
   it('does nothing after a cancelled press', () => {
     const game = makeGame(7);
-    const centre = cellCenter(layout, facile.cols, 0);
-    game.input({ type: 'pointer', phase: 'down', x: centre.x, y: centre.y });
-    game.input({ type: 'pointer', phase: 'cancel', x: centre.x, y: centre.y });
-    game.input({ type: 'pointer', phase: 'up', x: centre.x, y: centre.y });
+    const center = cellCenter(layout, facile.cols, 0);
+    game.input({ type: 'pointer', phase: 'down', x: center.x, y: center.y });
+    game.input({ type: 'pointer', phase: 'cancel', x: center.x, y: center.y });
+    game.input({ type: 'pointer', phase: 'up', x: center.x, y: center.y });
     advance(game, 0.4);
     expect(game.score.value).toBe(0);
     game.dispose();
   });
 
-  it('marks on a long press and does not also uncover on release', () => {
+  it('does nothing while a finger rests on a cell, then uncovers on release', () => {
     const game = makeGame(7);
-    const centre = cellCenter(layout, facile.cols, 5);
-    game.input({ type: 'pointer', phase: 'down', x: centre.x, y: centre.y });
-    advance(game, 0.6);
-    expect(renderedTexts(game)).toContain('Reste : 9');
-    game.input({ type: 'pointer', phase: 'up', x: centre.x, y: centre.y });
-    advance(game, 0.3);
+    const center = cellCenter(layout, facile.cols, 5);
+    game.input({ type: 'pointer', phase: 'down', x: center.x, y: center.y });
+    // A finger may rest as long as it likes (time to read the bubble):
+    // nothing acts before the release — no mark, no uncover.
+    advance(game, 2);
     expect(game.score.value).toBe(0);
-    expect(game.status.value).toBe('Marque posée sur le champ.');
+    expect(game.status.value).toBe('Facile : découvre une case.');
+    expect(renderedTexts(game)).not.toContain('Reste : 9');
+    const r = createRecordingRenderer(module.meta.view);
+    game.render(r);
+    const rect = bubbleRectOf(r);
+    expect(rect).not.toBeNull();
+    if (rect) expect(fingerDistanceCss(rect, center.x, center.y)).toBeGreaterThanOrEqual(24);
+    game.input({ type: 'pointer', phase: 'up', x: center.x, y: center.y });
+    advance(game, 0.5);
+    // The release plays exactly what the bubble announced: uncover.
+    expect(game.score.value ?? 0).toBeGreaterThan(0);
+    expect(renderedTexts(game)).toContain('Reste : 10');
     game.dispose();
   });
 
-  it('activates a tool button held for a long time', () => {
+  it('plays the slid-to cell on release after resting elsewhere, with the uncover tool', () => {
+    const game = makeGame(7);
+    const a = cellCenter(layout, facile.cols, 5);
+    const b = cellCenter(layout, facile.cols, 6);
+    downAt(game, a.x, a.y);
+    advance(game, 1);
+    expect(game.score.value).toBe(0);
+    expect(renderedTexts(game)).not.toContain('Reste : 9');
+    moveAt(game, b.x, b.y);
+    advance(game, 1);
+    expect(game.score.value).toBe(0);
+    expect(renderedTexts(game)).not.toContain('Reste : 9');
+    upAt(game, b.x, b.y);
+    advance(game, 0.5);
+    expect(game.score.value ?? 0).toBeGreaterThan(0);
+    // The placement matches a first reveal at the slid-to cell (6), only it.
+    const mines = replicatedMines(7, 'facile', 6);
+    tapCell(game, mines[0]);
+    advance(game, 1.5);
+    expect(game.outcome.value?.result).toBe('lost');
+    game.dispose();
+  });
+
+  it('with the mark tool, resting then sliding marks only the release cell', () => {
+    const game = makeGame(7);
+    tapSegment(game, 'mark');
+    const a = cellCenter(layout, facile.cols, 5);
+    const b = cellCenter(layout, facile.cols, 6);
+    downAt(game, a.x, a.y);
+    advance(game, 1);
+    // The bubble announces marking, but nothing happens before release.
+    expect(renderedTexts(game)).toContain('Reste : 10');
+    expect(game.status.value).toBe('Facile : découvre une case.');
+    moveAt(game, b.x, b.y);
+    advance(game, 1);
+    expect(renderedTexts(game)).toContain('Reste : 10');
+    upAt(game, b.x, b.y);
+    // The release marks cell 6 — exactly what the bubble announced.
+    expect(renderedTexts(game)).toContain('Reste : 9');
+    expect(game.status.value).toBe('Marque posée sur le champ.');
+    tapSegment(game, 'uncover');
+    tapCell(game, 6);
+    expect(game.status.value).toBe('Case marquée : retire la marque.');
+    tapCell(game, 5);
+    advance(game, 0.5);
+    expect(game.score.value ?? 0).toBeGreaterThan(0);
+    game.dispose();
+  });
+
+  it('activates a tool button after holding it down', () => {
     const game = makeGame(7);
     const x = TOOLBAR_X + 104 + 8 + 52;
     const y = TOOLBAR_Y + TOOLBAR_HEIGHT / 2;
@@ -337,32 +486,21 @@ describe('real input order', () => {
     game.dispose();
   });
 
-  it('marks the cell where a slid finger comes to rest, never the cells slid through', () => {
+  it('switches tools when the button is touched during preparation', () => {
     const game = makeGame(7);
-    const a = cellCenter(layout, facile.cols, 5);
-    const b = cellCenter(layout, facile.cols, 6);
-    const c = cellCenter(layout, facile.cols, 7);
-    downAt(game, a.x, a.y);
-    advance(game, 0.3);
-    expect(renderedTexts(game)).not.toContain('Reste : 9');
-    moveAt(game, b.x, b.y);
-    advance(game, 0.3);
-    // 0.6 s since the press, but only 0.3 s resting on this cell: no mark yet.
-    expect(renderedTexts(game)).not.toContain('Reste : 9');
-    moveAt(game, c.x, c.y);
-    advance(game, 0.44);
-    expect(renderedTexts(game)).not.toContain('Reste : 9');
-    advance(game, 0.1);
+    // First uncover starts the preparation; no update has run yet.
+    tapCell(game, 0);
+    expect(game.status.value).toBe('Le champ se prépare…');
+    // The tool button shows as pressed while touched — and must work.
+    tapSegment(game, 'mark');
+    advance(game, 0.5);
+    // Preparation done, first cell uncovered. With the mark tool now
+    // selected, tapping a hedgehog cell marks it instead of waking it.
+    const mines = replicatedMines(7, 'facile', 0);
+    tapCell(game, mines[0]);
     expect(renderedTexts(game)).toContain('Reste : 9');
-    upAt(game, c.x, c.y);
-    advance(game, 0.2);
-    expect(game.score.value).toBe(0);
-    // The mark sits on the resting cell (7), not on the slid-through ones.
-    tapCell(game, 5);
-    advance(game, 1.5);
-    expect(game.score.value ?? 0).toBeGreaterThan(0);
-    tapCell(game, 7);
-    expect(game.status.value).toBe('Case marquée : retire la marque.');
+    expect(game.status.value).toBe('Marque posée sur le champ.');
+    expect(game.outcome.value).toBeNull();
     game.dispose();
   });
 
@@ -490,28 +628,33 @@ describe('legibility', () => {
     game.dispose();
   });
 
-  it('draws no text below the legible sizes at 360 px wide', () => {
-    expect(NUMBER_TEXT_SIZE * (336 / 360)).toBeGreaterThanOrEqual(16);
+  it('draws no text below the legible sizes at the real 360x640 scale', () => {
+    // Real scale: 336 x 494 CSS px for the canvas (see SHELL_SCALE).
+    expect(MIN_TEXT_SIZE * SHELL_SCALE).toBeGreaterThanOrEqual(12);
+    expect(NUMBER_TEXT_SIZE * SHELL_SCALE).toBeGreaterThanOrEqual(16);
     const game = makeGame(7);
     tapCell(game, 0);
     advance(game, 0.6);
     const r = createRecordingRenderer(module.meta.view);
     game.render(r);
+    let smallest = Number.POSITIVE_INFINITY;
     for (const call of r.calls) {
       if (call.method !== 'text') continue;
       const size = call.args[3];
-      expect(size * (336 / 360)).toBeGreaterThanOrEqual(12);
+      smallest = Math.min(smallest, size);
+      expect(size * SHELL_SCALE).toBeGreaterThanOrEqual(12);
       if (/^\d$/.test(call.args[0])) expect(size).toBeGreaterThanOrEqual(NUMBER_TEXT_SIZE);
     }
+    expect(smallest).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
     expect(r.texts()).toContain('Découvrir');
     expect(r.texts()).toContain('Marquer');
     game.dispose();
   });
 
-  it('gives every number colour 4.5:1 contrast on its cell, light and dark', () => {
+  it('gives every number color 4.5:1 contrast on its cell, light and dark', () => {
     const light = createRecordingRenderer(module.meta.view);
     for (let count = 1; count <= 8; count++) {
-      expect(contrastRatio(numberColour(light, count), revealedBackground(light.theme))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(numberColor(light, count), revealedBackground(light.theme))).toBeGreaterThanOrEqual(4.5);
     }
     const darkTheme: Theme = {
       ...light.theme,
@@ -527,7 +670,7 @@ describe('legibility', () => {
     };
     const dark = { theme: darkTheme } as unknown as Renderer;
     for (let count = 1; count <= 8; count++) {
-      expect(contrastRatio(numberColour(dark, count), revealedBackground(darkTheme))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(numberColor(dark, count), revealedBackground(darkTheme))).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -600,7 +743,7 @@ describe('legibility', () => {
     tapCell(game, 0);
     advance(game, 0.6);
     // Mirror the dealt board with the pure rules to pick a revealed
-    // number that touches a hedgehog and still hides a safe neighbour.
+    // number that touches a hedgehog and still hides a safe neighbor.
     const mines = replicatedMines(7, 'facile', 0);
     const mirror = createBoard(facile);
     placeMines(mirror, mines);
@@ -609,26 +752,50 @@ describe('legibility', () => {
       (isRevealed, index) =>
         isRevealed &&
         mirror.count[index] > 0 &&
-        neighboursOf(facile.cols, facile.rows, index).some((n) => mirror.mine[n]) &&
-        neighboursOf(facile.cols, facile.rows, index).some((n) => !mirror.mine[n] && !mirror.revealed[n]),
+        neighborsOf(facile.cols, facile.rows, index).some((n) => mirror.mine[n]) &&
+        neighborsOf(facile.cols, facile.rows, index).some((n) => !mirror.mine[n] && !mirror.revealed[n]),
     );
     expect(target).toBeGreaterThanOrEqual(0);
 
-    // No neighbouring marks yet: the message asks for marks, not hidden cells.
+    // No neighboring marks yet: the message asks for marks, not hidden cells.
     tapCell(game, target);
     expect(game.status.value).toBe('Encore des marques à poser.');
 
-    // Flag every neighbouring hedgehog, then chord the number open.
+    // Flag every neighboring hedgehog, then chord the number open.
     tapSegment(game, 'mark');
-    for (const n of neighboursOf(facile.cols, facile.rows, target)) {
+    for (const n of neighborsOf(facile.cols, facile.rows, target)) {
       if (mirror.mine[n]) tapCell(game, n);
     }
     tapSegment(game, 'uncover');
-    tapCell(game, target);
+    // Resting a long time on the satisfied number (time to read the
+    // "Ouvrir les voisines" bubble) must not fire anything: the chord
+    // still happens on the release, exactly as announced.
+    const scoreBeforeChord = game.score.value;
+    const targetCenter = cellCenter(layout, facile.cols, target);
+    downAt(game, targetCenter.x, targetCenter.y);
+    advance(game, 1);
+    expect(game.score.value).toBe(scoreBeforeChord);
+    expect(game.status.value).toBe('Marque posée sur le champ.');
+    const chordRenderer = createRecordingRenderer(module.meta.view);
+    game.render(chordRenderer);
+    const chordRect = bubbleRectOf(chordRenderer);
+    expect(chordRect).not.toBeNull();
+    const chordLabel = renderedTextCalls(game).find(
+      (call) =>
+        call.value === 'Ouvrir les voisines' &&
+        chordRect !== null &&
+        call.x >= chordRect.x &&
+        call.x <= chordRect.x + chordRect.width &&
+        call.y >= chordRect.y &&
+        call.y <= chordRect.y + chordRect.height,
+    );
+    expect(chordLabel).toBeDefined();
+    upAt(game, targetCenter.x, targetCenter.y);
     advance(game, 0.3);
+    expect(game.score.value ?? 0).toBeGreaterThan(scoreBeforeChord ?? 0);
 
     // Nothing hidden remains next to it: tapping again must not claim
-    // that hidden neighbours are being kept.
+    // that hidden neighbors are being kept.
     tapCell(game, target);
     expect(game.status.value).toBe('Case déjà ouverte.');
     game.dispose();

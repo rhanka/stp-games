@@ -15,7 +15,7 @@ import {
   generateMines,
   layoutFor,
   nearestCellAt,
-  neighbourStats,
+  neighborStats,
   parseLevel,
   placeMines,
   remainingMarks,
@@ -33,12 +33,14 @@ import { texts } from './texts';
  * one only wakes it; the round then ends kindly, after a short animation.
  *
  * Input follows the real event order of the core: actions happen on
- * pointer release. On the board the finger can slide to correct its aim
- * before releasing — the highlighted cell and the enlarged bubble above
- * the finger always show the cell release would play, and sliding out
- * of the board cancels. A long press marks only while the finger rests
- * on a cell, never mid-slide. A swipe reported after the pointer up
- * never triggers a second action.
+ * pointer release, and never before it. On the board the finger can
+ * rest as long as it likes and slide to correct its aim before
+ * releasing — the highlighted cell and the enlarged bubble (always
+ * above the finger, or beside it in the top rows) always show exactly
+ * what the release will play with the selected tool, and sliding out
+ * of the board cancels. Marking is the visible mark tool, or the
+ * secondary action (right mouse button, X key). A swipe reported
+ * after the pointer up never triggers a second action.
  */
 
 function levelName(id: LevelId): string {
@@ -78,20 +80,19 @@ const SEGMENT_GAP = 8;
 const COUNTER_X = TOOLBAR_X + SEGMENT_WIDTH * 2 + SEGMENT_GAP;
 const COUNTER_WIDTH = TOOLBAR_WIDTH - SEGMENT_WIDTH * 2 - SEGMENT_GAP;
 
-/**
- * Finger travel (logical units) past the anchor where the current aim
- * became stable: moving that far restarts the long-press timer, so a
- * sliding finger is never marked by surprise.
- */
-const STILL_SLOP = 10;
-/** Resting time (seconds) on a cell after which a press on it marks it. */
-const LONG_PRESS_SECONDS = 0.45;
 /** Seconds the final position stays visible before the outcome is set. */
 const WIN_HOLD_SECONDS = 0.8;
 const LOSE_HOLD_SECONDS = 0.9;
 /** Mines tried per frame while the solvable placement is searched in slices. */
 const GENERATION_ATTEMPTS_PER_FRAME = 3;
-/** Revealed number size in logical units: 19 at a 336/360 scale is about 17.7 CSS px. */
+/**
+ * Smallest canvas text size in logical units. At the real scale of a
+ * 360x640 window (about 336/360, see VIEW_HEIGHT in rules.ts) 14 units
+ * is about 13.1 CSS px, so every canvas text stays at or above the
+ * 12 CSS px floor there.
+ */
+export const MIN_TEXT_SIZE = 14;
+/** Revealed number size in logical units: 19 is about 17.7 CSS px at that scale. */
 export const NUMBER_TEXT_SIZE = 19;
 
 function segmentAt(x: number, y: number): Tool | null {
@@ -131,7 +132,7 @@ export function contrastRatio(a: Color, b: Color): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Background of a revealed cell, shared by the drawing and the digit colour choice. */
+/** Background of a revealed cell, shared by the drawing and the digit color choice. */
 export function revealedBackground(theme: Theme): Color {
   return mix(theme.surface, theme.background, 0.35);
 }
@@ -147,21 +148,21 @@ export function coveredBackground(theme: Theme): Color {
 }
 
 /**
- * Colour for a revealed number: the theme piece colour for that number,
+ * Color for a revealed number: the theme piece color for that number,
  * darkened or lightened until it reaches 4.5:1 on the revealed-cell
  * background in the current theme. The digit glyph itself carries the
- * distinction, so colour is never the only cue.
+ * distinction, so color is never the only cue.
  */
-export function numberColour(r: Renderer, count: number): Color {
+export function numberColor(r: Renderer, count: number): Color {
   const theme = r.theme;
   const background = revealedBackground(theme);
   const piece = theme.pieces[(count - 1 + 8) % 8];
   const target: Color = luminance(background) > 0.4 ? [0, 0, 0, 1] : [1, 1, 1, 1];
-  let colour: Color = piece;
-  for (let step = 0; step < 16 && contrastRatio(colour, background) < 4.5; step++) {
-    colour = mix(colour, target, 0.18);
+  let color: Color = piece;
+  for (let step = 0; step < 16 && contrastRatio(color, background) < 4.5; step++) {
+    color = mix(color, target, 0.18);
   }
-  return colour;
+  return color;
 }
 
 /** Magnifying glass: the uncover tool icon (circle outline plus handle). */
@@ -278,13 +279,64 @@ interface PointerTrack {
   downSegment: Tool | 'board' | null;
   /** Cell the finger currently aims at (board presses only); null when it aims outside the field. */
   aim: number | null;
-  /** Long-press mark already fired for this press: the release then does nothing. */
-  longFired: boolean;
-  /** Game clock when the current aim became stable, for the long-press mark. */
-  aimSince: number;
-  /** Finger position where the current aim became stable. */
-  anchorX: number;
-  anchorY: number;
+}
+
+export interface AimBubblePlacement {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** True when the bubble sits beside the finger (top rows) instead of above it. */
+  beside: boolean;
+}
+
+/**
+ * Gap in logical units between the contact point and the bubble's
+ * nearest edge: 32 units is about 29.9 CSS px at the real scale
+ * (336/360), clear of a circle of 24 CSS px around the finger.
+ */
+const BUBBLE_GAP = 32;
+const BUBBLE_MARGIN = 4;
+
+/**
+ * Where the aim bubble goes for a finger at (fingerX, fingerY): always
+ * above the finger when there is room — it may then cover the toolbar —
+ * and otherwise beside the finger, on the side with more room, with its
+ * bottom edge a full gap above the contact point, never below it. The
+ * beside bubble is the compact one (`compactWidth` wide; its height is
+ * derived from the room above the contact). The result always lies
+ * inside the view, and its nearest edge stays a full gap from the
+ * contact point, so it never overlaps the finger.
+ */
+export function aimBubblePlacement(
+  fingerX: number,
+  fingerY: number,
+  width: number,
+  height: number,
+  compactWidth: number,
+): AimBubblePlacement {
+  const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
+  const byAbove = fingerY - BUBBLE_GAP - height;
+  if (byAbove >= BUBBLE_MARGIN) {
+    return {
+      x: clamp(fingerX - width / 2, BUBBLE_MARGIN, VIEW_WIDTH - BUBBLE_MARGIN - width),
+      y: byAbove,
+      width,
+      height,
+      beside: false,
+    };
+  }
+  const compactHeight = Math.min(56, Math.max(32, fingerY - BUBBLE_GAP - BUBBLE_MARGIN));
+  const roomLeft = fingerX - BUBBLE_MARGIN;
+  const roomRight = VIEW_WIDTH - BUBBLE_MARGIN - fingerX;
+  const preferredX = roomRight >= roomLeft ? fingerX + BUBBLE_GAP : fingerX - BUBBLE_GAP - compactWidth;
+  return {
+    x: clamp(preferredX, BUBBLE_MARGIN, VIEW_WIDTH - BUBBLE_MARGIN - compactWidth),
+    y: Math.max(BUBBLE_MARGIN, fingerY - BUBBLE_GAP - compactHeight),
+    width: compactWidth,
+    height: compactHeight,
+    beside: true,
+  };
 }
 
 class DemineurGame implements GameInstance {
@@ -355,7 +407,7 @@ class DemineurGame implements GameInstance {
       }
       if (this.board.revealed[index]) return;
       // The first uncover starts the sliced search for a solvable placement
-      // that keeps this cell and its neighbours free of hedgehogs.
+      // that keeps this cell and its neighbors free of hedgehogs.
       this.pendingSafe = index;
       this.phase = 'preparing';
       this.status.value = texts.preparing;
@@ -400,8 +452,8 @@ class DemineurGame implements GameInstance {
       } else if (this.board.revealed[index] && this.board.count[index] > 0) {
         // Say what is actually missing: a satisfied number with nothing
         // hidden left is simply open; an unsatisfied one still waits
-        // for its neighbouring marks.
-        const stats = neighbourStats(this.board, index);
+        // for its neighboring marks.
+        const stats = neighborStats(this.board, index);
         if (stats.hidden === 0) this.status.value = texts.alreadyOpen;
         else if (stats.flagged < this.board.count[index]) this.status.value = texts.missingMarks;
         else this.status.value = texts.stillHidden;
@@ -421,7 +473,7 @@ class DemineurGame implements GameInstance {
   }
 
   /**
-   * Cell aimed at from a board position: the nearest cell centre, so a
+   * Cell aimed at from a board position: the nearest cell center, so a
    * press starting just outside the field still aims at the edge cell.
    * The toolbar strip never aims at the board, which keeps highlight,
    * bubble and release in agreement everywhere.
@@ -437,7 +489,7 @@ class DemineurGame implements GameInstance {
   private bubbleLabel(aim: number): string {
     if (this.board.revealed[aim]) {
       if (this.board.count[aim] > 0) {
-        const stats = neighbourStats(this.board, aim);
+        const stats = neighborStats(this.board, aim);
         if (stats.hidden > 0 && stats.flagged === this.board.count[aim]) return texts.bubbleChord;
       }
       return texts.alreadyOpen;
@@ -492,10 +544,6 @@ class DemineurGame implements GameInstance {
         y: event.y,
         downSegment,
         aim: downSegment === 'board' ? aim : null,
-        longFired: false,
-        aimSince: this.time,
-        anchorX: event.x,
-        anchorY: event.y,
       };
       if (downSegment === 'board' && aim !== null) this.cursor = aim;
       return;
@@ -506,16 +554,10 @@ class DemineurGame implements GameInstance {
         track.x = event.x;
         track.y = event.y;
         if (track.downSegment === 'board') {
-          const aim = this.aimAt(event.x, event.y);
-          // The aim (or a clear slide within the cell) restarts the
-          // long-press timer: only a resting finger marks.
-          if (aim !== track.aim || Math.hypot(event.x - track.anchorX, event.y - track.anchorY) > STILL_SLOP) {
-            track.aim = aim;
-            track.aimSince = this.time;
-            track.anchorX = event.x;
-            track.anchorY = event.y;
-          }
-          if (aim !== null && this.phase !== 'ending') this.cursor = aim;
+          // Sliding only moves the aim: nothing acts before the release,
+          // however long the finger rests on a cell.
+          track.aim = this.aimAt(event.x, event.y);
+          if (track.aim !== null && this.phase !== 'ending') this.cursor = track.aim;
         }
       } else {
         const cell = this.aimAt(event.x, event.y);
@@ -528,17 +570,19 @@ class DemineurGame implements GameInstance {
       return;
     }
     // Release: the only moment a press acts, so a misplaced finger can
-    // slide to its real target first. A tool button activates whenever
-    // the finger stayed within it, however slow or far the travel.
+    // rest and slide to its real target first. A tool button activates
+    // whenever the finger stayed within it, however slow or far the
+    // travel — including while the field is preparing, so what it
+    // shows as pressed is always what it does.
     const track = this.pointer;
     this.pointer = null;
-    if (!track || track.longFired) return;
-    if (!this.interactive || this.phase === 'preparing') return;
+    if (!track || !this.interactive) return;
 
     if (track.downSegment === 'uncover' || track.downSegment === 'mark') {
       if (segmentAt(event.x, event.y) === track.downSegment) this.tool = track.downSegment;
       return;
     }
+    if (this.phase === 'preparing') return;
     if (track.downSegment !== 'board') return;
     const cell = this.aimAt(event.x, event.y);
     if (cell === null) {
@@ -577,24 +621,6 @@ class DemineurGame implements GameInstance {
         this.outcome.value = outcome;
       }
       return;
-    }
-
-    // Long press: a finger resting on a cell marks that cell, whatever
-    // the tool. Sliding restarts the timer (see the move handler), and
-    // a press that began on a tool button never marks nor eats the
-    // release: the button simply activates when the finger lifts.
-    const track = this.pointer;
-    if (
-      track &&
-      !track.longFired &&
-      track.downSegment === 'board' &&
-      track.aim !== null &&
-      this.phase === 'playing' &&
-      this.time - track.aimSince >= LONG_PRESS_SECONDS
-    ) {
-      track.longFired = true;
-      this.cursor = track.aim;
-      this.toggleFlagAt(track.aim);
     }
   }
 
@@ -638,7 +664,7 @@ class DemineurGame implements GameInstance {
       const iconY = TOOLBAR_Y + 16;
       if (tool === 'uncover') drawUncoverIcon(r, iconX, iconY, ink);
       else drawFlagIcon(r, iconX, iconY, ink, ink, 11);
-      const labelSize = fitTextSize(r, label, SEGMENT_WIDTH - 16, 15, 13);
+      const labelSize = fitTextSize(r, label, SEGMENT_WIDTH - 16, 15, MIN_TEXT_SIZE);
       r.text(label, x + SEGMENT_WIDTH / 2, TOOLBAR_Y + 38, labelSize, ink, {
         baseline: 'middle',
         weight: 'bold',
@@ -653,7 +679,7 @@ class DemineurGame implements GameInstance {
       counterText,
       COUNTER_X + 38,
       TOOLBAR_Y + TOOLBAR_HEIGHT / 2,
-      fitTextSize(r, counterText, COUNTER_WIDTH - 46, 15, 13),
+      fitTextSize(r, counterText, COUNTER_WIDTH - 46, 15, MIN_TEXT_SIZE),
       theme.text,
       { align: 'left', baseline: 'middle', weight: 'bold' },
     );
@@ -661,9 +687,11 @@ class DemineurGame implements GameInstance {
 
   /**
    * Enlarged aim bubble while a finger is down: a magnified copy of the
-   * aimed cell with the action release would play, floating above the
-   * finger (below it near the toolbar) so the finger never hides it.
-   * Drawn last, frame first, so nothing covers its label.
+   * aimed cell with the action release would play. It always sits above
+   * the finger (covering the toolbar when needed) or, in the top rows,
+   * beside it higher than the contact point — never under the finger
+   * or the hand (see aimBubblePlacement). Drawn last, frame first, so
+   * nothing covers its label.
    */
   private drawAimBubble(r: Renderer, aim: number): void {
     const theme = r.theme;
@@ -671,57 +699,65 @@ class DemineurGame implements GameInstance {
     if (!track) return;
     const label = this.bubbleLabel(aim);
     const mini = Math.max(36, Math.min(64, this.layout.cell * 1.9));
-    const labelSize = fitTextSize(r, label, 180, 15, 13);
+    const labelSize = fitTextSize(r, label, 180, 15, MIN_TEXT_SIZE);
     const labelWidth = r.measureText(label, labelSize, { weight: 'bold' });
     const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
     const bubbleH = mini + 44;
-    const fingerX = track.x;
-    const fingerY = track.y;
-    const bx = Math.min(Math.max(fingerX - bubbleW / 2, 4), VIEW_WIDTH - 4 - bubbleW);
-    let by = fingerY - 16 - bubbleH;
-    let above = true;
-    if (by < TOOLBAR_Y + TOOLBAR_HEIGHT + 4) {
-      by = fingerY + 16;
-      above = false;
-    }
-    if (by + bubbleH > VIEW_HEIGHT - 4) {
-      by = fingerY - 16 - bubbleH;
-      above = true;
+    // Beside bubble (top rows): the cell and its label side by side.
+    const compactW = Math.ceil(44 + labelWidth + 24);
+    const place = aimBubblePlacement(track.x, track.y, bubbleW, bubbleH, compactW);
+    const { x: bx, y: by, width: placedW, height: placedH, beside } = place;
+
+    r.rect(bx, by, placedW, placedH, theme.raised, { radius: 14 });
+    r.rect(bx, by, placedW, placedH, theme.accent, { radius: 14, stroke: 3 });
+    // Pointer tip toward the finger, on the edge facing it.
+    if (!beside || (track.x > bx && track.x < bx + placedW)) {
+      const tipX = Math.min(Math.max(track.x, bx + 10), bx + placedW - 10);
+      r.poly([tipX - 7, by + placedH - 2, tipX + 7, by + placedH - 2, tipX, by + placedH + 10], theme.accent);
+    } else if (bx >= track.x) {
+      const tipY = Math.min(Math.max(track.y, by + 10), by + placedH - 10);
+      r.poly([bx + 2, tipY - 7, bx + 2, tipY + 7, bx - 10, tipY], theme.accent);
+    } else {
+      const tipY = Math.min(Math.max(track.y, by + 10), by + placedH - 10);
+      r.poly([bx + placedW - 2, tipY - 7, bx + placedW - 2, tipY + 7, bx + placedW + 10, tipY], theme.accent);
     }
 
-    r.rect(bx, by, bubbleW, bubbleH, theme.raised, { radius: 14 });
-    r.rect(bx, by, bubbleW, bubbleH, theme.accent, { radius: 14, stroke: 3 });
-    const tipX = Math.min(Math.max(fingerX, bx + 10), bx + bubbleW - 10);
-    if (above) r.poly([tipX - 7, by + bubbleH - 2, tipX + 7, by + bubbleH - 2, tipX, by + bubbleH + 10], theme.accent);
-    else r.poly([tipX - 7, by + 2, tipX + 7, by + 2, tipX, by - 10], theme.accent);
-
-    const cellX = bx + (bubbleW - mini) / 2;
-    const cellY = by + 8;
+    const miniPlaced = beside ? placedH - 12 : mini;
+    const cellX = beside ? bx + 8 : bx + (placedW - miniPlaced) / 2;
+    const cellY = beside ? by + 6 : by + 8;
     const revealed = this.board.revealed[aim];
-    r.rect(cellX, cellY, mini, mini, revealed ? revealedBackground(theme) : coveredBackground(theme), { radius: 10 });
-    r.rect(cellX, cellY, mini, mini, theme.borderStrong, { radius: 10, stroke: 2 });
-    const cx = cellX + mini / 2;
-    const cy = cellY + mini / 2;
+    r.rect(cellX, cellY, miniPlaced, miniPlaced, revealed ? revealedBackground(theme) : coveredBackground(theme), { radius: 10 });
+    r.rect(cellX, cellY, miniPlaced, miniPlaced, theme.borderStrong, { radius: 10, stroke: 2 });
+    const cx = cellX + miniPlaced / 2;
+    const cy = cellY + miniPlaced / 2;
     if (revealed) {
       const count = this.board.count[aim];
       if (count === 0) {
-        const reach = mini * 0.16;
+        const reach = miniPlaced * 0.16;
         r.poly([cx, cy - reach, cx + reach, cy, cx, cy + reach, cx - reach, cy], withAlpha(theme.success, 0.8));
       } else {
-        r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (mini / this.layout.cell), numberColour(r, count), {
+        r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (miniPlaced / this.layout.cell), numberColor(r, count), {
           baseline: 'middle',
           weight: 'bold',
         });
       }
     } else if (this.board.flagged[aim]) {
-      drawFlagIcon(r, cx, cy, theme.text, theme.accent, mini * 0.32);
+      drawFlagIcon(r, cx, cy, theme.text, theme.accent, miniPlaced * 0.32);
     } else {
-      drawGrass(r, cx, cy, mini);
+      drawGrass(r, cx, cy, miniPlaced);
     }
-    r.text(label, bx + bubbleW / 2, cellY + mini + 17, labelSize, theme.text, {
-      baseline: 'middle',
-      weight: 'bold',
-    });
+    if (beside) {
+      r.text(label, bx + 8 + miniPlaced + 8, by + placedH / 2, labelSize, theme.text, {
+        align: 'left',
+        baseline: 'middle',
+        weight: 'bold',
+      });
+    } else {
+      r.text(label, bx + placedW / 2, cellY + miniPlaced + 17, labelSize, theme.text, {
+        baseline: 'middle',
+        weight: 'bold',
+      });
+    }
   }
 
   render(r: Renderer): void {
@@ -734,14 +770,9 @@ class DemineurGame implements GameInstance {
     // A board press sliding outside the field aims at nothing: no
     // highlight, no bubble, and the cursor frame steps aside too.
     const aiming =
-      this.pointer && !this.pointer.longFired && this.pointer.downSegment === 'board' && this.phase === 'playing'
-        ? this.pointer.aim
-        : null;
+      this.pointer && this.pointer.downSegment === 'board' && this.phase === 'playing' ? this.pointer.aim : null;
     const aimlessBoardPress =
-      this.pointer !== null &&
-      this.pointer.downSegment === 'board' &&
-      !this.pointer.longFired &&
-      this.pointer.aim === null;
+      this.pointer !== null && this.pointer.downSegment === 'board' && this.pointer.aim === null;
 
     r.clear(theme.background);
     this.drawToolbar(r);
@@ -792,7 +823,7 @@ class DemineurGame implements GameInstance {
           const reach = rect.size * 0.16 * (0.7 + 0.3 * ease);
           r.poly([cx, cy - reach, cx + reach, cy, cx, cy + reach, cx - reach, cy], withAlpha(theme.success, 0.8));
         } else {
-          r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (0.72 + 0.28 * ease), numberColour(r, count), {
+          r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (0.72 + 0.28 * ease), numberColor(r, count), {
             baseline: 'middle',
             weight: 'bold',
           });

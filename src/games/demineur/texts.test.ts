@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../core/testing';
-import module, { SEGMENT_WIDTH } from './index';
+import module, { MIN_TEXT_SIZE, SEGMENT_WIDTH } from './index';
 import { en, fr } from './texts';
 import type { Texts } from './texts';
 
@@ -50,8 +50,9 @@ describe('texts', () => {
     const r = createRecordingRenderer(module.meta.view);
     for (const [name, t] of languages) {
       for (const label of [t.toolbarUncover, t.toolbarMark]) {
-        // 13 logical units is the toolbar floor: about 12.1 CSS px at 336/360.
-        expect(r.measureText(label, 13, { weight: 'bold' }), `${name}: ${label}`).toBeLessThanOrEqual(
+        // MIN_TEXT_SIZE is the toolbar floor: 14 logical units is about
+        // 13.1 CSS px at the real 336/360 scale of a 360x640 window.
+        expect(r.measureText(label, MIN_TEXT_SIZE, { weight: 'bold' }), `${name}: ${label}`).toBeLessThanOrEqual(
           SEGMENT_WIDTH - 16,
         );
       }
@@ -66,6 +67,40 @@ describe('texts', () => {
         expect(label.length, `${name}: ${label}`).toBeLessThanOrEqual(20);
       }
     }
+  });
+
+  it('spells English the American way throughout the en texts', () => {
+    const values: string[] = [
+      en.title,
+      en.summary,
+      en.learning,
+      ...en.rules,
+      en.optionLevel,
+      en.toolbarUncover,
+      en.toolbarMark,
+      en.flagPlaced,
+      en.flagRemoved,
+      en.flaggedCell,
+      en.preparing,
+      en.alreadyOpen,
+      en.stillHidden,
+      en.missingMarks,
+      en.wokeStatus,
+      en.wonStatus,
+      en.lostMessage,
+      en.wonMessage,
+      en.remainingOne,
+      en.slideCancelled,
+      en.bubbleChord,
+      en.bubbleUnmark,
+      en.bubbleFlagged,
+      ...statusLines(en),
+    ];
+    const joined = values.join(' ').toLowerCase();
+    expect(joined).not.toContain('neighbour');
+    expect(joined).not.toContain('colour');
+    expect(en.stillHidden).toContain('neighbor');
+    expect(en.bubbleChord).toContain('neighbor');
   });
 
   it('uses fr for the game meta today', () => {
