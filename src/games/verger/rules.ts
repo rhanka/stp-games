@@ -78,7 +78,7 @@ export interface Stage {
   readonly mossClearedAt: readonly number[];
   /** Special kinds that fired in this stage (not merely created). */
   readonly fired: readonly SpecialKind[];
-  /** Cumulative counters after this step's harvest, for honest progress display. */
+  /** Cumulative counters after this step's harvest, so the progress shown follows the picture. */
   readonly scoreAfter: number;
   readonly gatheredAfter: number;
   readonly cratesFreedAfter: number;
