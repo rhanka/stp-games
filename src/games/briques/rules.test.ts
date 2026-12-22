@@ -34,6 +34,7 @@ import {
   stepGame,
   withMinVertical,
   type Brick,
+  type BrickEvent,
   type GameState,
 } from './rules';
 
@@ -338,6 +339,62 @@ describe('lost ball, level change and win', () => {
     stepFor(state, END_TIME + 0.1);
     expect(state.phase).toBe('won');
     expect(state.message).toContain('Bravo');
+  });
+});
+
+describe('events', () => {
+  /** Plays with a paddle that follows the ball, a little off centre so that the angles change. */
+  const play = (seconds: number, tell?: (event: BrickEvent) => void) => {
+    const state = createGame({ widePaddle: true });
+    const random = createRandom(7);
+    const story: unknown[] = [];
+    for (let i = 0; i < seconds / STEP; i++) {
+      launchBall(state, random, tell);
+      state.paddleX = clampPaddleX(state.ball.x - state.paddleWidth * (0.1 + ((i * 37) % 101) * 0.008), state.paddleWidth);
+      stepGame(state, STEP, tell);
+      story.push(state.phase, state.score, state.ball.x, state.ball.y, state.paddleX);
+    }
+    return { state, story };
+  };
+
+  it('tells what happens without changing the round', () => {
+    const events: BrickEvent[] = [];
+    const told = play(600, (event) => events.push(event));
+    expect(told.story).toEqual(play(600).story);
+    const count = (type: BrickEvent['type']) => events.filter((event) => event.type === type).length;
+    const cleared = events.filter((event) => event.type === 'noted' && event.what === 'cleared').length;
+    expect(cleared).toBeGreaterThan(0);
+    expect(told.state.score).toBe(
+      count('changed') * SCORE_PER_HIT + count('removed') * SCORE_PER_BRICK + cleared * SCORE_PER_LEVEL,
+    );
+  });
+
+  it('gives the ball as it was before the rebound', () => {
+    const state = createGame({ widePaddle: false });
+    const brick = lowestBrick(state, 2);
+    shootAtBrick(state, brick);
+    for (const other of state.bricks) if (other !== brick) other.alive = false;
+    const events: BrickEvent[] = [];
+    for (let i = 0; i < 60 && events.length === 0; i++) stepGame(state, STEP, (event) => events.push(event));
+    expect(events).toEqual([{
+      type: 'changed', brick: brick.id, x: brick.x + brick.w / 2, y: expect.closeTo(brick.y + brick.h + BALL_RADIUS, 6),
+      vx: 0, vy: -300,
+    }]);
+    expect(state.ball.vy).toBeGreaterThan(0);
+  });
+
+  it('names the launch, a lost ball and a new level', () => {
+    const state = createGame({ widePaddle: false });
+    const events: BrickEvent[] = [];
+    const tell = (event: BrickEvent) => events.push(event);
+    launchBall(state, createRandom(1), tell);
+    launchBall(state, createRandom(1), tell);
+    state.ball.y = HEIGHT + BALL_RADIUS + 30;
+    stepGame(state, STEP, tell);
+    state.phase = 'level-clear';
+    state.phaseTimer = 0;
+    stepGame(state, STEP, tell);
+    expect(events).toEqual(['launched', 'ball-lost', 'next-level'].map((what) => ({ type: 'noted', what })));
   });
 });
 
