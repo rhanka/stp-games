@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
@@ -6,17 +6,24 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP, tap }
 import { CHOICES, FORWARD, HOPS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
+import { progress } from './progress';
 import {
-  cartAt, COLUMNS, createWorld, CYCLE, type Direction, END_TIME, ensureRows, findCrossing, HOP_TIME, isOver, itemX, type Lane,
-  type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, stepWorld, type World,
+  cartAt, COLUMNS, type Course, createWorld, CYCLE, type Direction, DIVE, END_TIME, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget,
+  HURRY_TIME, isOver, itemX, type Lane, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME,
+  stepWorld, type World,
 } from './rules';
+import { fr } from './texts';
+import { worldOf as dataOf, WORLDS } from './worlds';
 
-const clear = (blocked: number[] = [], trail = 4): Meadow => ({
-  kind: 'meadow', trail, blocks: Array.from({ length: COLUMNS }, (_, i) => (blocked.includes(i) ? 'stone' : null)),
+beforeEach(() => progress.erase());
+
+const clear = (blocked: number[] = [], trail = 4, more: Partial<Meadow> = {}): Meadow => ({
+  kind: 'meadow', trail, blocks: Array.from({ length: COLUMNS }, (_, i) => (blocked.includes(i) ? 2 : 0)),
+  ice: false, spring: -1, lantern: -1, ...more,
 });
 /** One item whose centre is at column `x` when the time is 0. */
-const lane = (kind: Lane['kind'], x: number, velocity: number, size = 2): Lane => ({
-  kind, velocity, loop: 14, items: [{ at: x + 3, size, cargo: kind === 'path' ? 'hay' : null }],
+const lane = (kind: Lane['kind'], x: number, velocity: number, size = 2, more: Partial<Lane> = {}): Lane => ({
+  kind, velocity, loop: 14, items: [{ at: x + 3, size, cargo: kind === 'path' ? 1 : 0, dive: null }], ice: false, belt: false, ...more,
 });
 
 function worldOf(...rows: Row[]): World {
@@ -47,6 +54,9 @@ function sections(rows: readonly Row[]): { from: number; lanes: Lane[]; before: 
   }
   return result;
 }
+
+/** A step aside, to the right for a while, then to the left: no wall stops it for long. */
+const aside = (i: number): Direction => (i % 1500 < 750 ? 'right' : 'left');
 
 describe('hopping', () => {
   it('moves one cell, stops at bushes and at the edges, and keeps the furthest row', () => {
@@ -143,23 +153,106 @@ describe('logs', () => {
   });
 });
 
-describe('generated course', () => {
+describe('the small rules of the worlds', () => {
+  it('throws the hero over one row from a spring, and not from the cell beside it', () => {
+    const world = worldOf(clear([], 4, { spring: 5 }), lane('path', 5, 0), clear(), clear());
+    hop(world, 'right');
+    expect(world.hog.hop).toMatchObject({ fromRow: 0, toRow: 2, toX: 5 });
+    run(world, SPRING_TIME);
+    expect([world.hog.row, world.hog.x, world.best, world.end, world.tally.springs]).toEqual([2, 5, 2, null, 1]);
+  });
+
+  it('slides two columns on ice, one when the second is closed, none when the first is', () => {
+    const world = worldOf(clear([7], 4, { ice: true }), clear());
+    expect(requestHop(world, 'right')).toBe('started');
+    run(world, SLIDE_TIME);
+    expect(world.hog.x).toBe(6);
+    expect(hop(world, 'right')).toBe('blocked');
+    hop(world, 'left');
+    run(world, SLIDE_TIME);
+    hop(world, 'left');
+    run(world, SLIDE_TIME);
+    expect(world.hog.x).toBe(2);
+    const edge = worldOf(clear([], 7, { ice: true }), clear());
+    edge.hog.x = 7;
+    hop(edge, 'right');
+    run(edge, SLIDE_TIME);
+    expect(edge.hog.x).toBe(8);
+  });
+
+  it('knows that ice can be entered where it cannot be left', () => {
+    // From 0 the slides go 2, 4, 6, 8, then 7 is out of reach: every stop is even.
+    expect(openColumns(clear([], 0, { ice: true }))).toEqual([0, 2, 4, 6, 8]);
+    expect(entryColumns(clear([], 0, { ice: true }))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(openColumns(clear([3], 4, { ice: true }))).toEqual([4, 6, 8]);
+    expect(openColumns(clear([3], 4))).toEqual([4, 5, 6, 7, 8]);
+  });
+
+  it('carries the hero along on a belt, safe between the crates, until the edge', () => {
+    const world = worldOf(clear(), lane('path', 0, 1, 2, { belt: true }), clear());
+    hop(world, 'up');
+    run(world, 3);
+    expect(world.hog.x).toBeCloseTo(7, 5);
+    expect(world.end).toBeNull();
+    run(world, 5);
+    expect([world.hog.x, world.end?.cause]).toEqual([8, 'cart']);
+  });
+
+  it('takes a diving back away after a warning', () => {
+    const back = lane('stream', 4, 0, 3, { items: [{ at: 7, size: 3, cargo: 0, dive: { period: 6, at: 0 } }] });
+    const world = worldOf(clear(), back, clear());
+    hop(world, 'up');
+    run(world, 6 - DIVE.under - HOP_TIME - 0.1);
+    expect(world.end).toBeNull();
+    run(world, 0.2);
+    expect(world.end?.cause).toBe('water');
+    expect(findCrossing(clear(), [back], clear())).not.toBeNull();
+  });
+
+  it('gathers a lantern once, on the way of a slide too', () => {
+    const world = worldOf(clear([], 4, { ice: true, lantern: 5 }), clear([], 4, { lantern: 6 }), clear());
+    requestHop(world, 'right');
+    run(world, SLIDE_TIME);
+    expect([world.hog.x, world.tally.lanterns]).toEqual([6, 1]);
+    hop(world, 'up');
+    hop(world, 'left');
+    hop(world, 'right');
+    expect(world.tally.lanterns).toBe(2);
+  });
+
+  it('counts a near miss behind a cart and before one, never on a belt', () => {
+    const nears = (x: number, velocity: number, belt = false) => {
+      const world = worldOf(clear(), lane('path', x, velocity, 2, { belt }), clear());
+      hop(world, 'up');
+      hop(world, 'up');
+      return [world.tally.nears, world.end];
+    };
+    // Edge of the cart 1 column away from its centre, reach of the hero 0.25.
+    expect(nears(5.3, 1)).toEqual([1, null]);
+    expect(nears(5.9, 1)).toEqual([0, null]);
+    expect(nears(2.3, 0.5)).toEqual([1, null]);
+    expect(nears(1.5, 0.5)).toEqual([0, null]);
+    expect(nears(5.4, 0.1, true)).toEqual([0, null]);
+  });
+});
+
+describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated course: %s', (_, course) => {
   const PACES: Pace[] = ['calme', 'vif'];
 
   it('depends only on the seed and the pace', () => {
-    const still = createWorld(createRandom(9), 'calme');
-    const moving = createWorld(createRandom(9), 'calme');
+    const still = createWorld(createRandom(9), 'calme', course);
+    const moving = createWorld(createRandom(9), 'calme', course);
     ensureRows(still, 60);
-    for (let count = 15; count <= 60; count++) ensureRows(moving, count);
+    for (let count = 17; count <= 60; count++) ensureRows(moving, count);
     expect(moving.rows).toEqual(still.rows);
     ensureRows(moving, 200);
     expect(moving.rows.slice(0, still.rows.length)).toEqual(still.rows);
-    expect(createWorld(createRandom(10), 'calme').rows).not.toEqual(createWorld(createRandom(9), 'calme').rows);
+    expect(createWorld(createRandom(10), 'calme', course).rows).not.toEqual(createWorld(createRandom(9), 'calme', course).rows);
   });
 
   it('repeats the traffic exactly every cycle, with items apart and hidden when they wrap', () => {
     for (const pace of PACES) {
-      const world = createWorld(createRandom(4), pace);
+      const world = createWorld(createRandom(4), pace, course);
       ensureRows(world, 200);
       for (const row of world.rows) {
         if (row.kind === 'meadow') continue;
@@ -179,19 +272,51 @@ describe('generated course', () => {
     }
   });
 
-  it('is passable for many seeds', () => {
-    for (const pace of PACES) {
-      for (let seed = 1; seed <= 25; seed++) {
-        const world = createWorld(createRandom(seed), pace);
-        ensureRows(world, 120);
-        for (const { from, lanes, before, after } of sections(world.rows)) {
-          const open = lanes.length > 0
-            ? findCrossing(before, lanes, after) !== null
-            : openColumns(before).some((column) => openColumns(after).includes(column));
-          expect(open, `${pace}, seed ${seed}, after row ${from}`).toBe(true);
-        }
+  it.each(PACES)('is passable for many seeds, far ahead: %s', (pace) => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const world = createWorld(createRandom(seed), pace, course);
+      ensureRows(world, seed <= 4 ? 600 : 150);
+      for (const { from, lanes, before, after } of sections(world.rows)) {
+        const open = lanes.length > 0
+          ? findCrossing(before, lanes, after) !== null
+          : openColumns(before).some((column) => entryColumns(after).includes(column));
+        expect(open, `${pace}, seed ${seed}, after row ${from}`).toBe(true);
       }
     }
+  });
+
+  it('puts each spring before a single lane with a free cell behind it, and each lantern within reach', () => {
+    const seen = { springs: 0, lanterns: 0, special: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const { rows } = (() => {
+        const world = createWorld(createRandom(seed), 'vif', course);
+        ensureRows(world, 200);
+        return world;
+      })();
+      rows.forEach((row, i) => {
+        if (row.kind !== 'meadow') {
+          if (row.ice || row.belt || row.items.some(({ dive }) => dive)) seen.special++;
+          return;
+        }
+        if (row.ice) seen.special++;
+        if (row.lantern >= 0) {
+          seen.lanterns++;
+          expect(openColumns(row)).toContain(row.lantern);
+        }
+        if (row.spring < 0) return;
+        seen.springs++;
+        expect(row.spring).not.toBe(row.trail);
+        expect(row.blocks[row.spring]).toBe(0);
+        const over = rows[i + 2];
+        if (over) expect([rows[i + 1].kind === 'meadow', over.kind, over.kind === 'meadow' && over.blocks[row.spring]]).toEqual([false, 'meadow', 0]);
+      });
+    }
+    expect(seen.lanterns).toBeGreaterThan(50);
+    // Each world has its own rule, and has it often enough to learn it.
+    const { springs = 0, ice = 0, belts = 0, dives = 0 } = course as Course;
+    expect([springs, ice, belts, dives].filter((chance) => chance > 0)).toHaveLength(1);
+    expect(seen.springs > 40).toBe(springs > 0);
+    expect(seen.special > 40).toBe(ice + belts + dives > 0);
   });
 
   it('reports a closed course', () => {
@@ -200,22 +325,40 @@ describe('generated course', () => {
   });
 });
 
-/** Plays with real inputs: it follows the planner's plans until the given row. */
-function playTo(game: GameInstance, mirror: World, goal: number): void {
-  const act = (direction: Direction) => {
+/** The game and its mirror do the same. */
+const acts = (game: GameInstance, mirror: World) => ({
+  act(direction: Direction) {
     press(game, direction);
     requestHop(mirror, direction);
-  };
-  const wait = (seconds: number) => {
+  },
+  wait(seconds: number) {
     advance(game, seconds);
     run(mirror, seconds);
-  };
-  const walk = (column: number) => {
-    while (mirror.hog.x !== column) {
-      act(mirror.hog.x < column ? 'right' : 'left');
-      wait(PLAN_STEP);
+  },
+});
+
+/** Steps to a column, slides included, along the shortest way that keeps off the springs. */
+function walkTo(game: GameInstance, mirror: World, column: number): void {
+  const { act, wait } = acts(game, mirror);
+  const row = mirror.rows[mirror.hog.row] as Meadow;
+  const ways = new Map<number, Direction[]>([[mirror.hog.x, []]]);
+  for (const [x, way] of ways) {
+    for (const side of ['left', 'right'] as const) {
+      const to = hopTarget(row, x, side);
+      if (to !== null && to !== row.spring && !ways.has(to)) ways.set(to, [...way, side]);
     }
-  };
+  }
+  for (const side of ways.get(column)!) {
+    act(side);
+    wait(PLAN_STEP);
+  }
+  expect(mirror.hog.x).toBe(column);
+}
+
+/** Plays with real inputs: it follows the planner's plans until the given row. */
+function playTo(game: GameInstance, mirror: World, goal: number): void {
+  const { act, wait } = acts(game, mirror);
+  const walk = (column: number) => walkTo(game, mirror, column);
   while (mirror.hog.row < goal) {
     const from = mirror.hog.row;
     const before = mirror.rows[from] as Meadow;
@@ -223,7 +366,7 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
     const lanes = mirror.rows.slice(from + 1, end) as Lane[];
     const after = mirror.rows[end] as Meadow;
     if (lanes.length === 0) {
-      walk(openColumns(before).find((column) => openColumns(after).includes(column))!);
+      walk(openColumns(before).find((column) => entryColumns(after).includes(column))!);
       act('up');
       wait(PLAN_STEP);
     } else {
@@ -246,9 +389,10 @@ describe('game instance', () => {
     module.create(createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } }));
 
   it('plays full rounds by keyboard through a long course to a gentle end', () => {
-    for (const rythme of ['calme', 'vif'] as const) {
-      const game = create(3, { rythme });
-      const mirror = createWorld(createRandom(3), rythme);
+    for (const [rythme, monde] of WORLDS.flatMap(({ id }) => [['calme', id], ['vif', id]] as const)) {
+      progress.erase();
+      const game = create(3, { rythme, monde });
+      const mirror = createWorld(createRandom(3), rythme, dataOf(monde).course);
       playTo(game, mirror, 70);
       expect(game.score.value).toBe(mirror.best);
       expect(game.outcome.value).toBeNull();
@@ -257,12 +401,7 @@ describe('game instance', () => {
       const row = mirror.hog.row;
       const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
       const plan = findCrossing(mirror.rows[row] as Meadow, mirror.rows.slice(row + 1, next) as Lane[], mirror.rows[next] as Meadow)!;
-      while (mirror.hog.x !== plan.column) {
-        const side = mirror.hog.x < plan.column ? 'right' : 'left';
-        press(game, side);
-        hop(mirror, side);
-        advance(game, HOP_TIME);
-      }
+      walkTo(game, mirror, plan.column);
       const pause = (((plan.start - mirror.time) % CYCLE) + CYCLE) % CYCLE;
       advance(game, pause);
       press(game, 'up');
@@ -281,12 +420,12 @@ describe('game instance', () => {
   };
   const shown = (game: GameInstance) => JSON.stringify(draw(game, true));
 
-  const ENDINGS = ['Le hérisson se met en boule.', 'Plouf ! Le hérisson flotte en boule.'];
+  const ENDINGS = [fr.heroes.herisson.rest, dataOf('jardin').texts.fr.splash];
   /** Hops forward until the hedgehog rolls up, and stops on that very step. */
   const playToRollUp = (seed: number) => {
     const game = create(seed);
     for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
-      if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+      if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
       game.update(STEP);
     }
     expect(ENDINGS).toContain(game.status.value);
@@ -342,6 +481,16 @@ describe('game instance', () => {
       expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(0.5);
     }
     expect([...causes].sort()).toEqual([...ENDINGS].sort());
+  });
+
+  it('cuts the last animation short on a tap, once it has been seen', () => {
+    const game = playToRollUp(1);
+    press(game, 'up');
+    advance(game, HURRY_TIME + 0.05);
+    expect(game.outcome.value).toBeNull();
+    tap(game, 180, 200);
+    advance(game, STEP);
+    expect(game.outcome.value).not.toBeNull();
   });
 
   it('ignores a hovering mouse, a cancelled pointer and a drag without a clear direction', () => {
@@ -417,13 +566,13 @@ describe('game instance', () => {
       const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
       game.render(r);
       expect(r.calls[0].method).toBe('clear');
-      expect(r.texts()).toContain('Touche le décor ou presse Entrée');
+      expect(game.hint!.value).toBe(fr.hint);
       const first = JSON.stringify(r.calls);
       r.reset();
       game.render(r);
       expect(JSON.stringify(r.calls)).toBe(first);
       for (let i = 0; i < 2000 && !game.outcome.value; i++) {
-        if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+        if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
         game.update(STEP);
         r.reset();
         game.render(r);

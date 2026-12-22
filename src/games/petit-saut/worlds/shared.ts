@@ -1,0 +1,52 @@
+/** Things that every world has, and short ways to write a few shapes. */
+import type { Part } from '../art/model';
+import { stretch, type View } from '../art/voxels';
+import type { Prop } from './world';
+
+/** Colours known in every world: K lantern caps, L its paper, M its light. */
+export const COMMON_PAINT = { K: 0x5b3a4a, L: 0xffd35c, M: 0xfff3c4 };
+
+export const LANTERN: Prop = {
+  shade: [0.36, 0.36, 0.3],
+  soft: [
+    ['ball', 'L', 0, 0.3, 0, 0.19, 0.2, 0.19],
+    ['can', 'K', 0, 0.48, 0, 0.1, 0.05], ['can', 'K', 0, 0.12, 0, 0.1, 0.05],
+    ['ball', 'M', 0.03, 0.31, 0.03, 0.17, 0.12, 0.17],
+    ['can', 'K', 0, 0.54, 0, 0.02, 0.1],
+  ],
+  cubes: [
+    [0, 1, `
+      .LLL.
+      .LMM.
+      .LLL.
+      .....`],
+    [0, 0, `
+      ..K..
+      ..K..
+      LLLLL
+      LMMML
+      LLLLL
+      ..K..`],
+    [2, 2, `
+      .....
+      ..L..
+      ..M..
+      ..L..
+      .....`],
+  ],
+};
+
+/** Four wheels under a cart of `size` columns. */
+export const wheels = (size: number, tyre: string, hub: string, radius = 0.17): Part[] =>
+  [-1, 1].flatMap((end) => [-1, 1].flatMap((side): Part[] => [
+    ['can', tyre, end * (size / 2 - 0.32), radius, side * 0.36, radius, 0.1, 'z'],
+    ['box', hub, end * (size / 2 - 0.32), radius, side * 0.42, radius * 0.8, radius * 0.8, 0.02],
+  ]));
+
+/** A drawing of 12 cubes made as long as `size` columns, by repeating the columns from `start` to `end`. */
+export const long = (from: number, to: number, size: number, rows: string, start = 4, end = 8): View =>
+  [from, to, stretch(rows, start, end, size * 8)];
+
+/** Places `count` things from one end of a cart to the other. */
+export const spread = (count: number, length: number, make: (x: number, index: number) => Part[]): Part[] =>
+  Array.from({ length: count }, (_, i) => make(count === 1 ? 0 : -length / 2 + (i * length) / (count - 1), i)).flat();

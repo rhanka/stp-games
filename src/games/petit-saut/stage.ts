@@ -1,0 +1,150 @@
+/**
+ * What both views need besides the rules: where the hero stands on its way, how long it has waited, and the small effects.
+ * It moves in `update` only, so drawing twice gives the same picture.
+ */
+import { createEffects, type Effects } from './effects';
+import { heightOf, type Moment } from './motion';
+import type { HeroId } from './heroes';
+import { BUMP_TIME, COLUMNS, type Direction, END_TIME, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
+
+/** Height of the ground in metres: whole cubes. */
+export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
+const FLOAT_TOP = 0.25;
+/** Height on which the hero stands. */
+export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_TOP : HEIGHTS[row.kind]);
+
+/** On the screen: x to the right, y down. */
+export const HEADING: Readonly<Record<Direction, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export interface Place {
+  x: number;
+  /** Fractional between two rows. */
+  row: number;
+  /** Height of the ground on the way, then of the hero above it. */
+  ground: number;
+  lift: number;
+  /** Height of the surface that receives the shadow. */
+  under: number;
+}
+
+export interface Stage {
+  readonly effects: Effects;
+  readonly place: Place;
+  readonly moment: Moment;
+  /** Seconds of play, for what moves by itself. */
+  readonly clock: number;
+  /** From 0 to 1 while the hero goes forward without a stop. */
+  readonly rush: number;
+  update(dt: number): void;
+  /** Writes `place` and `moment` for a picture. With `still`, every motion is shown at its end. */
+  look(still: boolean): void;
+}
+
+export function createStage(world: World, hero: () => HeroId): Stage {
+  const effects = createEffects();
+  const place: Place = { x: 0, row: 0, ground: 0, lift: 0, under: 0 };
+  const moment: Moment = { air: -1, landed: 9, waited: 0, end: -1, water: false, push: 1 };
+  const seen = { ...world.tally };
+  let ended = false;
+  let landed = 9;
+  let waited = 0;
+  let clock = 0;
+  let rush = 0;
+
+  const look = (still: boolean) => {
+    const { hog, end } = world;
+    const row = rowAt(world, hog.row);
+    place.x = hog.x;
+    place.row = hog.row;
+    place.ground = place.under = standingOn(row);
+    place.lift = 0;
+    moment.air = -1;
+    moment.landed = still ? 9 : landed;
+    moment.waited = still ? 0 : waited;
+    moment.end = -1;
+    moment.water = false;
+    moment.push = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
+    if (end) {
+      const t = still ? 1 : 1 - (1 - end.elapsed / END_TIME) ** 2;
+      moment.end = t;
+      moment.water = end.cause === 'water';
+      if (moment.water) {
+        place.ground = place.under = -0.06 + 0.2 * (1 - t);
+        return;
+      }
+      // Moves to the near side of the path while the cart waits.
+      const near = Math.max(place.ground, standingOn(rowAt(world, hog.row - 1)));
+      place.x = Math.min(COLUMNS - 1, Math.max(0, hog.x + moment.push * 0.35 * t));
+      place.row = hog.row - 0.74 * t;
+      place.ground = place.under = mix(place.ground, near, Math.min(1, t * 1.6));
+      return;
+    }
+    if (hog.hop) {
+      const { fromRow, fromX, toRow, toX, elapsed, time } = hog.hop;
+      const t = still ? 1 : Math.min(1, elapsed / time);
+      const from = rowAt(world, fromRow);
+      const to = rowAt(world, toRow);
+      place.x = mix(fromX, toX, t);
+      place.row = mix(fromRow, toRow, t);
+      place.ground = mix(standingOn(from), standingOn(to), t);
+      place.under = standingOn(rowAt(world, Math.round(place.row)));
+      const arc = Math.sin(Math.PI * t);
+      place.lift = time === SPRING_TIME ? arc * 1.5 : time === SLIDE_TIME ? arc * 0.12 : heightOf(hero(), t);
+      if (!still) moment.air = t;
+    } else if (hog.bump !== null && !still) {
+      const nudge = Math.sin((Math.PI * hog.bump) / BUMP_TIME) * 0.14;
+      place.x += HEADING[hog.facing][0] * nudge;
+      place.row -= HEADING[hog.facing][1] * nudge;
+    }
+  };
+
+  return {
+    effects,
+    place,
+    moment,
+    get clock() {
+      return clock;
+    },
+    get rush() {
+      return rush;
+    },
+    look,
+    update(dt) {
+      const { hog, tally, end } = world;
+      clock += dt;
+      landed += dt;
+      waited = hog.hop || end || hog.bump !== null ? 0 : waited + dt;
+      const forward = hog.hop !== null && hog.facing === 'up';
+      rush += ((forward ? 1 : 0) - rush) * (1 - Math.exp(-(forward ? 7 : 2.5) * dt));
+      const row = rowAt(world, hog.row);
+      const ground = standingOn(row);
+      if (tally.landings !== seen.landings) {
+        landed = 0;
+        if (!end) {
+          if (row.kind === 'stream') {
+            effects.ring(hog.x, 0.02, -hog.row, 0.5);
+            effects.burst('drop', hog.x, 0.05, -hog.row, 4, 0.8);
+          } else {
+            effects.burst('dust', hog.x, ground, -hog.row, row.ice ? 7 : 5, 0.9);
+          }
+        }
+      }
+      if (tally.springs !== seen.springs) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 8, 1.5);
+      if (tally.lanterns !== seen.lanterns) effects.burst('star', hog.x, ground + 0.5, -hog.row, 8, 1.3);
+      if (tally.nears !== seen.nears) effects.burst('star', hog.x, ground + 0.4, -hog.row, 6, 1.1);
+      if (end && !ended) {
+        ended = true;
+        if (end.cause === 'water') {
+          effects.ring(hog.x, 0.03, -hog.row, 0.8);
+          effects.burst('drop', hog.x, 0.1, -hog.row, 14, 1.5);
+        } else {
+          effects.burst('dust', hog.x, ground, -hog.row, 8, 1.2);
+        }
+      }
+      Object.assign(seen, tally);
+      effects.step(dt);
+    },
+  };
+}

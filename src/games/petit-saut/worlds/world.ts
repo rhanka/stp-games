@@ -1,0 +1,91 @@
+/** What a world is made of. A new world is one file of this shape, one line in index.ts and one name in ids.ts. */
+import type { Vec3 } from '../../../gl3d/types';
+import type { Paint } from '../art/model';
+import type { Rig, Twin } from '../art/twin';
+import type { Course, Kind } from '../rules';
+import type { WorldId } from './ids';
+
+export interface WorldTexts {
+  /** Label of the option. */
+  name: string;
+  /** "Record au jardin". */
+  record: string;
+  /** Status for the row ahead: 38 characters at most. */
+  ahead: { meadow: string; path: string; stream: string; special: string };
+  /** Status when the hero falls in the water: 38 characters at most. */
+  splash: string;
+  /** The small rule of this world, in one sentence for the game page. */
+  twist: string;
+}
+
+/** Something that stands on the ground, with its shadow. */
+export interface Prop extends Twin {
+  /** Width, depth and height in metres, for the shadow. */
+  shade: readonly [width: number, depth: number, height: number];
+  /** Radius of a pool of light on the ground, in metres. */
+  glow?: number;
+}
+
+/** Tones of a kind of row, as 0xrrggbb: two close shades, then what lies out of the columns. */
+export interface Ground {
+  base: number;
+  other: number;
+  side: number;
+  /** Marks on it: ruts, foam, seams. */
+  mark: number;
+  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints';
+}
+
+/** Small things in the air: `fall` and `drift` in metres per second. */
+export interface Air {
+  color: number;
+  count: number;
+  size: number;
+  fall: number;
+  drift: number;
+}
+
+export interface WorldData {
+  id: WorldId;
+  course: Course;
+  texts: { fr: WorldTexts; en: WorldTexts };
+  light: {
+    /** Direction to the light: always from the top left, behind the scene, so that fronts are darker than tops. */
+    sun: Vec3;
+    ambient: number;
+    /** Colour of the far rows: the sky of this world. */
+    sky: number;
+    fog: { near: number; far: number };
+    shadow: number;
+    /** From 0 to 1. */
+    shadowStrength: number;
+    /** The light of the lanterns. */
+    glow: number;
+    /** A night does not get darker with the dark theme. */
+    night?: boolean;
+  };
+  ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice or belt. */ special?: Ground };
+  /** Dust under the feet, then water. */
+  dust: number;
+  /** The bank under a meadow. */
+  bank: number;
+  drop: number;
+  air: Air;
+  paint: Paint;
+  /** The three obstacles. */
+  blocks: Readonly<Record<Kind, Prop>>;
+  /** Carts of `size` columns, for the kinds 1 to 3. Without `belt`, or on a belt. */
+  cart(size: number, kind: Kind, belt: boolean): Prop;
+  /** What floats, `size` columns long. Its top is a quarter of a metre above the water. */
+  float(size: number, dives: boolean): Prop;
+  /** Small things on free cells, never in the way: at most a hand high. */
+  decor: readonly Prop[];
+  /** Closes both sides of a meadow row, one metre wide. */
+  sides: readonly Prop[];
+  /** Taller things further away. */
+  far: readonly Prop[];
+  /** Under the hero that it throws. Only for a world with springs. */
+  spring?: Prop;
+  /** Crosses the sky from time to time. */
+  flyer: { rig: Rig; height: number; speed: number; flap: number; size: number };
+}

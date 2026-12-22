@@ -1,35 +1,33 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { padAt, VIEW } from './layout';
-import { createWorld, type Direction, isOver, requestHop, rowAt, stepWorld, type World } from './rules';
-import { drawScene } from './view';
+import { progress, TRACE_TIME } from './progress';
+import { createWorld, type Direction, hurry, isOver, requestHop, rowAt, stepWorld } from './rules';
+import { createStage } from './stage';
+import { fr as texts } from './texts';
+import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
+import { worldOf, WORLDS } from './worlds';
 
 const meta: GameMeta = {
   id: 'petit-saut',
-  title: 'Petit Saut',
-  summary: 'Aide un petit hérisson à traverser des prés, des chemins et des ruisseaux, un saut à la fois.',
-  learning: 'Observer un rythme, anticiper un déplacement et choisir le bon moment pour agir.',
-  rules: [
-    'Touche le décor, ou presse Entrée, pour sauter en avant.',
-    'Glisse le doigt, ou utilise les flèches, pour choisir la direction.',
-    'Sur un chemin, passe entre les charrettes.',
-    'Sur un ruisseau, saute de tronc en tronc : ils te portent.',
-    'Dans la prairie, rien ne presse : prends le temps de regarder.',
-    'Le score est la rangée la plus lointaine atteinte.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
   view: VIEW,
   options: [
+    { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: texts.worlds[id] })), default: 'jardin' },
     {
       id: 'rythme',
-      label: 'Rythme',
-      choices: [{ value: 'calme', label: 'Calme' }, { value: 'vif', label: 'Vif' }],
+      label: texts.options.pace,
+      choices: [{ value: 'calme', label: texts.paces.calme }, { value: 'vif', label: texts.paces.vif }],
       default: 'calme',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.options.view,
       choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
       default: '3d',
     },
@@ -43,48 +41,69 @@ const STRAIGHT = 1.5;
 /** Seconds during which the status says that the way is closed. */
 const NOTICE_TIME = 2.5;
 
-// Every status fits on one line at 360 px: 38 characters at most.
-
-const AHEAD = {
-  meadow: 'Prairie devant : un endroit sûr.',
-  path: 'Chemin devant : évite les charrettes.',
-  stream: 'Ruisseau devant : saute sur un tronc.',
-} as const;
-
-const BLOCKED = 'Passage fermé : essaie un autre côté.';
-
-function describe(world: World): string {
-  if (world.end) return world.end.cause === 'cart' ? 'Le hérisson se met en boule.' : 'Plouf ! Le hérisson flotte en boule.';
-  return AHEAD[rowAt(world, world.hog.row + 1).kind];
-}
-
-function conclude(world: World): Outcome {
-  const { best } = world;
-  const start = world.end?.cause === 'water'
-    ? 'Plouf ! Le hérisson flotte, tout va bien.'
-    : 'Bien à l’abri dans sa boule, le hérisson fait une pause.';
-  const reached = best === 0 ? 'La balade commence à peine.' : `Tu as traversé ${best} rangée${best > 1 ? 's' : ''}.`;
-  return { result: 'finished', score: best, message: `${start} ${reached}` };
-}
-
 function create(ctx: GameContext): GameInstance {
-  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme');
-  const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
-  const status = signal(describe(world));
+  const data = worldOf(ctx.options.monde);
+  const words = data.texts.fr;
+  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course);
+  const { hero } = progress.current;
+  const record = progress.current.best[data.id];
+  const stage = createStage(world, () => hero);
+  const init = { data, stage, texts, record };
+  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look: 'doux', hero }) : null;
+  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, portraits: createPortraits() });
+
+  const describe = (): string => {
+    if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
+    const ahead = rowAt(world, world.hog.row + 1);
+    return words.ahead[ahead.kind === 'path' && (ahead.ice || ahead.belt) ? 'special' : ahead.kind];
+  };
+
+  const status = signal(describe());
+  const hint = signal(texts.hint);
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
-  /** Row at the camera; it glides after the hedgehog. */
+  /** Row at the camera of the flat view; it glides after the hero. */
   let camera = 0;
   let gesture: { x: number; y: number; pad: Direction | null } | null = null;
   /** The shell reports a swipe right after the pointer events that were already handled here. */
   let swipeHandled = false;
   /** Seconds left for the message about a closed way. */
   let notice = 0;
+  /** Lanterns already written on the device. */
+  let kept = 0;
+  const opened: string[] = [];
+
+  /** Writes what the round has brought. A very short one leaves no trace, nor does a tutorial. */
+  function keep(): void {
+    if (world.time < TRACE_TIME || ctx.did) return;
+    const { lanterns } = world.tally;
+    for (const id of progress.add(data.id, world.best, lanterns - kept)) opened.push(texts.heroes[id].name);
+    kept = lanterns;
+  }
+
+  function conclude(): Outcome {
+    keep();
+    return {
+      result: 'finished',
+      score: world.best,
+      message: texts.outcome({
+        splash: world.end?.cause === 'water',
+        rows: world.best,
+        lanterns: world.tally.lanterns,
+        record: record > 0 && world.best > record ? words.record : null,
+        opened,
+      }),
+    };
+  }
 
   function hop(direction: Direction): void {
+    if (world.end) {
+      hurry(world);
+      return;
+    }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
-    status.value = BLOCKED;
+    status.value = texts.blocked;
   }
 
   function input(event: InputEvent): void {
@@ -117,34 +136,40 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     swipeHandled = false;
-    const { hop: before } = world.hog;
+    const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
-    const landed = before !== null && world.hog.hop !== before;
+    stage.update(dt);
+    const landed = world.tally.landings !== landings;
     // A hop kept for the landing can itself meet a closed way.
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
     camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
-    if (!world.end && notice > 0) status.value = BLOCKED;
-    else if (world.end || landed || !world.hog.hop) status.value = describe(world);
+    if (!world.end && notice > 0) status.value = texts.blocked;
+    else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = world.best;
-    if (isOver(world)) outcome.value = conclude(world);
+    if (world.best > 0) hint.value = '';
+    // At once: the page can be closed at any time.
+    if (world.tally.lanterns !== lanterns) keep();
+    if (isOver(world)) outcome.value = conclude();
   }
 
   return {
     status,
     score: computed(() => best.value),
     outcome,
+    hint,
     input,
     update,
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (solid) solid.drawOver(r, pressed);
-      else drawScene(r, world, r.reducedMotion ? world.hog.row : camera, pressed);
+      else flat!.draw(r, r.reducedMotion ? world.hog.row : camera, pressed);
     },
     render3d: solid ? (r3) => solid.draw(r3) : undefined,
     dispose() {
       gesture = null;
+      if (!outcome.peek()) keep();
     },
   };
 }

@@ -1,348 +1,365 @@
-/** Draws the world in a pseudo-3D view: rows from far to near, raised banks, side faces and soft shadows. */
+/**
+ * The flat view: rows from far to near, raised banks and pictures of the same cubes as in the 3D view. A world or a hero
+ * that exists in 3D is therefore already drawn here. It also holds the texts and the buttons that lie over both views.
+ */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { HERO_ART } from './art/heroes';
+import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
+import type { Rig, Twin } from './art/twin';
+import type { HeroId } from './heroes';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import {
-  type Block, BUMP_TIME, COLUMNS, type Direction, END_TIME, HOP_TIME, type Item, itemX, type Lane, type Meadow, type Row, rowAt,
-  type World,
-} from './rules';
+import { CART_SIZES, COLUMNS, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { HEADING, HEIGHTS, type Stage } from './stage';
+import type { Texts } from './texts';
+import { createTones, type Tones } from './tones';
+import { LANTERN } from './worlds/shared';
+import type { WorldData } from './worlds/world';
 
 /** Front edge of the camera row. */
 const ANCHOR = 360;
-/** Heights lean to the left, which shows the right side face of every box. */
-const LEAN = 0.25;
-const ELEVATION: Record<Row['kind'], number> = { meadow: 9, path: 4, stream: 0 };
-const LOG_HEIGHT = 9;
+/** Units for one metre of height. */
+const RISE = 34;
+const elevation = (row: Row) => HEIGHTS[row.kind] * RISE;
+const CUBE = CELL / 8;
 
-export interface Palette {
-  /** Towards the darkest and the lightest colour of the theme. */
-  shade(color: Color, amount: number): Color;
-  light(color: Color, amount: number): Color;
-  shadow: Color;
-  ground: Record<Row['kind'], Color>;
-  leaf: Color;
-  stone: Color;
-  wood: Color;
-  hay: Color;
-  pumpkin: Color;
-  spines: Color;
-  face: Color;
-  ink: Color;
+/** Stable variety for the scenery, without touching the seeded generator. */
+export const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
+
+export interface Painted {
+  sprite: Sprite;
+  /** One colour for each run. */
+  colors: Color[];
 }
 
-export function createPalette(theme: Theme): Palette {
-  const dark = theme.dark ? theme.background : theme.inverse;
-  const bright = theme.dark ? theme.inverse : theme.background;
-  const [blue, orange, , teal, green, yellow] = theme.pieces;
-  const shade = (color: Color, amount: number) => mix(color, dark, amount);
-  const light = (color: Color, amount: number) => mix(color, bright, amount);
-  const base = theme.background;
+/** All the cubes of a rig in one drawing, for a picture where nothing moves. */
+const viewsOf = ({ body, head, limb, top }: Rig): View[] => [body, head, limb, top].flatMap((part) => part?.cubes ?? []);
+
+const paintSprite = (sprite: Sprite, colorOf: (letter: string) => Color, shade: Color): Painted => ({
+  sprite,
+  // The fronts are darker than the tops, as in the scene.
+  colors: sprite.letters.map((letter, i) => (sprite.tops[i] ? colorOf(letter) : mix(colorOf(letter), shade, 0.2))),
+});
+
+/** Draws a picture with its feet on `x`, `y`. The runs overlap a little, so that no gap shows between them. */
+export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, y: number, cube = CUBE, turn = 0): void {
+  const { runs, height } = sprite;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const middle = -height / 2;
+  for (let i = 0, n = 0; i < colors.length; i++, n += 4) {
+    const width = runs[n + 2] * cube + 0.35;
+    const tall = runs[n + 3] * cube + 0.35;
+    if (turn === 0) {
+      r.rect(x + runs[n] * cube, y + runs[n + 1] * cube, width, tall, colors[i]);
+      continue;
+    }
+    // Turned around the middle of the picture.
+    const dx = (runs[n] + runs[n + 2] / 2) * cube;
+    const dy = (runs[n + 1] + runs[n + 3] / 2 - middle) * cube;
+    r.rect(x + dx * cos - dy * sin - width / 2, y + middle * cube + dx * sin + dy * cos - tall / 2, width, tall, colors[i], { rotation: turn });
+  }
+}
+
+/** Pictures of the heroes, made when they are first shown. */
+export function createPortraits() {
+  const known = new Map<string, Painted>();
+  let theme: Theme | null = null;
+  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, rolled = false): Painted => {
+    if (next !== theme) {
+      theme = next;
+      known.clear();
+    }
+    const key = `${hero} ${facing} ${rolled}`;
+    let found = known.get(key);
+    if (!found) {
+      const { rig, paint } = HERO_ART[hero];
+      const views = rolled && rig.ball ? rig.ball.cubes : viewsOf(rig);
+      found = paintSprite(spriteOf(readVoxels(views), facing), tones.heroColor(paint), tones.shade);
+      known.set(key, found);
+    }
+    return found;
+  };
+}
+
+interface Pictures {
+  blocks: Record<Kind, Painted>;
+  carts: Map<number, Painted>;
+  floats: Map<number, Painted>;
+  decor: Painted[];
+  sides: Painted[];
+  spring: Painted | null;
+  lantern: Painted;
+}
+
+const itemKey = (item: Item, { belt, velocity }: Lane) =>
+  item.size * 1000 + item.cargo * 100 + (belt ? 10 : 0) + (item.dive ? 20 : 0) + (velocity < 0 ? 1 : 0);
+
+function createPictures(data: WorldData, tones: Tones): Pictures {
+  const make = ({ cubes }: Twin, facing: Facing = 'right') => paintSprite(spriteOf(readVoxels(cubes), facing), tones.colorOf, tones.shade);
+  const carts = new Map<number, Painted>();
+  const floats = new Map<number, Painted>();
+  const lane: Lane = { kind: 'path', velocity: 1, loop: 14, items: [], ice: false, belt: false };
+  for (const velocity of [1, -1]) {
+    const facing = velocity > 0 ? 'right' : 'left';
+    for (const belt of data.course.belts ? [false, true] : [false]) {
+      for (const size of CART_SIZES) {
+        for (const cargo of [1, 2, 3] as const) {
+          carts.set(itemKey({ at: 0, size, cargo, dive: null }, { ...lane, belt, velocity }), make(data.cart(size, cargo, belt), facing));
+        }
+      }
+    }
+    for (const dives of data.course.dives ? [false, true] : [false]) {
+      for (const size of LOG_SIZES) {
+        const item: Item = { at: 0, size, cargo: 0, dive: dives ? { period: 6, at: 0 } : null };
+        floats.set(itemKey(item, { ...lane, velocity }), make(data.float(size, dives), facing));
+      }
+    }
+  }
   return {
-    shade,
-    light,
-    shadow: withAlpha(dark, 0.22),
-    ground: {
-      meadow: mix(green, base, 0.52),
-      path: mix(mix(orange, yellow, 0.5), base, 0.62),
-      stream: mix(mix(blue, teal, 0.45), base, 0.4),
-    },
-    leaf: shade(green, 0.2),
-    stone: theme.borderStrong,
-    wood: shade(orange, 0.38),
-    hay: yellow,
-    pumpkin: orange,
-    spines: shade(orange, 0.68),
-    face: light(orange, 0.72),
-    ink: dark,
+    blocks: { 1: make(data.blocks[1]), 2: make(data.blocks[2]), 3: make(data.blocks[3]) },
+    carts,
+    floats,
+    decor: data.decor.map((prop) => make(prop)),
+    sides: data.sides.map((prop) => make(prop)),
+    spring: data.spring ? make(data.spring) : null,
+    lantern: make(LANTERN),
   };
 }
 
 const screenX = (x: number) => (x + 0.5) * CELL;
-/** Stable variety for the scenery, without touching the seeded generator. */
-export const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
 
-/** A box standing on the ground: `y` is its front edge, `depth` goes away from the viewer. */
-function box(r: Renderer, p: Palette, x: number, y: number, width: number, depth: number, height: number, color: Color): void {
-  const lean = height * LEAN;
-  const right = x + width;
-  r.poly([x, y, right, y, right - lean, y - height, x - lean, y - height], color);
-  r.poly([right, y, right, y - depth, right - lean, y - depth - height, right - lean, y - height], p.shade(color, 0.28));
-  r.rect(x - lean, y - height - depth, width, depth, p.light(color, 0.25));
+function label(r: Renderer, text: string, x: number, y: number, size: number): void {
+  const width = r.measureText(text, size, { weight: 'bold' }) + 14;
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.raised, { radius: size * 0.5 });
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.borderStrong, { radius: size * 0.5, stroke: 1.5 });
+  r.text(text, x, y, size, r.theme.text, { weight: 'bold' });
 }
 
-function shadow(r: Renderer, p: Palette, x: number, y: number, width: number, depth: number): void {
-  r.rect(x - width / 2 + 3, y - depth / 2, width, depth, p.shadow, { radius: depth / 2 });
+/** The label of the best row, on the right of its ribbon. */
+export function drawRecord(r: Renderer, texts: Texts, record: number, y: number): void {
+  if (y > 70 && y < FIELD_HEIGHT - 10) label(r, texts.record(record), VIEW.width - 46, y, 13);
 }
 
-function drawBlock(r: Renderer, p: Palette, block: Block, x: number, y: number): void {
-  shadow(r, p, x, y - 9, 34, 15);
-  if (block === 'bush') {
-    r.circle(x - 8, y - 14, 10, p.shade(p.leaf, 0.25));
-    r.circle(x + 8, y - 14, 10, p.shade(p.leaf, 0.35));
-    r.circle(x, y - 21, 12, p.leaf);
-    r.circle(x - 4, y - 25, 5, p.light(p.leaf, 0.25));
-    for (const [dx, dy] of [[-9, -15], [7, -19], [2, -11]]) r.circle(x + dx, y + dy, 2, p.face);
-  } else if (block === 'stone') {
-    r.poly([x - 16, y - 6, x - 13, y - 18, x + 13, y - 18, x + 16, y - 6, x + 10, y - 3, x - 11, y - 3], p.shade(p.stone, 0.25));
-    r.poly([x - 13, y - 18, x - 6, y - 27, x + 7, y - 26, x + 13, y - 18, x + 4, y - 14, x - 6, y - 14], p.light(p.stone, 0.2));
-  } else {
-    r.rect(x - 12, y - 20, 24, 17, p.shade(p.wood, 0.15), { radius: 5 });
-    r.rect(x - 12, y - 27, 24, 13, p.light(p.wood, 0.5), { radius: 6.5 });
-    r.rect(x - 7, y - 24, 14, 7, p.wood, { radius: 3.5, stroke: 1.5 });
-  }
+export function drawButton(r: Renderer, box: { x: number; y: number; width: number; height: number }, main: boolean, down: boolean): number {
+  const { theme } = r;
+  const { x, y, width, height } = box;
+  const top = down ? y + 3 : y;
+  r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 12 });
+  r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, { radius: 12 });
+  if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 12, stroke: 1.5 });
+  return top + (height - 3) / 2;
 }
 
-function drawMeadow(r: Renderer, p: Palette, meadow: Meadow, index: number, y: number): void {
-  for (let column = 0; column < COLUMNS; column++) {
-    const block = meadow.blocks[column];
-    const x = screenX(column);
-    if (block) {
-      drawBlock(r, p, block, x, y - 5);
-      continue;
-    }
-    const seed = scatter(index, column);
-    const tx = x - 10 + (seed % 20);
-    if (seed % 3 === 0) {
-      for (const lean of [-4, 0, 4]) r.line(tx, y - 12, tx + lean, y - 18, 1.5, p.leaf);
-    } else if (seed % 7 === 1) {
-      r.line(tx, y - 12, tx, y - 19, 1.5, p.leaf);
-      for (const [dx, dy] of [[-2.5, 0], [2.5, 0], [0, -2.5], [0, 2.5]]) r.circle(tx + dx, y - 21 + dy, 2, p.light(p.hay, 0.6));
-      r.circle(tx, y - 21, 1.6, p.pumpkin);
-    }
-  }
+export function drawArrow(r: Renderer, x: number, y: number, direction: Direction, color: Color): void {
+  const [hx, hy] = HEADING[direction];
+  r.line(x - hx * 11, y - hy * 11, x + hx * 4, y + hy * 4, 5, color);
+  r.poly([x + hx * 14, y + hy * 14, x + hx * 2 - hy * 10, y + hy * 2 + hx * 10, x + hx * 2 + hy * 10, y + hy * 2 - hx * 10], color);
 }
 
-function drawCart(r: Renderer, p: Palette, item: Item, x: number, y: number, forward: 1 | -1): void {
-  const width = item.size * CELL;
-  const left = x - width / 2;
-  shadow(r, p, x, y - 13, width + 6, 26);
-  // The shaft shows which way the cart rolls.
-  const nose = x + (forward * width) / 2;
-  r.line(nose, y - 13, nose + forward * 9, y - 10, 3, p.wood);
-  r.circle(nose + forward * 10, y - 10, 3, p.wood);
-  box(r, p, left, y - 8, width, 20, 9, p.wood);
-  const top = y - 19;
-  if (item.cargo === 'hay') {
-    r.rect(left + 2, top - 19, width - 9, 22, p.hay, { radius: 10 });
-    for (let i = 0; i < 4; i++) {
-      const sx = left + 10 + (i * (width - 24)) / 3;
-      r.line(sx, top - 3, sx + 4, top - 12, 1.5, p.shade(p.hay, 0.3));
-    }
-  } else if (item.cargo === 'pumpkins') {
-    const count = Math.max(2, Math.floor(width / 24));
-    for (let i = 0; i < count; i++) {
-      const cx = left + 12 + (i * (width - 28)) / (count - 1);
-      r.circle(cx, top - 7, 10, p.pumpkin);
-      r.rect(cx - 3.5, top - 16, 7, 18, p.shade(p.pumpkin, 0.2), { radius: 3.5, stroke: 1.5 });
-      r.line(cx, top - 16, cx + 2, top - 20, 2.5, p.leaf);
-    }
-  } else {
-    const side = (width - 14) / 2;
-    for (const cx of [left + 4, left + 8 + side]) {
-      box(r, p, cx, top + 2, side, 9, 12, p.light(p.wood, 0.45));
-      r.line(cx + 2, top, cx + side - 5, top - 8, 1.5, p.wood);
-    }
-  }
-  for (const wx of [left + 11, left + width - 11]) {
-    r.circle(wx, y - 7, 7, p.shade(p.wood, 0.55));
-    r.circle(wx, y - 7, 4.5, p.light(p.wood, 0.4), { stroke: 1.5 });
-    r.circle(wx, y - 7, 1.5, p.light(p.wood, 0.4));
-  }
-}
-
-function drawLog(r: Renderer, p: Palette, item: Item, x: number, y: number): void {
-  const width = item.size * CELL;
-  const left = x - width / 2;
-  r.rect(left - 3, y - 13, width + 8, 13, p.shadow, { radius: 6 });
-  r.rect(left, y - 33, width, 28, p.shade(p.wood, 0.3), { radius: 13 });
-  r.rect(left, y - 35, width, 22, p.light(p.wood, 0.12), { radius: 11 });
-  r.rect(left + 10, y - 32, width - 34, 5, p.light(p.wood, 0.35), { radius: 2.5 });
-  r.line(left + 18, y - 19, left + width * 0.55, y - 19, 1.5, p.shade(p.wood, 0.3));
-  // Cut end with its rings.
-  r.circle(left + width - 12, y - 20, 11, p.light(p.wood, 0.55));
-  r.circle(left + width - 12, y - 20, 7, p.wood, { stroke: 1.5 });
-  r.circle(left + width - 12, y - 20, 2, p.wood);
-}
-
-function drawLane(r: Renderer, p: Palette, lane: Lane, y: number, time: number): void {
-  const forward = lane.velocity > 0 ? 1 : -1;
-  const ground = p.ground[lane.kind];
-  if (lane.kind === 'path') {
-    r.rect(0, y - 35, VIEW.width, 3, p.shade(ground, 0.12));
-    r.rect(0, y - 11, VIEW.width, 3, p.shade(ground, 0.12));
-    for (let x = 45; x < VIEW.width; x += 90) {
-      for (const dy of [-5, 5]) r.line(x - forward * 5, y - 21 + dy, x, y - 21, 2, p.shade(ground, 0.25));
-    }
-  } else {
-    // Ripples drift with the current.
-    const drift = (((lane.velocity * time * CELL) % 60) + 60) % 60;
-    for (let x = drift - 60; x < VIEW.width + 20; x += 60) {
-      r.line(x, y - 36, x + 16, y - 36, 2, p.light(ground, 0.5));
-      r.line(x + 30, y - 6, x + 44, y - 6, 2, p.light(ground, 0.5));
-    }
-  }
-  for (const item of lane.items) {
-    const x = screenX(itemX(lane, item, time));
-    const reach = (item.size * CELL) / 2 + 16;
-    if (x < -reach || x > VIEW.width + reach) continue;
-    if (lane.kind === 'path') drawCart(r, p, item, x, y - 4, forward);
-    else drawLog(r, p, item, x, y);
-  }
-}
-
-export const HEADING: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-
-function drawHedgehog(r: Renderer, p: Palette, x: number, y: number, facing: Direction): void {
-  const [hx, hy] = HEADING[facing];
-  const cx = x;
-  const cy = y - 13;
-  for (const side of [-1, 1]) r.circle(cx + (hx === 0 ? side * 7 : side * 5), y - 2, 3.5, p.face);
-  r.circle(cx, cy, 14, p.light(p.spines, 0.75));
-  for (let i = 0; i < 12; i++) {
-    const angle = (i * Math.PI) / 6;
-    const ax = Math.cos(angle);
-    const ay = Math.sin(angle);
-    r.poly([cx + ax * 17, cy + ay * 16, cx - ay * 4 + ax * 10, cy + ax * 4 + ay * 10, cx + ay * 4 + ax * 10, cy - ax * 4 + ay * 10], p.spines);
-  }
-  r.circle(cx, cy, 12.5, p.spines);
-  for (const [dx, dy] of [[-5, -4], [0, -6], [5, -4], [-3, 1], [3, 1]]) {
-    r.line(cx + dx - hx * 4, cy + dy, cx + dx - hx * 7, cy + dy - 3, 1.5, p.light(p.spines, 0.45));
-  }
-  if (facing === 'up') {
-    // Seen from behind: two ears and the tip of the nose.
-    for (const side of [-1, 1]) r.circle(cx + side * 7, cy - 10, 3.5, p.face);
-    r.circle(cx, cy - 15, 2.5, p.ink);
-    return;
-  }
-  const fx = cx + hx * 8;
-  const fy = cy + 3 + hy * 2;
-  r.circle(fx, fy, 8, p.face);
-  if (hy !== 0) {
-    for (const side of [-1, 1]) r.circle(fx + side * 3.5, fy - 2, 1.7, p.ink);
-    r.circle(fx, fy + 3, 2.3, p.ink);
-  } else {
-    r.circle(fx + hx * 7, fy + 2, 4, p.face);
-    r.circle(fx + hx * 10.5, fy + 1, 2.3, p.ink);
-    r.circle(fx + hx * 2, fy - 2, 1.8, p.ink);
-  }
-}
-
-/** Rolled up and safe: a spiny ball with a sleepy smile. */
-function drawBall(r: Renderer, p: Palette, x: number, y: number, turn: number): void {
-  for (let i = 0; i < 14; i++) {
-    const angle = turn + (i * Math.PI) / 7;
-    const ax = Math.cos(angle);
-    const ay = Math.sin(angle);
-    r.poly([x + ax * 18, y + ay * 18, x - ay * 4 + ax * 11, y + ax * 4 + ay * 11, x + ay * 4 + ax * 11, y - ax * 4 + ay * 11], p.spines);
-  }
-  r.circle(x, y, 13.5, p.spines);
-  r.circle(x, y + 2, 7.5, p.face);
-  for (const side of [-1, 1]) r.line(x + side * 4.5, y + 1, x + side * 2, y + 1, 1.5, p.ink);
-  r.circle(x, y + 4.5, 1.8, p.ink);
-}
-
-const surfaceOf = (row: Row) => ELEVATION[row.kind] + (row.kind === 'stream' ? LOG_HEIGHT : 0);
-
-function drawHero(r: Renderer, p: Palette, world: World, frontY: (row: number) => number): void {
-  const { hog, end } = world;
-  const row = rowAt(world, hog.row);
-  if (end) {
-    const t = r.reducedMotion ? 1 : 1 - (1 - end.elapsed / END_TIME) ** 2;
-    const x = screenX(hog.x);
-    if (end.cause === 'water') {
-      const y = frontY(hog.row) - 27;
-      const ring = p.light(p.ground.stream, 0.6);
-      r.circle(x, y + 3, 18 + 12 * t, withAlpha(ring, 1 - 0.5 * t), { stroke: 2.5 });
-      r.circle(x, y + 3, 17 + 5 * t, ring, { stroke: 2 });
-      drawBall(r, p, x, y - 4 * (1 - t), 0);
-      return;
-    }
-    // The ball rolls to the near side of the path while the cart waits.
-    const forward = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
-    const bx = Math.min(VIEW.width - 20, Math.max(20, x + forward * 14 * t));
-    const by = frontY(hog.row) - 24 + 14 * t;
-    shadow(r, p, bx, by + 14, 30, 11);
-    drawBall(r, p, bx, by, forward * t * Math.PI * 2);
-    return;
-  }
-  if (hog.hop) {
-    const { fromRow, fromX, toRow, toX, elapsed } = hog.hop;
-    const t = r.reducedMotion ? 1 : Math.min(1, elapsed / HOP_TIME);
-    const ground = mixNumber(frontY(fromRow) - surfaceOf(rowAt(world, fromRow)), frontY(toRow) - surfaceOf(rowAt(world, toRow)), t) - 11;
-    const x = screenX(mixNumber(fromX, toX, t));
-    shadow(r, p, x, ground - 1, 26, 10);
-    drawHedgehog(r, p, x, ground - Math.sin(Math.PI * t) * 15, hog.facing);
-    return;
-  }
-  const nudge = hog.bump === null || r.reducedMotion ? 0 : Math.sin((Math.PI * hog.bump) / BUMP_TIME) * 5;
-  const [hx, hy] = HEADING[hog.facing];
-  const x = screenX(hog.x) + hx * nudge;
-  const ground = frontY(hog.row) - surfaceOf(row) - 11 + hy * nudge;
-  shadow(r, p, x, ground - 1, 28, 11);
-  drawHedgehog(r, p, x, ground, hog.facing);
-}
-
-export const mixNumber = (a: number, b: number, t: number) => a + (b - a) * t;
-
-function drawPad(r: Renderer, pressed: Direction | null): void {
+export function drawPad(r: Renderer, pressed: Direction | null): void {
   const { theme } = r;
   r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
   r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
   for (const direction of PAD) {
-    const { x, y, width, height } = padButton(direction);
+    const box = padButton(direction);
     const main = direction === 'up';
-    const down = direction === pressed;
-    const top = down ? y + 3 : y;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 12 });
-    r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, { radius: 12 });
-    if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 12, stroke: 1.5 });
-    const cx = x + width / 2;
-    const cy = top + (height - 3) / 2;
-    const [hx, hy] = HEADING[direction];
-    const color = main ? theme.accentText : theme.text;
-    r.line(cx - hx * 11, cy - hy * 11, cx + hx * 4, cy + hy * 4, 5, color);
-    r.poly([cx + hx * 14, cy + hy * 14, cx + hx * 2 - hy * 10, cy + hy * 2 + hx * 10, cx + hx * 2 + hy * 10, cy + hy * 2 - hx * 10], color);
+    const y = drawButton(r, box, main, direction === pressed);
+    drawArrow(r, box.x + box.width / 2, y, direction, main ? theme.accentText : theme.text);
   }
 }
 
 /** Texts and buttons, the same over both views. */
 export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
-  if (world.best === 0 && !world.end) {
-    const hint = 'Touche le décor ou presse Entrée';
-    const width = r.measureText(hint, 15, { weight: 'bold' }) + 32;
-    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.raised, { radius: 18 });
-    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.borderStrong, { radius: 18, stroke: 1.5 });
-    r.text(hint, VIEW.width / 2, 32, 15, r.theme.text, { weight: 'bold' });
+  const { theme } = r;
+  const { lanterns } = world.tally;
+  if (lanterns > 0) {
+    const text = String(lanterns);
+    const width = 46 + r.measureText(text, 17, { weight: 'bold' });
+    r.rect(8, 8, width, 34, theme.raised, { radius: 17 });
+    r.rect(8, 8, width, 34, theme.borderStrong, { radius: 17, stroke: 1.5 });
+    r.rect(20, 14, 10, 3, theme.text, { radius: 1.5 });
+    r.rect(17, 17, 16, 15, theme.warning, { radius: 6 });
+    r.rect(20, 32, 10, 3, theme.text, { radius: 1.5 });
+    r.text(text, 40, 26, 17, theme.text, { weight: 'bold', align: 'left' });
   }
   drawPad(r, pressed);
 }
 
-/** `camera` is the row, possibly fractional, held near the bottom of the view. */
-export function drawScene(r: Renderer, world: World, camera: number, pressed: Direction | null): void {
-  const p = createPalette(r.theme);
-  const frontY = (row: number) => ANCHOR + (camera - row) * ROW_DEPTH;
-  const { hog } = world;
-  // Drawn with the nearest row it touches: the ball beside a cart rolls onto the edge of the next row.
-  const heroRow = hog.hop ? Math.min(hog.hop.fromRow, hog.hop.toRow) : world.end?.cause === 'cart' ? hog.row - 1 : hog.row;
-  const far = Math.min(world.rows.length - 1, Math.ceil(camera + ANCHOR / ROW_DEPTH) + 1);
-  const near = Math.floor(camera - (FIELD_HEIGHT - ANCHOR) / ROW_DEPTH) - 1;
-  r.clear();
-  for (let index = far; index >= near; index--) {
-    const row = rowAt(world, index);
-    const y = frontY(index) - ELEVATION[row.kind];
-    const ground = p.ground[row.kind];
-    r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH, index % 2 === 0 ? ground : p.shade(ground, 0.05));
-    // Front face of the bank; a nearer row that is as high hides it.
-    r.rect(0, y, VIEW.width, ELEVATION[row.kind], p.shade(ground, 0.32));
-    if (row.kind === 'meadow') drawMeadow(r, p, row, index, y);
-    else drawLane(r, p, row, y, world.time);
-    if (index > 0 && index % 10 === 0) {
-      // Small milestone at the side of the row.
-      r.rect(4, y - 40, 30, 17, r.theme.raised, { radius: 4 });
-      r.rect(4, y - 40, 30, 17, r.theme.borderStrong, { radius: 4, stroke: 1.5 });
-      r.text(String(index), 19, y - 31, 12, r.theme.text, { weight: 'bold' });
-    }
-    if (index === heroRow) drawHero(r, p, world, frontY);
-  }
-  drawControls(r, world, pressed);
+export interface FlatView {
+  /** `camera` is the row, possibly fractional, held near the bottom of the view. */
+  draw(r: Renderer, camera: number, pressed: Direction | null): void;
 }
+
+export interface FlatInit {
+  data: WorldData;
+  hero: () => HeroId;
+  stage: Stage;
+  texts: Texts;
+  record: number;
+  portraits: ReturnType<typeof createPortraits>;
+}
+
+export function createFlatView(world: World, { data, hero, stage, texts, record, portraits }: FlatInit): FlatView {
+  let theme: Theme | null = null;
+  let tones: Tones;
+  let pictures: Pictures;
+  let r: Renderer;
+  let camera = 0;
+  const frontY = (row: number) => ANCHOR + (camera - row) * ROW_DEPTH;
+
+  const shadow = (x: number, y: number, width: number, depth: number) =>
+    r.rect(x - width / 2 + 5, y - depth / 2, width, depth, tones.shadow, { radius: 3 });
+
+  const drawMeadow = (meadow: Meadow, index: number, y: number) => {
+    for (let column = 0; column < COLUMNS; column++) {
+      const x = screenX(column);
+      const block = meadow.blocks[column];
+      const feet = y - ROW_DEPTH / 2;
+      if (block) {
+        shadow(x, feet + 5, 34, 24);
+        drawSprite(r, pictures.blocks[block], x, feet);
+      } else if (column === meadow.spring && pictures.spring) {
+        shadow(x, feet + 4, 30, 20);
+        drawSprite(r, pictures.spring, x, feet);
+      } else if (column === meadow.lantern) {
+        if (world.gathered.has(index)) continue;
+        r.circle(x, feet, 17, tones.glow);
+        shadow(x, feet + 6, 16, 8);
+        drawSprite(r, pictures.lantern, x, feet - 4);
+      } else if (scatter(index, column) % 3 === 0) {
+        const seed = scatter(index, column);
+        drawSprite(r, pictures.decor[seed % pictures.decor.length], x - 8 + (seed % 5) * 4, feet - 8);
+      }
+    }
+  };
+
+  const drawLane = (lane: Lane, index: number, y: number) => {
+    const special = lane.ice || lane.belt;
+    const tone = tones.ground[special ? 'special' : lane.kind];
+    const drift = (((lane.velocity * world.time * CELL) % 60) + 60) % 60;
+    if (lane.kind === 'stream') {
+      for (let x = drift - 60; x < VIEW.width + 20; x += 60) {
+        r.rect(x, y - 39, 20, 4, tone.mark);
+        r.rect(x + 32, y - 7, 15, 4, tone.mark);
+      }
+    } else if (tone.pattern === 'planks') {
+      for (let x = (lane.belt ? drift % 20 : 0) - 20; x < VIEW.width; x += 20) r.rect(x, y - ROW_DEPTH, 2, ROW_DEPTH, tone.mark);
+    } else {
+      r.rect(0, y - 37, VIEW.width, 4, tone.mark);
+      r.rect(0, y - 11, VIEW.width, 4, tone.mark);
+    }
+    if (lane.belt) {
+      const forward = lane.velocity > 0 ? 1 : -1;
+      for (let x = drift - 60; x < VIEW.width + 20; x += 60) {
+        r.poly([x + forward * 8, y - 22, x - forward * 5, y - 32, x - forward * 5, y - 12], tone.other);
+      }
+    }
+    for (const item of lane.items) {
+      const x = screenX(itemX(lane, item, world.time));
+      const reach = (item.size * CELL) / 2 + 16;
+      if (x < -reach || x > VIEW.width + reach) continue;
+      const feet = y - ROW_DEPTH / 2;
+      if (item.cargo) {
+        shadow(x, feet + 5, item.size * CELL, 30);
+        drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
+      } else {
+        drawFloat(item, lane, x, feet, index);
+      }
+    }
+  };
+
+  const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
+    const left = item.dive ? item.dive.period - DIVE.under - sinceDive(item, world.time) : 9;
+    if (left > 0) {
+      shadow(x, feet + 5, item.size * CELL, 26);
+      drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet);
+    }
+    if (left > DIVE.warn) return;
+    for (let bubble = 0; bubble < 6; bubble++) {
+      const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
+      r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, { stroke: 1.5 });
+    }
+  };
+
+  const drawHero = () => {
+    const still = r.reducedMotion;
+    stage.look(still);
+    const { place, moment } = stage;
+    const { facing } = world.hog;
+    const x = screenX(place.x);
+    const base = frontY(place.row) - ROW_DEPTH / 2;
+    const feet = base - (place.ground + place.lift) * RISE;
+    if (moment.end >= 0) {
+      const t = moment.end;
+      if (moment.water) {
+        const ring = withAlpha(tones.specks.drop, 1);
+        r.circle(x, base, 20 + 12 * t, ring, { stroke: 2.5 });
+        r.circle(x, base, 18 + 4 * t, ring, { stroke: 2 });
+      } else {
+        shadow(x, feet, 30, 14);
+      }
+      // The hedgehog rolls once, the others lie down on their back.
+      const rolled = HERO_ART[hero()].rig.ball !== undefined;
+      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled);
+      drawSprite(r, picture, x, feet, CUBE, moment.push * (rolled ? Math.PI * 2 * t : Math.PI * Math.min(1, t * 1.5)));
+      return;
+    }
+    shadow(x, base - place.under * RISE, 28 - place.lift * 10, 13);
+    drawSprite(r, portraits(tones, r.theme, hero(), facing), x, feet);
+  };
+
+  return {
+    draw(renderer, at, pressed) {
+      r = renderer;
+      camera = at;
+      if (r.theme !== theme) {
+        theme = r.theme;
+        tones = createTones(data, theme);
+        pictures = createPictures(data, tones);
+      }
+      const { hog } = world;
+      // Drawn with the nearest row it touches: the hero beside a cart rests on the edge of the next row.
+      const heroRow = hog.hop ? Math.min(hog.hop.fromRow, hog.hop.toRow) : world.end?.cause === 'cart' ? hog.row - 1 : hog.row;
+      const far = Math.min(world.rows.length - 1, Math.ceil(camera + ANCHOR / ROW_DEPTH) + 1);
+      const near = Math.floor(camera - (FIELD_HEIGHT - ANCHOR) / ROW_DEPTH) - 1;
+      r.clear(tones.sky);
+      for (let index = far; index >= near; index--) {
+        const row = rowAt(world, index);
+        const rise = elevation(row);
+        const y = frontY(index) - rise;
+        const special = row.kind !== 'stream' && (row.ice || (row.kind === 'path' && row.belt));
+        const tone = tones.ground[special ? 'special' : row.kind];
+        r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
+        if (tone.pattern === 'patches') {
+          for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
+        }
+        // Front face of the bank; a nearer row that is as high hides it.
+        if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);
+        if (row.kind === 'meadow') {
+          r.rect(0, y, VIEW.width, 3, tone.front);
+          drawMeadow(row, index, y);
+        } else {
+          drawLane(row, index, y);
+        }
+        if (record > 0 && index === record) {
+          for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
+          drawRecord(r, texts, record, y - ROW_DEPTH);
+        }
+        if (index > 0 && index % 10 === 0) label(r, String(index), 19, y - 31, 12);
+        if (index === heroRow) drawHero();
+      }
+      if (!r.reducedMotion) {
+        stage.effects.each((kind, x, y, z, size, left) => {
+          const px = screenX(x);
+          const py = frontY(-z) - ROW_DEPTH / 2 - y * RISE;
+          const wide = size * CELL;
+          if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), { stroke: 2.5 });
+          else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? { rotation: Math.PI / 4 } : undefined);
+        });
+      }
+      drawControls(r, world, pressed);
+    },
+  };
+}
+

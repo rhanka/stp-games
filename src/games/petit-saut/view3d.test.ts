@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import type { Camera, MutableVec3 } from '../../gl3d/types';
@@ -6,17 +6,23 @@ import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { FIELD_HEIGHT } from './layout';
+import { progress } from './progress';
+import { fr } from './texts';
 import { sightAt } from './view3d';
+import { WORLDS, worldOf } from './worlds';
+
+beforeEach(() => progress.erase());
 
 const { meta } = module;
-const create = (seed: number, vue = '3d', rythme = 'calme') => module.create(createTestContext({ seed, meta, options: { vue, rythme } }));
+const create = (seed: number, vue = '3d', more: Record<string, string> = {}) => module.create(createTestContext({ seed, meta, options: { vue, ...more } }));
 const scene = (game: GameInstance, reducedMotion = false) => createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
 
-const ENDINGS = ['Le hérisson se met en boule.', 'Plouf ! Le hérisson flotte en boule.'];
+const ENDINGS = [fr.heroes.herisson.rest, worldOf('jardin').texts.fr.splash];
+const aside = (i: number) => (i % 1500 < 750 ? 'right' : 'left');
 /** The same requests on every game: forward, with a step aside now and then. */
 const play = (game: GameInstance, seconds: number, each: () => void) => {
   for (let i = 0; i < seconds / STEP && !game.outcome.value; i++) {
-    if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+    if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
     game.update(STEP);
     each();
   }
@@ -38,6 +44,7 @@ describe('3D view', () => {
   it('keeps the rules: the same requests give the same round in both views', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const rounds = ['2d', '3d'].map((vue) => {
+        progress.erase();
         const game = create(seed, vue);
         const story: unknown[] = [];
         play(game, 60, () => story.push(game.status.value, game.score.value));
@@ -52,10 +59,10 @@ describe('3D view', () => {
     const { camera } = scene(create(1), true);
     for (const x of [-0.5, 8.5]) expect(shown(camera!, x, 0.22, 0)).not.toBeNull();
     const ground: MutableVec3 = [0, 0, 0];
-    // Rows are known up to 13 ahead of the hedgehog, and drawn down to 5 behind it.
+    // Rows are known up to 16 ahead of the hedgehog, and drawn from 5 behind it to 14 ahead.
     for (const x of [0, 360]) {
       expect(pickGround(camera!, x, 0, ground)).toBe(true);
-      expect(-ground[2]).toBeLessThan(13.5);
+      expect(-ground[2]).toBeLessThan(14.5);
       expect(Math.abs(ground[0] - 4)).toBeLessThan(7.5);
       expect(pickGround(camera!, x, FIELD_HEIGHT, ground)).toBe(true);
       expect(-ground[2]).toBeGreaterThan(-5.5);
@@ -68,15 +75,15 @@ describe('3D view', () => {
     for (let y = 0; y <= FIELD_HEIGHT; y += 6) {
       expect(pickGround(camera!, 360, y, ground)).toBe(true);
       const row = Math.round(-ground[2]);
-      expect(ground[0] - 4).toBeLessThan(sightAt(row - 2.5));
+      expect(ground[0] - 4).toBeLessThan(sightAt(row - 3.1));
     }
   });
 
   it('stays within the budget during whole rounds, at both paces', () => {
     let most = 0;
-    for (const rythme of ['calme', 'vif']) {
+    for (const monde of WORLDS.map(({ id }) => id)) {
       for (let seed = 1; seed <= 6; seed++) {
-        const game = create(seed, '3d', rythme);
+        const game = create(seed, '3d', { monde, rythme: seed % 2 ? 'calme' : 'vif' });
         const r3 = createRecordingRenderer3D(meta.view);
         let frame = 0;
         play(game, 60, () => {
@@ -87,7 +94,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(40_000);
+    expect(most).toBeLessThan(48_000);
     expect(most).toBeGreaterThan(5_000);
   });
 
@@ -96,7 +103,7 @@ describe('3D view', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const game = create(seed);
       for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
-        if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+        if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
         game.update(STEP);
       }
       causes.add(game.status.value);
@@ -120,13 +127,12 @@ describe('3D view', () => {
     expect(middle(true)).toBe(settled);
   });
 
-  it('draws the hint, the buttons and the milestones over the scene, without a clear', () => {
+  it('draws the buttons and the milestones over the scene, without a clear', () => {
     const game = create(2);
     const r = createRecordingRenderer(meta.view);
     scene(game);
     game.render(r);
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
-    expect(r.texts()).toContain('Touche le décor ou presse Entrée');
     expect(r.texts()).toContain('10');
   });
 });
