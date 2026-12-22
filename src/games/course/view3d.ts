@@ -8,22 +8,28 @@ import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Palette, paletteOf, petals } from './palette';
 import { EFFECT, type Kart, type PilotId, type Race } from './rules';
 import type { Texts } from './texts';
-import { type Decor, POSTS } from './track';
+import { clamp, type Decor, POSTS } from './track';
 import { liftOf, PODIUM_X } from './view';
 
 const AREA = { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT };
 const DEGREES = Math.PI / 180;
 
-/** The camera of the race, then a calmer one, higher and further, for reduced motion: the ground passes more slowly. */
+/**
+ * The camera of the race, then a calmer one, higher and further, for reduced motion: the ground passes more slowly. The first
+ * one is as low as the scenery, and swings over it in a hairpin: what comes nearer than `clear` metres makes way. The other
+ * one looks from above everything.
+ */
 const RIGS = {
-  lively: { distance: 8.6, pitch: 23 * DEGREES, fov: 58 * DEGREES, lead: 2.6, height: 1 },
-  calm: { distance: 14, pitch: 42 * DEGREES, fov: 50 * DEGREES, lead: 4, height: 0 },
+  lively: { distance: 8.6, pitch: 23 * DEGREES, fov: 58 * DEGREES, lead: 2.6, height: 1, clear: 2.6 },
+  calm: { distance: 14, pitch: 42 * DEGREES, fov: 50 * DEGREES, lead: 4, height: 0, clear: 0 },
 } as const;
 type Rig = (typeof RIGS)[keyof typeof RIGS];
 
 /** Metres from the kart at which the scene ends, hidden by the fog. */
 const FAR = 88;
 const FOG = { near: 48, far: 84 };
+/** Metres over which the scenery shrinks before the camera reaches it. */
+const MAKE_WAY = 3;
 const TILE = 10;
 const WHEEL = 0.32;
 /** Heights of the podium. */
@@ -65,7 +71,7 @@ export function createView3D(race: Race, texts: Texts): View3D {
       const rules = r3.reducedMotion ? RIGS.calm : RIGS.lively;
       aimCamera(camera, eye, rules);
       r3.begin(camera, look);
-      drawRace(r3, p, race, eye, createSight(eye, rules));
+      drawRace(r3, p, race, eye, rules, createSight(eye, rules));
     },
     drawOver(r) {
       if (race.phase !== 'podium' && race.phase !== 'over') return;
@@ -101,7 +107,7 @@ function createSight(eye: Eye, { distance, pitch, fov, lead }: Rig): Sight {
   };
 }
 
-function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, seen: Sight): void {
+function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, seen: Sight): void {
   const { track, karts, clock } = race;
   const still = r3.reducedMotion;
   const time = still ? 0 : clock;
@@ -134,15 +140,21 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, seen: Sight)
     }
     r3.pop();
   }
-  if (seen(track.x[0], track.z[0], half + 4)) drawStart(r3, p, race);
+  if (seen(track.x[0], track.z[0], half + POSTS + 3)) drawStart(r3, p, race);
 
+  const back = rig.distance * Math.cos(rig.pitch) - rig.lead;
+  const cameraX = eye.x + Math.sin(eye.yaw) * back;
+  const cameraZ = eye.z + Math.cos(eye.yaw) * back;
   for (const thing of track.decor) {
     if (!seen(thing.x, thing.z, 2.5)) continue;
-    r3.shadow(thing.x, 0.01, thing.z, 3.2 * thing.size, 3.2 * thing.size);
+    const gap = Math.hypot(thing.x - cameraX, thing.z - cameraZ);
+    const size = rig.clear === 0 ? thing.size : thing.size * clamp((gap - rig.clear) / MAKE_WAY, 0, 1);
+    if (size === 0) continue;
+    r3.shadow(thing.x, 0.01, thing.z, 3.2 * size, 3.2 * size);
     r3.push();
     r3.translate(thing.x, 0, thing.z);
     r3.rotateY(thing.turn);
-    r3.scale(thing.size);
+    r3.scale(size);
     drawDecor(r3, p, race, thing);
     r3.pop();
   }
@@ -167,6 +179,9 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, seen: Sight)
   for (let i = 0; i < karts.length; i++) if (seen(karts[i].x, karts[i].z, 2.5)) drawRacer(r3, p, race, i);
 }
 
+/** Height of the middle of the banner: the camera passes under it, and the poles stand where nobody drives. */
+const ARCH = 5.6;
+
 function drawStart(r3: Renderer3D, p: Palette, race: Race): void {
   const { track } = race;
   const { half } = track;
@@ -174,15 +189,16 @@ function drawStart(r3: Renderer3D, p: Palette, race: Race): void {
   r3.translate(track.x[0], 0, track.z[0]);
   r3.rotateY(track.heading[0]);
   const side = half / 4;
+  const pole = half + POSTS + 1;
   for (let i = 0; i < 16; i++) {
     r3.box(-half + ((i % 8) + 0.5) * side, 0.06, i < 8 ? 0.4 : -0.4, side, 0.02, 0.8, (i + (i >> 3)) % 2 === 0 ? p.bright : p.ink);
   }
   for (let hand = -1; hand <= 1; hand += 2) {
-    r3.cylinder(hand * (half + 1), 2.3, 0, 0.24, 4.6, p.wood);
-    r3.sphere(hand * (half + 1), 4.7, 0, 0.42, p.sun);
+    r3.cylinder(hand * pole, ARCH / 2 + 0.25, 0, 0.24, ARCH + 0.5, p.wood);
+    r3.sphere(hand * pole, ARCH + 0.6, 0, 0.42, p.sun);
   }
-  r3.box(0, 4.1, 0, half * 2 + 2, 0.9, 0.2, p.bright);
-  for (let i = 0; i < 24; i++) if ((i + (i >> 1)) % 2 === 0) r3.box((Math.floor(i / 2) - 5.5) * (half / 6), i % 2 ? 4.3 : 3.9, 0, half / 6, 0.4, 0.24, p.ink);
+  r3.box(0, ARCH, 0, pole * 2, 0.9, 0.2, p.bright);
+  for (let i = 0; i < 24; i++) if ((i + (i >> 1)) % 2 === 0) r3.box((Math.floor(i / 2) - 5.5) * (pole / 6), ARCH + (i % 2 ? 0.2 : -0.2), 0, pole / 6, 0.4, 0.24, p.ink);
   r3.pop();
 }
 

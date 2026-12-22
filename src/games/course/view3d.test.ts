@@ -8,7 +8,7 @@ import { CALM, createEye, followKart, LIVELY } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Controls, createRace, EFFECT, type Level, stepRace } from './rules';
 import { fr } from './texts';
-import { ahead, wrap } from './track';
+import { ahead, POSTS, wrap } from './track';
 import { TRACK_IDS, type TrackId } from './tracks';
 import { createView3D } from './view3d';
 
@@ -30,16 +30,18 @@ function stage(track: TrackId, level: Level = 'moyen', seed = 1) {
 }
 
 describe.each(TRACK_IDS)('3D view on %s', (track) => {
-  it('stays within the budget for a whole round, with both cameras', () => {
-    const game = stage(track);
+  it('stays within the budget for whole rounds, with both cameras', () => {
     let most = 0;
-    for (let i = 0; game.race.phase !== 'over'; i++) {
-      game.step({ bonus: true });
-      if (i % 40 !== 0) continue;
-      for (const reducedMotion of [false, true]) {
-        const { drawCalls, triangles } = game.scene(reducedMotion).stats();
-        expect(drawCalls).toBeLessThan(200);
-        most = Math.max(most, triangles);
+    for (const seed of [1, 2, 3]) {
+      const game = stage(track, 'moyen', seed);
+      for (let i = 0; game.race.phase !== 'over'; i++) {
+        game.step({ bonus: true });
+        if (i % 25 !== 0) continue;
+        for (const reducedMotion of [false, true]) {
+          const { drawCalls, triangles } = game.scene(reducedMotion).stats();
+          expect(drawCalls).toBeLessThan(200);
+          most = Math.max(most, triangles);
+        }
       }
     }
     expect(most).toBeLessThan(45_000);
@@ -71,6 +73,30 @@ describe.each(TRACK_IDS)('3D view on %s', (track) => {
         expect(Math.abs(wrap(road - game.calm.yaw))).toBeLessThan(0.6);
       }
     }
+  });
+
+  it('never puts the camera inside the scenery or the arch, even with a side held in the hairpins', () => {
+    const eye: MutableVec3 = [0, 0, 0];
+    let banners = 0;
+    for (const steer of [1, -1]) {
+      const game = stage(track, 'difficile');
+      for (let i = 0; i < 70 / STEP; i++) {
+        game.step({ steer });
+        if (i % 9 !== 0) continue;
+        const scene = game.scene();
+        const { view } = scene.camera!.views[0];
+        for (let axis = 0; axis < 3; axis++) eye[axis] = -(view[axis * 4] * view[12] + view[axis * 4 + 1] * view[13] + view[axis * 4 + 2] * view[14]);
+        // Lanterns and rivals pass under the camera.
+        const near = scene.shapes().filter(({ position: [x, y, z] }) => y > 1.8 && y < eye[1] + 0.5 && Math.hypot(x - eye[0], z - eye[2]) < 1
+          && game.race.karts.every((kart) => Math.hypot(x - kart.x, z - kart.z) > 2.5));
+        expect(near.length).toBe(0);
+        const banner = scene.shapes('box').find(({ size }) => size[0] === Math.fround((game.race.track.half + POSTS + 1) * 2));
+        if (!banner) continue;
+        banners++;
+        expect(banner.position[1] - banner.size[1] / 2).toBeGreaterThan(eye[1] + 0.5);
+      }
+    }
+    expect(banners).toBeGreaterThan(0);
   });
 
   it('closes the road all around the lap', () => {
