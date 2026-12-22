@@ -26,6 +26,7 @@ const module: GameModule = {
     learning: texts.learning,
     rules: texts.rules,
     players: 1,
+    categories: ['reflexion'],
     view: VIEW,
     // Every digit is deduced from the others, with all the time needed.
     educational: true,
@@ -67,6 +68,13 @@ const module: GameModule = {
       markConflicts: options.conflicts !== 'off',
       texts,
     });
+  },
+  // Four boxes of the usual grid, with the equal digits of a chosen cell marked.
+  cover: {
+    seed: 23,
+    options: { size: '9' },
+    area: { x: 0, y: 0, size: 225 },
+    play: ({ tap }) => tap(57, 131),
   },
 };
 

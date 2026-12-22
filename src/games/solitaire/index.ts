@@ -28,6 +28,7 @@ const meta: GameMeta = {
     'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.',
   ],
   players: 1,
+  categories: ['cartes', 'reflexion'],
   view: VIEW,
   // A pastime: there is some planning, but the deal decides much of the round.
   educational: false,
@@ -595,5 +596,19 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+/** Five taps, on a column and at a height, that put three aces on their piles. */
+const COVER_TAPS = [[2, 118], [1, 106], [3, 130], [2, 106], [2, 94]] as const;
+
+const module: GameModule = {
+  meta,
+  create,
+  cover: {
+    seed: 492,
+    area: { x: 153, y: 0, size: 207 },
+    play({ tap, wait }) {
+      for (const [column, y] of COVER_TAPS) tap(columnX(column) + CARD.width / 2, y);
+      wait(0.3);
+    },
+  },
+};
 export default module;
