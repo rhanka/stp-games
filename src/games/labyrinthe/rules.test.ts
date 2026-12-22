@@ -4,8 +4,8 @@ import { advance, createTestContext, press, STEP, tap } from '../../core/testing
 import module from './index';
 import { padButton } from './layout';
 import {
-  allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DIRS, generateMaze, isOpen, LEVELS,
-  mothMode, mothSpeed, mothTarget, openDirs, playerSpeed, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld, WIN_WAVES,
+  allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LEVELS,
+  mothMode, mothSpeed, mothTarget, openDirs, OPPOSITE, playerSpeed, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld, WIN_WAVES,
   type Dir, type LevelConfig, type LevelId, type MothKind, type World,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
@@ -99,6 +99,26 @@ describe('generated mazes', () => {
         expect(world.bonuses.filter(Boolean)).toHaveLength(config.flowers);
         expect(world.moths.map((m) => m.kind)).toEqual([...config.mothKinds]);
       }
+    }
+  });
+
+  it('spreads moth nests and evening flowers differently in every maze', () => {
+    // Regression: an Int32Array filled with Number.MAX_SAFE_INTEGER reads back
+    // as -1, which pinned the farthest-point sampling at the first cells.
+    for (const level of Object.keys(LEVELS) as LevelId[]) {
+      const nests = new Set<string>();
+      const flowers = new Set<string>();
+      for (let seed = 1; seed <= 24; seed++) {
+        const world = createWorld(createRandom(seed), level);
+        nests.add(world.moths.map((m) => m.spawn).join(','));
+        flowers.add(world.bonuses.flatMap((b, i) => (b ? [i] : [])).join(','));
+        // No shared corner nest: homes sit apart from each other and from the flowers.
+        const spawns = world.moths.map((m) => m.spawn);
+        expect(new Set(spawns).size).toBe(spawns.length);
+        for (const spawn of spawns) expect(world.bonuses[spawn]).toBe(false);
+      }
+      expect(nests.size, `${level} nest layouts`).toBeGreaterThan(10);
+      expect(flowers.size, `${level} flower layouts`).toBeGreaterThan(10);
     }
   });
 
@@ -328,6 +348,59 @@ describe('moth habits', () => {
     run(world, 0.8);
     expect(distTo(lightCell)).toBeLessThan(lightBefore);
     expect(distTo(playerCell)).toBeGreaterThanOrEqual(playerBefore);
+  });
+
+  it('Margot leaves a dead-end light after a few seconds, at every level, and it can be taken safely', () => {
+    for (const level of Object.keys(LEVELS) as LevelId[]) {
+      const world = createWorld(createRandom(5), level);
+      parkAtWall(world);
+      world.bonuses.fill(false);
+      // A dead end whose only light is guarded by Margot, bouncing on it,
+      // away from where the firefly waits parked at a wall.
+      const parked = cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y));
+      let dead = -1;
+      for (let at = 0; at < world.maze.cols * world.maze.rows && dead === -1; at++) {
+        const dirs = openDirs(world.maze, colOf(world.maze, at), rowOf(world.maze, at));
+        if (dirs.length !== 1 || at === parked) continue;
+        const next = cellIndex(world.maze.cols, colOf(world.maze, at) + DELTA[dirs[0]].x, rowOf(world.maze, at) + DELTA[dirs[0]].y);
+        if (next !== parked) dead = at;
+      }
+      expect(dead, level).toBeGreaterThanOrEqual(0);
+      const out = openDirs(world.maze, colOf(world.maze, dead), rowOf(world.maze, dead))[0];
+      const dCol = colOf(world.maze, dead);
+      const dRow = rowOf(world.maze, dead);
+      const neighbour = cellIndex(world.maze.cols, dCol + DELTA[out].x, dRow + DELTA[out].y);
+      world.lights.fill(false);
+      world.lights[dead] = true;
+      world.lightsLeft = 1;
+      const moth = mothOf(world, 'keeper');
+      placeMoth(world, 'keeper', dead, out);
+      const distToDead = (): number =>
+        bfsDistances(world.maze, dead)[cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y))];
+      // She is off the light (she only ever bounced within 1 cell of it) after a few seconds.
+      let leftAt = -1;
+      for (let i = 0; i < (GUARD_TIME + GUARD_LEAVE_TIME) * 60 && leftAt === -1; i++) {
+        stepWorld(world, STEP);
+        if (distToDead() >= 3) leftAt = world.time;
+      }
+      expect(leftAt, `${level} keeper leaves`).toBeGreaterThan(0);
+      expect(leftAt, `${level} leaves after a few seconds`).toBeLessThan(GUARD_TIME + 3);
+      // Wait until she is well away on her way to the far end.
+      for (let i = 0; i < GUARD_LEAVE_TIME * 60 && distToDead() < 6; i++) stepWorld(world, STEP);
+      // The light can now be taken without losing a life: dash in while she is away.
+      const lives = world.lives;
+      const totalBefore = world.totalCollected;
+      setPlayer(world, colOf(world.maze, neighbour), rowOf(world.maze, neighbour), OPPOSITE[out]);
+      let taken = false;
+      for (let i = 0; i < 600 && !taken; i++) {
+        stepWorld(world, STEP);
+        // Taking the last light ends the wave at once: the new maze relights the cell.
+        taken = world.totalCollected > totalBefore;
+        if (world.phase === 'caught') break;
+      }
+      expect(taken, `${level} dead-end light taken`).toBe(true);
+      expect(world.lives, `${level} no life lost`).toBe(lives);
+    }
   });
 
   it('Oscar suit la piste derrière la luciole, Rosalie garde son endroit choisi, Mira approche de sa fleur', () => {

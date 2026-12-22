@@ -17,7 +17,7 @@ const meta: GameMeta = {
     'Glisse le doigt, touche une flèche du bas ou utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
     'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a trois vagues.',
     'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
-    'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi.',
+    'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi. Mais elle s’ennuie vite : après quelques secondes au-dessus d’une lumière, elle s’envole au loin, et tu peux la ramasser tranquillement.',
     'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
     'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
     'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles.',

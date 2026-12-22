@@ -67,6 +67,10 @@ export const LEVELS: Record<LevelId, LevelConfig> = {
 /** Waves to clear for a win. */
 export const WIN_WAVES = 3;
 export const START_LIVES = 3;
+/** Seconds the keeper hovers over one light before getting bored and flying off. */
+export const GUARD_TIME = 3;
+/** Seconds the keeper spends away at the far end of the garden before guarding again. */
+export const GUARD_LEAVE_TIME = 6;
 /** Seconds an evening flower keeps every awake moth asleep where it stands. */
 export const BONUS_TIME = 5.5;
 export const CAUGHT_TIME = 1.1;
@@ -113,6 +117,11 @@ export interface Moth {
   wanderTarget: number | null;
   wanderUntil: number;
   corner: number;
+  /** Keeper only: the light being guarded, when it started, and the far cell it flies off to. */
+  guardCell: number | null;
+  guardSince: number;
+  leaveTarget: number | null;
+  leaveUntil: number;
 }
 
 export interface World {
@@ -243,7 +252,7 @@ export function generateMaze(random: () => number, cols: number, rows: number, b
 /** Farthest-point sampling: spread-out cells, the first one far from `from`. */
 function farthestCells(maze: Maze, from: number, count: number, excluded: ReadonlySet<number>): number[] {
   const chosen: number[] = [];
-  const nearest = new Int32Array(maze.cols * maze.rows).fill(Number.MAX_SAFE_INTEGER);
+  const nearest = new Int32Array(maze.cols * maze.rows).fill(0x7fffffff);
   const grow = (seed: number): void => {
     const dist = bfsDistances(maze, seed);
     for (let i = 0; i < nearest.length; i++) if (dist[i] >= 0 && dist[i] < nearest[i]) nearest[i] = dist[i];
@@ -304,6 +313,7 @@ function placeActors(world: World): void {
       releaseAt: (i + 1) * config.releaseStep,
       wanderTarget: null, wanderUntil: 0,
       corner: i % corners.length,
+      guardCell: null, guardSince: 0, leaveTarget: null, leaveUntil: 0,
     };
   });
   world.bonusTimeLeft = 0;
@@ -431,16 +441,6 @@ const playerCell = (world: World): number => {
   return cellIndex(world.maze.cols, col, row);
 };
 
-/** Nearest lit cell to a moth, by maze distance; the firefly's cell when no light remains. */
-function nearestLit(world: World, moth: Moth): number {
-  const dist = bfsDistances(world.maze, cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y)));
-  let best = -1;
-  for (let cell = 0; cell < world.lights.length; cell++) {
-    if (world.lights[cell] && dist[cell] >= 0 && (best === -1 || dist[cell] < dist[best])) best = cell;
-  }
-  return best === -1 ? playerCell(world) : best;
-}
-
 /** Nearest evening flower to a moth; its corner of the round when every flower is picked. */
 function nearestFlower(world: World, moth: Moth): number {
   const { maze } = world;
@@ -469,8 +469,45 @@ export function mothTarget(world: World, moth: Moth): number {
   const { maze, config } = world;
   const cell = cellIndex(maze.cols, Math.round(moth.x), Math.round(moth.y));
   switch (moth.kind) {
-    case 'keeper':
-      return nearestLit(world, moth);
+    case 'keeper': {
+      // Guarding must never become a wall: after GUARD_TIME hovering over one
+      // light, the keeper flies off to the far end of the garden and stays
+      // away a while, so nobody has to be caught to take that light.
+      if (moth.leaveTarget !== null) {
+        if (cell === moth.leaveTarget || world.time >= moth.leaveUntil) {
+          moth.leaveTarget = null;
+          moth.guardCell = null;
+          moth.guardSince = 0;
+        } else return moth.leaveTarget;
+      }
+      const dist = bfsDistances(maze, cell);
+      let target = -1;
+      for (let at = 0; at < world.lights.length; at++) {
+        if (world.lights[at] && dist[at] >= 0 && (target === -1 || dist[at] < dist[target])) target = at;
+      }
+      if (target === -1) return playerCell(world);
+      if (dist[target] <= 1) {
+        if (moth.guardCell !== target) {
+          moth.guardCell = target;
+          moth.guardSince = world.time;
+        } else if (world.time - moth.guardSince >= GUARD_TIME) {
+          const fromTarget = bfsDistances(maze, target);
+          let far = -1;
+          for (let at = 0; at < fromTarget.length; at++) {
+            if (fromTarget[at] > 0 && (far === -1 || fromTarget[at] > fromTarget[far])) far = at;
+          }
+          moth.leaveTarget = far === -1 ? target : far;
+          moth.leaveUntil = world.time + GUARD_LEAVE_TIME;
+          moth.guardCell = null;
+          moth.guardSince = 0;
+          return moth.leaveTarget;
+        }
+      } else {
+        moth.guardCell = null;
+        moth.guardSince = 0;
+      }
+      return target;
+    }
     case 'tracker': {
       const at = Math.max(0, world.trail.length - 1 - config.trailLag);
       return world.trail[at] ?? playerCell(world);
