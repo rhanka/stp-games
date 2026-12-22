@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { GameRecord, Measures } from './record';
-import { project, remarks, type SheetInput, toHtml, toMarkdown } from './sheet';
+import { type ErgonomicsGame, type ErgonomicsReport, mergeReports, project, remarks, type SheetInput, toHtml, toMarkdown } from './sheet';
 
 const record = (game: string, screen: GameRecord['screen'], measures: Measures = {}, extra: Partial<GameRecord> = {}): GameRecord => ({
   game, view: null, title: `Jeu ${game}`, screen, viewport: { width: 390, height: 844 }, measures, notCovered: [], seconds: 20,
@@ -9,7 +9,12 @@ const record = (game: string, screen: GameRecord['screen'], measures: Measures =
 });
 
 const input = (change: Partial<SheetInput> = {}): SheetInput => ({
-  records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, expected: [{ game: 'a', view: null }], timings: [], ...change,
+  records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, ergonomicsPictures: [], expected: [{ game: 'a', view: null }], timings: [], ...change,
+});
+
+const defect = (kind: string, text: string, states: string[]) => ({ kind, text, detail: 'by a tile', states, modes: ['light'] });
+const report = (game: string, extra: Partial<ErgonomicsGame> = {}): ErgonomicsReport => ({
+  blocking: false, toReview: ['offscreen'], games: [{ game, frames: { start: 2 }, defects: [], notCovered: [], ...extra }], missing: [],
 });
 
 test('texts are escaped and every picture is linked', () => {
@@ -32,17 +37,21 @@ test('each view of a game has its row and its pictures, and a missing one is rep
     view: '3D', pictures: [{ ...flat.pictures[0], file: 'phone-3d-start-light.jpg' }],
   });
   const expected: SheetInput['expected'] = [{ game: 'a', view: '2D' }, { game: 'a', view: '3D' }];
-  const ergonomics = [{ game: 'a', defects: [] }];
+  const ergonomics = report('a', { frames: { start: 2, 'vue=3d': 2 }, defects: [defect('covered', 'Score', ['start']), defect('small', 'Loin', ['vue=3d'])] });
 
   const both = toHtml(input({ records: [solid, flat], expected, ergonomics }), 20);
   const [, first, second] = both.split('<section id="');
   expect(first).toMatch(/^a\/2D"><h2>Jeu a, 2D /);
   expect(first).not.toContain('phone-3d-');
-  expect(first).toContain('0 reported');
+  expect(first).toContain('2 defects, 0 to review');
   expect(second).toMatch(/^a\/3D"><h2>Jeu a, 3D /);
   expect(second).toContain('src="pictures/a/phone-3d-start-light.jpg"');
   expect(second).toContain('alt="Jeu a, 3D, start, light"');
-  expect(second).toContain('does not cover the 3D view');
+  expect(second).toContain('1 defects, 0 to review');
+  expect(second).toContain('<q>Loin</q>');
+  expect(second).not.toContain('<q>Score</q>');
+  expect(second).toContain('not covered: the 3D view after its first inputs');
+  expect(toHtml(input({ records: [solid], expected, ergonomics: report('a') }), 20)).toContain('the checker did not reach the 3D view');
   expect(both).toContain('2 sequences of 1 games.');
 
   const markdown = toMarkdown(input({ records: [flat], expected }), 20);
@@ -51,9 +60,24 @@ test('each view of a game has its row and its pictures, and a missing one is rep
 
 test('the ergonomics report has its place, with or without a report', () => {
   expect(toHtml(input(), 20)).toContain('no report in this run');
-  const html = toHtml(input({ ergonomics: [{ game: 'a', defects: [{ kind: 'covered', text: 'Score', detail: 'by a tile', states: ['start'] }] }] }), 20);
-  expect(html).toContain('1 reported');
-  expect(html).toContain('covered: <q>Score</q> by a tile');
+  const ergonomics = report('a', { defects: [defect('covered', 'Score', ['start']), defect('offscreen', 'Pause', ['pause'])], notCovered: ['end: not reached'] });
+  const html = toHtml(input({ ergonomics }), 20);
+  expect(html).toContain('1 defects, 1 to review');
+  expect(html).toContain('covered: <q>Score</q> by a tile <small>start, light</small>');
+  expect(html).toContain('offscreen (to review): <q>Pause</q>');
+  expect(html).toContain('not covered: end: not reached');
+  expect(html).not.toContain('pictures/a/ergonomics.png');
+  expect(toHtml(input({ ergonomics, ergonomicsPictures: ['a'] }), 20)).toContain('src="pictures/a/ergonomics.png"');
+  expect(toMarkdown(input({ ergonomics }), 20)).toContain('| 1, 1 to review |');
+});
+
+test('the reports of the jobs become one, with the games that were cut', () => {
+  expect(mergeReports([])).toBeNull();
+  const cut: ErgonomicsReport = { ...report('b'), games: [], missing: [{ game: 'a', status: 'timedOut' }] };
+  const merged = mergeReports([report('c'), cut, report('b')])!;
+  expect(merged.games.map(({ game }) => game)).toEqual(['b', 'c']);
+  expect(merged.toReview).toEqual(['offscreen']);
+  expect(toHtml(input({ ergonomics: merged }), 20)).toContain('no report: the check was timedOut');
 });
 
 test('remarks point at the measures beyond the limits', () => {

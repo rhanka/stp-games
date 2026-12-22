@@ -20,12 +20,14 @@ npm run dev
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
 CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
-It films them for a [visual review](docs/VISUAL_QA.md) too.
+`npm run ergonomics` looks for hidden, cramped or pale texts in the same games: see [the ergonomics checker](docs/ERGONOMICS.md).
+`npm run visual` films them for a [visual review](docs/VISUAL_QA.md), whose contact sheet also shows what that checker found.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
 ## Installation and offline play
 
-- The build writes `dist/sw.js`, a service worker that stores every published file. `npm run dev` does not use it.
+- The build writes `dist/sw.js`, a service worker that stores every published file except the ergonomics debugger.
+  `npm run dev` does not use it.
 - An update waits for the next start, or for the player to accept it on the catalogue. It never interrupts a round.
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
 - The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.

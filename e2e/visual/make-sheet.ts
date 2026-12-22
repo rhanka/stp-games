@@ -1,11 +1,11 @@
 // Gathers the results of the parallel jobs into the contact sheet. Usage: `node e2e/visual/make-sheet.ts <results> <sheet>`, Node only.
 // EXPECTED: comma-separated ids of the games that should be there.
-import { appendFileSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, sep } from 'node:path';
 import { viewsOf } from '../catalogue.ts';
 import { MAX_SHARDS } from '../selection.ts';
 import type { GameRecord } from './record.ts';
-import { type ErgonomicsGame, type Timing, toHtml, toMarkdown } from './sheet.ts';
+import { ERGONOMICS_PICTURE, type ErgonomicsReport, mergeReports, type Timing, toHtml, toMarkdown } from './sheet.ts';
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node e2e/visual/make-sheet.ts <results> <sheet>');
@@ -22,13 +22,25 @@ for (const file of files.filter((path) => path.split(sep).at(-3) === 'visual')) 
   records.push(record);
 }
 
-const reports = files.filter((file) => basename(file) === 'ergonomics.json');
-const ergonomics = reports.length > 0 ? reports.flatMap((file) => (read(file) as { games?: ErgonomicsGame[] }).games ?? []) : null;
+// The sheet of a previous run on this computer lies in the results too: it is not a report.
+const reports = files.filter((file) => basename(file) === 'ergonomics.json' && !file.startsWith(join(target, sep)));
+const ergonomics = mergeReports(reports.map((file) => read(file) as ErgonomicsReport));
+const ergonomicsPictures: string[] = [];
+for (const report of reports) {
+  for (const { game } of (read(report) as ErgonomicsReport).games) {
+    const picture = join(dirname(report), 'screenshots', `${game}-phone-ergonomics.png`);
+    if (!existsSync(picture)) continue;
+    mkdirSync(join(target, 'pictures', game), { recursive: true });
+    copyFileSync(picture, join(target, 'pictures', game, ERGONOMICS_PICTURE));
+    ergonomicsPictures.push(game);
+  }
+}
 const timings = files.filter((file) => basename(file) === 'timing.json').map((file) => read(file) as Timing);
 const expected = (process.env.EXPECTED ?? '').split(',').filter(Boolean).flatMap((game) => viewsOf(game).map((view) => ({ game, view })));
 
-const input = { records, ergonomics, expected, timings };
+const input = { records, ergonomics, ergonomicsPictures, expected, timings };
 mkdirSync(target, { recursive: true });
+if (ergonomics) writeFileSync(join(target, 'ergonomics.json'), `${JSON.stringify(ergonomics, null, 2)}\n`);
 writeFileSync(join(target, 'index.html'), toHtml(input, MAX_SHARDS));
 writeFileSync(join(target, 'visual-qa.json'), `${JSON.stringify(input, null, 2)}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, toMarkdown(input, MAX_SHARDS));

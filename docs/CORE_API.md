@@ -119,6 +119,9 @@ On each pull request, `e2e/games.spec.ts` plays the changed games and a small fi
 on desktop: generic inputs, pause, resume, exit, light and dark. Every game is played once a day. A game needs nothing for that. CI keeps the screenshots, and
 the longest main-thread task of each test is in the summary of the run. A game with a `view3d.ts` is also played in 3D.
 
+The same job reports texts that are hidden, cramped, too small, too pale or already shown by the shell. To see them over your game, add
+`?debug=ergo` to the address, before the `#`: see [ERGONOMICS.md](ERGONOMICS.md).
+
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
 rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:

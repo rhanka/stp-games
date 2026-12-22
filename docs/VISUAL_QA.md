@@ -18,7 +18,7 @@ A change of the core, the renderer or the shell can break any game, but only pla
 on that branch before merging it. On `main`, a new push cancels the run of the previous one; the daily run covers what was cancelled.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
-(Node 22.18 or later), and open `e2e-output/sheet/index.html`.
+(Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
 
 ## The pictures
 
@@ -52,8 +52,8 @@ The red square under each picture is 44 CSS px at the scale of the picture.
 | Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
 | Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
 
-Overlapping and cut texts belong to the ergonomics checker. When its `e2e-output/ergonomics.json` is in the results, the sheet shows it with each game,
-in 2D only: the checker plays the default view.
+Hidden, touching, cut and tiny texts belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same jobs. The sheet shows its
+defects, what it did not cover and its picture with each game; the section of a 3D view only has what it saw in the first inputs of that view.
 
 ## Review grid
 
