@@ -77,7 +77,7 @@ export class ChessGame implements GameInstance, Scene {
   private readonly solid: View3D | null = null;
 
   constructor(ctx: GameContext, fen?: string) {
-    const { mode, niveau, camp, plateau, vue } = ctx.options;
+    const { mode, niveau, camp, plateau, vue, camera } = ctx.options;
     this.match = new Match(fen);
     this.random = () => ctx.random();
     this.level = niveau as Level;
@@ -88,7 +88,7 @@ export class ChessGame implements GameInstance, Scene {
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
     if (vue === '3d') {
-      const solid = createView3D(this);
+      const solid = createView3D(this, camera !== 'haut');
       this.solid = solid;
       this.render3d = (r3) => {
         this.reducedMotion = r3.reducedMotion;

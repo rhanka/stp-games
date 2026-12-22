@@ -327,8 +327,8 @@ const TABLE_THICKNESS = 0.4;
 const PLANK = 1.5;
 /** Of the table around the squares: on each side, behind the board, and in front of it. */
 const TABLE_SIDE = 2.75;
-const TABLE_FAR = 4.4;
-const TABLE_NEAR = 1;
+const TABLE_FAR = 4.75;
+const TABLE_NEAR = 1.12;
 /**
  * The table under the board of a seated player. Its planks go away from the player, on either side of the board: they converge
  * like the squares, and the board leaves its shadow on them.
@@ -336,9 +336,11 @@ const TABLE_NEAR = 1;
 export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, { top, plank, side }: TableColors): void {
   const y = -THICKNESS;
   const count = Math.round((size.columns + 2 * TABLE_SIDE) / PLANK);
-  const depth = size.rows + TABLE_FAR + TABLE_NEAR;
-  const z = (TABLE_NEAR - TABLE_FAR) / 2;
   const { view } = camera.views[0];
+  // Room for the corners of a board that turns.
+  const near = TABLE_NEAR + Math.abs(view[8]) * (Math.hypot(size.columns, size.rows) / 2 - size.rows / 2);
+  const depth = size.rows + TABLE_FAR + near;
+  const z = (near - TABLE_FAR) / 2;
   r3.push();
   r3.rotateY(Math.atan2(-view[8], view[0]));
   r3.box(0, y - 0.04 - TABLE_THICKNESS / 2, z, count * PLANK + 0.04, TABLE_THICKNESS, depth + 0.04, side, 0.06);
@@ -363,11 +365,11 @@ const SHADOW_LENGTH = Math.hypot(SHADOW_X, SHADOW_Z);
 const SHADOW_TURN = Math.atan2(-SHADOW_Z, SHADOW_X);
 
 /** Falls away from the light, as long as the piece is tall, and leaves its foot when the piece is lifted. */
-function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: number, radius: number): void {
+function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: number, radius: number, ground = 0): void {
   if (radius <= 0) return;
   const wide = 2.5 * radius * (1 + 0.25 * Math.min(2, lift));
   r3.push();
-  r3.translate(x + SHADOW_X * lift, 0, z + SHADOW_Z * lift);
+  r3.translate(x + SHADOW_X * (lift - ground), ground, z + SHADOW_Z * (lift - ground));
   r3.rotateY(SHADOW_TURN);
   r3.shadow((SHADOW_LENGTH * height) / 2, 0.001, 0, SHADOW_LENGTH * height + wide, wide);
   r3.pop();
@@ -378,13 +380,22 @@ function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: 
  * `height` and `radius` are those of the piece, in squares.
  */
 export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, height: number, radius: number): void {
-  const { column, row, lift, fall, yaw, flip } = pose;
+  const { column, row, lift, fall, yaw, flip, tip = 0, roll = 0 } = pose;
   let { scale } = pose;
   const x = columnX(size, column);
   const z = rowZ(size, row);
-  drawShadow(r3, x, z, lift, height * scale * (1 - fall), radius * scale);
+  // Over the edge, the shadow is on the table.
+  const ground = tip > 0 && Math.abs(x) > size.columns / 2 + SEATED_RIM ? -THICKNESS : 0;
+  drawShadow(r3, x, z, lift, height * scale * (1 - Math.max(fall, tip)), radius * scale, ground);
   r3.push();
   r3.translate(x, lift, z);
+  if (tip > 0) {
+    // Lies across its way, and turns around its own axis.
+    const angle = (tip * Math.PI) / 2;
+    r3.translate(0, radius * scale * Math.sin(angle), (-height / 2) * scale * Math.sin(angle));
+    r3.rotateX(angle);
+    r3.rotateY(roll);
+  }
   if (fall > 0) {
     // Lies along the diagonal, where its own square has the most room. A tall piece shrinks a little to stay on it.
     const angle = fall * (Math.PI / 2 - 0.12);
@@ -403,6 +414,23 @@ export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, hei
     r3.translate(0, -height / 2, 0);
   }
   if (scale !== 1) r3.scale(Math.max(scale, 0.001));
+}
+
+const PUFFS = 9;
+const puff: [number, number, number, number] = [0, 0, 0, 0];
+/** Small clouds that spread around the foot of a piece that lands. `dust` is the one of its pose. */
+export function drawDust(r3: Renderer3D, size: BoardSize, { column, row, dust = 0 }: ShownPiece, radius: number, color: Color): void {
+  if (dust <= 0 || dust >= 1) return;
+  const x = columnX(size, column);
+  const z = rowZ(size, row);
+  for (let i = 0; i < 3; i++) puff[i] = color[i];
+  puff[3] = 0.55 * (1 - dust);
+  const out = 1 - (1 - dust) ** 2;
+  for (let i = 0; i < PUFFS; i++) {
+    const angle = (i * 2 * Math.PI) / PUFFS;
+    const far = radius * (1.05 + (0.6 + 0.25 * (i % 2)) * out);
+    r3.sphere(x + Math.cos(angle) * far, 0.05 + 0.1 * out, z + Math.sin(angle) * far, 0.05 + 0.05 * out, puff);
+  }
 }
 
 // Marks: each one has its own shape, so that none depends on its colour --------------------------------------------

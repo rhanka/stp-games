@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
-import { columnX, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
+import { columnX, createBoardCamera, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
 import { project } from '../../gl3d/picking';
@@ -10,7 +10,7 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
 import module from './index';
-import { SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
+import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
 import { createView3D } from './view3d';
@@ -20,8 +20,14 @@ const SIZE = { columns: 8, rows: 8 };
 /** CSS px in one logical unit on a phone 360 px wide. */
 const PIXELS = 336 / meta.view.width;
 
-const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
+const create = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
   new ChessGame(createTestContext({ seed, meta, options: { vue: '3d', mode: 'duo', ...options } }), fen);
+/** The same once the player sits at the table. */
+const start = (options?: Record<string, string>, fen?: string, seed?: number) => {
+  const game = create(options, fen, seed);
+  advance(game, 1);
+  return game;
+};
 const scene = (game: ChessGame, reducedMotion = false) => createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
 const picture = (game: ChessGame, reducedMotion = false) => JSON.stringify(scene(game, reducedMotion).shapes());
 const overlay = (game: ChessGame, reducedMotion = false) => {
@@ -83,6 +89,12 @@ const record = (game: ChessGame) => {
 const sceneOf = (game: ChessGame) => {
   const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack } = game;
   return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, playerName: () => '' };
+};
+/** The view of a player who already sits at the table. */
+const seatedView = (scene: Parameters<typeof createView3D>[0]) => {
+  const view = createView3D(scene);
+  view.update(1);
+  return view;
 };
 /** The square that the game finds under a touch, with its own idea of the useful ones. */
 const touched = (game: ChessGame, x: number, y: number): string => {
@@ -228,7 +240,7 @@ describe('touch at 360 x 640', () => {
     for (const fen of fens) {
       for (const back of [false, true]) {
         const game = start({}, fen);
-        const view = createView3D({ ...sceneOf(game), bottom: back ? BLACK : WHITE });
+        const view = seatedView({ ...sceneOf(game), bottom: back ? BLACK : WHITE });
         const seen = new Map<number, number>();
         for (let y = 60; y < 380; y += 2) {
           for (let x = 1; x < meta.view.width; x += 2) {
@@ -319,7 +331,7 @@ describe('touch at 360 x 640', () => {
   });
 
   it.each([['d1', 38, 33], ['d4', 33, 26], ['d8', 29, 20]])('gives %s %i x %i px, and 44 x 44 when it is the only useful one', (name, width, height) => {
-    const view = createView3D(start({}, '7k/8/8/8/8/8/8/K7 w - - 0 1'));
+    const view = seatedView(start({}, '7k/8/8/8/8/8/8/K7 w - - 0 1'));
     const [x, y] = centre(name, WHITE);
     const span = (isUseful: (square: number) => boolean, dx: number, dy: number) => {
       let size = 0;
@@ -355,7 +367,7 @@ describe('touch at 360 x 640', () => {
     tapSquare(game, 'd3');
     const [x, y] = centre('e1', WHITE);
     const top = y - 0.63 * (centre('b1', WHITE)[0] - centre('a1', WHITE)[0]);
-    const flat = createView3D(game).squareAt(x, top, all, true);
+    const flat = seatedView(game).squareAt(x, top, all, true);
     expect(squareName(flat)).toBe('e2');
     tap(game, x, top);
     expect([game.match.history.length, squareName(game.selected)]).toEqual([0, 'e1']);
@@ -525,11 +537,11 @@ describe('animations', () => {
     throw new Error('endless animation');
   };
   const cases: [string, string, string, number][] = [
-    ['a move', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.5],
-    ['a capture', '4k3/r7/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.5],
-    ['a castling', '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1c1', 0.6],
-    ['a check', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a8', 0.8],
-    ['a checkmate', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8', 1.3],
+    ['a move', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.7],
+    ['a capture', '4k3/r7/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.95],
+    ['a castling', '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1c1', 0.9],
+    ['a check', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a8', 1],
+    ['a checkmate', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8', 1.5],
   ];
 
   it.each(cases)('shows %s, shortly, and at once with reduced motion', (_, fen, move, limit) => {
@@ -552,12 +564,42 @@ describe('animations', () => {
     const before = picture(game);
     tapMove(game, 'a7a8', 0);
     tapBox(game, promotionTile(0));
-    expect(untilStill(game)).toBeLessThan(1.2);
+    const film: { position: readonly number[] }[] = [];
+    for (let i = 0; i < 70; i++) {
+      game.update(STEP);
+      // The belt of the white foot: nothing else is as wide.
+      film.push(scene(game).shapes('cylinder').find(({ size, position }) => Math.abs(size[0] - 0.55) < 1e-3 && position[2] < -3)!);
+    }
+    expect(Math.max(...film.slice(35).map(({ position }) => position[1]))).toBeGreaterThan(0.7); // it rises after its move
+    expect(untilStill(game)).toBeLessThan(0.4);
     tapBox(game, TAKE_BACK_BUTTON);
     expect(picture(game)).not.toBe(before);
     expect(picture(game, true)).toBe(before);
-    expect(untilStill(game)).toBeLessThan(0.9);
+    expect(untilStill(game)).toBeLessThan(1.3);
     expect(picture(game)).toBe(before);
+  });
+
+  it('rolls a captured piece off the board, over the pieces in its way, with dust where the other lands', () => {
+    const [game, calm] = [0, 1].map(() => start({}, '4k3/8/8/8/8/8/8/R2nK3 w Q - 0 1'));
+    for (const played of [game, calm]) tapMove(played, 'a1d1', 0);
+    const follower = createPlayback(start({}, '4k3/8/8/8/8/8/8/R2nK3 w - - 0 1').match.position.board, 8);
+    follower.push([{ type: 'captured', piece: -2, at: 59 }, { type: 'moved', piece: 4, from: 56, to: 59 }]);
+    let [furthest, clouds] = [0, 0];
+    while (follower.busy) {
+      follower.update(STEP);
+      const leaving = follower.pieces.find(({ piece }) => piece === -2);
+      if (leaving) furthest = Math.max(furthest, Math.abs(columnX(SIZE, leaving.column)));
+      game.update(STEP);
+      const dust = scene(game).shapes('sphere').filter(({ color }) => color[3] < 1);
+      if (dust.length) clouds++;
+      for (const { position } of dust) expect(Math.hypot(position[0] + 0.5, position[2] - 3.5)).toBeLessThan(0.7);
+      calm.update(STEP);
+      expect(scene(calm, true).shapes('sphere').some(({ color }) => color[3] < 1)).toBe(false);
+    }
+    expect(furthest).toBeGreaterThan(4.5);
+    expect(clouds).toBeGreaterThan(5);
+    advance(game, 0.2);
+    expect(scene(game).shapes('sphere').some(({ color }) => color[3] < 1)).toBe(false);
   });
 
   it('never makes the next player wait: a touch cuts what still moves', () => {
@@ -630,7 +672,7 @@ describe('animations', () => {
     const turning = start({ plateau: 'tourne' });
     tapMove(turning, 'e2e4', 0.3);
     expect([eye(turning), turning.bottom]).toEqual([first, WHITE]);
-    advance(turning, 0.3);
+    advance(turning, 0.45);
     expect(turning.bottom).toBe(BLACK);
     expect(eye(turning)).not.toBe(first);
     advance(turning, 1.5);
@@ -639,7 +681,52 @@ describe('animations', () => {
     expect(eye(turning)).toBe(turned);
     const reduced = start({ plateau: 'tourne' });
     tapMove(reduced, 'e2e4', 0.6);
+    advance(reduced, 0.2);
     expect(eye(reduced, true)).toBe(turned);
+  });
+});
+
+describe('camera', () => {
+  /** Sine of the height of the eye above the horizon. */
+  const height = (game: ChessGame, reducedMotion = false) => scene(game, reducedMotion).camera!.views[0].view[6];
+  const seat = seatedCamera().views[0].view;
+
+  it('comes down to the table in less than a second, and at once with reduced motion', () => {
+    const game = create();
+    expect(height(game)).toBeGreaterThan(0.95);
+    advance(game, 0.9);
+    expect(scene(game).camera!.views[0].view).toEqual(seat);
+    expect(scene(create(), true).camera!.views[0].view).toEqual(seat);
+    // The computer opens the round: its move does not keep the camera up.
+    const black = create({ mode: 'ordinateur', camp: 'noirs' });
+    advance(black, 0.9);
+    expect(height(black)).toBeCloseTo(height(game), 6);
+  });
+
+  it('takes a tap on what is seen at every moment of the arrival, and stays still under the finger', () => {
+    for (let wait = 0; wait < 50; wait += 3) {
+      const game = create();
+      for (let i = 0; i < wait; i++) game.update(STEP);
+      for (const name of ['e2', 'e4']) {
+        const [x, y] = shownCentre(game, name);
+        game.input({ type: 'pointer', phase: 'down', x, y });
+        const before = height(game);
+        advance(game, 0.1);
+        expect(height(game)).toBe(before);
+        game.input({ type: 'pointer', phase: 'up', x, y });
+      }
+      expect([wait, game.match.history.length]).toEqual([wait, 1]);
+    }
+  });
+
+  it('is a choice of the player: from a chair, or from above as before', () => {
+    const option = meta.options!.find(({ id }) => id === 'camera')!;
+    expect(option).toMatchObject({ default: 'assis', when: { option: 'vue', value: '3d' } });
+    expect(option.choices.map(({ label }) => label)).toEqual(['Assis', 'Haut']);
+    const game = create({ camera: 'haut' });
+    const above = createBoardCamera(meta.view, SIZE, SCENE_AREA);
+    expect(scene(game).camera!.views[0]).toEqual(above.views[0]);
+    for (const name of names) expect(touched(game, ...shownCentre(game, name))).toBe(name);
   });
 });
 
@@ -791,7 +878,7 @@ describe('scene', () => {
     // Black is in check, and the castling of White is marked: a badge that moves with each board.
     const check = start({ plateau: 'tourne' }, '6k1/8/8/8/8/8/8/R5K1 w - - 0 1');
     const castling = start({ plateau: 'tourne' }, 'r3k2r/p7/8/8/8/8/P7/R3K2R w KQkq - 0 1');
-    tapMove(check, 'a1a8', 0.8);
+    tapMove(check, 'a1a8', 0.95);
     tapMove(castling, 'a2a3', 0.5);
     tap(castling, ...shownCentre(castling, 'e8'));
     const mark = start({ plateau: 'tourne' });

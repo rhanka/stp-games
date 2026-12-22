@@ -6,7 +6,7 @@ import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
   BOARD_LIGHT, type TableColors, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
-  drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
+  drawDust, drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
@@ -37,6 +37,7 @@ interface Colors extends Palette {
   last: Pair;
   check: Pair;
   chosen: Pair;
+  dust: Color;
   /** Added to any of the others under the "?" badge. */
   corner: Color;
   white: PieceColors;
@@ -58,6 +59,7 @@ function createColors(theme: Theme): Colors {
     last: pair(theme.warning, 0.3),
     check: pair(theme.error, 0.45),
     chosen: pair(theme.accent, 0.35),
+    dust: mix(light, wood, 0.35),
     corner: mix(theme.warning, dark, 0.35),
     white: { body: light, trim: body, shade: mix(light, dark, 0.4) },
     black: { body, trim: light, shade: dark },
@@ -100,11 +102,11 @@ export interface View3D {
   drawOver(r: Renderer): void;
 }
 
-export function createView3D(scene: Scene): View3D {
+/** `seated`: from a chair, or from high above the board. */
+export function createView3D(scene: Scene, seated = true): View3D {
   const { match } = scene;
-  const seated = true;
   const camera = seated
-    ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back: scene.bottom === BLACK })
+    ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back: scene.bottom === BLACK, arrives: true })
     : createBoardCamera(VIEW, SIZE, SCENE_AREA, scene.bottom === BLACK);
   const playback = createPlayback(match.position.board, COLUMNS);
   const point: MutableVec3 = [0, 0, 0];
@@ -112,6 +114,8 @@ export function createView3D(scene: Scene): View3D {
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: 0, scale: 1.1, fall: 0, yaw: 0, flip: 0 };
   let theme: Theme | null = null;
   let colors: Colors;
+  /** Side to which the board is given. It follows the game once the last move has been shown. */
+  let facing = scene.bottom;
   /** The mark of a check waits for the end of the move that gives it. */
   let calm = true;
 
@@ -227,7 +231,9 @@ export function createView3D(scene: Scene): View3D {
     settle: playback.settle,
     update(dt) {
       playback.update(dt);
-      if (!playback.busy && !scene.held) camera.face(scene.bottom === BLACK, dt);
+      if (!playback.busy) facing = scene.bottom;
+      // Never under a finger: it would end on another square.
+      if (!scene.held) camera.face(facing === BLACK, dt);
     },
     draw(r3) {
       useTheme(r3.theme);
@@ -241,6 +247,7 @@ export function createView3D(scene: Scene): View3D {
       for (let i = 0; i < pieces.length; i++) {
         const { square } = pieces[i];
         if (scene.drag?.square !== square) drawPose(r3, pieces[i], square === scene.selected ? CHOSEN_LIFT : 0);
+        drawDust(r3, SIZE, pieces[i], FOOT_RADIUS, colors.dust);
       }
       if (scene.drag) drawInHand(r3, scene.drag);
     },
