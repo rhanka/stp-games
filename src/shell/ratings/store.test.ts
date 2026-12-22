@@ -52,6 +52,7 @@ it('limits the comment, trims it and keeps no half of an emoji', () => {
   expect(kept('x'.repeat(MAX_COMMENT + 1))).toHaveLength(500);
   expect(kept(`${'x'.repeat(499)}😀`)).toBe('x'.repeat(499));
   expect(kept(`${'x'.repeat(498)}😀`)).toHaveLength(500);
+  expect(kept(`${'x'.repeat(497)}👨‍👩‍👧`)).toBe(`${'x'.repeat(497)}👨`);
   expect(kept(' \n un\r\ndeux \n')).toBe('un\ndeux');
   expect(kept(' \n ')).toBe('');
 });
@@ -99,6 +100,49 @@ it('writes everything once the storage has room again', () => {
   store.put('b', good);
   expect(store.kept.value).toBe(true);
   expect(createRatings(() => storage).list()).toHaveLength(2);
+});
+
+it('keeps a change that could not be written when another tab writes, unless it is about the same game', () => {
+  const { entries, storage } = createStorage();
+  let full = true;
+  const other = createRatings(() => storage);
+  const store = createRatings(() => ({
+    ...storage,
+    setItem(key: string, value: string) {
+      if (full) throw new Error('full');
+      storage.setItem(key, value);
+    },
+  }));
+  const hear = () => store.receive(entries.get(STORAGE_KEY)!);
+  store.put('a', good);
+  store.put('b', good);
+  store.dismiss('c');
+  other.put('d', good);
+  hear();
+  expect(store.list().map(({ gameId }) => gameId).sort()).toEqual(['a', 'b', 'd']);
+  expect(store.dismissed('c')).toBe(true);
+  expect(store.kept.value).toBe(false);
+
+  other.put('a', { stars: 1, comment: 'later' });
+  hear();
+  expect(store.get('a')).toEqual({ stars: 1, comment: 'later' });
+  expect(store.get('b')).toEqual(good);
+  expect(store.kept.value).toBe(false);
+
+  full = false;
+  store.put('e', good);
+  expect(store.kept.value).toBe(true);
+  const device = createRatings(() => storage);
+  expect(device.list().map(({ gameId, stars }) => gameId + stars).sort()).toEqual(['a1', 'b4', 'd4', 'e4']);
+  expect(device.dismissed('c')).toBe(true);
+});
+
+it('forgets a change that could not be written when the storage is cleared', () => {
+  const store = createRatings(() => { throw new Error('denied'); });
+  store.put('a', good);
+  store.receive(null);
+  expect(store.list()).toEqual([]);
+  expect(store.kept.value).toBe(true);
 });
 
 it('keeps the last write of two tabs, and the ratings of both', () => {

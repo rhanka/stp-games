@@ -53,11 +53,12 @@ export function RatingEditor({ initial, takeFocus = false, onSave, onCancel }: R
       {missing && <p class="rating-missing" id={`${id}-missing`} role="alert">{texts.missing}</p>}
       <div class="rating-comment-field">
         <label for={`${id}-comment`}>{texts.comment}</label>
+        <p class="rating-privacy" id={`${id}-personal`}>{texts.personal}</p>
         <textarea
           id={`${id}-comment`}
           rows={4}
           maxLength={MAX_COMMENT}
-          aria-describedby={`${id}-counter`}
+          aria-describedby={`${id}-personal ${id}-counter`}
           value={comment}
           onInput={(event) => setComment(event.currentTarget.value)}
         />

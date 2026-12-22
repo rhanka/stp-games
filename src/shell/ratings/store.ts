@@ -31,12 +31,12 @@ export interface RatingStore {
 
 /** What only this device knows. */
 export interface DeviceRatings extends RatingStore {
-  /** False when the last change could not be written: it then lasts for the visit. */
+  /** False when a change could not be written: it then lasts for the visit. */
   readonly kept: ReadonlySignal<boolean>;
   /** True when the player must not be invited to rate this game again: refused once, or rated then deleted. */
   dismissed(gameId: string): boolean;
   dismiss(gameId: string): void;
-  /** Takes the text written by another tab. */
+  /** Takes the text written by another tab, or null when it cleared the storage. */
   receive(text: string | null): void;
 }
 
@@ -45,11 +45,14 @@ interface State {
   readonly dismissed: ReadonlySet<string>;
 }
 
+/** Two absent ratings are the same. */
+export const sameRating = (a: Rating | undefined, b: Rating | undefined) => a?.stars === b?.stars && a?.comment === b?.comment;
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function cleanComment(text: string): string {
   const cut = text.replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT);
-  return cut.replace(/[\uD800-\uDBFF]$/, '').trimEnd(); // not half of an emoji
+  return cut.replace(/[\uD800-\uDBFF\u200D]+$/, '').trimEnd(); // not half of an emoji, nor the joiner of its missing part
 }
 
 function readRating(value: unknown): Rating | undefined {
@@ -107,20 +110,43 @@ export function createRatings(storage: () => Storage): DeviceRatings {
     }
   };
 
-  const state = signal(parse(read() ?? null));
+  /** What the device held when it was last read. */
+  let device = parse(read() ?? null);
+  const state = signal(device);
   const kept = signal(true);
+  /** Games whose last change could not be written: only the memory has it. */
+  const unsaved = new Set<string>();
+
+  /** What the device holds, with the changes that only the memory has. */
+  const merge = () => {
+    const mine = state.peek();
+    const next = { ratings: new Map(device.ratings), dismissed: new Set(device.dismissed) };
+    for (const gameId of unsaved) {
+      const rating = mine.ratings.get(gameId);
+      if (rating) next.ratings.set(gameId, rating);
+      else next.ratings.delete(gameId);
+      if (mine.dismissed.has(gameId)) next.dismissed.add(gameId);
+    }
+    return next;
+  };
 
   /**
    * Applies a change to what the device holds now: another tab may have rated another game. For the same game, the last
-   * write wins. After a write that failed, the memory is ahead of the device and stays the reference.
+   * write wins.
    */
-  const change = (apply: (ratings: Map<string, Rating>, dismissed: Set<string>) => void) => {
-    const stored = kept.peek() ? read() : undefined;
-    const latest = stored === undefined ? state.peek() : parse(stored);
-    const next = { ratings: new Map(latest.ratings), dismissed: new Set(latest.dismissed) };
+  const change = (gameId: string, apply: (ratings: Map<string, Rating>, dismissed: Set<string>) => void) => {
+    const stored = read();
+    if (stored !== undefined) device = parse(stored);
+    const next = merge();
     apply(next.ratings, next.dismissed);
     state.value = next;
     kept.value = write(serialize(next));
+    if (kept.value) {
+      device = next;
+      unsaved.clear();
+    } else {
+      unsaved.add(gameId);
+    }
   };
 
   return {
@@ -129,17 +155,23 @@ export function createRatings(storage: () => Storage): DeviceRatings {
     get: (gameId) => state.value.ratings.get(gameId),
     put(gameId, rating) {
       const clean = readRating(rating);
-      if (clean) change((ratings) => ratings.set(gameId, clean));
+      if (clean) change(gameId, (ratings) => ratings.set(gameId, clean));
     },
-    remove: (gameId) => change((ratings, dismissed) => {
+    remove: (gameId) => change(gameId, (ratings, dismissed) => {
       ratings.delete(gameId);
       dismissed.add(gameId);
     }),
     dismissed: (gameId) => state.value.dismissed.has(gameId),
-    dismiss: (gameId) => change((_, dismissed) => dismissed.add(gameId)),
+    dismiss: (gameId) => change(gameId, (_, dismissed) => dismissed.add(gameId)),
     receive(text) {
-      state.value = parse(text);
-      kept.value = true;
+      const before = device;
+      device = parse(text);
+      for (const gameId of [...unsaved]) {
+        // Cleared by the player, or rated again in the other tab: that is the last word.
+        if (text === null || !sameRating(before.ratings.get(gameId), device.ratings.get(gameId))) unsaved.delete(gameId);
+      }
+      state.value = merge();
+      kept.value = unsaved.size === 0;
     },
   };
 }

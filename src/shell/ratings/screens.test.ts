@@ -134,6 +134,47 @@ it('counts the characters and says when the limit is reached', async () => {
   expect(text()).toContain(fr.full);
 });
 
+it('counts an emoji as the limit of the field does, and keeps all that was counted', async () => {
+  await show(h(GameRating, { meta: game('a').meta }));
+  await press(fr.rate);
+  await act(() => { type(fr.comment, '😀'); });
+  expect(text()).toContain(fr.counter(2));
+  const full = `${'x'.repeat(498)}😀`;
+  await act(() => { type(fr.comment, full); });
+  expect(text()).toContain(fr.counter(500));
+  expect(text()).toContain(fr.full);
+  await act(() => { choose(fr.stars(3)); });
+  await act(() => { submit(); });
+  expect(ratings.get('a')!.comment).toBe(full);
+});
+
+it('asks for no personal information, next to the comment', async () => {
+  await show(h(GameRating, { meta: game('a').meta }));
+  await press(fr.rate);
+  const described = field(fr.comment).getAttribute('aria-describedby')!.split(' ');
+  expect(all('p').filter((line) => described.includes(line.getAttribute('id')!)).map((line) => line.textContent)).toEqual([fr.personal, fr.counter(0)]);
+});
+
+it('no longer undoes a change once another tab has changed the same rating', async () => {
+  const other = (a: object | undefined, b = 1) => act(() => ratings.receive(JSON.stringify({ version: 1, ratings: { a, b: { stars: b, comment: '' } } })));
+  await show(h(GameRating, { meta: game('a').meta }));
+  await press(fr.rate);
+  await act(() => { choose(fr.stars(3)); });
+  await act(() => { submit(); });
+  await other({ stars: 3, comment: '' }, 2); // about another game
+  expect(buttons()).toContain(fr.undo);
+  await other({ stars: 5, comment: 'Plus tard' });
+  expect(buttons()).not.toContain(fr.undo);
+  expect(text()).not.toContain(fr.saved);
+  expect(ratings.get('a')).toEqual({ stars: 5, comment: 'Plus tard' });
+
+  await press(fr.remove);
+  expect(buttons()).toContain(fr.undo);
+  await other({ stars: 1, comment: '' });
+  expect(buttons()).not.toContain(fr.undo);
+  expect(text()).not.toContain(fr.removed);
+});
+
 it('offers five radio buttons of one group, each with its number of stars', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
@@ -159,6 +200,15 @@ it('invites at the end of a round only, without taking the focus, and once per v
   expect(page.focused).toBe(all('section')[0]);
   await show(round('once', 'ended'));
   expect(buttons()).toEqual(['Rejouer', 'Options']);
+});
+
+it('gives the invitation no touch for its first 0.7 s, in its place', async () => {
+  await show(round('guard', 'ended'));
+  const [invitation] = all('div').filter((element) => element.getAttribute('class') === 'rating-invitation');
+  expect(all('button', invitation).map((button) => button.textContent)).toContain(fr.noThanks);
+  // Hidden, not absent: a hidden element takes no touch and keeps its place. The e2e tests do not tap that early.
+  expect(css).toMatch(/\.rating-invitation \{\s*animation: rating-invitation 700ms step-end;\s*\}/);
+  expect(css).toMatch(/@keyframes rating-invitation \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/);
 });
 
 it('never invites again after a dismissal, on a later visit either', async () => {

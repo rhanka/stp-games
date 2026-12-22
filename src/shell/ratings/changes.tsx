@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
 import { Button } from '../components';
-import { ratings, type Rating } from './store';
+import { ratings, sameRating, type Rating } from './store';
 import { texts } from './texts';
 
 interface LastChange {
   news: string;
+  /** What the change left. */
+  result: Rating | undefined;
   /** Puts back what the change replaced. Absent once used. */
   undo?: () => void;
 }
@@ -17,7 +19,10 @@ export interface RatingChanges {
   settle(): void;
 }
 
-/** Changes the rating of one game, and remembers the last change to undo it. */
+/**
+ * Changes the rating of one game, and remembers the last change to undo it. Once another tab has changed the same rating, there is
+ * nothing left to say nor to undo here: an undo would erase that later change.
+ */
 export function useRatingChanges(gameId: string): RatingChanges {
   const [last, setLast] = useState<LastChange | null>(null);
   const write = (rating: Rating | undefined) => {
@@ -29,14 +34,16 @@ export function useRatingChanges(gameId: string): RatingChanges {
     write(rating);
     setLast({
       news,
+      result: ratings.get(gameId),
       undo() {
         write(previous);
-        setLast({ news: texts.undone });
+        setLast({ news: texts.undone, result: ratings.get(gameId) });
       },
     });
   };
+  const result = ratings.get(gameId);
   return {
-    last,
+    last: last && !sameRating(last.result, result) ? { news: '', result } : last,
     save: (rating) => change(rating, texts.saved),
     remove: () => change(undefined, texts.removed),
     settle: () => setLast(null),
@@ -44,10 +51,10 @@ export function useRatingChanges(gameId: string): RatingChanges {
 }
 
 /** Says what just changed, with its undo. There is no time limit. Always in the page, so that the text is announced. */
-export function RatingNews({ last, onUndone }: { last: LastChange | null; onUndone(): void }) {
+export function RatingNews({ last, onUndone }: { last: Pick<LastChange, 'news' | 'undo'> | null; onUndone(): void }) {
   return (
     <div class="rating-news">
-      <p role="status">{last?.news}{last && !ratings.kept.value && ` ${texts.notKept}`}</p>
+      <p role="status">{last?.news}{last?.news && !ratings.kept.value && ` ${texts.notKept}`}</p>
       {last?.undo && (
         <Button
           onClick={() => {
