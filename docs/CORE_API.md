@@ -77,6 +77,28 @@ outcome.value = { result: 'won', message: texts[ctx.language.value].won }; // th
 - Write numbers with `number` or `count` as soon as they can reach 1,000.
 - In a test, `createTestContext({ language: 'en' })` gives the English version; pass a `signal` to change the language during the round.
 
+### Migrate a game
+
+`src/games/serpent/`, `briques/` and `cascade/` are examples.
+
+- [ ] Move every text of the round to `texts.ts`, exported as `texts: Translated<Texts>`. Put the statuses under the key `status`.
+- [ ] Give each function that chooses between fixed sentences the type `: string`; without it, TypeScript asks for the French words.
+- [ ] Replace `status` by a `computed`, as above. `rules.ts` returns facts (`'ball-lost'`), never sentences.
+- [ ] Pass `texts[ctx.language.value]` to the drawing code. Nothing drawn or announced is kept in one language.
+- [ ] Write the metadata as `{ fr, en }`, last: this is what declares the game bilingual, and turns the check on.
+- [ ] Write English that a child would say, not a word for word translation. Say "you". Name keys and gestures as the French does.
+- [ ] Keep each status within 38 characters in both languages, and test the longest case of each status built by a function.
+- [ ] Check the width of the canvas labels: English is often shorter, but not always.
+- [ ] Choose an English title that is not a brand. The `id` stays the same.
+- [ ] Keep the French of the existing tests. Read a text of the metadata through `localize(module.meta, 'fr')`.
+
+`src/shell/languages.test.ts` checks each translated game: both languages complete, statuses within 38 characters, status and canvas
+that follow the language, labels inside the view, no French left in the English. It hears only what short random rounds reach, and
+knows common French words only, so read the English again. It also lists the games still to migrate, without failing:
+`npx vitest run src/shell/languages.test.ts --reporter=default`.
+
+The texts of the shell are in `src/shell/texts.ts`, read with `t()`. A test refuses words written directly in a component.
+
 ## Tests
 
 `src/shell/games.test.ts` checks every game against the contract: metadata, each option, no `Math.random`, a stable `render`.
