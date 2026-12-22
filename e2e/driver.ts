@@ -10,9 +10,16 @@ const SCREENSHOTS = 'e2e-output/screenshots';
 /** Fewer changed pixels than this is noise, not a move. */
 const VISIBLE_CHANGE = 50;
 
-/** Taps stay above the bottom of the canvas: a round that ends shows its buttons there. */
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
+/**
+ * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. The canvas shrinks at
+ * that moment, so a generic tap aimed at the canvas of a round in progress could press one of them: it stays above.
+ */
+const END_BUTTONS = 124;
+/** Milliseconds between two positions of a swipe, then between the last one and the release. */
+const SWIPE_STEP = 16;
+const SWIPE_HOLD = 100;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -44,7 +51,7 @@ export class Driver {
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
     this.inputs = device === 'phone'
-      ? TAPS.flatMap(([x, y], i) => [() => this.tap(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
+      ? TAPS.flatMap(([x, y], i) => [() => this.probe(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
   }
 
@@ -154,17 +161,43 @@ export class Driver {
     await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
   }
 
-  /** Playwright only offers taps, so the gesture goes through the DevTools protocol. */
-  async swipe(direction: Direction) {
+  /**
+   * Playwright only offers taps, so the gesture goes through the DevTools protocol.
+   *
+   * The finger rests before it leaves the screen. A finger lifted in movement starts a fling in Chromium, even over an element
+   * with `touch-action: none`, and the next touch only stops that fling: the page gets its pointer events but no click, so a
+   * button touched in the following second does not answer. Chromium takes a finger as stopped after 80 ms. The events carry
+   * their own times: a slow runner cannot turn the gesture into a longer one.
+   */
+  async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
     const box = await this.canvasBox();
     const [dx, dy] = VECTORS[direction];
     const reach = Math.min(box.width, box.height) * 0.25;
     const at = (t: number) => [{ x: box.x + box.width / 2 + dx * reach * t, y: box.y + box.height / 2 + dy * reach * t }];
     const devtools = await this.page.context().newCDPSession(this.page);
-    await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(-1) });
-    for (const t of [-0.5, 0, 0.5, 1]) await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(t) });
-    await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    let time = Date.now();
+    const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[], after: number) => {
+      time += after;
+      await this.page.waitForTimeout(Math.max(0, time - Date.now())); // never a time in the future
+      await devtools.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: time / 1000 });
+    };
+    await send('touchStart', at(-1), 0);
+    for (const t of [-0.5, 0, 0.5, 1]) await send('touchMove', at(t), SWIPE_STEP);
+    await send('touchEnd', [], lift === 'at rest' ? SWIPE_HOLD : 0);
     await devtools.detach();
+  }
+
+  /** True when the Pause button answers to a single tap, without a second try. */
+  async pauseAnswersOneTap() {
+    await this.pauseButton.tap();
+    return this.pausePanel.waitFor({ timeout: 2000 }).then(() => true, () => false);
+  }
+
+  /** A generic tap. The round can end between the measure of the canvas and the tap: see END_BUTTONS. */
+  private async probe(x: number, y: number) {
+    const box = await this.canvasBox();
+    const lowest = this.page.viewportSize()!.height - END_BUTTONS;
+    await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
   }
 
   async expectNoOverflow(where: string) {

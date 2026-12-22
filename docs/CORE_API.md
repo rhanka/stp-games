@@ -63,5 +63,6 @@ on desktop: generic inputs, pause, resume, exit, light and dark. A game needs no
 the longest main-thread task of each test is in the summary of the run.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
-`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. Rounds are seeded at random, so the script reads the status or
-picks moves that work for any seed.
+`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
+rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:
+a slow runner gives fewer inputs to a moving game.
