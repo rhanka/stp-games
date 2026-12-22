@@ -80,7 +80,7 @@ const meta: GameMeta = {
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },
       ],
-      default: '2d',
+      default: '3d',
     },
     {
       id: 'niveau',

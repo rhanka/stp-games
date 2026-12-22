@@ -5,6 +5,8 @@ import { createRandom } from '../../core/random';
 import type { MutableVec3 } from '../../gl3d/types';
 import { pickCell, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { boardGeom } from './layout';
+import { createView3d, FRUIT_PICK_Y } from './view3d';
 import { LEVELS, levelById } from './levels';
 import module from './index';
 import { colOf, createRun, planSwap, rowOf, solveRun } from './rules';
@@ -90,12 +92,9 @@ describe('3D view', () => {
     }
   });
 
-  it('keeps every cell at least 44 CSS px at 336 x 494, back row included', () => {
-    // The shell shows the 360 x 540 logical view at about 336 x 494 CSS px.
-    const cssX = 336 / 360;
-    const cssY = 494 / 540;
-    let smallest = Infinity;
-    let where = '';
+  it('reads as 3D: the far row is about three quarters of the near row, every cell in frame', () => {
+    let minRatio = Infinity;
+    let maxRatio = 0;
     for (const level of LEVELS) {
       const game = create3d(level.id, 3);
       const { camera } = scene(game, true);
@@ -104,29 +103,37 @@ describe('3D view', () => {
         expect(project(camera!, wx, y, wz, out), `level ${level.id} ${wx},${y},${wz} -> ${out}`).toBe(true);
         return [out[0], out[1]];
       };
+      let farWidth = 0;
+      let farCount = 0;
+      let nearWidth = 0;
+      let nearCount = 0;
       for (let cell = 0; cell < level.cols * level.rows; cell++) {
         if (level.shape[rowOf(level, cell)][colOf(level, cell)] === '.') continue;
         const wx = colOf(level, cell) - (level.cols - 1) / 2;
         const wz = rowOf(level, cell) - (level.rows - 1) / 2;
-        // Both the ground plane and the picking plane (y = 0.3) must satisfy
-        // the contract; the back row is the smallest on the ground plane.
-        for (const y of [0, 0.3]) {
-        const [tl, tr, bl, br] = [
-          point(wx - 0.5, y, wz - 0.5),
-          point(wx + 0.5, y, wz - 0.5),
-          point(wx - 0.5, y, wz + 0.5),
-          point(wx + 0.5, y, wz + 0.5),
-        ];
-        const w = ((Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) + Math.hypot(br[0] - bl[0], br[1] - bl[1])) / 2) * cssX;
-        const h = ((Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) + Math.hypot(br[0] - tr[0], br[1] - tr[1])) / 2) * cssY;
-        if (Math.min(w, h) < smallest) {
-          smallest = Math.min(w, h);
-          where = `level ${level.id} cell ${cell} at y=${y}`;
+        // Ground corners and fruit tops alike stay inside the camera.
+        for (const y of [0, 0.95]) {
+          point(wx - 0.5, y, wz - 0.5);
+          point(wx + 0.5, y, wz - 0.5);
+          point(wx - 0.5, y, wz + 0.5);
+          point(wx + 0.5, y, wz + 0.5);
         }
+        const [l, r] = [point(wx - 0.5, 0.3, wz), point(wx + 0.5, 0.3, wz)];
+        const w = Math.hypot(r[0] - l[0], r[1] - l[1]);
+        if (rowOf(level, cell) === 0) {
+          farWidth += w;
+          farCount++;
+        } else if (rowOf(level, cell) === level.rows - 1) {
+          nearWidth += w;
+          nearCount++;
         }
       }
+      const ratio = farWidth / farCount / (nearWidth / nearCount);
+      minRatio = Math.min(minRatio, ratio);
+      maxRatio = Math.max(maxRatio, ratio);
     }
-    expect(smallest, where).toBeGreaterThanOrEqual(44);
+    expect(minRatio, `far/near smallest ${minRatio}`).toBeGreaterThanOrEqual(0.72);
+    expect(maxRatio, `far/near largest ${maxRatio}`).toBeLessThanOrEqual(0.88);
   });
 
   it('plays a round by tapping the projected fruits', { timeout: 120_000 }, () => {
@@ -197,5 +204,82 @@ describe('3D view', () => {
     // Once the fall ends, normal motion rests on exactly those positions.
     advance(game, 0.3);
     expect(positions(false)).toEqual(duringFall);
+  });
+
+  it('picks back every projected cell through the view, fruit volume included', () => {
+    for (const levelId of [1, 16, 27]) {
+      const level = levelById(levelId);
+      const run = createRun(level, createRandom(4));
+      const view = createView3d({
+        state: () => run,
+        display: () => [],
+        geom: () => boardGeom(level.cols, level.rows),
+        selected: () => new Set(),
+        cursor: () => -1,
+        hint: () => new Set(),
+        pressed: () => -1,
+      });
+      const projectAt = (wx: number, wz: number): [number, number] => {
+        const out: MutableVec3 = [0, 0, 0];
+        expect(project(view.camera, wx, FRUIT_PICK_Y, wz, out)).toBe(true);
+        return [out[0], out[1]];
+      };
+      for (let cell = 0; cell < level.cols * level.rows; cell++) {
+        if (level.shape[rowOf(level, cell)][colOf(level, cell)] === '.') continue;
+        const wx = colOf(level, cell) - (level.cols - 1) / 2;
+        const wz = rowOf(level, cell) - (level.rows - 1) / 2;
+        const [x, y] = projectAt(wx, wz);
+        expect(view.cellAtPoint(x, y), `level ${levelId} cell ${cell}`).toBe(cell);
+      }
+      // A touch just past the board edge is helped onto the nearest fruit.
+      const row = Math.floor(level.rows / 2);
+      const edgeCell = row * level.cols;
+      if (level.shape[row][0] !== '.') {
+        const wz = row - (level.rows - 1) / 2;
+        const [x, y] = projectAt(-level.cols / 2 + 0.5 - 0.64, wz);
+        expect(view.cellAtPoint(x, y), `level ${levelId} edge assist`).toBe(edgeCell);
+      }
+    }
+  });
+
+  it('gives each of the six fruits a different silhouette, grey included', () => {
+    const signatures = new Map<number, string>();
+    for (let type = 0; type < 6; type++) {
+      const level = LEVELS.find((l) => l.fruitTypes.includes(type)) as (typeof LEVELS)[number];
+      const game = create3d(level.id, 3);
+      const recorded = scene(game, true);
+      const mirror = createRun(levelById(level.id), createRandom(3));
+      const cell = mirror.fruit.findIndex((f) => f?.type === type);
+      expect(cell, `fruit type ${type} is dealt somewhere`).toBeGreaterThanOrEqual(0);
+      const wx = colOf(level, cell) - (level.cols - 1) / 2;
+      const wz = rowOf(level, cell) - (level.rows - 1) / 2;
+      const parts = (['sphere', 'cone', 'cylinder', 'box'] as const).flatMap((kind) => recorded.shapes(kind));
+      // The fruit's own parts only: no slab or crate timber (wide, low), no marks.
+      const mine = parts.filter(
+        (part) =>
+          Math.hypot(part.position[0] - wx, part.position[2] - wz) <= 0.45 &&
+          part.position[1] > 0.05 &&
+          part.size[0] <= 0.8 &&
+          part.size[1] <= 0.85 &&
+          part.size[2] <= 0.8,
+      );
+      expect(mine.length, `fruit type ${type} has parts`).toBeGreaterThan(0);
+      const bounds = [Infinity, Infinity, Infinity];
+      const top = [-Infinity, -Infinity, -Infinity];
+      for (const part of mine) {
+        for (let axis = 0; axis < 3; axis++) {
+          bounds[axis] = Math.min(bounds[axis], part.position[axis] - part.size[axis] / 2);
+          top[axis] = Math.max(top[axis], part.position[axis] + part.size[axis] / 2);
+        }
+      }
+      const w = top[0] - bounds[0];
+      const h = top[1] - bounds[1];
+      const d = top[2] - bounds[2];
+      // Screen height at a 56-degree pitch folds height and depth together;
+      // the part count separates near twins (apple and plum) as grey would.
+      const screenH = h * Math.cos((56 * Math.PI) / 180) + d * Math.sin((56 * Math.PI) / 180);
+      signatures.set(type, `${Math.round(w * 20)}/${Math.round(screenH * 20)}/${mine.length}`);
+    }
+    expect(new Set(signatures.values()).size, [...signatures.entries()].map(([t, s]) => `${t}:${s}`).join(' ')).toBe(6);
   });
 });

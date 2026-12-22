@@ -1,12 +1,15 @@
 /**
  * The same board with real volumes: one cell is one metre, columns along x,
  * rows along z (row 0 is the far side). The camera looks at the board from the
- * front and above, so screen directions are the board's directions.
+ * front and above at a real perspective pitch, so screen directions are the
+ * board's directions and depth reads at first sight: near rows loom larger,
+ * crates show their sides, and a garden stands behind the far edge.
  */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
-import { pickCell } from '../../gl3d/picking';
+import { pickCell, pickGround } from '../../gl3d/picking';
+import type { MutableVec3 } from '../../gl3d/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import type { BoardGeom } from './layout';
 import { BAR_Y, HUD_HEIGHT, VIEW } from './layout';
@@ -39,13 +42,29 @@ interface Colors extends Palette {
   slabEven: Color;
   slabOdd: Color;
   basketFruit: readonly Color[];
+  grass: Color;
+  hedgeDark: Color;
+  hedgeLight: Color;
 }
 
-// A steep, narrow lens: nearly top-down and weakly perspective, so every
-// cell, the back row included, keeps almost the size the front row has. The
-// board is then fitted into the whole strip between the HUD and the buttons.
-const PITCH = (86.5 * Math.PI) / 180;
-const FOV = (16 * Math.PI) / 180;
+/** Pushes a colour away from its own grey, for rich saturated fruit and garden greens. Built once per theme, never per frame. */
+function vivid(color: Color, amount: number): Color {
+  const grey = (color[0] + color[1] + color[2]) / 3;
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  return [clamp(grey + (color[0] - grey) * amount), clamp(grey + (color[1] - grey) * amount), clamp(grey + (color[2] - grey) * amount), color[3]];
+}
+
+// A real perspective: a 56-degree pitch and a 35-degree lens, so the far row
+// reads at roughly three quarters of the near row and fruit volumes stand up
+// from the board. The fit below keeps the whole board, front corners and
+// garden included, inside the strip between the HUD and the buttons.
+const PITCH = (56 * Math.PI) / 180;
+const FOV = (35 * Math.PI) / 180;
+/** Height of a fruit's body: touches pick the volume the player sees, not the ground under it. */
+export const FRUIT_PICK_Y = 0.38;
+/** How far past a cell edge a touch may land and still be helped onto that cell's fruit. */
+const PICK_HELP = 0.72;
+const pickHit: MutableVec3 = [0, 0, 0];
 
 export function createView3d(host: View3dHost): View3D {
   const geom = host.geom();
@@ -57,14 +76,20 @@ export function createView3d(host: View3dHost): View3D {
   // sides, room above the back row for the fruit that stands on it.
   const aspect = area.width / area.height;
   const tanV = Math.tan(FOV / 2);
-  const fitWidth = (cols + 0.18) / (2 * tanV * aspect);
-  const fitHeight = (rows * Math.sin(PITCH) + 0.9 * Math.cos(PITCH) + 0.3) / (2 * tanV);
-  // The front corners sit nearer the eye and loom larger than the target
-  // plane the fit above measures; leave them room.
-  const distance = Math.max(fitWidth, fitHeight) + 0.45;
+  const cosP = Math.cos(PITCH);
+  const sinP = Math.sin(PITCH);
+  const halfDepth = rows / 2;
+  // Width is fitted at the front edge, which sits nearer the eye by half the
+  // board's depth along the view axis, so its corners stay in frame.
+  const widthDist = (cols + 0.5) / 2 / (tanV * aspect) + halfDepth * cosP;
+  // Height fits the projected depth, a fruit's height, garden headroom above
+  // the back row and a foot of tray below the front row.
+  const heightDist = (rows * sinP + cosP + 2.1) / (2 * tanV);
+  const distance = Math.max(widthDist, heightDist) + 0.6;
   const camera = createPerspectiveCamera(VIEW, {
     area,
-    target: [0, 0, 0],
+    // A touch behind the board centre: the board sits low, the garden gets the headroom.
+    target: [0, 0.15, -0.45],
     yaw: 0,
     pitch: PITCH,
     distance,
@@ -80,7 +105,15 @@ export function createView3d(host: View3dHost): View3D {
   return {
     camera,
     cellAtPoint(x, y) {
-      return pickCell(camera, x, y, { columns: cols, rows, cell: 1, x: -cols / 2, z: -rows / 2, y: 0.3 });
+      const picked = pickCell(camera, x, y, { columns: cols, rows, cell: 1, x: -cols / 2, z: -rows / 2, y: FRUIT_PICK_Y });
+      if (picked >= 0) return picked;
+      // Missed the board: help the touch onto the nearest fruit within reach.
+      if (!pickGround(camera, x, y, pickHit, FRUIT_PICK_Y)) return -1;
+      const col = Math.min(cols - 1, Math.max(0, Math.round(pickHit[0] + cols / 2 - 0.5)));
+      const row = Math.min(rows - 1, Math.max(0, Math.round(pickHit[2] + rows / 2 - 0.5)));
+      const dx = pickHit[0] - (-cols / 2 + col + 0.5);
+      const dz = pickHit[2] - (-rows / 2 + row + 0.5);
+      return dx * dx + dz * dz <= PICK_HELP * PICK_HELP ? row * cols + col : -1;
     },
     draw(r3) {
       if (r3.theme !== theme || !colors) {
@@ -88,15 +121,21 @@ export function createView3d(host: View3dHost): View3D {
         const p = createPalette(theme);
         colors = {
           ...p,
-          look: { background: theme.background },
-          slabEven: mix(theme.surface, theme.background, 0.35),
-          slabOdd: mix(theme.surface, theme.background, 0.75),
+          fruits: p.fruits.map((fruit) => vivid(fruit, 1.3)),
+          fruitsLight: p.fruitsLight.map((fruit) => vivid(fruit, 1.2)),
+          look: { background: mix(theme.background, p.gold, 0.16) },
+          slabEven: mix(theme.surface, theme.background, 0.3),
+          slabOdd: mix(theme.surface, theme.background, 0.68),
           basketFruit: [theme.pieces[2], theme.pieces[4], theme.pieces[0]],
+          grass: vivid(mix(theme.pieces[4], p.leaf, 0.45), 1.25),
+          hedgeDark: vivid(p.leafDark, 1.2),
+          hedgeLight: vivid(p.mossLight, 1.3),
         };
       }
       const c = colors;
       const st = host.state();
       r3.begin(camera, c.look);
+      drawGarden(r3, c, cols, rows);
       for (let cell = 0; cell < cols * rows; cell++) {
         if (!st.playable[cell]) continue;
         const x = worldX(cell);
@@ -109,7 +148,7 @@ export function createView3d(host: View3dHost): View3D {
         }
       }
       // A low tray under the board so the holes in its shape read as holes.
-      r3.box(0, -0.24, 0, cols + 0.16, 0.1, rows + 0.16, c.slabOdd);
+      r3.box(0, -0.16, 0, cols + 0.16, 0.12, rows + 0.16, c.slabOdd);
       const shown = r3.reducedMotion && host.finalDisplay ? host.finalDisplay() : host.display();
       for (const f of shown) {
         // Display positions are centre-based (col + 0.5); world centres run from -(cols-1)/2.
@@ -120,7 +159,10 @@ export function createView3d(host: View3dHost): View3D {
       }
       for (let cell = 0; cell < cols * rows; cell++) {
         if (!st.playable[cell] || st.crate[cell] === 0) continue;
-        drawCrate3D(r3, c, worldX(cell), worldZ(cell), st.crate[cell]);
+        const x = worldX(cell);
+        const z = worldZ(cell);
+        r3.shadow(x + 0.05, 0.012, z + 0.04, 0.98, 0.98);
+        drawCrate3D(r3, c, x, z, st.crate[cell]);
       }
       const mark = (cell: number, color: Color, y: number, size: number) => {
         if (cell < 0 || !st.playable[cell]) return;
@@ -133,6 +175,42 @@ export function createView3d(host: View3dHost): View3D {
       mark(host.pressed(), withAlpha(r3.theme.accent, 0.85), 0.21, 1.02);
     },
   };
+}
+
+/** The garden behind the board: lawn, a hedge along the far edge, three trees and flowers. Fixed counts, no allocation. */
+function drawGarden(r3: Renderer3D, c: Colors, cols: number, rows: number): void {
+  const backZ = -rows / 2;
+  r3.box(0, -0.26, -1.4, cols + 9, 0.12, rows + 6, c.grass);
+  // Hedge: squashed round balls along the far edge.
+  const hedgeZ = backZ - 1.15;
+  const hedgeCount = cols + 5;
+  for (let i = 0; i < hedgeCount; i++) {
+    const x = -((hedgeCount - 1) * 0.85) / 2 + i * 0.85;
+    r3.push();
+    r3.translate(x, i % 2 === 0 ? 0.4 : 0.48, hedgeZ);
+    r3.scale(1, 0.78, 1);
+    r3.sphere(0, 0, 0, 0.56, i % 2 === 0 ? c.hedgeDark : c.hedgeLight);
+    r3.pop();
+  }
+  // Three trees behind the hedge: trunk and a crown of balls.
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * (cols / 2 + 1.1) + (i === 1 ? 0.3 : 0);
+    const z = backZ - 1.9 - (i === 1 ? 0.35 : 0);
+    r3.push();
+    r3.translate(x, 0, z);
+    r3.cylinder(0, 0.55, 0, 0.09, 1.1, c.woodDark);
+    r3.sphere(0, 1.5, 0, 0.72, c.hedgeLight);
+    r3.sphere(-0.48, 1.18, 0.12, 0.5, c.hedgeDark);
+    r3.sphere(0.48, 1.24, -0.1, 0.52, c.leaf);
+    r3.pop();
+  }
+  // Flowers dotted along the foot of the hedge.
+  for (let i = 0; i < 9; i++) {
+    const x = -cols / 2 - 0.6 + i * ((cols + 1.2) / 8);
+    const z = backZ - 0.45 - (i % 2) * 0.28;
+    r3.sphere(x, 0.02, z, 0.09, c.basketFruit[i % 3]);
+    r3.sphere(x, -0.12, z, 0.05, c.hedgeDark);
+  }
 }
 
 function fruitColors(c: Colors, type: number): Color {
@@ -150,9 +228,9 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
   if (f.special === 'basket') {
     r3.cylinder(0, 0.2, 0, 0.37, 0.4, withAlpha(c.wood, f.alpha));
     r3.cylinder(0, 0.42, 0, 0.41, 0.1, wood);
-    [-0.18, 0, 0.18].forEach((dx, i) => {
-      r3.sphere(dx, 0.56, i === 1 ? -0.1 : 0.08, 0.18, withAlpha(c.basketFruit[i], f.alpha));
-    });
+    r3.sphere(-0.18, 0.56, 0.08, 0.18, withAlpha(c.basketFruit[0], f.alpha));
+    r3.sphere(0, 0.56, -0.1, 0.18, withAlpha(c.basketFruit[1], f.alpha));
+    r3.sphere(0.18, 0.56, 0.08, 0.18, withAlpha(c.basketFruit[2], f.alpha));
     r3.box(-0.2, 0.66, 0, 0.3, 0.05, 0.07, wood);
     r3.box(0.2, 0.66, 0, 0.3, 0.05, 0.07, wood);
     r3.box(0, 0.78, 0, 0.07, 0.26, 0.07, wood);
@@ -160,21 +238,24 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
     return;
   }
   switch (f.type) {
-    case 0: // apple
+    case 0: // apple: wide and squashed, with a dimple on top
       r3.push();
-      r3.scale(1, 0.88, 1);
+      r3.scale(1.04, 0.86, 1.04);
       r3.sphere(0, 0.38, 0, 0.34, color);
       r3.pop();
-      r3.cylinder(0.03, 0.72, 0, 0.035, 0.2, wood);
+      r3.cylinder(0, 0.68, 0, 0.1, 0.05, withAlpha(c.dark, f.alpha));
+      r3.sphere(-0.15, 0.5, 0.27, 0.09, light);
+      r3.cylinder(0.03, 0.74, 0, 0.035, 0.2, wood);
       r3.push();
       r3.translate(0.14, 0.8, 0);
       r3.rotateY(0.5);
       r3.box(0.1, 0, 0, 0.3, 0.05, 0.17, leaf, 0.02);
       r3.pop();
       break;
-    case 1: // pear
-      r3.sphere(0, 0.3, 0, 0.31, color);
-      r3.sphere(0, 0.64, 0, 0.2, color);
+    case 1: // pear: tall, narrow top over a round base
+      r3.sphere(0, 0.3, 0, 0.3, color);
+      r3.sphere(0, 0.62, 0, 0.19, color);
+      r3.sphere(-0.13, 0.42, 0.24, 0.08, light);
       r3.cylinder(0.02, 0.86, 0, 0.032, 0.16, wood);
       r3.push();
       r3.translate(0.12, 0.9, 0);
@@ -182,43 +263,53 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
       r3.box(0.09, 0, 0, 0.26, 0.05, 0.15, leaf, 0.02);
       r3.pop();
       break;
-    case 2: // plum
+    case 2: // plum: tall oval with a deep groove facing the camera
       r3.push();
-      r3.scale(0.88, 1.06, 0.88);
-      r3.sphere(0, 0.36, 0, 0.34, color);
+      r3.scale(0.82, 1.12, 0.82);
+      r3.sphere(0, 0.38, 0, 0.34, color);
       r3.pop();
-      r3.box(0, 0.38, 0.29, 0.055, 0.52, 0.05, withAlpha(c.dark, f.alpha));
-      r3.sphere(-0.12, 0.48, 0.24, 0.07, light);
+      r3.box(0, 0.4, 0.27, 0.1, 0.58, 0.06, withAlpha(c.dark, f.alpha));
+      r3.box(0.13, 0.4, 0.25, 0.05, 0.5, 0.05, light);
+      r3.sphere(-0.14, 0.52, 0.2, 0.07, light);
       break;
-    case 3: // strawberry
+    case 3: // strawberry: a long narrow cone pointing down, calyx on top
       r3.push();
-      r3.translate(0, 0.36, 0);
+      r3.translate(0, 0.4, 0);
       r3.rotateX(Math.PI);
-      r3.cone(0, 0, 0, 0.35, 0.74, color);
+      r3.cone(0, 0, 0, 0.3, 0.8, color);
       r3.pop();
-      r3.cone(0, 0.76, 0, 0.22, 0.2, leaf);
+      r3.cone(0, 0.8, 0, 0.2, 0.2, leaf);
       r3.box(-0.12, 0.42, 0.27, 0.07, 0.07, 0.04, light);
       r3.box(0.13, 0.3, 0.24, 0.07, 0.07, 0.04, light);
       break;
-    case 4: // cherry
-      r3.sphere(-0.06, 0.3, 0, 0.28, color);
+    case 4: // cherries: a pair of small balls on joining stems, unmistakable
+      r3.sphere(-0.18, 0.24, 0.06, 0.22, color);
+      r3.sphere(0.18, 0.24, -0.04, 0.22, color);
       r3.push();
-      r3.translate(0.02, 0.52, 0);
-      r3.rotateZ(-0.65);
-      r3.cylinder(0, 0.2, 0, 0.032, 0.48, wood);
+      r3.translate(-0.08, 0.55, 0.03);
+      r3.rotateZ(-0.62);
+      r3.cylinder(0, 0, 0, 0.03, 0.34, wood);
       r3.pop();
       r3.push();
-      r3.translate(0.26, 0.78, 0);
+      r3.translate(0.1, 0.55, -0.02);
+      r3.rotateZ(0.55);
+      r3.cylinder(0, 0, 0, 0.03, 0.32, wood);
+      r3.pop();
+      r3.push();
+      r3.translate(0.17, 0.74, 0);
       r3.rotateY(0.4);
       r3.box(0.1, 0, 0, 0.3, 0.05, 0.16, leaf, 0.02);
       r3.pop();
-      r3.sphere(-0.16, 0.4, 0.22, 0.07, light);
+      r3.sphere(-0.26, 0.32, 0.2, 0.07, light);
+      r3.sphere(0.12, 0.32, 0.14, 0.07, light);
       break;
     default: // grapes
       r3.sphere(-0.19, 0.24, 0.08, 0.2, color);
       r3.sphere(0.19, 0.24, 0.08, 0.2, color);
       r3.sphere(0, 0.24, -0.14, 0.2, color);
       r3.sphere(0, 0.5, -0.02, 0.2, color);
+      r3.sphere(-0.26, 0.32, 0.18, 0.07, light);
+      r3.sphere(0.12, 0.56, 0.12, 0.06, light);
       r3.cylinder(0.02, 0.72, -0.02, 0.032, 0.18, wood);
       r3.push();
       r3.translate(0.13, 0.8, -0.02);
@@ -268,18 +359,26 @@ function drawCrate3D(r3: Renderer3D, c: Colors, x: number, z: number, layers: nu
   const wood = layers >= 2 ? c.woodDark : c.wood;
   r3.push();
   r3.translate(x, 0, z);
-  for (const [dx, dz] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]] as const) {
-    r3.box(dx, height / 2, dz, 0.1, height, 0.1, wood);
-  }
-  r3.box(0, height - 0.05, -0.42, 0.94, 0.1, 0.09, wood);
-  r3.box(0, height - 0.05, 0.42, 0.94, 0.1, 0.09, wood);
-  r3.box(-0.42, height - 0.05, 0, 0.09, 0.1, 0.94, wood);
-  r3.box(0.42, height - 0.05, 0, 0.09, 0.1, 0.94, wood);
-  r3.box(0, 0.12, 0.44, 0.94, 0.09, 0.06, wood);
-  r3.box(0, 0.12, -0.44, 0.94, 0.09, 0.06, wood);
-  if (layers >= 2) {
-    r3.box(0, height / 2, 0.44, 0.94, 0.08, 0.06, wood);
-    r3.box(0, height / 2, -0.44, 0.94, 0.08, 0.06, wood);
-  }
+  // A floor with thickness, corner posts, and slatted sides all round: the
+  // front and side walls read as walls from the pitched camera.
+  r3.box(0, 0.04, 0, 0.9, 0.08, 0.9, wood);
+  r3.box(-0.42, height / 2, -0.42, 0.11, height, 0.11, wood);
+  r3.box(0.42, height / 2, -0.42, 0.11, height, 0.11, wood);
+  r3.box(-0.42, height / 2, 0.42, 0.11, height, 0.11, wood);
+  r3.box(0.42, height / 2, 0.42, 0.11, height, 0.11, wood);
+  // Top rim, four sides.
+  r3.box(0, height - 0.05, -0.43, 0.95, 0.1, 0.09, wood);
+  r3.box(0, height - 0.05, 0.43, 0.95, 0.1, 0.09, wood);
+  r3.box(-0.43, height - 0.05, 0, 0.09, 0.1, 0.95, wood);
+  r3.box(0.43, height - 0.05, 0, 0.09, 0.1, 0.95, wood);
+  // Mid slats, four sides.
+  const midY = height * 0.46;
+  r3.box(0, midY, 0.44, 0.95, 0.09, 0.07, wood);
+  r3.box(0, midY, -0.44, 0.95, 0.09, 0.07, wood);
+  r3.box(-0.44, midY, 0, 0.07, 0.09, 0.95, wood);
+  r3.box(0.44, midY, 0, 0.07, 0.09, 0.95, wood);
+  // Low slats, front and back.
+  r3.box(0, 0.15, 0.44, 0.95, 0.09, 0.07, wood);
+  r3.box(0, 0.15, -0.44, 0.95, 0.09, 0.07, wood);
   r3.pop();
 }
