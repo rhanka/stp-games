@@ -38,7 +38,9 @@ type Phase = 'idle' | 'swap' | 'pop' | 'fall' | 'shuffle' | 'ending';
 type ButtonId = 'prev' | 'next' | 'hint' | 'shuffle';
 type PendingInput =
   | { readonly kind: 'tap'; readonly x: number; readonly y: number }
-  | { readonly kind: 'swap'; readonly a: number; readonly b: number }
+  // A kept swipe remembers the two fruits it started from, not their cells:
+  // the chain may move or gather them before the board rests.
+  | { readonly kind: 'swap'; readonly aId: number; readonly bId: number }
   | { readonly kind: 'button'; readonly id: ButtonId }
   | { readonly kind: 'action'; readonly action: 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary' };
 
@@ -616,6 +618,18 @@ function create(ctx: GameContext): GameInstance {
     return cell >= 0 && state.playable[cell] ? cell : -1;
   };
 
+  /** Id of the fruit shown in `cell` right now, mid-animation included. */
+  const seenFruitId = (cell: number): number => {
+    let placements: readonly Placement[] | null = null;
+    if (phase === 'fall' && stage()) placements = stage()?.placementAfter ?? null;
+    else if ((phase === 'pop' || phase === 'swap') && stage()) placements = stage()?.placementBefore ?? null;
+    else if (phase === 'swap') placements = swapFrom;
+    else if (phase === 'shuffle') placements = shuffleFrom;
+    const shownFruit = placements?.find((p) => p.cell === cell);
+    if (shownFruit) return shownFruit.id;
+    return state.fruit[cell]?.id ?? -1;
+  };
+
   const queueInput = (p: PendingInput) => {
     pending = p;
     say(T.msgQueued, 1.2);
@@ -627,8 +641,14 @@ function create(ctx: GameContext): GameInstance {
       if (cell >= 0) tapCell(cell);
       else say(T.msgTapFruit, 1.4);
     } else if (p.kind === 'swap') {
-      selected = new Set([p.a]);
-      trySwap(p.a, p.b);
+      // Play only if the two fruits the player saw are still there and still
+      // neighbours; otherwise the swipe is dropped, never retargeted.
+      const a = state.fruit.findIndex((f) => f?.id === p.aId);
+      const b = state.fruit.findIndex((f) => f?.id === p.bId);
+      if (a >= 0 && b >= 0 && adjacent(state, a, b)) {
+        selected = new Set([a]);
+        trySwap(a, b);
+      }
     } else if (p.kind === 'button') {
       activateButton(p.id);
     } else {
@@ -800,7 +820,11 @@ function create(ctx: GameContext): GameInstance {
             const dir =
               Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
             const target = neighbourIn(bg.startCell, dir);
-            if (target >= 0) queueInput({ kind: 'swap', a: bg.startCell, b: target });
+            if (target >= 0) {
+              const aId = seenFruitId(bg.startCell);
+              const bId = seenFruitId(target);
+              if (aId >= 0 && bId >= 0) queueInput({ kind: 'swap', aId, bId });
+            }
           } else {
             queueInput({ kind: 'tap', x: bg.startX, y: bg.startY });
           }

@@ -6,13 +6,17 @@ import { boardGeom, buttonRects, centreX, centreY } from './layout';
 import { FREE_LEVEL, levelById } from './levels';
 import module from './index';
 import {
+  adjacent,
   cloneRun,
   colOf,
+  goalDone,
+  type Fruit,
   createRun,
   neighbours,
   peekSwap,
   planSwap,
   possibleMoves,
+  possibleMovesOn,
   rowOf,
   shuffleBoard,
   solveRun,
@@ -319,6 +323,57 @@ describe('leaving a level', () => {
     tapNext();
     advance(game, 0.1);
     expect(shownLevel()).toContain(fr.levelShort(2));
+  });
+});
+
+describe('a swipe kept during a chain', () => {
+  it('plays the two fruits it started from, or nothing', { timeout: 300_000 }, () => {
+    // Search, on the rules mirror, a first fall that ends on a board where a
+    // seen swap makes sense, but whose two fruits are no longer a valid pair
+    // once the whole chain has landed, while the same two cells would be.
+    let found: { levelId: number; seed: number; first: Swap; seenSwap: Swap } | null = null;
+    outer: for (const levelId of [1, 2, 3]) {
+      for (let seed = 1; seed <= 40 && !found; seed++) {
+        const random = createRandom(seed);
+        const state = createRun(levelById(levelId), random);
+        const first = possibleMoves(state)[0];
+        const plan = planSwap(state, first, random, true);
+        if (!plan || plan.stages.length < 2 || goalDone(state)) continue;
+        const seen: (Fruit | null)[] = Array(state.cols * state.rows).fill(null);
+        for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special };
+        for (const q of possibleMovesOn(seen, state.playable, state.cols, state.rows)) {
+          const aId = seen[q.a]?.id;
+          const bId = seen[q.b]?.id;
+          if (aId === undefined || bId === undefined) continue;
+          const ca = state.fruit.findIndex((f) => f?.id === aId);
+          const cb = state.fruit.findIndex((f) => f?.id === bId);
+          const seenPairStillValid = ca >= 0 && cb >= 0 && adjacent(state, ca, cb) && peekSwap(state, { a: ca, b: cb });
+          const cellPairValid = peekSwap(state, q);
+          if (!seenPairStillValid && cellPairValid) {
+            found = { levelId, seed, first, seenSwap: q };
+            break outer;
+          }
+        }
+      }
+    }
+    expect(found, 'a discriminating chain should exist in the search range').not.toBeNull();
+    const { levelId, seed, first, seenSwap } = found as NonNullable<typeof found>;
+    const level = levelById(levelId);
+    const geom = boardGeom(level.cols, level.rows);
+    const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+    tap(game, centreX(geom, colOf(level, first.a)), centreY(geom, rowOf(level, first.a)));
+    tap(game, centreX(geom, colOf(level, first.b)), centreY(geom, rowOf(level, first.b)));
+    advance(game, 0.6); // end of the first fall: the seen board is in place
+    const [x, y] = [centreX(geom, colOf(level, seenSwap.a)), centreY(geom, rowOf(level, seenSwap.a))];
+    const [u, v] = [centreX(geom, colOf(level, seenSwap.b)), centreY(geom, rowOf(level, seenSwap.b))];
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.input({ type: 'pointer', phase: 'move', x: u, y: v });
+    game.input({ type: 'pointer', phase: 'up', x: u, y: v });
+    advance(game, 6);
+    // Only the first swap spent a move: the kept swipe was dropped, not
+    // retargeted on the fruits that fell into its cells.
+    expect(game.status.value).toContain(fr.movesLeft(level.moves - 1));
+    expect(game.outcome.value).toBeNull();
   });
 });
 
