@@ -104,8 +104,9 @@ export function createView3d(host: View3dHost): View3D {
       r3.box(0, -0.24, 0, cols + 0.5, 0.1, rows + 0.5, c.slabOdd);
       const shown = r3.reducedMotion && host.finalDisplay ? host.finalDisplay() : host.display();
       for (const f of shown) {
-        const x = f.x - (cols - 1) / 2;
-        const z = f.y - (rows - 1) / 2;
+        // Display positions are centre-based (col + 0.5); world centres run from -(cols-1)/2.
+        const x = f.x - cols / 2;
+        const z = f.y - rows / 2;
         r3.shadow(x + 0.05, 0.012, z + 0.04, 0.66 * f.scale, 0.66 * f.scale);
         drawFruit3D(r3, c, f, x, z);
       }

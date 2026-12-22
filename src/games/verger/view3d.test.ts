@@ -60,6 +60,36 @@ describe('3D view', () => {
     }
   });
 
+  it('draws each fruit over its own cell, where the touch lands', () => {
+    for (const levelId of [1, 27]) {
+      const level = levelById(levelId);
+      const game = create3d(levelId, 4);
+      const recorded = scene(game, true);
+      const { camera } = recorded;
+      const parts = [...recorded.shapes('sphere'), ...recorded.shapes('cone')];
+      expect(parts.length).toBeGreaterThan(0);
+      const grid = { columns: level.cols, rows: level.rows, cell: 1, x: -level.cols / 2, z: -level.rows / 2, y: 0.3 };
+      for (let cell = 0; cell < level.cols * level.rows; cell++) {
+        if (level.shape[rowOf(level, cell)][colOf(level, cell)] === '.') continue;
+        const wx = colOf(level, cell) - (level.cols - 1) / 2;
+        const wz = rowOf(level, cell) - (level.rows - 1) / 2;
+        let nearest = parts[0];
+        let best = Infinity;
+        for (const part of parts) {
+          const d = Math.hypot(part.position[0] - wx, part.position[2] - wz);
+          if (d < best) {
+            best = d;
+            nearest = part;
+          }
+        }
+        expect(best, `level ${levelId} cell ${cell}`).toBeLessThanOrEqual(0.35);
+        const out: MutableVec3 = [0, 0, 0];
+        expect(project(camera!, nearest.position[0], nearest.position[1], nearest.position[2], out)).toBe(true);
+        expect(pickCell(camera!, out[0], out[1], grid)).toBe(cell);
+      }
+    }
+  });
+
   it('plays a round by tapping the projected fruits', { timeout: 120_000 }, () => {
     const levelId = 6;
     const random = createRandom(11);
