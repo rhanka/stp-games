@@ -917,7 +917,7 @@ function create(ctx: GameContext): GameInstance {
         selected,
         cursor,
         hint: hintCells,
-        hintPulse: (hintT * 1.6) % 1,
+        hintPulse: r.reducedMotion ? 0.5 : (hintT * 1.6) % 1,
         pressedCell,
       });
     }

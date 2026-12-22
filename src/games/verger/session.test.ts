@@ -463,6 +463,23 @@ describe('free mode and small answers', () => {
     expect(game.status.value).not.toBe(fr.msgSpecialColumn);
   });
 
+  it('does not pulse the hint under reduced motion', () => {
+    const game = createGame(5, { niveau: '1', vue: '2d' });
+    const rect = buttonRects('aventure').hint;
+    tap(game, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    const renderJson = (reducedMotion: boolean) => {
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    advance(game, 0.31);
+    const stillFirst = renderJson(true);
+    const movingFirst = renderJson(false);
+    advance(game, 0.47);
+    expect(renderJson(true)).toBe(stillFirst);
+    expect(renderJson(false)).not.toBe(movingFirst);
+  });
+
   it('shows a hint after a pause, and on the hint button', () => {
     const idle = createGame(5, { niveau: '1', vue: '2d' });
     advance(idle, 8.2);
