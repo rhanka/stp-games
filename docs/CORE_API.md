@@ -102,8 +102,8 @@ input(event) {
 - Budget: under 200 draw calls and 50,000 triangles. A scene uses at most 11 draw calls whatever its size, so count triangles
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
-- A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D, and puts its scene in
-  `view3d.ts`: the browser check then plays both.
+- A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
+  and puts its scene in `view3d.ts`. The browser check plays both. When 3D cannot start, the shell creates the game again in 2D.
 
 ```ts
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -117,7 +117,8 @@ r3.stats();          // { drawCalls, triangles, instances }
 
 On each pull request, `e2e/games.spec.ts` plays every game of the built site in Chromium, by touch at 360 x 640 and by keyboard
 on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
-the longest main-thread task of each test is in the summary of the run. A game with a `view3d.ts` is also played in 3D.
+the longest main-thread task of each test is in the summary of the run. A game with an option `vue` is played in its default view,
+then in the other one.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same

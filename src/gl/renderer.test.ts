@@ -15,8 +15,8 @@ function setup(context: object | null) {
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext: () => context });
   const onLost = vi.fn();
   const onRestore = vi.fn();
-  const create = () => new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, onLost, onRestore,
+  const create = (scene = false) => new GLRenderer(canvas as unknown as HTMLCanvasElement, {
+    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, scene, onLost, onRestore,
   });
   return { canvas, create, onLost, onRestore };
 }
@@ -34,6 +34,21 @@ it('reports a lost context, asks for its return, then reports the return', () =>
   renderer.dispose();
   canvas.dispatchEvent(new Event('webglcontextlost'));
   expect(onLost).toHaveBeenCalledOnce();
+});
+
+it('opens in 2D on the canvas where the shaders of the 3D scene failed', () => {
+  let source = '';
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => {
+      if (name === 'shaderSource') return (_: unknown, text: string) => { source += text; };
+      if (name === 'getProgramParameter') return () => !source.includes('uniform mat4 projection');
+      return Reflect.get(target, name);
+    },
+  });
+  const { create } = setup(context);
+  expect(() => create(true)).toThrow('WebGL program');
+  source = '';
+  expect(() => create(false)).not.toThrow();
 });
 
 it('throws when WebGL2 is not available', () => {

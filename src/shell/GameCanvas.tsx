@@ -7,6 +7,7 @@ import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
+import { openView } from './openView';
 
 /** Connects the canvas, the input and the frame loop to a session. */
 export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session }) {
@@ -18,16 +19,15 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
     const container = stage.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const state = session.state.peek();
-    // The options choose the view, and they do not change while this canvas is shown.
-    const scene = 'game' in state && state.game.render3d !== undefined;
     const frame = () => renderer.frame(session.render, scene ? session.render3d : undefined);
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
     let renderer: GLRenderer;
+    // The view does not change once it is open.
+    let scene: boolean;
     try {
-      renderer = new GLRenderer(element, {
+      ({ renderer, scene } = openView(session, (scene) => new GLRenderer(element, {
         view,
         theme: readTheme(dark.peek()),
         reducedMotion: motion.matches,
@@ -37,7 +37,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
           session.block(null);
           draw();
         },
-      });
+      })));
     } catch (error) {
       console.error(error);
       session.block('Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.');
