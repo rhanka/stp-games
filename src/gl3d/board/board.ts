@@ -4,8 +4,8 @@
  */
 import type { Color } from '../../gl/types';
 import { type CameraRig, createIsometricCamera, createRig } from '../camera';
-import { perspective } from '../matrix';
-import { pickCell, pickRay, project } from '../picking';
+import { multiply, perspective } from '../matrix';
+import { pickCell, pickRay, project, projectWith } from '../picking';
 import { type Solid, enterSolid } from '../solid';
 import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
@@ -142,6 +142,7 @@ const start: MutableVec3 = [0, 0, 0];
 const along: MutableVec3 = [0, 0, 0];
 const foot: MutableVec3 = [0, 0, 0];
 const head: MutableVec3 = [0, 0, 0];
+const toScreen = new Float64Array(16);
 
 /** The pieces as they are drawn now, upright on the middle of their squares. */
 export interface BoardPieces {
@@ -182,9 +183,6 @@ const OVER_HEAD = 6;
 export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number, touch: BoardTouch): number {
   const { reach, isUseful, pieces } = touch;
   const count = size.columns * size.rows;
-  const centre = (square: number, height: number, out: MutableVec3) =>
-    project(camera, columnX(size, square % size.columns), height, rowZ(size, Math.floor(square / size.columns)), out);
-
   const ground = pickCell(camera, x, y, size);
   let seen = ground;
   let useful = ground >= 0 && isUseful(ground) ? ground : -1;
@@ -207,15 +205,20 @@ export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number
 
   let closest = seen;
   let distance = Infinity;
+  const { projection, view, area } = camera.views[0];
+  multiply(toScreen, projection, view);
   for (let square = 0; square < count; square++) {
     if (!isUseful(square)) continue;
-    centre(square, 0, foot);
-    centre(square, pieces?.solidAt(square)?.height ?? 0, head);
+    const footX = columnX(size, square % size.columns);
+    const footZ = rowZ(size, Math.floor(square / size.columns));
+    projectWith(toScreen, area, footX, 0, footZ, foot);
     const dx = Math.abs(x - foot[0]);
     const below = y - foot[1];
+    if (dx > reach || below > reach) continue; // most squares: no need to look for the head
+    projectWith(toScreen, area, footX, pieces?.solidAt(square)?.height ?? 0, footZ, head);
     const above = head[1] - y;
     const dy = Math.max(below, above, 0);
-    if (dx <= reach && below <= reach && (-below <= reach || above <= OVER_HEAD) && dx + dy < distance) {
+    if ((-below <= reach || above <= OVER_HEAD) && dx + dy < distance) {
       closest = square;
       distance = dx + dy;
     }
@@ -256,6 +259,54 @@ function isHidden(camera: Camera, size: BoardSize, x: number, z: number, square:
     if (other !== square && enterPiece(size, other, pieces) < 1) return true;
   }
   return false;
+}
+
+export interface OpenSpots {
+  /** Call it once per frame before `find`: forgets every place when a piece, its height or the camera has changed. */
+  refresh(): void;
+  /** Same answer as `findOpenSpot`, which runs only for the first question about a square. */
+  find(square: number, out: MutableVec3): boolean;
+}
+
+/** Remembers the open places of a board while nothing moves. */
+export function createOpenSpots(camera: Camera, size: BoardSize, pieces: BoardPieces): OpenSpots {
+  const count = size.columns * size.rows;
+  const solids = new Array<Solid | null>(count).fill(null);
+  const lifts = new Float64Array(count);
+  /** The two matrices of the eye. NaN differs from everything: the first `refresh` starts afresh. */
+  const eye = new Float64Array(32).fill(NaN);
+  const places = new Float64Array(count * 3);
+  /** 0 when not known yet, 1 for an open square, 2 for a hidden one. */
+  const states = new Uint8Array(count);
+  return {
+    refresh() {
+      const { projection, view } = camera.views[0];
+      let changed = false;
+      for (let i = 0; i < 16; i++) {
+        if (eye[i] === projection[i] && eye[16 + i] === view[i]) continue;
+        eye[i] = projection[i];
+        eye[16 + i] = view[i];
+        changed = true;
+      }
+      for (let square = 0; square < count; square++) {
+        const solid = pieces.solidAt(square);
+        const lift = pieces.liftAt ? pieces.liftAt(square) : 0;
+        if (solids[square] === solid && lifts[square] === lift) continue;
+        solids[square] = solid;
+        lifts[square] = lift;
+        changed = true;
+      }
+      if (changed) states.fill(0);
+    },
+    find(square, out) {
+      if (!states[square]) {
+        states[square] = findOpenSpot(camera, size, square, pieces, out) ? 1 : 2;
+        for (let i = 0; i < 3; i++) places[square * 3 + i] = out[i];
+      }
+      for (let i = 0; i < 3; i++) out[i] = places[square * 3 + i];
+      return states[square] === 1;
+    },
+  };
 }
 
 // Over the scene ---------------------------------------------------------------------------------------------------

@@ -5,8 +5,8 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  BOARD_LIGHT, type BoardPieces, type TableColors, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
-  drawDust, drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
+  BOARD_LIGHT, type BoardPieces, type TableColors, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
+  drawDot, drawDust, drawFrame, drawRing, drawTable, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
@@ -135,6 +135,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
     },
     liftAt: liftOf,
   };
+  const spots = createOpenSpots(camera, SIZE, standing);
   const checkedSquare = () => (match.check && calm ? match.position.kingSquare(match.turn) : -1);
 
   const colorOf = (square: number): Color => {
@@ -166,7 +167,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       drawRing(r3, x, z, 0.4, 0.09, 0.08, accent);
     } else {
       // Beside the head of the piece in front, when that one hides the middle of the square.
-      findOpenSpot(camera, SIZE, square, standing, point);
+      spots.find(square, point);
       drawDot(r3, point[0], point[2], accent, colors.light);
     }
     if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, accent);
@@ -182,6 +183,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
     const checked = checkedSquare();
     if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, r3.theme.error);
     if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, r3.theme.accent);
+    if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
     if (mark) drawFrame(r3, xOf(mark.square), zOf(mark.square), 0.05, 0.03, colors.dark);
     if (focus && !focus.onButton && !promotion) {

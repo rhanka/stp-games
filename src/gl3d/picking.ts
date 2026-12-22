@@ -80,9 +80,14 @@ export function pickCell(camera: Camera, x: number, y: number, grid: Grid): numb
  * (near) to 1 (far). Returns false when it is out of sight. Serves to draw a text over the scene with the 2D renderer.
  */
 export function project(camera: Camera, x: number, y: number, z: number, out: MutableVec3, view = 0): boolean {
-  const { projection, view: toEye, area } = camera.views[view];
-  multiply(matrix, projection, toEye);
-  const w = transformPoint(out, matrix, x, y, z);
+  const eye = camera.views[view];
+  multiply(matrix, eye.projection, eye.view);
+  return projectWith(matrix, eye.area, x, y, z, out);
+}
+
+/** The same for many points: `toScreen` is the projection of the eye times its view, multiplied once. */
+export function projectWith(toScreen: Float64Array, area: Area, x: number, y: number, z: number, out: MutableVec3): boolean {
+  const w = transformPoint(out, toScreen, x, y, z);
   const visible = w > 0 && Math.abs(out[0]) <= 1 && Math.abs(out[1]) <= 1 && Math.abs(out[2]) <= 1;
   out[0] = area.x + ((out[0] + 1) / 2) * area.width;
   out[1] = area.y + ((1 - out[1]) / 2) * area.height;

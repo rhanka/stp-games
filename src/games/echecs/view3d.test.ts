@@ -7,6 +7,7 @@ import { createPlayback } from '../../gl3d/board/playback';
 import { VERTEX_FLOATS } from '../../gl3d/geometry';
 import { pickCell, project } from '../../gl3d/picking';
 import { INSTANCE_FLOATS, Scene as Scene3D, sharedGeometry } from '../../gl3d/scene';
+import { solidWork } from '../../gl3d/solid';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -239,31 +240,28 @@ describe('touch at 360 x 640', () => {
     for (const name of names) expect([name, touched(game, ...aim(game, name))]).toEqual([name, name]);
   });
 
-  it('picks back every square and every piece of several positions, and leaves room for a finger on each', () => {
-    const fens = [
-      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7',
-      'r2q1rk1/1b2bppp/p1n1pn2/1pp5/3P4/P1NBPN2/1P2QPPP/R1BR2K1 b - - 0 12', '8/2k5/3q4/3P4/2K1Q3/3R4/8/8 w - - 0 1',
-      'QKQ1QRQN/PPPPPPPP/QBQRQNQ1/PPPPPPPP/8/k7/8/8 w - - 0 1',
-    ];
-    for (const fen of fens) {
-      for (const back of [false, true]) {
-        const game = start({}, fen);
-        const view = seatedView({ ...sceneOf(game), bottom: back ? BLACK : WHITE });
-        const seen = new Map<number, number>();
-        for (let y = 60; y < 380; y += 2) {
-          for (let x = 1; x < meta.view.width; x += 2) {
-            const square = view.squareAt(x, y, all, false);
-            seen.set(square, (seen.get(square) ?? 0) + 4 * PIXELS * PIXELS);
-          }
-        }
-        for (const name of names) {
-          const square = squareFrom(name);
-          const [x, y] = aim(game, name, '3d', back ? BLACK : WHITE);
-          expect([fen, name, squareName(view.squareAt(x, y, all, false))]).toEqual([fen, name, name]);
-          const room = seen.get(square) ?? 0;
-          expect(room, `${name} in ${fen}`).toBeGreaterThan(400); // 20 x 20 CSS px; the most hidden one, d7 behind a queen, has 466
-        }
+  const FENS = [
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7',
+    'r2q1rk1/1b2bppp/p1n1pn2/1pp5/3P4/P1NBPN2/1P2QPPP/R1BR2K1 b - - 0 12', '8/2k5/3q4/3P4/2K1Q3/3R4/8/8 w - - 0 1',
+    'QKQ1QRQN/PPPPPPPP/QBQRQNQ1/PPPPPPPP/8/k7/8/8 w - - 0 1',
+  ];
+  const positions = FENS.flatMap((fen) => [false, true].map((back) => ({ fen, back })));
+  it.each(positions)('picks back every square and every piece, and leaves room for a finger on each: $fen, back $back', ({ fen, back }) => {
+    const game = start({}, fen);
+    const view = seatedView({ ...sceneOf(game), bottom: back ? BLACK : WHITE });
+    const seen = new Map<number, number>();
+    for (let y = 60; y < 380; y += 2) {
+      for (let x = 1; x < meta.view.width; x += 2) {
+        const square = view.squareAt(x, y, all, false);
+        seen.set(square, (seen.get(square) ?? 0) + 4 * PIXELS * PIXELS);
       }
+    }
+    for (const name of names) {
+      const square = squareFrom(name);
+      const [x, y] = aim(game, name, '3d', back ? BLACK : WHITE);
+      expect([fen, name, squareName(view.squareAt(x, y, all, false))]).toEqual([fen, name, name]);
+      const room = seen.get(square) ?? 0;
+      expect(room, `${name} in ${fen}`).toBeGreaterThan(400); // 20 x 20 CSS px; the most hidden one, d7 behind a queen, has 466
     }
   });
 
@@ -396,6 +394,72 @@ describe('touch at 360 x 640', () => {
     at('move', [to[0], to[1] + 10]);
     at('up', [to[0], to[1] + 10]);
     expect(events).toEqual([expect.objectContaining({ type: 'moved', to: squareFrom('e2'), dropped: squareFrom('e2') })]);
+  });
+});
+
+describe('work of the touch', () => {
+  /** Solids met by a ray, then planes compared with it, while something runs. */
+  const workOf = (run: () => void) => {
+    const { solids, planes } = solidWork;
+    run();
+    return { solids: solidWork.solids - solids, planes: solidWork.planes - planes };
+  };
+  const FEN = 'r2q1rk1/1b2bppp/p1n1pn2/1pp5/3P4/P1NBPN2/1P2QPPP/R1BR2K1 w - - 0 12';
+
+  it('looks for the open places once for a position, a selection and a camera, not at each frame', () => {
+    const game = start({ plateau: 'tourne' }, FEN);
+    const frame = () => workOf(() => scene(game));
+    expect(frame()).toEqual({ solids: 0, planes: 0 }); // nothing is chosen
+    tapSquare(game, 'e2');
+    const first = frame();
+    expect(first.solids).toBeGreaterThan(0);
+    expect(frame()).toEqual({ solids: 0, planes: 0 });
+    game.update(STEP);
+    expect(frame()).toEqual({ solids: 0, planes: 0 });
+    tapSquare(game, 'd3'); // another piece
+    expect(frame().solids).toBeGreaterThan(0);
+    expect(frame().solids).toBe(0);
+    game.match.position.board[squareFrom('h2')] = 0; // another position
+    expect(frame().solids).toBeGreaterThan(0);
+    expect(frame().solids).toBe(0);
+    game.bottom = BLACK; // another camera
+    game.update(STEP);
+    expect(frame().solids).toBeGreaterThan(0);
+  });
+
+  it('puts each dot where a new search puts it, after every change', () => {
+    const game = start({}, FEN);
+    tapSquare(game, 'e2');
+    const view = seatedView(sceneOf(game));
+    /** The edges of the dots only: the two views do not show the same pieces, since one never heard of the change. */
+    const dots = (shown: typeof view) => {
+      const r3 = createRecordingRenderer3D(meta.view);
+      r3.record({ render3d: (into) => shown.draw(into) });
+      return r3.shapes('cylinder').filter(({ position, size }) => Math.abs(position[1] - 0.015) < 1e-4 && Math.abs(size[1] - 0.03) < 1e-4).map(({ position }) => position);
+    };
+    expect(dots(view).length).toBeGreaterThan(3);
+    for (const name of ['h2', 'f2', 'e3']) {
+      game.match.position.board[squareFrom(name)] = 0;
+      const [remembers, afresh] = [view, seatedView(sceneOf(game))];
+      for (const shown of [remembers, afresh]) shown.settle();
+      expect(dots(remembers)).toEqual(dots(afresh));
+    }
+  });
+
+  it('compares a tap with few planes', () => {
+    const view = seatedView(sceneOf(start({}, FEN)));
+    let taps = 0;
+    let most = 0;
+    const { planes } = workOf(() => {
+      for (let y = 60; y < 380; y += 4) {
+        for (let x = 1; x < meta.view.width; x += 4) {
+          taps++;
+          most = Math.max(most, workOf(() => view.squareAt(x, y, () => true, false)).planes);
+        }
+      }
+    });
+    expect(planes / taps).toBeLessThan(20);
+    expect(most).toBeLessThan(400);
   });
 });
 
