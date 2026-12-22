@@ -1,10 +1,11 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
 import type { GameContext, GameInstance, GameMeta } from './contract';
+import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
 
-export const STEP = 1 / 60;
+export { STEP };
 
 export interface TestContextInit {
   seed?: number;
