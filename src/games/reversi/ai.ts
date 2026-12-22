@@ -124,7 +124,7 @@ export function evaluate(board: Board, player: Player): number {
     const heldByPlayer = board[corner] === player;
     const retune = (index: number, value: number): void => {
       if (board[index] === player) positional += (heldByPlayer ? value : -value) - POSITION_WEIGHTS[index];
-      else if (board[index] === rival) positional += POSITION_WEIGHTS[index] - (heldByPlayer ? value : -value);
+      else if (board[index] === rival) positional += POSITION_WEIGHTS[index] + (heldByPlayer ? value : -value);
     };
     for (const index of edges) retune(index, 15);
     retune(diagonal, 25);

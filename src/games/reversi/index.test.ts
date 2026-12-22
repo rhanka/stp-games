@@ -32,6 +32,36 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
   return null;
 }
 
+/** Runs the game until the human turn comes back, so the next scripted tap lands on a live turn. */
+function awaitHumanTurn(game: ReturnType<typeof gameModule.create>): void {
+  for (let chunk = 0; chunk < 60 && game.status.value !== 'À vous de jouer.' && !game.outcome.value; chunk++) {
+    advance(game, 0.5);
+  }
+  expect(game.status.value).toBe('À vous de jouer.');
+}
+
+/** The settled board as drawn: one character per square, read back from the rendered discs. */
+function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
+  const r = createRecordingRenderer(gameModule.meta.view);
+  game.render(r);
+  let signature = '';
+  for (let index = 0; index < 64; index++) {
+    const centre = cellCenter(index);
+    const owner = ([0, 1] as const).find((player) =>
+      r.calls.some(
+        (call) =>
+          call.method === 'circle' &&
+          call.args[0] === centre.x &&
+          call.args[1] === centre.y &&
+          call.args[2] === 18 &&
+          call.args[3].join(',') === testTheme.pieces[player].join(','),
+      ),
+    );
+    signature += owner === undefined ? '.' : String(owner);
+  }
+  return signature;
+}
+
 function luminance(color: readonly number[]): number {
   const linear = (channel: number): number =>
     channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -211,6 +241,25 @@ describe('computer opponent', () => {
       expect(game.status.value).toContain('À vous de jouer');
       expect(game.outcome.value).toBeNull();
     }
+  });
+
+  it('reaches the computer through the niveau option: stronger levels part from facile', () => {
+    // One scripted human move under the same seed at every level: under seed 4 the
+    // computer answers 21 at facile, 19 at moyen and 37 at difficile, so the settled
+    // boards part. If the option never reached the computer, all three identical.
+    const script = [indexOf(2, 4)];
+    const boards = (['facile', 'moyen', 'difficile'] as const).map((niveau) => {
+      const game = gameModule.create(
+        createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'ordinateur', niveau } }),
+      );
+      for (const index of script) {
+        tapCell(game, index);
+        awaitHumanTurn(game);
+      }
+      return renderedBoard(game);
+    });
+    expect(boards[1]).not.toBe(boards[0]);
+    expect(boards[2]).not.toBe(boards[0]);
   });
 
   it('answers within 300 ms at the hardest level, in slices that never stall a frame', () => {

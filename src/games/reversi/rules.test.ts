@@ -11,9 +11,10 @@ import {
   initialBoard,
   isTerminal,
   legalMoves,
+  opponent,
   resolveTurn,
 } from './rules';
-import type { Board, Cell } from './rules';
+import type { Board, Cell, Player } from './rules';
 
 function boardWith(setup: (put: (row: number, column: number, player: 0 | 1) => void) => void): Cell[] {
   const board: Cell[] = Array.from({ length: 64 }, () => null);
@@ -219,9 +220,86 @@ describe('computer opponent', () => {
     expect(evaluate(withCorner, 0)).toBeGreaterThan(evaluate(plain, 0));
   });
 
+  it('scores a board from each side as exact opposites', () => {
+    // Evaluation is a zero-sum score: swapping the perspective player must only
+    // flip the sign, including where a rival disc sits beside a taken corner.
+    const boards: Board[] = [
+      initialBoard(),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(1, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+        put(1, 0, 0);
+        put(1, 1, 1);
+        put(3, 3, 0);
+        put(3, 4, 1);
+      }),
+      boardWith((put) => {
+        put(7, 7, 1);
+        put(7, 6, 0);
+        put(6, 7, 0);
+      }),
+      boardWith((put) => {
+        put(0, 7, 1);
+        put(0, 6, 0);
+        put(1, 6, 1);
+      }),
+      boardWith((put) => {
+        put(7, 0, 0);
+        put(6, 1, 1);
+        put(6, 0, 0);
+        put(7, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+        put(7, 7, 1);
+        put(6, 6, 0);
+        put(6, 7, 1);
+      }),
+    ];
+    for (const board of boards) {
+      expect(evaluate(board, 0) === -evaluate(board, 1)).toBe(true);
+    }
+  });
+
   it('keeps the search slice small enough to yield during a usual search', () => {
     // At 1024 nodes no tested position ever reached a yield; keep the slice well under a search.
     expect(NODES_PER_SLICE).toBeLessThanOrEqual(128);
+  });
+
+  it('answers moyen and difficile within 300 ms on a crowded middle-game board', () => {
+    // Seeded random play down to 24 empty squares (40 discs on the board), then
+    // time each searched level's full answer on the side to move.
+    const rand = createRandom(77);
+    let board: Board = initialBoard();
+    let current: Player = 0;
+    while (board.filter((cell) => cell === null).length > 24) {
+      const moves = legalMoves(board, current);
+      if (moves.length === 0) {
+        current = opponent(current);
+        continue;
+      }
+      board = applyMove(board, current, moves[Math.floor(rand() * moves.length)].index)!.board;
+      current = opponent(current);
+    }
+    if (legalMoves(board, current).length === 0) current = opponent(current);
+    expect(board.filter((cell) => cell === null)).toHaveLength(24);
+    for (const level of ['moyen', 'difficile'] as const) {
+      const started = performance.now();
+      const move = drain(planMove(board, current, level, createRandom(5)));
+      const answerMs = performance.now() - started;
+      expect(move).not.toBeNull();
+      expect(legalMoves(board, current).map((candidate) => candidate.index)).toContain(move!.index);
+      expect(answerMs).toBeLessThan(300);
+    }
   });
 
   it('repeats the same move for the same seed', () => {
