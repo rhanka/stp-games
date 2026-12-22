@@ -54,7 +54,7 @@ export function createTones(data: WorldData, theme: Theme): Tones {
     sky: dim ? mix(rgb(light.sky), DUSK, 0.6) : rgb(light.sky),
     shadow: withAlpha(rgb(light.shadow), light.shadowStrength),
     shade: rgb(light.shadow),
-    glow: withAlpha(rgb(light.glow), 0.16),
+    glow: withAlpha(rgb(light.glow), light.night ? 0.3 : 0.16),
     bank: far(rgb(data.bank)),
     bankSide: far(mix(rgb(data.bank), rgb(ground.meadow.side), 0.3)),
     air: rgb(data.air.color),

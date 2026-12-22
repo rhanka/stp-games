@@ -33,7 +33,7 @@ export interface Ground {
   side: number;
   /** Marks on it: ruts, foam, seams. */
   mark: number;
-  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints';
+  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints' | 'glass';
 }
 
 /** Small things in the air: `fall` and `drift` in metres per second. */

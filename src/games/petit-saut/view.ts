@@ -245,7 +245,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       }
     } else if (tone.pattern === 'planks') {
       for (let x = (lane.belt ? drift % 20 : 0) - 20; x < VIEW.width; x += 20) r.rect(x, y - ROW_DEPTH, 2, ROW_DEPTH, tone.mark);
-    } else {
+    } else if (tone.pattern !== 'glass') {
       r.rect(0, y - 37, VIEW.width, 4, tone.mark);
       r.rect(0, y - 11, VIEW.width, 4, tone.mark);
     }
@@ -333,6 +333,13 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
         r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
         if (tone.pattern === 'patches') {
           for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
+        }
+        if (tone.pattern === 'glass') {
+          for (let column = 0; column < COLUMNS; column++) {
+            const x = column * CELL + 6 + (scatter(index, column) % 4) * 3;
+            for (let step = 0; step < 4; step++) r.rect(x + step * 5, y - 14 - step * 5, 5, 5, tone.mark);
+            for (let step = 0; step < 2; step++) r.rect(x + 11 + step * 5, y - 12 - step * 5, 5, 5, tone.other);
+          }
         }
         // Front face of the bank; a nearer row that is as high hides it.
         if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);

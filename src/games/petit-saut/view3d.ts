@@ -238,6 +238,18 @@ export function createView3D(world: World, init: ViewInit): View3D {
         r3.box(px, y, pz, 0.25, 0.014, 0.2, mark);
         for (let toe = -1; toe <= 1; toe++) r3.box(px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
       }
+    } else if (pattern === 'glass') {
+      // Slanted glints: ice is known by its marks, not by its colour alone.
+      for (let column = 0; column < COLUMNS; column++) {
+        const seed = scatter(index, column);
+        const x = column - 0.2 + (seed % 4) * 0.08;
+        for (let line = 0; line < 2; line++) {
+          const steps = line === 0 ? 4 : 2;
+          for (let step = 0; step < steps; step++) {
+            r3.box(x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
+          }
+        }
+      }
     } else if (pattern === 'planks') {
       // The seams of a belt move with it.
       const drift = lane?.belt ? (((lane.velocity * world.time) % 0.5) + 0.5) % 0.5 : 0;

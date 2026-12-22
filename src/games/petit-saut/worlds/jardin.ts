@@ -130,17 +130,15 @@ const log = (size: number): Prop => ({
   cubes: [
     long(0, 2, size, `
       ebbbbbbbbbbe
-      ebbbbbbbbbbe
       ebbbbbbbbbbe`, 2, 10),
-    [3, 3, `${'.'.repeat(size * 8)}\n.${'d'.repeat(size * 8 - 2)}.\n.${'d'.repeat(size * 8 - 2)}.`],
+    long(3, 3, size, `
+      .dddddddddd.`),
     long(1, 1, size, `
       ..cccc..cc..
-      ............
       ............`, 2, 10),
     long(2, 2, size, `
       mm.....mmm..
-      m...........
-      ............`, 3, 7),
+      m...........`, 3, 7),
   ],
 });
 
