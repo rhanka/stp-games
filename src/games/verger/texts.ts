@@ -22,6 +22,7 @@ export interface Texts {
   readonly msgSpecialBorn: string;
   readonly msgHint: string;
   readonly msgBusy: string;
+  readonly msgQueued: string;
   readonly msgTapFruit: string;
   readonly msgEdge: string;
   readonly msgSelected: string;
@@ -57,6 +58,7 @@ export const fr: Texts = {
   msgSpecialBorn: 'Un fruit spécial vient de naître !',
   msgHint: 'Un coup possible est entouré.',
   msgBusy: 'Encore un instant…',
+  msgQueued: 'Coup noté pour la suite.',
   msgTapFruit: 'Touche un fruit du plateau.',
   msgEdge: 'Bord du plateau.',
   msgSelected: 'Fruit choisi : touche son voisin.',
@@ -92,6 +94,7 @@ export const en: Texts = {
   msgSpecialBorn: 'A special fruit was just born!',
   msgHint: 'A possible move is circled.',
   msgBusy: 'One moment…',
+  msgQueued: 'Move noted for next.',
   msgTapFruit: 'Tap a fruit on the board.',
   msgEdge: 'Edge of the board.',
   msgSelected: 'Fruit picked: tap a neighbour.',

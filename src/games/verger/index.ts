@@ -36,6 +36,11 @@ const DRAG_MIN = 12;
 type Mode = 'aventure' | 'libre';
 type Phase = 'idle' | 'swap' | 'pop' | 'fall' | 'shuffle' | 'ending';
 type ButtonId = 'prev' | 'next' | 'hint' | 'shuffle';
+type PendingInput =
+  | { readonly kind: 'tap'; readonly x: number; readonly y: number }
+  | { readonly kind: 'swap'; readonly a: number; readonly b: number }
+  | { readonly kind: 'button'; readonly id: ButtonId }
+  | { readonly kind: 'action'; readonly action: 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary' };
 
 const meta: GameMeta = {
   id: 'verger',
@@ -169,6 +174,9 @@ function create(ctx: GameContext): GameInstance {
   let gesture: { startX: number; startY: number; startCell: number; moved: boolean; dragTarget: number } | null = null;
   let pressedCell = -1;
   let pressedButton: ButtonId | null = null;
+  // One input made while the board animates is kept and played once it rests.
+  let pending: PendingInput | null = null;
+  let busyGesture: { startX: number; startY: number; startCell: number; button: ButtonId | null } | null = null;
 
   const displayPos = new Map<number, DispPos>();
   const displayInfo = new Map<number, { type: number; special: Placement['special'] }>();
@@ -213,6 +221,11 @@ function create(ctx: GameContext): GameInstance {
     phaseT = 0;
     plan = null;
     stageIndex = 0;
+    pending = null;
+    busyGesture = null;
+    gesture = null;
+    pressedButton = null;
+    pressedCell = -1;
     pendingOutcome = null;
     selected = new Set();
     hintCells = new Set();
@@ -537,18 +550,38 @@ function create(ctx: GameContext): GameInstance {
     return cell >= 0 && state.playable[cell] ? cell : -1;
   };
 
+  const queueInput = (p: PendingInput) => {
+    pending = p;
+    say(T.msgQueued, 1.2);
+  };
+
+  const replayPending = (p: PendingInput) => {
+    if (p.kind === 'tap') {
+      const cell = pickCellPoint(p.x, p.y);
+      if (cell >= 0) tapCell(cell);
+      else say(T.msgTapFruit, 1.4);
+    } else if (p.kind === 'swap') {
+      selected = new Set([p.a]);
+      trySwap(p.a, p.b);
+    } else if (p.kind === 'button') {
+      activateButton(p.id);
+    } else {
+      input({ type: 'action', action: p.action, phase: 'down' });
+    }
+  };
+
   const input = (event: InputEvent) => {
     if (outcome.value) return;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
       idleT = 0;
+      if (phase !== 'idle') {
+        queueInput({ kind: 'action', action: event.action });
+        return;
+      }
       if (event.action === 'secondary') {
         selected = new Set();
         clearHint();
-        return;
-      }
-      if (phase !== 'idle') {
-        say(T.msgBusy, 1);
         return;
       }
       clearHint();
@@ -593,14 +626,18 @@ function create(ctx: GameContext): GameInstance {
         pressedButton = button;
         gesture = null;
         pressedCell = -1;
+        if (phase !== 'idle') busyGesture = { startX: event.x, startY: event.y, startCell: -1, button };
         return;
       }
       pressedButton = null;
       if (phase !== 'idle') {
-        say(T.msgBusy, 1);
+        const cell = pickCellPoint(event.x, event.y);
+        busyGesture = { startX: event.x, startY: event.y, startCell: cell, button: null };
         gesture = null;
+        pressedCell = cell;
         return;
       }
+      busyGesture = null;
       const cell = pickCellPoint(event.x, event.y);
       gesture = { startX: event.x, startY: event.y, startCell: cell, moved: false, dragTarget: -1 };
       pressedCell = cell;
@@ -608,6 +645,21 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     if (event.phase === 'move') {
+      if (busyGesture) {
+        if (busyGesture.button || busyGesture.startCell < 0) return;
+        const dx = event.x - busyGesture.startX;
+        const dy = event.y - busyGesture.startY;
+        const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
+        if (Math.hypot(dx, dy) >= threshold) {
+          const dir =
+            Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+          const target = neighbourIn(busyGesture.startCell, dir);
+          pressedCell = target >= 0 ? target : busyGesture.startCell;
+        } else {
+          pressedCell = busyGesture.startCell;
+        }
+        return;
+      }
       if (!gesture || gesture.startCell < 0) return;
       const dx = event.x - gesture.startX;
       const dy = event.y - gesture.startY;
@@ -626,11 +678,39 @@ function create(ctx: GameContext): GameInstance {
     }
     if (event.phase === 'cancel') {
       gesture = null;
+      busyGesture = null;
       pressedCell = -1;
       pressedButton = null;
       return;
     }
     // up
+    if (busyGesture) {
+      const bg = busyGesture;
+      busyGesture = null;
+      if (phase !== 'idle') {
+        pressedCell = -1;
+        pressedButton = null;
+        if (bg.button) {
+          if (buttonAt(event.x, event.y) === bg.button) queueInput({ kind: 'button', id: bg.button });
+        } else if (bg.startCell >= 0) {
+          const dx = event.x - bg.startX;
+          const dy = event.y - bg.startY;
+          const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
+          if (Math.hypot(dx, dy) >= threshold) {
+            const dir =
+              Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+            const target = neighbourIn(bg.startCell, dir);
+            if (target >= 0) queueInput({ kind: 'swap', a: bg.startCell, b: target });
+          } else {
+            queueInput({ kind: 'tap', x: bg.startX, y: bg.startY });
+          }
+        }
+        return;
+      }
+      // The board came to rest under the finger: play it as a normal gesture.
+      if (bg.button) pressedButton = bg.button;
+      else gesture = { startX: bg.startX, startY: bg.startY, startCell: bg.startCell, moved: true, dragTarget: -1 };
+    }
     if (pressedButton) {
       const id = pressedButton;
       pressedButton = null;
@@ -733,6 +813,11 @@ function create(ctx: GameContext): GameInstance {
     }
     refreshDisplay();
     status.value = computeStatus();
+    if (phase === 'idle' && pending) {
+      const kept = pending;
+      pending = null;
+      replayPending(kept);
+    }
   };
 
   const render = (r: Renderer) => {
@@ -768,6 +853,8 @@ function create(ctx: GameContext): GameInstance {
     render,
     dispose: () => {
       gesture = null;
+      busyGesture = null;
+      pending = null;
       pressedCell = -1;
       pressedButton = null;
     },

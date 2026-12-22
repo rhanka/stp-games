@@ -209,6 +209,34 @@ describe('progress display', () => {
   });
 });
 
+describe('inputs during a chain', () => {
+  it('keeps one swipe made during a chain and plays it when the board rests', () => {
+    const { swaps } = mirror(5, 11);
+    expect(swaps.length).toBeGreaterThan(1);
+    const level = levelById(5);
+    const rng = createRandom(11);
+    const firstState = createRun(level, rng);
+    planSwap(firstState, swaps[0], rng, false);
+    const scoreAfterFirst = firstState.score;
+    const geom = boardGeom(level.cols, level.rows);
+    const centre = (cell: number) => [centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell))] as const;
+    const game = createGame(11, { niveau: '5', vue: '2d' });
+    tap(game, ...centre(swaps[0].a));
+    tap(game, ...centre(swaps[0].b));
+    advance(game, 0.1); // first chain is animating
+    const [ax, ay] = centre(swaps[1].a);
+    const [bx, by] = centre(swaps[1].b);
+    game.input({ type: 'pointer', phase: 'down', x: ax, y: ay });
+    game.input({ type: 'pointer', phase: 'move', x: bx, y: by });
+    game.input({ type: 'pointer', phase: 'up', x: bx, y: by });
+    advance(game, 0.02); // still busy: the swipe is only noted
+    expect(game.status.value).toBe(fr.msgQueued);
+    advance(game, 6);
+    expect(game.score.value).toBeGreaterThan(scoreAfterFirst);
+    expect(game.status.value).toContain('32 coups');
+  });
+});
+
 describe('a full round by keyboard', () => {
   it('wins a crate level with arrows and Enter', { timeout: 120_000 }, () => {
     const { swaps, won, firstPlayable, finalScore } = mirror(12, 11);
@@ -347,9 +375,9 @@ describe('free mode and small answers', () => {
 
 describe('frame budget', () => {
   it('keeps every update under 4 ms while swaps animate', { timeout: 120_000 }, () => {
-    const { swaps } = mirror(1, 11);
-    const game = createGame(11, { niveau: '1', vue: '2d' });
-    const level = levelById(1);
+    const { swaps } = mirror(5, 11);
+    const game = createGame(11, { niveau: '5', vue: '2d' });
+    const level = levelById(5);
     const geom = boardGeom(level.cols, level.rows);
     let worst = 0;
     for (const swap of swaps.slice(0, 3)) {
