@@ -20,16 +20,19 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes compares the `down` and `up` positions.
 - Positions can fall outside the view when the pointer leaves it during a drag.
 - There is no `secondary` on a touch screen: draw a button of at least 44 CSS px when the game needs one.
-  At 360 px wide, one logical unit is about `328 / view.width` CSS px, less when the height is the limit.
+  At 360 px wide, one logical unit is about `336 / view.width` CSS px, less when the height is the limit.
 
 ## Loop
 
-- `update` stops while the game is paused and as soon as `outcome` is not null; `render` goes on.
-  Set `outcome` after the last animation, not before it.
+- `update` stops while the game is paused and as soon as `outcome` is not null. The last frame stays on screen and is
+  drawn again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
+- `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
 
 ## Tests
+
+`src/shell/games.test.ts` checks every game against the contract: metadata, each option, no `Math.random`, a stable `render`.
 
 ```ts
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
