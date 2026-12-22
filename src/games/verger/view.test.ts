@@ -4,7 +4,7 @@ import { createRandom } from '../../core/random';
 import type { Color } from '../../gl/types';
 import { boardGeom } from './layout';
 import { levelById } from './levels';
-import { createRun, colOf, rowOf, type SpecialKind } from './rules';
+import { createRun, colOf, isRipe, RIPE_AGE, rowOf, type SpecialKind } from './rules';
 import { createPalette, drawBoard, drawFruit2D, type DisplayFruit } from './view';
 import { en, fr } from './texts';
 import verger from './index';
@@ -90,14 +90,17 @@ describe('fruit drawings', () => {
     }
   });
 
-  it('keeps the golden leaf inside its carrier cell', () => {
+  it('keeps the gold ripe mark inside its fruit cell', () => {
     const state = createRun(levelById(4), createRandom(5));
+    state.fruit.forEach((f, cell) => {
+      if (f && cell % 2 === 0) f.born = -RIPE_AGE - 1;
+    });
     const display: DisplayFruit[] = state.fruit.flatMap((f, cell) =>
       f
-        ? [{ id: f.id, type: f.type, special: f.special, x: colOf(state, cell) + 0.5, y: rowOf(state, cell) + 0.5, scale: 1, alpha: 1, leaf: state.leaves.has(f.id) }]
+        ? [{ id: f.id, type: f.type, special: f.special, x: colOf(state, cell) + 0.5, y: rowOf(state, cell) + 0.5, scale: 1, alpha: 1, ripe: isRipe(state, f) }]
         : [],
     );
-    const carriers = new Set(display.filter((f) => f.leaf).map((f) => f.id));
+    const carriers = new Set(display.filter((f) => f.ripe).map((f) => f.id));
     expect(carriers.size).toBeGreaterThan(0);
     const r = createRecordingRenderer({ width: 360, height: 540 });
     const geom = boardGeom(state.cols, state.rows);

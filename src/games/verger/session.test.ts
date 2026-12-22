@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import { createSession, type RoundEvent } from '../../core/session';
 import { boardGeom, buttonRects, centreX, centreY } from './layout';
@@ -26,7 +26,6 @@ import {
   type Swap,
 } from './rules';
 import { fr } from './texts';
-import { createPalette } from './view';
 
 const { meta } = module;
 
@@ -103,7 +102,7 @@ function playByKeyboard(game: GameInstance, levelId: number, swaps: readonly Swa
 }
 
 describe('a full round by touch', () => {
-  it('wins a moss level and lands on the mirrored score', { timeout: 120_000 }, () => {
+  it('wins a basket-order level and lands on the mirrored score', { timeout: 120_000 }, () => {
     const { swaps, won, finalScore } = mirror(5, 11);
     expect(won).toBe(true);
     expect(swaps.length).toBeGreaterThan(2);
@@ -196,43 +195,66 @@ describe('opening view', () => {
 });
 
 describe('progress display', () => {
-  it('changes crates and moss in 2D when the harvest lands, not when the swap starts', () => {
-    const palette = createPalette(testTheme);
-    const moss = [palette.moss, palette.mossLight].map(String);
-    // Crate planks and moss spots, as drawn.
-    const drawn = { 3: 'crates', 5: 'moss' } as const;
-    for (const levelId of [3, 5] as const) {
-      const level = levelById(levelId);
-      const geom = boardGeom(level.cols, level.rows);
-      const picture = (game: GameInstance) => {
-        const r = createRecordingRenderer(meta.view);
-        game.render(r);
-        return JSON.stringify(r.calls.filter((call) =>
-          levelId === 3
-            ? call.method === 'rect' && call.args[5]?.radius === 2
-            : call.method === 'circle' && moss.includes(String(call.args[3]))));
-      };
-      let checked = 0;
-      for (let seed = 1; seed <= 30 && checked < 3; seed++) {
-        const random = createRandom(seed);
-        const state = createRun(level, random);
-        const move = possibleMoves(state)[0];
-        const stage = planSwap(state, move, random, true)?.stages[0];
-        if (!stage || (levelId === 3 ? stage.cratesBrokenAt : stage.mossClearedAt).length === 0) continue;
-        checked++;
-        const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
-        const before = picture(game);
-        expect(before.length, drawn[levelId]).toBeGreaterThan(2);
-        for (const cell of [move.a, move.b]) tap(game, centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell)));
-        for (const wait of [0.08, 0.2]) {
-          advance(game, wait); // swapping, then being gathered
-          expect(picture(game), `${drawn[levelId]} seed ${seed}`).toBe(before);
-        }
-        advance(game, 0.12); // the harvest has landed
-        expect(picture(game), `${drawn[levelId]} seed ${seed}`).not.toBe(before);
+  it('changes crates in 2D when the harvest lands, not when the swap starts', () => {
+    const levelId = 3;
+    const level = levelById(levelId);
+    const geom = boardGeom(level.cols, level.rows);
+    const picture = (game: GameInstance) => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return JSON.stringify(r.calls.filter((call) => call.method === 'rect' && call.args[5]?.radius === 2));
+    };
+    let checked = 0;
+    for (let seed = 1; seed <= 30 && checked < 3; seed++) {
+      const random = createRandom(seed);
+      const state = createRun(level, random);
+      const move = possibleMoves(state)[0];
+      const stage = planSwap(state, move, random, true)?.stages[0];
+      if (!stage || stage.cratesBrokenAt.length === 0) continue;
+      checked++;
+      const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+      const before = picture(game);
+      expect(before.length, 'crates').toBeGreaterThan(2);
+      for (const cell of [move.a, move.b]) tap(game, centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell)));
+      for (const wait of [0.08, 0.2]) {
+        advance(game, wait); // swapping, then being gathered
+        expect(picture(game), `crates seed ${seed}`).toBe(before);
       }
-      expect(checked, drawn[levelId]).toBeGreaterThan(0);
+      advance(game, 0.12); // the harvest has landed
+      expect(picture(game), `crates seed ${seed}`).not.toBe(before);
     }
+    expect(checked, 'crates').toBeGreaterThan(0);
+  });
+
+  it('changes the basket order in 2D when the harvest lands, not when the swap starts', () => {
+    const levelId = 5;
+    const level = levelById(levelId);
+    const geom = boardGeom(level.cols, level.rows);
+    const goalOf = (game: GameInstance) => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return r.texts().find((t) => t.startsWith('Commande')) ?? '';
+    };
+    let checked = 0;
+    for (let seed = 1; seed <= 30 && checked < 3; seed++) {
+      const random = createRandom(seed);
+      const state = createRun(level, random);
+      const move = possibleMoves(state)[0];
+      const stage = planSwap(state, move, random, true)?.stages[0];
+      if (!stage || stage.orderAfter === 0) continue;
+      checked++;
+      const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+      const before = goalOf(game);
+      expect(before, 'order').toBe(fr.orderGoal(0, level.goal.order?.length ?? 0));
+      for (const cell of [move.a, move.b]) tap(game, centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell)));
+      for (const wait of [0.08, 0.2]) {
+        advance(game, wait); // swapping, then being gathered
+        expect(goalOf(game), `order seed ${seed}`).toBe(before);
+      }
+      advance(game, 0.12); // the harvest has landed
+      expect(goalOf(game), `order seed ${seed}`).not.toBe(before);
+    }
+    expect(checked, 'order').toBeGreaterThan(0);
   });
 
   it('shows score, goal and moves only when the harvest lands', () => {
@@ -274,7 +296,7 @@ describe('inputs during a chain', () => {
     // Seen at the first fall: a swap whose two fruits are still neighbours,
     // and still a valid swap, once the whole chain has settled.
     const seen: (Fruit | null)[] = Array(level.cols * level.rows).fill(null);
-    for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special };
+    for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special, born: 0 };
     const seenSwap = possibleMovesOn(seen, firstState.playable, level.cols, level.rows).find((q) => {
       const aId = seen[q.a]?.id;
       const bId = seen[q.b]?.id;
@@ -299,7 +321,7 @@ describe('inputs during a chain', () => {
     expect(game.status.value).toBe(fr.msgQueued);
     advance(game, 6);
     expect(game.score.value).toBeGreaterThan(scoreAfterFirst);
-    expect(game.status.value).toContain('32 coups');
+    expect(game.status.value).toContain(fr.movesLeft(level.moves - 2));
   });
 });
 
@@ -402,7 +424,7 @@ describe('a swipe kept during a chain', () => {
         const plan = planSwap(state, first, random, true);
         if (!plan || plan.stages.length < 2 || goalDone(state)) continue;
         const seen: (Fruit | null)[] = Array(state.cols * state.rows).fill(null);
-        for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special };
+        for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special, born: 0 };
         for (const q of possibleMovesOn(seen, state.playable, state.cols, state.rows)) {
           const aId = seen[q.a]?.id;
           const bId = seen[q.b]?.id;
@@ -776,36 +798,73 @@ describe('free mode and small answers', () => {
   });
 });
 
-describe('frame budget', () => {
-  it('does not rebuild the display on idle frames', () => {
+describe('frame work', () => {
+  // Work is measured, not time: how much drawing a frame produces, and how
+  // many fixed steps an animation takes. Neither depends on machine load.
+  const callsOf = (game: GameInstance) => {
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    return r.calls.length;
+  };
+  const shadowsOf = (game: GameInstance, cols: number, rows: number) => {
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    const geom = boardGeom(cols, rows);
+    return r.calls.filter((c) => c.method === 'rect' && Math.abs((c.args[5]?.radius ?? 0) - geom.cell * 0.07) < 1e-6).length;
+  };
+
+  it('draws the same work on every idle frame, however many updates pass', () => {
     const game = createGame(11, { niveau: '1', vue: '2d' });
-    for (let i = 0; i < 200; i++) game.update(STEP); // warm up, settle idle
-    let best = Infinity;
-    for (let trial = 0; trial < 3; trial++) {
-      const start = performance.now();
-      for (let i = 0; i < 20000; i++) game.update(STEP);
-      best = Math.min(best, performance.now() - start);
+    advance(game, 2); // settle idle (the idle hint only appears after 8 s)
+    const settled = callsOf(game);
+    const level = levelById(1);
+    const playable = level.shape.flatMap((row) => [...row]).filter((c) => c !== '.').length;
+    expect(shadowsOf(game, level.cols, level.rows)).toBe(playable);
+    for (let i = 0; i < 200; i++) {
+      game.update(STEP);
+      expect(callsOf(game), `idle frame ${i}`).toBe(settled);
     }
-    expect(best, `20000 idle updates took ${best.toFixed(1)} ms`).toBeLessThan(40);
   });
 
-  it('keeps every update under 4 ms while swaps animate', { timeout: 120_000 }, () => {
+  it('bounds the drawing of every frame while swaps animate, and finishes in the planned steps', { timeout: 120_000 }, () => {
     const { swaps } = mirror(5, 11);
     const game = createGame(11, { niveau: '5', vue: '2d' });
     const level = levelById(5);
     const geom = boardGeom(level.cols, level.rows);
-    let worst = 0;
-    for (const swap of swaps.slice(0, 3)) {
+    advance(game, 0.1);
+    const settled = callsOf(game);
+    const budget = settled * 2 + 100;
+    expect(budget).toBeGreaterThan(settled);
+    // The first swap, mirrored on the rules alone, says how many stages it has.
+    const probeRandom = createRandom(11);
+    const probe = createRun(level, probeRandom);
+    const firstPlan = planSwap(probe, swaps[0], probeRandom, true);
+    expect(firstPlan).not.toBeNull();
+    const expectedSteps = Math.ceil((0.16 + (firstPlan?.stages.length ?? 1) * (0.2 + 0.26)) / STEP);
+    let steps = 0;
+    tap(game, centreX(geom, colOf(level, swaps[0].a)), centreY(geom, rowOf(level, swaps[0].a)));
+    tap(game, centreX(geom, colOf(level, swaps[0].b)), centreY(geom, rowOf(level, swaps[0].b)));
+    for (let i = 0; i < 600 && !game.status.value.includes(fr.movesLeft(level.moves - 1)); i++) {
+      game.update(STEP);
+      steps++;
+      expect(callsOf(game), `step ${i}`).toBeLessThanOrEqual(budget);
+    }
+    expect(game.status.value).toContain(fr.movesLeft(level.moves - 1));
+    // The swap itself takes the planned steps; a born-special notice may
+    // keep the status line busy for up to its 1.8 s (108 steps) afterwards.
+    expect(steps).toBeGreaterThanOrEqual(expectedSteps - 2);
+    expect(steps).toBeLessThanOrEqual(expectedSteps + 110);
+    // The remaining mirrored swaps stay inside the same drawing budget.
+    for (const swap of swaps.slice(1, 3)) {
       tap(game, centreX(geom, colOf(level, swap.a)), centreY(geom, rowOf(level, swap.a)));
       tap(game, centreX(geom, colOf(level, swap.b)), centreY(geom, rowOf(level, swap.b)));
       for (let i = 0; i < 240; i++) {
-        const start = performance.now();
         game.update(STEP);
-        worst = Math.max(worst, performance.now() - start);
+        expect(callsOf(game)).toBeLessThanOrEqual(budget);
         if (game.outcome.value) break;
       }
+      advance(game, 1);
       if (game.outcome.value) break;
     }
-    expect(worst).toBeLessThan(4);
   });
 });

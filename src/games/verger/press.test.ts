@@ -6,10 +6,10 @@ import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { boardGeom } from './layout';
-import { type LevelDef, LEVELS } from './levels';
+import { FREE_LEVEL, type LevelDef, LEVELS } from './levels';
 import module from './index';
 import {
-  adjacent, createRun, goalDone, hasPossibleMove, type Placement, type Plan, planSwap, possibleMoves, type RunState, shuffleBoard, type Swap,
+  adjacent, createRun, goalDone, hasPossibleMove, isRipe, type Placement, type Plan, planSwap, possibleMoves, type RunState, shuffleBoard, type Swap,
 } from './rules';
 import { fr } from './texts';
 import { FRUIT_PICK_Y } from './view3d';
@@ -26,7 +26,9 @@ interface Seen {
 type Point = readonly [x: number, y: number];
 
 const placementsOf = (state: RunState): Placement[] =>
-  state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special }] : []));
+  state.fruit.flatMap((f, cell) =>
+    f ? [{ id: f.id, cell, type: f.type, special: f.special, ripe: isRipe(state, f) }] : [],
+  );
 
 /** Where each fruit is in the picture `t` seconds after the swap, written from the rules alone. */
 function picture(state: RunState, start: readonly Placement[], swap: Swap, plan: Plan, end: readonly Placement[], t: number, reduced: boolean): Seen[] {
@@ -85,12 +87,12 @@ function drawnCentres(game: GameInstance, level: LevelDef, vue: string, reducedM
 const near = (p: Point, x: number, y: number) => Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - y) < 0.01;
 
 describe('a press during a chain', () => {
-  it.each(['2d', '3d'])('plays the fruits drawn under the finger, or nothing, in %s', { timeout: 300_000 }, (vue) => {
+  const checkPresses = (vue: string, levels: readonly LevelDef[], seedMax: number, free: boolean) => {
     const wrong: string[] = [];
     const count = { swaps: 0, taps: 0, dropped: 0, falling: 0, releasedAtRest: 0 };
-    for (const level of LEVELS) {
+    for (const level of levels) {
       const geom = boardGeom(level.cols, level.rows);
-      for (let seed = 1; seed <= 80; seed++) {
+      for (let seed = 1; seed <= seedMax; seed++) {
         const random = createRandom(seed);
         const dice = createRandom(seed * 1000 + level.id);
         const state = createRun(level, random);
@@ -106,7 +108,9 @@ describe('a press during a chain', () => {
         }
         const end = placementsOf(state);
 
-        const game = module.create(createTestContext({ seed, meta, options: { niveau: String(level.id), vue } }));
+        const game = module.create(
+          createTestContext({ seed, meta, options: free ? { mode: 'libre', vue } : { niveau: String(level.id), vue } }),
+        );
         const camera = vue === '3d' ? createRecordingRenderer3D(meta.view).record(game).camera : null;
         const screen = (x: number, y: number): Point => {
           if (!camera) return [geom.originX + x * geom.cell, geom.originY + y * geom.cell];
@@ -175,17 +179,39 @@ describe('a press during a chain', () => {
         if (expected.length === 0) {
           count.dropped++;
           advance(game, 0.3);
-          const r = createRecordingRenderer(meta.view);
-          game.render(r);
-          if (!r.texts().includes(fr.movesLeft(state.movesLeft))) wrong.push(`${label}: a move was spent on nothing`);
+          if (free) {
+            const r = createRecordingRenderer(meta.view);
+            game.render(r);
+            if (game.outcome.value || !r.texts().includes(fr.freeMoves)) {
+              wrong.push(`${label}: free play changed when nothing was played`);
+            }
+          } else {
+            const r = createRecordingRenderer(meta.view);
+            game.render(r);
+            if (!r.texts().includes(fr.movesLeft(state.movesLeft))) wrong.push(`${label}: a move was spent on nothing`);
+          }
         } else if (isTap) count.taps++;
         else count.swaps++;
         if (seen.some((f) => Math.abs(f.y % 1 - 0.5) > 0.01)) count.falling++;
         if (toRest <= 0) count.releasedAtRest++;
       }
     }
+    return { wrong, count };
+  };
+
+  it.each(['2d', '3d'])('plays the fruits drawn under the finger, or nothing, in %s', { timeout: 300_000 }, (vue) => {
+    const { wrong, count } = checkPresses(vue, LEVELS, 80, false);
     expect(wrong, `${wrong.length} wrong, ${JSON.stringify(count)}`).toEqual([]);
     // The draw covers every case that matters.
     for (const [name, n] of Object.entries(count)) expect(n, `${name} ${JSON.stringify(count)}`).toBeGreaterThan(50);
+  });
+
+  it.each(['2d', '3d'])('plays the same presses in free mode, in %s', { timeout: 300_000 }, (vue) => {
+    const { wrong, count } = checkPresses(vue, [FREE_LEVEL], 40, true);
+    expect(wrong, `${wrong.length} wrong, ${JSON.stringify(count)}`).toEqual([]);
+    for (const [name, n] of Object.entries(count)) {
+      // A press released at rest is rare on one board; the adventure draw above covers it fully.
+      expect(n, `${name} ${JSON.stringify(count)}`).toBeGreaterThan(name === 'releasedAtRest' ? 0 : 2);
+    }
   });
 });

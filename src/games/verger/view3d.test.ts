@@ -167,14 +167,13 @@ describe('3D view', () => {
     const parts = (type: number) => {
       const view = createView3d({
         state: () => run,
-        display: () => [{ id: 1, type, special: 'none', x: level.cols / 2, y: level.rows / 2, scale: 1, alpha: 1, leaf: false }],
+        display: () => [{ id: 1, type, special: 'none', x: level.cols / 2, y: level.rows / 2, scale: 1, alpha: 1, ripe: false }],
         geom: () => boardGeom(level.cols, level.rows),
         selected: () => new Set(),
         cursor: () => -1,
         hint: () => new Set(),
         pressed: () => -1,
         crates: () => run.crate.map(() => 0),
-        moss: () => run.moss.map(() => false),
       });
       const recorded = createRecordingRenderer3D(meta.view).record({ render3d: (r3) => view.draw(r3) });
       return (['sphere', 'cone', 'box', 'roundedBox', 'cylinder'] as const)
@@ -307,7 +306,7 @@ describe('3D view', () => {
     }
   });
 
-  it('changes crates and moss when the harvest lands, not at the start of the swap', () => {
+  it('changes crates when the harvest lands, not at the start of the swap, and marks ripe fruit in 3D', () => {
     const findFirstSwap = (
       levelId: number,
       pick: (plan: NonNullable<ReturnType<typeof planSwap>>, layersBefore: readonly number[]) => number,
@@ -362,26 +361,49 @@ describe('3D view', () => {
     advance(crateGame, 0.35); // harvest gathered: the crate is gone
     expect(rimBoxes(crateGame).length, 'crate gone once the harvest lands').toBe(0);
 
-    const mossCase = findFirstSwap(5, (plan) => plan.stages[0].mossClearedAt[0] ?? -1);
-    expect(mossCase, 'a swap clearing moss should exist').not.toBeNull();
-    const mossGame = playSwap(5, mossCase!.seed, mossCase!.swap);
-    const [mwx, mwz] = centreOf(5, mossCase!.cell);
-    const mossBoxes = (game: GameInstance) =>
-      scene(game, true)
-        .shapes('roundedBox')
-        .filter(
-          (s) =>
-            Math.abs(s.position[0] - mwx) <= 0.2 &&
-            Math.abs(s.position[2] - mwz) <= 0.2 &&
-            s.size[0] > 0.7 &&
-            s.size[0] <= 0.9 &&
-            s.position[1] >= 0 &&
-            s.position[1] < 0.1,
-        );
-    advance(mossGame, 0.08);
-    expect(mossBoxes(mossGame).length, 'moss still there during the swap').toBeGreaterThan(0);
-    advance(mossGame, 0.35);
-    expect(mossBoxes(mossGame).length, 'moss gone once the harvest lands').toBe(0);
+    // Ripe marks: on a ripening level, aged fruits carry the small gold box
+    // above their volume; fresh fruits do not.
+    const ripeLevel = levelById(4);
+    const ripeRun = createRun(ripeLevel, createRandom(4));
+    ripeRun.fruit.forEach((f, cell) => {
+      if (f && cell % 3 === 0) f.born = -99;
+    });
+    const ripeCells = ripeRun.fruit.flatMap((f, cell) => (f && f.born < 0 ? [cell] : []));
+    expect(ripeCells.length).toBeGreaterThan(0);
+    const ripeView = createView3d({
+      state: () => ripeRun,
+      display: () =>
+        ripeRun.fruit.flatMap((f, cell) =>
+          f
+            ? [{
+                id: f.id,
+                type: f.type,
+                special: f.special,
+                x: colOf(ripeRun, cell) + 0.5,
+                y: rowOf(ripeRun, cell) + 0.5,
+                scale: 1,
+                alpha: 1,
+                ripe: f.born < 0,
+              }]
+            : [],
+        ),
+      geom: () => boardGeom(ripeRun.cols, ripeRun.rows),
+      selected: () => new Set(),
+      cursor: () => -1,
+      hint: () => new Set(),
+      pressed: () => -1,
+      crates: () => ripeRun.crate.map(() => 0),
+    });
+    const recorded = createRecordingRenderer3D(meta.view).record({ render3d: (r3) => ripeView.draw(r3) });
+    const marks = recorded
+      .shapes('roundedBox')
+      .filter((s) => s.position[1] > 0.7 && s.size[0] < 0.3 && s.size[1] < 0.1);
+    expect(marks.length).toBe(ripeCells.length);
+    for (const cell of ripeCells) {
+      const wx = colOf(ripeRun, cell) - (ripeRun.cols - 1) / 2;
+      const wz = rowOf(ripeRun, cell) - (ripeRun.rows - 1) / 2;
+      expect(marks.some((s) => Math.hypot(s.position[0] - (wx + 0.3), s.position[2] - (wz + 0.14)) < 0.15)).toBe(true);
+    }
   });
 
   it('gives each of the six fruits a different silhouette, grey included', () => {

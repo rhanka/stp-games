@@ -9,9 +9,10 @@ import {
   goalDone,
   goalProgress,
   hintMove,
+  isRipe,
   planSwap,
   possibleMoves,
-  rowOf,
+  RIPE_AGE,
   shuffleBoard,
   solveRun,
   type RunState,
@@ -35,9 +36,8 @@ function crafted(shape: string[], types: readonly number[], goal: LevelDef['goal
   };
   const state = createRun(level, createRandom(5));
   types.forEach((type, cell) => {
-    if (state.playable[cell]) state.fruit[cell] = { id: 1000 + cell, type, special: 'none' };
+    if (state.playable[cell]) state.fruit[cell] = { id: 1000 + cell, type, special: 'none', born: 0 };
   });
-  state.leaves.clear();
   return state;
 }
 
@@ -60,11 +60,14 @@ describe('level data', () => {
       expect(level.shape.every((row) => [...row].length === level.cols)).toBe(true);
       const state = createRun(level, createRandom(level.id));
       const count = (ch: string) => level.shape.flatMap((row) => [...row]).filter((c) => c === ch).length;
-      expect(state.mossTotal).toBe(count('m'));
+      expect([...level.shape.join('')].every((c) => '.xcC'.includes(c))).toBe(true);
       expect(state.cratesTotal).toBe(count('c') + count('C'));
-      if (level.goal.kind === 'down') expect(state.leavesTotal).toBe(level.goal.count + 2);
       if (level.goal.kind === 'free') expect(state.cratesTotal).toBe(level.goal.count);
-      if (level.goal.kind === 'moss') expect(state.mossTotal).toBe(level.goal.count);
+      if (level.goal.kind === 'order') {
+        expect(level.goal.order).toHaveLength(level.goal.count);
+        expect(level.goal.count).toBeGreaterThan(0);
+        for (const type of level.goal.order ?? []) expect(level.fruitTypes).toContain(type);
+      }
       const { have, need } = goalProgress(state);
       expect(have).toBe(0);
       expect(need).toBeGreaterThan(0);
@@ -72,7 +75,7 @@ describe('level data', () => {
       expect(possibleMoves(state).length).toBeGreaterThan(0);
       expect(state.movesLeft).toBe(level.moves);
     }
-    expect(kinds).toEqual(new Set(['gather', 'free', 'down', 'moss']));
+    expect(kinds).toEqual(new Set(['gather', 'free', 'order', 'ripe']));
     expect(shapes.size).toBeGreaterThan(8);
   });
 
@@ -114,9 +117,23 @@ describe('level data', () => {
   it('explains every goal kind in the rules', () => {
     const rules = verger.meta.rules.join('\n').toLowerCase();
     expect(rules).toContain('caisses');
-    expect(rules).toContain('mousse');
-    expect(rules).toContain('feuille dorée');
-    expect(rules).toContain('tout en bas');
+    expect(rules).toContain('commande');
+    expect(rules).toContain('à point');
+    expect(rules).toContain('cinq coups');
+    expect(rules).not.toContain('mousse');
+    // Each new aim gets two sentences, in both languages.
+    for (const texts of [fr, en]) {
+      for (const pair of [texts.rulesOrder, texts.rulesRipe]) {
+        expect(pair).toHaveLength(2);
+        for (const sentence of pair) expect([...sentence].filter((c) => c === '.')).toHaveLength(1);
+      }
+    }
+    expect(verger.meta.rules).toContain(fr.rulesOrder[0]);
+    expect(verger.meta.rules).toContain(fr.rulesRipe[1]);
+    expect(fr.title).toBe('La cueillette');
+    expect(en.title).toBe('Fruit Picking');
+    expect(verger.meta.title).toBe('La cueillette');
+    expect(verger.meta.id).toBe('verger');
   });
 
   it('says the basket harvests one whole kind, in both languages', () => {
@@ -405,7 +422,7 @@ describe('special fruits', () => {
   });
 });
 
-describe('crates, moss and leaves', () => {
+describe('crates, basket order and ripening', () => {
   const fourRunTypes = (overrides: Record<number, number>) => {
     const types = [
       1, 2, 1, 2, 1, 2,
@@ -420,19 +437,18 @@ describe('crates, moss and leaves', () => {
     return types;
   };
 
-  it('clears the moss under the cell where a special fruit is created', () => {
-    const state = crafted(
-      ['xxxxxx', 'xxxxxx', 'xmxxxx', 'xxxxxx', 'xxxxxx'],
-      fourRunTypes({}),
-      { kind: 'moss', fruit: -1, count: 1 },
-    );
-    // Swapping (3,2) with (3,3) makes four; the new fruit takes cell (1,2).
+  it('does not count the fruit left behind where a special is created as ripe-picked', () => {
+    const state = crafted(rect(6, 5), fourRunTypes({}), { kind: 'ripe', fruit: -1, count: 9 });
+    // Every fruit starts ripe-aged; swapping (3,2) with (3,3) makes four and
+    // leaves a row clearer at (1,2): the three gathered fruits count, it does not.
+    state.fruit.forEach((f) => {
+      if (f) f.born = -RIPE_AGE - 1;
+    });
     const plan = planSwap(state, swap(state, 3, 2, 3, 3), createRandom(7));
     const made = plan?.created.find((c) => c.kind === 'row');
     expect(made?.cell).toBe(2 * 6 + 1);
     expect(state.fruit[2 * 6 + 1]?.special).toBe('row');
-    expect(state.moss[2 * 6 + 1]).toBe(false);
-    expect(plan?.stages[0].mossClearedAt).toContain(2 * 6 + 1);
+    expect(plan?.stages[0].ripeGotAfter).toBe(3);
   });
 
   it('breaks one crate layer under the cell where a special fruit is created', () => {
@@ -469,45 +485,51 @@ describe('crates, moss and leaves', () => {
     expect(state.cratesFreed).toBe(0);
   });
 
-  it('clears moss under a gathered fruit', () => {
-    const state = crafted(
-      ['xxxxx', 'xxxxx', 'xxmxx', 'xxxxx', 'xxxxx'],
-      [
-        1, 2, 1, 2, 1,
-        2, 1, 2, 1, 2,
-        0, 0, 1, 0, 2,
-        1, 2, 1, 2, 1,
-        2, 1, 2, 1, 2,
-      ],
-      { kind: 'moss', fruit: -1, count: 1 },
-    );
-    // Row 2 becomes 0,0,0,1,2: the gathered line covers the moss cell (2,2).
-    const plan = planSwap(state, swap(state, 2, 2, 3, 2), createRandom(7));
-    expect(plan).not.toBeNull();
-    expect(state.moss[2 * 5 + 2]).toBe(false);
-    expect(state.mossLeft).toBe(0);
-    expect(goalDone(state)).toBe(true);
+  const lineTypes = [
+    1, 2, 1, 2, 1,
+    2, 1, 2, 1, 2,
+    0, 0, 1, 0, 2,
+    1, 2, 1, 2, 1,
+    2, 1, 2, 1, 2,
+  ];
+
+  it('serves the basket order only in sequence', () => {
+    // Row 2 becomes 0,0,0,1,2: three fruits of kind 0 are gathered in stage one.
+    const served = crafted(rect(5, 5), lineTypes, { kind: 'order', fruit: -1, count: 3, order: [0, 0, 1] });
+    const servedPlan = planSwap(served, swap(served, 2, 2, 3, 2), createRandom(7));
+    expect(servedPlan).not.toBeNull();
+    // Two of the three serve the order; the third is ahead of its turn (kind 1 is next).
+    expect(servedPlan?.stages[0].orderAfter).toBe(2);
+    expect(goalProgress(served).need).toBe(3);
+
+    const skipped = crafted(rect(5, 5), lineTypes, { kind: 'order', fruit: -1, count: 3, order: [1, 0, 0] });
+    const skippedPlan = planSwap(skipped, swap(skipped, 2, 2, 3, 2), createRandom(7));
+    // Kind 1 is asked for first: the gathered 0s serve nothing in stage one.
+    expect(skippedPlan?.stages[0].orderAfter).toBe(0);
   });
 
-  it('brings a leaf down when the fruit below it is gathered', () => {
-    const state = crafted(
-      ['lxxx', 'xxxx', 'xxxx', 'xxxx', 'xxxx'],
-      [
-        1, 2, 1, 2,
-        2, 1, 2, 1,
-        1, 2, 1, 2,
-        0, 0, 2, 0,
-        1, 2, 1, 0,
-      ],
-      { kind: 'down', fruit: -1, count: 1 },
-    );
-    const carrier = state.fruit[0];
-    expect(carrier).toBeDefined();
-    if (carrier) state.leaves.set(carrier.id, 1);
-    const plan = planSwap(state, swap(state, 2, 3, 3, 3), createRandom(7));
-    expect(plan).not.toBeNull();
-    const carrierCell = state.fruit.findIndex((f) => f?.id === carrier?.id);
-    expect(rowOf(state, carrierCell) > 0 || state.leavesGot > 0).toBe(true);
+  it('counts a gathered fruit as ripe only after RIPE_AGE moves on the board', () => {
+    const types = [
+      1, 2, 1, 2,
+      2, 1, 2, 1,
+      1, 2, 1, 2,
+      0, 0, 2, 0,
+      1, 2, 1, 0,
+    ];
+    const fresh = crafted(rect(4, 5), types, { kind: 'ripe', fruit: -1, count: 9 });
+    expect(fresh.fruit.every((f) => !f || !isRipe(fresh, f))).toBe(true);
+    const freshPlan = planSwap(fresh, swap(fresh, 2, 3, 3, 3), createRandom(7));
+    expect(freshPlan).not.toBeNull();
+    expect(fresh.ripeGot).toBe(0);
+
+    const aged = crafted(rect(4, 5), types, { kind: 'ripe', fruit: -1, count: 9 });
+    aged.fruit.forEach((f) => {
+      if (f) f.born = -RIPE_AGE - 1;
+    });
+    expect(aged.fruit.every((f) => !f || isRipe(aged, f))).toBe(true);
+    const agedPlan = planSwap(aged, swap(aged, 2, 3, 3, 3), createRandom(7));
+    expect(agedPlan?.ripeDelta).toBeGreaterThanOrEqual(3);
+    expect(aged.score).toBeGreaterThan(fresh.score);
   });
 
   // One board, three goals: swapping (0,3) with (0,4) is the only move that
@@ -521,11 +543,13 @@ describe('crates, moss and leaves', () => {
   ];
   const goalSwap: Swap = { a: 3 * 6 + 0, b: 4 * 6 + 0 };
 
-  it('hints the swap that brings the leaf down, over longer runs elsewhere', () => {
-    const state = crafted(rect(6, 5), goalBoardTypes, { kind: 'down', fruit: -1, count: 1 });
-    const carrier = state.fruit[3 * 6 + 0];
-    if (carrier) state.leaves.set(carrier.id, 1);
-    state.leavesTotal = 1;
+  it('hints the swap that picks ripe fruit, over longer runs elsewhere', () => {
+    const state = crafted(rect(6, 5), goalBoardTypes, { kind: 'ripe', fruit: -1, count: 9 });
+    // Only the fruits the goal swap gathers are ripe-aged; the rest are fresh.
+    for (const cell of [3 * 6 + 0, 4 * 6 + 0, 4 * 6 + 1, 4 * 6 + 2]) {
+      const f = state.fruit[cell];
+      if (f) f.born = -RIPE_AGE - 1;
+    }
     expect(hintMove(state)).toEqual(goalSwap);
   });
 
@@ -538,13 +562,18 @@ describe('crates, moss and leaves', () => {
     expect(hintMove(state)).toEqual(goalSwap);
   });
 
-  it('hints the swap that clears the moss, over longer runs elsewhere', () => {
-    const state = crafted(
-      ['xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'mxxxxx'],
-      goalBoardTypes,
-      { kind: 'moss', fruit: -1, count: 1 },
-    );
-    expect(hintMove(state)).toEqual(goalSwap);
+  it('hints a swap that serves the order, over a longer run of a kind not asked for', () => {
+    const state = crafted(rect(5, 5), lineTypes, { kind: 'order', fruit: -1, count: 3, order: [0, 0, 0] });
+    // Swapping (2,2) with (3,2) gathers three 0s and serves the whole order in
+    // one stage; a four of 1s down column 2 serves nothing in its first stage.
+    const fourOfOnes = { a: 1 * 5 + 2, b: 2 * 5 + 2 };
+    const fourClone = cloneRun(state);
+    expect(planSwap(fourClone, fourOfOnes, createRandom(987_654_321), false)?.stages[0].orderAfter).toBe(0);
+    const hint = hintMove(state);
+    expect(hint).not.toBeNull();
+    const hintClone = cloneRun(state);
+    const hintPlan = planSwap(hintClone, hint as Swap, createRandom(987_654_321), false);
+    expect(hintPlan?.orderDelta).toBeGreaterThan(0);
   });
 });
 
@@ -575,21 +604,18 @@ describe('shuffle, hint and clone', () => {
     expect(findRuns(state.fruit, state.playable, state.cols, state.rows)).toEqual([]);
   });
 
-  it('counts a leaf shuffled onto the bottom cell at once', () => {
-    let found: RunState | null = null;
-    for (let seed = 0; seed < 400 && !found; seed++) {
+  it('keeps each fruit at its own age through a shuffle', () => {
+    let shuffled: RunState | null = null;
+    for (let seed = 0; seed < 200 && !shuffled; seed++) {
       const state = createRun(LEVELS[3], createRandom(seed));
-      shuffleBoard(state, createRandom(seed + 10_000));
-      if (state.leavesGot > 0) found = state;
+      state.fruit.forEach((f, cell) => {
+        if (f) f.born = cell % 3 === 0 ? -RIPE_AGE - 2 : 0;
+      });
+      const ripeBefore = new Map(state.fruit.flatMap((f) => (f ? [[f.id, isRipe(state, f)]] : [])));
+      if (shuffleBoard(state, createRandom(seed + 10_000))) shuffled = state;
+      if (shuffled) for (const f of state.fruit) if (f) expect(isRipe(state, f), `fruit ${f.id}`).toBe(ripeBefore.get(f.id));
     }
-    expect(found).not.toBeNull();
-    const state = found as RunState;
-    // No leaf rides a bottom-row fruit any more, and none was lost.
-    state.fruit.forEach((fruit, cell) => {
-      if (fruit && rowOf(state, cell) === state.rows - 1) expect(state.leaves.has(fruit.id)).toBe(false);
-    });
-    const riding = [...state.leaves.values()].reduce((sum, n) => sum + n, 0);
-    expect(state.leavesGot + riding).toBe(state.leavesTotal);
+    expect(shuffled).not.toBeNull();
   });
 
   it('always hints a playable swap', () => {
