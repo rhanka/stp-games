@@ -62,8 +62,8 @@ CSS px wide. In the dark theme the room is dark, not the toys: grounds go dark, 
 | Pieces | `pieces[n]` | `pieces[n]` |
 | Mark on a piece | `mix(piece, text, 0.8)` | `mix(piece, background, 0.8)` |
 
-`hue` is one of `pieces`: 0 for Briques, 1 for boards, 3 for Cascade, 4 for cards and gardens. With 0.8, a mark reaches 3.1:1 on every piece
-colour in both themes (computed). Gloss never goes on a face that carries a text: it washes the ink out (r).
+`hue` is one of `pieces`: 0 for Paires, 1 for boards, 3 for Cascade, 4 for Solitaire, gardens and Briques, which is a garden bed. With 0.8, a
+mark reaches 3.1:1 on every piece colour in both themes (computed). Gloss never goes on a face that carries a text: it washes the ink out (r).
 
 **Thickness and scale.** One metre is one cell, one card width or one brick height. Things are as thick as they must be to be seen, not as
 in life: playing card 0.025, picture card 0.06, tile 0.18, disc 0.24, brick 0.6 to 1, rail 1.3. Edges are rounded by 0.04 to 0.16. A thing of
