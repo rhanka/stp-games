@@ -39,7 +39,10 @@ export function createOverlay(report: () => FrameReport | null): { remove(): voi
     parent.append(element);
     return element;
   };
-  const style = add(document.head, 'style', STYLE);
+  // Not a style element: the Content-Security-Policy of the site refuses inline styles.
+  const style = new CSSStyleSheet();
+  style.replaceSync(STYLE);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, style];
   const marks = add(document.body, 'canvas');
   marks.className = 'ergo-marks';
   marks.setAttribute('aria-hidden', 'true');
@@ -102,7 +105,8 @@ export function createOverlay(report: () => FrameReport | null): { remove(): voi
   return {
     remove() {
       clearInterval(timer);
-      for (const element of [style, marks, panel]) element.remove();
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== style);
+      for (const element of [marks, panel]) element.remove();
     },
   };
 }
