@@ -100,6 +100,7 @@ a {
   padding: var(--st-foundation-spacing-3) var(--st-foundation-spacing-4);
   border: 1px solid var(--st-semantic-feedback-warning);
   border-radius: var(--st-radius-md);
+  overflow-wrap: anywhere;
 }
 
 /* Catalogue: the notices above the list. The list itself is in catalogue/catalogue.css. */
