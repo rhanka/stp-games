@@ -62,6 +62,8 @@ const meta: GameMeta = {
   players: 1,
   categories: ['reflexion'],
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
+  // Each safe square is deduced from the numbers around it, with all the time needed.
+  educational: true,
   options: [
     {
       id: 'niveau',
