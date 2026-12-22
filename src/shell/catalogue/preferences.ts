@@ -5,7 +5,7 @@ import { allowAll, type SessionPolicy } from '../../core/session';
 export const STORAGE_KEY = 'stp-games.catalogue';
 const VERSION = 1;
 
-export const SORTS = ['name', 'recent', 'category'] as const;
+export const SORTS = ['name', 'recent', 'category', 'rating'] as const;
 export type Sort = (typeof SORTS)[number];
 
 export interface Preferences {

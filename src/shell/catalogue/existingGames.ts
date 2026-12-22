@@ -1,11 +1,12 @@
 /**
- * Categories and pictures of the games written before the contract had them, in one place, so that their directories
- * do not change. A newer game declares both itself; what a game declares always wins over this file.
+ * Categories, pictures and educational tags of the games written before the contract had them, in one place, so that
+ * their directories do not change. A newer game declares them itself; what a game declares always wins over this file.
  */
 import type { Action, Category, CoverRound, GameCover } from '../../core/contract';
 
 interface ExistingGame {
   categories: readonly Category[];
+  educational: boolean;
   cover: GameCover;
 }
 
@@ -31,6 +32,8 @@ const CASCADE_SHIFTS = [-4, 3, 0, -2, 4, -4, 2];
 export const existingGames: Readonly<Record<string, ExistingGame>> = {
   'aligne-4': {
     categories: ['reflexion'],
+    // Seeing the threats of the other player and planning a double one is reasoning, and nothing depends on speed.
+    educational: true,
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 8, size: 336 },
@@ -44,6 +47,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   briques: {
     categories: ['adresse'],
+    // Mostly aiming and reflexes: the angles are felt, not worked out.
+    educational: false,
     cover: {
       area: { x: 0, y: 56, size: 360 },
       play({ press, wait }) {
@@ -54,6 +59,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   cascade: {
     categories: ['reflexion', 'adresse'],
+    // Turning pieces trains the eye, but the falling pace decides the game more than thinking does.
+    educational: false,
     cover: {
       options: { pace: 'calm' },
       area: { x: 8, y: 188, size: 240 },
@@ -68,6 +75,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   dames: {
     categories: ['reflexion'],
+    // Every capture has to be calculated several moves ahead, with all the time needed.
+    educational: true,
     cover: {
       options: { opponent: 'duo' },
       area: { x: 0, y: 40, size: 336 },
@@ -88,6 +97,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   echecs: {
     categories: ['reflexion'],
+    // Comparing moves and guessing the plan of the other player is reasoning, with all the time needed.
+    educational: true,
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 46, size: 328 },
@@ -104,6 +115,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   'jardin-des-nombres': {
     categories: ['calcul', 'reflexion'],
+    // Every move is an addition or a multiplication.
+    educational: true,
     cover: {
       area: { x: 20, y: 64, size: 321 },
       play({ press, wait }) {
@@ -118,6 +131,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   paires: {
     categories: ['memoire', 'cartes'],
+    // Trains the memory, and each card teaches a word to read.
+    educational: true,
     cover: {
       seed: 2,
       area: { x: 0, y: 74, size: 360 },
@@ -130,6 +145,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   'petit-saut': {
     categories: ['adresse'],
+    // Rhythm and reflexes, played for fun: decided by the owner.
+    educational: false,
     cover: {
       seed: 5,
       area: { x: 0, y: 90, size: 360 },
@@ -143,6 +160,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   reversi: {
     categories: ['reflexion'],
+    // Corners and mobility reward planning, with all the time needed.
+    educational: true,
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 80, size: 360 },
@@ -157,6 +176,8 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
   },
   serpent: {
     categories: ['adresse', 'reflexion'],
+    // Mostly speed and reflexes on a grid.
+    educational: false,
     cover: {
       seed: 12,
       area: { x: 130, y: 190, size: 200 },

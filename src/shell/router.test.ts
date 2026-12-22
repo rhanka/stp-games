@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { followHash, gameHref, parseRoute, route } from './router';
+import { followHash, gameHref, parentsHref, parseRoute, route } from './router';
 
 afterEach(() => vi.unstubAllGlobals());
 
 it('reads the game route and falls back to the catalogue', () => {
   expect(parseRoute(gameHref('aligne-4'))).toEqual({ page: 'game', id: 'aligne-4' });
-  for (const hash of ['', '#', '#/', '#/jeu/', '#/jeu/../x', '#/autre']) {
+  expect(parseRoute(parentsHref)).toEqual({ page: 'parents' });
+  for (const hash of ['', '#', '#/', '#/jeu/', '#/jeu/../x', '#/autre', '#/parents/x']) {
     expect(parseRoute(hash)).toEqual({ page: 'catalogue' });
   }
 });

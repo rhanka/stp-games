@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from './contract';
-import { createSession, type RoundEvent, type SessionPolicy } from './session';
+import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
   const log = { updates: 0, disposed: 0, options: {} as Readonly<Record<string, string>>, firstRandom: [] as number[] };
@@ -103,4 +103,125 @@ it('plays no round while the display is blocked', () => {
   expect(phase()).toBe('paused');
   session.resume();
   expect(phase()).toBe('playing');
+});
+
+/** A round of a policy with a budget in seconds. The game is won `delay` seconds after an input. */
+function limited(budget: number, { delay = Infinity, result = 'won' as Outcome['result'] } = {}) {
+  const spent: number[] = [];
+  const events: RoundEvent[] = [];
+  const log = { disposed: 0 };
+  let left = budget;
+  const policy: SessionPolicy = {
+    refusal: () => null,
+    record: (event) => events.push(event),
+    spend(gameId, seconds, now) {
+      expect([gameId, now]).toEqual(['demo', 7]);
+      spent.push(seconds);
+      left -= seconds;
+      return left > 0 ? null : 'Fini pour le moment';
+    },
+  };
+  const session = createSession({
+    meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 } },
+    create() {
+      const outcome = signal<Outcome | null>(null);
+      let ending = Infinity;
+      return {
+        status: signal(''), score: signal(12), outcome,
+        input: () => { ending = delay; },
+        update: (dt) => {
+          ending -= dt;
+          if (ending <= 0) outcome.value = { result, message: 'Fin' };
+        },
+        render: () => {},
+        dispose: () => { log.disposed++; },
+      };
+    },
+  }, { policy, now: () => 7, seed: () => 1 });
+  const play = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 50); i++) session.tick(1 / 50);
+  };
+  const total = () => spent.reduce((sum, seconds) => sum + seconds, 0);
+  return { session, spent, events, log, play, total };
+}
+
+it('tells the policy about the active time once, second by second, then what is left at the end', () => {
+  const { session, spent, play, total } = limited(1000);
+  session.start({});
+  play(2.5);
+  expect(spent).toHaveLength(2);
+  session.pause();
+  play(60);
+  expect(total()).toBeCloseTo(2, 1);
+  session.resume();
+  play(0.2);
+  session.stop();
+  expect(total()).toBeCloseTo(2.7, 5);
+  session.stop();
+  expect(spent).toHaveLength(3);
+});
+
+it('stops the round when the policy says so, and keeps the score to show it', () => {
+  const { session, events, log, play } = limited(3);
+  session.start({});
+  play(5);
+  expect(session.state.value).toEqual({ phase: 'stopped', message: 'Fini pour le moment', score: 12 });
+  expect(events[1]).toMatchObject({ type: 'round-end', outcome: null });
+  expect(log.disposed).toBe(1);
+  session.input(press);
+  play(1);
+  expect(events).toHaveLength(2);
+});
+
+it.each(['won', 'lost', 'draw', 'finished'] as const)('keeps the outcome "%s" that comes in the last seconds of a stopped round', (result) => {
+  const { session, events, play } = limited(3, { delay: 1.5, result });
+  session.start({});
+  play(2.5);
+  session.input(press);
+  play(2);
+  expect(session.state.value).toMatchObject({ phase: 'ended', outcome: { result } });
+  expect(events[1]).toMatchObject({ outcome: { result } });
+});
+
+it('does not show as lost a round that is far from its end when the policy stops it', () => {
+  const { session, events, play } = limited(3, { delay: 9, result: 'lost' });
+  session.start({});
+  play(2.5);
+  session.input(press);
+  play(2);
+  expect(session.state.value.phase).toBe('stopped');
+  expect(events[1]).toMatchObject({ outcome: null });
+});
+
+it('counts the active seconds in which the player acts', () => {
+  const { session, events, play } = limited(1000);
+  const up = { ...press, phase: 'up' } as const;
+  session.start({});
+  for (let i = 0; i < 20; i++) session.input(press); // the same second
+  play(1.1);
+  session.input(up);
+  session.input({ type: 'pointer', phase: 'move', x: 1, y: 1 });
+  play(1);
+  session.input({ type: 'swipe', direction: 'up' });
+  play(1);
+  session.input({ type: 'pointer', phase: 'down', x: 1, y: 1 });
+  session.stop();
+  expect(events[1]).toMatchObject({ actedSeconds: 3 });
+});
+
+it('combines policies: each one is told everything, the first refusal wins', () => {
+  const told: string[] = [];
+  const named = (name: string, answer: string | null): SessionPolicy => ({
+    refusal: () => answer,
+    record: (event) => told.push(`${name} ${event.type}`),
+    spend: () => (told.push(`${name} spend`), answer),
+  });
+  const event: RoundEvent = { type: 'round-start', gameId: 'demo', startedAt: 0 };
+  const both = combinePolicies(allowAll, named('a', null), named('b', 'Non'), named('c', 'Jamais'));
+  expect(both.refusal('demo', 0)).toBe('Non');
+  expect(both.spend!('demo', 1, 0)).toBe('Non');
+  both.record(event);
+  expect(told).toEqual(['a spend', 'b spend', 'c spend', 'a round-start', 'b round-start', 'c round-start']);
+  expect(combinePolicies(allowAll, named('a', null)).refusal('demo', 0)).toBeNull();
+  expect(combinePolicies(allowAll).spend!('demo', 1, 0)).toBeNull();
 });
