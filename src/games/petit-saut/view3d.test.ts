@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
+import type { Camera, MutableVec3 } from '../../gl3d/types';
+import { pickGround, project } from '../../gl3d/picking';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import module from './index';
+import { FIELD_HEIGHT } from './layout';
+
+const { meta } = module;
+const create = (seed: number, vue = '3d', rythme = 'calme') => module.create(createTestContext({ seed, meta, options: { vue, rythme } }));
+const scene = (game: GameInstance, reducedMotion = false) => createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
+
+const ENDINGS = ['Le hérisson se met en boule.', 'Plouf ! Le hérisson flotte en boule.'];
+/** The same requests on every game: forward, with a step aside now and then. */
+const play = (game: GameInstance, seconds: number, each: () => void) => {
+  for (let i = 0; i < seconds / STEP && !game.outcome.value; i++) {
+    if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+    game.update(STEP);
+    each();
+  }
+};
+
+/** Where a point of the world appears, or null when it is out of sight. */
+const shown = (camera: Camera, x: number, y: number, z: number) => {
+  const out: MutableVec3 = [0, 0, 0];
+  return project(camera, x, y, z, out) ? out : null;
+};
+
+describe('3D view', () => {
+  it('keeps the rules: the same requests give the same round in both views', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const rounds = ['2d', '3d'].map((vue) => {
+        const game = create(seed, vue);
+        const story: unknown[] = [];
+        play(game, 60, () => story.push(game.status.value, game.score.value));
+        return { story, outcome: game.outcome.value };
+      });
+      expect(rounds[1]).toEqual(rounds[0]);
+      expect(rounds[1].outcome).not.toBeNull();
+    }
+  });
+
+  it('shows the nine columns around the hedgehog and hides the end of the course', () => {
+    const { camera } = scene(create(1), true);
+    for (const x of [-0.5, 8.5]) expect(shown(camera!, x, 0.22, 0)).not.toBeNull();
+    const ground: MutableVec3 = [0, 0, 0];
+    // Rows are known up to 13 ahead of the hedgehog, and drawn down to 5 behind it.
+    for (const x of [0, 360]) {
+      expect(pickGround(camera!, x, 0, ground)).toBe(true);
+      expect(-ground[2]).toBeLessThan(13.5);
+      expect(ground[0]).toBeGreaterThan(4 - 9.5);
+      expect(ground[0]).toBeLessThan(4 + 9.5);
+      expect(pickGround(camera!, x, FIELD_HEIGHT, ground)).toBe(true);
+      expect(-ground[2]).toBeGreaterThan(-5.5);
+    }
+  });
+
+  it('stays within the budget during whole rounds, at both paces', () => {
+    let most = 0;
+    for (const rythme of ['calme', 'vif']) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const game = create(seed, '3d', rythme);
+        const r3 = createRecordingRenderer3D(meta.view);
+        let frame = 0;
+        play(game, 60, () => {
+          if (frame++ % 10 !== 0) return;
+          const { drawCalls, triangles } = r3.record(game).stats();
+          expect(drawCalls).toBeLessThan(200);
+          most = Math.max(most, triangles);
+        });
+      }
+    }
+    expect(most).toBeLessThan(50_000);
+    expect(most).toBeGreaterThan(5_000);
+  });
+
+  it('draws every ending, and reduced motion shows its last picture at once', () => {
+    const causes = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = create(seed);
+      for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
+        if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+        game.update(STEP);
+      }
+      causes.add(game.status.value);
+      const still = JSON.stringify(scene(game, true).shapes());
+      advance(game, 3);
+      expect(game.outcome.value).not.toBeNull();
+      expect(JSON.stringify(scene(game, true).shapes())).toBe(still);
+    }
+    expect([...causes].sort()).toEqual([...ENDINGS].sort());
+  });
+
+  it('glides the camera, except with reduced motion', () => {
+    const game = create(2);
+    press(game, 'up');
+    advance(game, 0.2);
+    expect(game.score.value).toBe(1);
+    const middle = (reducedMotion: boolean) => scene(game, reducedMotion).camera!.views[0].view.join();
+    const gliding = middle(false);
+    const settled = middle(true);
+    expect(gliding).not.toBe(settled);
+    expect(middle(true)).toBe(settled);
+  });
+
+  it('draws the hint, the buttons and the milestones over the scene, without a clear', () => {
+    const game = create(2);
+    const r = createRecordingRenderer(meta.view);
+    scene(game);
+    game.render(r);
+    expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
+    expect(r.texts()).toContain('Touche le décor ou presse Entrée');
+    expect(r.texts()).toContain('10');
+  });
+});
