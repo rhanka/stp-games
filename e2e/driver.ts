@@ -10,9 +10,20 @@ const SCREENSHOTS = 'e2e-output/screenshots';
 /** Fewer changed pixels than this is noise, not a move. */
 const VISIBLE_CHANGE = 50;
 
-/** Taps stay above the bottom of the canvas: a round that ends shows its buttons there. */
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
+/**
+ * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. The canvas shrinks at
+ * that moment, so a generic tap aimed at the canvas of a round in progress could press one of them: it stays above.
+ */
+const END_BUTTONS = 124;
+/** Milliseconds between two positions of a swipe, then between the last one and the release. */
+const SWIPE_STEP = 16;
+const SWIPE_HOLD = 100;
+/** Milliseconds for one generic input and the look at its effect. Slow CI runners were measured at 2 to 3 seconds. */
+const INPUT_LIMIT = 4000;
+/** Milliseconds for one DevTools command, as for the actions of Playwright. */
+const DEVTOOLS_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -22,7 +33,22 @@ interface Look {
   pixels: Pixels;
 }
 
+/** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
+async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message())), milliseconds);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class Driver {
+  /** The longest time that expectInputHasEffect can take, in milliseconds. */
+  readonly effectLimit: number;
   readonly page: Page;
   readonly status: Locator;
   private readonly device: Device;
@@ -47,8 +73,9 @@ export class Driver {
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
     this.inputs = device === 'phone'
-      ? TAPS.flatMap(([x, y], i) => [() => this.tap(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
+      ? TAPS.flatMap(([x, y], i) => [() => this.probe(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
+    this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
@@ -98,14 +125,29 @@ export class Driver {
     await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
   }
 
+  /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
   async expectInputHasEffect() {
-    const before = await this.look();
-    await expect(async () => {
-      await this.nextInput();
-      const after = await this.look();
-      const changed = after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE;
-      expect(changed, 'neither the canvas nor the status changed after an input').toBe(true);
-    }).toPass({ timeout: 15_000 });
+    const start = Date.now();
+    const cycle = this.inputs.length;
+    let tried = 0;
+    const failure = () => {
+      const seconds = Math.round((Date.now() - start) / 1000);
+      return `No change seen on the canvas or in the status after ${tried} of the ${cycle} different inputs, in ${seconds} s`;
+    };
+    const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
+
+    const before = await step(this.look());
+    for (let i = 0; i <= cycle; i++) {
+      if (i < cycle) {
+        await step(this.nextInput());
+        tried++;
+      } else {
+        await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+      }
+      const after = await step(this.look());
+      if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
+    }
+    throw new Error(failure());
   }
 
   async pause() {
@@ -174,17 +216,43 @@ export class Driver {
     await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
   }
 
-  /** Playwright only offers taps, so the gesture goes through the DevTools protocol. */
-  async swipe(direction: Direction) {
+  /**
+   * Playwright only offers taps, so the gesture goes through the DevTools protocol.
+   *
+   * By default the finger rests before it leaves the screen: Chromium takes it as stopped after 80 ms, and starts no fling.
+   * Lifted in movement, it would start one that takes the next tap, if src/core/input.ts did not consume the moves: a test of
+   * e2e/games.spec.ts checks that. The events carry their own times: a slow runner cannot turn the gesture into a longer one.
+   */
+  async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
     const box = await this.canvasBox();
     const [dx, dy] = VECTORS[direction];
     const reach = Math.min(box.width, box.height) * 0.25;
     const at = (t: number) => [{ x: box.x + box.width / 2 + dx * reach * t, y: box.y + box.height / 2 + dy * reach * t }];
     const devtools = await this.page.context().newCDPSession(this.page);
-    await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(-1) });
-    for (const t of [-0.5, 0, 0.5, 1]) await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(t) });
-    await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    let time = Date.now();
+    const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[], after: number) => {
+      time += after;
+      await this.page.waitForTimeout(Math.max(0, time - Date.now())); // never a time in the future
+      const sent = devtools.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: time / 1000 });
+      await within(DEVTOOLS_LIMIT, sent, () => `The page did not take the ${type} of a swipe within ${DEVTOOLS_LIMIT / 1000} s`);
+    };
+    await send('touchStart', at(-1), 0);
+    for (const t of [-0.5, 0, 0.5, 1]) await send('touchMove', at(t), SWIPE_STEP);
+    await send('touchEnd', [], lift === 'at rest' ? SWIPE_HOLD : 0);
     await devtools.detach();
+  }
+
+  /** True when the Pause button answers to a single tap, without a second try. */
+  async pauseAnswersOneTap() {
+    await this.pauseButton.tap();
+    return this.pausePanel.waitFor({ timeout: 2000 }).then(() => true, () => false);
+  }
+
+  /** A generic tap. The round can end between the measure of the canvas and the tap: see END_BUTTONS. */
+  private async probe(x: number, y: number) {
+    const box = await this.canvasBox();
+    const lowest = this.page.viewportSize()!.height - END_BUTTONS;
+    await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
   }
 
   async expectNoOverflow(where: string) {
