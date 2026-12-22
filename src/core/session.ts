@@ -1,0 +1,185 @@
+import { signal, type ReadonlySignal } from '@preact/signals';
+import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from './contract';
+import { createFixedStep, STEP } from './loop';
+import { resolveOptions } from './options';
+import { createRandom } from './random';
+
+export interface RoundStart {
+  type: 'round-start';
+  gameId: string;
+  /** Milliseconds since the epoch. */
+  startedAt: number;
+}
+
+export interface RoundEnd {
+  type: 'round-end';
+  gameId: string;
+  startedAt: number;
+  endedAt: number;
+  /** Seconds actually played, pauses excluded. */
+  activeSeconds: number;
+  /** Null when the round was abandoned. */
+  outcome: Outcome | null;
+}
+
+export type RoundEvent = RoundStart | RoundEnd;
+
+/** Decides whether a new round may start. Round count and time limits plug in here. */
+export interface SessionPolicy {
+  /** Null to allow the round, or a French message that explains the refusal. */
+  refusal(gameId: string, now: number): string | null;
+  record(event: RoundEvent): void;
+}
+
+export const allowAll: SessionPolicy = { refusal: () => null, record: () => {} };
+
+export type SessionState =
+  | { phase: 'idle' }
+  | { phase: 'refused'; message: string }
+  | { phase: 'playing' | 'paused'; game: GameInstance }
+  | { phase: 'ended'; game: GameInstance; outcome: Outcome }
+  | { phase: 'failed' };
+
+export interface SessionInit {
+  policy?: SessionPolicy;
+  now?: () => number;
+  seed?: () => number;
+}
+
+export interface Session {
+  readonly state: ReadonlySignal<SessionState>;
+  /** Starts a round, and ends the current one if needed. */
+  start(options: Readonly<Record<string, string>>): void;
+  /** Starts again with the same options and a new seed. */
+  restart(): void;
+  pause(): void;
+  resume(): void;
+  input(event: InputEvent): void;
+  /**
+   * Registers the release of held keys and pointers. It runs before the round is paused, left or replaced,
+   * while the game still receives input. Returns the removal.
+   */
+  onInterrupt(release: () => void): () => void;
+  /** Advances the game by a real duration in seconds. */
+  tick(elapsed: number): void;
+  render(renderer: Renderer): void;
+  /** Leaves the round. */
+  stop(): void;
+}
+
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
+  const state = signal<SessionState>({ phase: 'idle' });
+  let options: Readonly<Record<string, string>> = {};
+  let current: GameInstance | null = null;
+  let startedAt = 0;
+  let activeSeconds = 0;
+  let open = false; // a round-start waits for its round-end
+  let interrupt = () => {};
+
+  const closeRound = (outcome: Outcome | null) => {
+    if (!open) return;
+    open = false;
+    policy.record({ type: 'round-end', gameId: module.meta.id, startedAt, endedAt: now(), activeSeconds, outcome });
+  };
+
+  const disposeGame = () => {
+    const game = current;
+    current = null;
+    try {
+      game?.dispose();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  /** A faulty game must not take the catalogue down with it. */
+  const guard = (run: () => void) => {
+    try {
+      run();
+    } catch (error) {
+      console.error(error);
+      closeRound(null);
+      disposeGame();
+      state.value = { phase: 'failed' };
+    }
+  };
+
+  const settle = () => {
+    const outcome = current?.outcome.peek();
+    if (!current || !outcome || state.peek().phase !== 'playing') return;
+    closeRound(outcome);
+    state.value = { phase: 'ended', game: current, outcome };
+  };
+
+  const steps = createFixedStep(() => {
+    if (!current || state.peek().phase !== 'playing') return;
+    current.update(STEP);
+    settle();
+  });
+
+  const start = (chosen: Readonly<Record<string, string>>) => {
+    interrupt();
+    closeRound(null);
+    disposeGame();
+    options = resolveOptions(module.meta, chosen);
+    startedAt = now();
+    const message = policy.refusal(module.meta.id, startedAt);
+    if (message !== null) {
+      state.value = { phase: 'refused', message };
+      return;
+    }
+    activeSeconds = 0;
+    steps.reset();
+    guard(() => {
+      const game = module.create({ random: createRandom(seed()), options });
+      current = game;
+      open = true;
+      policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });
+      state.value = { phase: 'playing', game };
+    });
+  };
+
+  return {
+    state,
+    start,
+    restart: () => start(options),
+    pause() {
+      if (state.peek().phase !== 'playing') return;
+      interrupt();
+      // The release itself can end the round.
+      if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
+    },
+    resume() {
+      if (current && state.peek().phase === 'paused') state.value = { phase: 'playing', game: current };
+    },
+    input(event) {
+      if (state.peek().phase !== 'playing') return;
+      guard(() => {
+        current?.input(event);
+        settle();
+      });
+    },
+    onInterrupt(release) {
+      interrupt = release;
+      return () => {
+        if (interrupt === release) interrupt = () => {};
+      };
+    },
+    tick(elapsed) {
+      if (state.peek().phase !== 'playing') return;
+      activeSeconds += Math.min(Math.max(elapsed, 0), 1);
+      guard(() => steps.advance(elapsed));
+    },
+    render(renderer) {
+      guard(() => current?.render(renderer));
+    },
+    stop() {
+      interrupt();
+      closeRound(null);
+      disposeGame();
+      state.value = { phase: 'idle' };
+    },
+  };
+}
