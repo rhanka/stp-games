@@ -102,7 +102,7 @@ describe('one game, two views', () => {
             advance(game, 2);
             if (game.outcome.value) break;
             const { legal } = game.match;
-            touch(randomInt(random, 64)); // anywhere: a choice, a hint or nothing
+            touch(randomInt(random, 64)); // anywhere: a choice, a mark or nothing
             press(game, 'secondary');
             const move = legal[randomInt(random, legal.length)];
             touch(moveFrom(move));
@@ -697,11 +697,11 @@ describe('scene', () => {
     tapMove(check, 'a1a8', 0.8);
     tapMove(castling, 'a2a3', 0.5);
     tap(castling, ...shownCentre(castling, 'e8'));
-    const hint = start({ plateau: 'tourne' });
-    tapMove(hint, 'e2e4', 0.4);
-    tap(hint, ...shownCentre(hint, 'e4'));
+    const mark = start({ plateau: 'tourne' });
+    tapMove(mark, 'e2e4', 0.4);
+    tap(mark, ...shownCentre(mark, 'e4'));
     const badges = (game: ChessGame) => overlay(game).calls.flatMap((call) => (call.method === 'circle' && call.args[1] < 378 && call.args[1] > 46 ? [call.args] : []));
-    for (const [game, squares] of [[check, ['g8']], [castling, ['a8', 'h8']], [hint, ['e4']]] as const) {
+    for (const [game, squares] of [[check, ['g8']], [castling, ['a8', 'h8']], [mark, ['e4']]] as const) {
       let turning = 0;
       let last: number[] = [];
       for (let frame = 0; frame < 90; frame++) {

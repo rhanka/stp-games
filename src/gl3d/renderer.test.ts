@@ -69,6 +69,15 @@ it('draws the scene in its area, then the 2D shapes over the whole canvas', () =
   expect(named('viewport').map(({ args }) => args)).toEqual([[0, 100, 200, 300], [0, 0, 200, 400]]);
 });
 
+it('follows a new logical size', () => {
+  const { calls, named, renderer } = setup(true);
+  renderer.setView({ width: 200, height: 200 });
+  renderer.resize(200, 200, 1);
+  calls.length = 0;
+  renderer.frame(flat, solid);
+  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 50, 100, 150], [0, 0, 200, 200]]);
+});
+
 it('gives the 2D renderer its state back', () => {
   const { calls, renderer } = setup(true);
   /** Value of the last call with this name before the 2D shapes are drawn. */

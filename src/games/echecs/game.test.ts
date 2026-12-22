@@ -184,7 +184,7 @@ describe('touch where nothing can start', () => {
     expect(before.texts()).not.toContain('?');
     point(game, 'down', centre(name));
     expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
-    expect(squareName(game.hint!.square)).toBe(name);
+    expect(squareName(game.mark!.square)).toBe(name);
     expect(draw(game).texts()).toContain('?'); // not only a colour
     point(game, 'up', centre(name));
     advance(game, 5);
@@ -199,20 +199,20 @@ describe('touch where nothing can start', () => {
     tapSquare(game, 'd5');
     expect(draw(game).calls).not.toEqual(first);
     tapSquare(game, 'g1');
-    expect([game.hint, game.status.value]).toEqual([null, 'Cavalier en g1 : 2 cases possibles.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'Cavalier en g1 : 2 cases possibles.']);
     tapSquare(game, 'g1');
     tapSquare(game, 'e4');
     tapBox(game, TAKE_BACK_BUTTON);
-    expect([game.hint, game.status.value]).toEqual([null, 'Rien à reprendre pour l’instant.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'Rien à reprendre pour l’instant.']);
   });
 
   it('answers to the keyboard, until the cursor moves', () => {
     const game = start();
     for (const action of ['up', 'up', 'up', 'primary'] as const) press(game, action); // the first one shows the cursor on e2
-    expect(squareName(game.hint!.square)).toBe('e4');
+    expect(squareName(game.mark!.square)).toBe('e4');
     expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
     press(game, 'left');
-    expect([game.hint, game.status.value]).toEqual([null, 'À toi de jouer avec les Blancs.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'À toi de jouer avec les Blancs.']);
   });
 
   it('names the side to play with two players, and the check', () => {

@@ -157,7 +157,7 @@ export function createView3D(scene: Scene): View3D {
 
   const drawMarks = (r3: Renderer3D) => {
     const { last } = match;
-    const { selected, targets, focus, promotion, hint } = scene;
+    const { selected, targets, focus, promotion, mark } = scene;
     if (last) {
       drawCorners(r3, xOf(moveFrom(last.move)), zOf(moveFrom(last.move)), colors.corner);
       drawCorners(r3, xOf(moveTo(last.move)), zOf(moveTo(last.move)), colors.corner);
@@ -166,7 +166,7 @@ export function createView3D(scene: Scene): View3D {
     if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, r3.theme.error);
     if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, r3.theme.accent);
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
-    if (hint) drawFrame(r3, xOf(hint.square), zOf(hint.square), 0.05, 0.03, colors.dark);
+    if (mark) drawFrame(r3, xOf(mark.square), zOf(mark.square), 0.05, 0.03, colors.dark);
     if (focus && !focus.onButton && !promotion) {
       drawFrame(r3, xOf(focus.square), zOf(focus.square), 0.07, 0.1, colors.dark);
       drawFrame(r3, xOf(focus.square), zOf(focus.square), 0.05, 0.1, colors.light, 0.07);
@@ -236,13 +236,13 @@ export function createView3D(scene: Scene): View3D {
       drawLabels(r);
       const checked = checkedSquare();
       if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
-      const { hint, targets } = scene;
+      const { mark, targets } = scene;
       for (let i = 0; i < targets.length; i++) {
         const rook = castlingRookSquare(targets[i]);
         if (rook >= 0 && findBadge(rook)) drawCastlingSign(r, point[0], point[1], SIGN_BADGE);
       }
-      if (hint && findBadge(hint.square)) {
-        drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress, colors);
+      if (mark && findBadge(mark.square)) {
+        drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress, colors);
       }
       drawOver(r, scene, colors);
     },
