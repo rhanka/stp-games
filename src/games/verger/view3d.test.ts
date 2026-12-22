@@ -6,7 +6,7 @@ import type { MutableVec3 } from '../../gl3d/types';
 import { pickCell, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { boardGeom } from './layout';
-import { createView3d, FRUIT_PICK_Y } from './view3d';
+import { createView3d, FRUIT_PICK_Y, PITCH } from './view3d';
 import { LEVELS, levelById } from './levels';
 import module from './index';
 import { colOf, createRun, planSwap, possibleMoves, rowOf, solveRun, type Swap } from './rules';
@@ -100,7 +100,7 @@ describe('3D view', () => {
     }
   });
 
-  it('reads as 3D: the far row is about three quarters of the near row, every cell in frame', () => {
+  it('reads as 3D: the far row is about four fifths of the near row, every cell in frame', () => {
     let minRatio = Infinity;
     let maxRatio = 0;
     for (const level of LEVELS) {
@@ -142,6 +142,23 @@ describe('3D view', () => {
     }
     expect(minRatio, `far/near smallest ${minRatio}`).toBeGreaterThanOrEqual(0.72);
     expect(maxRatio, `far/near largest ${maxRatio}`).toBeLessThanOrEqual(0.88);
+  });
+
+  it('keeps the far row large enough to aim at on a phone', () => {
+    const cssPerUnit = 494 / 540; // the shell's scale, see layout.ts
+    for (const level of LEVELS) {
+      const { camera } = scene(create3d(level.id, 3), true);
+      const at = (x: number, z: number): MutableVec3 => {
+        const out: MutableVec3 = [0, 0, 0];
+        project(camera!, x, FRUIT_PICK_Y, z, out);
+        return out;
+      };
+      const far = -level.rows / 2;
+      const width = (at(0.5, far + 0.5)[0] - at(-0.5, far + 0.5)[0]) * cssPerUnit;
+      const height = (at(0, far + 1)[1] - at(0, far)[1]) * cssPerUnit;
+      expect(width, `level ${level.id} width`).toBeGreaterThanOrEqual(34);
+      expect(height, `level ${level.id} height`).toBeGreaterThanOrEqual(27.5);
+    }
   });
 
   it('keeps the seeds on the strawberry and the groove on the plum', () => {
@@ -400,9 +417,9 @@ describe('3D view', () => {
       const w = top[0] - bounds[0];
       const h = top[1] - bounds[1];
       const d = top[2] - bounds[2];
-      // Screen height at a 56-degree pitch folds height and depth together;
+      // Screen height at the camera's pitch folds height and depth together;
       // the part count separates near twins (apple and plum) as grey would.
-      const screenH = h * Math.cos((56 * Math.PI) / 180) + d * Math.sin((56 * Math.PI) / 180);
+      const screenH = h * Math.cos(PITCH) + d * Math.sin(PITCH);
       signatures.set(type, `${Math.round(w * 20)}/${Math.round(screenH * 20)}/${mine.length}`);
     }
     expect(new Set(signatures.values()).size, [...signatures.entries()].map(([t, s]) => `${t}:${s}`).join(' ')).toBe(6);

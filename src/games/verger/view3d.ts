@@ -59,11 +59,12 @@ function vivid(color: Color, amount: number): Color {
   return [clamp(grey + (color[0] - grey) * amount), clamp(grey + (color[1] - grey) * amount), clamp(grey + (color[2] - grey) * amount), color[3]];
 }
 
-// A real perspective: a 56-degree pitch and a 35-degree lens, so the far row
-// reads at roughly three quarters of the near row and fruit volumes stand up
+// A real perspective: a 62-degree pitch and a 35-degree lens. High enough for
+// the far rows to stay easy to touch, low enough for the far row to read at
+// roughly four fifths of the near row and fruit volumes stand up
 // from the board. The fit below keeps the whole board, front corners and
 // garden included, inside the strip between the HUD and the buttons.
-const PITCH = (56 * Math.PI) / 180;
+export const PITCH = (62 * Math.PI) / 180;
 const FOV = (35 * Math.PI) / 180;
 /** Height of a fruit's body: touches pick the volume the player sees, not the ground under it. */
 export const FRUIT_PICK_Y = 0.38;
