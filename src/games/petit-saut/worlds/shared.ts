@@ -49,6 +49,12 @@ export const wheels = (size: number, tyre: string, hub: string, radius = 0.17): 
 export const long = (from: number, to: number, size: number, rows: string, start = 4, end = 8): View =>
   [from, to, stretch(rows, start, end, size * 8)];
 
+/** The same drawing, `gap` cubes higher. */
+export const lift = (rows: string, gap: number): string => {
+  const drawing = rows.trim();
+  return drawing + `\n${'.'.repeat(drawing.indexOf('\n') < 0 ? drawing.length : drawing.indexOf('\n'))}`.repeat(gap);
+};
+
 /** Places `count` things from one end of a cart to the other. */
 export const spread = (count: number, length: number, make: (x: number, index: number) => Part[]): Part[] =>
   Array.from({ length: count }, (_, i) => make(count === 1 ? 0 : -length / 2 + (i * length) / (count - 1), i)).flat();

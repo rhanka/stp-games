@@ -64,7 +64,7 @@ describe('cubes from text', () => {
 
   it('keeps every visible cube of every model, with few boxes', () => {
     const twins = WORLDS.flatMap((world) => [
-      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.far, ...(world.spring ? [world.spring] : []),
+      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, ...(world.spring ? [world.spring] : []),
       ...CART_SIZES.flatMap((size) => ([1, 2, 3] as const).flatMap((kind) => [false, true].map((belt) => world.cart(size, kind, belt)))),
       ...LOG_SIZES.flatMap((size) => [false, true].map((dives) => world.float(size, dives))),
     ]);
@@ -84,7 +84,7 @@ describe('cubes from text', () => {
       for (const [size, { cubes, soft }] of things) {
         expect(readVoxels(cubes).nx * CUBE).toBe(size);
         // A shaft or a nose may go out by less than the half width of the hero.
-        const reach = Math.max(...soft.map((part) => Math.abs(part[2]) + (part[0] === 'box' ? part[5] / 2 : part[0] === 'ball' ? part[5] : part[0] === 'can' && part[7] === 'x' ? part[6] / 2 : 0)));
+        const reach = Math.max(...soft.map((part) => Math.abs(part[2]) + (part[0] === 'box' ? part[5] / 2 : part[0] === 'ball' ? part[5] : part[0] === 'can' ? (part[7] === 'x' ? part[6] / 2 : part[5]) : 0)));
         expect(reach).toBeGreaterThan(size / 2 - 0.2);
         expect(reach).toBeLessThanOrEqual(size / 2 + 0.22);
       }

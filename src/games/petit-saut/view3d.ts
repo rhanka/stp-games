@@ -65,6 +65,7 @@ interface Models {
   floats: Map<number, Built>;
   decor: Built[];
   sides: Built[];
+  behind: Built[];
   far: Built[];
   spring: Built | null;
   lantern: Built;
@@ -92,6 +93,7 @@ function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
     floats,
     decor: data.decor.map(make),
     sides: data.sides.map(make),
+    behind: data.behind.map(make),
     far: data.far.map(make),
     spring: data.spring ? make(data.spring) : null,
     lantern: make(LANTERN),
@@ -161,8 +163,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       background: tones.sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow,
       fog: { near: data.light.fog.near, far: data.light.fog.far, color: tones.sky },
     };
-    const { blocks, carts, floats, decor, sides, far, spring, lantern, flyer } = models;
-    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...far, lantern];
+    const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer } = models;
+    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern];
     if (spring) all.push(spring);
     for (const { model } of all) paint(model, tones.colorOf);
     paintRig(flyer, tones.colorOf);
@@ -283,7 +285,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const z = -index;
     if (index < 0) {
       // Behind the start, nothing but the plants that close the way.
-      for (let column = -1; column <= COLUMNS; column++) put(r3, models.sides[0], column, y, z);
+      const { behind } = models;
+      for (let column = -1; column <= COLUMNS; column++) put(r3, behind[(column + 1 - index) % behind.length], column, y, z);
       return;
     }
     for (let column = 0; column < COLUMNS; column++) {

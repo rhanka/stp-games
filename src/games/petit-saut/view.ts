@@ -87,7 +87,7 @@ interface Pictures {
   carts: Map<number, Painted>;
   floats: Map<number, Painted>;
   decor: Painted[];
-  sides: Painted[];
+  behind: Painted[];
   spring: Painted | null;
   lantern: Painted;
 }
@@ -121,7 +121,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     carts,
     floats,
     decor: data.decor.map((prop) => make(prop)),
-    sides: data.sides.map((prop) => make(prop)),
+    behind: data.behind.map((prop) => make(prop)),
     spring: data.spring ? make(data.spring) : null,
     lantern: make(LANTERN),
   };

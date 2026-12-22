@@ -577,6 +577,7 @@ export const village: WorldData = {
       ss`]] },
   ],
   sides: [fir, lamp, fence, drift],
+  behind: [fir],
   far: [cottage, bigFir, bigFir],
   // An owl.
   flyer: {

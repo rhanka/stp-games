@@ -82,6 +82,8 @@ export interface WorldData {
   decor: readonly Prop[];
   /** Closes both sides of a meadow row, one metre wide. */
   sides: readonly Prop[];
+  /** Fills the rows behind the start, one after the other. */
+  behind: readonly Prop[];
   /** Taller things further away. */
   far: readonly Prop[];
   /** Under the hero that it throws. Only for a world with springs. */

@@ -456,6 +456,7 @@ export const jardin: WorldData = {
     },
   ],
   sides: [hedge, fence, bush('w'), hedge],
+  behind: [hedge],
   far: [tree, bush('z'), tree],
   spring: {
     shade: [0.8, 0.76, 0.4],
