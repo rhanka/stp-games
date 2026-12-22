@@ -78,6 +78,12 @@ export interface Stage {
   readonly mossClearedAt: readonly number[];
   /** Special kinds that fired in this stage (not merely created). */
   readonly fired: readonly SpecialKind[];
+  /** Cumulative counters once this stage has landed, for honest progress display. */
+  readonly scoreAfter: number;
+  readonly gatheredAfter: number;
+  readonly cratesFreedAfter: number;
+  readonly mossLeftAfter: number;
+  readonly leavesGotAfter: number;
   readonly leavesDown: number;
   readonly cascade: number;
 }
@@ -615,6 +621,11 @@ function executeStage(
     cratesBrokenAt: effects.cratesBrokenAt,
     mossClearedAt: effects.mossClearedAt,
     fired,
+    scoreAfter: state.score,
+    gatheredAfter: state.gathered,
+    cratesFreedAfter: state.cratesFreed,
+    mossLeftAfter: state.mossLeft,
+    leavesGotAfter: state.leavesGot,
     leavesDown,
     cascade: chain,
   };

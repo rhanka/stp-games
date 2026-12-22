@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import { boardGeom, buttonRects, centreX, centreY } from './layout';
 import { FREE_LEVEL, levelById } from './levels';
 import module from './index';
 import {
+  cloneRun,
   colOf,
   createRun,
   neighbours,
@@ -177,6 +178,34 @@ describe('a full round by touch', () => {
     drag(upGame, upMove?.b as number, -4, -40);
     advance(upGame, 3);
     expect(upGame.score.value).toBeGreaterThan(0);
+  });
+});
+
+describe('progress display', () => {
+  it('shows score, goal and moves only when the harvest lands', () => {
+    const level = levelById(1);
+    const probe = createRun(level, createRandom(11));
+    const move = possibleMoves(probe).find((candidate) => {
+      const clone = cloneRun(probe);
+      return (planSwap(clone, candidate, createRandom(5), false)?.stages[0].gatheredAfter ?? 0) > 0;
+    });
+    expect(move).toBeDefined();
+    const game = createGame(11, { niveau: '1', vue: '2d' });
+    const geom = boardGeom(level.cols, level.rows);
+    tap(game, centreX(geom, colOf(level, move.a)), centreY(geom, rowOf(level, move.a)));
+    tap(game, centreX(geom, colOf(level, move.b)), centreY(geom, rowOf(level, move.b)));
+    advance(game, 0.05); // fruits still swapping places
+    expect(game.score.value).toBe(0);
+    const during = createRecordingRenderer(meta.view);
+    game.render(during);
+    expect(during.texts()).toContain('Pommes 0/16');
+    expect(during.texts()).toContain('30 coups');
+    advance(game, 0.4); // gathering is over, fruits are falling
+    expect(game.score.value).toBeGreaterThan(0);
+    const after = createRecordingRenderer(meta.view);
+    game.render(after);
+    expect(after.texts()).toContain('29 coups');
+    expect(after.texts()).not.toContain('Pommes 0/16');
   });
 });
 

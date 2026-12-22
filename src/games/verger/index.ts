@@ -8,7 +8,6 @@ import {
   adjacent,
   type Fruit,
   goalDone,
-  goalProgress,
   hasPossibleMove,
   hintMove,
   type Placement,
@@ -104,17 +103,26 @@ function posOfCell(state: RunState, cell: number): { x: number; y: number } {
   return { x: colOf(state, cell) + 0.5, y: rowOf(state, cell) + 0.5 };
 }
 
-function goalText(state: RunState): string {
-  const { have, need } = goalProgress(state);
+/** Counters as shown to the player: they move when a harvest lands, not when the swap starts. */
+interface ShownCounters {
+  score: number;
+  gathered: number;
+  cratesFreed: number;
+  mossLeft: number;
+  leavesGot: number;
+  moves: number;
+}
+
+function goalText(state: RunState, shown: ShownCounters): string {
   switch (state.level.goal.kind) {
     case 'gather':
-      return T.gatherGoal(state.level.goal.fruit, have, need);
+      return T.gatherGoal(state.level.goal.fruit, shown.gathered, state.level.goal.count);
     case 'free':
-      return T.freeGoal(have, need);
+      return T.freeGoal(shown.cratesFreed, state.cratesTotal);
     case 'moss':
-      return T.mossGoal(need - have, need);
+      return T.mossGoal(shown.mossLeft, state.mossTotal);
     case 'down':
-      return T.downGoal(have, need);
+      return T.downGoal(shown.leavesGot, state.level.goal.count);
   }
 }
 
@@ -135,6 +143,16 @@ function create(ctx: GameContext): GameInstance {
   let swapIds: { aId: number; bId: number; aCell: number; bCell: number } | null = null;
   let shuffleFrom: Placement[] = [];
   let pendingOutcome: Outcome | null = null;
+
+  let shown: ShownCounters = { score: 0, gathered: 0, cratesFreed: 0, mossLeft: 0, leavesGot: 0, moves: 0 };
+  const syncShown = () => {
+    shown.score = state.score;
+    shown.gathered = state.gathered;
+    shown.cratesFreed = state.cratesFreed;
+    shown.mossLeft = state.mossLeft;
+    shown.leavesGot = state.leavesGot;
+    shown.moves = state.movesLeft;
+  };
 
   let selected: Set<number> = new Set();
   let cursor = -1;
@@ -203,6 +221,7 @@ function create(ctx: GameContext): GameInstance {
     noticeText = mode === 'libre' ? T.msgFreeMode : '';
     noticeT = mode === 'libre' ? 2.5 : 0;
     cursor = firstPlayable();
+    syncShown();
     score.value = state.score;
     refreshDisplay();
     status.value = mode === 'libre' ? T.msgFreeMode : idleStatus();
@@ -210,8 +229,8 @@ function create(ctx: GameContext): GameInstance {
 
   const idleStatus = () =>
     T.statusLine(
-      Number.isFinite(state.movesLeft) ? T.movesLeft(state.movesLeft) : T.freeMoves,
-      mode === 'libre' ? T.freeLabel : goalText(state),
+      Number.isFinite(shown.moves) ? T.movesLeft(shown.moves) : T.freeMoves,
+      mode === 'libre' ? T.freeLabel : goalText(state, shown),
     );
 
   const computeStatus = (): string => {
@@ -373,6 +392,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const finishPlan = () => {
+    syncShown();
     plan = null;
     selected = new Set();
     if (mode === 'aventure' && goalDone(state)) {
@@ -653,7 +673,7 @@ function create(ctx: GameContext): GameInstance {
 
   const update = (dt: number) => {
     if (outcome.value) return;
-    score.value = state.score;
+    score.value = shown.score;
     if (noticeT > 0) noticeT = Math.max(0, noticeT - dt);
     if (bumpT > 0) bumpT = Math.max(0, bumpT - dt);
     if (phase !== 'idle') {
@@ -663,10 +683,20 @@ function create(ctx: GameContext): GameInstance {
         if (phase === 'swap' && phaseT >= SWAP_TIME) {
           phase = 'pop';
           phaseT -= SWAP_TIME;
+          shown.moves = state.movesLeft;
           if (stage()) announceStage(stage() as Stage);
         } else if (phase === 'pop' && phaseT >= POP_TIME) {
           phase = 'fall';
           phaseT -= POP_TIME;
+          // The harvest has landed: only now do score and goal move.
+          const st = stage();
+          if (st) {
+            shown.score = st.scoreAfter;
+            shown.gathered = st.gatheredAfter;
+            shown.cratesFreed = st.cratesFreedAfter;
+            shown.mossLeft = st.mossLeftAfter;
+            shown.leavesGot = st.leavesGotAfter;
+          }
         } else if (phase === 'fall' && phaseT >= FALL_TIME) {
           phaseT -= FALL_TIME;
           stageIndex++;
@@ -678,6 +708,7 @@ function create(ctx: GameContext): GameInstance {
             break;
           }
         } else if (phase === 'shuffle' && phaseT >= SHUFFLE_TIME) {
+          syncShown();
           phase = 'idle';
           phaseT = 0;
           idleT = 0;
@@ -694,6 +725,7 @@ function create(ctx: GameContext): GameInstance {
         } else break;
       }
     } else {
+      syncShown();
       phaseT = 0;
       idleT += dt;
       hintT += dt;
@@ -708,8 +740,8 @@ function create(ctx: GameContext): GameInstance {
     if (!solid) r.clear();
     const hudInfo = {
       levelText: mode === 'libre' ? T.freeLabel : T.levelShort(state.level.id),
-      goalText: mode === 'libre' ? T.freeMoves : goalText(state),
-      movesText: Number.isFinite(state.movesLeft) ? T.movesLeft(state.movesLeft) : String(state.score),
+      goalText: mode === 'libre' ? T.freeMoves : goalText(state, shown),
+      movesText: Number.isFinite(shown.moves) ? T.movesLeft(shown.moves) : String(shown.score),
       goalFruit: mode === 'aventure' && state.level.goal.kind === 'gather' ? state.level.goal.fruit : -1,
     };
     if (!solid) {

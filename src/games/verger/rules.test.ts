@@ -156,6 +156,7 @@ describe('swapping and gathering', () => {
     expect(plan?.kind).toBe('match');
     expect(plan?.gatheredDelta).toBeGreaterThanOrEqual(3);
     expect(state.movesLeft).toBe(19);
+    expect(plan?.stages[plan.stages.length - 1].scoreAfter).toBe(state.score);
     expect(findRuns(state.fruit, state.playable, state.cols, state.rows)).toEqual([]);
     expect(state.fruit.every(Boolean)).toBe(true);
   });
