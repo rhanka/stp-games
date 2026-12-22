@@ -1,6 +1,6 @@
 # Core API for game lanes
 
-Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/core/` and `src/gl/`, never from another game.
+Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/core/`, `src/gl/` and `src/gl3d/`, never from another game.
 
 | Need | Import |
 | --- | --- |
@@ -10,6 +10,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `withAlpha`, `mix` | `../../gl/color` |
 | `signal`, `computed` | `@preact/signals` |
 | Test helpers (test files only) | `../../core/testing` |
+| `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
+| `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
+| `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
+| `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
 ## Input
 
@@ -19,6 +23,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
+- The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
 - Positions can fall outside the view when the pointer leaves it during a drag.
 - Before a pause, a hidden page or the end of the visit, the game receives `up` for each held action and `cancel` for the
   current pointer, at its last position. A key still held after the pause counts again only once pressed again.
@@ -56,12 +61,65 @@ r.texts(); // strings drawn
 r.calls;   // every drawing call
 ```
 
+## 3D scene
+
+A game with a `render3d` is drawn in 3D. The shell calls `render3d(r3)`, then `render(r)` over the scene, on the same canvas:
+`render` draws only texts and buttons, and must not call `clear`. `src/games/petit-saut/view3d.ts` is a full example.
+
+```ts
+const camera = createIsometricCamera(meta.view, { show: { width: 8, height: 1, depth: 8 } });
+const LOOK: SceneLook = { fog: { near: 60, far: 120 } };
+
+render3d(r3) {
+  r3.begin(camera, LOOK);                                          // always first
+  r3.box(0, -0.1, 0, 8, 0.2, 8, r3.theme.surface, 0.05);           // centre, size, colour, corner radius
+  r3.shadow(1.5, 0, 0.5, 0.9, 0.9);                                // lies on the surface at height y
+  r3.push();
+  r3.translate(1.5, 0.3, 0.5);
+  r3.rotateY(angle);
+  r3.cone(0, 0, 0, 0.3, 0.6, r3.theme.pieces[0]);
+  r3.pop();
+},
+input(event) {
+  if (event.type === 'pointer' && event.phase === 'up') {
+    const cell = pickCell(camera, event.x, event.y, { columns: 8, rows: 8 }); // row * columns + column, or -1
+  }
+}
+```
+
+- Units are metres, right-handed, y up, forward along -z, as in WebXR. Angles are in radians, counterclockwise.
+  `x`, `y`, `z` is the centre of a shape. Cylinders and cones stand along y: turn a group to lay them down.
+- Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob. There is no shadow map.
+  Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
+- Triangles per shape: box 12, rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
+- One light: a horizontal surface keeps the exact colour of the theme, the faces turned away are darker.
+- `createIsometricCamera` keeps a box in view at any angle: made for boards. `createPerspectiveCamera` takes a distance: made
+  for a character. Create the camera with the game, not in `render3d`, because picking needs it too. Both accept an `area` of the view,
+  which leaves room for buttons.
+- Moving a camera: `follow(x, y, z, dt)` in `update` glides, `moveTo` jumps, `turnTo(yaw, pitch)` turns around the target.
+  When `r3.reducedMotion` is true, call `moveTo` with the goal in `render3d`: a camera is part of the view, not of the rules.
+- `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
+- Budget: under 200 draw calls and 50,000 triangles. A scene uses at most 11 draw calls whatever its size, so count triangles
+  and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
+- A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
+- A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D, and puts its scene in
+  `view3d.ts`: the browser check then plays both.
+
+```ts
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+
+const r3 = createRecordingRenderer3D(meta.view).record(game); // throws on a non-finite number or an open group
+r3.shapes('sphere'); // position, size, colour in the world
+r3.stats();          // { drawCalls, triangles, instances }
+```
+
 ## Browser check
 
 On each pull request, `e2e/games.spec.ts` plays every game of the built site in Chromium, by touch at 360 x 640 and by keyboard
 on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
-the longest main-thread task of each test is in the summary of the run.
+the longest main-thread task of each test is in the summary of the run. A game with a `view3d.ts` is also played in 3D.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
-`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. Rounds are seeded at random, so the script reads the status or
-picks moves that work for any seed.
+`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
+rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:
+a slow runner gives fewer inputs to a moving game.
