@@ -1,19 +1,11 @@
 // Order, groups and search of the catalogue: no DOM here.
 import { CATEGORIES, type Category } from '../../core/categories';
-import type { GameMeta, GameModule } from '../../core/contract';
 import { t } from '../learning/texts';
-import { existingGames } from './existingGames';
+import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
 
-/** The declared categories, or those of the shared file for a game that declares none. */
-export function categoriesOf(meta: GameMeta): readonly Category[] {
-  return meta.categories ?? existingGames[meta.id]?.categories ?? [];
-}
-
-/** What the game declares, or the shared file; a game without any tag is not educational. */
-export function isEducational(meta: GameMeta): boolean {
-  return meta.educational ?? existingGames[meta.id]?.educational ?? false;
-}
+/** A game without the tag is not educational. */
+export const isEducational = (meta: Pick<CardMeta, 'educational'>) => meta.educational ?? false;
 
 const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
 
@@ -24,8 +16,8 @@ const UNSORTED = 'Autres';
  * French labels, in display order, never empty: a game without any goes under "Autres".
  * "À deux" comes from the number of players, so it is never declared.
  */
-export function categoryLabels(meta: GameMeta): string[] {
-  const declared = categoriesOf(meta);
+export function categoryLabels(meta: CardMeta): string[] {
+  const declared = meta.categories ?? [];
   const own = [
     ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels.get(id)!),
     ...(meta.players === 1 ? [] : [FOR_TWO]),
@@ -46,13 +38,13 @@ export function normalise(text: string): string {
 }
 
 /** True when every word of the query is in the title, the summary, the learning, the categories or the educational tag. */
-export function matches(meta: GameMeta, query: string): boolean {
+export function matches(meta: CardMeta, query: string): boolean {
   const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
 /** Three educational games at most: those never played first, then those left aside for the longest time. */
-export function suggestEducational(games: readonly GameModule[], played: Preferences['played']): GameModule[] {
+export function suggestEducational(games: readonly GameCard[], played: Preferences['played']): GameCard[] {
   return games
     .filter(({ meta }) => isEducational(meta))
     .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
@@ -62,7 +54,7 @@ export function suggestEducational(games: readonly GameModule[], played: Prefere
 export interface Group {
   id: 'pinned' | 'all' | `category-${string}`;
   title: string;
-  games: GameModule[];
+  games: GameCard[];
 }
 
 export interface Arrangement {
@@ -74,7 +66,7 @@ export interface Arrangement {
 
 /** `starsOf` gives the stars of the player for a game, 0 without any. */
 export function arrange(
-  games: readonly GameModule[],
+  games: readonly GameCard[],
   query: string,
   { pinned, sort, played }: Preferences,
   educationalOnly = false,

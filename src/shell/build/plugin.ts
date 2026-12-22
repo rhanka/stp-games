@@ -1,0 +1,55 @@
+import { readFile } from 'node:fs/promises';
+import { runnerImport, type Plugin } from 'vite';
+import type { CatalogueData } from './catalogue.ts';
+
+const CARDS = 'virtual:cards';
+const PICTURES = 'virtual:pictures';
+const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
+
+export interface CataloguePlugin extends Plugin {
+  /** The cards of all the games, for the list of their files. */
+  cards(): Promise<CatalogueData['cards']>;
+}
+
+/**
+ * Provides the cards and the pictures of the games without their code. The games run here, once, each time the site is built:
+ * a picture cannot be older than its game.
+ */
+export function gameCatalogue(): CataloguePlugin {
+  let root = '';
+  let made: Promise<{ data: CatalogueData; files: string[] }> | undefined;
+
+  async function make(themeFile: string) {
+    const { module, dependencies } = await runnerImport<typeof import('./catalogue.ts')>(`${root}/src/shell/build/catalogue.ts`, { root, logLevel: 'warn' });
+    return { data: module.describeGames(await readFile(themeFile, 'utf8')), files: [...dependencies, themeFile] };
+  }
+
+  return {
+    name: 'stp-games:catalogue',
+    configResolved(config) {
+      root = config.root;
+    },
+    resolveId(id) {
+      return id === CARDS || id === PICTURES ? `\0${id}` : null;
+    },
+    async load(id) {
+      if (id !== `\0${CARDS}` && id !== `\0${PICTURES}`) return null;
+      if (!made) {
+        const theme = await this.resolve(THEME);
+        if (!theme) throw new Error(`Not found: ${THEME}`);
+        made ??= make(theme.id);
+      }
+      const { data, files } = await made;
+      for (const file of files) this.addWatchFile(file);
+      // JSON.parse reads a large value faster than the engine reads the same value written as code.
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(id === `\0${CARDS}` ? data.cards : data.pictures))});`;
+    },
+    watchChange() {
+      made = undefined; // `npm run dev`
+    },
+    async cards() {
+      if (!made) throw new Error('The page does not use the catalogue');
+      return (await made).data.cards;
+    },
+  };
+}

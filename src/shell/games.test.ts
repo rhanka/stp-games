@@ -6,7 +6,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, HEL
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
-import { categoriesOf } from './catalogue/organise';
+import { toCard } from './build/catalogue';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
@@ -43,7 +43,7 @@ for (const [path, module] of Object.entries(modules)) {
     });
 
     it('has known categories, each one once', () => {
-      const own = categoriesOf(meta);
+      const own = toCard(module).meta.categories!;
       expect(CATEGORIES.map(({ id }) => id)).toEqual(expect.arrayContaining([...own]));
       expect(new Set(own).size).toBe(own.length);
     });

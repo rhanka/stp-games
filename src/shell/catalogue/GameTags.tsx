@@ -1,6 +1,6 @@
-import type { GameMeta } from '../../core/contract';
 import { Tag } from '../components';
 import { t } from '../learning/texts';
+import type { CardMeta } from './card';
 import { categoryLabels, FOR_TWO, isEducational } from './organise';
 
 const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
@@ -13,7 +13,7 @@ export const EducationalIcon = () => (
 );
 
 /** "À deux" is left out: the number of players already says it. */
-export function GameTags({ meta }: { meta: GameMeta }) {
+export function GameTags({ meta }: { meta: CardMeta }) {
   return (
     <span class="game-tags">
       {isEducational(meta) && <Tag><EducationalIcon />{t().tag}</Tag>}

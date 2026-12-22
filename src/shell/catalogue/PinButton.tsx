@@ -1,8 +1,8 @@
-import type { GameMeta } from '../../core/contract';
+import type { CardMeta } from './card';
 import { preferences } from './preferences';
 
 interface PinButtonProps {
-  meta: GameMeta;
+  meta: CardMeta;
   /** Shows a word next to the icon. */
   wide?: boolean;
   onToggle?(pinned: boolean): void;

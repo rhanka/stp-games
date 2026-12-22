@@ -1,6 +1,7 @@
 import './learning.css';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { GameMeta, GameModule } from '../../core/contract';
+import type { GameMeta } from '../../core/contract';
+import type { GameCard } from '../catalogue/card';
 import { Cover } from '../catalogue/Cover';
 import { GameTags } from '../catalogue/GameTags';
 import { suggestEducational } from '../catalogue/organise';
@@ -15,7 +16,7 @@ import { GiveMinutes, Unlock } from './Unlock';
 
 interface TimeUpProps {
   meta: GameMeta;
-  games: readonly GameModule[];
+  games: readonly GameCard[];
   reason: 'day' | 'stock';
   /** The round that has just been stopped, if any. */
   stopped: { message: string; score: number | null } | null;
@@ -56,13 +57,13 @@ export function TimeUp({ meta, games, reason, stopped, asked, onGiven, onLeave }
         <>
           <h2>{texts.games}</h2>
           <ul class="cards">
-            {suggestions.map((module) => (
-              <li key={module.meta.id}>
-                <a class="card" href={gameHref(module.meta.id)}>
-                  <Cover module={module} />
+            {suggestions.map(({ meta: other }) => (
+              <li key={other.id}>
+                <a class="card" href={gameHref(other.id)}>
+                  <Cover id={other.id} />
                   <div class="card-text">
-                    <h3>{module.meta.title}</h3>
-                    <GameTags meta={module.meta} />
+                    <h3>{other.title}</h3>
+                    <GameTags meta={other} />
                   </div>
                 </a>
               </li>

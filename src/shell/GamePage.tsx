@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../core/contract';
 import { optionApplies } from '../core/options';
 import { createSession } from '../core/session';
+import type { GameCard } from './catalogue/card';
 import { GameIntro } from './catalogue/GameIntro';
 import { Button, Choice } from './components';
 import { HowToPlay } from './HowToPlay';
@@ -17,7 +18,7 @@ import { catalogueHref } from './router';
 import { createStartForm } from './startForm';
 
 /** Presentation and options of a game, then the round itself. */
-export function GamePage({ module, games }: { module: GameModule; games: readonly GameModule[] }) {
+export function GamePage({ module, games }: { module: GameModule; games: readonly GameCard[] }) {
   const { meta } = module;
   const rules = useMemo(() => createRoundRules(meta), [meta]);
   const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
@@ -85,7 +86,7 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
       <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
       <h1>{meta.title}</h1>
       <p class="lead">{meta.summary}</p>
-      <GameIntro module={module} />
+      <GameIntro meta={meta} />
       {rules.minutes.limited.value && <MinutesLeft />}
       {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
       {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}

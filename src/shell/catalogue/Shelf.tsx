@@ -1,13 +1,13 @@
 import './catalogue.css';
 import '../ratings/ratings.css';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { GameModule } from '../../core/contract';
 import { Button } from '../components';
 import { t } from '../learning/texts';
 import { StarsShown } from '../ratings/Stars';
 import { ratings } from '../ratings/store';
 import { texts } from '../ratings/texts';
 import { gameHref } from '../router';
+import type { CardMeta, GameCard } from './card';
 import { Cover } from './Cover';
 import { EducationalIcon, GameTags } from './GameTags';
 import { arrange } from './organise';
@@ -19,7 +19,7 @@ import { educationalOnly, query } from './query';
 const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie', rating: texts.sort };
 
 /** The games of the catalogue, with the search, the sort, the pins and what is kept on the device. */
-export function Shelf({ games }: { games: readonly GameModule[] }) {
+export function Shelf({ games }: { games: readonly GameCard[] }) {
   const { state } = preferences;
   const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
   const { groups, count } = arrange(games, query.value, state.value, educationalOnly.value, starsOf);
@@ -38,13 +38,13 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
     toggled.current = null;
   });
 
-  const card = (module: GameModule) => (
-    <GameCard
-      key={module.meta.id}
-      module={module}
+  const card = ({ meta }: GameCard) => (
+    <ShelfCard
+      key={meta.id}
+      meta={meta}
       onToggle={(pinned) => {
-        toggled.current = module.meta.id;
-        setNews(`${module.meta.title} : ${pinned ? 'épinglé' : 'épingle retirée'}.`);
+        toggled.current = meta.id;
+        setNews(`${meta.title} : ${pinned ? 'épinglé' : 'épingle retirée'}.`);
       }}
     />
   );
@@ -140,14 +140,13 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
   );
 }
 
-function GameCard({ module, onToggle }: { module: GameModule; onToggle(pinned: boolean): void }) {
-  const { meta } = module;
+function ShelfCard({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: boolean): void }) {
   const rating = ratings.get(meta.id);
   const id = useId();
   return (
     <li>
       <a class="card" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={`${id}-more`}>
-        <Cover module={module} />
+        <Cover id={meta.id} />
         <div class="card-text">
           <h3 id={`${id}-title`}>{meta.title}</h3>
           <div class="card-more" id={`${id}-more`}>

@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
-import { existingGames } from './existingGames';
 import { arrange, categoryLabels, isEducational, matches, normalise, suggestEducational } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
@@ -60,19 +59,11 @@ it('searches without accents or case in title, summary, learning and categories'
   expect(arrange(games, 'girafe', DEFAULTS)).toEqual({ groups: [], count: 0 });
 });
 
-it('prefers what a game declares over the shared file', () => {
-  const [id, { categories }] = Object.entries(existingGames)[0];
-  expect(categoryLabels(game(id, 'Ancien').meta)).toHaveLength(categories.length);
-  expect(categoryLabels(game(id, 'Ancien', { categories: ['cartes'] }).meta)).toEqual(['Cartes']);
-  expect(matches(game(id, 'Ancien', { categories: [] }).meta, 'reflexion')).toBe(false);
-});
-
-it('counts a game as educational only when it says so, in its metadata first', () => {
-  const [known] = Object.entries(existingGames).find(([, { educational }]) => educational)!;
+it('labels a game without any category, and counts it as educational only when it says so', () => {
+  expect(categoryLabels(game('new', 'Nouveau').meta)).toEqual(['Autres']);
+  expect(matches(game('new', 'Nouveau').meta, 'reflexion')).toBe(false);
   expect(isEducational(game('new', 'Nouveau').meta)).toBe(false);
   expect(isEducational(game('new', 'Nouveau', { educational: true }).meta)).toBe(true);
-  expect(isEducational(game(known, 'Ancien').meta)).toBe(true);
-  expect(isEducational(game(known, 'Ancien', { educational: false }).meta)).toBe(false);
 });
 
 it('keeps only the educational games when asked, and finds them by their tag', () => {
@@ -89,9 +80,4 @@ it('suggests three educational games, the least recently played first', () => {
   const some = ['d', 'c', 'b', 'a', 'e'].map((id) => game(id, id.toUpperCase(), { educational: id !== 'a' }));
   expect(suggestEducational(some, { b: 9, d: 5 }).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
   expect(suggestEducational(some.slice(3, 4), {})).toEqual([]);
-});
-
-it('describes only games that exist in the shared file', () => {
-  const ids = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/')[3]);
-  expect(ids).toEqual(expect.arrayContaining(Object.keys(existingGames)));
 });
