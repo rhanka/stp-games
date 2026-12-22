@@ -395,7 +395,7 @@ interface ClearEffects {
   readonly pendingLeaves: { readonly cell: number; readonly count: number }[];
 }
 
-/** Gathers the fruits of `clearSet`, breaks their crates, clears their moss. Creation cells keep their fruit. */
+/** Gathers the fruits of `clearSet`, breaks their crates, clears their moss. Creation cells keep their fruit but not their crate or moss. */
 function applyClears(
   state: RunState,
   clearSet: ReadonlySet<number>,
@@ -403,11 +403,7 @@ function applyClears(
   chain: number,
   effects: ClearEffects,
 ): void {
-  for (const cell of clearSet) {
-    const f = state.fruit[cell];
-    if (!f) continue;
-    if (f.type >= 0 && f.type === state.level.goal.fruit) state.gathered++;
-    state.score += 10 * chain;
+  const hitGround = (cell: number) => {
     if (state.crate[cell] > 0) {
       state.crate[cell]--;
       state.score += 30;
@@ -420,6 +416,13 @@ function applyClears(
       state.score += 20;
       effects.mossClearedAt.push(cell);
     }
+  };
+  for (const cell of clearSet) {
+    const f = state.fruit[cell];
+    if (!f) continue;
+    if (f.type >= 0 && f.type === state.level.goal.fruit) state.gathered++;
+    state.score += 10 * chain;
+    hitGround(cell);
     const carriedLeaves = state.leaves.get(f.id) ?? 0;
     if (carriedLeaves > 0) {
       effects.pendingLeaves.push({ cell, count: carriedLeaves });
@@ -430,6 +433,7 @@ function applyClears(
   for (const [cell, kind] of creations) {
     const f = state.fruit[cell];
     if (!f) continue;
+    hitGround(cell);
     f.special = kind;
     if (kind === 'basket') f.type = -1;
     state.score += 40 * chain;

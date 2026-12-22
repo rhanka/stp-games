@@ -395,6 +395,49 @@ describe('special fruits', () => {
 });
 
 describe('crates, moss and leaves', () => {
+  const fourRunTypes = (overrides: Record<number, number>) => {
+    const types = [
+      1, 2, 1, 2, 1, 2,
+      2, 1, 2, 1, 2, 1,
+      0, 0, 1, 0, 2, 1,
+      1, 2, 1, 2, 1, 2,
+      2, 1, 2, 1, 2, 1,
+    ];
+    types[2 * 6 + 2] = 0;
+    types[3 * 6 + 3] = 0;
+    for (const [cell, type] of Object.entries(overrides)) types[Number(cell)] = type;
+    return types;
+  };
+
+  it('clears the moss under the cell where a special fruit is created', () => {
+    const state = crafted(
+      ['xxxxxx', 'xxxxxx', 'xmxxxx', 'xxxxxx', 'xxxxxx'],
+      fourRunTypes({}),
+      { kind: 'moss', fruit: -1, count: 1 },
+    );
+    // Swapping (3,2) with (3,3) makes four; the new fruit takes cell (1,2).
+    const plan = planSwap(state, swap(state, 3, 2, 3, 3), createRandom(7));
+    const made = plan?.created.find((c) => c.kind === 'row');
+    expect(made?.cell).toBe(2 * 6 + 1);
+    expect(state.fruit[2 * 6 + 1]?.special).toBe('row');
+    expect(state.moss[2 * 6 + 1]).toBe(false);
+    expect(plan?.stages[0].mossClearedAt).toContain(2 * 6 + 1);
+  });
+
+  it('breaks one crate layer under the cell where a special fruit is created', () => {
+    const state = crafted(
+      ['xxxxxx', 'xxxxxx', 'xCxxxx', 'xxxxxx', 'xxxxxx'],
+      fourRunTypes({}),
+      { kind: 'free', fruit: -1, count: 1 },
+    );
+    expect(state.crate[2 * 6 + 1]).toBe(2);
+    const plan = planSwap(state, swap(state, 3, 2, 3, 3), createRandom(7));
+    const made = plan?.created.find((c) => c.kind === 'row');
+    expect(made?.cell).toBe(2 * 6 + 1);
+    expect(state.crate[2 * 6 + 1]).toBe(1);
+    expect(plan?.stages[0].cratesBrokenAt).toContain(2 * 6 + 1);
+  });
+
   it('breaks one crate layer per gathering on its cell', () => {
     const state = crafted(
       ['xxxxx', 'xxxxx', 'xxCxx', 'xxxxx', 'xxxxx'],
