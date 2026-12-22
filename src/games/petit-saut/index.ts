@@ -3,6 +3,7 @@ import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outco
 import { padAt, VIEW } from './layout';
 import { createWorld, type Direction, isOver, requestHop, rowAt, stepWorld, type World } from './rules';
 import { drawScene } from './view';
+import { createView3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'petit-saut',
@@ -25,6 +26,12 @@ const meta: GameMeta = {
       label: 'Rythme',
       choices: [{ value: 'calme', label: 'Calme' }, { value: 'vif', label: 'Vif' }],
       default: 'calme',
+    },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+      default: '2d',
     },
   ],
 };
@@ -62,6 +69,7 @@ function conclude(world: World): Outcome {
 
 function create(ctx: GameContext): GameInstance {
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme');
+  const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
   const status = signal(describe(world));
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
@@ -115,6 +123,7 @@ function create(ctx: GameContext): GameInstance {
     // A hop kept for the landing can itself meet a closed way.
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
+    solid?.follow(dt);
     camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
     if (!world.end && notice > 0) status.value = BLOCKED;
     else if (world.end || landed || !world.hog.hop) status.value = describe(world);
@@ -128,7 +137,12 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     input,
     update,
-    render: (r) => drawScene(r, world, r.reducedMotion ? world.hog.row : camera, gesture?.pad ?? null),
+    render(r) {
+      const pressed = gesture?.pad ?? null;
+      if (solid) solid.drawOver(r, pressed);
+      else drawScene(r, world, r.reducedMotion ? world.hog.row : camera, pressed);
+    },
+    render3d: solid ? (r3) => solid.draw(r3) : undefined,
     dispose() {
       gesture = null;
     },
