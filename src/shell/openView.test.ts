@@ -116,6 +116,19 @@ it('says once why the round is not in 3D', () => {
   vi.useRealTimers();
 });
 
+it('keeps the round in 3D without its lights, and says why', () => {
+  const { session, in3D } = setup(['2d', '3d']);
+  const view = openView(session, (scene, events) => {
+    events.onSimple(new Error('no lights'));
+    return scene;
+  });
+  expect(view.scene).toBe(true);
+  expect(in3D()).toBe(true);
+  expect(failed3D.value).toBe(false);
+  expect(viewNews.value).toMatch(/simplifiées.*appareil/);
+  expect(warn).toHaveBeenCalledOnce();
+});
+
 it('says nothing about 3D when it works, when the player chose 2D, or when no view can start', () => {
   openView(setup(['2d', '3d']).session, () => 'solid');
   openView(setup(['2d', '3d'], { vue: '2d' }).session, only2D);

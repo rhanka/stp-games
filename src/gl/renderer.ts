@@ -69,6 +69,8 @@ export interface GLRendererInit {
    * the renderer goes on without it, in 2D only.
    */
   onRestore(sceneError?: unknown): void;
+  /** Called once when the device cannot run the lights of the scene: it is drawn with the simple rendering. */
+  onSimple?(reason: unknown): void;
 }
 
 export class GLRenderer implements Renderer {
@@ -81,6 +83,7 @@ export class GLRenderer implements Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly onLost: () => void;
   private readonly onRestore: (sceneError?: unknown) => void;
+  private onSimple: ((reason: unknown) => void) | undefined;
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
   private scale = 1;
@@ -103,9 +106,11 @@ export class GLRenderer implements Renderer {
     this.reducedMotion = init.reducedMotion;
     this.onLost = init.onLost;
     this.onRestore = init.onRestore;
+    this.onSimple = init.onSimple;
     try {
       this.setup();
       if (init.scene) this.scene = new SceneRenderer(gl, init);
+      this.tellSimple();
     } catch (error) {
       gl.deleteProgram(this.program);
       gl.deleteVertexArray(this.vertexArray);
@@ -315,6 +320,12 @@ export class GLRenderer implements Renderer {
     this.atlas = new GlyphAtlas(gl, this.theme.fontFamily);
   }
 
+  private tellSimple() {
+    if (this.scene?.failure === undefined) return;
+    this.onSimple?.(this.scene.failure);
+    this.onSimple = undefined;
+  }
+
   private readonly handleLost = (event: Event) => {
     event.preventDefault(); // asks the browser to restore the context
     this.onLost();
@@ -330,6 +341,7 @@ export class GLRenderer implements Renderer {
       this.onRestore(error);
       return;
     }
+    this.tellSimple();
     this.onRestore();
   };
 }

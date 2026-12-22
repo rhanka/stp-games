@@ -3,14 +3,21 @@ import { testTheme } from '../core/testing';
 import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
 import { createPerspectiveCamera } from './camera';
-import type { Renderer3D } from './types';
+import { orthographic, orbit, perspective } from './matrix';
+import { GOLDEN } from './moods';
+import { eyeOf } from './renderer';
+import type { Renderer3D, SceneLook } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** Logs the calls of a WebGL context. Constants are their own name, and every created object is unique. */
-function fakeContext() {
+/**
+ * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
+ * A program whose source contains `broken` does not link.
+ */
+function fakeContext(broken?: string) {
   const calls: { name: string; args: unknown[] }[] = [];
   let created = 0;
+  const sources = new Map<unknown, string>();
   const gl = new Proxy({}, {
     get: (_, key) => {
       const name = String(key);
@@ -19,54 +26,62 @@ function fakeContext() {
         calls.push({ name, args });
         if (name === 'isContextLost') return false;
         if (name === 'getExtension') return null;
-        return name.startsWith('create') || name === 'getUniformLocation' ? { id: `${name}${created++}` } : true;
+        if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
+        if (name === 'shaderSource') sources.set(args[0], args[1] as string);
+        if (name === 'attachShader') sources.set(args[0], (sources.get(args[0]) ?? '') + sources.get(args[1]));
+        if (name === 'getProgramParameter') return broken === undefined || !sources.get(args[0])!.includes(broken);
+        return name.startsWith('create') ? { id: `${name}${created++}` } : true;
       };
     },
   });
-  return { gl, calls };
+  return { gl, calls, sources };
 }
 
 const VIEW = { width: 100, height: 200 };
 const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, width: 100, height: 150 } });
 
-function setup(scene: boolean) {
-  const { gl, calls } = fakeContext();
+function setup(scene: boolean, broken?: string) {
+  const { gl, calls, sources } = fakeContext(broken);
+  const onSimple = vi.fn();
   const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
   const getContext = vi.fn(() => gl);
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
   const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: VIEW, theme: testTheme, reducedMotion: false, scene, onLost: () => {}, onRestore: () => {},
+    view: VIEW, theme: testTheme, reducedMotion: false, scene, onLost: () => {}, onRestore: () => {}, onSimple,
   });
   renderer.resize(100, 200, 2);
   const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));
-  return { calls, canvas, getContext, named, renderer };
+  return { calls, canvas, getContext, named, onSimple, renderer, sources };
 }
 
 const flat = (r: Renderer) => r.rect(0, 0, 10, 10, testTheme.accent);
-const solid = (r3: Renderer3D) => {
-  r3.begin(camera);
+const draw = (look?: SceneLook) => (r3: Renderer3D) => {
+  r3.begin(camera, look);
   r3.shadow(0, 0, 0, 1, 1);
   r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
   r3.box(2, 0, 0, 1, 1, 1, testTheme.accent);
   r3.sphere(0, 1, 0, 1, [1, 1, 1, 0.5]);
 };
+const solid = draw();
+/** Part of the lit fragment shader only. */
+const LIGHTS = 'uniform vec3 keyColor';
 
 it('asks for a depth buffer only for a scene', () => {
   expect(setup(false).getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ depth: false }));
   expect(setup(true).getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ depth: true }));
 });
 
-it('draws the scene in its area, then the 2D shapes over the whole canvas', () => {
+it('draws what is behind the scene, the scene in its area, then the 2D shapes over the whole canvas', () => {
   const { calls, named, renderer } = setup(true);
   calls.length = 0;
   renderer.frame(flat, solid);
   expect(named('drawElementsInstanced', 'drawArrays').map(({ name, args }) => [name, args.at(-1)])).toEqual([
-    ['drawElementsInstanced', 2], ['drawElementsInstanced', 1], ['drawElementsInstanced', 1], ['drawArrays', 6],
+    ['drawArrays', 3], ['drawElementsInstanced', 2], ['drawElementsInstanced', 1], ['drawElementsInstanced', 1], ['drawArrays', 6],
   ]);
   // One clear, before the scene: the 2D renderer must not erase it.
   expect(named('clear').map(({ args }) => args)).toEqual([[3]]);
-  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 100, 200, 300], [0, 0, 200, 400]]);
+  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 0, 200, 400], [0, 100, 200, 300], [0, 0, 200, 400]]);
 });
 
 it('follows a new logical size', () => {
@@ -75,7 +90,7 @@ it('follows a new logical size', () => {
   renderer.resize(200, 200, 1);
   calls.length = 0;
   renderer.frame(flat, solid);
-  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 50, 100, 150], [0, 0, 200, 200]]);
+  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 0, 200, 200], [0, 50, 100, 150], [0, 0, 200, 200]]);
 });
 
 it('gives the 2D renderer its state back', () => {
@@ -124,4 +139,55 @@ it('builds its programs and buffers again after a lost context', () => {
   expect(created()).toBe(first);
   renderer.frame(flat, solid);
   expect(named('drawElementsInstanced')).toHaveLength(3);
+});
+
+it('sets every uniform that its shaders declare, with the right type, whatever the look', () => {
+  for (const look of [undefined, { mood: GOLDEN }, { light: [1, 1, 0], fog: { near: 5, far: 9 } }] satisfies (SceneLook | undefined)[]) {
+    for (const broken of [undefined, LIGHTS]) {
+      const { calls, named, renderer, sources } = setup(true, broken);
+      calls.length = 0;
+      renderer.frame(flat, draw(look));
+      const drawn = new Set(named('useProgram').map(({ args }) => args[0]));
+      expect(drawn.size).toBe(broken ? 3 : 4); // with the one of the 2D renderer
+      for (const program of drawn) {
+        const declared = [...sources.get(program)!.matchAll(/^uniform (\w+) (\w+);/gm)].map(([, type, name]) => `${type} ${name}`);
+        const set = calls.flatMap(({ name, args }) => {
+          const at = args[0] as { program?: unknown; uniform?: string } | undefined;
+          if (!name.startsWith('uniform') || !at || at.program !== program) return [];
+          expect(args.slice(1).flat().every((value) => typeof value !== 'number' || Number.isFinite(value))).toBe(true);
+          const type = { uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'int', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4' }[name];
+          return [`${type} ${at.uniform}`];
+        });
+        expect(declared.filter((uniform) => !uniform.startsWith('sampler') && !set.includes(uniform))).toEqual([]);
+      }
+    }
+  }
+});
+
+it('keeps the simple rendering when the lights do not work, and says so once', () => {
+  const { calls, canvas, named, onSimple, renderer } = setup(true, LIGHTS);
+  expect(onSimple).toHaveBeenCalledOnce();
+  expect(onSimple.mock.calls[0][0]).toBeInstanceOf(Error);
+  calls.length = 0;
+  renderer.frame(flat, solid);
+  expect(named('drawElementsInstanced', 'drawArrays').map(({ args }) => args.at(-1))).toEqual([2, 1, 1, 6]);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  expect(onSimple).toHaveBeenCalledOnce();
+  expect(setup(true).onSimple).not.toHaveBeenCalled();
+});
+
+it('finds the eye in the matrices of a camera', () => {
+  const view = new Float32Array(16);
+  const projection = new Float32Array(16);
+  const out = new Float64Array(4);
+  orbit(view, 1, 2, 3, 0.7, 0.5, 10);
+  const back = [Math.sin(0.7) * Math.cos(0.5), Math.sin(0.5), Math.cos(0.7) * Math.cos(0.5)];
+  perspective(projection, 0.7, 0.6, 1, 50);
+  const eye = eyeOf(out, { projection, view });
+  [1, 2, 3].forEach((target, i) => expect(eye[i]).toBeCloseTo(target + back[i] * 10, 2));
+  expect(eye[3]).toBe(1);
+  orthographic(projection, 8, 12, 0, 100);
+  eyeOf(out, { projection, view });
+  back.forEach((value, i) => expect(eye[i]).toBeCloseTo(value, 4));
+  expect(eye[3]).toBe(0);
 });

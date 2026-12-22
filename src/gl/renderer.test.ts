@@ -36,14 +36,17 @@ it('reports a lost context, asks for its return, then reports the return', () =>
   expect(onLost).toHaveBeenCalledOnce();
 });
 
-/** Refuses the program number `refused` (from 1: the 2D one, then the two of the scene), and knows the objects that are left. */
+/**
+ * Refuses the programs whose numbers are in `refused`, and knows the objects that are left. From 1: the 2D one, the soft discs, the
+ * lights, the backdrop; the simple rendering comes after a refused one of the lights.
+ */
 function countingContext() {
   const live = new Set<object>();
-  const context = { refused: 0, programs: 0, live };
+  const context = { refused: [] as number[], programs: 0, live };
   const gl = new Proxy(fakeContext(), {
     get: (target, key) => {
       const name = String(key);
-      if (name === 'getProgramParameter') return () => context.programs !== context.refused;
+      if (name === 'getProgramParameter') return () => !context.refused.includes(context.programs);
       if (name.startsWith('create')) {
         return () => {
           if (name === 'createProgram') context.programs++;
@@ -59,20 +62,21 @@ function countingContext() {
   return { gl, context };
 }
 
-it.each([1, 2, 3])('leaves nothing on the context when the program %i fails, and can then open in 2D', (refused) => {
+it.each([[[1]], [[2]], [[3, 4]], [[4, 5]]])('leaves nothing on the context when the programs %j fail, and can then open in 2D', (refused) => {
   const { gl, context } = countingContext();
   const { create } = setup(gl);
   context.refused = refused;
   expect(() => create(true)).toThrow('WebGL program');
   expect([...context.live]).toEqual([]);
-  context.refused = 0;
+  context.refused = [];
   expect(() => create(false)).not.toThrow();
 });
 
 it.each([
-  ['restores the scene', 0, true],
-  ['goes on in 2D when the first program of the scene fails', 2, false],
-  ['goes on in 2D when the second program of the scene fails', 3, false],
+  ['restores the scene', [], true],
+  ['keeps the scene without its lights when they fail', [3], true],
+  ['goes on in 2D when the soft discs fail', [2], false],
+  ['goes on in 2D when the simple rendering fails too', [3, 4], false],
 ])('after a lost context, %s', (_, refused, restored) => {
   const { gl, context } = countingContext();
   const { canvas, create, onRestore } = setup(gl);

@@ -4,13 +4,15 @@ import type { Session } from '../core/session';
 /** True once a 3D view has failed on this device, until the player chooses 3D again or the page is loaded again. */
 export const failed3D = signal(false);
 
-/** Why the game has just left 3D, in simple words, or null. The next round on screen shows it once. */
+/** Why the game has just left 3D or lost its lights, in simple words, or null. The next round on screen shows it once. */
 export const viewNews = signal<string | null>(null);
 /** Time to read it, in milliseconds. */
 export const NEWS_TIME = 10_000;
 
 const NO_START = 'Pas de 3D : cet appareil ou ce navigateur n’arrive pas à l’afficher. Le jeu passe en 2D.';
 const NO_RETURN = 'La 3D s’est interrompue et n’a pas pu reprendre sur cet appareil. Le jeu passe en 2D.';
+
+const SIMPLE = 'Lumières simplifiées : cet appareil n’arrive pas à afficher les ombres et les reflets de la 3D. Le jeu reste le même.';
 
 /** Removes the news once it has been read. The pause panel hides it: the time starts again after the pause. */
 export function expireNews(paused: boolean): (() => void) | undefined {
@@ -24,6 +26,7 @@ export const NO_VIEW = 'Ce navigateur ne peut pas afficher le jeu : WebGL2 n’e
 export interface ViewEvents {
   onLost(): void;
   onRestore(sceneError?: unknown): void;
+  onSimple(reason: unknown): void;
 }
 
 export interface OpenedView<R> {
@@ -63,6 +66,10 @@ export function openView<R>(session: ViewSession, create: (scene: boolean, event
       }
       session.block(null);
       draw();
+    },
+    onSimple(reason) {
+      viewNews.value = SIMPLE;
+      console.warn('The lights of the 3D view cannot be shown, the game keeps its simple rendering.', reason);
     },
   };
   const open = (scene: boolean): OpenedView<R> => ({ renderer: create(scene, events), scene });

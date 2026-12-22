@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest';
+import * as shaders from './shaders';
+
+// No compiler here: these are the mistakes that a text can show. The shaders are compiled for real in a browser only.
+const PAIRS = [
+  ['lit', shaders.LIT_VERTEX, shaders.LIT_FRAGMENT],
+  ['backdrop', shaders.BACKDROP_VERTEX, shaders.BACKDROP_FRAGMENT],
+  ['plain', shaders.PLAIN_VERTEX, shaders.PLAIN_FRAGMENT],
+  ['disc', shaders.DISC_VERTEX, shaders.DISC_FRAGMENT],
+] as const;
+
+const bare = (source: string) => source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+const declared = (source: string, kind: string) =>
+  [...bare(source).matchAll(new RegExp(`^((?:flat )?)${kind} (\\w+) (\\w+);`, 'gm'))].map(([, flat, type, name]) => `${flat}${type} ${name}`).sort();
+
+it.each(PAIRS)('%s: both shaders are well formed and agree', (_, vertex, fragment) => {
+  for (const source of [vertex, fragment]) {
+    expect(source.startsWith('#version 300 es\n')).toBe(true);
+    expect(source).toMatch(/^[\n\x20-\x7e]*$/); // WebGL refuses other characters, even in a comment on some devices
+    const code = bare(source);
+    for (const [open, close] of ['()', '{}', '[]']) expect(code.split(open).length).toBe(code.split(close).length);
+    // GLSL ES does not turn an integer into a float.
+    const integers = code.replace(/^#.*|location = \d+|gl_VertexID == \d+|\bint\b[^;]*;[^;]*;|\[\d+\]|== \d+|\(\d+ \* |\* \d+ \+ \d+/gm, '');
+    expect(integers.match(/.*(?<![\w.])\d+(?![\w.]).*/g)).toBeNull();
+    // A name used only where it is declared is a mistake.
+    for (const [, name] of code.matchAll(/^uniform (?:\w+ )?\w+ (\w+);/gm)) {
+      expect(code.match(new RegExp(`\\b${name}\\b`, 'g'))!.length, name).toBeGreaterThan(1);
+    }
+  }
+  expect(declared(vertex, 'out')).toEqual(declared(fragment, 'in'));
+  expect(fragment).toContain('precision highp float;');
+});

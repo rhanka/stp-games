@@ -16,6 +16,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createBoardCamera`, `pickSquare`, `projectBadge`, `nearSide`, `drawBoard`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
 ## Input
@@ -140,7 +141,13 @@ input(event) {
 - Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob. There is no shadow map.
   Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
 - Triangles per shape: box 12, rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
-- One light: a horizontal surface keeps the exact colour of the theme, the faces turned away are darker.
+- Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
+  the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the three
+  others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
+  measure a contrast in a test.
+- Behind the scene: the backdrop of the mood or `look.backdrop`, else a soft gradient around `look.background` on which `text` and
+  `textSecondary` stay readable. `look.fog` melts the scene into it.
+- A device that cannot run the lights draws the scene with one plain light, and the shell tells the player.
 - `createIsometricCamera` keeps a box in view at any angle: made for boards. `createPerspectiveCamera` takes a distance: made
   for a character. Create the camera with the game, not in `render3d`, because picking needs it too. Both accept an `area` of the view,
   which leaves room for buttons.
