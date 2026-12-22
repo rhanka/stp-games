@@ -432,6 +432,7 @@ function create(ctx: GameContext): GameInstance {
   const finishPlan = () => {
     syncShown();
     displayGen++;
+    displayDirty = true; // the last fall frame is still mid-air; rebuild once at rest
     plan = null;
     selected = new Set();
     if (mode === 'aventure' && goalDone(state)) {
