@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import {
   buildRound, clearPlaced, createRound, guessLetter, isPlacedRealWord, isRevealed, isWrongOrder, MAX_MISTAKES, petalsLeft,
-  plainForm, plainLetter, placedPlain, removeLast, revealedSlots, scrambleTray, scoreOf, toggleTile, wordsFor,
+  plainForm, plainLetter, placedLetters, placedPlain, removeLast, revealedSlots, scrambleTray, scoreOf, toggleTile, wordsFor,
   type RoundState,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
@@ -214,11 +214,24 @@ describe('ordering mode', () => {
     expect(isPlacedRealWord(state)).toBe(false);
   });
 
-  it('recognises another real word made from the tiles', () => {
+  it('does not take unaccented genie for the real word génie', () => {
     const state = round('neige');
     const used = new Set<number>();
     for (const letter of 'genie') {
       const index = state.tray.findIndex((tile, i) => tile.plain === letter && !used.has(i));
+      used.add(index);
+      toggleTile(state, index);
+    }
+    expect(placedLetters(state).join('')).toBe('genie');
+    expect(isWrongOrder(state)).toBe(true);
+    expect(isPlacedRealWord(state)).toBe(false);
+  });
+
+  it('recognises another real word made from the tiles', () => {
+    const state = round('arbre');
+    const used = new Set<number>();
+    for (const letter of 'barre') {
+      const index = state.tray.findIndex((tile, i) => tile.letter === letter && !used.has(i));
       used.add(index);
       toggleTile(state, index);
     }

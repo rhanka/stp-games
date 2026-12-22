@@ -3,7 +3,7 @@ import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import module, { END_DELAY } from './index';
-import { ALPHABET, createRound, type Mode, type RoundState } from './rules';
+import { ALPHABET, createRound, MAX_MISTAKES, type Mode, type RoundState } from './rules';
 import { fr } from './texts';
 import {
   keyIndexAt, keyRect, keyRowCol, moveKeyCursor, moveTrayCursor, slotRect, trayColumns, trayRect, UNDO_RECT, VIEW,
@@ -170,6 +170,28 @@ describe('guessing by touch', () => {
     expect(renderedText(game)).toContain(fr.keysHint);
     game.dispose();
   });
+
+  it('takes a tap between two keys for the key on its left', () => {
+    const seed = seedWhere(() => true);
+    const state = mirror(seed);
+    const game = create(seed);
+    const first = keyRect(0);
+    tap(game, first.x + first.width + 1, first.y + first.height / 2);
+    expect(game.status.value).toBe(state.plain.includes('a') ? fr.found('A') : fr.missed('A', MAX_MISTAKES - 1));
+    game.dispose();
+  });
+
+  it('shows the whole monument clue in the end panel', () => {
+    const options = { age: 'b11' };
+    const seed = seedWhere((state) => state.plain === 'monument', options);
+    const state = mirror(seed, options);
+    const game = create(seed, options);
+    for (const letter of new Set(state.plain)) tapKey(game, letter);
+    advance(game, END_DELAY + 0.5);
+    expect(game.outcome.value).toMatchObject({ result: 'won' });
+    expect(renderedText(game)).toContain(state.entry.clue);
+    game.dispose();
+  });
 });
 
 describe('guessing by keyboard', () => {
@@ -257,12 +279,36 @@ describe('ordering mode', () => {
     game.dispose();
   });
 
+  it('presses the placed tile while its slot is held down', () => {
+    const seed = seedWhere(() => true, options);
+    const state = mirror(seed, options);
+    const game = create(seed, options);
+    const [firstTile] = traySolution(state);
+    const tileCentre = center(trayRect(firstTile, state.tray.length));
+    tap(game, tileCentre.x, tileCentre.y);
+    expect(game.status.value).toBe(fr.placed);
+    const calls = () => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    const before = calls();
+    const slot = center(slotRect(0, state.letters.length));
+    const down: InputEvent = { type: 'pointer', phase: 'down', x: slot.x, y: slot.y };
+    game.input(down);
+    expect(calls()).not.toBe(before);
+    const up: InputEvent = { type: 'pointer', phase: 'up', x: slot.x, y: slot.y };
+    game.input(up);
+    expect(game.status.value).toBe(fr.removed);
+    game.dispose();
+  });
+
   it('says it is a real word when the tiles spell another word', () => {
-    const seed = seedWhere((state) => state.plain === 'neige', options);
+    const seed = seedWhere((state) => state.plain === 'arbre', options);
     const state = mirror(seed, options);
     const game = create(seed, options);
     const used = new Set<number>();
-    for (const letter of 'genie') {
+    for (const letter of 'barre') {
       const tile = state.tray.findIndex((item, i) => item.plain === letter && !used.has(i));
       used.add(tile);
       const { x, y } = center(trayRect(tile, state.tray.length));
@@ -338,7 +384,7 @@ describe('round timing and motion', () => {
 });
 
 describe('sizes', () => {
-  it('keeps keys, tray tiles and the undo button at least 44 CSS px high at 360 x 640', () => {
+  it('keeps keys, slots, tray tiles and the undo button at least 44 CSS px high at 360 x 640', () => {
     const scale = Math.min(336 / VIEW.width, 494 / VIEW.height);
     for (let index = 0; index < ALPHABET.length; index++) {
       expect(keyRect(index).height * scale).toBeGreaterThanOrEqual(44);
@@ -347,6 +393,7 @@ describe('sizes', () => {
       for (let index = 0; index < count; index++) {
         expect(trayRect(index, count).height * scale).toBeGreaterThanOrEqual(44);
       }
+      expect(slotRect(0, count).height * scale).toBeGreaterThanOrEqual(44);
     }
     expect(UNDO_RECT.height * scale).toBeGreaterThanOrEqual(44);
   });

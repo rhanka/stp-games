@@ -218,16 +218,16 @@ export function isWrongOrder(state: RoundState): boolean {
   );
 }
 
-/** Real plain words anagrams of listed words can make, beyond the game lists themselves. */
-const EXTRA_REAL_PLAIN = new Set(['niche', 'loin', 'genie', 'source', 'melon', 'care', 'shore']);
+/** Other real words the tiles can spell, accents included: « génie » is not « genie ». */
+const EXTRA_REAL_WORDS = new Set(['niche', 'loin', 'génie', 'source', 'melon', 'barre', 'charme', 'care', 'shore', 'palm']);
 
 /** True when the full answer spells a different real word (from the game lists or common words). */
 export function isPlacedRealWord(state: RoundState): boolean {
   if (state.mode !== 'ordonner' || state.placed.length !== state.letters.length) return false;
-  const plain = placedPlain(state);
-  if (plain === state.plain) return false;
-  if (EXTRA_REAL_PLAIN.has(plain)) return true;
-  return wordsFor(state.lang, 'tous').some((entry) => plainForm(entry.word) === plain);
+  const placed = placedLetters(state).join('');
+  if (placed === state.entry.word) return false;
+  if (EXTRA_REAL_WORDS.has(placed)) return true;
+  return wordsFor(state.lang, 'tous').some((entry) => entry.word === placed);
 }
 
 /** Display letters of the answer built so far, in placement order. */

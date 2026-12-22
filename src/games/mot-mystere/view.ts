@@ -22,7 +22,7 @@ export const MIN_TEXT = 13;
 
 const CLUE_SIZE = 15;
 const SLOT_Y = 278;
-const SLOT_H = 40;
+const SLOT_H = 48;
 const ROW_Y = [332, 390, 448];
 const ROW_H = 52;
 const ROW_PITCH = 58;

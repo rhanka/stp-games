@@ -31,7 +31,7 @@ const meta: GameMeta = {
   rules: [
     'Devine le mot caché en proposant des lettres, une à une.',
     'Bonne lettre : elle apparaît. Mauvaise lettre : un pétale tombe.',
-    'La lettre E trouve aussi é, è et ê.',
+    'Chaque lettre trouve aussi toutes ses formes accentuées, comme ç avec C ou ê avec E.',
     'Huit pétales tombés et la fleur est dénudée : la partie se termine.',
     'Au doigt : touche les lettres du clavier. Au clavier : flèches pour viser, Entrée pour proposer.',
     'En mode Remettre en ordre, touche les lettres du plateau dans le bon ordre ; Retour arrière retire la dernière.',
