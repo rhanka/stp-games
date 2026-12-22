@@ -146,5 +146,8 @@ meshes, orthographic or perspective camera, one directional light, soft shadows,
 A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
 A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`.
+Such a game opens in 3D: the default of `vue` is `3d`, and 2D stays one tap away in the options. The choice of the player wins over
+the default. When 3D cannot start on a device, or cannot come back after a lost context, the shell starts the same round again in 2D
+by itself, without an error message. Until the page is loaded again, games then open in 2D, unless the player chooses 3D again.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.
 Every game stays playable without a server and has no means of payment.
