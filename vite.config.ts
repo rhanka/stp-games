@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 
 export default defineConfig({
@@ -10,5 +11,6 @@ export default defineConfig({
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
   },
-  test: { include: ['src/**/*.test.ts'], environment: 'node', css: true },
+  preview: { headers: securityHeaders },
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', css: true },
 });
