@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { NODES_PER_SLICE, evaluate, planExpertMove, planMove } from './ai';
+import type { AiLevel } from './ai';
 import {
   applyMove,
   countDiscs,
@@ -171,9 +172,9 @@ describe('pass and end of game', () => {
 });
 
 describe('computer opponent', () => {
-  it('always returns a legal move at both levels', () => {
+  it('always returns a legal move at the three levels', () => {
     const board = initialBoard();
-    for (const level of ['facile', 'confirme'] as const) {
+    for (const level of ['facile', 'moyen', 'difficile'] as const) {
       const move = drain(planMove(board, 0, level, createRandom(11)));
       expect(move).not.toBeNull();
       expect(legalMoves(board, 0).map((candidate) => candidate.index)).toContain(move!.index);
@@ -228,5 +229,76 @@ describe('computer opponent', () => {
     const first = drain(planMove(board, 0, 'facile', createRandom(42)));
     const second = drain(planMove(board, 0, 'facile', createRandom(42)));
     expect(second!.index).toBe(first!.index);
+  });
+});
+
+/**
+ * Seeded level series: every game alternates which colour the first named
+ * strategy plays, and each side draws its randomness from its own stream.
+ * `greedy` stands in for a child who watches corners and mobility on each
+ * move (one-ply evaluation, no lookahead); `random` plays any legal move.
+ */
+type Strategy = AiLevel | 'greedy' | 'random';
+
+function chooseMove(board: Board, player: 0 | 1, strategy: Strategy, rand: () => number): number | null {
+  const moves = legalMoves(board, player);
+  if (moves.length === 0) return null;
+  if (strategy === 'random') return moves[Math.floor(rand() * moves.length)].index;
+  if (strategy === 'greedy') {
+    let best = moves[0].index;
+    let bestScore = -Infinity;
+    for (const move of moves) {
+      const score = evaluate(applyMove(board, player, move.index)!.board, player) + rand() * 0.01;
+      if (score > bestScore) {
+        bestScore = score;
+        best = move.index;
+      }
+    }
+    return best;
+  }
+  const planned = drain(planMove(board, player, strategy, rand));
+  return planned ? planned.index : null;
+}
+
+/** Wins for strategy `a` over `games` seeded games against `b`, colours alternated. Draws count for neither. */
+function seriesWins(a: Strategy, b: Strategy, games: number, seedBase: number): number {
+  let wins = 0;
+  for (let i = 0; i < games; i++) {
+    const aPlayer: 0 | 1 = i % 2 === 0 ? 0 : 1;
+    const randA = createRandom((seedBase + i) * 2 + 1);
+    const randB = createRandom((seedBase + i) * 2 + 2);
+    let board: Board = initialBoard();
+    let current: 0 | 1 = 0;
+    for (let turn = 0; turn < 300; turn++) {
+      const index = chooseMove(board, current, current === aPlayer ? a : b, current === aPlayer ? randA : randB);
+      if (index === null) {
+        if (legalMoves(board, current === 0 ? 1 : 0).length === 0) break;
+        current = current === 0 ? 1 : 0;
+        continue;
+      }
+      board = applyMove(board, current, index)!.board;
+      current = current === 0 ? 1 : 0;
+    }
+    const counts = countDiscs(board);
+    const winner = counts[0] === counts[1] ? null : counts[0] > counts[1] ? 0 : 1;
+    if (winner === aPlayer) wins++;
+  }
+  return wins;
+}
+
+describe('level series', () => {
+  it('moyen beats facile in a clear majority of 12 seeded games, colours alternated', () => {
+    expect(seriesWins('moyen', 'facile', 12, 3000)).toBeGreaterThanOrEqual(8);
+  });
+
+  it('difficile beats moyen in a clear majority of 12 seeded games, colours alternated', () => {
+    expect(seriesWins('difficile', 'moyen', 12, 4000)).toBeGreaterThanOrEqual(8);
+  }, 30000);
+
+  it('facile is beatable by a greedy child yet not absurd against random play', () => {
+    // A child playing one-ply corner/mobility moves wins most of 40 games...
+    expect(seriesWins('greedy', 'facile', 40, 2000)).toBeGreaterThanOrEqual(24);
+    // ...while facile still wins most games against a purely random opponent.
+    expect(seriesWins('facile', 'random', 40, 1000)).toBeGreaterThanOrEqual(24);
   });
 });
