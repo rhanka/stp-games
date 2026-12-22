@@ -38,6 +38,7 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  energy?: Energy;                  // src/core/energy.ts; by category when missing
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 

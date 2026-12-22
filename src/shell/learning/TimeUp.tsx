@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameMeta, GameModule } from '../../core/contract';
 import { Cover } from '../catalogue/Cover';
 import { GameTags } from '../catalogue/GameTags';
-import { suggestEducational } from '../catalogue/organise';
+import { isEducational, suggest } from '../catalogue/organise';
 import { preferences } from '../catalogue/preferences';
 import { Button } from '../components';
 import { useHold } from '../hold';
@@ -34,7 +34,7 @@ export function TimeUp({ meta, games, reason, stopped, asked, onGiven, onLeave }
   const title = useRef<HTMLHeadingElement>(null);
   const [adult, setAdult] = useState(false);
   // Chosen once: the list does not change under the finger.
-  const suggestions = useMemo(() => suggestEducational(games, preferences.state.peek().played), [games]);
+  const suggestions = useMemo(() => suggest(games, preferences.state.peek().played, isEducational), [games]);
   useEffect(() => {
     if (asked) title.current?.focus();
   }, [asked]);

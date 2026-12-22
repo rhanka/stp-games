@@ -1,17 +1,27 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
-import type { GameModule } from '../core/contract';
+import type { Energy, GameModule } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
-import { categoriesOf } from './catalogue/organise';
+import { existingGames } from './catalogue/existingGames';
+import { categoriesOf, energyOf } from './catalogue/organise';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
+});
+
+it('knows which games are lively', () => {
+  const metas = Object.values(modules).map(({ meta }) => meta);
+  const of = (energy: Energy) => metas.filter((meta) => energyOf(meta) === energy).map(({ id }) => id).sort();
+  expect(of('very-lively')).toEqual(['cascade', 'course']);
+  expect(of('lively')).toEqual(['briques', 'petit-saut', 'serpent']);
+  // Declared by each game or in the shared file, never guessed.
+  for (const meta of metas) expect(meta.energy ?? existingGames[meta.id]?.energy, meta.id).toBeDefined();
 });
 
 const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {

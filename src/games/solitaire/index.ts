@@ -29,6 +29,8 @@ const meta: GameMeta = {
   ],
   players: 1,
   categories: ['cartes', 'reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: VIEW,
   // A pastime: there is some planning, but the deal decides much of the round.
   educational: false,

@@ -2,8 +2,9 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
 import type { Renderer3D } from '../gl3d/types';
 import type { Category } from './categories';
+import type { Energy } from './energy';
 
-export type { Category, ReadonlySignal, Renderer, Renderer3D };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 export type InputEvent =
@@ -22,6 +23,7 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  energy?: Energy;                  // src/core/energy.ts; by category when missing
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
