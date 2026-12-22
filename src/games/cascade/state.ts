@@ -4,10 +4,21 @@ import type { Clears, Grid, Piece } from './rules';
 /** Durations in seconds. */
 export const CLEAR_TIME = 0.5;
 export const OVER_TIME = 0.8;
+/** How long the trail of an instant drop stays. Shorter than `CLEAR_TIME`: it is gone before any cell moves. */
+export const DROP_TIME = 0.3;
 /** Rows per second squared, for the cells that fall after a clear. */
 const SETTLE_GRAVITY = 60;
 
 export type Phase = 'fall' | 'clear' | 'settle' | 'over';
+
+export interface Drop {
+  /** The piece where it was let go. */
+  readonly from: Piece;
+  /** Rows it went down. */
+  readonly rows: number;
+  /** Seconds since the drop. */
+  age: number;
+}
 
 export interface CascadeState {
   phase: Phase;
@@ -25,6 +36,8 @@ export interface CascadeState {
   gained: number;
   /** Set during `clear` and `settle`. */
   clears: Clears | null;
+  /** The last instant drop, for its trail only: it never delays the game. */
+  drop: Drop | null;
   /** Rows fallen by each cell of `grid`, set during `settle`. */
   falls: readonly number[];
 }
