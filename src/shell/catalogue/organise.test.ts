@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
 import { existingGames } from './existingGames';
-import { arrange, categoryLabels, isEducational, matches, normalise } from './organise';
+import { arrange, categoryLabels, isEducational, matches, normalise, suggestEducational } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -73,6 +73,12 @@ it('keeps only the educational games when asked, and finds them by their tag', (
   expect(ids('', true)).toEqual(['m']);
   expect(ids('educatif', false)).toEqual(['m']);
   expect(ids('zebre', true)).toEqual([]);
+});
+
+it('suggests three educational games, the least recently played first', () => {
+  const some = ['d', 'c', 'b', 'a', 'e'].map((id) => game(id, id.toUpperCase(), { educational: id !== 'a' }));
+  expect(suggestEducational(some, { b: 9, d: 5 }).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
+  expect(suggestEducational(some.slice(3, 4), {})).toEqual([]);
 });
 
 it('describes only games that exist in the shared file', () => {

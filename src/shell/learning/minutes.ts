@@ -9,6 +9,9 @@ export const CHOICES = {
 } as const;
 export type Amount = keyof typeof CHOICES;
 
+/** What an adult can give at once, in minutes. */
+export const GIFTS = [10, 20, 30, 60] as const;
+
 export interface Settings extends Readonly<Record<Amount, number>> {
   readonly on: boolean;
   /** Four digits that replace the calculation, or null. */

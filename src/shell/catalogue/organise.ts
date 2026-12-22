@@ -51,6 +51,14 @@ export function matches(meta: GameMeta, query: string): boolean {
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
+/** Three educational games at most: those never played first, then those left aside for the longest time. */
+export function suggestEducational(games: readonly GameModule[], played: Preferences['played']): GameModule[] {
+  return games
+    .filter(({ meta }) => isEducational(meta))
+    .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
+    .slice(0, 3);
+}
+
 export interface Group {
   id: 'pinned' | 'all' | `category-${string}`;
   title: string;

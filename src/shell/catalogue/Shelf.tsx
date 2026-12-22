@@ -123,6 +123,7 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
       <details class="kept">
         <summary>Vos choix restent sur cet appareil</summary>
         <p>Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.</p>
+        <p>{t().notErasedHere}</p>
         <Button
           onClick={() => {
             preferences.erase();

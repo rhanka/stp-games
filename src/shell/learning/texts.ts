@@ -13,6 +13,7 @@ const fr = {
   left: (minutes: number) => (minutes > 0
     ? `Mode éducatif : il te reste environ ${minutesFr(minutes)} pour les autres jeux.`
     : 'Mode éducatif : les jeux éducatifs sont ouverts. Les autres attendent des minutes.'),
+  parents: 'Réglages des parents',
   notErasedHere: 'Les réglages des parents ne sont pas effacés ici : ils le sont depuis leur page.',
 
   // During and after a round, for the player
@@ -35,7 +36,7 @@ const fr = {
     stock: (game: string, perRound: number) =>
       `${game} t’attend. Une vraie partie d’un jeu éducatif, gagnée ou perdue, ajoute ${minutesFr(perRound)}.`,
     day: (game: string, perDay: number) =>
-      `Tu as joué ${minutesFr(perDay)} aux autres jeux aujourd’hui. ${game} t’attend demain.`,
+      `Les ${minutesFr(perDay)} d’aujourd’hui pour les autres jeux sont utilisées. ${game} t’attend demain.`,
     score: (score: number) => `Ton score : ${score}.`,
     pause: 'C’est aussi un bon moment pour une pause : bouger, boire un verre d’eau ou regarder dehors.',
     games: 'Ces jeux sont toujours ouverts',
@@ -89,7 +90,8 @@ const fr = {
       'Changer la date de l’appareil peut rouvrir la limite du jour.',
       'Tout reste sur cet appareil. Rien n’est envoyé.',
     ],
-    erase: 'Tout effacer et désactiver le mode',
+    erase: 'Tout effacer',
+    eraseHelp: 'Désactive le mode et supprime les minutes, les réglages et le code de cet appareil.',
     saved: 'C’est enregistré.',
     erased: 'Tout est effacé. Le mode éducatif est désactivé.',
     notKept: 'Ce navigateur n’enregistre pas les réglages : ils seront perdus à la fermeture de la page.',
@@ -108,6 +110,7 @@ export const texts: Readonly<Record<'fr' | 'en', LearningTexts>> = {
     left: (minutes) => (minutes > 0
       ? `Educational mode: you have about ${minutesEn(minutes)} left for the other games.`
       : 'Educational mode: the educational games are open. The others are waiting for minutes.'),
+    parents: 'Parent settings',
     notErasedHere: 'The parent settings are not erased here: use their own page.',
 
     soon: 'Your minutes are nearly used up.',
@@ -127,7 +130,7 @@ export const texts: Readonly<Record<'fr' | 'en', LearningTexts>> = {
       title: { stock: 'No minutes left for now', day: 'That’s all for today' },
       stock: (game, perRound) =>
         `${game} will wait for you. A real round of an educational game, won or lost, adds ${minutesEn(perRound)}.`,
-      day: (game, perDay) => `You played other games for ${minutesEn(perDay)} today. ${game} will wait for you until tomorrow.`,
+      day: (game, perDay) => `Today’s ${minutesEn(perDay)} for the other games are used up. ${game} will wait for you until tomorrow.`,
       score: (score) => `Your score: ${score}.`,
       pause: 'It is also a good time for a break: move around, drink some water or look outside.',
       games: 'These games are always open',
@@ -177,7 +180,8 @@ export const texts: Readonly<Record<'fr' | 'en', LearningTexts>> = {
         'Changing the date of the device can open the daily limit again.',
         'Everything stays on this device. Nothing is sent.',
       ],
-      erase: 'Erase everything and turn off the mode',
+      erase: 'Erase everything',
+      eraseHelp: 'Turns off the mode and removes the minutes, the settings and the code from this device.',
       saved: 'Saved.',
       erased: 'Everything is erased. The educational mode is off.',
       notKept: 'This browser does not keep the settings: they will be lost when the page is closed.',

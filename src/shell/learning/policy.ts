@@ -1,5 +1,5 @@
 // The educational mode as a session policy. Games know nothing about it.
-import { signal, type ReadonlySignal } from '@preact/signals';
+import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import type { SessionPolicy } from '../../core/session';
 import { secondsLeft, shortage, type Reward } from './minutes';
 import type { LearningStore } from './store';
@@ -11,6 +11,8 @@ export const SOON = 120;
 export const GRACE = 120;
 
 export interface LearningPolicy extends SessionPolicy {
+  /** True when the rounds of this game use minutes. */
+  readonly limited: ReadonlySignal<boolean>;
   /** What to show during a round: the minutes are nearly used, or used. */
   readonly notice: ReadonlySignal<'soon' | 'over' | null>;
   /** What the last round brought, or null. */
@@ -22,8 +24,8 @@ export function createLearningPolicy(store: LearningStore, educational: boolean)
   const notice = signal<'soon' | 'over' | null>(null);
   const reward = signal<Reward | null>(null);
   let grace = 0; // seconds already played in this round without any minutes
-  const isOn = () => store.state.peek().settings.on;
-  const counts = () => isOn() && !educational;
+  const isOn = computed(() => store.state.value.settings.on);
+  const limited = computed(() => isOn.value && !educational);
 
   const look = (now: number) => {
     const left = secondsLeft(store.state.peek(), now);
@@ -32,6 +34,7 @@ export function createLearningPolicy(store: LearningStore, educational: boolean)
   };
 
   return {
+    limited,
     notice,
     reward,
     refusal(_, now) {
@@ -45,14 +48,14 @@ export function createLearningPolicy(store: LearningStore, educational: boolean)
         grace = 0;
         reward.value = null;
         notice.value = null;
-        if (counts()) look(event.startedAt);
+        if (limited.peek()) look(event.startedAt);
       } else {
         notice.value = null;
-        reward.value = isOn() && educational ? store.earn(event) : null;
+        reward.value = isOn.peek() && educational ? store.earn(event) : null;
       }
     },
     spend(_, seconds, now) {
-      if (!counts()) {
+      if (!limited.peek()) {
         notice.value = null; // the mode can be turned off in another tab
         return null;
       }
