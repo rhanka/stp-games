@@ -1,5 +1,4 @@
 import './catalogue.css';
-import { signal } from '@preact/signals';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../../core/contract';
 import { Button } from '../components';
@@ -10,11 +9,9 @@ import { arrange } from './organise';
 import { PinButton } from './PinButton';
 import { PinOrder } from './PinOrder';
 import { preferences, type Sort } from './preferences';
+import { query } from './query';
 
 const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' };
-
-/** Kept while the page is open, so that coming back from a game finds the same list. Never stored. */
-const query = signal('');
 
 /** The games of the catalogue, with the search, the sort, the pins and what is kept on the device. */
 export function Shelf({ games }: { games: readonly GameModule[] }) {

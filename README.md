@@ -25,7 +25,7 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 ## Installation and offline play
 
 - The build writes `dist/sw.js`, a service worker that stores every published file. `npm run dev` does not use it.
-- An update waits for the next start, or for the player to accept it on the catalogue. It never interrupts a round.
+- An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round.
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
 - The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.
 
