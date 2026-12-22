@@ -217,6 +217,12 @@ form {
   accent-color: var(--st-semantic-action-primary);
 }
 
+.version {
+  margin-top: var(--st-foundation-spacing-6);
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+}
+
 /* Round */
 
 .play,
@@ -320,6 +326,22 @@ form {
   to {
     transform: scale(0.94);
   }
+}
+
+/* Over the top of the board: it must not resize the canvas, and the game under it still gets the touches. */
+.view-news {
+  position: absolute;
+  inset: var(--st-foundation-spacing-2) var(--st-foundation-spacing-2) auto;
+  pointer-events: none;
+}
+
+.view-news p {
+  padding: var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-feedback-warning);
+  border-radius: var(--st-radius-md);
+  background: var(--st-semantic-surface-raised);
+  box-shadow: var(--st-shadow-floating);
+  text-align: center;
 }
 
 .stage canvas {

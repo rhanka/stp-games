@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import { createSession, type RoundEvent } from '../core/session';
 import { createTutorial } from '../core/tutorial';
-import { failed3D, openView as open, type ViewEvents } from './openView';
+import { expireNews, failed3D, NEWS_TIME, openView as open, viewNews, type ViewEvents } from './openView';
 import { createStartForm } from './startForm';
 
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -13,6 +13,7 @@ const openView = <R>(session: Parameters<typeof open>[0], create: (scene: boolea
 beforeEach(() => {
   vi.clearAllMocks();
   failed3D.value = false;
+  viewNews.value = null;
 });
 afterEach(() => expect(error).not.toHaveBeenCalled());
 
@@ -95,6 +96,33 @@ it.each([
   tutorial.stop();
 });
 
+it('says once why the round is not in 3D', () => {
+  vi.useFakeTimers();
+  const { session } = setup(['2d', '3d']);
+  openView(session, only2D);
+  expect(viewNews.value).toMatch(/Pas de 3D.*appareil.*2D/);
+  // Hidden by the pause panel, it waits; then it leaves after its time.
+  expect(expireNews(true)).toBeUndefined();
+  expireNews(false)!();
+  vi.advanceTimersByTime(NEWS_TIME);
+  expect(viewNews.value).not.toBeNull();
+  expireNews(false);
+  vi.advanceTimersByTime(NEWS_TIME);
+  expect(viewNews.value).toBeNull();
+  // The next rounds are in 2D from the start, without a word.
+  session.restart();
+  openView(session, only2D);
+  expect(viewNews.value).toBeNull();
+  vi.useRealTimers();
+});
+
+it('says nothing about 3D when it works, when the player chose 2D, or when no view can start', () => {
+  openView(setup(['2d', '3d']).session, () => 'solid');
+  openView(setup(['2d', '3d'], { vue: '2d' }).session, only2D);
+  expect(() => openView(setup(['3d']).session, only2D)).toThrow();
+  expect(viewNews.value).toBeNull();
+});
+
 it('throws when no view can start', () => {
   expect(() => openView(setup(['3d']).session, only2D)).toThrow('no 3D here');
   const nothing = () => { throw new Error('no WebGL2'); };
@@ -150,6 +178,7 @@ it('starts the same round again in 2D when the scene does not come back', () => 
   events.onLost();
   events.onRestore(new Error('no scene'));
   expect([session.blocked.value, view.scene, in3D(), failed3D.value]).toEqual([null, false, false, true]);
+  expect(viewNews.value).toContain('interrompue');
   expect(randoms).toEqual([randoms[0], randoms[0]]);
   expect(draw).toHaveBeenCalledOnce();
   expect(session.state.value.phase).toBe('paused');
