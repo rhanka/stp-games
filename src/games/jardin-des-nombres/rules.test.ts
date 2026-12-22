@@ -164,6 +164,15 @@ describe('the guarantee that a solution exists', () => {
     }
   });
 
+  it('prefers targets above 10 at Addition jusqu’à 20 when the board offers one', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const board = generateBoard(createRandom(seed * 13 + 7));
+      const choice = chooseTarget(board, createRandom(seed * 29 + 3), 'add20');
+      expect(choice.target).toBeGreaterThan(10);
+      expect(choice.target).toBeLessThanOrEqual(20);
+    }
+  });
+
   it('still offers a pair on a pathological all-nines board', () => {
     const board = Array.from({ length: TILE_COUNT }, () => 9);
     for (const level of LEVELS) {

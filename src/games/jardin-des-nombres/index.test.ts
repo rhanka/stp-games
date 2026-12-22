@@ -14,7 +14,7 @@ import gameModule, {
   TILE_SIZE,
   tileCenter,
 } from './index';
-import { ROUND_TARGETS, findPath, isValidPath, maxPathLength, neighbours } from './rules';
+import { ROUND_TARGETS, coordOf, findPath, isValidPath, maxPathLength, neighbours } from './rules';
 import type { Coord, LevelId } from './rules';
 
 /**
@@ -35,6 +35,20 @@ function readBoardAndTarget(game: GameInstance): { board: number[]; target: numb
 
 function buttonCenter(rect: { x: number; y: number; width: number; height: number }): { x: number; y: number } {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+}
+
+function moveTo(game: GameInstance, x: number, y: number): void {
+  game.input({ type: 'pointer', phase: 'move', x, y });
+}
+
+function downAt(game: GameInstance, x: number, y: number): void {
+  game.input({ type: 'pointer', phase: 'down', x, y });
+}
+
+function renderedTexts(game: GameInstance): string[] {
+  const r = createRecordingRenderer(gameModule.meta.view);
+  game.render(r);
+  return r.texts();
 }
 
 /** A valid path starting at the given tile, within the level length, or null. */
@@ -184,5 +198,239 @@ describe('keyboard and hint button', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     expect(r.texts()).toContain('Touche des tuiles voisines');
+  });
+
+  it('gives the hint with secondary when the path is empty', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 5, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const { board } = readBoardAndTarget(game);
+    press(game, 'secondary');
+    expect(game.status.value).toContain('Indice');
+    const hintMatch = /ligne (\d+), colonne (\d+)/.exec(game.status.value);
+    expect(hintMatch).not.toBeNull();
+    const first: Coord = {
+      row: Number(hintMatch?.[1]) - 1,
+      col: Number(hintMatch?.[2]) - 1,
+    };
+    press(game, 'primary');
+    const value = board[first.row * 5 + first.col];
+    expect(renderedTexts(game)).toContain(`${value} = ${value}`);
+  });
+
+  it('moves the cursor with the arrow keys', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 5, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const { board } = readBoardAndTarget(game);
+    // seed precondition: the mirrored corner holds a different value
+    expect(board[0]).not.toBe(board[4]);
+    expect(board[0]).not.toBe(board[20]);
+    press(game, 'left');
+    press(game, 'left');
+    press(game, 'up');
+    press(game, 'up');
+    press(game, 'primary');
+    expect(renderedTexts(game)).toContain(`${board[0]} = ${board[0]}`);
+  });
+});
+
+describe('dragging and hovering', () => {
+  it('keeps the tile under a moving finger and completes the path by dragging', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 7, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const { board, target } = readBoardAndTarget(game);
+    const solution = findPath(board, target, 'add10') as Coord[];
+    const firstCentre = tileCenter(solution[0]);
+    downAt(game, firstCentre.x, firstCentre.y);
+    moveTo(game, firstCentre.x + 4, firstCentre.y + 3);
+    moveTo(game, firstCentre.x - 3, firstCentre.y + 2);
+    moveTo(game, firstCentre.x + 2, firstCentre.y - 2);
+    const firstValue = board[solution[0].row * 5 + solution[0].col];
+    expect(renderedTexts(game)).toContain(`${firstValue} = ${firstValue}`);
+    for (const coord of solution.slice(1)) {
+      const centre = tileCenter(coord);
+      moveTo(game, centre.x, centre.y);
+      moveTo(game, centre.x + 3, centre.y - 2);
+    }
+    expect(game.score.value).toBeGreaterThan(0);
+  });
+
+  it('keeps the previous tile when dragging back onto it', () => {
+    let game: GameInstance | null = null;
+    let board: number[] = [];
+    let solution: Coord[] = [];
+    for (let seed = 1; seed <= 80 && !game; seed++) {
+      const candidate = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+      );
+      const read = readBoardAndTarget(candidate);
+      const found = findPath(read.board, read.target, 'add10');
+      if (found && found.length >= 3) {
+        game = candidate;
+        board = read.board;
+        solution = found;
+      }
+    }
+    expect(game).not.toBeNull();
+    const active = game as GameInstance;
+    const firstCentre = tileCenter(solution[0]);
+    const secondCentre = tileCenter(solution[1]);
+    downAt(active, firstCentre.x, firstCentre.y);
+    moveTo(active, secondCentre.x, secondCentre.y);
+    moveTo(active, firstCentre.x, firstCentre.y);
+    const a = board[solution[0].row * 5 + solution[0].col];
+    const b = board[solution[1].row * 5 + solution[1].col];
+    const texts = renderedTexts(active);
+    expect(texts).toContain(`${a} = ${a}`);
+    expect(texts).not.toContain(`${a} + ${b} = ${a + b}`);
+  });
+
+  it('ignores mouse hover on the next target after a flower', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 7, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const { board, target } = readBoardAndTarget(game);
+    const solution = findPath(board, target, 'add10') as Coord[];
+    for (const coord of solution) {
+      const centre = tileCenter(coord);
+      tap(game, centre.x, centre.y);
+    }
+    expect(game.score.value).toBeGreaterThan(0);
+    advance(game, 1.2);
+    expect(game.outcome.value).toBeNull();
+    const score = game.score.value;
+    const corner = tileCenter({ row: 0, col: 0 });
+    moveTo(game, corner.x, corner.y);
+    expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+    expect(game.score.value).toBe(score);
+  });
+});
+
+describe('path limits and refill', () => {
+  it('does not flower a single tile worth the target', () => {
+    let checked = false;
+    for (let seed = 1; seed <= 80 && !checked; seed++) {
+      const game = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+      );
+      const { board, target } = readBoardAndTarget(game);
+      const index = board.indexOf(target);
+      if (index < 0) continue;
+      const centre = tileCenter(coordOf(index));
+      tap(game, centre.x, centre.y);
+      expect(game.status.value).toContain('deux tuiles');
+      advance(game, 1.0);
+      expect(game.score.value).toBe(0);
+      expect(game.outcome.value).toBeNull();
+      checked = true;
+    }
+    expect(checked).toBe(true);
+  });
+
+  it('does not flower an overshooting path and clears the warning with Effacer', () => {
+    let checked = false;
+    for (let seed = 1; seed <= 80 && !checked; seed++) {
+      const game = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+      );
+      const { board, target } = readBoardAndTarget(game);
+      let pair: [Coord, Coord] | null = null;
+      for (let row = 0; row < 5 && !pair; row++) {
+        for (let col = 0; col < 4 && !pair; col++) {
+          if (board[row * 5 + col] + board[row * 5 + col + 1] > target) {
+            pair = [{ row, col }, { row, col: col + 1 }];
+          }
+        }
+      }
+      if (!pair) continue;
+      for (const coord of pair) {
+        const centre = tileCenter(coord);
+        tap(game, centre.x, centre.y);
+      }
+      expect(game.status.value).toContain('Trop grand');
+      advance(game, 0.7);
+      expect(game.score.value).toBe(0);
+      const clearCentre = buttonCenter(BUTTON_CLEAR);
+      tap(game, clearCentre.x, clearCentre.y);
+      expect(game.status.value).not.toContain('Trop grand');
+      expect(game.status.value).toContain('Cible');
+      expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+      checked = true;
+    }
+    expect(checked).toBe(true);
+  });
+
+  it('clears the neighbour warning after a valid neighbouring tile', () => {
+    let checked = false;
+    for (let seed = 1; seed <= 80 && !checked; seed++) {
+      const game = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+      );
+      const { board, target } = readBoardAndTarget(game);
+      const neighbour: Coord =
+        board[0] + board[1] < target
+          ? { row: 0, col: 1 }
+          : board[0] + board[5] < target
+            ? { row: 1, col: 0 }
+            : { row: -1, col: -1 };
+      if (neighbour.row < 0) continue;
+      const corner = tileCenter({ row: 0, col: 0 });
+      const opposite = tileCenter({ row: 4, col: 4 });
+      tap(game, corner.x, corner.y);
+      tap(game, opposite.x, opposite.y);
+      expect(game.status.value).toContain('voisine');
+      const centre = tileCenter(neighbour);
+      tap(game, centre.x, centre.y);
+      expect(game.status.value).not.toContain('Choisis');
+      expect(game.status.value).toContain('Cible');
+      checked = true;
+    }
+    expect(checked).toBe(true);
+  });
+
+  it('refills the flowered tiles with new tiles', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 7, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const before = readBoardAndTarget(game);
+    const solution = findPath(before.board, before.target, 'add10') as Coord[];
+    for (const coord of solution) {
+      const centre = tileCenter(coord);
+      tap(game, centre.x, centre.y);
+    }
+    advance(game, 1.2);
+    const after = readBoardAndTarget(game);
+    expect(after.board).not.toEqual(before.board);
+  });
+
+  it('charges points for the hint', () => {
+    const seed = 9;
+    const probe = gameModule.create(
+      createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const { board, target } = readBoardAndTarget(probe);
+    const hintCentre = buttonCenter(BUTTON_HINT);
+    tap(probe, hintCentre.x, hintCentre.y);
+    const hintMatch = /ligne (\d+), colonne (\d+)/.exec(probe.status.value);
+    expect(hintMatch).not.toBeNull();
+    const first: Coord = {
+      row: Number(hintMatch?.[1]) - 1,
+      col: Number(hintMatch?.[2]) - 1,
+    };
+    const path = findPathStartingAt(board, target, 'add10', first) as Coord[];
+    const complete = (useHint: boolean): number => {
+      const game = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { level: 'add10' } }),
+      );
+      if (useHint) tap(game, hintCentre.x, hintCentre.y);
+      for (const coord of path) {
+        const centre = tileCenter(coord);
+        tap(game, centre.x, centre.y);
+      }
+      return game.score.value ?? 0;
+    };
+    expect(complete(false) - complete(true)).toBe(30);
   });
 });
