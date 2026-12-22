@@ -1,6 +1,6 @@
 /** Draws a game of chess. Reads the scene, never changes it. */
 import { mix, withAlpha } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
 import {
   BOARD, BOARD_BOTTOM, BOARD_TOP, PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON,
   promotionTile, squarePosition, type Box,
@@ -24,10 +24,12 @@ export interface Scene {
   /** Square under the finger while it is held down, or -1. */
   readonly hover: number;
   readonly drag: { readonly square: number; readonly x: number; readonly y: number } | null;
+  /** A finger is down: a board that turned now would put another square under it. */
+  readonly held: boolean;
   /** Move being shown, from 0 to 1. */
   readonly animation: { readonly played: PlayedMove; readonly progress: number } | null;
   /** Touched square where nothing can start; its mark grows while `progress` goes from 0 to 1. */
-  readonly hint: { readonly square: number; readonly progress: number } | null;
+  readonly mark: { readonly square: number; readonly progress: number } | null;
   /** Promotion being chosen; `index` is the marked choice, or -1. */
   readonly promotion: { readonly index: number } | null;
   /** Name of the player of each side. */
@@ -35,32 +37,37 @@ export interface Scene {
   readonly canTakeBack: boolean;
 }
 
-interface Palette {
+export interface Palette {
   light: Color;
   dark: Color;
   lightSquare: Color;
   darkSquare: Color;
 }
 
-function palette(r: Renderer): Palette {
-  const { light, dark } = tones(r.theme);
-  const base = r.theme.dark ? mix(light, dark, 0.22) : light;
-  return { light, dark, lightSquare: mix(base, r.theme.accent, 0.1), darkSquare: mix(base, r.theme.accent, 0.42) };
+export function palette(theme: Theme): Palette {
+  const { light, dark } = tones(theme);
+  const base = theme.dark ? mix(light, dark, 0.22) : light;
+  return { light, dark, lightSquare: mix(base, theme.accent, 0.1), darkSquare: mix(base, theme.accent, 0.42) };
 }
 
 export function drawScene(r: Renderer, scene: Scene): void {
-  const colors = palette(r);
+  const colors = palette(r.theme);
   r.clear();
   drawBoard(r, scene, colors);
   drawPieces(r, scene);
   drawFocus(r, scene, colors);
-  drawHint(r, scene, colors);
+  drawMark(r, scene, colors);
+  drawOver(r, scene, colors);
+  drawDrag(r, scene);
+}
+
+/** Players, button and promotion choice: the same over the 2D board and over the 3D one. */
+export function drawOver(r: Renderer, scene: Scene, colors: Palette): void {
   const top = -scene.bottom as Side;
   drawPlayer(r, scene, top, 13, 32, BOARD);
   drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8);
   drawTakeBack(r, scene, colors);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
-  drawDrag(r, scene);
 }
 
 function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
@@ -176,7 +183,7 @@ function drawCastling(r: Renderer, scene: Scene, arrival: number, rook: number):
 }
 
 /** Two opposite arrows, one above the other: the king and the rook pass each other. */
-function drawCastlingSign(r: Renderer, cx: number, cy: number, radius: number): void {
+export function drawCastlingSign(r: Renderer, cx: number, cy: number, radius: number): void {
   const { light, dark } = tones(r.theme);
   r.circle(cx, cy, radius, light);
   r.circle(cx, cy, radius - 1.5, dark);
@@ -191,9 +198,12 @@ function drawCastlingSign(r: Renderer, cx: number, cy: number, radius: number): 
 
 function drawCheckBadge(r: Renderer, scene: Scene): void {
   const { x, y } = squarePosition(scene.match.position.kingSquare(scene.match.turn), scene.bottom);
+  drawExclamation(r, x + SQUARE - 8, y + 8);
+}
+
+/** The badge of a king in check. */
+export function drawExclamation(r: Renderer, cx: number, cy: number): void {
   const { light } = tones(r.theme);
-  const cx = x + SQUARE - 8;
-  const cy = y + 8;
   r.circle(cx, cy, 8.5, light);
   r.circle(cx, cy, 7, mix(r.theme.error, tones(r.theme).dark, 0.2));
   // An exclamation mark.
@@ -202,13 +212,16 @@ function drawCheckBadge(r: Renderer, scene: Scene): void {
 }
 
 /** A question mark in the corner of the square, clear of the finger and of the piece. */
-function drawHint(r: Renderer, { hint, bottom }: Scene, colors: Palette): void {
-  if (!hint) return;
-  const { x, y } = squarePosition(hint.square, bottom);
+function drawMark(r: Renderer, { mark, bottom }: Scene, colors: Palette): void {
+  if (!mark) return;
+  const { x, y } = squarePosition(mark.square, bottom);
   r.rect(x, y, SQUARE, SQUARE, withAlpha(colors.dark, 0.15));
-  const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress;
-  const cx = x + SQUARE - 10;
-  const cy = y + 10;
+  const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress;
+  drawQuestion(r, x + SQUARE - 10, y + 10, scale, colors);
+}
+
+/** The badge of a touch that starts nothing. */
+export function drawQuestion(r: Renderer, cx: number, cy: number, scale: number, colors: Palette): void {
   r.circle(cx, cy, 9.5 * scale, colors.light);
   r.circle(cx, cy, 8 * scale, colors.dark);
   r.text('?', cx, cy, 12 * scale, colors.light, { weight: 'bold' });

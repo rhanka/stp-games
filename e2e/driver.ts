@@ -389,7 +389,8 @@ export class Driver {
   }
 
   private async tabTo(reached: () => Promise<boolean>, what: string) {
-    for (let i = 0; i < 100; i++) {
+    // Two stops per game in the catalogue: enough for a hundred games.
+    for (let i = 0; i < 250; i++) {
       if (await reached()) return;
       await this.page.keyboard.press('Tab');
     }

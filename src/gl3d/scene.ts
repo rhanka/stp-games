@@ -46,8 +46,8 @@ const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
 
 /** Turns the calls of a game into instance data, with no WebGL: the renderer uploads it, the tests read it. */
 export class Scene implements Renderer3D {
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   theme: Theme;
   reducedMotion: boolean;
 

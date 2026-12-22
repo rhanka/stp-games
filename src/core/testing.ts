@@ -1,9 +1,10 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
-import type { GameContext, GameInstance, GameMeta } from './contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
+import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
 
 export { STEP };
 
@@ -12,10 +13,13 @@ export interface TestContextInit {
   /** When given, its option defaults are applied, as the shell does. */
   meta?: GameMeta;
   options?: Record<string, string>;
+  /** Position of a tutorial step. */
+  prepared?: string;
+  did?: (action: string) => void;
 }
 
-export function createTestContext({ seed = 1, meta, options = {} }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options } };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
@@ -139,4 +143,104 @@ export function press(game: GameInstance, action: 'up' | 'down' | 'left' | 'righ
 export function tap(game: GameInstance, x: number, y: number): void {
   game.input({ type: 'pointer', phase: 'down', x, y });
   game.input({ type: 'pointer', phase: 'up', x, y });
+}
+
+/** Longest French text of a tutorial step or of a hint. */
+export const HELP_LIMIT = 60;
+
+const SWIPES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+
+/** What a finger can do in one gesture: a tap on the target, or a swipe from it. */
+function gesturesOf(meta: GameMeta, index: number): InputEvent[][] {
+  const { x, y, width, height } = meta.tutorial![index].target ?? { x: 0, y: 0, ...meta.view };
+  const from = { x: x + width / 2, y: y + height / 2 };
+  const drag = (dx: number, dy: number): InputEvent[] => [
+    { type: 'pointer', phase: 'down', ...from },
+    ...[0.5, 1].map((t): InputEvent => ({ type: 'pointer', phase: 'move', x: from.x + dx * t, y: from.y + dy * t })),
+    { type: 'pointer', phase: 'up', x: from.x + dx, y: from.y + dy },
+  ];
+  const reach = Math.min(meta.view.width, meta.view.height) * 0.25;
+  return [
+    drag(0, 0),
+    ...(['up', 'down', 'left', 'right'] as const).map((direction) => [
+      ...drag(SWIPES[direction][0] * reach, SWIPES[direction][1] * reach),
+      { type: 'swipe', direction } as const,
+    ]),
+  ];
+}
+
+function run(tutorial: Tutorial, seconds: number, until = () => false) {
+  for (let i = 0; i < seconds / STEP && !until(); i++) tutorial.session.tick(STEP);
+}
+
+function perform(tutorial: Tutorial, gesture: readonly InputEvent[]): boolean {
+  for (const event of gesture) tutorial.session.input(event);
+  run(tutorial, 3, () => tutorial.completed.peek());
+  return tutorial.completed.peek();
+}
+
+/**
+ * Problems of a declared tutorial, in English; empty when it respects the contract. Every step is played in the real game,
+ * once after skipping the previous ones and once after playing them.
+ */
+export function checkTutorial(module: GameModule): string[] {
+  const { meta } = module;
+  const { tutorial: steps, view } = meta;
+  if (!steps) return [];
+  const problems: string[] = [];
+  if (steps.length < 3 || steps.length > 6) problems.push('needs three to six steps');
+
+  steps.forEach((step, i) => {
+    const name = `step ${i + 1}`;
+    for (const text of [step.text, step.keys]) {
+      if (text === undefined) continue;
+      if ([...text].length > HELP_LIMIT) problems.push(`${name}: text longer than ${HELP_LIMIT} characters`);
+      if (!/^[^\s.!?…][^.!?…]*[.!?…]$/.test(text)) problems.push(`${name}: text is not one sentence`);
+    }
+    if (step.target) {
+      const { x, y, width, height } = step.target;
+      const inside = x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= view.width && y + height <= view.height;
+      if (!inside) problems.push(`${name}: target outside the view`);
+    }
+    const chosen = step.start?.options ?? {};
+    const resolved = resolveOptions(meta, chosen);
+    for (const [id, value] of Object.entries(chosen)) {
+      if (resolved[id] !== value) problems.push(`${name}: unknown option ${id}=${value}`);
+    }
+  });
+  if (problems.length > 0) return problems;
+
+  for (const played of [false, true]) {
+    const path: InputEvent[][] = [];
+    /** A new tutorial at this step. */
+    const reach = (index: number) => {
+      const tutorial = createTutorial(module)!;
+      for (let i = 0; i < index; i++) {
+        if (played && path[i].length > 0) {
+          perform(tutorial, path[i]);
+          run(tutorial, STEP_PAUSE / 1000);
+        }
+        tutorial.next();
+      }
+      return tutorial;
+    };
+    for (const [i, step] of steps.entries()) {
+      const name = `step ${i + 1}, previous steps ${played ? 'played' : 'skipped'}`;
+      const tutorial = reach(i);
+      tutorial.session.render(createRecordingRenderer(view));
+      const { phase } = tutorial.session.state.peek();
+      tutorial.stop();
+      if (phase !== 'playing') return [...problems, `${name}: the game is ${phase}`];
+
+      const gesture = step.action === undefined ? [] : gesturesOf(meta, i).find((candidate) => {
+        const attempt = reach(i);
+        const done = perform(attempt, candidate);
+        attempt.stop();
+        return done;
+      });
+      if (!gesture) problems.push(`${name}: no tap on the target and no swipe reports "${step.action}"`);
+      path.push(gesture ?? []);
+    }
+  }
+  return problems;
 }

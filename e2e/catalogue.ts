@@ -10,7 +10,7 @@ export type View = '2D' | '3D';
 export const directory = join(import.meta.dirname, '../src/games');
 export const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
-/** Games that offer a 3D view beside the 2D one, which is their default. catalogue.unit.ts compares this list with the option `vue`. */
+/** Games that offer a 3D view beside the 2D one. catalogue.unit.ts compares this list with the option `vue`. */
 export const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
 
 /** The views to film: null for a game with a single one. */

@@ -10,8 +10,9 @@ import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, t
 import { MAX_STATUS, describeEnding, describeHint } from './texts';
 
 const { meta } = module;
+// The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
 const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
-  new ChessGame(createTestContext({ seed, meta, options }), fen);
+  new ChessGame(createTestContext({ seed, meta, options: { vue: '2d', ...options } }), fen);
 
 const centre = (name: string, bottom: Side = WHITE) => {
   const { x, y } = squarePosition(squareFrom(name), bottom);
@@ -38,7 +39,7 @@ const pieceAt = (game: ChessGame, name: string) => game.match.position.board[squ
 
 describe('full rounds', () => {
   it('plays a two-player round by touch until the outcome', () => {
-    const game = module.create(createTestContext({ meta, options: { mode: 'duo' } }));
+    const game = module.create(createTestContext({ meta, options: { mode: 'duo', vue: '2d' } }));
     for (const move of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) {
       expect(game.outcome.value).toBeNull();
       tap(game, ...centre(move.slice(0, 2)));
@@ -184,7 +185,7 @@ describe('touch where nothing can start', () => {
     expect(before.texts()).not.toContain('?');
     point(game, 'down', centre(name));
     expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
-    expect(squareName(game.hint!.square)).toBe(name);
+    expect(squareName(game.mark!.square)).toBe(name);
     expect(draw(game).texts()).toContain('?'); // not only a colour
     point(game, 'up', centre(name));
     advance(game, 5);
@@ -199,20 +200,20 @@ describe('touch where nothing can start', () => {
     tapSquare(game, 'd5');
     expect(draw(game).calls).not.toEqual(first);
     tapSquare(game, 'g1');
-    expect([game.hint, game.status.value]).toEqual([null, 'Cavalier en g1 : 2 cases possibles.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'Cavalier en g1 : 2 cases possibles.']);
     tapSquare(game, 'g1');
     tapSquare(game, 'e4');
     tapBox(game, TAKE_BACK_BUTTON);
-    expect([game.hint, game.status.value]).toEqual([null, 'Rien à reprendre pour l’instant.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'Rien à reprendre pour l’instant.']);
   });
 
   it('answers to the keyboard, until the cursor moves', () => {
     const game = start();
     for (const action of ['up', 'up', 'up', 'primary'] as const) press(game, action); // the first one shows the cursor on e2
-    expect(squareName(game.hint!.square)).toBe('e4');
+    expect(squareName(game.mark!.square)).toBe('e4');
     expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
     press(game, 'left');
-    expect([game.hint, game.status.value]).toEqual([null, 'À toi de jouer avec les Blancs.']);
+    expect([game.mark, game.status.value]).toEqual([null, 'À toi de jouer avec les Blancs.']);
   });
 
   it('names the side to play with two players, and the check', () => {
@@ -410,8 +411,8 @@ describe('options', () => {
       const values = resolveOptions(meta, { mode });
       return meta.options!.filter((option) => optionApplies(option, values)).map(({ id }) => id);
     };
-    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp']);
-    expect(shown('duo')).toEqual(['mode', 'plateau']);
+    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp', 'vue']);
+    expect(shown('duo')).toEqual(['mode', 'plateau', 'vue']);
     expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(['Facile', 'Moyen', 'Difficile']);
   });
 

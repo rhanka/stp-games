@@ -1,0 +1,160 @@
+name: Release
+
+# Publishes one GitHub release per version. How to use and verify it: docs/RELEASE.md.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions: {}
+
+# One release at a time; a running one is never interrupted.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # Never from a fork. A manual run can be started from any branch, but only main is released.
+    if: github.repository == 'rhanka/stp-games' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      # The whole history and the tags, for the checks of the next step.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          version=$(jq -r .version package.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version of package.json is not of the form 1.2.3'
+          tag="v$version"
+          commit=$(git rev-parse HEAD)
+          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF != "refs/tags/$tag" ]]; then
+            fail "The tag does not match the version of package.json, $version"
+          fi
+          git merge-base --is-ancestor "$commit" origin/main || fail 'This commit is not on main'
+          if git rev-parse --quiet --verify "refs/tags/$tag" && [[ $(git rev-parse "refs/tags/$tag^{commit}") != "$commit" ]]; then
+            fail "The tag $tag already exists on another commit: increase the version of package.json"
+          fi
+          # Only saves time: the last job refuses an existing release by itself.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            fail "The release $tag already exists: increase the version of package.json"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      # No dependency cache here: what gets published is installed from the lock file only.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      # Types, tests, then the only build of this workflow.
+      - run: npm run check
+      - run: node scripts/release.mjs
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 7
+
+  # The browser check of CI, on the content of the archive itself.
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      # By id, here and below: an artifact replaced during the run gets another id.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: release
+      - name: Unpack the archive into dist
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          mkdir dist
+          tar -xzf "release/stp-games-$VERSION.tar.gz" -C dist
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check
+          path: e2e-output
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The jobs that can sign or publish run no code of the repository or of its dependencies.
+  attest:
+    needs: [build, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: release
+      # Without a predicate, this action writes the SLSA build provenance.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.manifest.json
+
+  # After the attestation, so that every published release can be verified.
+  publish:
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: release
+      # Refuses a tag that already has a release. The release stays a draft until every file is uploaded.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          gh release create "v$VERSION" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" \
+            --title "v$VERSION" \
+            --notes "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md" \
+            --generate-notes

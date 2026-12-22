@@ -28,7 +28,7 @@ export default defineConfig({
   // Two projects, run by two commands: the time spent on the ergonomics report never shortens the game checks.
   // Each has its own output directory, because a run empties the one of its project.
   projects: [
-    { name: 'games', testMatch: 'games.spec.ts', outputDir: 'e2e-output/results' },
+    { name: 'games', testMatch: ['games.spec.ts', 'catalogue.spec.ts'], outputDir: 'e2e-output/results' },
     { name: 'ergonomics', testMatch: 'ergonomics.spec.ts', outputDir: 'e2e-output/ergonomics-results' },
   ],
   webServer: {

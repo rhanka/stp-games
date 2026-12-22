@@ -32,6 +32,10 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
 - The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.
 
+## Releases
+
+[docs/RELEASE.md](docs/RELEASE.md) explains how to publish a version, and how a host verifies and serves it.
+
 ## Add a game
 
 A game is one directory, `src/games/<id>/`. The catalogue finds it by itself; no shared file needs an edit.
@@ -39,7 +43,8 @@ A game is one directory, `src/games/<id>/`. The catalogue finds it by itself; no
 1. Read the [game contract](docs/GAME_CONTRACT.md): the interface, the renderer and the quality bar.
 2. Use the [core API](docs/CORE_API.md) for input, randomness and test helpers.
 3. Keep the pure rules in `rules.ts`, tested in `rules.test.ts`.
-4. Run `npm run check`, then open a pull request.
+4. Choose its categories and its picture: see [the catalogue](docs/CATALOGUE.md). Both are optional.
+5. Run `npm run check`, then open a pull request.
 
 Names, art, sounds and layouts must be original.
 

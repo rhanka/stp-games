@@ -1,8 +1,8 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
-import { ids, idsIn3D } from './catalogue';
+import { ids } from './catalogue';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds, phone, roundOf } from './games';
+import { fullRounds, otherViews, phone, roundOf } from './games';
 import { FIXED, requested } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */
@@ -70,8 +70,10 @@ for (const device of ['phone', 'desktop'] as const) {
     for (const id of played) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
     }
-    for (const id of idsIn3D.filter((game) => played.includes(game))) {
-      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
+    for (const id of played) {
+      for (const label of otherViews.get(id) ?? []) {
+        test(`${id} in ${label}`, async ({ page }) => playable(new Driver(page, device, id, label)));
+      }
     }
   });
 }

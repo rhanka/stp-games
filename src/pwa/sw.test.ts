@@ -200,6 +200,22 @@ describe('deployments', () => {
     expect(worker.fetch).toHaveBeenCalledOnce();
   });
 
+  it('publishes the announcement of a new address as an ordinary update, which waits and plays offline', async () => {
+    const first = start(await publish(build), base);
+    await first.run('install');
+    await first.run('activate');
+    const moved = { ...build, 'index.html': '<script src="./assets/index-2.js">', 'assets/index-2.js': 'https://games.example/' };
+    const worker = start(await publish(moved), base, first.caches);
+    await worker.run('install');
+    expect(worker.self.skipWaiting).not.toHaveBeenCalled();
+    await worker.run('activate');
+    expect(worker.self.registration.unregister).not.toHaveBeenCalled();
+    worker.fetch.mockClear();
+    expect(await worker.request(base, { mode: 'navigate' })).toBe(moved['index.html']);
+    expect(await worker.request(`${base}assets/index-2.js`)).toBe('https://games.example/');
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
   it('removes itself when retired', async () => {
     const first = start(await publish(build), base);
     await first.run('install');
