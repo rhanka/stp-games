@@ -3,8 +3,9 @@
  *
  * Two modes over the same word entry.
  * - `deviner`: guess one letter at a time. A letter present in the word reveals every
- *   occurrence (accented letters are found by their plain letter, E for É, E, È...).
+ *   occurrence (accented letters are found by their plain letter, E for É, È, Ê...).
  *   A letter absent from the word costs one petal; MAX_MISTAKES misses end the round.
+ *   (plain-letter matching is only for guessing; ordering mode compares the displayed letters)
  * - `ordonner`: the letters of the word lie shuffled in a tray. Tap letters in order
  *   to build the word; tap a placed letter, or ask for the last one to be removed, to
  *   take it back. The round is won when the placed letters spell the word.
@@ -177,7 +178,7 @@ export function toggleTile(state: RoundState, tileIndex: number): ToggleResult {
     return 'removed';
   }
   state.placed.push(tile.id);
-  if (state.placed.length === state.letters.length && placedPlain(state) === state.plain) {
+  if (state.placed.length === state.letters.length && placedLetters(state).join('') === state.entry.word) {
     state.over = true;
     state.won = true;
   }
@@ -213,8 +214,20 @@ export function isWrongOrder(state: RoundState): boolean {
     state.mode === 'ordonner' &&
     !state.over &&
     state.placed.length === state.letters.length &&
-    placedPlain(state) !== state.plain
+    placedLetters(state).join('') !== state.entry.word
   );
+}
+
+/** Real plain words anagrams of listed words can make, beyond the game lists themselves. */
+const EXTRA_REAL_PLAIN = new Set(['niche', 'loin', 'genie', 'source', 'melon', 'care', 'shore']);
+
+/** True when the full answer spells a different real word (from the game lists or common words). */
+export function isPlacedRealWord(state: RoundState): boolean {
+  if (state.mode !== 'ordonner' || state.placed.length !== state.letters.length) return false;
+  const plain = placedPlain(state);
+  if (plain === state.plain) return false;
+  if (EXTRA_REAL_PLAIN.has(plain)) return true;
+  return wordsFor(state.lang, 'tous').some((entry) => plainForm(entry.word) === plain);
 }
 
 /** Display letters of the answer built so far, in placement order. */

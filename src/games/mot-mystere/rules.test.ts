@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import {
-  buildRound, clearPlaced, createRound, guessLetter, isRevealed, isWrongOrder, MAX_MISTAKES, petalsLeft,
+  buildRound, clearPlaced, createRound, guessLetter, isPlacedRealWord, isRevealed, isWrongOrder, MAX_MISTAKES, petalsLeft,
   plainForm, plainLetter, placedPlain, removeLast, revealedSlots, scrambleTray, scoreOf, toggleTile, wordsFor,
   type RoundState,
 } from './rules';
@@ -58,9 +58,19 @@ describe('texts', () => {
   it('keeps every status within one line at 360 px', () => {
     const lines = [
       fr.startGuess, fr.startOrder, fr.found('Z'), fr.missed('Z', 7), fr.already('Z'), fr.invalid,
-      fr.wonGuess, fr.lostGuess, fr.placed, fr.removed, fr.cleared, fr.wrongOrder, fr.wonOrder,
+      fr.wonGuess, fr.lostGuess, fr.placed, fr.removed, fr.cleared, fr.wrongOrder, fr.wrongWord, fr.wonOrder,
     ];
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(MAX_STATUS);
+  });
+
+  it('uses the singular for one petal left', () => {
+    expect(fr.missed('Z', 1)).toContain('1 pétale.');
+    expect(fr.missed('Z', 1)).not.toContain('1 pétales');
+    expect(fr.petalsLeft(1, 8)).toBe('Pétale restant : 1/8.');
+    expect(fr.petalsLeft(7, 8)).toBe('Pétales restants : 7/8.');
+    expect(en.missed('Z', 1)).toContain('1 petal left');
+    expect(en.missed('Z', 1)).not.toContain('1 petals');
+    expect(en.petalsLeft(1, 8)).toBe('Petal left: 1/8.');
   });
 });
 
@@ -118,11 +128,11 @@ describe('guessing mode', () => {
 describe('ordering mode', () => {
   const round = (word: string, seed = 4) => buildRound(entry(word), 'fr', 'ordonner', createRandom(seed));
 
-  /** Tray tile indices that spell the word in order. */
+  /** Tray tile indices that spell the word in order, accents included. */
   const solution = (state: RoundState): number[] => {
     const used = new Set<number>();
-    return [...state.plain].map((letter) => {
-      const index = state.tray.findIndex((tile, i) => tile.plain === letter && !used.has(i));
+    return [...state.letters].map((letter) => {
+      const index = state.tray.findIndex((tile, i) => tile.letter === letter && !used.has(i));
       used.add(index);
       return index;
     });
@@ -159,6 +169,31 @@ describe('ordering mode', () => {
     expect(removeLast(state)).toBe(true);
     expect(isWrongOrder(state)).toBe(false);
     expect(state.removals).toBe(1);
+  });
+
+  it('refuses a word with turned accents in ordering mode', () => {
+    const state = round('tête');
+    const used = new Set<number>();
+    for (const letter of 'tetê') {
+      const index = state.tray.findIndex((tile, i) => tile.letter === letter && !used.has(i));
+      used.add(index);
+      toggleTile(state, index);
+    }
+    expect([state.over, state.won]).toEqual([false, false]);
+    expect(isWrongOrder(state)).toBe(true);
+    expect(isPlacedRealWord(state)).toBe(false);
+  });
+
+  it('recognises another real word made from the tiles', () => {
+    const state = round('neige');
+    const used = new Set<number>();
+    for (const letter of 'genie') {
+      const index = state.tray.findIndex((tile, i) => tile.plain === letter && !used.has(i));
+      used.add(index);
+      toggleTile(state, index);
+    }
+    expect(isWrongOrder(state)).toBe(true);
+    expect(isPlacedRealWord(state)).toBe(true);
   });
 
   it('takes a placed tile back and clears the answer', () => {

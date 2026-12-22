@@ -16,6 +16,7 @@ export interface Texts {
   removed: string;
   cleared: string;
   wrongOrder: string;
+  wrongWord: string;
   wonOrder: string;
   clueLabel: string;
   wordLabel: string;
@@ -36,7 +37,7 @@ export const fr: Texts = {
   startGuess: 'Devine le mot, lettre par lettre.',
   startOrder: 'Remets les lettres dans l’ordre.',
   found: (letter) => `Oui ! ${letter} est dans le mot.`,
-  missed: (letter, left) => `Non, pas de ${letter}. ${left} pétales.`,
+  missed: (letter, left) => (left === 1 ? `Non, pas de ${letter}. 1 pétale.` : `Non, pas de ${letter}. ${left} pétales.`),
   already: (letter) => `Tu as déjà essayé le ${letter}.`,
   invalid: 'Choisis une lettre du clavier.',
   wonGuess: 'Bravo ! Tu as trouvé le mot.',
@@ -45,6 +46,7 @@ export const fr: Texts = {
   removed: 'Lettre retirée.',
   cleared: 'Tout est retiré. Recommence.',
   wrongOrder: 'Pas le bon ordre : retire une lettre.',
+  wrongWord: 'C’est un mot, pas celui de l’indice.',
   wonOrder: 'Bravo ! Le mot est dans l’ordre.',
   clueLabel: 'Indice',
   wordLabel: 'Le mot',
@@ -52,7 +54,7 @@ export const fr: Texts = {
   undoLast: 'Effacer la dernière lettre',
   soundFound: 'Lettre juste',
   keysHint: 'Flèches et Entrée au clavier',
-  petalsLeft: (left, total) => `Pétales restantes : ${left}/${total}.`,
+  petalsLeft: (left, total) => (left === 1 ? `Pétale restant : 1/${total}.` : `Pétales restants : ${left}/${total}.`),
   placedCount: (placed, total) => `Lettres placées : ${placed}/${total}.`,
   wonGuessMessage: (word) => `Bravo ! Tu as trouvé le mot « ${word} ».`,
   lostGuessMessage: (word) => `Plus de pétales : le mot était « ${word} ».`,
@@ -63,7 +65,7 @@ export const en: Texts = {
   startGuess: 'Guess the word, letter by letter.',
   startOrder: 'Put the letters back in order.',
   found: (letter) => `Yes! ${letter} is in the word.`,
-  missed: (letter, left) => `No, no ${letter}. ${left} petals left.`,
+  missed: (letter, left) => (left === 1 ? `No, no ${letter}. 1 petal left.` : `No, no ${letter}. ${left} petals left.`),
   already: (letter) => `You already tried ${letter}.`,
   invalid: 'Pick a letter on the keyboard.',
   wonGuess: 'Well done! You found the word.',
@@ -72,6 +74,7 @@ export const en: Texts = {
   removed: 'Letter removed.',
   cleared: 'All removed. Start again.',
   wrongOrder: 'Wrong order: remove a letter.',
+  wrongWord: 'A real word, but not the clue word.',
   wonOrder: 'Well done! The word is in order.',
   clueLabel: 'Clue',
   wordLabel: 'The word',
@@ -79,7 +82,7 @@ export const en: Texts = {
   undoLast: 'Remove the last letter',
   soundFound: 'Right letter',
   keysHint: 'Arrow keys and Enter',
-  petalsLeft: (left, total) => `Petals left: ${left}/${total}.`,
+  petalsLeft: (left, total) => (left === 1 ? `Petal left: 1/${total}.` : `Petals left: ${left}/${total}.`),
   placedCount: (placed, total) => `Letters placed: ${placed}/${total}.`,
   wonGuessMessage: (word) => `Well done! You found the word “${word}”.`,
   lostGuessMessage: (word) => `No petals left: the word was “${word}”.`,

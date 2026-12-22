@@ -61,8 +61,8 @@ function typeKey(game: GameInstance, from: number, to: number): number {
 
 const traySolution = (state: RoundState): number[] => {
   const used = new Set<number>();
-  return [...state.plain].map((letter) => {
-    const index = state.tray.findIndex((tile, i) => tile.plain === letter && !used.has(i));
+  return [...state.letters].map((letter) => {
+    const index = state.tray.findIndex((tile, i) => tile.letter === letter && !used.has(i));
     used.add(index);
     return index;
   });
@@ -106,7 +106,9 @@ describe('guessing by touch', () => {
     expect(game.outcome.value).toBeNull();
     advance(game, END_DELAY + 0.5);
     stop();
-    expect(game.outcome.value).toMatchObject({ result: 'won', message: fr.wonGuessMessage(state.entry.word) });
+    expect(game.outcome.value).toMatchObject({ result: 'won' });
+    expect(game.outcome.value?.message).toContain(state.entry.clue);
+    expect(game.outcome.value?.message).toContain(state.entry.sentence);
     expect(game.score.value).toBeGreaterThan(0);
     const shown = renderedText(game);
     expect(shown).toContain(state.entry.word);
@@ -127,7 +129,10 @@ describe('guessing by touch', () => {
     expect(game.status.value).toBe(fr.lostGuess);
     expect(game.outcome.value).toBeNull();
     advance(game, END_DELAY + 0.5);
-    expect(game.outcome.value).toMatchObject({ result: 'lost', message: fr.lostGuessMessage(state.entry.word) });
+    expect(game.outcome.value).toMatchObject({ result: 'finished' });
+    expect(game.outcome.value?.message).toContain(state.entry.word);
+    expect(game.outcome.value?.message).toContain(state.entry.clue);
+    expect(game.outcome.value?.message).toContain(state.entry.sentence);
     const shown = renderedText(game);
     expect(shown).toContain(state.entry.word);
     expect(shown).toContain(state.entry.clue);
@@ -206,7 +211,8 @@ describe('ordering mode', () => {
       advance(game, 0.2);
     }
     advance(game, END_DELAY + 0.5);
-    expect(game.outcome.value).toMatchObject({ result: 'won', message: fr.wonOrderMessage(state.entry.word) });
+    expect(game.outcome.value).toMatchObject({ result: 'won' });
+    expect(game.outcome.value?.message).toContain(state.entry.sentence);
     expect(renderedText(game)).toContain(state.entry.sentence);
     game.dispose();
   });
@@ -248,6 +254,23 @@ describe('ordering mode', () => {
     const slot = center(slotRect(0, state.letters.length));
     tap(game, slot.x, slot.y);
     expect(game.status.value).toBe(fr.removed);
+    game.dispose();
+  });
+
+  it('says it is a real word when the tiles spell another word', () => {
+    const seed = seedWhere((state) => state.plain === 'neige', options);
+    const state = mirror(seed, options);
+    const game = create(seed, options);
+    const used = new Set<number>();
+    for (const letter of 'genie') {
+      const tile = state.tray.findIndex((item, i) => item.plain === letter && !used.has(i));
+      used.add(tile);
+      const { x, y } = center(trayRect(tile, state.tray.length));
+      tap(game, x, y);
+    }
+    advance(game, 0.2);
+    expect(game.status.value).toBe(fr.wrongWord);
+    expect(game.outcome.value).toBeNull();
     game.dispose();
   });
 

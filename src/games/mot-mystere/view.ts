@@ -66,7 +66,8 @@ export function keyRect(index: number): { x: number; y: number; width: number; h
 export function keyAt(x: number, y: number): number {
   for (let index = 0; index < ALPHABET.length; index++) {
     const rect = keyRect(index);
-    if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) return index;
+    // The touch zone covers the whole 40-unit pitch, so a tap between two keys is not lost.
+    if (x >= rect.x - 3 && x < rect.x - 3 + KEY_PITCH_X && y >= rect.y && y < rect.y + ROW_PITCH) return index;
   }
   return -1;
 }
@@ -137,7 +138,7 @@ export function trayRect(index: number, count: number): { x: number; y: number; 
 export function trayAt(x: number, y: number, count: number): number {
   for (let index = 0; index < count; index++) {
     const rect = trayRect(index, count);
-    if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) return index;
+    if (x >= rect.x - 4 && x < rect.x - 4 + (rect.width + 8) && y >= rect.y && y < rect.y + ROW_PITCH) return index;
   }
   return -1;
 }
@@ -166,11 +167,11 @@ export function insideUndo(x: number, y: number): boolean {
   return x >= UNDO_RECT.x && x < UNDO_RECT.x + UNDO_RECT.width && y >= UNDO_RECT.y && y < UNDO_RECT.y + UNDO_RECT.height;
 }
 
-/** Which slot was tapped, or -1. */
+/** Which slot was tapped, or -1. The touch zone covers the whole slot pitch. */
 export function slotAt(x: number, y: number, count: number): number {
   for (let position = 0; position < count; position++) {
     const rect = slotRect(position, count);
-    if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) return position;
+    if (x >= rect.x - 3 && x < rect.x - 3 + (rect.width + 6) && y >= rect.y && y < rect.y + rect.height) return position;
   }
   return -1;
 }
@@ -184,12 +185,19 @@ function fitSize(r: Renderer, text: string, preferred: number, maxWidth: number)
 }
 
 /** Greedy word wrap to `maxLines` lines fitting `maxWidth` at `size`; the last line is cut with … when needed. */
-export function wrapLines(r: Renderer, text: string, size: number, maxWidth: number, maxLines: number): string[] {
+export function wrapLines(
+  r: Renderer,
+  text: string,
+  size: number,
+  maxWidth: number,
+  maxLines: number,
+  weight?: 'bold' | 'normal',
+): string[] {
   const lines: string[] = [];
   let current = '';
   for (const word of text.split(' ')) {
     const candidate = current ? `${current} ${word}` : word;
-    if (current && r.measureText(candidate, size) > maxWidth) {
+    if (current && r.measureText(candidate, size, weight ? { weight } : undefined) > maxWidth) {
       lines.push(current);
       current = word;
       if (lines.length === maxLines) break;
@@ -203,7 +211,7 @@ export function wrapLines(r: Renderer, text: string, size: number, maxWidth: num
     const joined = lines.join(' ');
     if (joined.length < text.length) {
       let last = lines[maxLines - 1];
-      while (last.length > 1 && r.measureText(`${last}…`, size) > maxWidth) last = last.slice(0, -1).trimEnd();
+      while (last.length > 1 && r.measureText(`${last}…`, size, weight ? { weight } : undefined) > maxWidth) last = last.slice(0, -1).trimEnd();
       lines[maxLines - 1] = `${last}…`;
     }
   }
@@ -385,7 +393,7 @@ function drawCursorFrame(r: Renderer, rect: { x: number; y: number; width: numbe
 function drawClue(r: Renderer, info: ViewInfo): void {
   const { state, texts } = info;
   const full = `${texts.clueLabel} : ${state.entry.clue}`;
-  const lines = wrapLines(r, full, CLUE_SIZE, VIEW.width - 32, 2);
+  const lines = wrapLines(r, full, CLUE_SIZE, VIEW.width - 32, 2, 'bold');
   lines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, 242 + i * 19, CLUE_SIZE, r.theme.textSecondary, { weight: 'bold' });
   });
@@ -521,7 +529,7 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
   r.rect(x, y, width, height, theme.borderStrong, { radius: 16, stroke: 2 });
   const wordLine = `${texts.wordLabel} : ${state.entry.word}`;
   r.text(wordLine, VIEW.width / 2, y + 34, fitSize(r, wordLine, 25, width - 32), theme.text, { weight: 'bold' });
-  const clueLines = wrapLines(r, `${texts.clueLabel} : ${state.entry.clue}`, 15, width - 32, 2);
+  const clueLines = wrapLines(r, `${texts.clueLabel} : ${state.entry.clue}`, 15, width - 32, 2, 'bold');
   clueLines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, y + 64 + i * 20, 15, theme.textSecondary, { weight: 'bold' });
   });

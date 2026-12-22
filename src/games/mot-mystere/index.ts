@@ -11,7 +11,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import {
-  ALPHABET, type BandChoice, createRound, guessLetter, isWrongOrder, type Lang, type Mode,
+  ALPHABET, type BandChoice, createRound, guessLetter, isPlacedRealWord, isWrongOrder, type Lang, type Mode,
   petalsLeft, plainForm, removeLast, scoreOf, toggleTile,
 } from './rules';
 import { fr, type Texts } from './texts';
@@ -31,6 +31,7 @@ const meta: GameMeta = {
   rules: [
     'Devine le mot caché en proposant des lettres, une à une.',
     'Bonne lettre : elle apparaît. Mauvaise lettre : un pétale tombe.',
+    'La lettre E trouve aussi é, è et ê.',
     'Huit pétales tombés et la fleur est dénudée : la partie se termine.',
     'Au doigt : touche les lettres du clavier. Au clavier : flèches pour viser, Entrée pour proposer.',
     'En mode Remettre en ordre, touche les lettres du plateau dans le bon ordre ; Retour arrière retire la dernière.',
@@ -135,13 +136,14 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const conclude = (): Outcome => {
-    const word = state.entry.word;
+    const { word, clue, sentence } = state.entry;
+    const detail = ` ${texts.clueLabel} : ${clue} ${texts.sentenceLabel} : ${sentence}`;
     if (state.mode === 'ordonner') {
-      return { result: 'won', score: scoreOf(state), message: texts.wonOrderMessage(word) };
+      return { result: 'won', score: scoreOf(state), message: `${texts.wonOrderMessage(word)}${detail}` };
     }
     return state.won
-      ? { result: 'won', score: scoreOf(state), message: texts.wonGuessMessage(word) }
-      : { result: 'lost', score: scoreOf(state), message: texts.lostGuessMessage(word) };
+      ? { result: 'won', score: scoreOf(state), message: `${texts.wonGuessMessage(word)}${detail}` }
+      : { result: 'finished', score: scoreOf(state), message: `${texts.lostGuessMessage(word)}${detail}` };
   };
 
   const doGuess = (letter: string) => {
@@ -174,7 +176,11 @@ function create(ctx: GameContext): GameInstance {
         status.value = texts.wonOrder;
         beginEnd();
       } else {
-        status.value = isWrongOrder(state) ? texts.wrongOrder : texts.placed;
+        status.value = isWrongOrder(state)
+          ? isPlacedRealWord(state)
+            ? texts.wrongWord
+            : texts.wrongOrder
+          : texts.placed;
         refreshScore();
       }
     } else if (result === 'removed') {
@@ -235,7 +241,9 @@ function create(ctx: GameContext): GameInstance {
     if (event.phase === 'down') {
       if (state.over) return;
       downTarget = targetAt(event.x, event.y);
-      pressed = downTarget && downTarget.kind !== 'undo' ? downTarget.index : -1;
+      if (downTarget && downTarget.kind === 'slot') pressed = state.placed[downTarget.index] ?? -1;
+      else if (downTarget && downTarget.kind !== 'undo') pressed = downTarget.index;
+      else pressed = -1;
       // The cursor follows the touch, so a key press right after lands where the finger pointed.
       if (downTarget && (downTarget.kind === 'key' || downTarget.kind === 'tile')) cursor = downTarget.index;
       return;

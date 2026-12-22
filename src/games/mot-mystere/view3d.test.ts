@@ -30,6 +30,11 @@ function drive(game: GameInstance, mode: Mode): unknown[] {
   const word = mirror(7, mode).plain;
   const wrong = ALPHABET.map((letter) => plainForm(letter)).find((letter) => !word.includes(letter))!;
   if (mode === 'deviner') {
+    const wrongPoint = center(keyRect(ALPHABET.indexOf(wrong.toUpperCase())));
+    tap(game, wrongPoint.x, wrongPoint.y);
+    note();
+    advance(game, 0.3);
+    note();
     for (const letter of new Set(word)) {
       const { x, y } = center(keyRect(ALPHABET.indexOf(letter.toUpperCase())));
       tap(game, x, y);
@@ -37,9 +42,6 @@ function drive(game: GameInstance, mode: Mode): unknown[] {
       advance(game, 0.3);
       note();
     }
-    const { x, y } = center(keyRect(ALPHABET.indexOf(wrong.toUpperCase())));
-    tap(game, x, y);
-    note();
   } else {
     press(game, 'right');
     note();
