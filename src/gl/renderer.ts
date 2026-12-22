@@ -1,0 +1,291 @@
+import { GlyphAtlas, rasterSize } from './atlas';
+import type { CircleOptions, Color, RectOptions, Renderer, TextOptions, Theme } from './types';
+
+// Every shape but the polygon is a rounded box evaluated as a signed distance, so one program and
+// one vertex layout draw everything in call order.
+const VERTEX = `#version 300 es
+layout(location = 0) in vec2 position;
+layout(location = 1) in vec2 local;
+layout(location = 2) in vec4 box;    // half width, half height, corner radius, stroke width
+layout(location = 3) in vec4 color;
+layout(location = 4) in float kind;
+uniform vec2 view;
+out vec2 vLocal;
+flat out vec4 vBox;
+flat out vec4 vColor;
+flat out float vKind;
+void main() {
+  vLocal = local;
+  vBox = box;
+  vColor = color;
+  vKind = kind;
+  gl_Position = vec4(position.x / view.x * 2.0 - 1.0, 1.0 - position.y / view.y * 2.0, 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vLocal;
+flat in vec4 vBox;
+flat in vec4 vColor;
+flat in float vKind;
+uniform sampler2D atlas;
+uniform float scale; // device pixels per logical unit
+out vec4 result;
+void main() {
+  float coverage = 1.0;
+  if (vKind > 1.5) {
+    coverage = textureLod(atlas, vLocal, 0.0).a;
+  } else if (vKind > 0.5) {
+    vec2 q = abs(vLocal) - vBox.xy + vBox.z;
+    float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - vBox.z;
+    coverage = clamp(0.5 - d * scale, 0.0, 1.0);
+    if (vBox.w > 0.0) coverage *= clamp(0.5 + (d + vBox.w) * scale, 0.0, 1.0);
+  }
+  float alpha = vColor.a * coverage;
+  result = vec4(vColor.rgb * alpha, alpha);
+}`;
+
+const POLYGON = 0;
+const BOX = 1;
+const GLYPH = 2;
+
+const LAYOUT = [2, 2, 4, 4, 1];
+const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
+const MAX_VERTICES = 6 * 2048;
+
+function link(gl: WebGL2RenderingContext): WebGLProgram {
+  const program = gl.createProgram()!;
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error(`WebGL program: ${gl.getProgramInfoLog(program)}`);
+  }
+  return program;
+}
+
+export interface GLRendererInit {
+  view: { width: number; height: number };
+  theme: Theme;
+  reducedMotion: boolean;
+  /** Called when a new frame is needed after a restored context. */
+  onRestore(): void;
+}
+
+export class GLRenderer implements Renderer {
+  readonly width: number;
+  readonly height: number;
+  theme: Theme;
+  reducedMotion: boolean;
+
+  private readonly canvas: HTMLCanvasElement;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly onRestore: () => void;
+  private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
+  private count = 0;
+  private scale = 1;
+  private atlas!: GlyphAtlas;
+  private uniforms!: { view: WebGLUniformLocation | null; scale: WebGLUniformLocation | null };
+
+  /** Throws when WebGL2 is not available. */
+  constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false });
+    if (!gl) throw new Error('WebGL2 is not available');
+    this.canvas = canvas;
+    this.gl = gl;
+    this.width = init.view.width;
+    this.height = init.view.height;
+    this.theme = init.theme;
+    this.reducedMotion = init.reducedMotion;
+    this.onRestore = init.onRestore;
+    this.setup();
+    canvas.addEventListener('webglcontextlost', this.handleLost);
+    canvas.addEventListener('webglcontextrestored', this.handleRestored);
+  }
+
+  /** Fits the drawing buffer to a CSS size. */
+  resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
+    const width = Math.max(1, Math.round(cssWidth * pixelRatio));
+    const height = Math.max(1, Math.round(cssHeight * pixelRatio));
+    if (this.canvas.width === width && this.canvas.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.scale = width / this.width;
+    if (!this.gl.isContextLost()) this.atlas.clear();
+  }
+
+  /** Draws one frame. Does nothing while the context is lost. */
+  frame(draw: (renderer: Renderer) => void) {
+    const { gl } = this;
+    if (gl.isContextLost()) return;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.uniform2f(this.uniforms.view, this.width, this.height);
+    gl.uniform1f(this.uniforms.scale, this.scale);
+    this.atlas.setFamily(this.theme.fontFamily);
+    this.count = 0;
+    this.clear();
+    draw(this);
+    this.flush();
+  }
+
+  /** Releases the context at once: browsers keep only a few alive. */
+  dispose() {
+    this.canvas.removeEventListener('webglcontextlost', this.handleLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleRestored);
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  clear(color: Color = this.theme.background) {
+    this.count = 0; // everything drawn before is hidden
+    this.gl.clearColor(color[0], color[1], color[2], 1);
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+  }
+
+  rect(x: number, y: number, width: number, height: number, color: Color, options: RectOptions = {}) {
+    this.box(x + width / 2, y + height / 2, width / 2, height / 2, options.radius ?? 0, options.stroke ?? 0, options.rotation ?? 0, color);
+  }
+
+  circle(cx: number, cy: number, radius: number, color: Color, options: CircleOptions = {}) {
+    this.box(cx, cy, radius, radius, radius, options.stroke ?? 0, 0, color);
+  }
+
+  line(x1: number, y1: number, x2: number, y2: number, width: number, color: Color) {
+    const half = width / 2;
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    this.box((x1 + x2) / 2, (y1 + y2) / 2, length / 2 + half, half, half, 0, Math.atan2(y2 - y1, x2 - x1), color);
+  }
+
+  poly(points: readonly number[], color: Color) {
+    for (let i = 4; i + 1 < points.length; i += 2) {
+      this.reserve(3);
+      this.vertex(points[0], points[1], 0, 0, 0, 0, 0, 0, color, POLYGON);
+      this.vertex(points[i - 2], points[i - 1], 0, 0, 0, 0, 0, 0, color, POLYGON);
+      this.vertex(points[i], points[i + 1], 0, 0, 0, 0, 0, 0, color, POLYGON);
+    }
+  }
+
+  text(value: string, x: number, y: number, size: number, color: Color, options: TextOptions = {}) {
+    if (!value || size <= 0) return;
+    const { atlas, scale } = this;
+    const weight = options.weight ?? 'normal';
+    const chars = atlas.layout(value, weight);
+    const width = chars.reduce((sum, char) => sum + char.advance, 0) * size;
+    const align = options.align ?? 'center';
+    let pen = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
+    const metrics = atlas.vertical(weight);
+    const baseline = options.baseline ?? 'middle';
+    const base = y + size * (baseline === 'top' ? metrics.ascent : baseline === 'bottom' ? -metrics.descent : metrics.cap / 2);
+
+    const raster = rasterSize(size * scale);
+    const unit = size / raster; // logical units per raster pixel
+    const snap = (position: number) => Math.round(position * scale) / scale;
+    for (const { char, advance } of chars) {
+      let glyph = atlas.glyph(char, raster, weight);
+      if (glyph === 'full') {
+        this.flush();
+        atlas.clear();
+        glyph = atlas.glyph(char, raster, weight);
+      }
+      if (glyph && glyph !== 'full') {
+        const left = snap(pen) + glyph.left * unit;
+        const top = snap(base) + glyph.top * unit;
+        const right = left + glyph.width * unit;
+        const bottom = top + glyph.height * unit;
+        this.reserve(6);
+        const corner = (px: number, py: number, u: number, v: number) => this.vertex(px, py, u, v, 0, 0, 0, 0, color, GLYPH);
+        corner(left, top, glyph.u0, glyph.v0);
+        corner(right, top, glyph.u1, glyph.v0);
+        corner(right, bottom, glyph.u1, glyph.v1);
+        corner(left, top, glyph.u0, glyph.v0);
+        corner(right, bottom, glyph.u1, glyph.v1);
+        corner(left, bottom, glyph.u0, glyph.v1);
+      }
+      pen += advance * size;
+    }
+  }
+
+  measureText(value: string, size: number, options: Pick<TextOptions, 'weight'> = {}): number {
+    return this.atlas.layout(value, options.weight ?? 'normal').reduce((sum, char) => sum + char.advance, 0) * size;
+  }
+
+  private box(cx: number, cy: number, halfWidth: number, halfHeight: number, radius: number, stroke: number, rotation: number, color: Color) {
+    if (halfWidth <= 0 || halfHeight <= 0) return;
+    const pad = 1 / this.scale; // room for the smooth edge
+    const w = halfWidth + pad;
+    const h = halfHeight + pad;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    const corner = Math.min(radius, halfWidth, halfHeight);
+    this.reserve(6);
+    const at = (lx: number, ly: number) =>
+      this.vertex(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos, lx, ly, halfWidth, halfHeight, corner, stroke, color, BOX);
+    at(-w, -h);
+    at(w, -h);
+    at(w, h);
+    at(-w, -h);
+    at(w, h);
+    at(-w, h);
+  }
+
+  private vertex(x: number, y: number, u: number, v: number, w: number, h: number, radius: number, stroke: number, color: Color, kind: number) {
+    const data = this.vertices;
+    let i = this.count++ * FLOATS;
+    data[i++] = x;
+    data[i++] = y;
+    data[i++] = u;
+    data[i++] = v;
+    data[i++] = w;
+    data[i++] = h;
+    data[i++] = radius;
+    data[i++] = stroke;
+    data[i++] = color[0];
+    data[i++] = color[1];
+    data[i++] = color[2];
+    data[i++] = color[3];
+    data[i] = kind;
+  }
+
+  private reserve(vertices: number) {
+    if (this.count + vertices > MAX_VERTICES) this.flush();
+  }
+
+  private flush() {
+    if (this.count === 0) return;
+    const { gl } = this;
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices, 0, this.count * FLOATS);
+    gl.drawArrays(gl.TRIANGLES, 0, this.count);
+    this.count = 0;
+  }
+
+  /** Creates every GL object; the bindings then never change. */
+  private setup() {
+    const { gl } = this;
+    const program = link(gl);
+    gl.useProgram(program);
+    this.uniforms = { view: gl.getUniformLocation(program, 'view'), scale: gl.getUniformLocation(program, 'scale') };
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, this.vertices.byteLength, gl.DYNAMIC_DRAW);
+    let offset = 0;
+    LAYOUT.forEach((size, location) => {
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, size, gl.FLOAT, false, FLOATS * 4, offset * 4);
+      offset += size;
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.atlas = new GlyphAtlas(gl, this.theme.fontFamily);
+  }
+
+  private readonly handleLost = (event: Event) => event.preventDefault();
+
+  private readonly handleRestored = () => {
+    this.setup();
+    this.onRestore();
+  };
+}
