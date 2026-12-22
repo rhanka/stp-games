@@ -4,8 +4,8 @@
  * Colour is never the only cue: one-hit bricks carry dots, two-hit bricks
  * carry stripes, and the remaining balls are drawn as filled or empty slots.
  */
-import { signal } from '@preact/signals';
-import type { GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { computed, signal } from '@preact/signals';
+import type { GameInstance, GameMeta, GameModule, InputEvent, Outcome, Text } from '../../core/contract';
 import type { Color, Renderer } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
 import {
@@ -23,35 +23,55 @@ import {
   clampPaddleX,
   createGame,
   launchBall,
-  levelMessage,
   paddleCenter,
   stepGame,
   stickBallToPaddle,
   type GameState,
 } from './rules';
+import { texts, type Texts } from './texts';
 
-const meta: GameMeta = {
+const meta: GameMeta<Text> = {
   id: 'briques',
-  title: 'Briques du jardin',
-  summary:
-    'Un casse-briques paisible : suivez la balle, cassez six motifs du jardin et ne perdez pas vos trois balles.',
-  learning: "Estimer un angle de rebond selon le point d'impact pour viser les briques.",
+  title: { fr: 'Briques du jardin', en: 'Garden Bricks' },
+  summary: {
+    fr: 'Un casse-briques paisible : suivez la balle, cassez six motifs du jardin et ne perdez pas vos trois balles.',
+    en: 'A calm game of ball and bricks: clear six garden pictures and look after your three balls.',
+  },
+  learning: {
+    fr: 'Estimer un angle de rebond selon le point d’impact pour viser les briques.',
+    en: 'Guessing how a ball will bounce, to aim at the bricks you want.',
+  },
   rules: [
-    'Déplacez la raquette avec le doigt, la souris ou les flèches gauche et droite.',
-    "Pour lancer, relâchez le doigt ou appuyez sur Espace.",
-    "Le point d'impact oriente la balle : au centre elle monte tout droit, sur les côtés elle part en diagonale.",
-    'Les briques à pois se cassent en un coup ; les briques rayées demandent deux coups.',
-    'Vous avez trois balles par partie. Terminez les six motifs de jardin pour gagner.',
+    {
+      fr: 'Déplacez la raquette avec le doigt, la souris ou les flèches gauche et droite.',
+      en: 'Move the paddle with your finger, the mouse or the left and right arrow keys.',
+    },
+    {
+      fr: 'Pour lancer, relâchez le doigt ou appuyez sur Espace.',
+      en: 'To launch the ball, lift your finger or press Space.',
+    },
+    {
+      fr: 'Le point d’impact oriente la balle : au centre elle monte tout droit, sur les côtés elle part en diagonale.',
+      en: 'Hit the ball with the middle of the paddle to send it straight up, or with a side to send it at an angle.',
+    },
+    {
+      fr: 'Les briques à pois se cassent en un coup ; les briques rayées demandent deux coups.',
+      en: 'Dotted bricks break in one hit. Striped bricks need two.',
+    },
+    {
+      fr: 'Vous avez trois balles par partie. Terminez les six motifs de jardin pour gagner.',
+      en: 'You have three balls. Clear all six garden pictures to win.',
+    },
   ],
   players: 1,
   view: { width: WIDTH, height: HEIGHT },
   options: [
     {
       id: 'paddle',
-      label: 'Raquette',
+      label: { fr: 'Raquette', en: 'Paddle' },
       choices: [
-        { value: 'classique', label: 'Classique' },
-        { value: 'large', label: 'Large (plus facile)' },
+        { value: 'classique', label: { fr: 'Classique', en: 'Classic' } },
+        { value: 'large', label: { fr: 'Large (plus facile)', en: 'Wide (easier)' } },
       ],
       default: 'classique',
     },
@@ -62,6 +82,22 @@ const meta: GameMeta = {
 const POINTER_FOLLOW_SPEED = 2600;
 /** Launch button geometry: 220 x 52, so the target stays above 44 CSS px. */
 const LAUNCH_BUTTON = { x: 70, y: 584, w: 220, h: 52 };
+
+const levelText = (levelIndex: number, t: Texts) => t.level(levelIndex + 1, t.gardens[LEVELS[levelIndex].garden]);
+
+/** The part of the state that the status speaks about. */
+type Facts = Pick<GameState, 'notice' | 'levelIndex' | 'ballsLeft'>;
+
+export function statusText({ notice, levelIndex, ballsLeft }: Facts, t: Texts): string {
+  switch (notice) {
+    case 'intro': return t.status.intro(levelText(levelIndex, t));
+    case 'level': return levelText(levelIndex, t);
+    case 'ball-lost': return t.status.ballLost(ballsLeft);
+    case 'no-ball': return t.status.noBall;
+    case 'level-clear': return t.status.levelClear;
+    case 'all-clear': return t.status.allClear;
+  }
+}
 
 function drawBrick(r: Renderer, state: GameState, brick: GameState['bricks'][number]): void {
   const theme = r.theme;
@@ -109,10 +145,10 @@ function drawDecor(r: Renderer): void {
   drawFlower(r, PLAY_RIGHT - 44, HEIGHT - 20, theme.pieces[0], theme.pieces[5]);
 }
 
-function drawHud(r: Renderer, state: GameState): void {
+function drawHud(r: Renderer, state: GameState, t: Texts): void {
   const theme = r.theme;
-  r.text(`Score ${state.score}`, PLAY_LEFT, 25, 18, theme.text, { align: 'left', weight: 'bold' });
-  r.text(levelMessage(state.levelIndex), WIDTH / 2, 49, 14, theme.textSecondary);
+  r.text(t.score(state.score), PLAY_LEFT, 25, 18, theme.text, { align: 'left', weight: 'bold' });
+  r.text(levelText(state.levelIndex, t), WIDTH / 2, 49, 14, theme.textSecondary);
 
   const slotR = 6;
   const firstX = PLAY_RIGHT - (START_BALLS - 1) * 20;
@@ -163,7 +199,7 @@ function drawBall(r: Renderer, state: GameState, reducedMotion: boolean): void {
   r.circle(ball.x, ball.y, BALL_RADIUS, withAlpha(theme.text, 0.9), { stroke: 1.5 });
 }
 
-function drawLaunchButton(r: Renderer): void {
+function drawLaunchButton(r: Renderer, t: Texts): void {
   const theme = r.theme;
   const b = LAUNCH_BUTTON;
   r.rect(b.x, b.y, b.w, b.h, theme.accent, { radius: 12 });
@@ -171,7 +207,7 @@ function drawLaunchButton(r: Renderer): void {
   const triX = b.x + 26;
   const midY = b.y + b.h / 2;
   r.poly([triX - 7, midY - 9, triX + 10, midY, triX - 7, midY + 9], theme.accentText);
-  r.text('Lancer la balle', b.x + b.w / 2 + 12, midY + 1, 18, theme.accentText, { weight: 'bold' });
+  r.text(t.launch, b.x + b.w / 2 + 12, midY + 1, 18, theme.accentText, { weight: 'bold' });
 }
 
 function drawOverlay(r: Renderer, title: string, subtitle: string): void {
@@ -185,11 +221,11 @@ function drawOverlay(r: Renderer, title: string, subtitle: string): void {
   r.text(subtitle, WIDTH / 2, y + 60, 15, theme.textInverse);
 }
 
-function renderGame(r: Renderer, state: GameState): void {
+function renderGame(r: Renderer, state: GameState, t: Texts): void {
   const theme = r.theme;
   r.clear(theme.background);
 
-  drawHud(r, state);
+  drawHud(r, state, t);
 
   // Playfield panel behind the bricks.
   r.rect(PLAY_LEFT - 6, PLAY_TOP - 6, PLAY_RIGHT - PLAY_LEFT + 12, HEIGHT - PLAY_TOP - 2, theme.surface, {
@@ -216,7 +252,7 @@ function renderGame(r: Renderer, state: GameState): void {
   drawPaddle(r, state);
 
   if (state.phase === 'ready') {
-    drawLaunchButton(r);
+    drawLaunchButton(r, t);
     // A short aiming hint above the waiting ball, along its real launch angle.
     const cx = paddleCenter(state);
     const cy = PADDLE_TOP - BALL_RADIUS - 1;
@@ -236,11 +272,11 @@ function renderGame(r: Renderer, state: GameState): void {
   }
 
   if (state.phase === 'level-clear') {
-    drawOverlay(r, 'Motif terminé !', `Niveau ${state.levelIndex + 2} — ${LEVELS[state.levelIndex + 1].name}…`);
+    drawOverlay(r, t.clearTitle, `${levelText(state.levelIndex + 1, t)}…`);
   } else if (state.phase === 'won-pending' || state.phase === 'won') {
-    drawOverlay(r, 'Bravo !', 'Vous avez terminé les six jardins.');
+    drawOverlay(r, t.wonTitle, t.wonDetail);
   } else if (state.phase === 'lost-pending' || state.phase === 'lost') {
-    drawOverlay(r, 'Plus de balles', 'La partie est terminée.');
+    drawOverlay(r, t.lostTitle, t.lostDetail);
   }
 }
 
@@ -248,7 +284,8 @@ function createInstance(
   ctx: Parameters<GameModule['create']>[0],
 ): GameInstance {
   const state = createGame({ widePaddle: ctx.options.paddle === 'large' });
-  const status = signal(state.message);
+  const facts = signal<Facts>({ notice: state.notice, levelIndex: state.levelIndex, ballsLeft: state.ballsLeft });
+  const status = computed(() => statusText(facts.value, texts[ctx.language.value]));
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
 
@@ -256,13 +293,17 @@ function createInstance(
   let pointerTargetX: number | null = null;
 
   const sync = (): void => {
-    status.value = state.message;
+    const { notice, levelIndex, ballsLeft } = state;
+    const last = facts.peek();
+    if (notice !== last.notice || levelIndex !== last.levelIndex || ballsLeft !== last.ballsLeft) {
+      facts.value = { notice, levelIndex, ballsLeft };
+    }
     score.value = state.score;
     if (outcome.value) return;
     if (state.phase === 'won') {
-      outcome.value = { result: 'won', score: state.score, message: state.message };
+      outcome.value = { result: 'won', score: state.score, message: texts[ctx.language.value].won };
     } else if (state.phase === 'lost') {
-      outcome.value = { result: 'lost', score: state.score, message: state.message };
+      outcome.value = { result: 'lost', score: state.score, message: texts[ctx.language.value].lost };
     }
   };
 
@@ -317,7 +358,7 @@ function createInstance(
       sync();
     },
     render(r: Renderer): void {
-      renderGame(r, state);
+      renderGame(r, state, texts[ctx.language.value]);
     },
     dispose(): void {
       // No timers, listeners or GPU resources belong to the instance.

@@ -54,9 +54,10 @@ export const SCORE_PER_LEVEL = 50;
 export const LEVEL_CLEAR_TIME = 1.3;
 export const END_TIME = 1.4;
 
+export type Garden = 'tulip' | 'sun' | 'butterfly' | 'wateringCan' | 'bee' | 'appleTree';
+
 export interface LevelDef {
-  /** French motif name, shown to the player. */
-  name: string;
+  garden: Garden;
   /** One string per row: '.' empty, '1' one-hit brick, '2' two-hit brick. */
   rows: readonly string[];
 }
@@ -64,7 +65,7 @@ export interface LevelDef {
 /** Six original garden motifs. Two-hit bricks are the canopy/disc/head parts. */
 export const LEVELS: readonly LevelDef[] = [
   {
-    name: 'La tulipe',
+    garden: 'tulip',
     rows: [
       '....2....',
       '...222...',
@@ -77,7 +78,7 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le soleil',
+    garden: 'sun',
     rows: [
       '..1...1..',
       '.1..2..1.',
@@ -90,7 +91,7 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le papillon',
+    garden: 'butterfly',
     rows: [
       '1...2...1',
       '11..2..11',
@@ -102,7 +103,7 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: "L'arrosoir",
+    garden: 'wateringCan',
     rows: [
       '.....222.',
       '....2...2',
@@ -115,7 +116,7 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: "L'abeille",
+    garden: 'bee',
     rows: [
       '..11.11..',
       '.1111111.',
@@ -126,7 +127,7 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le pommier',
+    garden: 'appleTree',
     rows: [
       '...222...',
       '.2222222.',
@@ -182,6 +183,8 @@ export interface BallState {
   vy: number;
 }
 
+export type Notice = 'intro' | 'level' | 'ball-lost' | 'no-ball' | 'level-clear' | 'all-clear';
+
 export interface GameState {
   phase: Phase;
   phaseTimer: number;
@@ -200,8 +203,8 @@ export interface GameState {
   launchAngle: number;
   flashTimer: number;
   time: number;
-  /** Current French status message, mirrored into the instance signal. */
-  message: string;
+  /** What the status says; index.ts puts it into words. */
+  notice: Notice;
 }
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -209,14 +212,6 @@ const clamp = (value: number, min: number, max: number): number =>
 
 export function speedForLevel(levelIndex: number): number {
   return Math.min(MAX_SPEED, BASE_SPEED + levelIndex * SPEED_PER_LEVEL);
-}
-
-export function levelIntroMessage(levelIndex: number): string {
-  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}. Lancez la balle !`;
-}
-
-export function levelMessage(levelIndex: number): string {
-  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}`;
 }
 
 export function buildBricks(levelIndex: number): Brick[] {
@@ -304,7 +299,7 @@ export function launchBall(state: GameState, random: () => number): boolean {
   state.ball.vy = -state.speed * Math.cos(angle);
   applySpeed(state);
   state.phase = 'playing';
-  state.message = levelMessage(state.levelIndex);
+  state.notice = 'level';
   // Roll the next waiting ball's angle now, so the aiming arrow can show it.
   state.launchAngle = randomLaunchAngle(random);
   return true;
@@ -328,7 +323,7 @@ export function createGame(options: { widePaddle: boolean }): GameState {
     flashTimer: 0,
     launchAngle: 0.35,
     time: 0,
-    message: levelIntroMessage(0),
+    notice: 'intro',
   };
   stickBallToPaddle(state);
   return state;
@@ -556,15 +551,12 @@ function loseBall(state: GameState): void {
   if (state.ballsLeft <= 0) {
     state.phase = 'lost-pending';
     state.phaseTimer = 0.9;
-    state.message = 'Plus de balles. La partie est terminée…';
+    state.notice = 'no-ball';
     return;
   }
   state.phase = 'ready';
   stickBallToPaddle(state);
-  state.message =
-    state.ballsLeft === 1
-      ? 'Balle perdue ! Il reste 1 balle.'
-      : `Balle perdue ! Il reste ${state.ballsLeft} balles.`;
+  state.notice = 'ball-lost';
 }
 
 function completeLevel(state: GameState): void {
@@ -574,11 +566,11 @@ function completeLevel(state: GameState): void {
   if (state.levelIndex >= LEVELS.length - 1) {
     state.phase = 'won-pending';
     state.phaseTimer = END_TIME;
-    state.message = 'Bravo ! Tous les jardins sont terminés !';
+    state.notice = 'all-clear';
   } else {
     state.phase = 'level-clear';
     state.phaseTimer = LEVEL_CLEAR_TIME;
-    state.message = 'Motif terminé ! Niveau suivant…';
+    state.notice = 'level-clear';
   }
 }
 
@@ -588,7 +580,7 @@ function loadNextLevel(state: GameState): void {
   state.speed = speedForLevel(state.levelIndex);
   state.phase = 'ready';
   stickBallToPaddle(state);
-  state.message = levelIntroMessage(state.levelIndex);
+  state.notice = 'intro';
 }
 
 function updateParticles(state: GameState, dt: number): void {
@@ -622,17 +614,11 @@ export function stepGame(state: GameState, dt: number): void {
       return;
     case 'won-pending':
       state.phaseTimer -= dt;
-      if (state.phaseTimer <= 0) {
-        state.phase = 'won';
-        state.message = 'Bravo ! Vous avez terminé les six jardins.';
-      }
+      if (state.phaseTimer <= 0) state.phase = 'won';
       return;
     case 'lost-pending':
       state.phaseTimer -= dt;
-      if (state.phaseTimer <= 0) {
-        state.phase = 'lost';
-        state.message = 'Partie terminée. Vous pouvez commencer une nouvelle partie.';
-      }
+      if (state.phaseTimer <= 0) state.phase = 'lost';
       return;
     default:
       return;

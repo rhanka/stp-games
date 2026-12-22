@@ -392,7 +392,7 @@ describe('game instance', () => {
     // Just past the eating step (1/8 s per step), mid-way through the move.
     advance(game, (eaten.x - 7) * 0.125 + 0.05);
     expect(game.score.value).toBe(1);
-    expect(game.status.value.length).toBeLessThanOrEqual(44);
+    expect(game.status.value.length).toBeLessThanOrEqual(38);
     const r = createRecordingRenderer(serpent.meta.view);
     game.render(r);
     const cx = BOARD_X + (eaten.x + 0.5) * CELL;
@@ -430,7 +430,7 @@ describe('game instance', () => {
     press(dead, 'up');
     advance(dead, 5);
     statuses.push(dead.status.value);
-    for (const status of statuses) expect(status.length).toBeLessThanOrEqual(44);
+    for (const status of statuses) expect(status.length).toBeLessThanOrEqual(38);
   });
 
   it('announces the death cause with agreed French', () => {

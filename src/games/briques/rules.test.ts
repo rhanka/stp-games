@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { localize } from '../../core/i18n';
 import { createRandom } from '../../core/random';
 import type { RecordingRenderer } from '../../core/testing';
-import gameModule from './index';
+import gameModule, { statusText } from './index';
+import { texts } from './texts';
 import {
   BALL_RADIUS,
   BRICK_COLS,
@@ -290,7 +292,12 @@ describe('lost ball, level change and win', () => {
     expect(stepUntil(state, () => state.phase === 'ready')).toBe(true);
     expect(state.ballsLeft).toBe(START_BALLS - 1);
     expect(state.ball.y).toBeCloseTo(PADDLE_TOP - BALL_RADIUS - 1, 6);
-    expect(state.message).toContain('Il reste 2 balles');
+    expect(state.notice).toBe('ball-lost');
+    expect(statusText(state, texts.fr)).toBe('Balle perdue ! Il reste 2 balles.');
+    expect(statusText(state, texts.en)).toBe('Ball lost! 2 balls left.');
+    state.ballsLeft = 1;
+    expect(statusText(state, texts.fr)).toBe('Balle perdue ! Il reste 1 balle.');
+    expect(statusText(state, texts.en)).toBe('Ball lost! 1 ball left.');
   });
 
   it('ends the round when the last ball is lost', () => {
@@ -323,7 +330,8 @@ describe('lost ball, level change and win', () => {
     expect(state.score).toBe(scoreAtClear);
     expect(state.bricks).toHaveLength(buildBricks(1).length);
     expect(state.bricks.every((brick) => brick.alive)).toBe(true);
-    expect(state.message).toContain('Niveau 2');
+    expect(state.notice).toBe('intro');
+    expect(statusText(state, texts.fr)).toContain('Niveau 2');
   });
 
   it('wins after the last brick of the last level', () => {
@@ -337,7 +345,21 @@ describe('lost ball, level change and win', () => {
     expect(stepUntil(state, () => state.phase === 'won-pending')).toBe(true);
     stepFor(state, END_TIME + 0.1);
     expect(state.phase).toBe('won');
-    expect(state.message).toContain('Bravo');
+    expect(statusText(state, texts.fr)).toContain('Bravo');
+  });
+});
+
+describe('status', () => {
+  it('fits on one line at 360 px for every level, in both languages', () => {
+    const state = createGame({ widePaddle: false });
+    for (const t of Object.values(texts)) {
+      for (state.levelIndex = 0; state.levelIndex < LEVELS.length; state.levelIndex++) {
+        for (const notice of ['intro', 'level', 'ball-lost', 'no-ball', 'level-clear', 'all-clear'] as const) {
+          const text = statusText({ ...state, notice }, t);
+          expect(text.length, text).toBeLessThanOrEqual(38);
+        }
+      }
+    }
   });
 });
 
@@ -348,7 +370,7 @@ describe('game instance', () => {
     const paddle = gameModule.meta.options?.find((option) => option.id === 'paddle');
     expect(paddle?.default).toBe('classique');
     expect(paddle?.choices.map((choice) => choice.value)).toContain('large');
-    expect(gameModule.meta.rules.join(' ')).toContain('trois balles');
+    expect(localize(gameModule.meta, 'fr').rules.join(' ')).toContain('trois balles');
   });
 
   it('renders the HUD, the bricks, the paddle and the ball', () => {

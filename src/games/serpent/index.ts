@@ -1,6 +1,6 @@
 /** Serpent: guide the snake to the fruit on a 15x20 grid. Draws only through the shared renderer. */
-import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { computed, signal } from '@preact/signals';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Text } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import {
@@ -13,38 +13,57 @@ import {
   step,
 } from './rules';
 import type { Cell, Direction, GameState, SpeedId, WallsMode } from './rules';
+import { texts, type Texts } from './texts';
 
-const meta: GameMeta = {
+const meta: GameMeta<Text> = {
   id: 'serpent',
-  title: 'Serpent',
-  summary: 'Guidez le serpent pour manger les fruits, grandir et remplir la grille.',
-  learning: 'Repérage dans un quadrillage, anticipation et douceur dans les gestes.',
+  title: { fr: 'Serpent', en: 'Hungry Snake' },
+  summary: {
+    fr: 'Guidez le serpent pour manger les fruits, grandir et remplir la grille.',
+    en: 'Guide the snake to the fruit, grow longer and longer, and fill the whole grid.',
+  },
+  learning: {
+    fr: 'Repérage dans un quadrillage, anticipation et douceur dans les gestes.',
+    en: 'Finding your way on a grid, thinking ahead and moving gently.',
+  },
   rules: [
-    'Glissez le doigt sur la grille, touchez les flèches de la croix directionnelle ou utilisez les touches fléchées.',
-    'Chaque fruit mangé allonge le serpent d’une case.',
-    'En bords fermés, les murs arrêtent le serpent ; en bords traversants, ils le font réapparaître de l’autre côté.',
-    'Toucher un mur en bords fermés, ou son propre corps, arrête le serpent.',
-    'Le demi-tour est refusé. La grille entièrement remplie est une victoire.',
+    {
+      fr: 'Glissez le doigt sur la grille, touchez les flèches de la croix directionnelle ou utilisez les touches fléchées.',
+      en: 'Swipe on the grid, tap the arrow buttons or use the arrow keys.',
+    },
+    { fr: 'Chaque fruit mangé allonge le serpent d’une case.', en: 'Each fruit makes the snake one square longer.' },
+    {
+      fr: 'En bords fermés, les murs arrêtent le serpent ; en bords traversants, ils le font réapparaître de l’autre côté.',
+      en: 'With closed edges, the walls stop the snake. With open edges, it comes back on the other side.',
+    },
+    {
+      fr: 'Toucher un mur en bords fermés, ou son propre corps, arrête le serpent.',
+      en: 'The round ends when the snake bumps into a wall or into its own body.',
+    },
+    {
+      fr: 'Le demi-tour est refusé. La grille entièrement remplie est une victoire.',
+      en: 'The snake cannot turn straight back. Fill the whole grid and you win!',
+    },
   ],
   players: 1,
   view: { width: 360, height: 640 },
   options: [
     {
       id: 'walls',
-      label: 'Les bords de la grille',
+      label: { fr: 'Les bords de la grille', en: 'Edges of the grid' },
       choices: [
-        { value: 'stop', label: 'Bords fermés' },
-        { value: 'wrap', label: 'Bords traversants' },
+        { value: 'stop', label: { fr: 'Bords fermés', en: 'Closed edges' } },
+        { value: 'wrap', label: { fr: 'Bords traversants', en: 'Open edges' } },
       ],
       default: 'stop',
     },
     {
       id: 'speed',
-      label: 'Vitesse',
+      label: { fr: 'Vitesse', en: 'Speed' },
       choices: [
-        { value: 'slow', label: 'Lente' },
-        { value: 'medium', label: 'Moyenne' },
-        { value: 'fast', label: 'Rapide' },
+        { value: 'slow', label: { fr: 'Lente', en: 'Slow' } },
+        { value: 'medium', label: { fr: 'Moyenne', en: 'Medium' } },
+        { value: 'fast', label: { fr: 'Rapide', en: 'Fast' } },
       ],
       default: 'medium',
     },
@@ -74,13 +93,6 @@ const SWIPE_MIN = 24;
 const END_PAUSE_LOST = 0.9;
 const END_PAUSE_WON = 1.2;
 
-/** Score wording agreed with its number, for display and announcement. */
-function fruitsEaten(score: number): string {
-  if (score === 0) return 'aucun fruit mangé';
-  if (score === 1) return '1 fruit mangé';
-  return `${score} fruits mangés`;
-}
-
 function isDirection(value: string): value is Direction {
   return value === 'up' || value === 'down' || value === 'left' || value === 'right';
 }
@@ -107,11 +119,14 @@ function swipeDirection(from: { x: number; y: number }, to: { x: number; y: numb
 }
 
 class SerpentGame implements GameInstance {
-  readonly status = signal('');
+  /** What the status says; its language is chosen when it is read. */
+  private readonly say = signal((t: Texts) => t.status.closed);
+  readonly status = computed(() => this.say.value(this.texts));
   readonly score = signal<number | null>(0);
   readonly outcome = signal<Outcome | null>(null);
 
   private state: GameState;
+  private readonly language: GameContext['language'];
   private readonly random: () => number;
   private readonly interval: number;
   private started = false;
@@ -134,21 +149,24 @@ class SerpentGame implements GameInstance {
   private deathCause: 'wall' | 'self' | null = null;
 
   constructor(ctx: GameContext) {
+    this.language = ctx.language;
     this.random = ctx.random;
     const walls: WallsMode = ctx.options.walls === 'wrap' ? 'wrap' : 'stop';
     const speed: SpeedId =
       ctx.options.speed === 'slow' || ctx.options.speed === 'fast' ? ctx.options.speed : 'medium';
     this.interval = speedIntervalSeconds(speed);
     this.state = createGame(ctx.random, walls);
-    // Short enough to stay on one line in the shell at 360 px wide.
-    this.status.value =
-      walls === 'wrap' ? 'Bords traversants : flèche ou Entrée.' : 'Bords fermés : flèche ou Entrée pour partir.';
+    if (walls === 'wrap') this.say.value = (t) => t.status.open;
+  }
+
+  private get texts(): Texts {
+    return texts[this.language.value];
   }
 
   private start(): void {
     if (this.started || this.ended) return;
     this.started = true;
-    this.status.value = 'C’est parti ! Mangez les fruits.';
+    this.say.value = (t) => t.status.started;
   }
 
   private tryTurn(direction: Direction): void {
@@ -165,9 +183,7 @@ class SerpentGame implements GameInstance {
       return;
     }
     if (result.rejection === 'reversal') {
-      this.status.value = this.started
-        ? 'Demi-tour refusé : le serpent continue.'
-        : 'Cap à droite : choisissez une autre flèche.';
+      this.say.value = this.started ? (t) => t.status.refused : (t) => t.status.facingRight;
     }
   }
 
@@ -247,16 +263,12 @@ class SerpentGame implements GameInstance {
       // Show the final position briefly, then let the shell close the round.
       this.endTimer -= dt;
       if (this.endTimer <= 0) {
-        const cause =
-          this.deathCause === 'self' ? 'sur son propre corps' : this.deathCause === 'wall' ? 'contre un mur' : 'doucement';
+        const { score } = this.state;
+        const t = this.texts;
         this.outcome.value =
           this.endKind === 'won'
-            ? { result: 'won', score: this.state.score, message: `Grille remplie : ${fruitsEaten(this.state.score)}. Quelle belle partie !` }
-            : {
-                result: 'lost',
-                score: this.state.score,
-                message: `Le serpent s’est arrêté ${cause}. Bien joué : ${fruitsEaten(this.state.score)}.`,
-              };
+            ? { result: 'won', score, message: t.won(t.fruits(score)) }
+            : { result: 'lost', score, message: t.lost(this.deathCause ?? 'wall', t.fruits(score)) };
       }
       return;
     }
@@ -273,7 +285,7 @@ class SerpentGame implements GameInstance {
       this.eatenFruit = event.ate && !event.won ? before.fruit : null;
       if (event.ate) {
         this.score.value = state.score;
-        this.status.value = event.won ? 'Grille remplie : quelle belle partie !' : `Bravo ! ${fruitsEaten(state.score)}.`;
+        this.say.value = event.won ? (t) => t.status.won : (t) => t.status.eaten(t.fruits(state.score));
       }
       if (event.died || event.won) {
         this.ended = true;
@@ -281,12 +293,7 @@ class SerpentGame implements GameInstance {
         this.deathCause = event.deathCause;
         this.endTimer = event.won ? END_PAUSE_WON : END_PAUSE_LOST;
         this.accumulator = 0;
-        if (event.died) {
-          this.status.value =
-            event.deathCause === 'self'
-              ? 'Le serpent s’est arrêté sur son corps.'
-              : 'Le serpent s’est arrêté contre un mur.';
-        }
+        if (event.died) this.say.value = (t) => t.status.stopped(event.deathCause ?? 'wall');
         break;
       }
     }
@@ -397,13 +404,14 @@ class SerpentGame implements GameInstance {
 
   render(r: Renderer): void {
     const theme = r.theme;
+    const t = this.texts;
     r.clear(theme.background);
 
     // Header: fruit icon (round, with leaf) and a snake square back up the words.
     r.circle(38, 24, 7, theme.pieces[2]);
     r.poly([39, 18, 46, 14, 46, 21], theme.pieces[4]);
-    r.text(`Fruits : ${this.state.score}`, 52, 24, 15, theme.text, { align: 'left', weight: 'bold' });
-    const lengthLabel = `Longueur : ${this.state.snake.length}`;
+    r.text(t.fruitLabel(this.state.score), 52, 24, 15, theme.text, { align: 'left', weight: 'bold' });
+    const lengthLabel = t.lengthLabel(this.state.snake.length);
     const lengthW = r.measureText(lengthLabel, 15, { weight: 'bold' });
     r.rect(330 - lengthW - 20, 18, 12, 12, theme.pieces[4], { radius: 4 });
     r.text(lengthLabel, 330, 24, 15, theme.text, { align: 'right', weight: 'bold' });
@@ -473,9 +481,9 @@ class SerpentGame implements GameInstance {
       const panelY = BOARD_Y + BOARD_H - 78;
       r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, withAlpha(theme.raised, 0.94), { radius: 10 });
       r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, theme.borderStrong, { radius: 10, stroke: 1 });
-      r.text('À vous de guider le serpent !', 180, panelY + 17, 15, theme.text, { weight: 'bold' });
-      r.text('Glissez ou touchez les flèches.', 180, panelY + 38, 13, theme.textSecondary);
-      r.text('Flèches du clavier acceptées aussi.', 180, panelY + 55, 13, theme.textSecondary);
+      r.text(t.startTitle, 180, panelY + 17, 15, theme.text, { weight: 'bold' });
+      r.text(t.startTouch, 180, panelY + 38, 13, theme.textSecondary);
+      r.text(t.startKeys, 180, panelY + 55, 13, theme.textSecondary);
     }
 
     if (this.ended) {
@@ -486,14 +494,13 @@ class SerpentGame implements GameInstance {
       r.rect(panelX, panelY, panelW, panelH, withAlpha(theme.raised, 0.96), { radius: 16 });
       r.rect(panelX, panelY, panelW, panelH, theme.borderStrong, { radius: 16, stroke: 2 });
       if (this.endKind === 'won') {
-        r.text('Grille remplie !', 180, panelY + 34, 19, theme.text, { weight: 'bold' });
-        r.text(`Formidable : ${fruitsEaten(this.state.score)}.`, 180, panelY + 60, 13, theme.textSecondary);
+        r.text(t.endWon, 180, panelY + 34, 19, theme.text, { weight: 'bold' });
+        r.text(t.endWonDetail(t.fruits(this.state.score)), 180, panelY + 60, 13, theme.textSecondary);
       } else {
-        r.text('Le serpent s’est arrêté', 180, panelY + 34, 19, theme.text, { weight: 'bold' });
-        const causeLabel = this.deathCause === 'self' ? 'Son corps touché' : 'Mur touché';
-        r.text(`${causeLabel} — ${fruitsEaten(this.state.score)}.`, 180, panelY + 60, 13, theme.textSecondary);
+        r.text(t.endLost, 180, panelY + 34, 19, theme.text, { weight: 'bold' });
+        r.text(t.endLostDetail(this.deathCause ?? 'wall', t.fruits(this.state.score)), 180, panelY + 60, 13, theme.textSecondary);
       }
-      r.text('Recommencez quand vous voulez.', 180, panelY + 79, 13, theme.textMuted);
+      r.text(t.endAgain, 180, panelY + 79, 13, theme.textMuted);
     }
   }
 

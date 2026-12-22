@@ -1,13 +1,14 @@
 /** One round of Cascade: timing, input and announcements on top of the pure rules. */
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, InputEvent, Outcome } from '../../core/contract';
 import { drawGame } from './draw';
 import { buttonAt, type ButtonId } from './layout';
 import {
   clearScore, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
-  removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
+  removeAndSettle, rotatePiece, type Clears, type Grid, type Piece,
 } from './rules';
 import { CLEAR_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
+import { texts, type Texts } from './texts';
 
 /** Durations in seconds. */
 export const LOCK_DELAY = 0.5;
@@ -28,20 +29,16 @@ export interface CascadeInstance extends GameInstance {
   isHeld(button: ButtonId): boolean;
 }
 
-const KIND_NAMES: Record<Kind, string> = { leaf: 'feuilles', drop: 'gouttes', sun: 'soleils', stone: 'pierres' };
-
-const points = (count: number): string => `${count} ${count > 1 ? 'points' : 'point'}`;
-
 /** Fits one line at 360 px, about 38 characters. `newLevel` is null when the level did not change. */
-export function describeClears({ rows, groups }: Clears, chain: number, gained: number, newLevel: number | null): string {
-  const gain = `+${points(gained)}.`;
-  if (chain > 1) return `${newLevel ? `Niveau ${newLevel}. ` : ''}Chaîne ×${chain} : ${gain}`;
-  if (newLevel) return `Niveau ${newLevel} : ${gain}`;
+export function describeClears(t: Texts, { rows, groups }: Clears, chain: number, gained: number, newLevel: number | null): string {
+  const points = t.points(gained);
+  if (chain > 1) return t.gain(`${newLevel ? `${t.levelReached(newLevel)}. ` : ''}${t.chain(chain)}`, points);
+  if (newLevel) return t.gain(t.levelReached(newLevel), points);
   const parts: string[] = [];
-  if (rows.length > 0) parts.push(`${rows.length} ${rows.length > 1 ? 'lignes' : 'ligne'}`);
-  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${KIND_NAMES[groups[0].kind]}`);
-  else if (groups.length > 1) parts.push(`${groups.length} groupes`);
-  return `${parts.join(' et ')} : ${gain}`;
+  if (rows.length > 0) parts.push(t.rows(rows.length));
+  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${t.kinds[groups[0].kind]}`);
+  else if (groups.length > 1) parts.push(t.groups(groups.length));
+  return t.gain(parts.join(t.and), points);
 }
 
 const ACTION_BUTTONS: Record<Exclude<Action, 'secondary'>, ButtonId> = {
@@ -68,7 +65,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   const supply = createSupply(ctx.random);
   /** `update` cannot see the renderer, and `render` must not change the timing. Absent outside a browser. */
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const status = signal('Placez la première pièce.');
+  /** What the status says; its language is chosen when it is read. */
+  const say = signal((t: Texts) => t.status.first);
+  const status = computed(() => say.value(texts[ctx.language.value]));
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   const state: CascadeState = {
@@ -115,7 +114,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
       state.piece = piece;
       enter('fall');
     } else {
-      status.value = 'Le puits est plein.';
+      say.value = (t) => t.status.full;
       releaseAll();
       enter('over');
     }
@@ -126,7 +125,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     const clears = findClears(state.grid);
     if (!clears) {
       // The report of a chain stays on screen until the next landing.
-      if (state.chain === 0) status.value = 'Formez une ligne ou un groupe de 5.';
+      if (state.chain === 0) say.value = (t) => t.status.aim;
       spawn();
       return;
     }
@@ -137,7 +136,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     score.value = (score.value ?? 0) + state.gained;
     clearedCells += clears.cells.length;
     const level = state.calm ? 1 : levelFor(clearedCells);
-    status.value = describeClears(clears, state.chain, state.gained, level > state.level ? level : null);
+    const { chain, gained } = state;
+    const newLevel = level > state.level ? level : null;
+    say.value = (t) => describeClears(t, clears, chain, gained, newLevel);
     state.level = level;
     enter('clear');
   }
@@ -330,11 +331,12 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         if (state.time >= settleTime(Math.max(...state.falls))) resolve();
       } else if (state.time >= OVER_TIME) {
         const total = score.value ?? 0;
-        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Vous avez ${points(total)}.` };
+        const t = texts[ctx.language.value];
+        outcome.value = { result: 'finished', score: total, message: t.finished(t.points(total)) };
       }
     },
     render(r): void {
-      drawGame(r, state, isHeld);
+      drawGame(r, state, isHeld, texts[ctx.language.value]);
     },
     dispose: releaseAll,
   };

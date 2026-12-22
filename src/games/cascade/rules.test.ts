@@ -8,6 +8,7 @@ import {
   type Piece,
 } from './rules';
 import { LOCK_DELAY, createSession, describeClears, type CascadeInstance } from './session';
+import { texts } from './texts';
 
 const [PAIR, STICK, CORNER, SQUARE, FORK] = SHAPES;
 const LETTERS: Record<string, Kind | null> = { '.': null, l: 'leaf', d: 'drop', s: 'sun', o: 'stone' };
@@ -218,13 +219,14 @@ describe('round', () => {
     const cells = (count: number) => Array.from({ length: count }, (_, i) => i);
     const group = { kind: 'leaf', cells: cells(24) } as const;
     const large = { rows: [11, 12, 13], cells: cells(48) };
-    const texts = [
-      describeClears({ ...large, groups: [group] }, 1, 480, null),
-      describeClears({ ...large, groups: [group, group] }, 1, 480, null),
-      describeClears({ ...large, groups: [group] }, 1, 480, MAX_LEVEL),
-      describeClears({ ...large, groups: [group] }, 12, 5760, null),
-      describeClears({ ...large, groups: [group] }, 12, 5760, MAX_LEVEL),
-    ];
+    const lines = Object.values(texts).flatMap((t) => [
+      describeClears(t, { ...large, groups: [group] }, 1, 480, null),
+      describeClears(t, { ...large, groups: [{ ...group, kind: 'drop' }] }, 1, 480, null),
+      describeClears(t, { ...large, groups: [group, group] }, 1, 480, null),
+      describeClears(t, { ...large, groups: [group] }, 1, 480, MAX_LEVEL),
+      describeClears(t, { ...large, groups: [group] }, 12, 5760, null),
+      describeClears(t, { ...large, groups: [group] }, 12, 5760, MAX_LEVEL),
+    ]);
     for (const seed of [1, 2, 3, 4, 5]) {
       const instance = session(undefined, seed);
       for (let i = 0; i < 2000 && !instance.outcome.value; i++) {
@@ -232,11 +234,11 @@ describe('round', () => {
           press(instance, i % 3 ? 'left' : 'right');
           press(instance, 'primary');
         }
-        texts.push(instance.status.value);
+        lines.push(instance.status.value);
         advance(instance, 0.1);
       }
     }
-    for (const text of texts) expect(text.length, text).toBeLessThanOrEqual(38);
+    for (const text of lines) expect(text.length, text).toBeLessThanOrEqual(38);
   });
 
   it('skips the wait for the fall with reduced motion', () => {

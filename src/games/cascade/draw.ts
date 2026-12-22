@@ -4,6 +4,7 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { BUTTONS, CELL, PANEL, WELL, type Button, type ButtonId } from './layout';
 import { COLUMNS, ROWS, landPiece, placedCells, type Kind, type Piece } from './rules';
 import { CLEAR_TIME, OVER_TIME, settledRows, type CascadeState } from './state';
+import type { Texts } from './texts';
 
 /** Mixing with the text colour keeps symbols readable in both the light and the dark theme. */
 function inkOf(theme: Theme, kind: Kind): Color {
@@ -128,10 +129,10 @@ function drawPiece(r: Renderer, state: Readonly<CascadeState>, piece: Piece): vo
 }
 
 /** Points of the current clear, just above the cleared cells so that they stay visible. */
-function drawGain(r: Renderer, state: Readonly<CascadeState>): void {
+function drawGain(r: Renderer, state: Readonly<CascadeState>, t: Texts): void {
   if (!state.clears) return;
   const { cells } = state.clears;
-  const label = state.chain > 1 ? `Chaîne ×${state.chain}  +${state.gained}` : `+${state.gained}`;
+  const label = state.chain > 1 ? `${t.chain(state.chain)}  +${state.gained}` : `+${state.gained}`;
   const width = r.measureText(label, 17, { weight: 'bold' }) + 24;
   const height = 30;
   const meanX = cells.reduce((sum, i) => sum + columnCentre(i % COLUMNS), 0) / cells.length;
@@ -143,13 +144,13 @@ function drawGain(r: Renderer, state: Readonly<CascadeState>): void {
   r.text(label, cx, cy, 17, r.theme.textInverse, { weight: 'bold' });
 }
 
-function drawOver(r: Renderer, state: Readonly<CascadeState>): void {
+function drawOver(r: Renderer, state: Readonly<CascadeState>, t: Texts): void {
   const amount = r.reducedMotion ? 1 : Math.min(1, state.time / OVER_TIME);
   r.rect(WELL.x, WELL.y, WELL.width, WELL.height, withAlpha(r.theme.background, 0.7 * amount));
   const cy = WELL.y + (ROWS * CELL) / 2;
   const width = 170;
   r.rect(WELL.x + (WELL.width - width) / 2, cy - 24, width, 48, withAlpha(r.theme.inverse, amount), { radius: 12 });
-  r.text('Puits plein', WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
+  r.text(t.over, WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
 }
 
 function drawNext(r: Renderer, piece: Piece, top: number, height: number): void {
@@ -167,31 +168,31 @@ function drawNext(r: Renderer, piece: Piece, top: number, height: number): void 
 
 const GROUP_EXAMPLE = [[0, 0], [1, 0], [1, 1], [2, 1], [3, 1]] as const;
 
-function drawPanel(r: Renderer, state: Readonly<CascadeState>): void {
+function drawPanel(r: Renderer, state: Readonly<CascadeState>, t: Texts): void {
   const { theme } = r;
   const cx = PANEL.x + PANEL.width / 2;
   const caption = (value: string, y: number) => r.text(value, cx, y, 13, theme.textSecondary);
   const figure = (value: string, y: number) => r.text(value, cx, y, 22, theme.text, { weight: 'bold' });
 
-  caption('Suivante', 16);
+  caption(t.next, 16);
   drawNext(r, state.next, 28, 84);
-  caption(state.calm ? 'Rythme' : 'Niveau', 136);
-  figure(state.calm ? 'Calme' : String(state.level), 158);
-  caption('Chaîne max.', 192);
+  caption(state.calm ? t.pace : t.level, 136);
+  figure(state.calm ? t.calm : String(state.level), 158);
+  caption(t.bestChain, 192);
   figure(state.bestChain > 0 ? `×${state.bestChain}` : '–', 214);
 
   // Reminder of the two ways to clear.
   r.line(PANEL.x + 8, 244, PANEL.x + PANEL.width - 8, 244, 1.5, theme.border);
-  r.text('Pour effacer', cx, 264, 13, theme.text, { weight: 'bold' });
+  r.text(t.toClear, cx, 264, 13, theme.text, { weight: 'bold' });
   const mini = 11;
   for (let i = 0; i < COLUMNS; i++) {
     r.rect(cx + (i - COLUMNS / 2) * mini + 0.5, 286, mini - 1, mini - 1, theme.textMuted, { radius: 2 });
   }
-  caption('ligne pleine', 312);
+  caption(t.fullRow, 312);
   const size = 21;
   for (const [x, y] of GROUP_EXAMPLE) drawTile(r, 'leaf', cx + (x - 1.5) * size, 350 + y * size, size);
-  caption('5 pareils', 396);
-  caption('côte à côte', 412);
+  caption(t.sameKind, 396);
+  caption(t.sideBySide, 412);
 }
 
 function drawIcon(r: Renderer, id: ButtonId, cx: number, cy: number, color: Color): void {
@@ -222,23 +223,23 @@ function drawIcon(r: Renderer, id: ButtonId, cx: number, cy: number, color: Colo
   }
 }
 
-function drawButton(r: Renderer, button: Button, held: boolean): void {
+function drawButton(r: Renderer, button: Button, label: string, held: boolean): void {
   const { theme } = r;
   const { x, y, width, height } = button;
   r.rect(x, y, width, height, held ? theme.accent : theme.raised, { radius: 12 });
   r.rect(x, y, width, height, held ? theme.accent : theme.borderStrong, { radius: 12, stroke: 1.5 });
   const color = held ? theme.accentText : theme.text;
   drawIcon(r, button.id, x + width / 2, y + 24, color);
-  r.text(button.label, x + width / 2, y + 50, 13, color);
+  r.text(label, x + width / 2, y + 50, 13, color);
 }
 
-export function drawGame(r: Renderer, state: Readonly<CascadeState>, isHeld: (button: ButtonId) => boolean): void {
+export function drawGame(r: Renderer, state: Readonly<CascadeState>, isHeld: (button: ButtonId) => boolean, t: Texts): void {
   r.clear();
   drawWell(r);
   drawGrid(r, state);
   if (state.piece) drawPiece(r, state, state.piece);
-  drawGain(r, state);
-  if (state.phase === 'over') drawOver(r, state);
-  drawPanel(r, state);
-  for (const button of BUTTONS) drawButton(r, button, isHeld(button.id));
+  drawGain(r, state, t);
+  if (state.phase === 'over') drawOver(r, state, t);
+  drawPanel(r, state, t);
+  for (const button of BUTTONS) drawButton(r, button, t.buttons[button.id], isHeld(button.id));
 }
