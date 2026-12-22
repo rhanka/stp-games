@@ -26,6 +26,7 @@ import {
   levelMessage,
   paddleCenter,
   stepGame,
+  stickBallToPaddle,
   type GameState,
 } from './rules';
 
@@ -33,11 +34,11 @@ const meta: GameMeta = {
   id: 'briques',
   title: 'Briques du jardin',
   summary:
-    "Une casse-briques paisible au jardin : suivez la balle, cassez six motifs en fleurs et ne perdez pas vos trois balles.",
+    'Un casse-briques paisible : suivez la balle, cassez six motifs du jardin et ne perdez pas vos trois balles.',
   learning: "Estimer un angle de rebond selon le point d'impact pour viser les briques.",
   rules: [
     'Déplacez la raquette avec le doigt, la souris ou les flèches gauche et droite.',
-    "Touchez l'écran ou appuyez sur Espace pour lancer la balle.",
+    "Pour lancer, relâchez le doigt ou appuyez sur Espace.",
     "Le point d'impact oriente la balle : au centre elle monte tout droit, sur les côtés elle part en diagonale.",
     'Les briques à pois se cassent en un coup ; les briques rayées demandent deux coups.',
     'Vous avez trois balles par partie. Terminez les six motifs de jardin pour gagner.',
@@ -75,9 +76,9 @@ function drawBrick(r: Renderer, state: GameState, brick: GameState['bricks'][num
     stroke: 1.5,
   });
   if (brick.hits >= 2) {
-    const stripe = mix(base, theme.text, 0.45);
-    r.line(brick.x + 4, brick.y + brick.h * 0.38, brick.x + brick.w - 4, brick.y + brick.h * 0.38, 2.5, stripe);
-    r.line(brick.x + 4, brick.y + brick.h * 0.66, brick.x + brick.w - 4, brick.y + brick.h * 0.66, 2.5, stripe);
+    const stripe = mix(base, theme.text, 0.8);
+    r.line(brick.x + 4, brick.y + brick.h * 0.38, brick.x + brick.w - 4, brick.y + brick.h * 0.38, 3, stripe);
+    r.line(brick.x + 4, brick.y + brick.h * 0.66, brick.x + brick.w - 4, brick.y + brick.h * 0.66, 3, stripe);
   } else {
     const dot = withAlpha(theme.text, 0.55);
     r.circle(brick.x + brick.w * 0.32, brick.y + brick.h / 2, 2.3, dot);
@@ -216,16 +217,22 @@ function renderGame(r: Renderer, state: GameState): void {
 
   if (state.phase === 'ready') {
     drawLaunchButton(r);
-    // A short aiming hint above the waiting ball.
+    // A short aiming hint above the waiting ball, along its real launch angle.
     const cx = paddleCenter(state);
-    r.line(cx, PADDLE_TOP - BALL_RADIUS - 14, cx, PADDLE_TOP - BALL_RADIUS - 34, 3, withAlpha(theme.accent, 0.7));
+    const cy = PADDLE_TOP - BALL_RADIUS - 1;
+    const dx = Math.sin(state.launchAngle);
+    const dy = -Math.cos(state.launchAngle);
+    const tipX = cx + dx * 34;
+    const tipY = cy + dy * 34;
+    const px = -dy;
+    const py = dx;
+    const colour = withAlpha(theme.accent, 0.7);
+    r.line(cx + dx * 13, cy + dy * 13, tipX, tipY, 3, colour);
     r.poly([
-      cx - 6, PADDLE_TOP - BALL_RADIUS - 32,
-      cx + 6, PADDLE_TOP - BALL_RADIUS - 32,
-      cx, PADDLE_TOP - BALL_RADIUS - 44,
-    ], withAlpha(theme.accent, 0.7));
-  } else if (state.phase === 'playing') {
-    r.text('← →, doigt ou souris pour déplacer la raquette', WIDTH / 2, HEIGHT - 44, 12, theme.textMuted);
+      tipX, tipY,
+      tipX - dx * 10 + px * 6, tipY - dy * 10 + py * 6,
+      tipX - dx * 10 - px * 6, tipY - dy * 10 - py * 6,
+    ], colour);
   }
 
   if (state.phase === 'level-clear') {
@@ -283,7 +290,13 @@ function createInstance(
           return;
         }
         pointerTargetX = event.x;
-        if (event.phase === 'down') tryLaunch();
+        // Pressing only places the paddle: the ball launches on release, from
+        // the placed position, so a touch can aim before launching.
+        if (event.phase === 'up' && state.phase === 'ready') {
+          state.paddleX = clampPaddleX(event.x - state.paddleWidth / 2, state.paddleWidth);
+          stickBallToPaddle(state);
+          tryLaunch();
+        }
       }
       // Swipes carry no extra meaning: the paddle already follows the pointer.
     },

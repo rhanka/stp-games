@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import type { RecordingRenderer } from '../../core/testing';
 import gameModule from './index';
@@ -407,6 +407,48 @@ describe('game instance', () => {
     const paddle = findPaddle(r);
     expect(paddle).not.toBeNull();
     expect(paddle!.x + paddle!.width / 2).toBeCloseTo(90, 0);
+  });
+
+  it('places the paddle on pointer down without launching, then launches on release', () => {
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const waitingY = PADDLE_TOP - BALL_RADIUS - 1;
+
+    game.input({ type: 'pointer', phase: 'down', x: 90, y: 300 });
+    advance(game, 0.3);
+    r.reset();
+    game.render(r);
+    const placed = findPaddle(r);
+    expect(placed).not.toBeNull();
+    expect(placed!.x + placed!.width / 2).toBeCloseTo(90, 0);
+    // The ball is still waiting on the placed paddle: placement did not launch it.
+    expect(findBall(r)?.y).toBeCloseTo(waitingY, 6);
+
+    game.input({ type: 'pointer', phase: 'move', x: 210, y: 300 });
+    advance(game, 0.3);
+    r.reset();
+    game.render(r);
+    const moved = findPaddle(r);
+    expect(moved!.x + moved!.width / 2).toBeCloseTo(210, 0);
+    expect(findBall(r)?.y).toBeCloseTo(waitingY, 6);
+
+    game.input({ type: 'pointer', phase: 'up', x: 210, y: 300 });
+    advance(game, 0.3);
+    r.reset();
+    game.render(r);
+    expect(findBall(r)!.y).toBeLessThan(waitingY - 20);
+
+    // A quick tap (down + up with no update between) launches from the tap position.
+    const tapped = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta }));
+    tap(tapped, 90, 300);
+    advance(tapped, 0.1);
+    const tr = createRecordingRenderer(gameModule.meta.view);
+    tapped.render(tr);
+    const tapBall = findBall(tr);
+    expect(tapBall).not.toBeNull();
+    expect(tapBall!.y).toBeLessThan(waitingY - 10);
+    expect(tapBall!.x).toBeGreaterThan(88);
+    expect(tapBall!.x).toBeLessThan(120);
   });
 
   it('drives a full round to a lost outcome through input and update', () => {

@@ -196,6 +196,8 @@ export interface GameState {
   particles: Particle[];
   /** Id of the brick most recently hit, for a short flash in the renderer. */
   flashBrickId: number;
+  /** Signed launch angle from the vertical for the next waiting ball, shown by the aiming arrow. */
+  launchAngle: number;
   flashTimer: number;
   time: number;
   /** Current French status message, mirrored into the instance signal. */
@@ -288,16 +290,23 @@ export function stickBallToPaddle(state: GameState): void {
   state.ball.vy = 0;
 }
 
+/** A random signed launch angle, 16 to 31 degrees from the vertical. */
+function randomLaunchAngle(random: () => number): number {
+  const sign = random() < 0.5 ? -1 : 1;
+  return sign * (0.28 + random() * 0.27);
+}
+
 /** Launches a ball waiting on the paddle. Returns false when not ready. */
 export function launchBall(state: GameState, random: () => number): boolean {
   if (state.phase !== 'ready') return false;
-  const sign = random() < 0.5 ? -1 : 1;
-  const angle = sign * (0.28 + random() * 0.27);
+  const angle = state.launchAngle;
   state.ball.vx = state.speed * Math.sin(angle);
   state.ball.vy = -state.speed * Math.cos(angle);
   applySpeed(state);
   state.phase = 'playing';
   state.message = levelMessage(state.levelIndex);
+  // Roll the next waiting ball's angle now, so the aiming arrow can show it.
+  state.launchAngle = randomLaunchAngle(random);
   return true;
 }
 
@@ -317,6 +326,7 @@ export function createGame(options: { widePaddle: boolean }): GameState {
     particles: [],
     flashBrickId: -1,
     flashTimer: 0,
+    launchAngle: 0.35,
     time: 0,
     message: levelIntroMessage(0),
   };
@@ -513,11 +523,28 @@ function moveBall(state: GameState, dt: number): void {
     applySpeed(state);
     // Nudge off the surface so the next sub-step does not re-hit it at t = 0,
     // and keep the centre inside the walls (exact corner contacts included).
+    // Skip the nudge when it would push the centre inside a neighbouring
+    // brick: the swept test rejects a negative entry time, so the ball would
+    // pass through that brick without hitting it.
     const length = Math.hypot(state.ball.vx, state.ball.vy) || 1;
-    state.ball.x += (state.ball.vx / length) * 0.02;
-    state.ball.y += (state.ball.vy / length) * 0.02;
-    state.ball.x = clamp(state.ball.x, PLAY_LEFT + BALL_RADIUS, PLAY_RIGHT - BALL_RADIUS);
-    state.ball.y = Math.max(state.ball.y, PLAY_TOP + BALL_RADIUS);
+    const nextX = clamp(
+      state.ball.x + (state.ball.vx / length) * 0.02,
+      PLAY_LEFT + BALL_RADIUS,
+      PLAY_RIGHT - BALL_RADIUS,
+    );
+    const nextY = Math.max(state.ball.y + (state.ball.vy / length) * 0.02, PLAY_TOP + BALL_RADIUS);
+    const insideBrick = state.bricks.some(
+      (brick) =>
+        brick.alive &&
+        nextX > brick.x - BALL_RADIUS &&
+        nextX < brick.x + brick.w + BALL_RADIUS &&
+        nextY > brick.y - BALL_RADIUS &&
+        nextY < brick.y + brick.h + BALL_RADIUS,
+    );
+    if (!insideBrick) {
+      state.ball.x = nextX;
+      state.ball.y = nextY;
+    }
   }
   state.ball.x += state.ball.vx * remaining;
   state.ball.y += state.ball.vy * remaining;
@@ -536,8 +563,8 @@ function loseBall(state: GameState): void {
   stickBallToPaddle(state);
   state.message =
     state.ballsLeft === 1
-      ? 'Balle perdue ! Il reste 1 balle. Lancez la balle !'
-      : `Balle perdue ! Il reste ${state.ballsLeft} balles. Lancez la balle !`;
+      ? 'Balle perdue ! Il reste 1 balle.'
+      : `Balle perdue ! Il reste ${state.ballsLeft} balles.`;
 }
 
 function completeLevel(state: GameState): void {
@@ -604,7 +631,7 @@ export function stepGame(state: GameState, dt: number): void {
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'lost';
-        state.message = 'Partie terminée. Vous pouvez recommencer une nouvelle partie.';
+        state.message = 'Partie terminée. Vous pouvez commencer une nouvelle partie.';
       }
       return;
     default:
