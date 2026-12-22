@@ -268,6 +268,42 @@ describe('free mode and small answers', () => {
     expect(game.status.value).toBe(fr.msgTapFruit);
   });
 
+  it('says the manual shuffle is the player’s doing, not a dead board', () => {
+    const game = createGame(5, { mode: 'libre', vue: '2d' });
+    const rect = buttonRects('libre').shuffle;
+    tap(game, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgShuffleManual);
+    expect(game.status.value).not.toBe(fr.msgShuffle);
+  });
+
+  it('announces a created special as born, not as firing', () => {
+    // Search through real games: refills depend on the game's own stream.
+    let bornGame: GameInstance | null = null;
+    outer: for (const levelId of [1, 2, 3, 4, 5, 6]) {
+      const level = levelById(levelId);
+      const geom = boardGeom(level.cols, level.rows);
+      for (const seed of [11, 3, 7, 23]) {
+        const probe = createRun(level, createRandom(seed));
+        for (const move of possibleMoves(probe)) {
+          const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+          tap(game, centreX(geom, colOf(level, move.a)), centreY(geom, rowOf(level, move.a)));
+          tap(game, centreX(geom, colOf(level, move.b)), centreY(geom, rowOf(level, move.b)));
+          advance(game, 0.05);
+          if (game.status.value === fr.msgSpecialBorn) {
+            bornGame = game;
+            break outer;
+          }
+        }
+      }
+    }
+    expect(bornGame).not.toBeNull();
+    const game = bornGame as GameInstance;
+    expect(game.status.value).toBe(fr.msgSpecialBorn);
+    expect(game.status.value).not.toBe(fr.msgSpecialLine);
+    expect(game.status.value).not.toBe(fr.msgSpecialColumn);
+  });
+
   it('shows a hint after a pause, and on the hint button', () => {
     const idle = createGame(5, { niveau: '1', vue: '2d' });
     advance(idle, 8.2);

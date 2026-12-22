@@ -18,6 +18,8 @@ export interface Texts {
   readonly statusLine: (moves: string, goal: string) => string;
   readonly msgInvalid: string;
   readonly msgShuffle: string;
+  readonly msgShuffleManual: string;
+  readonly msgSpecialBorn: string;
   readonly msgHint: string;
   readonly msgBusy: string;
   readonly msgTapFruit: string;
@@ -51,13 +53,15 @@ export const fr: Texts = {
   statusLine: (moves, goal) => `${moves} · ${goal}`,
   msgInvalid: 'Aucun alignement : réessaie.',
   msgShuffle: 'Plus aucun coup : on mélange.',
+  msgShuffleManual: 'Tu mélanges le plateau.',
+  msgSpecialBorn: 'Un fruit spécial vient de naître !',
   msgHint: 'Un coup possible est entouré.',
   msgBusy: 'Encore un instant…',
   msgTapFruit: 'Touche un fruit du plateau.',
   msgEdge: 'Bord du plateau.',
   msgSelected: 'Fruit choisi : touche son voisin.',
   msgCombo: 'Combinaison surprise au verger !',
-  msgBasket: 'La corbeille récolte tout un fruit.',
+  msgBasket: 'La corbeille récolte un genre entier.',
   msgSpecialLine: 'Fruit rayé : toute la ligne part !',
   msgSpecialColumn: 'Fruit rayé : toute la colonne part !',
   msgChain: (chain) => `Chaîne x${chain} !`,
@@ -84,13 +88,15 @@ export const en: Texts = {
   statusLine: (moves, goal) => `${moves} · ${goal}`,
   msgInvalid: 'No line-up: try another pair.',
   msgShuffle: 'No move left: shuffling softly.',
+  msgShuffleManual: 'You shuffle the board.',
+  msgSpecialBorn: 'A special fruit was just born!',
   msgHint: 'A possible move is circled.',
   msgBusy: 'One moment…',
   msgTapFruit: 'Tap a fruit on the board.',
   msgEdge: 'Edge of the board.',
   msgSelected: 'Fruit picked: tap a neighbour.',
   msgCombo: 'A surprise combo in the orchard!',
-  msgBasket: 'The basket harvests a whole fruit.',
+  msgBasket: 'The basket harvests a whole kind.',
   msgSpecialLine: 'Striped fruit: the whole row goes!',
   msgSpecialColumn: 'Striped fruit: the whole column goes!',
   msgChain: (chain) => `Chain x${chain}!`,

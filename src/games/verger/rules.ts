@@ -76,6 +76,8 @@ export interface Stage {
   readonly placementAfter: readonly Placement[];
   readonly cratesBrokenAt: readonly number[];
   readonly mossClearedAt: readonly number[];
+  /** Special kinds that fired in this stage (not merely created). */
+  readonly fired: readonly SpecialKind[];
   readonly leavesDown: number;
   readonly cascade: number;
 }
@@ -538,17 +540,19 @@ function expandTriggers(
   clearSet: Set<number>,
   creations: ReadonlyMap<number, SpecialKind>,
   alreadyFired: ReadonlySet<number> = new Set(),
-): void {
+): SpecialKind[] {
   // Fruits swapped into their activation (a basket with its partner) have
   // already fired once: a basket then takes only its partner's kind, not the
   // most common kind on top of it.
   const fired = new Set<number>(alreadyFired);
+  const firedKinds: SpecialKind[] = [];
   const queue = [...clearSet];
   for (let head = 0; head < queue.length; head++) {
     const cell = queue[head];
     const f = state.fruit[cell];
     if (!f || f.special === 'none' || fired.has(f.id)) continue;
     fired.add(f.id);
+    firedKinds.push(f.special);
     let added: number[] = [];
     if (f.special === 'row' || f.special === 'col') added = lineCells(state, cell, f.special);
     else if (f.special === 'basket') {
@@ -563,6 +567,7 @@ function expandTriggers(
     }
   }
   for (const cell of creations.keys()) clearSet.delete(cell);
+  return firedKinds;
 }
 
 function pickCreations(state: RunState, runs: readonly MatchRun[], preferred: number): Map<number, SpecialKind> {
@@ -588,6 +593,7 @@ function executeStage(
   chain: number,
   clearSet: ReadonlySet<number>,
   creations: ReadonlyMap<number, SpecialKind>,
+  fired: readonly SpecialKind[] = [],
 ): Stage {
   const placementBefore = record ? snapshot(state) : [];
   const effects: ClearEffects = { cratesBrokenAt: [], mossClearedAt: [], pendingLeaves: [] };
@@ -604,6 +610,7 @@ function executeStage(
     placementAfter: record ? snapshot(state) : [],
     cratesBrokenAt: effects.cratesBrokenAt,
     mossClearedAt: effects.mossClearedAt,
+    fired,
     leavesDown,
     cascade: chain,
   };
@@ -678,8 +685,8 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
   let chain = 1;
   if (kind !== null) {
     const clearSet = activationCells(state, swap, kind);
-    expandTriggers(state, clearSet, new Map(), new Set([fa.id, fb.id]));
-    stages.push(executeStage(state, random, record, chain, clearSet, new Map()));
+    const fired = expandTriggers(state, clearSet, new Map(), new Set([fa.id, fb.id]));
+    stages.push(executeStage(state, random, record, chain, clearSet, new Map(), fired));
     chain++;
   }
   for (let guard = 0; guard < 60; guard++) {
@@ -687,8 +694,8 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
     if (runs.length === 0) break;
     const creations = pickCreations(state, runs, b);
     const clearSet = new Set<number>(runs.flatMap((run) => [...run.cells]));
-    expandTriggers(state, clearSet, creations);
-    const stage = executeStage(state, random, record, chain, clearSet, creations);
+    const fired = expandTriggers(state, clearSet, creations);
+    const stage = executeStage(state, random, record, chain, clearSet, creations, fired);
     stages.push(stage);
     chain++;
   }

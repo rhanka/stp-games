@@ -84,6 +84,13 @@ describe('level data', () => {
     expect(rules).toContain('tout en bas');
   });
 
+  it('says the basket harvests one whole kind, in both languages', () => {
+    expect(fr.msgBasket).toBe('La corbeille récolte un genre entier.');
+    expect(en.msgBasket).toBe('The basket harvests a whole kind.');
+    expect(fr.msgBasket).not.toContain('tout un fruit');
+    expect(en.msgBasket).not.toContain('a whole fruit');
+  });
+
   it('keeps fr and en messages in step and statuses on one line', () => {
     expect(Object.keys(fr).sort()).toEqual(Object.keys(en).sort());
     for (const value of Object.values(fr)) {
@@ -165,6 +172,8 @@ describe('special fruits', () => {
     const state = crafted(rect(6, 5), types, { kind: 'gather', fruit: 0, count: 9 });
     const plan = planSwap(state, swap(state, 3, 2, 3, 3), createRandom(7));
     expect(plan?.created).toContainEqual(expect.objectContaining({ kind: 'row' }));
+    // Created is not fired: the first stage must not claim a row blast.
+    expect(plan?.stages[0].fired).not.toContain('row');
     const made = plan?.created.find((c) => c.kind === 'row');
     expect(made).toBeDefined();
     expect(state.fruit[made?.cell as number]?.special).toBe('row');
@@ -230,6 +239,7 @@ describe('special fruits', () => {
     // Exactly the column run plus the row it fires (minus the created fruit's
     // cell): a row clearer must not also take its column.
     expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([2, 10, 11, 12, 13, 14, 17]);
+    expect(plan?.stages[0].fired).toContain('row');
   });
 
   it('harvests only the swapped kind when a basket meets a plain fruit', () => {

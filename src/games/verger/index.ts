@@ -404,11 +404,16 @@ function create(ctx: GameContext): GameInstance {
     if (p.kind === 'combo' || p.kind === 'basketCombo') return T.msgCombo;
     if (p.kind === 'basket') return T.msgBasket;
     if (p.chain > 1) return T.msgChain(p.chain);
-    const made = p.created.find((c) => c.kind === 'row');
-    if (made) return T.msgSpecialLine;
-    const madeCol = p.created.find((c) => c.kind === 'col');
-    if (madeCol) return T.msgSpecialColumn;
+    // A created special has not fired yet: say it was born, not what it will do.
+    if (p.created.length > 0) return T.msgSpecialBorn;
     return null;
+  };
+
+  /** Says what a stage does as its gathering starts, not before. */
+  const announceStage = (st: Stage) => {
+    if (st.fired.includes('basket')) say(T.msgBasket, 1.8);
+    else if (st.fired.includes('row')) say(T.msgSpecialLine, 1.8);
+    else if (st.fired.includes('col')) say(T.msgSpecialColumn, 1.8);
   };
 
   const trySwap = (a: number, b: number): boolean => {
@@ -485,7 +490,7 @@ function create(ctx: GameContext): GameInstance {
       if (shuffleBoard(state, ctx.random)) {
         phase = 'shuffle';
         phaseT = 0;
-        say(T.msgShuffle, 2.2);
+        say(T.msgShuffleManual, 2.2);
       }
     } else if (id === 'prev' && mode === 'aventure') {
       setLevel(levelId - 1 < 1 ? LEVELS.length : levelId - 1);
@@ -657,6 +662,7 @@ function create(ctx: GameContext): GameInstance {
         if (phase === 'swap' && phaseT >= SWAP_TIME) {
           phase = 'pop';
           phaseT -= SWAP_TIME;
+          if (stage()) announceStage(stage() as Stage);
         } else if (phase === 'pop' && phaseT >= POP_TIME) {
           phase = 'fall';
           phaseT -= POP_TIME;
@@ -665,6 +671,7 @@ function create(ctx: GameContext): GameInstance {
           stageIndex++;
           if (plan && stageIndex < plan.stages.length) {
             phase = 'pop';
+            if (stage()) announceStage(stage() as Stage);
           } else {
             finishPlan();
             break;
