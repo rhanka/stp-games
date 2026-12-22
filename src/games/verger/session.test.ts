@@ -249,6 +249,48 @@ describe('a full round by keyboard', () => {
   });
 });
 
+describe('buttons from the keyboard', () => {
+  it('cycles board and buttons with secondary, arrows browse, Enter activates', () => {
+    const game = createGame(5, { niveau: '1', vue: '2d' });
+    press(game, 'secondary');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgFocusButton(fr.prevButton));
+    press(game, 'right');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgFocusButton(fr.hintButton));
+    press(game, 'primary');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgHint);
+    press(game, 'right');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgFocusButton(fr.nextButton));
+    press(game, 'primary'); // fresh level: no confirmation yet, level 2 opens
+    advance(game, 0.1);
+    expect(game.outcome.value).toBeNull();
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    expect(r.texts()).toContain(fr.levelShort(2));
+    // A new level starts with the board focused; cycle all the way round.
+    press(game, 'secondary');
+    press(game, 'secondary');
+    press(game, 'secondary');
+    press(game, 'secondary');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgFocusBoard);
+  });
+
+  it('reaches the shuffle button in free mode', () => {
+    const game = createGame(5, { mode: 'libre', vue: '2d' });
+    press(game, 'secondary');
+    press(game, 'secondary');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgFocusButton(fr.shuffleButton));
+    press(game, 'primary');
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgShuffleManual);
+  });
+});
+
 describe('both ends of a round', () => {
   it('loses when the moves run out with the goal unmet', { timeout: 300_000 }, () => {
     let found: ReturnType<typeof mirror> | null = null;

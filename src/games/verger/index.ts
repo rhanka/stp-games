@@ -57,7 +57,7 @@ const meta: GameMeta = {
     'La mousse disparaît sous un fruit récolté : nettoie-la toute pour finir le niveau.',
     'Une feuille dorée descend avec le fruit qui la porte : amène-la tout en bas pour la gagner.',
     'Chaque niveau a un but affiché en haut et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
-    'Au clavier : flèches pour viser, Entrée pour choisir, puis une flèche pour échanger.',
+    'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.',
   ],
   players: 1,
   view: VIEW,
@@ -161,6 +161,7 @@ function create(ctx: GameContext): GameInstance {
 
   let selected: Set<number> = new Set();
   let cursor = -1;
+  let kbFocus: ButtonId | 'board' = 'board';
   let hintCells: Set<number> = new Set();
   let hintActive = false;
   let idleT = 0;
@@ -230,6 +231,7 @@ function create(ctx: GameContext): GameInstance {
     selected = new Set();
     hintCells = new Set();
     hintActive = false;
+    kbFocus = 'board';
     idleT = 0;
     noticeText = mode === 'libre' ? T.msgFreeMode : '';
     noticeT = mode === 'libre' ? 2.5 : 0;
@@ -516,6 +518,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     idleT = 0;
+    noticeT = 0;
     if (id === 'hint') {
       showHint();
       if (hintCells.size === 0) say(T.msgShuffle, 1.8);
@@ -530,6 +533,27 @@ function create(ctx: GameContext): GameInstance {
       setLevel(levelId - 1 < 1 ? LEVELS.length : levelId - 1);
     } else if (id === 'next' && mode === 'aventure') {
       setLevel(levelId + 1 > LEVELS.length ? 1 : levelId + 1);
+    }
+  };
+
+  const focusableButtons = (): ButtonId[] => {
+    const rects = buttonRects(mode);
+    return (['prev', 'hint', 'next', 'shuffle'] as const).filter((id) => rects[id].width > 0);
+  };
+
+  const buttonLabel = (id: ButtonId): string =>
+    id === 'prev' ? T.prevButton : id === 'next' ? T.nextButton : id === 'hint' ? T.hintButton : T.shuffleButton;
+
+  const cycleFocus = (step: 1 | -1) => {
+    const order: (ButtonId | 'board')[] = ['board', ...focusableButtons()];
+    const at = order.indexOf(kbFocus);
+    kbFocus = order[(at + step + order.length) % order.length];
+    if (kbFocus === 'board') {
+      selected = new Set();
+      clearHint();
+      say(T.msgFocusBoard, 1.6);
+    } else {
+      say(T.msgFocusButton(buttonLabel(kbFocus)), 1.6);
     }
   };
 
@@ -580,8 +604,15 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       if (event.action === 'secondary') {
-        selected = new Set();
-        clearHint();
+        cycleFocus(1);
+        return;
+      }
+      if (kbFocus !== 'board') {
+        if (event.action === 'primary') {
+          activateButton(kbFocus);
+          return;
+        }
+        cycleFocus(event.action === 'right' || event.action === 'down' ? 1 : -1);
         return;
       }
       clearHint();
@@ -623,6 +654,7 @@ function create(ctx: GameContext): GameInstance {
       clearHint();
       const button = buttonAt(event.x, event.y);
       if (button) {
+        kbFocus = button;
         pressedButton = button;
         gesture = null;
         pressedCell = -1;
@@ -638,6 +670,7 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       busyGesture = null;
+      kbFocus = 'board';
       const cell = pickCellPoint(event.x, event.y);
       gesture = { startX: event.x, startY: event.y, startCell: cell, moved: false, dragTarget: -1 };
       pressedCell = cell;
@@ -839,7 +872,7 @@ function create(ctx: GameContext): GameInstance {
       });
     }
     drawHud(r, palette, hudInfo);
-    drawButtons(r, T, mode, pressedButton);
+    drawButtons(r, T, mode, pressedButton, kbFocus === 'board' ? null : kbFocus);
   };
 
   setLevel(levelId);

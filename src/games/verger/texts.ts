@@ -13,6 +13,10 @@ export interface Texts {
   readonly levelShort: (level: number) => string;
   readonly hintButton: string;
   readonly shuffleButton: string;
+  readonly prevButton: string;
+  readonly nextButton: string;
+  readonly msgFocusButton: (label: string) => string;
+  readonly msgFocusBoard: string;
   readonly freeLabel: string;
   /** Short status line: moves remaining plus the current goal. */
   readonly statusLine: (moves: string, goal: string) => string;
@@ -50,6 +54,10 @@ export const fr: Texts = {
   levelShort: (level) => `Niv. ${level}`,
   hintButton: 'Indice',
   shuffleButton: 'Mélanger',
+  prevButton: 'Précédent',
+  nextButton: 'Suivant',
+  msgFocusButton: (label) => `${label} : Entrée pour activer.`,
+  msgFocusBoard: 'Plateau : flèches et Entrée.',
   freeLabel: 'Libre',
   statusLine: (moves, goal) => `${moves} · ${goal}`,
   msgInvalid: 'Aucun alignement : réessaie.',
@@ -86,6 +94,10 @@ export const en: Texts = {
   levelShort: (level) => `Lvl ${level}`,
   hintButton: 'Hint',
   shuffleButton: 'Shuffle',
+  prevButton: 'Previous',
+  nextButton: 'Next',
+  msgFocusButton: (label) => `${label}: press Enter.`,
+  msgFocusBoard: 'Board: arrows and Enter.',
   freeLabel: 'Free',
   statusLine: (moves, goal) => `${moves} · ${goal}`,
   msgInvalid: 'No line-up: try another pair.',

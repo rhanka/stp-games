@@ -329,6 +329,7 @@ export function drawButtons(
   texts: Texts,
   mode: 'aventure' | 'libre',
   pressed: 'prev' | 'next' | 'hint' | 'shuffle' | null,
+  focused: 'prev' | 'next' | 'hint' | 'shuffle' | null = null,
 ): void {
   const { theme } = r;
   r.rect(0, BAR_Y, VIEW.width, VIEW.height - BAR_Y, theme.surface);
@@ -343,6 +344,14 @@ export function drawButtons(
       radius: 10,
       stroke: 1.5,
     });
+    if (focused === id) {
+      const ink = theme.accent;
+      const t = 3.5;
+      r.rect(rect.x - 3, rect.y - 3, rect.width + 6, t, ink);
+      r.rect(rect.x - 3, rect.y + rect.height - 0.5, rect.width + 6, t, ink);
+      r.rect(rect.x - 3, rect.y - 3, t, rect.height + 6, ink);
+      r.rect(rect.x + rect.width - 0.5, rect.y - 3, t, rect.height + 6, ink);
+    }
     const cx = rect.x + rect.width / 2;
     const cy = rect.y + rect.height / 2;
     if (label === null) {
