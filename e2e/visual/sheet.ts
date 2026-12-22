@@ -1,5 +1,5 @@
 // Turns the records of the visual QA into one static page and one table for the summary of the run. Pure: see make-sheet.ts.
-import { type GameRecord, type Picture, type Screen, STATES } from './record.ts';
+import { type GameRecord, type Picture, type Screen, type Sequence, STATES } from './record.ts';
 
 /** Part of e2e-output/ergonomics.json that the sheet shows. The checker belongs to the ergonomics lane. */
 export interface ErgonomicsGame {
@@ -21,8 +21,8 @@ export interface SheetInput {
   records: GameRecord[];
   /** Null when no ergonomics report was found. */
   ergonomics: ErgonomicsGame[] | null;
-  /** Games that were asked for: one without a record is reported as missing. */
-  expected: string[];
+  /** Games that were asked for, with each of their views: one without a record is reported as missing. */
+  expected: Sequence[];
   timings: Timing[];
 }
 
@@ -83,9 +83,10 @@ export function remarks({ measures, screen, notCovered }: GameRecord, usualRate:
   return [...found, ...notCovered.filter((part) => !(part.startsWith('end: ') && finish && !finish.reached)).map((part) => `not covered: ${part}`)];
 }
 
-/** One row per game: phone and desktop side by side. */
-interface Row {
-  game: string;
+/** One row per game, or per view when it has two: phone and desktop side by side. */
+interface Row extends Sequence {
+  /** Anchor of the section. */
+  key: string;
   title: string;
   cells: string[];
   remarks: string[];
@@ -96,14 +97,21 @@ export const COLUMNS = [
   'Frames per second, phone / desktop', 'Longest frame, phone / desktop (ms)', 'Finished by touch', 'Finished by keyboard', 'Text checker',
 ];
 
-function gamesOf({ records, expected }: SheetInput): string[] {
-  return [...new Set([...expected, ...records.map(({ game }) => game)])].sort();
+const keyOf = ({ game, view }: Sequence) => (view ? `${game}/${view}` : game);
+
+function sequencesOf({ records, expected }: SheetInput): [string, Sequence][] {
+  const all = new Map([...expected, ...records].map(({ game, view }) => [keyOf({ game, view }), { game, view }]));
+  return [...all].sort(([a], [b]) => (a < b ? -1 : 1));
 }
+
+/** The text checker plays the default view of a game, which is never the 3D one. */
+const reportOf = ({ ergonomics }: SheetInput, { game, view }: Sequence) =>
+  view === '3D' ? undefined : ergonomics?.find((entry) => entry.game === game);
 
 function rows(input: SheetInput): Row[] {
   const rates = usualRates(input.records);
-  return gamesOf(input).map((game) => {
-    const own = input.records.filter((record) => record.game === game);
+  return sequencesOf(input).map(([key, { game, view }]) => {
+    const own = input.records.filter((record) => keyOf(record) === key);
     const on = (screen: Screen) => own.find((record) => record.screen === screen)?.measures;
     const [phone, desktop, small] = SCREENS.map(on);
     const pair = <T>(a: T | undefined | null, b: T | undefined | null, show: (value: T) => string) =>
@@ -117,10 +125,13 @@ function rows(input: SheetInput): Row[] {
       return finish.reached ? `yes, ${finish.by === 'script' ? 'script' : 'blindly'}, ${Math.round(finish.seconds)} s` : 'not verified';
     };
     const targets = [phone, small].flatMap((measures) => (measures?.target ? [measures.target.size] : []));
-    const checked = input.ergonomics?.find((entry) => entry.game === game);
+    const checked = reportOf(input, { game, view });
+    const title = input.records.find((record) => record.game === game)?.title ?? game;
     return {
+      key,
       game,
-      title: own[0]?.title ?? game,
+      view,
+      title: view ? `${title}, ${view}` : title,
       cells: [
         pair(phone?.reactions?.median, desktop?.reactions?.median, (ms) => String(Math.round(ms))),
         pair(without(phone), without(desktop), String),
@@ -130,7 +141,7 @@ function rows(input: SheetInput): Row[] {
         pair(phone?.frames?.longest, desktop?.frames?.longest, (value) => String(Math.round(value))),
         finished(phone),
         finished(desktop),
-        checked ? `${checked.defects?.length ?? 0} reported` : 'no report',
+        checked ? `${checked.defects?.length ?? 0} reported` : view === '3D' ? 'not covered' : 'no report',
       ],
       remarks: [
         ...SCREENS.filter((screen) => !own.some((record) => record.screen === screen)).map((screen) => `${titles[screen]}: no record`),
@@ -189,7 +200,7 @@ function figure(record: GameRecord, picture: Picture): string {
   // Pictures of one state share the same actions: they are written once, under the light one.
   const actions = picture.mode === 'light' ? picture.actions.join(' · ') || 'none' : 'same as in light';
   const mark = (44 * shown) / picture.width;
-  return `<figure style="width:${shown}px"><a href="${file}"><img src="${file}" width="${shown}" loading="lazy" alt="${escape(`${record.title}, ${picture.state}, ${picture.mode}`)}"></a>
+  return `<figure style="width:${shown}px"><a href="${file}"><img src="${file}" width="${shown}" loading="lazy" alt="${escape([record.title, record.view, picture.state, picture.mode].filter(Boolean).join(', '))}"></a>
 <figcaption><b>${escape(picture.state)}</b>, ${picture.mode} <i class="mark" style="width:${mark.toFixed(1)}px;height:${mark.toFixed(1)}px" title="44 CSS px at this scale"></i>
 <br>Status: ${picture.status ? `<q>${escape(picture.status)}</q>` : '–'}${picture.over ? `<br>Over: <q>${escape(picture.over)}</q>` : ''}<br><small>Played: ${escape(actions)}</small></figcaption></figure>`;
 }
@@ -201,8 +212,9 @@ function strip(record: GameRecord): string {
 ${groups.map((group) => `<div class="strip">${group.map((picture) => figure(record, picture)).join('\n')}</div>`).join('\n')}`;
 }
 
-function ergonomicsBlock(input: SheetInput, game: string): string {
-  const entry = input.ergonomics?.find((item) => item.game === game);
+function ergonomicsBlock(input: SheetInput, sequence: Sequence): string {
+  if (sequence.view === '3D') return '<p>Overlapping and cut texts: the checker does not cover the 3D view.</p>';
+  const entry = reportOf(input, sequence);
   if (!entry) return '<p>Overlapping and cut texts: no report in this run.</p>';
   const items = (entry.defects ?? []).map(({ kind, text, detail, states }) =>
     `<li>${escape(kind ?? 'defect')}: <q>${escape(text ?? '')}</q> ${escape(detail ?? '')} <small>${escape((states ?? []).join(', '))}</small></li>`);
@@ -214,12 +226,12 @@ export function toHtml(input: SheetInput, maxShards: number): string {
   const all = rows(input);
   const header = `<tr><th>Game</th>${COLUMNS.map((name) => `<th>${escape(name)}</th>`).join('')}<th>To look at</th></tr>`;
   const table = all.map((row) =>
-    `<tr><th><a href="#${escape(row.game)}">${escape(row.title)}</a></th>${row.cells.map((cell) => `<td>${escape(cell)}</td>`).join('')}<td>${row.remarks.length || ''}</td></tr>`);
+    `<tr><th><a href="#${escape(row.key)}">${escape(row.title)}</a></th>${row.cells.map((cell) => `<td>${escape(cell)}</td>`).join('')}<td>${row.remarks.length || ''}</td></tr>`);
   const sections = all.map((row) => {
-    const records = SCREENS.flatMap((screen) => input.records.filter((record) => record.game === row.game && record.screen === screen));
-    return `<section id="${escape(row.game)}"><h2>${escape(row.title)} <small>${escape(row.game)}</small></h2>
+    const records = SCREENS.flatMap((screen) => input.records.filter((record) => keyOf(record) === row.key && record.screen === screen));
+    return `<section id="${escape(row.key)}"><h2>${escape(row.title)} <small>${escape(row.game)}</small></h2>
 ${row.remarks.length > 0 ? `<ul class="remarks">${row.remarks.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : '<p>No remark from the measures.</p>'}
-${ergonomicsBlock(input, row.game)}
+${ergonomicsBlock(input, row)}
 ${records.map(strip).join('\n')}</section>`;
   });
   return `<!doctype html>
@@ -239,7 +251,7 @@ figcaption { font-size: 12px; overflow-wrap: anywhere; }
 .remarks { font-weight: 600; }
 </style></head><body>
 <h1>Visual QA</h1>
-<p>${input.records.length} sequences of ${all.length} games. ${escape(projection(input.timings, maxShards))}</p>
+<p>${input.records.length} sequences of ${new Set(all.map((row) => row.game)).size} games. ${escape(projection(input.timings, maxShards))}</p>
 <p>The red square is a finger, 44 CSS px at the scale of each picture. Targets drawn in the canvas are not measured: compare them with it.
 A dark picture is taken just after the light one, so a game that moves by itself has moved a little. “Not verified” means that no end was
 reached by a player who knows nothing of the game, not that there is none.</p>

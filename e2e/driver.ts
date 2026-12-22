@@ -52,7 +52,7 @@ function spread(index: number, base: number): number {
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 
 /** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
-async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
+export async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(message())), milliseconds);
@@ -125,6 +125,7 @@ export class Driver {
 
   /** Selects a choice of the game by its label. */
   async choose(label: string) {
+    this.actions.push(`“${label}”`);
     const choice = this.page.getByRole('radio', { name: label, exact: true });
     await expect(choice).toBeVisible();
     if (this.device === 'phone') {

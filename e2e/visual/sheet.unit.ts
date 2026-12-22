@@ -3,13 +3,13 @@ import type { GameRecord, Measures } from './record';
 import { project, remarks, type SheetInput, toHtml, toMarkdown } from './sheet';
 
 const record = (game: string, screen: GameRecord['screen'], measures: Measures = {}, extra: Partial<GameRecord> = {}): GameRecord => ({
-  game, title: `Jeu ${game}`, screen, viewport: { width: 390, height: 844 }, measures, notCovered: [], seconds: 20,
+  game, view: null, title: `Jeu ${game}`, screen, viewport: { width: 390, height: 844 }, measures, notCovered: [], seconds: 20,
   pictures: [{ state: 'start', mode: 'light', file: `${screen}-start-light.jpg`, width: 390, status: 'À <vous>', over: null, actions: ['“Jouer”'] }],
   ...extra,
 });
 
 const input = (change: Partial<SheetInput> = {}): SheetInput => ({
-  records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, expected: ['a'], timings: [], ...change,
+  records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, expected: [{ game: 'a', view: null }], timings: [], ...change,
 });
 
 test('texts are escaped and every picture is linked', () => {
@@ -21,9 +21,32 @@ test('texts are escaped and every picture is linked', () => {
 });
 
 test('a game without any record is reported, not left out', () => {
-  const html = toHtml(input({ expected: ['a', 'b'] }), 20);
+  const html = toHtml(input({ expected: [{ game: 'a', view: null }, { game: 'b', view: null }] }), 20);
   expect(html).toContain('<section id="b">');
   expect(html).toContain('Phone, by touch: no record');
+});
+
+test('each view of a game has its row and its pictures, and a missing one is reported', () => {
+  const flat = record('a', 'phone', {}, { view: '2D' });
+  const solid = record('a', 'phone', {}, {
+    view: '3D', pictures: [{ ...flat.pictures[0], file: 'phone-3d-start-light.jpg' }],
+  });
+  const expected: SheetInput['expected'] = [{ game: 'a', view: '2D' }, { game: 'a', view: '3D' }];
+  const ergonomics = [{ game: 'a', defects: [] }];
+
+  const both = toHtml(input({ records: [solid, flat], expected, ergonomics }), 20);
+  const [, first, second] = both.split('<section id="');
+  expect(first).toMatch(/^a\/2D"><h2>Jeu a, 2D /);
+  expect(first).not.toContain('phone-3d-');
+  expect(first).toContain('0 reported');
+  expect(second).toMatch(/^a\/3D"><h2>Jeu a, 3D /);
+  expect(second).toContain('src="pictures/a/phone-3d-start-light.jpg"');
+  expect(second).toContain('alt="Jeu a, 3D, start, light"');
+  expect(second).toContain('does not cover the 3D view');
+  expect(both).toContain('2 sequences of 1 games.');
+
+  const markdown = toMarkdown(input({ records: [flat], expected }), 20);
+  expect(markdown).toContain('- **Jeu a, 3D**\n  - Phone, by touch: no record');
 });
 
 test('the ergonomics report has its place, with or without a report', () => {

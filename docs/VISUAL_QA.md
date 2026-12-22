@@ -30,9 +30,13 @@ States: catalogue card, game page, start, after the first action that shows, mid
 | Desktop | 1280 x 800 | keyboard only | light and dark |
 | Smallest supported | 360 x 640 | touch only | light |
 
+A game with the option `vue` is filmed twice, in 2D and in 3D, on the three screens: the sheet has a row and a section for each view, such as
+*Petit Saut, 3D*. A `view3d.ts` in the directory of the game is what announces the 3D view; a unit test compares it with the option.
+
 The player knows nothing of the game: it taps, swipes or presses keys in a fixed order, and the seed comes from the name of the test. Time is
 real, so a game that moves by itself can differ a little between two runs. To end the round, the script `src/games/<id>/play.e2e.ts` is used when it
-exists; otherwise the player sweeps the canvas for at most ten seconds. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
+exists; otherwise the player sweeps the canvas for at most ten seconds.
+The script has 30 seconds here, and plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
 that uses `page.keyboard`. A game with a goal, such as a puzzle, needs both scripts to have its end filmed.
 
 The red square under each picture is 44 CSS px at the scale of the picture.
@@ -45,10 +49,11 @@ The red square under each picture is 44 CSS px at the scale of the picture.
 | Inputs without effect | the same six inputs, nothing within 600 ms | blind taps can land on places that are rightly inert. When the game moves by itself, an input without clear effect is `unknown` | over half |
 | Play area | canvas over screen, during a round | empty room inside the canvas counts as play area | under 40 % on the phone |
 | Smallest target | shorter side of the buttons, links and choices of the shell, in every state | targets drawn in the canvas are not covered: use the red square | under 44 px |
-| Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, or a frame over 250 ms |
+| Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
 | Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
 
-Overlapping and cut texts belong to the ergonomics checker. When its `e2e-output/ergonomics.json` is in the results, the sheet shows it with each game.
+Overlapping and cut texts belong to the ergonomics checker. When its `e2e-output/ergonomics.json` is in the results, the sheet shows it with each game,
+in 2D only: the checker plays the default view.
 
 ## Review grid
 
@@ -76,6 +81,7 @@ A measure alone blocks nothing. A pointed measure must be confirmed on the pictu
 round blocks a new game until a script or a person has finished one, by touch and by keyboard.
 
 Answer format, one line per finding: `game | question 1-5 | level | screen/state/colour | sentence`. A game without a finding gets `game | none`.
+Review each view as a game: `petit-saut 3D | …`.
 
 ## Duration
 
@@ -89,7 +95,8 @@ two games at a time in each job.
 | Visual QA, per game | 38 s; 55 s on a slow runner, 68 s when no end is reached | estimated from the steps, not measured yet |
 | First and last job | about 60 s together | estimated |
 
-Two hundred games in 20 jobs are ten games per job: 50 + 10 x (23 + 38) / 2 + 60 seconds, **about 7 minutes**; about 9.5 minutes on slow runners. Two conditions:
+Two hundred games in 20 jobs are ten games per job: 50 + 10 x (23 + 38) / 2 + 60 seconds, **about 7 minutes**; about 9.5 minutes on slow runners. A game with a 3D view
+counts twice, and its 3D part was never measured: at the same pace, 200 games of which 40 have one take about 8 minutes, 11 on slow runners. Two conditions:
 the 20 jobs start together, so no other workflow of the account is running, and nothing else is added to these jobs. The measures come from a catalogue of
 about ten games: the time to load a page with two hundred is unknown. The summary of each run gives the
 same projection from its own durations: trust it rather than this table. Past two hundred games, lower the time per game or the number of

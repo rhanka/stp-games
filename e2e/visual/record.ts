@@ -1,4 +1,5 @@
-// What the visual QA writes for one game on one screen, and what the contact sheet reads. No import: Node runs it as it is.
+// What the visual QA writes for one game on one screen, and what the contact sheet reads. Node runs it as it is.
+import type { View } from '../catalogue.ts';
 
 export const STATES = ['card', 'page', 'start', 'first action', 'middle', 'pause', 'end'] as const;
 export type State = (typeof STATES)[number];
@@ -52,8 +53,14 @@ export interface Measures {
   finish?: Finish;
 }
 
-export interface GameRecord {
+/** What is filmed on each screen: a game, once for each of its views. */
+export interface Sequence {
   game: string;
+  /** Null for a game with a single view. */
+  view: View | null;
+}
+
+export interface GameRecord extends Sequence {
   title: string;
   screen: Screen;
   viewport: { width: number; height: number };

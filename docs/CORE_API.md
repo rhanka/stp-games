@@ -103,7 +103,7 @@ input(event) {
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
 - A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D, and puts its scene in
-  `view3d.ts`: the browser check then plays both.
+  `view3d.ts`: the browser check then plays both, and the visual QA films both.
 
 ```ts
 import { createRecordingRenderer3D } from '../../gl3d/testing';

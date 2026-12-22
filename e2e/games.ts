@@ -1,16 +1,11 @@
 // What the two browser checks share: the games, their full-round scripts and the phone.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
+import { directory, ids, type View } from './catalogue';
 import type { Driver } from './driver';
 import type { FullRound, PlayFullRound } from './play';
-
-const directory = join(import.meta.dirname, '../src/games');
-export const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
-
-/** Games that offer a 3D view beside the 2D one, which is their default. */
-export const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
 
 export const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
@@ -21,11 +16,12 @@ for (const id of ids) {
 /** The smallest supported screen. */
 export const phone = { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
-export function roundOf(page: Page, driver: Driver): FullRound {
+/** `view` replaces the view that the script chooses: a film shows the same one from its start to its end. */
+export function roundOf(page: Page, driver: Driver, view: View | null = null): FullRound {
   return {
     page,
     status: driver.status,
-    choose: (label) => driver.choose(label),
+    choose: (label) => driver.choose(view && (label === '2D' || label === '3D') ? view : label),
     start: () => driver.start(),
     tap: (x, y) => driver.tap(x, y),
     swipe: (direction) => driver.swipe(direction),

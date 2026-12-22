@@ -2,6 +2,7 @@
 // EXPECTED: comma-separated ids of the games that should be there.
 import { appendFileSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, sep } from 'node:path';
+import { viewsOf } from '../catalogue.ts';
 import { MAX_SHARDS } from '../selection.ts';
 import type { GameRecord } from './record.ts';
 import { type ErgonomicsGame, type Timing, toHtml, toMarkdown } from './sheet.ts';
@@ -24,7 +25,7 @@ for (const file of files.filter((path) => path.split(sep).at(-3) === 'visual')) 
 const reports = files.filter((file) => basename(file) === 'ergonomics.json');
 const ergonomics = reports.length > 0 ? reports.flatMap((file) => (read(file) as { games?: ErgonomicsGame[] }).games ?? []) : null;
 const timings = files.filter((file) => basename(file) === 'timing.json').map((file) => read(file) as Timing);
-const expected = (process.env.EXPECTED ?? '').split(',').filter(Boolean);
+const expected = (process.env.EXPECTED ?? '').split(',').filter(Boolean).flatMap((game) => viewsOf(game).map((view) => ({ game, view })));
 
 const input = { records, ergonomics, expected, timings };
 mkdirSync(target, { recursive: true });

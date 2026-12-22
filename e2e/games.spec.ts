@@ -1,7 +1,8 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
+import { ids, idsIn3D } from './catalogue';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds, ids, idsIn3D, phone, roundOf } from './games';
+import { fullRounds, phone, roundOf } from './games';
 import { FIXED, requested } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */

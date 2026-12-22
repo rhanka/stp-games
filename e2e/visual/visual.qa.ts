@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
-import { Driver, type Device } from '../driver';
+import { ids, type View, viewsOf } from '../catalogue';
+import { Driver, type Device, within } from '../driver';
 import { expect, test } from '../fixtures';
-import { ids, phone as smallest, roundOf } from '../games';
+import { phone as smallest, roundOf } from '../games';
 import type { PlayFullRound } from '../play';
 import { requested } from '../selection';
 import { installObserver } from './observer';
@@ -18,6 +19,8 @@ const REST_MS = 400;
 const TIMED_INPUTS = 6;
 /** Generic play during which the frames are counted. */
 const PLAY_MS = 2000;
+/** Limit of a full-round script, which can be longer in the game check. It leaves the test the time to save its record. */
+const SCRIPT_MS = 30_000;
 
 interface Setup {
   device: Device;
@@ -56,15 +59,21 @@ class Film {
   private readonly directory: string;
   private readonly setup: Setup;
 
-  constructor(page: Page, driver: Driver, game: string, screen: Screen) {
+  constructor(page: Page, driver: Driver, game: string, view: View | null, screen: Screen) {
     this.page = page;
     this.driver = driver;
     this.setup = screens[screen];
     this.directory = join(OUTPUT, game);
     mkdirSync(this.directory, { recursive: true });
     this.record = {
-      game, title: game, screen, viewport: page.viewportSize()!, pictures: [], measures: {}, notCovered: [], seconds: 0,
+      game, view, title: game, screen, viewport: page.viewportSize()!, pictures: [], measures: {}, notCovered: [], seconds: 0,
     };
+  }
+
+  /** Start of the names of the files: the views of a game share its directory. */
+  private get prefix() {
+    const { screen, view } = this.record;
+    return view ? `${screen}-${view.toLowerCase()}` : screen;
   }
 
   /** A part that fails is reported, and does not hide the following ones. */
@@ -82,7 +91,7 @@ class Film {
     const width = state === 'card' ? (await this.driver.card.boundingBox())!.width : this.record.viewport.width;
     for (const mode of this.setup.modes) {
       await this.driver.useColourMode(mode);
-      const file = `${this.record.screen}-${state.replace(' ', '-')}-${mode}.jpg`;
+      const file = `${this.prefix}-${state.replace(' ', '-')}-${mode}.jpg`;
       const options = { path: join(this.directory, file), type: 'jpeg', quality: 75, animations: 'disabled' } as const;
       if (state === 'card') await this.driver.card.screenshot(options);
       else await this.page.screenshot(options);
@@ -162,7 +171,8 @@ class Film {
     if (script) {
       await this.driver.leaveRound();
       this.driver.actions.push('play.e2e.ts');
-      await script(roundOf(this.page, this.driver));
+      const round = script(roundOf(this.page, this.driver, this.record.view));
+      await within(SCRIPT_MS, round, () => `play.e2e.ts did not end the round in ${SCRIPT_MS / 1000} s`);
       await this.driver.expectEnded();
     } else {
       for (let i = 0; seconds() < this.setup.finishSeconds && !(await this.driver.hasEnded()); i++) await this.driver.sweep(i);
@@ -173,7 +183,7 @@ class Film {
   }
 
   save() {
-    writeFileSync(join(this.directory, `${this.record.screen}.json`), `${JSON.stringify(this.record, null, 2)}\n`);
+    writeFileSync(join(this.directory, `${this.prefix}.json`), `${JSON.stringify(this.record, null, 2)}\n`);
   }
 
   private async measureTargets(state: State) {
@@ -198,13 +208,14 @@ const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 for (const screen of Object.keys(screens) as Screen[]) {
   test.describe(screen, () => {
     test.use({ ...screens[screen].use, colorScheme: 'light' });
-    for (const id of played) {
-      test(id, async ({ page }) => {
+    for (const { id, view } of played.flatMap((game) => viewsOf(game).map((own) => ({ id: game, view: own })))) {
+      // The 2D view keeps the name, so the seed, of a game with a single view.
+      test(view === '3D' ? `${id} in 3D` : id, async ({ page }) => {
         const started = Date.now();
         const { device } = screens[screen];
         await page.addInitScript(installObserver);
-        const driver = new Driver(page, device, id);
-        const film = new Film(page, driver, id, screen);
+        const driver = new Driver(page, device, id, view);
+        const film = new Film(page, driver, id, view, screen);
         try {
           // Without these three states there is no round to film: the test fails.
           await driver.openCatalogue();
