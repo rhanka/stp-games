@@ -1,13 +1,16 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds, ids, phone, roundOf } from './games';
+import { fullRounds, ids, idsIn3D, phone, roundOf } from './games';
 import { FIXED, requested } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
 async function playable(driver: Driver) {
+  // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
+  // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
+  test.setTimeout(60_000 + 2 * driver.effectLimit);
   await driver.openFromCatalogue();
   await driver.start();
   await driver.expectDrawn();
@@ -37,11 +40,11 @@ test('the catalogue lists every game', async ({ page }) => {
   expect(links.sort()).toEqual(ids.map((id) => `#/jeu/${id}`));
 });
 
-// Guards the tool, not a game. When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
-test.describe('test driver', () => {
+// When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
+test.describe('after a swipe', () => {
   test.use(phone);
   test.skip(!played.includes(FIXED[0]), 'Needed once: the job that plays this game runs it.');
-  test('a button answers right after a swipe', async ({ page }, testInfo) => {
+  test('a button answers to the first tap', async ({ page }) => {
     const driver = new Driver(page, 'phone', FIXED[0]);
     await driver.openFromCatalogue();
     await driver.start();
@@ -49,12 +52,9 @@ test.describe('test driver', () => {
     expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe that ends at rest').toBe(true);
     await driver.resume();
 
-    // Recorded, not checked: what a player gets after a fast swipe depends on Chromium and on the shell.
+    // What a player does. Without the `touchmove` listener of src/core/input.ts, Chromium starts a fling that takes this tap.
     await driver.swipe('right', 'in movement');
-    const answered = await driver.pauseAnswersOneTap();
-    const description = answered ? 'the next tap counted' : 'the next tap only stopped the fling';
-    testInfo.annotations.push({ type: 'after a swipe lifted in movement', description });
-    console.log(`after a swipe lifted in movement: ${description}`);
+    expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe lifted in movement').toBe(true);
   });
 });
 
@@ -68,6 +68,9 @@ for (const device of ['phone', 'desktop'] as const) {
     test.use(devices[device]);
     for (const id of played) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
+    }
+    for (const id of idsIn3D.filter((game) => played.includes(game))) {
+      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
     }
   });
 }

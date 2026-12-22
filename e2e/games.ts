@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { Driver } from './driver';
-import { expect } from './fixtures';
 import type { FullRound, PlayFullRound } from './play';
 
 const directory = join(import.meta.dirname, '../src/games');
 export const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
+
+/** Games that offer a 3D view beside the 2D one, which is their default. */
+export const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
 
 export const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
@@ -23,11 +25,7 @@ export function roundOf(page: Page, driver: Driver): FullRound {
   return {
     page,
     status: driver.status,
-    choose: async (label) => {
-      const choice = page.getByRole('radio', { name: label, exact: true });
-      await choice.tap();
-      await expect(choice).toBeChecked();
-    },
+    choose: (label) => driver.choose(label),
     start: () => driver.start(),
     tap: (x, y) => driver.tap(x, y),
     swipe: (direction) => driver.swipe(direction),

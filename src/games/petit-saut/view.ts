@@ -14,7 +14,7 @@ const LEAN = 0.25;
 const ELEVATION: Record<Row['kind'], number> = { meadow: 9, path: 4, stream: 0 };
 const LOG_HEIGHT = 9;
 
-interface Palette {
+export interface Palette {
   /** Towards the darkest and the lightest colour of the theme. */
   shade(color: Color, amount: number): Color;
   light(color: Color, amount: number): Color;
@@ -30,7 +30,7 @@ interface Palette {
   ink: Color;
 }
 
-function createPalette(theme: Theme): Palette {
+export function createPalette(theme: Theme): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
   const [blue, orange, , teal, green, yellow] = theme.pieces;
@@ -59,7 +59,7 @@ function createPalette(theme: Theme): Palette {
 
 const screenX = (x: number) => (x + 0.5) * CELL;
 /** Stable variety for the scenery, without touching the seeded generator. */
-const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
+export const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
 
 /** A box standing on the ground: `y` is its front edge, `depth` goes away from the viewer. */
 function box(r: Renderer, p: Palette, x: number, y: number, width: number, depth: number, height: number, color: Color): void {
@@ -190,7 +190,7 @@ function drawLane(r: Renderer, p: Palette, lane: Lane, y: number, time: number):
   }
 }
 
-const HEADING: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+export const HEADING: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 function drawHedgehog(r: Renderer, p: Palette, x: number, y: number, facing: Direction): void {
   const [hx, hy] = HEADING[facing];
@@ -282,7 +282,7 @@ function drawHero(r: Renderer, p: Palette, world: World, frontY: (row: number) =
   drawHedgehog(r, p, x, ground, hog.facing);
 }
 
-const mixNumber = (a: number, b: number, t: number) => a + (b - a) * t;
+export const mixNumber = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function drawPad(r: Renderer, pressed: Direction | null): void {
   const { theme } = r;
@@ -303,6 +303,18 @@ function drawPad(r: Renderer, pressed: Direction | null): void {
     r.line(cx - hx * 11, cy - hy * 11, cx + hx * 4, cy + hy * 4, 5, color);
     r.poly([cx + hx * 14, cy + hy * 14, cx + hx * 2 - hy * 10, cy + hy * 2 + hx * 10, cx + hx * 2 + hy * 10, cy + hy * 2 - hx * 10], color);
   }
+}
+
+/** Texts and buttons, the same over both views. */
+export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
+  if (world.best === 0 && !world.end) {
+    const hint = 'Touche le décor ou presse Entrée';
+    const width = r.measureText(hint, 15, { weight: 'bold' }) + 32;
+    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.raised, { radius: 18 });
+    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.borderStrong, { radius: 18, stroke: 1.5 });
+    r.text(hint, VIEW.width / 2, 32, 15, r.theme.text, { weight: 'bold' });
+  }
+  drawPad(r, pressed);
 }
 
 /** `camera` is the row, possibly fractional, held near the bottom of the view. */
@@ -332,12 +344,5 @@ export function drawScene(r: Renderer, world: World, camera: number, pressed: Di
     }
     if (index === heroRow) drawHero(r, p, world, frontY);
   }
-  if (world.best === 0 && !world.end) {
-    const hint = 'Touche le décor ou presse Entrée';
-    const width = r.measureText(hint, 15, { weight: 'bold' }) + 32;
-    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.raised, { radius: 18 });
-    r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.borderStrong, { radius: 18, stroke: 1.5 });
-    r.text(hint, VIEW.width / 2, 32, 15, r.theme.text, { weight: 'bold' });
-  }
-  drawPad(r, pressed);
+  drawControls(r, world, pressed);
 }
