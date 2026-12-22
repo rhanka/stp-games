@@ -29,6 +29,10 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
 - The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.
 
+## Releases
+
+[docs/RELEASE.md](docs/RELEASE.md) explains how to publish a version, and how a host verifies and serves it.
+
 ## Add a game
 
 A game is one directory, `src/games/<id>/`. The catalogue finds it by itself; no shared file needs an edit.
