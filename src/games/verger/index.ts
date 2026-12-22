@@ -237,6 +237,7 @@ function create(ctx: GameContext): GameInstance {
     noticeT = mode === 'libre' ? 2.5 : 0;
     cursor = firstPlayable();
     syncShown();
+    outcome.value = null;
     score.value = state.score;
     refreshDisplay();
     status.value = mode === 'libre' ? T.msgFreeMode : idleStatus();
@@ -529,10 +530,8 @@ function create(ctx: GameContext): GameInstance {
         phaseT = 0;
         say(T.msgShuffleManual, 2.2);
       }
-    } else if (id === 'prev' && mode === 'aventure') {
-      setLevel(levelId - 1 < 1 ? LEVELS.length : levelId - 1);
-    } else if (id === 'next' && mode === 'aventure') {
-      setLevel(levelId + 1 > LEVELS.length ? 1 : levelId + 1);
+    } else if ((id === 'prev' || id === 'next') && mode === 'aventure') {
+      setLevel(levelNeighbour(id));
     }
   };
 
@@ -594,8 +593,33 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
+  const levelNeighbour = (id: ButtonId): number =>
+    id === 'next'
+      ? levelId + 1 > LEVELS.length
+        ? 1
+        : levelId + 1
+      : levelId - 1 < 1
+        ? LEVELS.length
+        : levelId - 1;
+
   const input = (event: InputEvent) => {
-    if (outcome.value) return;
+    if (outcome.value) {
+      // The round is over but the orchard is not: the level arrows, and after
+      // a win also Enter, open the neighbouring level instead of replaying.
+      if (mode !== 'aventure') return;
+      if (event.type === 'pointer' && event.phase === 'up') {
+        const id = buttonAt(event.x, event.y);
+        if (id === 'next' || id === 'prev') setLevel(levelNeighbour(id));
+      } else if (
+        outcome.value.result === 'won' &&
+        event.type === 'action' &&
+        event.phase === 'down' &&
+        (event.action === 'primary' || event.action === 'right')
+      ) {
+        setLevel(levelNeighbour('next'));
+      }
+      return;
+    }
     if (event.type === 'action') {
       if (event.phase === 'up') return;
       idleT = 0;

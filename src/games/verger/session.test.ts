@@ -291,6 +291,35 @@ describe('buttons from the keyboard', () => {
   });
 });
 
+describe('after a win', () => {
+  it('opens the next level from the next arrow, and from Enter', () => {
+    const { swaps, won } = mirror(1, 11);
+    expect(won).toBe(true);
+    const byArrow = createGame(11, { niveau: '1', vue: '2d' });
+    playByTouch(byArrow, 1, swaps);
+    advance(byArrow, 1);
+    expect(byArrow.outcome.value?.result).toBe('won');
+    const next = buttonRects('aventure').next;
+    tap(byArrow, next.x + next.width / 2, next.y + next.height / 2);
+    advance(byArrow, 0.1);
+    expect(byArrow.outcome.value).toBeNull();
+    const r = createRecordingRenderer(meta.view);
+    byArrow.render(r);
+    expect(r.texts()).toContain(fr.levelShort(2));
+
+    const byEnter = createGame(11, { niveau: '1', vue: '2d' });
+    playByTouch(byEnter, 1, swaps);
+    advance(byEnter, 1);
+    expect(byEnter.outcome.value?.result).toBe('won');
+    press(byEnter, 'primary');
+    advance(byEnter, 0.1);
+    expect(byEnter.outcome.value).toBeNull();
+    const r2 = createRecordingRenderer(meta.view);
+    byEnter.render(r2);
+    expect(r2.texts()).toContain(fr.levelShort(2));
+  });
+});
+
 describe('both ends of a round', () => {
   it('loses when the moves run out with the goal unmet', { timeout: 300_000 }, () => {
     let found: ReturnType<typeof mirror> | null = null;
