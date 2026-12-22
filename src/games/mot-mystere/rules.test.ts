@@ -42,6 +42,36 @@ describe('word lists', () => {
     expect(new Set(words.map((item) => item.theme)).size).toBeGreaterThanOrEqual(8);
   });
 
+  it('keeps every part of a compound word out of its clue', () => {
+    // Plain spellings of the parts of the compound words in the lists.
+    const parts: Record<string, readonly string[]> = {
+      hydravion: ['hydr', 'avion'],
+      monorail: ['mono', 'rail'],
+      parachute: ['para', 'chute'],
+      autoroute: ['auto', 'route'],
+      depression: ['pression'],
+      football: ['foot', 'ball'],
+      snowboard: ['snow', 'board'],
+      classroom: ['class', 'room'],
+      playground: ['play', 'ground'],
+      notebook: ['note', 'book'],
+      teacher: ['teach'],
+      blackboard: ['black', 'board'],
+      homework: ['home', 'work'],
+      textbook: ['text', 'book'],
+      bookstore: ['book', 'store'],
+      crossing: ['cross'],
+    };
+    for (const words of [WORDS_FR, WORDS_EN]) {
+      for (const item of words) {
+        const own = parts[plainForm(item.word)];
+        if (!own) continue;
+        const clue = plainForm(item.clue);
+        for (const part of own) expect(clue, `${item.word}: ${item.clue}`).not.toContain(part);
+      }
+    }
+  });
+
   it('filters by language and band', () => {
     expect(wordsFor('fr', 'tous')).toHaveLength(WORDS_FR.length);
     expect(wordsFor('en', 'tous')).toHaveLength(WORDS_EN.length);
