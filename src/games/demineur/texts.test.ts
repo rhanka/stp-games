@@ -63,7 +63,16 @@ describe('texts', () => {
 
   it('keeps aim-bubble labels short enough for the bubble in both languages', () => {
     for (const [name, t] of languages) {
-      for (const label of [t.toolbarUncover, t.toolbarMark, t.bubbleChord, t.bubbleUnmark, t.bubbleFlagged, t.alreadyOpen]) {
+      for (const label of [
+        t.toolbarUncover,
+        t.toolbarMark,
+        t.bubbleChord,
+        t.bubbleUnmark,
+        t.bubbleFlagged,
+        t.bubbleMissingMarks,
+        t.bubbleStillHidden,
+        t.alreadyOpen,
+      ]) {
         expect(label.length, `${name}: ${label}`).toBeLessThanOrEqual(20);
       }
     }
@@ -94,6 +103,8 @@ describe('texts', () => {
       en.bubbleChord,
       en.bubbleUnmark,
       en.bubbleFlagged,
+      en.bubbleMissingMarks,
+      en.bubbleStillHidden,
       ...statusLines(en),
     ];
     const joined = values.join(' ').toLowerCase();

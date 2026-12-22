@@ -10,7 +10,18 @@ import {
   testTheme,
 } from '../../core/testing';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import module, { MIN_TEXT_SIZE, NUMBER_TEXT_SIZE, aimBubblePlacement, contrastRatio, numberColor, revealedBackground } from './index';
+import module, {
+  BUBBLE_GAP,
+  BUBBLE_TIP_REACH,
+  MIN_TEXT_SIZE,
+  NUMBER_TEXT_SIZE,
+  aimBubblePlacement,
+  aimBubbleTip,
+  cellAction,
+  contrastRatio,
+  numberColor,
+  revealedBackground,
+} from './index';
 import {
   LEVELS,
   TOOLBAR_HEIGHT,
@@ -23,11 +34,14 @@ import {
   createBoard,
   generateMines,
   layoutFor,
+  nearestCellAt,
+  neighborStats,
   neighborsOf,
   placeMines,
+  toggleFlag,
   uncover,
 } from './rules';
-import type { LevelId } from './rules';
+import type { BoardState, LevelId } from './rules';
 
 const facile = LEVELS.facile;
 const layout = layoutFor(facile);
@@ -119,6 +133,36 @@ function fingerDistanceCss(rect: { x: number; y: number; width: number; height: 
   const dx = Math.max(rect.x - fx, 0, fx - (rect.x + rect.width));
   const dy = Math.max(rect.y - fy, 0, fy - (rect.y + rect.height));
   return Math.hypot(dx, dy) * SHELL_SCALE;
+}
+
+/** Distance in CSS px from a finger point to the bubble's drawn tip point. */
+function tipDistanceCss(
+  place: ReturnType<typeof aimBubblePlacement>,
+  fx: number,
+  fy: number,
+): number {
+  const tip = aimBubbleTip(place, fx, fy);
+  return Math.hypot(tip.x - fx, tip.y - fy) * SHELL_SCALE;
+}
+
+/** How far above the finger an above bubble's bottom edge must stay so the row above `index` (tip included) stays readable. */
+function rowAboveClearanceFor(
+  levelLayout: ReturnType<typeof layoutFor>,
+  config: (typeof LEVELS)[LevelId],
+  finger: { x: number; y: number },
+  index: number,
+): number {
+  const rect = cellRect(levelLayout, config.cols, index);
+  const rowAboveTop = rect.y - levelLayout.gap - levelLayout.cell;
+  return finger.y - (rowAboveTop - BUBBLE_TIP_REACH - 2);
+}
+
+/** True when two logical-units rects overlap with positive area. */
+function rectsOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 /** Every text call of one rendering, with its position and size. */
@@ -310,24 +354,123 @@ describe('real input order', () => {
       const levelLayout = layoutFor(config);
       const mini = Math.max(36, Math.min(64, levelLayout.cell * 1.9));
       const bubbleH = mini + 44;
-      for (const labelText of ['Découvrir', 'Marquer', 'Ouvrir les voisines']) {
+      for (const labelText of [
+        'Découvrir',
+        'Marquer',
+        'Ouvrir les voisines',
+        'Retirer',
+        'Marquée',
+        'Marques à poser',
+        'Voisins cachés',
+        'Case déjà ouverte.',
+      ]) {
         const labelWidth = r.measureText(labelText, 15, { weight: 'bold' });
         const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
         const compactW = Math.ceil(44 + labelWidth + 24);
         for (let index = 0; index < config.cols * config.rows; index++) {
           const finger = cellCenter(levelLayout, config.cols, index);
-          const place = aimBubblePlacement(finger.x, finger.y, bubbleW, bubbleH, compactW);
+          const place = aimBubblePlacement(
+            finger.x,
+            finger.y,
+            bubbleW,
+            bubbleH,
+            compactW,
+            rowAboveClearanceFor(levelLayout, config, finger, index),
+          );
           const where = `${niveau} cell ${index} label "${labelText}"`;
           expect(place.x, where).toBeGreaterThanOrEqual(0);
           expect(place.y, where).toBeGreaterThanOrEqual(0);
           expect(place.x + place.width, where).toBeLessThanOrEqual(VIEW_WIDTH);
           expect(place.y + place.height, where).toBeLessThanOrEqual(VIEW_HEIGHT);
-          // Never overlapping a circle of 24 CSS px around the finger.
+          // Never overlapping a circle of 24 CSS px around the finger,
+          // tip included.
           expect(fingerDistanceCss(place, finger.x, finger.y), where).toBeGreaterThanOrEqual(24);
+          expect(tipDistanceCss(place, finger.x, finger.y), where).toBeGreaterThanOrEqual(24);
           // Never below the contact point.
           expect(place.y + place.height, where).toBeLessThanOrEqual(finger.y);
           if (index === 0) expect(place.beside, where).toBe(true);
           if (index === config.cols * config.rows - 1) expect(place.beside, where).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('keeps the bubble and its tip 24 CSS px clear of every aiming finger position, just under the toolbar included', () => {
+    const r = createRecordingRenderer(module.meta.view);
+    for (const niveau of ['facile', 'moyen', 'difficile'] as LevelId[]) {
+      const config = LEVELS[niveau];
+      const levelLayout = layoutFor(config);
+      const mini = Math.max(36, Math.min(64, levelLayout.cell * 1.9));
+      const bubbleH = mini + 44;
+      for (const labelText of ['Découvrir', 'Marquer', 'Ouvrir les voisines', 'Case déjà ouverte.', 'Voisins cachés']) {
+        const labelWidth = r.measureText(labelText, 15, { weight: 'bold' });
+        const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
+        const compactW = Math.ceil(44 + labelWidth + 24);
+        // Sweep every aiming position below the toolbar, not only cell
+        // centers: edges of cells and just under the toolbar included.
+        for (let fy = TOOLBAR_Y + TOOLBAR_HEIGHT + 1; fy <= VIEW_HEIGHT; fy += 9) {
+          for (let fx = 0; fx <= VIEW_WIDTH; fx += 12) {
+            const aimed = nearestCellAt(levelLayout, config, fx, fy);
+            if (aimed === null) continue;
+            const place = aimBubblePlacement(
+              fx,
+              fy,
+              bubbleW,
+              bubbleH,
+              compactW,
+              rowAboveClearanceFor(levelLayout, config, { x: fx, y: fy }, aimed),
+            );
+            const where = `${niveau} finger (${fx},${fy}) aimed ${aimed} label "${labelText}"`;
+            expect(place.x, where).toBeGreaterThanOrEqual(0);
+            expect(place.y, where).toBeGreaterThanOrEqual(0);
+            expect(place.x + place.width, where).toBeLessThanOrEqual(VIEW_WIDTH);
+            expect(place.y + place.height, where).toBeLessThanOrEqual(VIEW_HEIGHT);
+            expect(fingerDistanceCss(place, fx, fy), where).toBeGreaterThanOrEqual(24);
+            expect(tipDistanceCss(place, fx, fy), where).toBeGreaterThanOrEqual(24);
+            expect(place.y + place.height, where).toBeLessThanOrEqual(fy);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps the row above the aimed cell readable where the view allows', () => {
+    const r = createRecordingRenderer(module.meta.view);
+    for (const niveau of ['facile', 'moyen', 'difficile'] as LevelId[]) {
+      const config = LEVELS[niveau];
+      const levelLayout = layoutFor(config);
+      const mini = Math.max(36, Math.min(64, levelLayout.cell * 1.9));
+      const bubbleH = mini + 44;
+      for (const labelText of ['Découvrir', 'Marquer', 'Ouvrir les voisines', 'Case déjà ouverte.']) {
+        const labelWidth = r.measureText(labelText, 15, { weight: 'bold' });
+        const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
+        const compactW = Math.ceil(44 + labelWidth + 24);
+        for (let index = config.cols; index < config.cols * config.rows; index++) {
+          const finger = cellCenter(levelLayout, config.cols, index);
+          const place = aimBubblePlacement(
+            finger.x,
+            finger.y,
+            bubbleW,
+            bubbleH,
+            compactW,
+            rowAboveClearanceFor(levelLayout, config, finger, index),
+          );
+          const where = `${niveau} cell ${index} label "${labelText}"`;
+          const horizontalGap = Math.max(place.x - finger.x, 0, finger.x - (place.x + place.width));
+          // Fallback compact bubble over the finger (wide label in the
+          // top rows): the view does not allow both, so it is exempt.
+          if (place.beside && horizontalGap < BUBBLE_GAP) continue;
+          const aboveCell = cellRect(levelLayout, config.cols, index - config.cols);
+          const aboveRect = { x: aboveCell.x, y: aboveCell.y, width: aboveCell.size, height: aboveCell.size };
+          const bubbleRect = { x: place.x, y: place.y, width: place.width, height: place.height };
+          expect(rectsOverlap(bubbleRect, aboveRect), where).toBe(false);
+          const tip = aimBubbleTip(place, finger.x, finger.y);
+          const tipInsideAbove =
+            tip.x > aboveRect.x &&
+            tip.x < aboveRect.x + aboveRect.width &&
+            tip.y > aboveRect.y &&
+            tip.y < aboveRect.y + aboveRect.height;
+          expect(tipInsideAbove, where).toBe(false);
         }
       }
     }
@@ -530,6 +673,284 @@ describe('real input order', () => {
     press(game, 'secondary');
     expect(renderedTexts(game)).toContain('Reste : 10');
     game.dispose();
+  });
+});
+
+describe('one action for the bubble, the touch release and the keyboard', () => {
+  type MatrixState = 'covered' | 'marked' | 'openZero' | 'missing' | 'exact' | 'tooMany' | 'openNoHidden';
+  type Effect = 'uncover' | 'chord' | 'mark' | 'unmark' | 'noop';
+  interface Expectation {
+    bubble: string;
+    effect: Effect;
+    status?: string;
+  }
+  const alreadyOpen: Expectation = { bubble: 'Case déjà ouverte.', effect: 'noop', status: 'Case déjà ouverte.' };
+  const EXPECTATIONS: Record<MatrixState, Record<'uncover' | 'mark', Expectation>> = {
+    covered: {
+      uncover: { bubble: 'Découvrir', effect: 'uncover' },
+      mark: { bubble: 'Marquer', effect: 'mark' },
+    },
+    marked: {
+      uncover: { bubble: 'Marquée', effect: 'noop', status: 'Case marquée : retire la marque.' },
+      mark: { bubble: 'Retirer', effect: 'unmark' },
+    },
+    openZero: { uncover: alreadyOpen, mark: alreadyOpen },
+    missing: {
+      uncover: { bubble: 'Marques à poser', effect: 'noop', status: 'Encore des marques à poser.' },
+      mark: { bubble: 'Marques à poser', effect: 'noop', status: 'Encore des marques à poser.' },
+    },
+    exact: {
+      uncover: { bubble: 'Ouvrir les voisines', effect: 'chord' },
+      mark: { bubble: 'Ouvrir les voisines', effect: 'chord' },
+    },
+    tooMany: {
+      uncover: { bubble: 'Voisins cachés', effect: 'noop', status: 'Ce nombre garde des voisins cachés.' },
+      mark: { bubble: 'Voisins cachés', effect: 'noop', status: 'Ce nombre garde des voisins cachés.' },
+    },
+    openNoHidden: { uncover: alreadyOpen, mark: alreadyOpen },
+  };
+
+  function findInMirror(mirror: BoardState, predicate: (index: number) => boolean): number {
+    const index = mirror.revealed.findIndex((_, i) => predicate(i));
+    expect(index).toBeGreaterThanOrEqual(0);
+    return index;
+  }
+
+  function safeHiddenNeighbors(mirror: BoardState, index: number): number[] {
+    return neighborsOf(facile.cols, facile.rows, index).filter(
+      (n) => !mirror.mine[n] && !mirror.revealed[n] && !mirror.flagged[n],
+    );
+  }
+
+  function findOpenNumber(mirror: BoardState, minSafeHidden: number): number {
+    return findInMirror(
+      mirror,
+      (i) =>
+        mirror.revealed[i] &&
+        mirror.count[i] > 0 &&
+        neighborStats(mirror, i).hidden > 0 &&
+        neighborsOf(facile.cols, facile.rows, i).some((n) => mirror.mine[n]) &&
+        safeHiddenNeighbors(mirror, i).length >= minSafeHidden,
+    );
+  }
+
+  function mirrorAfterFirstReveal(): BoardState {
+    const mirror = createBoard(facile);
+    placeMines(mirror, replicatedMines(7, 'facile', 0));
+    uncover(mirror, 0);
+    return mirror;
+  }
+
+  function flagMineNeighbors(game: GameInstance, mirror: BoardState, target: number): void {
+    tapSegment(game, 'mark');
+    for (const n of neighborsOf(facile.cols, facile.rows, target)) {
+      if (mirror.mine[n]) tapCell(game, n);
+    }
+  }
+
+  /** A fresh game dealt like seed 7's first reveal at cell 0, driven to `state` by real taps. */
+  function setupState(state: MatrixState): { game: GameInstance; target: number } {
+    const game = makeGame(7);
+    tapCell(game, 0);
+    advance(game, 0.6);
+    const mirror = mirrorAfterFirstReveal();
+    let target: number;
+    switch (state) {
+      case 'covered':
+        target = findInMirror(mirror, (i) => !mirror.revealed[i] && !mirror.mine[i]);
+        break;
+      case 'marked':
+        target = findInMirror(mirror, (i) => mirror.mine[i] && !mirror.revealed[i]);
+        tapSegment(game, 'mark');
+        tapCell(game, target);
+        break;
+      case 'openZero':
+        target = findInMirror(mirror, (i) => mirror.revealed[i] && mirror.count[i] === 0);
+        break;
+      case 'missing':
+        target = findOpenNumber(mirror, 1);
+        break;
+      case 'exact':
+        target = findOpenNumber(mirror, 1);
+        flagMineNeighbors(game, mirror, target);
+        break;
+      case 'tooMany':
+        target = findOpenNumber(mirror, 2);
+        flagMineNeighbors(game, mirror, target);
+        tapCell(game, safeHiddenNeighbors(mirror, target)[0]);
+        break;
+      case 'openNoHidden':
+        target = findOpenNumber(mirror, 1);
+        flagMineNeighbors(game, mirror, target);
+        tapSegment(game, 'uncover');
+        tapCell(game, target);
+        break;
+    }
+    return { game, target };
+  }
+
+  function remainingShown(game: GameInstance): number {
+    const text = renderedTexts(game).find((value) => value.startsWith('Reste :'));
+    return text === undefined ? Number.NaN : Number.parseInt(text.slice('Reste :'.length), 10);
+  }
+
+  const matrixStates: MatrixState[] = ['covered', 'marked', 'openZero', 'missing', 'exact', 'tooMany', 'openNoHidden'];
+  for (const state of matrixStates) {
+    for (const tool of ['uncover', 'mark'] as const) {
+      for (const via of ['touch', 'keyboard'] as const) {
+        it(`${state} with the ${tool} tool by ${via} plays exactly what the bubble announces`, () => {
+          const { game, target } = setupState(state);
+          const expected = EXPECTATIONS[state][tool];
+          const scoreBefore = game.score.value;
+          const remainingBefore = remainingShown(game);
+          const center = cellCenter(layout, facile.cols, target);
+          if (via === 'touch') {
+            tapSegment(game, tool);
+            downAt(game, center.x, center.y);
+            // The bubble label is the last text drawn in the frame.
+            expect(renderedTexts(game).at(-1)).toBe(expected.bubble);
+            upAt(game, center.x, center.y);
+          } else {
+            // The opposite segment is selected: the keyboard action
+            // (primary = uncover tool, secondary = mark tool) is what
+            // counts, through the same `cellAction`.
+            tapSegment(game, tool === 'uncover' ? 'mark' : 'uncover');
+            game.input({ type: 'pointer', phase: 'move', x: center.x, y: center.y });
+            press(game, tool === 'uncover' ? 'primary' : 'secondary');
+          }
+          switch (expected.effect) {
+            case 'uncover':
+            case 'chord':
+              expect(game.score.value ?? 0).toBeGreaterThan(scoreBefore ?? 0);
+              break;
+            case 'mark':
+              expect(game.status.value).toBe('Marque posée sur le champ.');
+              expect(remainingShown(game)).toBe(remainingBefore - 1);
+              break;
+            case 'unmark':
+              expect(game.status.value).toBe('Marque retirée.');
+              expect(remainingShown(game)).toBe(remainingBefore + 1);
+              break;
+            case 'noop':
+              expect(game.status.value).toBe(expected.status);
+              expect(game.score.value).toBe(scoreBefore);
+              expect(remainingShown(game)).toBe(remainingBefore);
+              expect(game.outcome.value).toBeNull();
+              break;
+          }
+          game.dispose();
+        });
+      }
+    }
+  }
+
+  for (const tool of ['uncover', 'mark'] as const) {
+    for (const via of ['touch', 'keyboard'] as const) {
+      it(`preparation with the ${tool} tool by ${via} does nothing and shows no bubble`, () => {
+        const game = makeGame(7);
+        tapCell(game, 0);
+        expect(game.status.value).toBe('Le champ se prépare…');
+        const center = cellCenter(layout, facile.cols, 5);
+        if (via === 'touch') {
+          tapSegment(game, tool);
+          downAt(game, center.x, center.y);
+          const r = createRecordingRenderer(module.meta.view);
+          game.render(r);
+          expect(bubbleRectOf(r)).toBeNull();
+          upAt(game, center.x, center.y);
+        } else {
+          game.input({ type: 'pointer', phase: 'move', x: center.x, y: center.y });
+          press(game, tool === 'uncover' ? 'primary' : 'secondary');
+        }
+        expect(game.status.value).toBe('Le champ se prépare…');
+        expect(game.score.value).toBe(0);
+        expect(remainingShown(game)).toBe(10);
+        // Preparation itself is undisturbed and completes normally.
+        advance(game, 0.6);
+        expect(game.score.value ?? 0).toBeGreaterThan(0);
+        game.dispose();
+      });
+
+      it(`end of round with the ${tool} tool by ${via} does nothing and shows no bubble`, () => {
+        const game = makeGame(7);
+        tapCell(game, 0);
+        advance(game, 0.6);
+        tapCell(game, replicatedMines(7, 'facile', 0)[0]);
+        expect(game.status.value).toBe('Un hérisson se réveille en douceur.');
+        expect(game.outcome.value).toBeNull();
+        const scoreBefore = game.score.value;
+        const center = cellCenter(layout, facile.cols, 5);
+        if (via === 'touch') {
+          tapSegment(game, tool);
+          downAt(game, center.x, center.y);
+          const r = createRecordingRenderer(module.meta.view);
+          game.render(r);
+          expect(bubbleRectOf(r)).toBeNull();
+          upAt(game, center.x, center.y);
+        } else {
+          game.input({ type: 'pointer', phase: 'move', x: center.x, y: center.y });
+          press(game, tool === 'uncover' ? 'primary' : 'secondary');
+        }
+        expect(game.status.value).toBe('Un hérisson se réveille en douceur.');
+        expect(game.score.value).toBe(scoreBefore);
+        expect(game.outcome.value).toBeNull();
+        advance(game, 1.5);
+        expect(game.outcome.value?.result).toBe('lost');
+        // Once ended, further attempts still change nothing.
+        press(game, 'primary');
+        press(game, 'secondary');
+        expect(game.score.value).toBe(scoreBefore);
+        game.dispose();
+      });
+    }
+  }
+
+  it('cellAction returns the same kind and bubble for every tool, cell state and phase', () => {
+    const board = mirrorAfterFirstReveal();
+    const covered = findInMirror(board, (i) => !board.revealed[i] && !board.mine[i]);
+    const mine = findInMirror(board, (i) => board.mine[i] && !board.revealed[i]);
+    const openZero = findInMirror(board, (i) => board.revealed[i] && board.count[i] === 0);
+    const numberCell = findOpenNumber(board, 2);
+
+    expect(cellAction(board, 'playing', 'uncover', covered)).toEqual({ kind: 'uncover', bubbleLabel: 'Découvrir' });
+    expect(cellAction(board, 'playing', 'mark', covered)).toEqual({ kind: 'mark', bubbleLabel: 'Marquer' });
+    toggleFlag(board, mine);
+    expect(cellAction(board, 'playing', 'uncover', mine)).toEqual({ kind: 'flagged', bubbleLabel: 'Marquée' });
+    expect(cellAction(board, 'playing', 'mark', mine)).toEqual({ kind: 'unmark', bubbleLabel: 'Retirer' });
+    toggleFlag(board, mine);
+    for (const tool of ['uncover', 'mark'] as const) {
+      expect(cellAction(board, 'playing', tool, openZero)).toEqual({
+        kind: 'alreadyOpen',
+        bubbleLabel: 'Case déjà ouverte.',
+      });
+      expect(cellAction(board, 'playing', tool, numberCell)).toEqual({
+        kind: 'missingMarks',
+        bubbleLabel: 'Marques à poser',
+      });
+    }
+    for (const n of neighborsOf(facile.cols, facile.rows, numberCell)) {
+      if (board.mine[n]) toggleFlag(board, n);
+    }
+    for (const tool of ['uncover', 'mark'] as const) {
+      expect(cellAction(board, 'playing', tool, numberCell)).toEqual({
+        kind: 'chord',
+        bubbleLabel: 'Ouvrir les voisines',
+      });
+    }
+    toggleFlag(board, safeHiddenNeighbors(board, numberCell)[0]);
+    for (const tool of ['uncover', 'mark'] as const) {
+      expect(cellAction(board, 'playing', tool, numberCell)).toEqual({
+        kind: 'stillHidden',
+        bubbleLabel: 'Voisins cachés',
+      });
+    }
+    for (const phase of ['preparing', 'ending', 'ended'] as const) {
+      for (const tool of ['uncover', 'mark'] as const) {
+        for (const index of [covered, mine, openZero, numberCell]) {
+          expect(cellAction(board, phase, tool, index)).toEqual({ kind: 'none', bubbleLabel: '' });
+        }
+      }
+    }
   });
 });
 

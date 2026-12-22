@@ -38,9 +38,13 @@ import { texts } from './texts';
  * releasing — the highlighted cell and the enlarged bubble (always
  * above the finger, or beside it in the top rows) always show exactly
  * what the release will play with the selected tool, and sliding out
- * of the board cancels. Marking is the visible mark tool, or the
- * secondary action (right mouse button, X key). A swipe reported
- * after the pointer up never triggers a second action.
+ * of the board cancels. Both read the same `cellAction` below, so
+ * they cannot disagree: on an open number whose marks are all placed
+ * the release opens its neighbors with either tool, and on any other
+ * open number bubble and status say the same thing with both tools.
+ * Marking is the visible mark tool, or the secondary action (right
+ * mouse button, X key). A swipe reported after the pointer up never
+ * triggers a second action.
  */
 
 function levelName(id: LevelId): string {
@@ -71,8 +75,8 @@ const meta: GameMeta = {
   ],
 };
 
-type Tool = 'uncover' | 'mark';
-type Phase = 'playing' | 'preparing' | 'ending' | 'ended';
+export type Tool = 'uncover' | 'mark';
+export type Phase = 'playing' | 'preparing' | 'ending' | 'ended';
 
 /** Toolbar geometry: two segments of 104 units, then the remaining-marks counter. */
 export const SEGMENT_WIDTH = 104;
@@ -291,22 +295,62 @@ export interface AimBubblePlacement {
 }
 
 /**
- * Gap in logical units between the contact point and the bubble's
- * nearest edge: 32 units is about 29.9 CSS px at the real scale
- * (336/360), clear of a circle of 24 CSS px around the finger.
+ * How far the bubble's pointer tip reaches past its nearest edge, in
+ * logical units (the tip point drawn by `aimBubbleTip`).
  */
-const BUBBLE_GAP = 32;
+export const BUBBLE_TIP_REACH = 10;
+/**
+ * Gap in logical units between the contact point and the bubble's
+ * nearest edge, tip included: with the tip reaching 10 units toward
+ * the finger, the tip point itself stays 28 units away — about
+ * 26 CSS px at the real scale (336/360), clear of a circle of
+ * 24 CSS px around the finger.
+ */
+export const BUBBLE_GAP = 38;
 const BUBBLE_MARGIN = 4;
+/** Shortest compact (beside) bubble height, even just under the toolbar. */
+const BUBBLE_MIN_COMPACT_HEIGHT = 28;
+/** Shortest fallback compact height when the bubble must shrink to keep its gap. */
+const BUBBLE_MIN_FALLBACK_HEIGHT = 16;
 
 /**
- * Where the aim bubble goes for a finger at (fingerX, fingerY): always
- * above the finger when there is room — it may then cover the toolbar —
- * and otherwise beside the finger, on the side with more room, with its
- * bottom edge a full gap above the contact point, never below it. The
- * beside bubble is the compact one (`compactWidth` wide; its height is
- * derived from the room above the contact). The result always lies
- * inside the view, and its nearest edge stays a full gap from the
- * contact point, so it never overlaps the finger.
+ * Tip point of the bubble placed at `place` for a finger at
+ * (fingerX, fingerY): on the edge facing the finger, aiming at it as
+ * closely as the edge allows. The drawing builds its pointer
+ * triangle on this point, so tests measure clearance to the exact
+ * tip that is drawn.
+ */
+export function aimBubbleTip(
+  place: AimBubblePlacement,
+  fingerX: number,
+  fingerY: number,
+): { x: number; y: number } {
+  const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
+  if (!place.beside || (fingerX > place.x && fingerX < place.x + place.width)) {
+    return {
+      x: clamp(fingerX, place.x + 10, place.x + place.width - 10),
+      y: place.y + place.height + BUBBLE_TIP_REACH,
+    };
+  }
+  const tipY = clamp(fingerY, place.y + 10, place.y + place.height - 10);
+  return place.x >= fingerX
+    ? { x: place.x - BUBBLE_TIP_REACH, y: tipY }
+    : { x: place.x + place.width + BUBBLE_TIP_REACH, y: tipY };
+}
+
+/**
+ * Where the aim bubble goes for a finger at (fingerX, fingerY):
+ * above the finger when the whole bubble fits there with its bottom
+ * edge at least `rowAboveClearance` above the contact point (so the
+ * row above the aimed cell stays readable, tip included) — it may
+ * then cover the toolbar — and otherwise beside the finger, on the
+ * side with more room, with a full gap to the contact point, never
+ * below it. When neither side fits with the full gap (a wide compact
+ * bubble near the middle of the top rows), the compact bubble stays
+ * above the finger and shrinks in height rather than breaking the
+ * gap, even just under the toolbar. The result always lies inside
+ * the view, and both the nearest edge and the tip point stay clear
+ * of a circle of 24 CSS px around the contact point.
  */
 export function aimBubblePlacement(
   fingerX: number,
@@ -314,29 +358,119 @@ export function aimBubblePlacement(
   width: number,
   height: number,
   compactWidth: number,
+  rowAboveClearance: number,
 ): AimBubblePlacement {
   const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
-  const byAbove = fingerY - BUBBLE_GAP - height;
-  if (byAbove >= BUBBLE_MARGIN) {
+  const aboveBottomOffset = Math.max(BUBBLE_GAP, rowAboveClearance);
+  const aboveY = fingerY - aboveBottomOffset - height;
+  if (aboveY >= BUBBLE_MARGIN) {
     return {
       x: clamp(fingerX - width / 2, BUBBLE_MARGIN, VIEW_WIDTH - BUBBLE_MARGIN - width),
-      y: byAbove,
+      y: aboveY,
       width,
       height,
       beside: false,
     };
   }
-  const compactHeight = Math.min(56, Math.max(32, fingerY - BUBBLE_GAP - BUBBLE_MARGIN));
   const roomLeft = fingerX - BUBBLE_MARGIN;
   const roomRight = VIEW_WIDTH - BUBBLE_MARGIN - fingerX;
-  const preferredX = roomRight >= roomLeft ? fingerX + BUBBLE_GAP : fingerX - BUBBLE_GAP - compactWidth;
+  const preferRight = roomRight >= roomLeft;
+  const rightX = fingerX + BUBBLE_GAP;
+  const leftX = fingerX - BUBBLE_GAP - compactWidth;
+  const rightFits = rightX + compactWidth <= VIEW_WIDTH - BUBBLE_MARGIN;
+  const leftFits = leftX >= BUBBLE_MARGIN;
+  const sideX = preferRight
+    ? rightFits
+      ? rightX
+      : leftFits
+        ? leftX
+        : null
+    : leftFits
+      ? leftX
+      : rightFits
+        ? rightX
+        : null;
+  if (sideX !== null) {
+    const compactHeight = Math.min(
+      56,
+      Math.max(BUBBLE_MIN_COMPACT_HEIGHT, fingerY - BUBBLE_GAP - BUBBLE_MARGIN),
+    );
+    return {
+      x: sideX,
+      y: Math.max(BUBBLE_MARGIN, fingerY - BUBBLE_GAP - compactHeight),
+      width: compactWidth,
+      height: compactHeight,
+      beside: true,
+    };
+  }
+  const fallbackHeight = Math.min(
+    56,
+    Math.max(BUBBLE_MIN_FALLBACK_HEIGHT, fingerY - BUBBLE_GAP - BUBBLE_MARGIN),
+  );
+  const preferredX = preferRight ? rightX : leftX;
   return {
     x: clamp(preferredX, BUBBLE_MARGIN, VIEW_WIDTH - BUBBLE_MARGIN - compactWidth),
-    y: Math.max(BUBBLE_MARGIN, fingerY - BUBBLE_GAP - compactHeight),
+    y: Math.max(BUBBLE_MARGIN, fingerY - BUBBLE_GAP - fallbackHeight),
     width: compactWidth,
-    height: compactHeight,
+    height: fallbackHeight,
     beside: true,
   };
+}
+
+export type CellActionKind =
+  | 'none'
+  | 'uncover'
+  | 'chord'
+  | 'mark'
+  | 'unmark'
+  | 'flagged'
+  | 'alreadyOpen'
+  | 'missingMarks'
+  | 'stillHidden';
+
+export interface CellAction {
+  kind: CellActionKind;
+  /** Bubble label for this action; empty when no bubble is ever shown (`none`). */
+  bubbleLabel: string;
+}
+
+/**
+ * The one action a release on `index` plays for `tool` in `phase` —
+ * the single source both the aim bubble label and the release itself
+ * derive from, so they can never differ. Rules:
+ * - outside `playing` (preparation, end of round): nothing happens;
+ * - an open number whose marks are all placed (exactly as many
+ *   flagged neighbors as its count, with hidden neighbors left)
+ *   opens its neighbors with either tool;
+ * - any other open number does nothing and says the same thing with
+ *   both tools: already open when nothing hidden remains next to it,
+ *   marks still missing when too few are placed, neighbors still
+ *   hidden when too many are placed;
+ * - a marked covered cell is unmarked by the mark tool and refused
+ *   by the uncover tool; a covered unmarked cell is uncovered or
+ *   marked according to the tool.
+ * The bubble label is the short form of the status the release sets
+ * for the no-op kinds, and the exact same string for `alreadyOpen`.
+ */
+export function cellAction(board: BoardState, phase: Phase, tool: Tool, index: number): CellAction {
+  if (phase !== 'playing') return { kind: 'none', bubbleLabel: '' };
+  if (board.revealed[index]) {
+    if (board.count[index] === 0) return { kind: 'alreadyOpen', bubbleLabel: texts.alreadyOpen };
+    const stats = neighborStats(board, index);
+    if (stats.hidden === 0) return { kind: 'alreadyOpen', bubbleLabel: texts.alreadyOpen };
+    if (stats.flagged === board.count[index]) return { kind: 'chord', bubbleLabel: texts.bubbleChord };
+    return stats.flagged < board.count[index]
+      ? { kind: 'missingMarks', bubbleLabel: texts.bubbleMissingMarks }
+      : { kind: 'stillHidden', bubbleLabel: texts.bubbleStillHidden };
+  }
+  if (board.flagged[index]) {
+    return tool === 'mark'
+      ? { kind: 'unmark', bubbleLabel: texts.bubbleUnmark }
+      : { kind: 'flagged', bubbleLabel: texts.bubbleFlagged };
+  }
+  return tool === 'mark'
+    ? { kind: 'mark', bubbleLabel: texts.toolbarMark }
+    : { kind: 'uncover', bubbleLabel: texts.toolbarUncover };
 }
 
 class DemineurGame implements GameInstance {
@@ -387,25 +521,45 @@ class DemineurGame implements GameInstance {
     this.cursor = nextRow * this.config.cols + nextCol;
   }
 
-  private toggleFlagAt(index: number): void {
-    if (!this.interactive || this.phase === 'preparing') return;
-    if (this.board.revealed[index]) {
-      this.status.value = texts.alreadyOpen;
-      return;
-    }
-    const result = toggleFlag(this.board, index);
-    if (!result.changed) return;
-    this.status.value = result.flagged ? texts.flagPlaced : texts.flagRemoved;
-  }
-
-  private applyUncover(index: number): void {
-    if (!this.interactive || this.phase === 'preparing') return;
-    if (!this.board.placed) {
-      if (this.board.flagged[index]) {
+  /**
+   * Plays the single action `cellAction` returns for this cell, tool
+   * and phase. The aim bubble reads the same function's label, so
+   * the release always plays exactly what the bubble announced —
+   * including the chord on a satisfied number, with either tool.
+   */
+  private applyCell(index: number, tool: Tool): void {
+    const action = cellAction(this.board, this.phase, tool, index);
+    switch (action.kind) {
+      case 'none':
+        return;
+      case 'flagged':
         this.status.value = texts.flaggedCell;
         return;
+      case 'alreadyOpen':
+        this.status.value = texts.alreadyOpen;
+        return;
+      case 'missingMarks':
+        this.status.value = texts.missingMarks;
+        return;
+      case 'stillHidden':
+        this.status.value = texts.stillHidden;
+        return;
+      case 'mark':
+      case 'unmark': {
+        const result = toggleFlag(this.board, index);
+        if (result.changed) this.status.value = result.flagged ? texts.flagPlaced : texts.flagRemoved;
+        return;
       }
-      if (this.board.revealed[index]) return;
+      case 'uncover':
+      case 'chord':
+        this.performUncover(index);
+        return;
+    }
+  }
+
+  /** Uncovers a covered cell, or chords a satisfied number (see `cellAction`). */
+  private performUncover(index: number): void {
+    if (!this.board.placed) {
       // The first uncover starts the sliced search for a solvable placement
       // that keeps this cell and its neighbors free of hedgehogs.
       this.pendingSafe = index;
@@ -447,29 +601,19 @@ class DemineurGame implements GameInstance {
       return;
     }
     if (!result.changed) {
-      if (this.board.flagged[index] && !this.board.revealed[index]) {
-        this.status.value = texts.flaggedCell;
-      } else if (this.board.revealed[index] && this.board.count[index] > 0) {
-        // Say what is actually missing: a satisfied number with nothing
-        // hidden left is simply open; an unsatisfied one still waits
-        // for its neighboring marks.
-        const stats = neighborStats(this.board, index);
-        if (stats.hidden === 0) this.status.value = texts.alreadyOpen;
-        else if (stats.flagged < this.board.count[index]) this.status.value = texts.missingMarks;
-        else this.status.value = texts.stillHidden;
-      } else {
-        this.status.value = texts.alreadyOpen;
-      }
+      // Unreachable for the uncover/chord kinds `cellAction` returns;
+      // the message still comes from the same action kind.
+      const action = cellAction(this.board, this.phase, 'uncover', index);
+      this.status.value =
+        action.kind === 'missingMarks'
+          ? texts.missingMarks
+          : action.kind === 'stillHidden'
+            ? texts.stillHidden
+            : texts.alreadyOpen;
       return;
     }
     const remaining = totalSafeCells(this.board) - uncoveredSafeCount(this.board);
     this.status.value = remaining === 1 ? texts.remainingOne : texts.remainingMany(remaining);
-  }
-
-  /** Applies the current touch tool at a cell: uncover, or mark when the mark segment is active. */
-  private applyToolAt(index: number): void {
-    if (this.tool === 'mark') this.toggleFlagAt(index);
-    else this.applyUncover(index);
   }
 
   /**
@@ -483,19 +627,6 @@ class DemineurGame implements GameInstance {
       return null;
     }
     return nearestCellAt(this.layout, this.config, x, y);
-  }
-
-  /** Action a release on the aimed cell would play right now, for the aim bubble. */
-  private bubbleLabel(aim: number): string {
-    if (this.board.revealed[aim]) {
-      if (this.board.count[aim] > 0) {
-        const stats = neighborStats(this.board, aim);
-        if (stats.hidden > 0 && stats.flagged === this.board.count[aim]) return texts.bubbleChord;
-      }
-      return texts.alreadyOpen;
-    }
-    if (this.board.flagged[aim]) return this.tool === 'mark' ? texts.bubbleUnmark : texts.bubbleFlagged;
-    return this.tool === 'mark' ? texts.toolbarMark : texts.toolbarUncover;
   }
 
   input(event: InputEvent): void {
@@ -523,11 +654,12 @@ class DemineurGame implements GameInstance {
           this.moveCursor(0, 1);
           break;
         case 'primary':
-          // Keyboard uncover is independent of the touch tool segment.
-          this.applyUncover(this.cursor);
+          // Keyboard primary is the uncover tool, independent of the
+          // touch tool segment; both go through the same `cellAction`.
+          this.applyCell(this.cursor, 'uncover');
           break;
         case 'secondary':
-          this.toggleFlagAt(this.cursor);
+          this.applyCell(this.cursor, 'mark');
           break;
       }
       return;
@@ -590,7 +722,7 @@ class DemineurGame implements GameInstance {
       return;
     }
     this.cursor = cell;
-    this.applyToolAt(cell);
+    this.applyCell(cell, this.tool);
   }
 
   update(dt: number): void {
@@ -604,7 +736,7 @@ class DemineurGame implements GameInstance {
         const safe = this.pendingSafe;
         this.pendingSafe = null;
         this.phase = 'playing';
-        this.applyUncover(safe);
+        this.applyCell(safe, 'uncover');
       }
       return;
     }
@@ -697,7 +829,7 @@ class DemineurGame implements GameInstance {
     const theme = r.theme;
     const track = this.pointer;
     if (!track) return;
-    const label = this.bubbleLabel(aim);
+    const label = cellAction(this.board, this.phase, this.tool, aim).bubbleLabel;
     const mini = Math.max(36, Math.min(64, this.layout.cell * 1.9));
     const labelSize = fitTextSize(r, label, 180, 15, MIN_TEXT_SIZE);
     const labelWidth = r.measureText(label, labelSize, { weight: 'bold' });
@@ -705,21 +837,24 @@ class DemineurGame implements GameInstance {
     const bubbleH = mini + 44;
     // Beside bubble (top rows): the cell and its label side by side.
     const compactW = Math.ceil(44 + labelWidth + 24);
-    const place = aimBubblePlacement(track.x, track.y, bubbleW, bubbleH, compactW);
+    // Keep the row above the aimed cell readable: an above bubble's
+    // bottom edge (and its tip) stays clear of that row's top edge.
+    const aimRect = cellRect(this.layout, this.config.cols, aim);
+    const rowAboveTop = aimRect.y - this.layout.gap - this.layout.cell;
+    const rowAboveClearance = track.y - (rowAboveTop - BUBBLE_TIP_REACH - 2);
+    const place = aimBubblePlacement(track.x, track.y, bubbleW, bubbleH, compactW, rowAboveClearance);
     const { x: bx, y: by, width: placedW, height: placedH, beside } = place;
 
     r.rect(bx, by, placedW, placedH, theme.raised, { radius: 14 });
     r.rect(bx, by, placedW, placedH, theme.accent, { radius: 14, stroke: 3 });
     // Pointer tip toward the finger, on the edge facing it.
+    const tip = aimBubbleTip(place, track.x, track.y);
     if (!beside || (track.x > bx && track.x < bx + placedW)) {
-      const tipX = Math.min(Math.max(track.x, bx + 10), bx + placedW - 10);
-      r.poly([tipX - 7, by + placedH - 2, tipX + 7, by + placedH - 2, tipX, by + placedH + 10], theme.accent);
+      r.poly([tip.x - 7, by + placedH - 2, tip.x + 7, by + placedH - 2, tip.x, tip.y], theme.accent);
     } else if (bx >= track.x) {
-      const tipY = Math.min(Math.max(track.y, by + 10), by + placedH - 10);
-      r.poly([bx + 2, tipY - 7, bx + 2, tipY + 7, bx - 10, tipY], theme.accent);
+      r.poly([bx + 2, tip.y - 7, bx + 2, tip.y + 7, tip.x, tip.y], theme.accent);
     } else {
-      const tipY = Math.min(Math.max(track.y, by + 10), by + placedH - 10);
-      r.poly([bx + placedW - 2, tipY - 7, bx + placedW - 2, tipY + 7, bx + placedW + 10, tipY], theme.accent);
+      r.poly([bx + placedW - 2, tip.y - 7, bx + placedW - 2, tip.y + 7, tip.x, tip.y], theme.accent);
     }
 
     const miniPlaced = beside ? placedH - 12 : mini;

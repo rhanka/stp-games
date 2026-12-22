@@ -35,6 +35,8 @@ export interface Texts {
   bubbleChord: string;
   bubbleUnmark: string;
   bubbleFlagged: string;
+  bubbleMissingMarks: string;
+  bubbleStillHidden: string;
 }
 
 export const fr: Texts = {
@@ -75,6 +77,8 @@ export const fr: Texts = {
   bubbleChord: 'Ouvrir les voisines',
   bubbleUnmark: 'Retirer',
   bubbleFlagged: 'Marquée',
+  bubbleMissingMarks: 'Marques à poser',
+  bubbleStillHidden: 'Voisins cachés',
 };
 
 export const en: Texts = {
@@ -115,6 +119,8 @@ export const en: Texts = {
   bubbleChord: 'Open neighbors',
   bubbleUnmark: 'Remove',
   bubbleFlagged: 'Flagged',
+  bubbleMissingMarks: 'Place more marks',
+  bubbleStillHidden: 'Neighbors hidden',
 };
 
 /** The language shown to the player today. */
