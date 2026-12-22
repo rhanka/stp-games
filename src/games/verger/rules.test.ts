@@ -76,6 +76,31 @@ describe('level data', () => {
     expect(shapes.size).toBeGreaterThan(8);
   });
 
+  it('names no fruit a gather level does not ask for', () => {
+    const words: readonly (readonly string[])[] = [
+      ['pomme', 'pommes'],
+      ['poire', 'poires'],
+      ['prune', 'prunes'],
+      ['fraise', 'fraises'],
+      ['cerise', 'cerises'],
+      ['raisin', 'raisins'],
+    ];
+    for (const level of LEVELS) {
+      const name = level.name.toLowerCase();
+      words.forEach((variants, fruit) => {
+        if (variants.some((w) => name.includes(w))) {
+          expect(level.goal.kind, `level ${level.id}`).toBe('gather');
+          expect(level.goal.fruit, `level ${level.id} (${level.name})`).toBe(fruit);
+        }
+      });
+    }
+    expect(levelById(2).name).toBe('Sous les fraisiers');
+    expect(levelById(6).name).toBe('Prunes mûres');
+    expect(levelById(8).name).toBe('Raisins en haut');
+    expect(levelById(11).name).toBe('Pommes serrées');
+    expect(levelById(35).name).toBe('Cerises du bord');
+  });
+
   it('explains every goal kind in the rules', () => {
     const rules = verger.meta.rules.join('\n').toLowerCase();
     expect(rules).toContain('caisses');
