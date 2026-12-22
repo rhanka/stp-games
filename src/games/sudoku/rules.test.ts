@@ -1,242 +1,201 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
+import { digGrid, makeGrids } from './generate';
+import { GRIDS, drawPuzzle, levelsOf } from './grids';
+import { findHint } from './hints';
 import {
-  boxIndexOf,
-  candidatesOf,
-  conflictsOf,
-  coordOf,
-  countSolutions,
-  createDigger,
-  diggerPuzzle,
-  diggerStep,
-  findHint,
-  generatePuzzle,
-  generateSolution,
-  gradeOf,
-  indexOf,
-  isCompleteNoConflict,
-  parseConflictsVisible,
-  parseLevel,
-  parseSize,
-  parseSymbolMode,
-  peersOf,
-  symbolName,
-  unitsOf,
+  SIZES, boxPlace, candidateMask, conflictsOf, geometryOf, isSolved, solutionsOf, uniqueSolution, valuesOf, type Size,
 } from './rules';
-import type { Size } from './rules';
+import { gradeOf, nextStep } from './techniques';
 
-/** A full valid 4x4 solution (2x2 boxes), row-major. */
-const SOLUTION_4: readonly number[] = [
-  1, 2, 3, 4,
-  3, 4, 1, 2,
-  2, 1, 4, 3,
-  4, 3, 2, 1,
-];
+const SOLUTION_4 = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
+const parse = (text: string) => [...text].map(Number);
+const none = (size: Size) => Array<number>(size * size).fill(0);
+/** One solution, but out of reach of the techniques of the game. */
+const TOO_HARD = parse('800000000003600000070090200050007000000045700000100030001000068008500010090000400');
 
-function gridWith(size: Size, givens: Record<string, number>): number[] {
-  const grid: number[] = new Array(size * size).fill(0);
-  for (const [key, value] of Object.entries(givens)) {
-    const [row, col] = key.split(',').map(Number);
-    grid[indexOf({ row, col }, size)] = value;
-  }
-  return grid;
+function gridWith(size: Size, values: Record<number, number>) {
+  return none(size).map((_, cell) => values[cell] ?? 0);
 }
 
-describe('board geometry', () => {
-  it('places boxes, peers and units for 4, 6 and 9', () => {
-    expect(boxIndexOf({ row: 0, col: 0 }, 4)).toBe(0);
-    expect(boxIndexOf({ row: 1, col: 3 }, 4)).toBe(1);
-    expect(boxIndexOf({ row: 3, col: 0 }, 4)).toBe(2);
-    expect(boxIndexOf({ row: 0, col: 5 }, 6)).toBe(1);
-    expect(boxIndexOf({ row: 5, col: 0 }, 6)).toBe(4);
-    expect(boxIndexOf({ row: 8, col: 8 }, 9)).toBe(8);
-    expect(peersOf(9, { row: 4, col: 4 })).toHaveLength(20);
-    expect(peersOf(6, { row: 0, col: 0 })).toHaveLength(12);
-    expect(peersOf(4, { row: 0, col: 0 })).toHaveLength(7);
-    for (const size of [4, 6, 9] as const) {
-      const units = unitsOf(size);
-      expect(units).toHaveLength(3 * size);
-      for (const unit of units) expect(unit.cells).toHaveLength(size);
-      expect(coordOf(indexOf({ row: 1, col: 2 }, size), size)).toEqual({ row: 1, col: 2 });
+const drawings = SIZES.flatMap((size) => levelsOf(size).map((level) => ({ size, level })));
+
+describe('board', () => {
+  it('has the right units and peers at every size', () => {
+    for (const [size, peers] of [[4, 7], [6, 12], [9, 20]] as const) {
+      const geometry = geometryOf(size);
+      expect(geometry.units).toHaveLength(3 * size);
+      for (const unit of geometry.units) expect(new Set(unit.cells).size).toBe(size);
+      for (const list of geometry.peers) expect(list).toHaveLength(peers);
     }
+    expect(geometryOf(6).units[12].cells).toEqual([0, 1, 2, 6, 7, 8]);
   });
 
-  it('parses options with safe defaults and names symbols in French', () => {
-    expect(parseSize('9')).toBe(9);
-    expect(parseSize('6')).toBe(6);
-    expect(parseSize('bogus')).toBe(4);
-    expect(parseSize(undefined)).toBe(4);
-    expect(parseLevel('difficile')).toBe('difficile');
-    expect(parseLevel('moyen')).toBe('moyen');
-    expect(parseLevel('hard')).toBe('facile');
-    expect(parseSymbolMode('digits')).toBe('digits');
-    expect(parseSymbolMode('shapes')).toBe('shapes');
-    expect(parseSymbolMode('x')).toBe('shapes');
-    expect(parseConflictsVisible('off')).toBe(false);
-    expect(parseConflictsVisible('on')).toBe(true);
-    expect(symbolName(4, 'shapes', 1)).toBe('rond');
-    expect(symbolName(4, 'shapes', 3)).toBe('triangle');
-    expect(symbolName(4, 'digits', 3)).toBe('3');
-    expect(symbolName(9, 'shapes', 3)).toBe('3');
+  it('says where a box is, with the right number of boxes in a row', () => {
+    const places = (size: Size) => Array.from({ length: size }, (_, box) => {
+      const { vertical, horizontal } = boxPlace(size, box);
+      return `${vertical} ${horizontal}`;
+    });
+    expect(places(4)).toEqual(['top left', 'top right', 'bottom left', 'bottom right']);
+    expect(places(6)).toEqual(['top left', 'top right', 'middle left', 'middle right', 'bottom left', 'bottom right']);
+    expect(places(9)).toEqual([
+      'top left', 'top centre', 'top right', 'middle left', 'middle centre', 'middle right', 'bottom left', 'bottom centre', 'bottom right',
+    ]);
+  });
+
+  it('finds candidates, conflicts and the solved grid', () => {
+    const holed = SOLUTION_4.map((value, cell) => (cell === 5 ? 0 : value));
+    expect(valuesOf(candidateMask(holed, 4, 5))).toEqual([4]);
+    expect(candidateMask(holed, 4, 0)).toBe(0);
+    expect(isSolved(holed, 4)).toBe(false);
+    expect(isSolved(SOLUTION_4, 4)).toBe(true);
+    const broken = SOLUTION_4.map((value, cell) => (cell === 1 ? 1 : value));
+    expect(isSolved(broken, 4)).toBe(false);
+    expect(conflictsOf(broken, 4).map(({ unit, value, cells }) => [unit.kind, value, cells])).toEqual([
+      ['row', 1, [0, 1]], ['column', 1, [1, 9]], ['box', 1, [0, 1]],
+    ]);
+  });
+
+  it('counts solutions up to a limit', () => {
+    expect(solutionsOf(none(4), 4, 2)).toHaveLength(2);
+    expect(solutionsOf(none(4), 4, 999)).toHaveLength(288);
+    expect(uniqueSolution(gridWith(4, { 0: 1, 1: 1 }), 4)).toBeNull();
+    expect(uniqueSolution(none(4), 4)).toBeNull();
   });
 });
 
-describe('candidates, conflicts and completion', () => {
-  it('computes candidates from peers and hint exclusions', () => {
-    const grid = gridWith(4, { '1,0': 4, '1,1': 3, '2,2': 4 });
-    expect(candidatesOf(grid, 4, { row: 0, col: 0 })).toEqual([1, 2]);
-    const excluded = new Array(16).fill(0) as number[];
-    excluded[0] = 1 << 1;
-    expect(candidatesOf(grid, 4, { row: 0, col: 0 }, excluded)).toEqual([2]);
-    // A filled cell has no candidates.
-    expect(candidatesOf(grid, 4, { row: 1, col: 0 })).toEqual([]);
+describe('ready grids', () => {
+  it('offers only levels that exist, each with at least sixteen grids', () => {
+    expect(levelsOf(4)).toEqual(['easy']);
+    expect(levelsOf(6)).toEqual(['easy', 'medium', 'hard']);
+    expect(levelsOf(9)).toEqual(['easy', 'medium', 'hard']);
+    for (const { size, level } of drawings) expect(new Set(GRIDS[size][level]).size).toBeGreaterThanOrEqual(16);
   });
 
-  it('finds row, column and box conflicts and rejects incomplete grids', () => {
-    const broken = [...SOLUTION_4];
-    broken[1] = 1;
-    const conflicts = conflictsOf(broken, 4);
-    expect(conflicts.some((c) => c.unit.kind === 'ligne' && c.value === 1)).toBe(true);
-    expect(conflicts.some((c) => c.unit.kind === 'colonne' && c.value === 1)).toBe(true);
-    expect(conflicts.some((c) => c.unit.kind === 'bloc' && c.value === 1)).toBe(true);
-    expect(isCompleteNoConflict(broken, 4)).toBe(false);
-    expect(isCompleteNoConflict(SOLUTION_4, 4)).toBe(true);
-    const holed = [...SOLUTION_4];
-    holed[5] = 0;
-    expect(isCompleteNoConflict(holed, 4)).toBe(false);
-    expect(conflictsOf(holed, 4)).toEqual([]);
-  });
-});
-
-describe('generation', () => {
-  it('builds a valid full solution at every size', () => {
-    for (const size of [4, 6, 9] as const) {
-      const solution = generateSolution(createRandom(11 + size), size);
-      expect(solution).toHaveLength(size * size);
-      expect(isCompleteNoConflict(solution, size)).toBe(true);
-      for (const unit of unitsOf(size)) {
-        const values = unit.cells.map((cell) => solution[indexOf(cell, size)]).sort();
-        expect(values).toEqual(Array.from({ length: size }, (_, i) => i + 1));
-      }
+  it.each(drawings)('has one solution and the announced level: $size $level', ({ size, level }) => {
+    for (const text of GRIDS[size][level]!) {
+      const grid = parse(text);
+      expect(grid).toHaveLength(size * size);
+      expect(uniqueSolution(grid, size), text).not.toBeNull();
+      expect(gradeOf(grid, size), text).toBe(level);
     }
   });
 
-  it('digs in slices to a unique-solution Facile puzzle', () => {
-    const digger = createDigger(createRandom(5), 4, 'facile');
-    expect(diggerStep(digger)).toBe(false);
-    let done = false;
-    for (let steps = 0; steps < 500 && !done; steps++) done = diggerStep(digger);
-    expect(done).toBe(true);
-    const puzzle = diggerPuzzle(digger);
-    expect(countSolutions(puzzle.givens, 4, 2)).toBe(1);
-    expect(gradeOf(puzzle.givens, 4)).toBe('facile');
-    puzzle.givens.forEach((value, index) => {
-      if (value !== 0) expect(value).toBe(puzzle.solution[index]);
+  it.each(drawings)('keeps the solution and the level once shuffled: $size $level', ({ size, level }) => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const { givens, solution } = drawPuzzle(createRandom(seed), size, level);
+      seen.add(givens.join(''));
+      expect(uniqueSolution(givens, size)).toEqual(solution);
+      expect(isSolved(solution, size)).toBe(true);
+      expect(gradeOf(givens, size)).toBe(level);
+      givens.forEach((value, cell) => value && expect(value).toBe(solution[cell]));
+    }
+    expect(seen.size).toBeGreaterThan(35);
+  });
+
+  it('comes from the generator of the workshop', () => {
+    expect(makeGrids(4, 'easy', 2)).toEqual(GRIDS[4].easy!.slice(0, 2));
+    expect(makeGrids(9, 'medium', 2)).toEqual(GRIDS[9].medium!.slice(0, 2));
+    expect(makeGrids(9, 'hard', 1)).toEqual(GRIDS[9].hard!.slice(0, 1));
+    // No 4x4 grid is harder than easy.
+    for (let seed = 1; seed <= 50; seed++) expect(digGrid(createRandom(seed), 4, 'medium')).toBeNull();
+  });
+
+  it('does not grade a grid that the techniques cannot finish', () => {
+    expect(uniqueSolution(TOO_HARD, 9)).not.toBeNull();
+    expect(gradeOf(TOO_HARD, 9)).toBeNull();
+    expect(gradeOf(none(4), 4)).toBeNull();
+  });
+});
+
+describe('techniques', () => {
+  it('finds a naked single, with one framed cell for each other value', () => {
+    const grid = SOLUTION_4.map((value, cell) => (cell === 0 ? 0 : value));
+    const step = nextStep(grid, none(4), 4);
+    expect(step).toMatchObject({ technique: 'nakedSingle', cell: 0, value: 1, direct: true });
+    expect(step!.because.map((cell) => grid[cell]).sort()).toEqual([2, 3, 4]);
+  });
+
+  it('tells when a naked single also rests on earlier exclusions', () => {
+    const grid = gridWith(4, { 4: 4, 5: 3 });
+    const excluded = none(4);
+    excluded[0] = 1 << 2;
+    expect(nextStep(grid, excluded, 4)).toMatchObject({ technique: 'nakedSingle', cell: 0, value: 1, direct: false });
+  });
+
+  it('finds a hidden single and the cells that block the others', () => {
+    const grid = gridWith(4, { 5: 1, 11: 1 });
+    expect(nextStep(grid, none(4), 4)).toMatchObject({
+      technique: 'hiddenSingle', cell: 2, value: 1, unit: { kind: 'row', index: 0 }, because: [5, 11], direct: true,
     });
   });
 
-  it('generates unique puzzles graded by technique', () => {
-    const cases: [Size, 'facile' | 'moyen' | 'difficile', number][] = [
-      [4, 'facile', 3],
-      [6, 'facile', 4],
-      [6, 'moyen', 7],
-      [9, 'facile', 8],
-    ];
-    for (const [size, level, seed] of cases) {
-      const puzzle = generatePuzzle(createRandom(seed), size, level);
-      expect(countSolutions(puzzle.givens, size, 2)).toBe(1);
-      expect(gradeOf(puzzle.givens, size)).toBe(level);
-      expect(isCompleteNoConflict(puzzle.solution, size)).toBe(true);
-    }
+  it('finds locked candidates and every cell they clean', () => {
+    // In the top left box of a 6x6 grid, 1 only fits in column 1.
+    const grid = gridWith(6, { 25: 1, 32: 1 });
+    expect(nextStep(grid, none(6), 6)).toMatchObject({
+      technique: 'lockedCandidates',
+      values: [1],
+      unit: { kind: 'box', index: 0 },
+      cleaned: { kind: 'column', index: 0 },
+      because: [0, 6],
+      removals: [{ cell: 12, mask: 2 }, { cell: 18, mask: 2 }],
+    });
   });
 
-  it('counts two solutions on an almost empty board and zero on a conflict', () => {
-    const sparse = new Array(16).fill(0) as number[];
-    expect(countSolutions(sparse, 4, 2)).toBe(2);
-    const conflicted = gridWith(4, { '0,0': 1, '0,1': 1 });
-    expect(countSolutions(conflicted, 4, 2)).toBe(0);
+  it('finds a naked pair, both of its cells and every cell it cleans', () => {
+    // On an empty grid, the first two cells of row 1 have already lost all but 1 and 2.
+    const excluded = none(9);
+    excluded[0] = excluded[1] = 0b1111111000;
+    expect(nextStep(none(9), excluded, 9)).toMatchObject({
+      technique: 'nakedPair',
+      values: [1, 2],
+      unit: { kind: 'row', index: 0 },
+      because: [0, 1],
+      removals: [2, 3, 4, 5, 6, 7, 8].map((cell) => ({ cell, mask: 0b110 })),
+    });
+  });
+
+  it.each(drawings)('never contradicts the solution: $size $level', ({ size, level }) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { givens, solution } = drawPuzzle(createRandom(seed), size, level);
+      const grid = [...givens];
+      const excluded = none(size);
+      for (let step = nextStep(grid, excluded, size); step; step = nextStep(grid, excluded, size)) {
+        if (step.kind === 'place') {
+          expect(step.value).toBe(solution[step.cell]);
+          grid[step.cell] = step.value;
+        } else {
+          for (const { cell, mask } of step.removals) {
+            expect(mask & (1 << solution[cell])).toBe(0);
+            excluded[cell] |= mask;
+          }
+        }
+      }
+      expect(grid).toEqual(solution);
+    }
   });
 });
 
-describe('grading by technique', () => {
-  it('grades a naked-singles puzzle facile', () => {
-    const grid = [...SOLUTION_4];
-    grid[0] = 0;
-    grid[1] = 0;
-    expect(gradeOf(grid, 4)).toBe('facile');
+describe('choice of a hint', () => {
+  it('shows a mistake first, the selected one if there are several', () => {
+    const { givens, solution } = drawPuzzle(createRandom(2), 9, 'easy');
+    const [a, b] = givens.flatMap((value, cell) => (value ? [] : [cell]));
+    const grid = [...givens];
+    grid[a] = (solution[a] % 9) + 1;
+    grid[b] = (solution[b] % 9) + 1;
+    expect(findHint(grid, solution, none(9), 9, null)).toEqual({ kind: 'mistake', cell: a, value: grid[a] });
+    expect(findHint(grid, solution, none(9), 9, b)).toEqual({ kind: 'mistake', cell: b, value: grid[b] });
   });
 
-  it('grades a grid stuck without hidden singles as difficile', () => {
-    // No naked single and no hidden single: both single rules stall.
-    const grid = gridWith(4, { '1,0': 4, '1,1': 3, '2,2': 4 });
-    expect(gradeOf(grid, 4)).toBe('difficile');
-  });
-});
-
-describe('hints name their technique', () => {
-  const digits = (value: number): string => String(value);
-  const noExclusions = (size: Size): number[] => new Array(size * size).fill(0) as number[];
-
-  it('places a naked single and says why', () => {
-    const grid = [...SOLUTION_4];
-    grid[0] = 0;
-    const hint = findHint(grid, noExclusions(4), 4, digits);
-    expect(hint).toMatchObject({ kind: 'place', technique: 'case-nue', index: 0, value: 1 });
-    expect(hint?.reasonFr).toContain('Case nue');
-    expect(hint?.reasonFr).toContain('ligne 1');
-  });
-
-  it('places a hidden single when no cell is forced', () => {
-    // In row 1, value 1 fits only at column 3; every empty cell keeps
-    // at least two candidates, so no naked single fires first.
-    const grid = gridWith(4, { '1,1': 1, '2,3': 1 });
-    const hint = findHint(grid, noExclusions(4), 4, digits);
-    expect(hint).toMatchObject({ kind: 'place', technique: 'case-cachée', index: 2, value: 1 });
-    expect(hint?.reasonFr).toContain('Case cachée');
-    expect(hint?.reasonFr).toContain('ligne 1');
-  });
-
-  it('eliminates a naked pair from the rest of its row', () => {
-    // Row 1 starts with candidates {1, 2} twice; earlier hints have
-    // already excluded 4 from its last cell and 3 from two cells. The
-    // other givens keep every single rule from firing first.
-    const grid = gridWith(4, { '1,0': 4, '1,1': 3, '2,2': 4, '2,3': 3, '3,0': 4 });
-    const excluded = noExclusions(4);
-    excluded[3] = 1 << 4;
-    excluded[2] = 1 << 3;
-    excluded[14] = 1 << 3;
-    const hint = findHint(grid, excluded, 4, digits);
-    expect(hint?.kind).toBe('eliminate');
-    expect(hint).toMatchObject({ technique: 'paire-nue', index: 0 });
-    if (hint?.kind === 'eliminate') {
-      expect(hint.removals).toContainEqual({ index: 2, values: [1, 2] });
-      expect(hint.removals).toContainEqual({ index: 3, values: [1, 2] });
-    }
-    expect(hint?.reasonFr).toContain('Paire nue');
-  });
-
-  it('eliminates a pointing pair from the rest of its column', () => {
-    // In the top-left 6x6 box, 1 can only sit in column 1 (two givens
-    // below block columns 2 and 3 of the box), so it leaves the column.
-    const grid = gridWith(6, { '4,1': 1, '5,2': 1 });
-    const hint = findHint(grid, noExclusions(6), 6, digits);
-    expect(hint?.kind).toBe('eliminate');
-    expect(hint).toMatchObject({ technique: 'paire-pointante', index: 0 });
-    if (hint?.kind === 'eliminate') {
-      expect(hint.removals).toEqual([
-        { index: 12, values: [1] },
-        { index: 18, values: [1] },
-      ]);
-    }
-    expect(hint?.reasonFr).toContain('Paire pointante');
-    expect(hint?.reasonFr).toContain('colonne 1');
-  });
-
-  it('names shapes in shapes mode', () => {
-    const grid = [...SOLUTION_4];
-    grid[8] = 0; // value 2 at row 3, column 1
-    const hint = findHint(grid, noExclusions(4), 4, (value) => symbolName(4, 'shapes', value));
-    expect(hint).toMatchObject({ kind: 'place', value: 2 });
-    expect(hint?.reasonFr).toContain('carré');
+  it('offers to reveal a cell when no technique applies', () => {
+    const solution = uniqueSolution(TOO_HARD, 9)!;
+    expect(nextStep(TOO_HARD, none(9), 9)).toBeNull();
+    const free = findHint(TOO_HARD, solution, none(9), 9, null);
+    expect(free).toMatchObject({ kind: 'reveal' });
+    if (free.kind === 'reveal') expect(free.value).toBe(solution[free.cell]);
+    expect(findHint(TOO_HARD, solution, none(9), 9, 80)).toEqual({ kind: 'reveal', cell: 80, value: solution[80] });
+    expect(findHint(TOO_HARD, solution, none(9), 9, 0)).toEqual(free);
   });
 });
