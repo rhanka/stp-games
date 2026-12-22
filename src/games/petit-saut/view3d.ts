@@ -22,9 +22,13 @@ const LEAD = 2.5;
 const PITCH = (55 * Math.PI) / 180;
 const MIDDLE = (COLUMNS - 1) / 2;
 /** Ground shown on each side of the columns. */
-const SIDE = 5;
-/** Items further than this from the middle are out of sight. */
-const SIGHT = COLUMNS / 2 + SIDE;
+const SIDE = 3;
+const DISTANCE = 21;
+const FOV = (35 * Math.PI) / 180;
+/** Metres in view on each side of the middle, for one metre of distance. */
+const SPREAD = (Math.tan(FOV / 2) * VIEW.width) / FIELD_HEIGHT;
+/** Metres in view on each side of the middle, on a row that is `ahead` of the target. Half a metre covers its near edge. */
+export const sightAt = (ahead: number) => (DISTANCE + ahead * Math.cos(PITCH)) * SPREAD + 0.5;
 
 const GROUND: Record<Row['kind'], number> = { meadow: 0.22, path: 0.1, stream: 0 };
 const GROUND_BOTTOM = -0.5;
@@ -107,9 +111,9 @@ export function createView3D(world: World): View3D {
   const camera = createPerspectiveCamera(VIEW, {
     area: { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT },
     target: [MIDDLE, 0, -LEAD],
-    distance: 21,
+    distance: DISTANCE,
     pitch: PITCH,
-    fov: (35 * Math.PI) / 180,
+    fov: FOV,
     near: 8,
     far: 45,
   });
@@ -135,7 +139,7 @@ export function createView3D(world: World): View3D {
         const row = rowAt(world, index);
         drawGround(r3, colors, row, index);
         if (row.kind === 'meadow') drawMeadow(r3, colors, row, index);
-        else drawLane(r3, colors, row, index, world.time);
+        else drawLane(r3, colors, row, index, world.time, sightAt(index - middleRow()));
         if (hasSign(index)) drawSign(r3, colors, index);
       }
       drawHero(r3, colors, world);
@@ -224,16 +228,16 @@ function drawSign(r3: Renderer3D, c: Colors, index: number): void {
   r3.pop();
 }
 
-function drawLane(r3: Renderer3D, c: Colors, lane: Lane, index: number, time: number): void {
+function drawLane(r3: Renderer3D, c: Colors, lane: Lane, index: number, time: number, sight: number): void {
   const forward = lane.velocity > 0 ? 1 : -1;
   const z = -index;
   const y = GROUND[lane.kind];
   if (lane.kind === 'path') {
-    for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.27, SIGHT * 2, 0.012, 0.07, c.rut);
+    for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.27, COLUMNS + SIDE * 2, 0.012, 0.07, c.rut);
   } else {
     // Ripples drift with the current.
     const drift = (((lane.velocity * time) % 2) + 2) % 2;
-    for (let x = MIDDLE - SIGHT + drift; x < MIDDLE + SIGHT; x += 2) {
+    for (let x = MIDDLE - COLUMNS / 2 - SIDE + drift; x < MIDDLE + COLUMNS / 2 + SIDE; x += 2) {
       r3.box(x, y, z - 0.36, 0.4, 0.02, 0.04, c.foam);
       r3.box(x + 1, y, z + 0.38, 0.32, 0.02, 0.04, c.foam);
     }
@@ -241,10 +245,10 @@ function drawLane(r3: Renderer3D, c: Colors, lane: Lane, index: number, time: nu
   const { items } = lane;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    // This view is wider than the loop of a lane, so an item can show at both ends.
+    // The far rows are wider than the course, so an item can show again one loop further.
     for (let turn = -1; turn <= 1; turn++) {
       const x = itemX(lane, item, time) + turn * lane.loop;
-      if (Math.abs(x - MIDDLE) > SIGHT + item.size / 2) continue;
+      if (Math.abs(x - MIDDLE) > sight + item.size / 2 + 0.35) continue;
       if (lane.kind === 'path') drawCart(r3, c, item, x, y, z, forward);
       else drawLog(r3, c, item, x, z);
     }

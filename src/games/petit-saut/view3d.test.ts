@@ -6,6 +6,7 @@ import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { FIELD_HEIGHT } from './layout';
+import { sightAt } from './view3d';
 
 const { meta } = module;
 const create = (seed: number, vue = '3d', rythme = 'calme') => module.create(createTestContext({ seed, meta, options: { vue, rythme } }));
@@ -49,10 +50,19 @@ describe('3D view', () => {
     for (const x of [0, 360]) {
       expect(pickGround(camera!, x, 0, ground)).toBe(true);
       expect(-ground[2]).toBeLessThan(13.5);
-      expect(ground[0]).toBeGreaterThan(4 - 9.5);
-      expect(ground[0]).toBeLessThan(4 + 9.5);
+      expect(Math.abs(ground[0] - 4)).toBeLessThan(7.5);
       expect(pickGround(camera!, x, FIELD_HEIGHT, ground)).toBe(true);
       expect(-ground[2]).toBeGreaterThan(-5.5);
+    }
+  });
+
+  it('leaves out only what is out of sight', () => {
+    const { camera } = scene(create(1), true);
+    const ground: MutableVec3 = [0, 0, 0];
+    for (let y = 0; y <= FIELD_HEIGHT; y += 6) {
+      expect(pickGround(camera!, 360, y, ground)).toBe(true);
+      const row = Math.round(-ground[2]);
+      expect(ground[0] - 4).toBeLessThan(sightAt(row - 2.5));
     }
   });
 
@@ -71,7 +81,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(50_000);
+    expect(most).toBeLessThan(40_000);
     expect(most).toBeGreaterThan(5_000);
   });
 
