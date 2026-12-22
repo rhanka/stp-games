@@ -1,0 +1,61 @@
+import type { GameModule } from '../../core/contract';
+import { ChessGame } from './game';
+import { VIEW } from './layout';
+
+const module: GameModule = {
+  meta: {
+    id: 'echecs',
+    title: 'Échecs',
+    summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur.',
+    learning: 'Anticiper, comparer plusieurs coups avant de choisir et tenir compte des intentions de l’autre.',
+    rules: [
+      'Touche une pièce, puis une case marquée : un point pour avancer, un anneau pour prendre. Tu peux aussi faire glisser la pièce.',
+      'Au clavier : les flèches déplacent le cadre, Entrée choisit, Retour arrière annule le choix.',
+      'Un roi attaqué est en échec : il faut le protéger tout de suite. S’il ne peut plus l’être, c’est échec et mat.',
+      'Roque : le roi avance de deux cases vers une tour, si aucun des deux n’a bougé, si le passage est libre et si le roi ne traverse aucune case attaquée.',
+      'Prise en passant : un pion qui vient d’avancer de deux cases peut être pris comme s’il n’avait avancé que d’une.',
+      'Un pion arrivé au bout devient une dame, une tour, un fou ou un cavalier, au choix.',
+      'Partie nulle : pat, position répétée trois fois, cinquante coups sans prise ni coup de pion, ou trop peu de pièces pour faire mat.',
+      'Le bouton Reprendre annule le dernier coup.',
+    ],
+    players: '1-2',
+    view: VIEW,
+    options: [
+      {
+        id: 'mode',
+        label: 'Adversaire',
+        choices: [{ value: 'ordinateur', label: 'L’ordinateur' }, { value: 'duo', label: 'Deux joueurs' }],
+        default: 'ordinateur',
+      },
+      {
+        id: 'niveau',
+        label: 'Niveau de l’ordinateur',
+        choices: [
+          { value: 'facile', label: 'Facile' },
+          { value: 'moyen', label: 'Moyen' },
+          { value: 'difficile', label: 'Difficile' },
+        ],
+        default: 'facile',
+      },
+      {
+        id: 'camp',
+        label: 'Tes pièces, contre l’ordinateur',
+        choices: [
+          { value: 'blancs', label: 'Blancs (commencent)' },
+          { value: 'noirs', label: 'Noirs' },
+          { value: 'hasard', label: 'Au hasard' },
+        ],
+        default: 'blancs',
+      },
+      {
+        id: 'plateau',
+        label: 'Plateau, à deux joueurs',
+        choices: [{ value: 'fixe', label: 'Fixe' }, { value: 'tourne', label: 'Tourne à chaque coup' }],
+        default: 'fixe',
+      },
+    ],
+  },
+  create: (ctx) => new ChessGame(ctx),
+};
+
+export default module;
