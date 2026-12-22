@@ -4,6 +4,7 @@ import { mix, withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { createThinker, type Level, type Thinker } from './computer';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, ROWS, winningCells, type Player } from './rules';
+import { replay, tutorial } from './tutorial';
 
 const CELL = 48;
 const TOP = 56; // room for the piece waiting above the board
@@ -22,12 +23,14 @@ function create(ctx: GameContext): GameInstance {
   const computer: Player | null = ctx.options.mode === 'ordinateur' ? 2 : null;
   const level = ctx.options.niveau as Level;
 
-  let board = emptyBoard();
-  let player: Player = 1;
+  const prepared = ctx.prepared ?? '';
+  let board = prepared ? replay(prepared) : emptyBoard();
+  let player: Player = prepared.length % 2 === 0 ? 1 : 2;
   let column = 3;
   let falling: { cell: number; player: Player; y: number; speed: number } | null = null;
   let thinker: Thinker | null = null; // only during the turn of the computer
   let pressed = false;
+  let blocks = false; // the falling piece takes the cell that would make the other side win
   let winners: number[] = [];
   let ending: { outcome: Outcome; delay: number } | null = null;
 
@@ -46,6 +49,7 @@ function create(ctx: GameContext): GameInstance {
       status.value = 'Cette colonne est pleine, il faut en choisir une autre.';
       return;
     }
+    blocks = winningCells(drop(board, target, opponent(player))).length > 0;
     board = drop(board, target, player);
     falling = { cell: row * COLUMNS + target, player, y: TOP / 2, speed: 0 };
   };
@@ -66,6 +70,11 @@ function create(ctx: GameContext): GameInstance {
   const land = () => {
     falling = null;
     winners = winningCells(board);
+    if (player !== computer) {
+      ctx.did?.('drop');
+      if (blocks) ctx.did?.('block');
+      if (winners.length > 0) ctx.did?.('align');
+    }
     if (winners.length > 0) ending = { outcome: winOutcome(), delay: CELEBRATION };
     else if (isFull(board)) ending = { outcome: { result: 'draw', message: 'La grille est pleine, sans alignement de quatre jetons.' }, delay: CELEBRATION };
     if (ending) {
@@ -172,6 +181,7 @@ const module: GameModule = {
       'Si la grille est pleine sans alignement, il y a égalité.',
       'Au doigt ou à la souris : toucher une colonne. Au clavier : flèches gauche et droite, puis Entrée.',
     ],
+    tutorial,
     players: '1-2',
     view: VIEW,
     options: [

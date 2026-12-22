@@ -1,4 +1,5 @@
 import { effect, untracked } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import { followSession } from '../core/frames';
@@ -7,9 +8,18 @@ import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
+import { MESSAGE_ID } from './components';
+import { NO_VIEW, openView, type OpenedView } from './openView';
 
-/** Connects the canvas, the input and the frame loop to a session. */
-export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session }) {
+interface GameCanvasProps {
+  meta: GameMeta;
+  session: Session;
+  /** Drawn over the canvas, in a box of the same size. */
+  children?: ComponentChildren;
+}
+
+/** Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. */
+export function GameCanvas({ meta, session, children }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -18,31 +28,25 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
     const container = stage.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const state = session.state.peek();
-    // The options choose the view, and they do not change while this canvas is shown.
-    const scene = 'game' in state && state.game.render3d !== undefined;
-    const frame = () => renderer.frame(session.render, scene ? session.render3d : undefined);
+    const frame = () => shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
-    let renderer: GLRenderer;
+    let shown: OpenedView<GLRenderer>;
     try {
-      renderer = new GLRenderer(element, {
+      shown = openView(session, (scene, events) => new GLRenderer(element, {
         view,
         theme: readTheme(dark.peek()),
         reducedMotion: motion.matches,
         scene,
-        onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
-        onRestore: () => {
-          session.block(null);
-          draw();
-        },
-      });
+        ...events,
+      }), draw);
     } catch (error) {
       console.error(error);
-      session.block('Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.');
+      session.block(NO_VIEW);
       return () => session.block(null);
     }
+    const { renderer } = shown;
 
     const fit = () => {
       const scale = Math.min(container.clientWidth / view.width, container.clientHeight / view.height);
@@ -100,7 +104,10 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
 
   return (
     <div class="stage" ref={stage}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} />
+      <div class="board">
+        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} />
+        {children}
+      </div>
     </div>
   );
 }

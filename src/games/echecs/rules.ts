@@ -31,11 +31,17 @@ export const movePromotion = (move: Move): number => (move >> 12) & 7;
 export const isEnPassant = (move: Move): boolean => (move & FLAG_EN_PASSANT) !== 0;
 export const isCastle = (move: Move): boolean => (move & FLAG_CASTLE) !== 0;
 
+/** Square of the rook that castles with this move, or -1. Allocates nothing: a view can ask at every frame. */
+export function castlingRookSquare(move: Move): number {
+  if (!isCastle(move)) return -1;
+  const to = moveTo(move);
+  return to > moveFrom(move) ? to + 1 : to - 2;
+}
+
 /** Squares of the rook that moves with the king, or null when the move is not castling. */
 export function castlingRook(move: Move): { from: number; to: number } | null {
-  if (!isCastle(move)) return null;
-  const to = moveTo(move);
-  return to > moveFrom(move) ? { from: to + 1, to: to - 1 } : { from: to - 2, to: to + 1 };
+  const from = castlingRookSquare(move);
+  return from < 0 ? null : { from, to: (moveFrom(move) + moveTo(move)) / 2 };
 }
 
 export const rowOf = (square: number): number => square >> 3;
