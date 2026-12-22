@@ -680,6 +680,12 @@ function create(ctx: GameContext): GameInstance {
           phase = 'idle';
           phaseT = 0;
           idleT = 0;
+          // A shuffle can bring the last leaf down: the level ends then.
+          if (mode === 'aventure' && goalDone(state)) {
+            pendingOutcome = { result: 'won', score: state.score, message: T.msgWin(state.level.id, state.level.name) };
+            phase = 'ending';
+            phaseT = 0;
+          }
         } else if (phase === 'ending' && phaseT >= END_TIME) {
           if (pendingOutcome) outcome.value = pendingOutcome;
           phase = 'idle';

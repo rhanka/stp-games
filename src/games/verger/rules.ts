@@ -745,6 +745,8 @@ export function shuffleBoard(state: RunState, random: () => number): boolean {
       findRuns(state.fruit, state.playable, state.cols, state.rows).length === 0 &&
       possibleMovesOn(state.fruit, state.playable, state.cols, state.rows).length > 0
     ) {
+      // A leaf shuffled onto a bottom cell is down at once, not next move.
+      takeLeavesDown(state, []);
       return true;
     }
   }

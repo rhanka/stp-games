@@ -510,6 +510,40 @@ describe('shuffle, hint and clone', () => {
     expect(state.fruit.map((f) => f?.id).sort((x, y) => (x ?? 0) - (y ?? 0))).toEqual(idsBefore);
   });
 
+  it('shuffles a board that has no possible move at all', () => {
+    const state = crafted(
+      rect(4, 4),
+      [
+        0, 1, 2, 0,
+        1, 2, 0, 1,
+        2, 0, 1, 2,
+        0, 1, 2, 0,
+      ],
+      { kind: 'gather', fruit: 0, count: 9 },
+    );
+    expect(possibleMoves(state)).toEqual([]);
+    expect(shuffleBoard(state, createRandom(9))).toBe(true);
+    expect(possibleMoves(state).length).toBeGreaterThan(0);
+    expect(findRuns(state.fruit, state.playable, state.cols, state.rows)).toEqual([]);
+  });
+
+  it('counts a leaf shuffled onto the bottom cell at once', () => {
+    let found: RunState | null = null;
+    for (let seed = 0; seed < 400 && !found; seed++) {
+      const state = createRun(LEVELS[3], createRandom(seed));
+      shuffleBoard(state, createRandom(seed + 10_000));
+      if (state.leavesGot > 0) found = state;
+    }
+    expect(found).not.toBeNull();
+    const state = found as RunState;
+    // No leaf rides a bottom-row fruit any more, and none was lost.
+    state.fruit.forEach((fruit, cell) => {
+      if (fruit && rowOf(state, cell) === state.rows - 1) expect(state.leaves.has(fruit.id)).toBe(false);
+    });
+    const riding = [...state.leaves.values()].reduce((sum, n) => sum + n, 0);
+    expect(state.leavesGot + riding).toBe(state.leavesTotal);
+  });
+
   it('always hints a playable swap', () => {
     for (const level of [LEVELS[0], LEVELS[10], LEVELS[25], FREE_LEVEL]) {
       const state = createRun(level, createRandom(4));
