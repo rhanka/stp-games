@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
-import { chooseColumn } from './computer';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { createThinker, SLICES, type Level } from './computer';
 import module from './index';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
 
@@ -61,45 +61,80 @@ describe('rules', () => {
   });
 });
 
-describe('computer', () => {
-  const random = () => createTestContext({ seed: 5 }).random;
+type Chooser = (board: Board, player: Player, random: () => number) => number;
 
-  it.each(['facile', 'difficile'] as const)('takes a win at level %s', (level) => {
-    expect(chooseColumn(boardOf('2......', '2......', '2.111..'), 2, level, random())).toBe(0);
+/** Same slices as in the game. */
+const computer = (level: Level): Chooser => (board, player, random) => {
+  const thinker = createThinker(board, player, level, random);
+  for (let i = 1; i < SLICES; i++) expect(thinker.think()).toBeNull();
+  return thinker.think()!;
+};
+
+/** Plays a whole game; `drop` throws on a full column. Gives the index of the winner, or null for a draw. */
+function playGame(sides: readonly [Chooser, Chooser], seed: number): 0 | 1 | null {
+  const { random } = createTestContext({ seed });
+  let board = emptyBoard();
+  for (let turn = 0; !isFull(board); turn++) {
+    const side = (turn % 2) as 0 | 1;
+    const player: Player = side === 0 ? 1 : 2;
+    board = drop(board, sides[side](board, player, random), player);
+    if (winningCells(board).length > 0) return side;
+  }
+  return null;
+}
+
+/** Seeded series; each side starts every other game. */
+function playSeries(a: Chooser, b: Chooser, games: number) {
+  const result = { won: 0, lost: 0, drawn: 0 };
+  for (let seed = 1; seed <= games; seed++) {
+    const aStarts = seed % 2 === 1;
+    const winner = playGame(aStarts ? [a, b] : [b, a], seed);
+    if (winner === null) result.drawn++;
+    else if ((winner === 0) === aStarts) result.won++;
+    else result.lost++;
+  }
+  return result;
+}
+
+describe('computer', () => {
+  const choose = (level: Level, board: Board, seed = 5) => computer(level)(board, 2, createTestContext({ seed }).random);
+  const seeds = Array.from({ length: 40 }, (_, index) => index + 1);
+
+  it.each(['facile', 'moyen', 'difficile'] as const)('takes a win at level %s', (level) => {
+    expect(choose(level, boardOf('2......', '2......', '2.111..'))).toBe(0);
   });
 
-  it('blocks a threat at the hard level', () => {
-    expect(chooseColumn(boardOf('2......', '2111...'), 2, 'difficile', random())).toBe(4);
+  it.each(['moyen', 'difficile'] as const)('blocks a threat at level %s', (level) => {
+    expect(choose(level, boardOf('2......', '2111...'))).toBe(4);
+  });
+
+  it('blocks some threats and misses others at the easy level', () => {
+    const blocked = seeds.filter((seed) => choose('facile', boardOf('2......', '2111...'), seed) === 4).length;
+    expect(blocked).toBeGreaterThan(seeds.length / 4);
+    expect(blocked).toBeLessThan(seeds.length * 3 / 4);
+  });
+
+  it('does not offer a win at the medium level', () => {
+    // A piece in column 3 would let the other side complete the second row.
+    const board = boardOf('111....', '221.2..');
+    for (const seed of seeds) expect(choose('moyen', board, seed)).not.toBe(3);
   });
 
   it('prevents an open row of three at the hard level', () => {
-    expect([1, 4]).toContain(chooseColumn(boardOf('..11...'), 2, 'difficile', random()));
+    expect([1, 4]).toContain(choose('difficile', boardOf('..11...')));
   });
 
-  it('only plays free columns up to the end of the game', () => {
-    for (let seed = 1; seed <= 20; seed++) {
-      const { random } = createTestContext({ seed });
-      let board = emptyBoard();
-      for (let player: Player = 1; !isFull(board) && winningCells(board).length === 0; player = player === 1 ? 2 : 1) {
-        board = drop(board, chooseColumn(board, player, 'facile', random), player);
-      }
-    }
+  it('loses at the easy level to a beginner who only sees their own wins', () => {
+    const beginner: Chooser = (board, player, random) => {
+      const free = [0, 1, 2, 3, 4, 5, 6].filter((column) => landingRow(board, column) >= 0);
+      return free.find((column) => winningCells(drop(board, column, player)).length > 0) ?? free[Math.floor(random() * free.length)];
+    };
+    expect(playSeries(beginner, computer('facile'), 40).won).toBeGreaterThanOrEqual(8);
   });
 
-  it('wins most games at the hard level against the easy one', () => {
-    let wins = 0;
-    for (let seed = 1; seed <= 6; seed++) {
-      const { random } = createTestContext({ seed });
-      let board = emptyBoard();
-      let player: Player = 1;
-      while (!isFull(board) && winningCells(board).length === 0) {
-        board = drop(board, chooseColumn(board, player, player === 2 ? 'difficile' : 'facile', random), player);
-        player = player === 1 ? 2 : 1;
-      }
-      if (winningCells(board).length > 0 && player === 1) wins++;
-    }
-    expect(wins).toBeGreaterThanOrEqual(5);
-  });
+  it.each([['moyen', 'facile'], ['difficile', 'moyen']] as const)('wins a clear majority of games at level %s against %s', (above, below) => {
+    expect(playSeries(computer(above), computer(below), 12).won).toBeGreaterThanOrEqual(9);
+  }, 20_000);
 });
 
 describe('game', () => {
@@ -156,6 +191,20 @@ describe('game', () => {
     game.input({ type: 'pointer', phase: 'up', x: x(3), y: 200 });
     advance(game, 1);
     expect(game.status.value).toContain('À vous');
+  });
+
+  it.each(['facile', 'moyen', 'difficile'])('answers within 300 ms at level %s', (niveau) => {
+    const game = module.create(createTestContext({ meta: module.meta, options: { niveau } }));
+    const pieces = () => {
+      const r = createRecordingRenderer(module.meta.view);
+      game.render(r);
+      return r.calls.filter((call) => call.method === 'line').length / 2;
+    };
+    tap(game, x(0), 200);
+    while (!game.status.value.includes('réfléchit')) game.update(STEP);
+    let steps = 0;
+    for (; pieces() === 0; steps++) game.update(STEP);
+    expect(steps * STEP).toBeLessThanOrEqual(0.3);
   });
 
   it('gives the turn back within half a second, the longest fall', () => {

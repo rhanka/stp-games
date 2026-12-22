@@ -3,7 +3,7 @@ import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { BUTTONS, CELL, PANEL, WELL, type Button, type ButtonId } from './layout';
 import { COLUMNS, ROWS, landPiece, placedCells, type Kind, type Piece } from './rules';
-import { CLEAR_TIME, OVER_TIME, settledRows, type CascadeState } from './state';
+import { CLEAR_TIME, DROP_TIME, OVER_TIME, settledRows, type CascadeState, type Drop } from './state';
 
 /** Mixing with the text colour keeps symbols readable in both the light and the dark theme. */
 function inkOf(theme: Theme, kind: Kind): Color {
@@ -71,6 +71,7 @@ function drawSymbol(r: Renderer, kind: Kind, cx: number, cy: number, size: numbe
   }
 }
 
+/** A tile at rest: pale, with its symbol and border in ink. */
 function drawTile(r: Renderer, kind: Kind, cx: number, cy: number, size: number, alpha = 1): void {
   const ink = inkOf(r.theme, kind);
   const fill = mix(r.theme.raised, ink, 0.16);
@@ -83,6 +84,21 @@ function drawTile(r: Renderer, kind: Kind, cx: number, cy: number, size: number,
   drawSymbol(r, kind, cx, cy, size * 0.68, withAlpha(ink, alpha), withAlpha(fill, alpha));
 }
 
+/** A tile of the falling piece, the strongest element of the well: full ink, a lit top, a shaded base and a light symbol. */
+function drawFallingTile(r: Renderer, kind: Kind, cx: number, cy: number): void {
+  const { theme } = r;
+  const ink = inkOf(theme, kind);
+  const side = CELL * 0.94;
+  const left = cx - side / 2;
+  const top = cy - side / 2;
+  const base = CELL * 0.1;
+  const radius = CELL * 0.2;
+  r.rect(left, top, side, side, mix(ink, theme.dark ? theme.background : theme.text, 0.5), { radius });
+  r.rect(left, top, side, side - base, ink, { radius });
+  r.rect(left + radius, top + 1.5, side - 2 * radius, 2, withAlpha(theme.dark ? theme.text : theme.raised, 0.6), { radius: 1 });
+  drawSymbol(r, kind, cx, cy - base / 2, CELL * 0.68, theme.raised, ink);
+}
+
 const columnCentre = (x: number): number => WELL.x + (x + 0.5) * CELL;
 const rowCentre = (y: number): number => WELL.y + (y + 0.5) * CELL;
 
@@ -91,7 +107,7 @@ function drawWell(r: Renderer): void {
   r.rect(WELL.x - 3, WELL.y - 3, WELL.width + 6, WELL.height + 6, theme.borderStrong, { radius: 8 });
   r.rect(WELL.x - 1, WELL.y - 1, WELL.width + 2, WELL.height + 2, theme.surface, { radius: 6 });
   for (let x = 1; x < COLUMNS; x += 2) {
-    r.rect(WELL.x + x * CELL, WELL.y, CELL, WELL.height, withAlpha(theme.borderStrong, 0.12));
+    r.rect(WELL.x + x * CELL, WELL.y, CELL, WELL.height, withAlpha(theme.borderStrong, 0.07));
   }
 }
 
@@ -116,15 +132,66 @@ function drawGrid(r: Renderer, state: Readonly<CascadeState>): void {
   });
 }
 
-function drawPiece(r: Renderer, state: Readonly<CascadeState>, piece: Piece): void {
-  // The landing shadow is an empty outline with small symbols in full ink: they matter for the groups.
-  for (const { x, y, kind } of placedCells(landPiece(state.grid, piece))) {
-    const ink = inkOf(r.theme, kind);
-    const side = CELL * 0.88;
-    r.rect(columnCentre(x) - side / 2, rowCentre(y) - side / 2, side, side, withAlpha(ink, 0.7), { radius: CELL * 0.2, stroke: 1.5 });
-    drawSymbol(r, kind, columnCentre(x), rowCentre(y), CELL * 0.5, ink, r.theme.surface);
+interface Span { x: number; top: number; bottom: number }
+
+/** Rows covered by the piece in each of its columns. No shape has a hole. */
+function spansOf(piece: Piece): Span[] {
+  const cells = placedCells(piece);
+  return [...new Set(cells.map((cell) => cell.x))].map((x) => {
+    const ys = cells.filter((cell) => cell.x === x).map((cell) => cell.y);
+    return { x, top: Math.min(...ys), bottom: Math.max(...ys) };
+  });
+}
+
+/** Lights the columns from just under the piece down to the bottom of the place `rows` lower. */
+function drawBeam(r: Renderer, spans: readonly Span[], rows: number, alpha: number): void {
+  for (const { x, bottom } of spans) {
+    r.rect(WELL.x + x * CELL, WELL.y + (bottom + 1) * CELL, CELL, rows * CELL, withAlpha(r.theme.text, alpha));
   }
-  for (const { x, y, kind } of placedCells(piece)) drawTile(r, kind, columnCentre(x), rowCentre(y), CELL);
+}
+
+const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+
+/** Dashes around the whole piece, not around each cell. */
+function drawDashes(r: Renderer, piece: Piece, color: Color): void {
+  const cells = placedCells(piece);
+  const edge = CELL / 2 - 1.5;
+  const half = 2.25;
+  for (const { x, y } of cells) {
+    for (const [dx, dy] of SIDES) {
+      if (cells.some((cell) => cell.x === x + dx && cell.y === y + dy)) continue;
+      const cx = columnCentre(x) + dx * edge;
+      const cy = rowCentre(y) + dy * edge;
+      const alongX = Math.abs(dy);
+      const alongY = Math.abs(dx);
+      // Three dashes a side, evenly spaced from one cell to the next.
+      for (const at of [-CELL / 3, 0, CELL / 3]) {
+        r.line(
+          cx + alongX * (at - half), cy + alongY * (at - half), cx + alongX * (at + half), cy + alongY * (at + half), 1.5, color,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Where the piece would land: lit columns that end in a dashed outline. Neutral, without fill colour, symbol or relief,
+ * so that only one piece seems to fall. Gone as soon as the piece touches that place.
+ */
+function drawShadow(r: Renderer, state: Readonly<CascadeState>, piece: Piece): void {
+  const landed = landPiece(state.grid, piece);
+  const rows = landed.y - piece.y;
+  const spans = spansOf(piece);
+  if (spans.some(({ top, bottom }) => rows <= bottom - top + 1)) return;
+  drawBeam(r, spans, rows, 0.08);
+  // The same ink stands out more on a dark well.
+  drawDashes(r, landed, withAlpha(r.theme.text, r.theme.dark ? 0.25 : 0.35));
+}
+
+/** Links the place where the piece was let go to the place where it landed. */
+function drawTrail(r: Renderer, { from, rows, age }: Readonly<Drop>): void {
+  // With reduced motion the trail does not fade: it rests, softer, then goes.
+  drawBeam(r, spansOf(from), rows, 0.28 * (r.reducedMotion ? 0.5 : 1 - age / DROP_TIME));
 }
 
 /** Points of the current clear, just above the cleared cells so that they stay visible. */
@@ -235,8 +302,12 @@ function drawButton(r: Renderer, button: Button, held: boolean): void {
 export function drawGame(r: Renderer, state: Readonly<CascadeState>, isHeld: (button: ButtonId) => boolean): void {
   r.clear();
   drawWell(r);
+  if (state.piece) drawShadow(r, state, state.piece);
+  if (state.drop) drawTrail(r, state.drop);
   drawGrid(r, state);
-  if (state.piece) drawPiece(r, state, state.piece);
+  if (state.piece) {
+    for (const { x, y, kind } of placedCells(state.piece)) drawFallingTile(r, kind, columnCentre(x), rowCentre(y));
+  }
   drawGain(r, state);
   if (state.phase === 'over') drawOver(r, state);
   drawPanel(r, state);
