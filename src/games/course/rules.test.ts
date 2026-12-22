@@ -338,12 +338,13 @@ describe('bonuses', () => {
 
   it('leave a trampoline that makes one kart jump, then goes away', () => {
     const race = alone();
-    run(race, 1);
+    while (Math.abs(Math.sin(race.karts[0].heading)) < 0.5) run(race, STEP);
     give(race, 'trampoline');
     expect(race.springs.length).toBe(1);
     // Behind the kart, as the text says.
     const [left, { x, z, heading }] = [race.springs[0], race.karts[0]];
     expect(-(left.x - x) * Math.sin(heading) - (left.z - z) * Math.cos(heading)).toBeLessThan(-2);
+    expect(Math.abs((left.x - x) * Math.cos(heading) - (left.z - z) * Math.sin(heading))).toBeLessThan(0.3);
     run(race, 0.6);
     const [spring] = race.springs;
     const other = race.karts[1];
