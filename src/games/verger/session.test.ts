@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRandom } from '../../core/random';
+import { createSession, type RoundEvent } from '../../core/session';
 import { boardGeom, buttonRects, centreX, centreY } from './layout';
 import { FREE_LEVEL, levelById } from './levels';
 import module from './index';
@@ -374,6 +375,53 @@ describe('a swipe kept during a chain', () => {
     // retargeted on the fruits that fell into its cells.
     expect(game.status.value).toContain(fr.movesLeft(level.moves - 1));
     expect(game.outcome.value).toBeNull();
+  });
+});
+
+describe('a key kept during the last chain', () => {
+  it('never erases the win, through the real session', { timeout: 300_000 }, () => {
+    const { swaps, won } = mirror(1, 11);
+    expect(won).toBe(true);
+    const level = levelById(1);
+    const geom = boardGeom(level.cols, level.rows);
+    for (const action of ['primary', 'right'] as const) {
+      const events: RoundEvent[] = [];
+      const session = createSession(module, {
+        seed: () => 11,
+        policy: { refusal: () => null, record: (event) => events.push(event) },
+      });
+      session.start({ niveau: '1', vue: '2d' });
+      const tickFor = (seconds: number) => {
+        // One fixed step per call: larger elapsed values lose time to the backlog cap.
+        for (let t = 0; t < seconds; t += STEP) session.tick(STEP);
+      };
+      const tapPoint = (x: number, y: number) => {
+        session.input({ type: 'pointer', phase: 'down', x, y });
+        session.input({ type: 'pointer', phase: 'up', x, y });
+      };
+      const tapCell = (cell: number) =>
+        tapPoint(centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell)));
+      for (const swap of swaps.slice(0, -1)) {
+        tapCell(swap.a);
+        tapCell(swap.b);
+        tickFor(6);
+      }
+      const last = swaps[swaps.length - 1];
+      tapCell(last.a);
+      tapCell(last.b);
+      tickFor(0.5); // the last chain is running
+      session.input({ type: 'action', action, phase: 'down' });
+      tickFor(8);
+      const state = session.state.value;
+      expect(state.phase, `action ${action}`).toBe('ended');
+      if (state.phase === 'ended') {
+        expect(state.outcome.result).toBe('won');
+        const r = createRecordingRenderer(meta.view);
+        state.game.render(r);
+        expect(r.texts()).toContain(fr.levelShort(1));
+      }
+      expect(events.some((e) => e.type === 'round-end' && e.outcome?.result === 'won')).toBe(true);
+    }
   });
 });
 

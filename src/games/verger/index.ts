@@ -438,12 +438,14 @@ function create(ctx: GameContext): GameInstance {
     plan = null;
     selected = new Set();
     if (mode === 'aventure' && goalDone(state)) {
+      pending = null;
       pendingOutcome = { result: 'won', score: state.score, message: T.msgWin(state.level.id, state.level.name) };
       phase = 'ending';
       phaseT = 0;
       return;
     }
     if (mode === 'aventure' && Number.isFinite(state.movesLeft) && state.movesLeft <= 0) {
+      pending = null;
       pendingOutcome = { result: 'lost', score: state.score, message: T.msgLose(state.level.id, state.level.name) };
       phase = 'ending';
       phaseT = 0;
@@ -926,11 +928,15 @@ function create(ctx: GameContext): GameInstance {
           idleT = 0;
           // A shuffle can bring the last leaf down: the level ends then.
           if (mode === 'aventure' && goalDone(state)) {
+            pending = null;
             pendingOutcome = { result: 'won', score: state.score, message: T.msgWin(state.level.id, state.level.name) };
             phase = 'ending';
             phaseT = 0;
           }
         } else if (phase === 'ending' && phaseT >= END_TIME) {
+          // A key kept during the last chain dies here: replaying it after
+          // the outcome is set would erase the win it lands on.
+          pending = null;
           if (pendingOutcome) outcome.value = pendingOutcome;
           phase = 'idle';
           phaseT = 0;
@@ -945,7 +951,7 @@ function create(ctx: GameContext): GameInstance {
     }
     refreshDisplay();
     status.value = computeStatus();
-    if (phase === 'idle' && pending) {
+    if (phase === 'idle' && pending && !outcome.value && !pendingOutcome) {
       const kept = pending;
       pending = null;
       replayPending(kept);
