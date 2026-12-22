@@ -5,15 +5,15 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  columnX, createBoardCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, nearSide, pickSquare, projectBadge, pushPiece,
-  rowZ,
+  BOARD_LIGHT, type TableColors, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
+  drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { pickGround, project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { COLUMNS } from './events';
-import { REACH, SCENE_AREA, VIEW } from './layout';
+import { REACH, SCENE_AREA, SEATED_AREA, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D } from './pieces3d';
 import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
 import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawOver, drawQuestion, palette } from './view';
@@ -31,6 +31,7 @@ type Pair = readonly [light: Color, dark: Color];
 /** Every colour of a frame, mixed once for each theme. */
 interface Colors extends Palette {
   look: SceneLook;
+  table: TableColors;
   border: Color;
   plain: Pair;
   last: Pair;
@@ -46,18 +47,20 @@ function createColors(theme: Theme): Colors {
   const flat = palette(theme);
   const { light, dark, lightSquare, darkSquare } = flat;
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
-  const body = mix(dark, light, 0.2);
+  const body = mix(dark, light, 0.26);
+  const wood = mix(theme.raised, theme.pieces[1], theme.dark ? 0.3 : 0.4);
   return {
     ...flat,
-    look: { background: theme.background, ambient: 0.5, shadow: [dark[0], dark[1], dark[2], 0.32] },
+    look: { background: theme.background, light: BOARD_LIGHT, ambient: 0.42, shadow: [dark[0], dark[1], dark[2], 0.42] },
+    table: { top: wood, plank: mix(wood, theme.raised, theme.dark ? 0.12 : 0.16), side: mix(wood, dark, 0.35) },
     border: mix(dark, theme.accent, 0.3),
     plain: [lightSquare, darkSquare],
     last: pair(theme.warning, 0.3),
     check: pair(theme.error, 0.45),
     chosen: pair(theme.accent, 0.35),
     corner: mix(theme.warning, dark, 0.35),
-    white: { body: light, trim: body },
-    black: { body, trim: light },
+    white: { body: light, trim: body, shade: mix(light, dark, 0.4) },
+    black: { body, trim: light, shade: dark },
   };
 }
 
@@ -99,7 +102,10 @@ export interface View3D {
 
 export function createView3D(scene: Scene): View3D {
   const { match } = scene;
-  const camera = createBoardCamera(VIEW, SIZE, SCENE_AREA, scene.bottom === BLACK);
+  const seated = true;
+  const camera = seated
+    ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back: scene.bottom === BLACK })
+    : createBoardCamera(VIEW, SIZE, SCENE_AREA, scene.bottom === BLACK);
   const playback = createPlayback(match.position.board, COLUMNS);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused, so that a frame allocates nothing. */
@@ -150,7 +156,9 @@ export function createView3D(scene: Scene): View3D {
       drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.light);
       drawRing(r3, x, z, 0.4, 0.09, 0.08, accent);
     } else {
-      drawDot(r3, x, z, accent, colors.light);
+      // Beside the head of the piece in front, when that one hides the middle of the square.
+      findOpenSpot(camera, SIZE, square, heightAt, point);
+      drawDot(r3, point[0], point[2], accent, colors.light);
     }
     if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, accent);
   };
@@ -192,15 +200,19 @@ export function createView3D(scene: Scene): View3D {
     drawPose(r3, inHand);
   };
 
-  /** Coordinates: letters on the front of the board, numbers in the far left corner of the first squares, as it is seen now. */
+  /**
+   * Coordinates, as the board is seen now: letters on its front, numbers on its left. The frame is wide enough for the numbers
+   * from a chair; from above, they are in the far left corner of the first squares.
+   */
   const drawLabels = (r: Renderer) => {
     const side = nearSide(camera);
     for (let i = 0; i < 8; i++) {
       const across = columnX(SIZE, i);
       project(camera, across, -0.22, side * 4.1, point);
       r.text('abcdefgh'[i], point[0], point[1], 9, colors.light, { weight: 'bold' });
-      project(camera, side * -3.9, 0, rowZ(SIZE, i) - side * 0.34, point);
-      r.text(String(8 - i), point[0], point[1], 9, colors.border, { weight: 'bold' });
+      if (seated) project(camera, side * -(4 + camera.rim / 2), 0, rowZ(SIZE, i), point);
+      else project(camera, side * -3.9, 0, rowZ(SIZE, i) - side * 0.34, point);
+      r.text(String(8 - i), point[0], point[1], 9, seated ? colors.light : colors.border, { weight: 'bold' });
     }
   };
 
@@ -222,7 +234,8 @@ export function createView3D(scene: Scene): View3D {
       if (r3.reducedMotion && !scene.held) camera.face(scene.bottom === BLACK);
       calm = r3.reducedMotion || !playback.busy;
       r3.begin(camera, colors.look);
-      drawBoard(r3, SIZE, colors.border, colorOf);
+      if (seated) drawTable(r3, camera, SIZE, colors.table);
+      drawBoard(r3, SIZE, colors.border, colorOf, camera.rim);
       drawMarks(r3);
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
       for (let i = 0; i < pieces.length; i++) {

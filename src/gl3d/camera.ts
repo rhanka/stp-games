@@ -13,7 +13,7 @@ export interface CameraRig extends Camera {
   turnTo(yaw: number, pitch: number): void;
 }
 
-interface RigInit {
+export interface RigInit {
   /** Part of the view that shows the scene, in logical units. Default: the whole view. */
   area?: Area;
   target?: Vec3;
@@ -48,7 +48,11 @@ const wholeView = ({ width, height }: ViewSize): Area => ({ x: 0, y: 0, width, h
 export const approach = (value: number, goal: number, speed: number, dt: number): number =>
   value + (goal - value) * (1 - Math.exp(-speed * dt));
 
-function createRig(init: RigInit, area: Area, yaw: number, pitch: number, project: (projection: Float32Array, yaw: number, pitch: number) => number): CameraRig {
+/**
+ * The base of every camera here. `project` writes the projection for a direction, and returns the distance from the eye to the
+ * target: it is called again at each turn.
+ */
+export function createRig(init: RigInit, area: Area, yaw: number, pitch: number, project: (projection: Float32Array, yaw: number, pitch: number) => number): CameraRig {
   const { speed = 6 } = init;
   const eye = { projection: new Float32Array(16), view: new Float32Array(16), area };
   const target: MutableVec3 = [...(init.target ?? [0, 0, 0])];

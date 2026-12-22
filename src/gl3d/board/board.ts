@@ -3,9 +3,10 @@
  * origin, its top is at height 0. Column 0 is on the left (-x) and row 0 at the back (-z) for the player at the front.
  */
 import type { Color } from '../../gl/types';
-import { type CameraRig, createIsometricCamera } from '../camera';
-import { pickCell, project } from '../picking';
-import type { Area, MutableVec3, Renderer3D } from '../types';
+import { type CameraRig, createIsometricCamera, createRig } from '../camera';
+import { perspective } from '../matrix';
+import { pickCell, pickRay, project } from '../picking';
+import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
 
 export interface BoardSize {
@@ -13,13 +14,20 @@ export interface BoardSize {
   readonly rows: number;
 }
 
-/** Wood around the squares. Kept thin: on a phone the width belongs to the squares. */
-const BORDER = 0.1;
-const THICKNESS = 0.4;
-/** High enough to see the square behind a piece, low enough to know the piece by its outline. */
-const PITCH = (55 * Math.PI) / 180;
+/** From above, the frame is thin: on a phone the width belongs to the squares. A seated player sees more of it. */
+const HIGH_RIM = 0.1;
+const SEATED_RIM = 0.26;
+const THICKNESS = 0.42;
+/** From above: high enough to see the square behind a piece, low enough to know the piece by its outline. */
+const HIGH_PITCH = (55 * Math.PI) / 180;
 /** Tallest piece that stays in view on the last row, in squares. */
-const TALLEST = 1.2;
+const TALLEST = 1.42;
+/** Of a player on a chair: the far edge of the board is a quarter shorter than the near one. */
+const SEATED_PITCH = (50 * Math.PI) / 180;
+const SEATED_FOV = (40 * Math.PI) / 180;
+/** The arrival at the table: from which height, in how many seconds. */
+const ARRIVAL_PITCH = (80 * Math.PI) / 180;
+const ARRIVAL = 0.8;
 /** Radians per second, as a share of the angle left. */
 const TURN_SPEED = 9;
 
@@ -27,42 +35,144 @@ export const columnX = ({ columns }: BoardSize, column: number): number => colum
 export const rowZ = ({ rows }: BoardSize, row: number): number => row - (rows - 1) / 2;
 
 export interface BoardCamera extends CameraRig {
-  /** Gives the board to the player at the back, or at the front. Glides with a `dt`, jumps without. */
+  /** Width of the frame that this camera leaves in view around the squares. */
+  readonly rim: number;
+  /** Gives the board to the player at the back, or at the front, and ends an arrival. Glides with a `dt`, jumps without. */
   face(back: boolean, dt?: number): void;
   /** True between the two positions. */
   isTurning(): boolean;
 }
 
-/** Fits the board in the width of `area`. Every square keeps the same size on the screen, near or far. */
-export function createBoardCamera(view: { width: number; height: number }, size: BoardSize, area: Area, back = false): BoardCamera {
+type ViewSize = { width: number; height: number };
+
+function createFace(rig: CameraRig, rim: number, back: boolean, pitchAt: (dt?: number) => number): BoardCamera {
   let yaw = back ? Math.PI : 0;
-  const rig = createIsometricCamera(view, {
-    area,
-    target: [0, TALLEST / 2 - THICKNESS / 4, 0],
-    yaw,
-    pitch: PITCH,
-    show: { width: size.columns + 2 * BORDER, height: TALLEST + THICKNESS / 2, depth: size.rows + 2 * BORDER },
-  });
+  let pitch = pitchAt(0);
+  rig.turnTo(yaw, pitch);
   return Object.assign(rig, {
+    rim,
     face(toBack: boolean, dt?: number) {
       const goal = toBack ? Math.PI : 0;
-      if (yaw === goal) return;
+      const nextPitch = pitchAt(dt);
+      if (yaw === goal && pitch === nextPitch) return;
+      pitch = nextPitch;
       yaw += (goal - yaw) * (dt === undefined ? 1 : 1 - Math.exp(-TURN_SPEED * dt));
       if (Math.abs(goal - yaw) < 0.004) yaw = goal;
-      rig.turnTo(yaw, PITCH);
+      rig.turnTo(yaw, pitch);
     },
     isTurning: () => yaw !== 0 && yaw !== Math.PI,
   });
 }
 
+/** The board from above, in the width of `area`. Every square keeps the same size on the screen, near or far. */
+export function createBoardCamera(view: ViewSize, size: BoardSize, area: Area, back = false): BoardCamera {
+  const rig = createIsometricCamera(view, {
+    area,
+    target: [0, TALLEST / 2 - THICKNESS / 4, 0],
+    pitch: HIGH_PITCH,
+    show: { width: size.columns + 2 * HIGH_RIM, height: TALLEST + THICKNESS / 2, depth: size.rows + 2 * HIGH_RIM },
+  });
+  return createFace(rig, HIGH_RIM, back, () => HIGH_PITCH);
+}
+
+export interface SeatedCameraInit {
+  /** Part of the view for the board, its frame and its pieces. The table around them fills the whole view. */
+  fit: Area;
+  back?: boolean;
+  /** Starts from high above the board, then sits down while `face` is called, in less than a second. */
+  arrives?: boolean;
+}
+
+/** The board as a player sees it from a chair, in perspective: the near edge, frame included, takes the width of `fit`. */
+export function createSeatedCamera(view: ViewSize, size: BoardSize, { fit, back = false, arrives = false }: SeatedCameraInit): BoardCamera {
+  const halfWidth = size.columns / 2 + SEATED_RIM;
+  const halfDepth = size.rows / 2 + SEATED_RIM;
+  const zoom = 1 / Math.tan(SEATED_FOV / 2);
+  const across = (zoom * view.height) / view.width;
+  const reach = fit.width / view.width;
+  const room = (2 * fit.height) / view.height;
+  const middle = 1 - (2 * fit.y + fit.height) / view.height;
+  let low = 0;
+  let high = 0;
+  /** Finds the lowest and the highest point of the board and its pieces, for an eye at this distance. */
+  const measure = (distance: number, yaw: number, pitch: number) => {
+    low = Infinity;
+    high = -Infinity;
+    for (let corner = 0; corner < 8; corner++) {
+      const x = corner & 1 ? halfWidth : -halfWidth;
+      const z = corner & 2 ? halfDepth : -halfDepth;
+      const y = corner & 4 ? TALLEST : -THICKNESS;
+      const back = x * Math.sin(yaw) + z * Math.cos(yaw);
+      const up = (zoom * (y * Math.cos(pitch) - back * Math.sin(pitch))) / (distance - y * Math.sin(pitch) - back * Math.cos(pitch));
+      low = Math.min(low, up);
+      high = Math.max(high, up);
+    }
+  };
+  const area = { x: 0, y: 0, width: view.width, height: view.height };
+  const rig = createRig({}, area, back ? Math.PI : 0, SEATED_PITCH, (projection, yaw, pitch) => {
+    let distance = 0;
+    for (let corner = 0; corner < 4; corner++) {
+      const x = corner & 1 ? halfWidth : -halfWidth;
+      const z = corner & 2 ? halfDepth : -halfDepth;
+      const right = Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw));
+      distance = Math.max(distance, (right * across) / reach + (x * Math.sin(yaw) + z * Math.cos(yaw)) * Math.cos(pitch));
+    }
+    measure(distance, yaw, pitch);
+    // A board deeper than the room goes further away. Each step comes closer to the right distance, from below.
+    for (let i = 0; i < 8 && high - low > room; i++) {
+      distance *= (high - low) / room;
+      measure(distance, yaw, pitch);
+    }
+    perspective(projection, SEATED_FOV, view.width / view.height, distance / 4, distance * 4);
+    projection[9] = (low + high) / 2 - middle; // slides the picture without turning the eye
+    return distance;
+  });
+  let arrival = arrives ? 0 : 1;
+  return createFace(rig, SEATED_RIM, back, (dt) => {
+    arrival = dt === undefined ? 1 : Math.min(1, arrival + dt / ARRIVAL);
+    const left = (1 - arrival) ** 3;
+    return SEATED_PITCH + (ARRIVAL_PITCH - SEATED_PITCH) * left;
+  });
+}
+
 // Touch ------------------------------------------------------------------------------------------------------------
 
-/** Half of the width of a piece that answers to a touch, in squares: its body and its head, narrower than its foot. */
+/** What answers to a touch on a piece, in squares: three upright cylinders, for its foot, its body and the end of its head. */
 const BODY = 0.2;
-/** Above its height, in squares: the back edge of its top, seen from above. */
-const BRIM = 0.04;
+const TIP = 0.14;
+/** Share of the height that is as wide as the body. */
+const SHOULDER = 0.85;
+const FOOT = 0.3;
+const FOOT_HEIGHT = 0.14;
+const start: MutableVec3 = [0, 0, 0];
+const along: MutableVec3 = [0, 0, 0];
 const foot: MutableVec3 = [0, 0, 0];
 const head: MutableVec3 = [0, 0, 0];
+
+/** Part of the ray before it enters an upright cylinder that stands on the board, or Infinity. */
+function enter(x: number, z: number, radius: number, height: number): number {
+  const a = along[0] * along[0] + along[2] * along[2];
+  const dx = start[0] - x;
+  const dz = start[2] - z;
+  const b = dx * along[0] + dz * along[2];
+  const c = dx * dx + dz * dz - radius * radius;
+  let first = 0;
+  let last = 1;
+  if (a > 1e-12) {
+    const root = b * b - a * c;
+    if (root < 0) return Infinity;
+    first = (-b - Math.sqrt(root)) / a;
+    last = (-b + Math.sqrt(root)) / a;
+  } else if (c > 0) return Infinity;
+  // The ray goes down: it is below the top first, then above the board.
+  first = Math.max(first, (height - start[1]) / along[1]);
+  last = Math.min(last, -start[1] / along[1]);
+  return first <= last ? first : Infinity;
+}
+
+/** The same for a whole piece. */
+const enterPiece = (x: number, z: number, height: number): number =>
+  Math.min(enter(x, z, FOOT, Math.min(height, FOOT_HEIGHT)), enter(x, z, BODY, height * SHOULDER), enter(x, z, TIP, height));
 
 export interface BoardTouch {
   /** Half of the smallest comfortable touch target, in logical units. */
@@ -73,44 +183,53 @@ export interface BoardTouch {
   heightAt?(square: number): number;
 }
 
+/** Above a head, a finger is already on another square: this far, in logical units, it still means the piece. */
+const OVER_HEAD = 6;
+
 /**
- * Square meant by a touch, or -1. What is seen under the finger wins: the head of a tall piece covers the near edge of the
- * square behind it, and there it still means its own square. When that piece is of no use now, the square behind it is meant.
- * Last, a useful square answers up to `reach` around its centre, as long as the touch means nothing else useful.
+ * Square meant by a touch, or -1. The ray under the finger meets the pieces first, then the board: the nearest useful one wins,
+ * so that the head of a piece means its own square and not the one behind it. When nothing useful is under the finger, the
+ * nearest useful square answers, up to `reach` around its centre and along the piece that stands on it.
  */
-export function pickSquare(camera: BoardCamera, size: BoardSize, x: number, y: number, { reach, isUseful, heightAt }: BoardTouch): number {
+export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number, touch: BoardTouch): number {
+  const { reach, isUseful, heightAt } = touch;
   const count = size.columns * size.rows;
   const centre = (square: number, height: number, out: MutableVec3) =>
     project(camera, columnX(size, square % size.columns), height, rowZ(size, Math.floor(square / size.columns)), out);
 
   const ground = pickCell(camera, x, y, size);
   let seen = ground;
-  if (heightAt) {
-    const units = squareUnits(camera);
+  let useful = ground >= 0 && isUseful(ground) ? ground : -1;
+  if (pickRay(camera, x, y, start, along) && heightAt) {
     let nearest = Infinity;
+    let nearestUseful = Infinity;
     for (let square = 0; square < count; square++) {
       const height = heightAt(square);
       if (height <= 0) continue;
-      // Upright on the screen whatever the turn of the board, so a box from its foot to its top.
-      centre(square, 0, foot);
-      centre(square, height, head);
-      if (foot[2] < nearest && Math.abs(x - foot[0]) <= BODY * units && y <= foot[1] && y >= head[1] - BRIM * units) {
-        nearest = foot[2];
+      const at = enterPiece(columnX(size, square % size.columns), rowZ(size, Math.floor(square / size.columns)), height);
+      if (at < nearest) {
+        nearest = at;
         seen = square;
+      }
+      if (at < nearestUseful && isUseful(square)) {
+        nearestUseful = at;
+        useful = square;
       }
     }
   }
-  if (seen >= 0 && isUseful(seen)) return seen;
-  if (ground >= 0 && isUseful(ground)) return ground;
+  if (useful >= 0) return useful;
 
   let closest = seen;
   let distance = Infinity;
   for (let square = 0; square < count; square++) {
     if (!isUseful(square)) continue;
     centre(square, 0, foot);
+    centre(square, heightAt ? heightAt(square) : 0, head);
     const dx = Math.abs(x - foot[0]);
-    const dy = Math.abs(y - foot[1]);
-    if (dx <= reach && dy <= reach && dx + dy < distance) {
+    const below = y - foot[1];
+    const above = head[1] - y;
+    const dy = Math.max(below, above, 0);
+    if (dx <= reach && below <= reach && (-below <= reach || above <= OVER_HEAD) && dx + dy < distance) {
       closest = square;
       distance = dx + dy;
     }
@@ -118,10 +237,47 @@ export function pickSquare(camera: BoardCamera, size: BoardSize, x: number, y: n
   return closest;
 }
 
-/** Logical units in the side of a square. The lines of the projection are parallel, so it is the same everywhere. */
-export function squareUnits(camera: BoardCamera): number {
-  const { projection, area } = camera.views[0];
-  return (projection[0] * area.width) / 2;
+/** Places of a mark on its square, from the middle to the sides, then to the far corners: to the right, and away from the player. */
+const SPOTS = [[0, 0], [0.29, 0], [-0.29, 0], [0.29, 0.29], [-0.29, 0.29]] as const;
+
+/**
+ * Writes in `out` a place on an empty square that no piece hides now, for its mark: the middle, or else as near as possible to
+ * it. A touch there means the square. Returns false when the whole square is hidden.
+ */
+export function findOpenSpot(camera: Camera, size: BoardSize, square: number, heightAt: (square: number) => number, out: MutableVec3): boolean {
+  const { view } = camera.views[0];
+  const x = columnX(size, square % size.columns);
+  const z = rowZ(size, Math.floor(square / size.columns));
+  for (let i = 0; i < SPOTS.length; i++) {
+    const right = SPOTS[i][0];
+    const away = SPOTS[i][1];
+    // As for a badge: the first row of the view matrix is the right of the screen on the board.
+    out[0] = x + view[0] * right + view[8] * away;
+    out[1] = 0;
+    out[2] = z + view[8] * right - view[0] * away;
+    if (coveringSquare(camera, size, out[0], out[2], square, heightAt) < 0) return true;
+  }
+  out[0] = x;
+  out[2] = z;
+  return false;
+}
+
+/** Square of the piece that hides a point of the board now, or -1. A piece on `square` itself does not count. */
+function coveringSquare(camera: Camera, size: BoardSize, x: number, z: number, square: number, heightAt: (square: number) => number): number {
+  project(camera, x, 0, z, foot);
+  if (!pickRay(camera, foot[0], foot[1], start, along)) return -1;
+  let nearest = 1;
+  let covering = -1;
+  for (let other = 0; other < size.columns * size.rows; other++) {
+    const height = other === square ? 0 : heightAt(other);
+    if (height <= 0) continue;
+    const at = enterPiece(columnX(size, other % size.columns), rowZ(size, Math.floor(other / size.columns)), height);
+    if (at < nearest) {
+      nearest = at;
+      covering = other;
+    }
+  }
+  return covering;
 }
 
 // Over the scene ---------------------------------------------------------------------------------------------------
@@ -148,17 +304,74 @@ export const nearSide = (camera: BoardCamera): 1 | -1 => (camera.views[0].view[0
 
 // Drawing ----------------------------------------------------------------------------------------------------------
 
-/** Squares are flat on top of one block; `colorOf` tells the colour of each, marks included. */
-export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color): void {
+/** From the left, a little behind the board: shadows fall towards the player, and the sides of the board stand out. */
+export const BOARD_LIGHT: Vec3 = [-0.62, 1, -0.3];
+
+/** Squares are flat on top of one block; `colorOf` tells the colour of each, marks included. `rim` is the one of the camera. */
+export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM): void {
   const { columns, rows } = size;
-  r3.box(0, -THICKNESS / 2 - 0.02, 0, columns + 2 * BORDER, THICKNESS, rows + 2 * BORDER, border, 0.05);
+  r3.box(0, -THICKNESS / 2 - 0.02, 0, columns + 2 * rim, THICKNESS - 0.04, rows + 2 * rim, border, 0.05);
   for (let square = 0; square < columns * rows; square++) {
     r3.box(columnX(size, square % columns), -0.05, rowZ(size, Math.floor(square / columns)), 1, 0.1, 1, colorOf(square));
   }
 }
 
+export interface TableColors {
+  top: Color;
+  /** Every second plank. */
+  plank: Color;
+  side: Color;
+}
+
+const TABLE_THICKNESS = 0.4;
+const PLANK = 1.5;
+/** Of the table around the squares: on each side, behind the board, and in front of it. */
+const TABLE_SIDE = 2.75;
+const TABLE_FAR = 4.4;
+const TABLE_NEAR = 1;
+/**
+ * The table under the board of a seated player. Its planks go away from the player, on either side of the board: they converge
+ * like the squares, and the board leaves its shadow on them.
+ */
+export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, { top, plank, side }: TableColors): void {
+  const y = -THICKNESS;
+  const count = Math.round((size.columns + 2 * TABLE_SIDE) / PLANK);
+  const depth = size.rows + TABLE_FAR + TABLE_NEAR;
+  const z = (TABLE_NEAR - TABLE_FAR) / 2;
+  const { view } = camera.views[0];
+  r3.push();
+  r3.rotateY(Math.atan2(-view[8], view[0]));
+  r3.box(0, y - 0.04 - TABLE_THICKNESS / 2, z, count * PLANK + 0.04, TABLE_THICKNESS, depth + 0.04, side, 0.06);
+  for (let i = 0; i < count; i++) r3.box((i - (count - 1) / 2) * PLANK, y - 0.05, z, PLANK, 0.1, depth, i % 2 ? plank : top);
+  r3.pop();
+  const wide = size.columns + 2 * SEATED_RIM;
+  const deep = size.rows + 2 * SEATED_RIM;
+  // Away from the light, and a little all around, where the board touches the table.
+  r3.shadow(wide / 2, y, 0.15, 1.2, deep + 0.9);
+  r3.shadow(0.15, y, deep / 2, wide + 0.9, 0.9);
+  r3.shadow(-wide / 2, y, 0, 0.4, deep + 0.4);
+  r3.shadow(0, y, -deep / 2, wide + 0.4, 0.4);
+}
+
 /** Half of the width of a head, in squares, kept free at the end of a piece that lies down. */
 const HEAD = 0.055;
+
+/** Of the shadow of a thing one square tall, in squares: where its top falls. */
+const SHADOW_X = -BOARD_LIGHT[0] / BOARD_LIGHT[1];
+const SHADOW_Z = -BOARD_LIGHT[2] / BOARD_LIGHT[1];
+const SHADOW_LENGTH = Math.hypot(SHADOW_X, SHADOW_Z);
+const SHADOW_TURN = Math.atan2(-SHADOW_Z, SHADOW_X);
+
+/** Falls away from the light, as long as the piece is tall, and leaves its foot when the piece is lifted. */
+function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: number, radius: number): void {
+  if (radius <= 0) return;
+  const wide = 2.5 * radius * (1 + 0.25 * Math.min(2, lift));
+  r3.push();
+  r3.translate(x + SHADOW_X * lift, 0, z + SHADOW_Z * lift);
+  r3.rotateY(SHADOW_TURN);
+  r3.shadow((SHADOW_LENGTH * height) / 2, 0.001, 0, SHADOW_LENGTH * height + wide, wide);
+  r3.pop();
+}
 
 /**
  * Opens the group of a piece, its foot on the origin, and draws its shadow. Close it with `r3.pop()`.
@@ -169,8 +382,7 @@ export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, hei
   let { scale } = pose;
   const x = columnX(size, column);
   const z = rowZ(size, row);
-  const spread = 2.5 * radius * scale * (1 - 0.3 * Math.min(1, lift));
-  r3.shadow(x + 0.04, 0, z, spread, spread);
+  drawShadow(r3, x, z, lift, height * scale * (1 - fall), radius * scale);
   r3.push();
   r3.translate(x, lift, z);
   if (fall > 0) {
