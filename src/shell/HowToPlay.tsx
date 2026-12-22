@@ -10,11 +10,11 @@ interface HelpActions {
   onLeave(): void;
 }
 
-/** Explains a game: its tutorial, or its rules when it has none. Escape or one button leaves it. */
-export function HowToPlay({ module, ...actions }: HelpActions & { module: GameModule }) {
+/** Explains a game: its tutorial, in the `view` of the player, or its rules when it has none. Escape or one button leaves it. */
+export function HowToPlay({ module, view, ...actions }: HelpActions & { module: GameModule; view: string | undefined }) {
   const { meta } = module;
   const { onLeave } = actions;
-  const [tutorial] = useState(() => createTutorial(module));
+  const [tutorial] = useState(() => createTutorial(module, view));
   useEffect(() => () => tutorial?.stop(), [tutorial]);
 
   const leave = useRef(onLeave);

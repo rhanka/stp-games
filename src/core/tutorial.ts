@@ -21,15 +21,14 @@ export interface Tutorial {
   stop(): void;
 }
 
-/** Starts the tutorial of a game. Null when it has none: its rules are shown instead. */
-export function createTutorial(module: GameModule): Tutorial | null {
+/** Starts the tutorial of a game, in the given view if it has several. Null when it has none: its rules are shown instead. */
+export function createTutorial(module: GameModule, view?: string): Tutorial | null {
   const steps = module.meta.tutorial;
   if (!steps?.length) return null;
 
   const index = signal(0);
   const completed = signal(false);
   let scene: TutorialScene = {};
-  let view: string | undefined; // the view of the latest game: the canvas opens one and keeps it for every step
   let currentGame = 0; // only the game on screen can complete a step
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,7 +42,7 @@ export function createTutorial(module: GameModule): Tutorial | null {
     meta: module.meta,
     create(ctx) {
       const game = ++currentGame;
-      view = ctx.options.vue;
+      view = ctx.options.vue; // the canvas opens one view and keeps it for every step
       return module.create({
         ...ctx,
         prepared: scene.prepared,
@@ -79,6 +78,11 @@ export function createTutorial(module: GameModule): Tutorial | null {
     steps,
     session: {
       ...session,
+      change(changes) {
+        const options = session.change(changes);
+        view = options.vue; // also when the game has ended and is not created again
+        return options;
+      },
       block(reason) {
         session.block(reason);
         // There is no pause panel here: the game goes on as soon as the display is back.

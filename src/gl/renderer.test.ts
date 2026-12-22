@@ -36,19 +36,57 @@ it('reports a lost context, asks for its return, then reports the return', () =>
   expect(onLost).toHaveBeenCalledOnce();
 });
 
-it('opens in 2D on the canvas where the shaders of the 3D scene failed', () => {
-  let source = '';
-  const context = new Proxy(fakeContext(), {
-    get: (target, name) => {
-      if (name === 'shaderSource') return (_: unknown, text: string) => { source += text; };
-      if (name === 'getProgramParameter') return () => !source.includes('uniform mat4 projection');
-      return Reflect.get(target, name);
+/** Refuses the program number `refused` (from 1: the 2D one, then the two of the scene), and knows the objects that are left. */
+function countingContext() {
+  const live = new Set<object>();
+  const context = { refused: 0, programs: 0, live };
+  const gl = new Proxy(fakeContext(), {
+    get: (target, key) => {
+      const name = String(key);
+      if (name === 'getProgramParameter') return () => context.programs !== context.refused;
+      if (name.startsWith('create')) {
+        return () => {
+          if (name === 'createProgram') context.programs++;
+          const object = { name };
+          live.add(object);
+          return object;
+        };
+      }
+      if (name.startsWith('delete')) return (object: object) => { live.delete(object); };
+      return Reflect.get(target, key);
     },
   });
-  const { create } = setup(context);
+  return { gl, context };
+}
+
+it.each([1, 2, 3])('leaves nothing on the context when the program %i fails, and can then open in 2D', (refused) => {
+  const { gl, context } = countingContext();
+  const { create } = setup(gl);
+  context.refused = refused;
   expect(() => create(true)).toThrow('WebGL program');
-  source = '';
+  expect([...context.live]).toEqual([]);
+  context.refused = 0;
   expect(() => create(false)).not.toThrow();
+});
+
+it.each([
+  ['restores the scene', 0, true],
+  ['goes on in 2D when the first program of the scene fails', 2, false],
+  ['goes on in 2D when the second program of the scene fails', 3, false],
+])('after a lost context, %s', (_, refused, restored) => {
+  const { gl, context } = countingContext();
+  const { canvas, create, onRestore } = setup(gl);
+  const renderer = create(true);
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  Object.assign(context, { programs: 0, refused });
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  expect(onRestore).toHaveBeenCalledOnce();
+  expect(onRestore.mock.calls[0][0] === undefined).toBe(restored);
+  const draw = vi.fn();
+  const drawScene = vi.fn();
+  expect(renderer.frame(draw, drawScene)).toBe(true);
+  expect(draw).toHaveBeenCalledOnce();
+  expect(drawScene).toHaveBeenCalledTimes(restored ? 1 : 0);
 });
 
 it('draws another view with the same context, and says when it could not draw', () => {

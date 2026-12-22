@@ -54,8 +54,11 @@ export interface Session {
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
   restart(): void;
-  /** Creates the game of the round again with other options and the same seed. It is still the same round for the policy. */
-  change(options: Readonly<Record<string, string>>): void;
+  /**
+   * Creates the game of the round again with other options and the same seed. It is still the same round for the policy.
+   * After the end of a round, the options wait for the next one. Returns all the options.
+   */
+  change(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
   pause(): void;
   resume(): void;
   /** Pauses the round until `block(null)`, which leaves it paused. */
@@ -173,14 +176,14 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     start,
     restart: () => start(options),
     change(changes) {
-      if (!open) return;
       interrupt();
-      if (!open) return; // the release itself can end the round
       options = resolveOptions(module.meta, { ...options, ...changes });
-      activeSeconds = 0;
-      steps.reset();
-      disposeGame();
-      guard(() => show(createGame()));
+      if (open) { // the release itself can end the round
+        steps.reset();
+        disposeGame();
+        guard(() => show(createGame()));
+      }
+      return options;
     },
     pause,
     block(reason) {

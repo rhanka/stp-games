@@ -73,7 +73,7 @@ The game receives two optional members in its context, only during a tutorial:
 
 The next step comes 0.9 s after the action. "Suivant" is always available, "Refaire" sets the latest scene again, and
 "Fermer" or Escape leaves. The tutorial has its own session without a `SessionPolicy`; a round paused behind it does not move.
-One canvas serves all the steps: in a game with both views, they all keep the `vue` of the first one, or 2D when 3D cannot start.
+One canvas serves all the steps: in a game with both views, they all keep the `vue` chosen by the player, or 2D when 3D cannot start.
 
 Checklist for a game:
 
