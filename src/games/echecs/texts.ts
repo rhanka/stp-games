@@ -5,7 +5,7 @@
 import {
   KING, PROMOTIONS, QUEEN, ROOK, WHITE,
   isCastle, isEnPassant, kindOf, movePromotion, moveTo, squareName,
-  type Ending, type Kind, type Match, type PlayedMove, type Side,
+  type CastlingRefusal, type Ending, type Kind, type Match, type PlayedMove, type Side,
 } from './rules';
 
 export const MAX_STATUS = 38;
@@ -48,6 +48,20 @@ export function describeSelection(piece: number, square: number, moves: number, 
   if (moves) return `${name} : ${moves} ${moves > 1 ? 'cases possibles' : 'case possible'}.`;
   return check && kindOf(piece) !== KING ? `${name} : le roi est en échec.` : `${name} : aucun coup possible.`;
 }
+
+/** The king is selected and can castle with this number of rooks. */
+export const describeCastling = (rooks: number): string => `Roque possible : touche ${rooks > 1 ? 'une' : 'la'} tour.`;
+
+const REFUSALS: Record<CastlingRefusal, string> = {
+  'king-moved': 'le roi a déjà bougé.',
+  'rook-moved': 'la tour a déjà bougé.',
+  check: 'le roi est en échec.',
+  blocked: 'une pièce les sépare.',
+  crossing: 'le passage est attaqué.',
+  arrival: 'le roi serait en échec.',
+};
+/** The king, then a rook with which it cannot castle. */
+export const describeRefusal = (refusal: CastlingRefusal): string => `Pas de roque : ${REFUSALS[refusal]}`;
 
 /** What to do, after a touch on a square where nothing can start. `human` is null when two players share the device. */
 export function describeHint({ check, turn }: Match, human: Side | null): string {

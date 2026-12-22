@@ -1,0 +1,806 @@
+import { describe, expect, it } from 'vitest';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
+import { createRandom, randomInt } from '../../core/random';
+import { columnX, createBoardCamera, pushPiece, rowZ } from '../../gl3d/board/board';
+import type { BoardEvent } from '../../gl3d/board/events';
+import { createPlayback } from '../../gl3d/board/playback';
+import { project } from '../../gl3d/picking';
+import { INSTANCE_FLOATS, Scene as Scene3D } from '../../gl3d/scene';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
+import { ChessGame } from './game';
+import module from './index';
+import { SCENE_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
+import { FOOT_RADIUS, HEIGHTS, drawPiece3D } from './pieces3d';
+import { BLACK, KING, ROOK, WHITE, isCastle, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
+import { createView3D } from './view3d';
+
+const { meta } = module;
+const SIZE = { columns: 8, rows: 8 };
+/** CSS px in one logical unit on a phone 360 px wide. */
+const PIXELS = 336 / meta.view.width;
+
+const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
+  new ChessGame(createTestContext({ seed, meta, options: { vue: '3d', mode: 'duo', ...options } }), fen);
+const scene = (game: ChessGame, reducedMotion = false) => createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
+const picture = (game: ChessGame, reducedMotion = false) => JSON.stringify(scene(game, reducedMotion).shapes());
+const overlay = (game: ChessGame, reducedMotion = false) => {
+  const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+  game.render(r);
+  return r;
+};
+
+/** Where a square is drawn when nothing turns, in either view. */
+const centre = (name: string, bottom: Side, vue = '3d'): [number, number] => {
+  const square = squareFrom(name);
+  if (vue === '2d') {
+    const { x, y } = squarePosition(square, bottom);
+    return [x + SQUARE / 2, y + SQUARE / 2];
+  }
+  const out: MutableVec3 = [0, 0, 0];
+  project(createBoardCamera(meta.view, SIZE, SCENE_AREA, bottom === BLACK), columnX(SIZE, square & 7), 0, rowZ(SIZE, square >> 3), out);
+  return [out[0], out[1]];
+};
+/** Where a square is drawn now, also while the board turns. */
+const shownCentre = (game: ChessGame, name: string): [number, number] => {
+  const square = squareFrom(name);
+  const out: MutableVec3 = [0, 0, 0];
+  expect(project(scene(game).camera!, columnX(SIZE, square & 7), 0, rowZ(SIZE, square >> 3), out)).toBe(true);
+  return [out[0], out[1]];
+};
+const tapSquare = (game: ChessGame, name: string, vue?: string) => tap(game, ...centre(name, game.bottom, vue));
+const tapMove = (game: ChessGame, move: string, seconds = 1.5) => {
+  tapSquare(game, move.slice(0, 2));
+  tapSquare(game, move.slice(2));
+  advance(game, seconds);
+};
+const tapBox = (game: ChessGame, box: Box) => tap(game, box.x + box.width / 2, box.y + box.height / 2);
+const record = (game: ChessGame) => {
+  const events: BoardEvent[] = [];
+  game.listeners.add((some) => events.push(...some));
+  return events;
+};
+/** The square that the game finds under a touch, with its own idea of the useful ones. */
+const touched = (game: ChessGame, x: number, y: number): string => {
+  game.input({ type: 'pointer', phase: 'down', x, y });
+  const { hover } = game;
+  game.input({ type: 'pointer', phase: 'cancel', x, y });
+  press(game, 'secondary');
+  return hover < 0 ? '' : squareName(hover);
+};
+/** Points on the edge of every solid of a scene, in the world. */
+const outlinePoints = (r3: Scene3D): MutableVec3[] => r3.batches.flatMap(({ shape, data, count }) => {
+  if (shape === 'shadow') return [];
+  const round = Array.from({ length: 24 }, (_, i) => [Math.cos((i * Math.PI) / 12) / 2, Math.sin((i * Math.PI) / 12) / 2]);
+  const around = shape === 'cylinder' || shape === 'cone' ? round : [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]];
+  return Array.from({ length: count }, (_, index) => data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS)).flatMap((m) =>
+    [-0.5, 0.5].flatMap((end) => around.map(([across, along]): MutableVec3 => {
+      const tip = shape === 'cone' && end > 0 ? 0 : 1;
+      const [x, y, z] = [across * tip * m[12], end * m[13], along * tip * m[14]];
+      return [0, 4, 8].map((row) => m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3]) as MutableVec3;
+    })));
+});
+const names = Array.from({ length: 64 }, (_, square) => squareName(square));
+const types = (events: readonly BoardEvent[]) => events.map((event) => (event.type === 'noted' ? event.what : event.type));
+
+describe('one game, two views', () => {
+  it('opens in 3D, and gives way to the choice of the player', () => {
+    const opened = (options: Record<string, string>) => module.create(createTestContext({ meta, options })).render3d !== undefined;
+    expect(opened({})).toBe(true);
+    expect(opened({ vue: '2d' })).toBe(false);
+  });
+
+  it('gives the same events, sentences and outcome for the same touches', () => {
+    const seen = new Set<string>();
+    const opponents: Record<string, string>[] = [{ mode: 'duo' }, { mode: 'duo', plateau: 'tourne' }, { mode: 'ordinateur', camp: 'hasard' }];
+    for (const options of opponents) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const rounds = ['2d', '3d'].map((vue) => {
+          const game = start({ ...options, vue }, undefined, seed);
+          const events = record(game);
+          const story: string[] = [];
+          const random = createRandom(seed);
+          const touch = (square: number) => {
+            tapSquare(game, squareName(square), vue);
+            story.push(game.status.value);
+          };
+          for (let turn = 0; turn < 90 && !game.outcome.value; turn++) {
+            advance(game, 2);
+            if (game.outcome.value) break;
+            const { legal } = game.match;
+            touch(randomInt(random, 64)); // anywhere: a choice, a mark or nothing
+            press(game, 'secondary');
+            const move = legal[randomInt(random, legal.length)];
+            touch(moveFrom(move));
+            touch(moveTo(move));
+            if (game.promotion) tapBox(game, promotionTile(randomInt(random, 4)));
+            if (turn % 11 === 10) tapBox(game, TAKE_BACK_BUTTON);
+            story.push(game.match.position.toFen());
+          }
+          return { events, story, outcome: game.outcome.value };
+        });
+        expect(rounds[1]).toEqual(rounds[0]);
+        for (const type of types(rounds[1].events)) seen.add(type);
+      }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['moved', 'captured', 'checked', 'refused', 'undone', 'placed']));
+  });
+
+  it('tells everything in the events: another listener follows the board without the rules', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = start({}, undefined, seed);
+      const follower = createPlayback(game.match.position.board, 8);
+      game.listeners.add(follower.push);
+      const random = createRandom(seed + 50);
+      for (let turn = 0; turn < 200 && !game.match.ending; turn++) {
+        const { legal } = game.match;
+        const move = legal[randomInt(random, legal.length)];
+        tapMove(game, squareName(moveFrom(move)) + squareName(moveTo(move)), 1.3);
+        if (game.promotion) tapBox(game, promotionTile(randomInt(random, 4)));
+        if (turn % 9 === 8) tapBox(game, TAKE_BACK_BUTTON);
+        if (turn % 2) follower.settle();
+        const board = new Array<number>(64).fill(0);
+        for (const { square, piece } of follower.settled) board[square] = piece;
+        expect(board).toEqual([...game.match.position.board]);
+        if (!follower.busy) expect(follower.pieces).toHaveLength(follower.settled.length);
+      }
+    }
+  });
+
+  it('names what happened', () => {
+    const story = (fen: string, move: string, more: (game: ChessGame) => void = () => {}) => {
+      const game = start({}, fen);
+      const events = record(game);
+      tapMove(game, move);
+      more(game);
+      return events;
+    };
+    expect(types(story('4k2r/8/8/8/8/8/8/R3K2R w KQk - 0 1', 'e1g1'))).toEqual(['moved', 'moved', 'castled']);
+    expect(story('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'e5d6')[0]).toEqual({ type: 'captured', piece: -1, at: squareFrom('d5') });
+    const promotion = story('7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7a8', (game) => {
+      tapBox(game, promotionTile(1));
+      tapBox(game, TAKE_BACK_BUTTON);
+    });
+    expect(types(promotion)).toEqual(['moved', 'promoted', 'checked', 'undone', 'promoted', 'moved']);
+    expect(promotion[1]).toMatchObject({ piece: 1, into: ROOK });
+    expect(story('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8').slice(1)).toEqual([
+      { type: 'noted', what: 'checked', at: squareFrom('g8'), hops: true }, { type: 'ended', reason: 'checkmate', fallen: squareFrom('g8') },
+    ]);
+    expect(story('7k/8/6K1/8/8/8/8/5Q2 w - - 0 1', 'f1f7').at(-1)).toEqual({ type: 'ended', reason: 'stalemate', fallen: -1 });
+  });
+});
+
+describe('touch at 360 x 640', () => {
+  const all = () => true;
+  const SIDES = [WHITE, BLACK].map((side) => ({ side, letter: side === WHITE ? 'w' : 'b' }));
+  /** Puts a king of the side to play on every square: the tallest piece in front of each. The rules never see this board. */
+  const crowd = (game: ChessGame) => game.match.position.board.fill(KING * game.match.turn);
+
+  it.each(SIDES)('picks the 64 squares behind the tallest pieces: $letter', ({ letter, side }) => {
+    const game = start({ plateau: 'tourne' }, `4k3/p7/8/8/8/8/P7/4K3 ${letter} - - 0 1`);
+    crowd(game);
+    for (const name of names) {
+      const [x, y] = centre(name, side);
+      // Around the centre too: a finger is not exact. Lower in the middle, the head of the piece in front is what one sees.
+      for (const [dx, dy] of [[0, 0], [0, 4], [0, -12], [14, 0], [-14, 0], [14, 12], [-14, 12], [14, -12], [-14, -12]]) {
+        expect(touched(game, x + dx / PIXELS, y + dy / PIXELS)).toBe(name);
+      }
+    }
+  });
+
+  it.each(SIDES)('picks the 64 squares of the first position, useful or not: $letter', ({ letter, side }) => {
+    const game = start({ plateau: 'tourne' }, `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ${letter} KQkq - 0 1`);
+    for (const name of names) expect(touched(game, ...centre(name, side))).toBe(name);
+  });
+
+  it('picks the 64 squares at every moment of a turn, behind tall pieces', () => {
+    const game = start({ plateau: 'tourne' });
+    tapMove(game, 'e2e4', 0.25);
+    let turning = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      const eye = scene(game).camera!.views[0].view[0]; // the cosine of the turn
+      if (Math.abs(eye) < 0.999) {
+        turning++;
+        const board = game.match.position.board.slice();
+        crowd(game);
+        for (const name of names) expect([frame, touched(game, ...shownCentre(game, name))]).toEqual([frame, name]);
+        game.match.position.board.set(board);
+      }
+      game.update(STEP);
+    }
+    expect(turning).toBeGreaterThan(15);
+  });
+
+  it('means the king wherever its cross is touched, tips included', () => {
+    for (const { letter, side } of SIDES) {
+      // Behind the king, a square where the bishop can go: it would win if the cross did not hide it.
+      const fen = side === WHITE ? '4k3/7p/8/8/8/3B4/8/4K3 w - - 0 1' : '4k3/8/3b4/8/8/8/7P/4K3 b - - 0 1';
+      const game = start({ plateau: 'tourne' }, fen);
+      const [king, bishop] = side === WHITE ? ['e1', 'd3'] : ['e8', 'd6'];
+      const { camera } = scene(game);
+      const square = squareFrom(king);
+      const out: MutableVec3 = [0, 0, 0];
+      // The corners of the two bars of the cross. The back edge is seen too, from above.
+      for (const [across, height] of [[0.15, 1.08], [0.15, 0.98], [0.05, 1.18], [0, 1.18], [0, 1.03]]) {
+        for (const [way, depth] of [[-1, 0.04], [1, 0.04], [-1, -0.04], [1, -0.04]]) {
+          project(camera!, columnX(SIZE, square & 7) + way * across, height, rowZ(SIZE, square >> 3) + side * depth, out);
+          tapSquare(game, bishop);
+          expect(squareName(game.selected)).toBe(bishop);
+          expect([letter, across, height, touched(game, out[0], out[1])]).toEqual([letter, across, height, king]);
+        }
+      }
+    }
+  });
+
+  it('gives each square 40 x 33 px, and 44 x 44 when it is the only useful one', () => {
+    const view = createView3D(start({}, '7k/8/8/8/8/8/8/K7 w - - 0 1'));
+    const [x, y] = centre('d4', WHITE);
+    const span = (isUseful: (square: number) => boolean, dx: number, dy: number) => {
+      let size = 0;
+      for (let i = -40; i <= 40; i += 0.5) if (view.squareAt(x + (dx * i) / PIXELS, y + (dy * i) / PIXELS, isUseful, false) === squareFrom('d4')) size += 0.5;
+      return size;
+    };
+    expect(span(all, 1, 0)).toBeGreaterThanOrEqual(40);
+    expect(span(all, 0, 1)).toBeGreaterThanOrEqual(33);
+    const only = (square: number) => square === squareFrom('d4');
+    expect(span(only, 1, 0)).toBeGreaterThanOrEqual(44);
+    expect(span(only, 0, 1)).toBeGreaterThanOrEqual(44);
+  });
+
+  it('knows from the game which squares are useful: behind an idle piece, and up to 21 units around', () => {
+    for (const { side, letter } of SIDES) {
+      const [rook, king, behind] = side === WHITE ? ['h5', 'e4', 'e5'] : ['h4', 'e5', 'e4'];
+      const fen = side === WHITE ? '8/8/8/7R/4k3/8/8/K7' : '7k/8/8/4K3/7r/8/8/8';
+      const game = start({ plateau: 'tourne' }, `${fen} ${letter} - - 0 1`);
+      const [x, y] = centre(king, side);
+      const head = y - 0.6 * (centre('b1', WHITE)[0] - centre('a1', WHITE)[0]);
+      expect(touched(game, x, head)).toBe(king); // nothing is chosen: the other king is seen, and means itself
+      const [toX, toY] = centre(behind, side);
+      for (const [px, py] of [[x, head], [toX, toY - 21]]) {
+        tapSquare(game, rook);
+        expect([letter, touched(game, px, py)]).toEqual([letter, behind]);
+      }
+    }
+  });
+
+  it('never plays to the square behind a piece whose head is touched', () => {
+    // The head of the king covers the near edge of e2, where the bishop can go.
+    const game = start({}, '4k3/7p/8/8/8/3B4/8/4K3 w - - 0 1');
+    tapSquare(game, 'd3');
+    const [x, y] = centre('e1', WHITE);
+    const top = y - 0.63 * (centre('b1', WHITE)[0] - centre('a1', WHITE)[0]);
+    const flat = createView3D(game).squareAt(x, top, all, true);
+    expect(squareName(flat)).toBe('e2');
+    tap(game, x, top);
+    expect([game.match.history.length, squareName(game.selected)]).toEqual([0, 'e1']);
+  });
+
+  it('drags a piece to a square, whatever stands in front of it', () => {
+    const game = start({}, '4k3/7p/8/8/8/3B4/8/4K3 w - - 0 1');
+    const events = record(game);
+    const [from, to] = [centre('d3', WHITE), centre('e2', WHITE)];
+    const at = (phase: 'down' | 'move' | 'up', [x, y]: [number, number]) => game.input({ type: 'pointer', phase, x, y });
+    at('down', from);
+    at('move', to);
+    const held = scene(game);
+    expect(held.shapes('shadow')).toHaveLength(4);
+    at('move', [400, 500]); // outside the scene: the piece stays in view
+    expect(scene(game).shapes('shadow')).toHaveLength(4);
+    at('move', [to[0], to[1] + 10]);
+    at('up', [to[0], to[1] + 10]);
+    expect(events).toEqual([expect.objectContaining({ type: 'moved', to: squareFrom('e2'), dropped: squareFrom('e2') })]);
+  });
+});
+
+describe('castling: the king, then the rook', () => {
+  const FEN = (side: Side) => `r3k2r/8/8/8/8/8/8/R3K2R ${side === WHITE ? 'w' : 'b'} KQkq - 0 1`;
+  const cases = [WHITE, BLACK].flatMap((side) => {
+    const row = side === WHITE ? '1' : '8';
+    return [
+      { side, king: `e${row}`, rook: `h${row}`, kingTo: `g${row}`, rookTo: `f${row}` },
+      { side, king: `e${row}`, rook: `a${row}`, kingTo: `c${row}`, rookTo: `d${row}` },
+    ];
+  });
+  type Play = (game: ChessGame, king: string, rook: string, vue?: string) => void;
+  const gestures: Record<string, Play> = {
+    'two taps': (game, king, rook, vue) => {
+      tapSquare(game, king, vue);
+      tapSquare(game, rook, vue);
+    },
+    'dragging the king': (game, king, rook, vue) => {
+      const [[x, y], [toX, toY]] = [centre(king, game.bottom, vue), centre(rook, game.bottom, vue)];
+      game.input({ type: 'pointer', phase: 'down', x, y });
+      game.input({ type: 'pointer', phase: 'move', x: (x + toX) / 2, y: (y + toY) / 2 });
+      game.input({ type: 'pointer', phase: 'move', x: toX, y: toY });
+      game.input({ type: 'pointer', phase: 'up', x: toX, y: toY });
+    },
+    keyboard: (game, king, rook) => {
+      press(game, 'up'); // shows the cursor
+      for (const name of [king, rook]) {
+        const shown = (square: number) => (game.bottom === WHITE ? square : 63 - square);
+        const goal = shown(squareFrom(name));
+        for (let at = shown(game.focus!.square); at !== goal; at = shown(game.focus!.square)) {
+          if (at >> 3 !== goal >> 3) press(game, at > goal ? 'up' : 'down');
+          else press(game, at > goal ? 'left' : 'right');
+        }
+        press(game, 'primary');
+      }
+    },
+  };
+  const plays = Object.entries(gestures).map(([gesture, play]) => ({ gesture, play }));
+
+  describe.each(plays)('$gesture', ({ play }) => {
+    it.each(cases)('$king $rook, with the events of the 2D view', ({ side, king, rook, kingTo, rookTo }) => {
+      for (const plateau of ['fixe', 'tourne']) {
+        const [flat, solid] = ['2d', '3d'].map((vue) => {
+          const game = start({ plateau, vue }, FEN(side));
+          const events = record(game);
+          play(game, king, rook, vue);
+          const { board } = game.match.position;
+          expect([king, rook, kingTo, rookTo].map((name) => board[squareFrom(name)])).toEqual([0, 0, KING * side, ROOK * side]);
+          return events;
+        });
+        expect(types(solid)).toEqual(['moved', 'moved', 'castled']);
+        expect(solid).toEqual(flat);
+      }
+    });
+
+    it('says why it is refused, then selects the rook', () => {
+      for (const [fen, reason] of [
+        ['5rk1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'Pas de roque : le passage est attaqué.'],
+        ['6k1/8/8/8/8/8/8/R3K1NR w KQ - 0 1', 'Pas de roque : une pièce les sépare.'],
+      ]) {
+        const game = start({}, fen);
+        play(game, 'e1', 'h1');
+        expect([game.status.value, squareName(game.selected), game.match.history.length]).toEqual([reason, 'h1', 0]);
+      }
+    });
+  });
+
+  it('moves both pieces, also when the king is dropped on the rook', () => {
+    for (const { play } of plays) {
+      const game = start({}, FEN(WHITE));
+      const follower = createPlayback(game.match.position.board, 8);
+      game.listeners.add(follower.push);
+      play(game, 'e1', 'h1');
+      const film = [];
+      while (follower.busy) {
+        follower.update(STEP);
+        const at = (piece: number, to: string) => ({ ...follower.pieces.find((shown) => shown.piece === piece && shown.square === squareFrom(to))! });
+        film.push({ king: at(KING, 'g1'), rook: at(ROOK, 'f1') });
+      }
+      expect(Math.min(...film.map(({ rook }) => rook.column))).toBeLessThan(5.1);
+      expect(Math.max(...film.map(({ rook }) => rook.column))).toBeGreaterThan(6.5);
+      expect(Math.max(...film.map(({ rook }) => rook.lift))).toBeGreaterThan(1); // over the king
+      const first = film[0].king.column;
+      expect(play === gestures['dragging the king'] ? first > 6.5 : first < 4.5).toBe(true);
+      expect(film.at(-1)!.king).toMatchObject({ column: 6, lift: 0 });
+    }
+  });
+
+  it('marks the arrival square and the rook with two opposite arrows', () => {
+    /** Squares whose mark holds two flat arrow heads, one to each side; on the board, then over the scene. */
+    const signs = (game: ChessGame) => {
+      const ways = new Map<string, number[]>();
+      const add = (name: string, way: number) => ways.set(name, [...(ways.get(name) ?? []), way]);
+      for (const { position, up } of scene(game).shapes('cone')) {
+        if (Math.abs(up[0]) > 0.99) add(squareName(Math.round(position[2] + 3.5) * 8 + Math.round(position[0] + 3.5)), Math.sign(up[0]));
+      }
+      const onBoard = [...ways].filter(([, heads]) => heads.length === 2 && heads[0] === -heads[1]).map(([name]) => name).sort();
+      ways.clear();
+      for (const call of overlay(game).calls) {
+        if (call.method !== 'poly' || call.args[0].length !== 6 || call.args[0][2] !== call.args[0][4]) continue;
+        const [x, y, back] = call.args[0];
+        // The badge is in the far corner of the square: its centre is a third of a square away.
+        const name = squareName(squareAt(x - 11 - Math.sign(x - back) * 6, y + 12, game.bottom, () => true));
+        if (y > SCENE_AREA.y && y < TAKE_BACK_BUTTON.y) add(name, Math.sign(x - back));
+      }
+      const over = [...ways].filter(([, heads]) => heads.includes(1) && heads.includes(-1)).map(([name]) => name).sort();
+      return { onBoard, over };
+    };
+    for (const { side, king } of cases) {
+      const row = side === WHITE ? '1' : '8';
+      const game = start({ plateau: 'tourne' }, FEN(side));
+      expect(signs(game)).toEqual({ onBoard: [], over: [] });
+      tapSquare(game, king);
+      expect(game.targets.filter(isCastle)).toHaveLength(2);
+      expect(signs(game)).toEqual({ onBoard: [`c${row}`, `g${row}`], over: [`a${row}`, `h${row}`] });
+    }
+    const refused = start({}, '4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1');
+    tapSquare(refused, 'e1');
+    expect(signs(refused)).toEqual({ onBoard: [], over: [] });
+    // Under the finger, the rook is framed like any other target.
+    const game = start({}, FEN(WHITE));
+    tapSquare(game, 'e1');
+    const { instances } = scene(game).stats();
+    const [x, y] = centre('h1', WHITE);
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    expect(scene(game).stats().instances).toBe(instances + 4);
+  });
+});
+
+describe('animations', () => {
+  /** Plays until nothing moves. Returns the seconds spent. */
+  const untilStill = (game: ChessGame) => {
+    let still = 0;
+    let last = picture(game);
+    for (let i = 1; i < 600; i++) {
+      game.update(STEP);
+      const now = picture(game);
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still === 10) return (i - 10) * STEP;
+    }
+    throw new Error('endless animation');
+  };
+  const cases: [string, string, string, number][] = [
+    ['a move', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.5],
+    ['a capture', '4k3/r7/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7', 0.5],
+    ['a castling', '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1c1', 0.6],
+    ['a check', '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a8', 0.8],
+    ['a checkmate', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8', 1.3],
+  ];
+
+  it.each(cases)('shows %s, shortly, and at once with reduced motion', (_, fen, move, limit) => {
+    const game = start({}, fen);
+    tapMove(game, move, 0);
+    const end = picture(game, true);
+    expect(picture(game)).not.toBe(end);
+    advance(game, 0.15);
+    expect(picture(game, true)).toBe(end);
+    const seconds = 0.15 + untilStill(game);
+    expect(seconds).toBeGreaterThan(0.25);
+    expect(seconds).toBeLessThan(limit);
+    // Same pieces, same places; only the order of the calls may differ.
+    const sorted = (shapes: string) => (JSON.parse(shapes) as unknown[]).map((shape) => JSON.stringify(shape)).sort();
+    expect(sorted(picture(game))).toEqual(sorted(end));
+  });
+
+  it('shows a promotion and a take-back', () => {
+    const game = start({}, '7k/P7/8/8/8/8/8/K7 w - - 0 1');
+    const before = picture(game);
+    tapMove(game, 'a7a8', 0);
+    tapBox(game, promotionTile(0));
+    expect(untilStill(game)).toBeLessThan(1.2);
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect(picture(game)).not.toBe(before);
+    expect(picture(game, true)).toBe(before);
+    expect(untilStill(game)).toBeLessThan(0.9);
+    expect(picture(game)).toBe(before);
+  });
+
+  it('never makes the next player wait: a touch cuts what still moves', () => {
+    const game = start();
+    tapMove(game, 'e2e4', 0.1);
+    const moving = scene(game).shapes('sphere').some(({ position }) => position[1] > 0.6);
+    expect(moving).toBe(true);
+    tapSquare(game, 'e7');
+    expect(squareName(game.selected)).toBe('e7');
+    const still = picture(game);
+    advance(game, 0.1);
+    expect(picture(game)).toBe(still);
+  });
+
+  it('gives the outcome only once the king lies down', () => {
+    for (const reducedMotion of [false, true]) {
+      const game = start({}, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+      tapMove(game, 'a1a8', 0);
+      let last = '';
+      for (let i = 0; i < 180 && !game.outcome.value; i++) {
+        last = picture(game, reducedMotion);
+        game.update(STEP);
+      }
+      expect(game.outcome.value?.message).toContain('Échec et mat');
+      if (reducedMotion) expect(picture(game, true)).toBe(last);
+      const lying = scene(game).shapes('box').filter(({ size, up }) => Math.abs(size[1] - 0.36) < 1e-3 && up[1] < 0.2);
+      expect(lying).toHaveLength(1);
+    }
+  });
+
+  it('keeps a fallen king on its own square, from the first step of its fall', () => {
+    for (const [fen, move, king] of [
+      ['6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8', 'g8'], ['r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1', 'a8a1', 'g1'],
+    ]) {
+      const game = start({}, fen);
+      const square = squareFrom(king);
+      const [cx, cz] = [columnX(SIZE, square & 7), rowZ(SIZE, square >> 3)];
+      // Alone on the board, so that every solid above it is a part of it.
+      const pieces = createPlayback(game.match.position.board.map((piece, at) => (at === square ? piece : 0)), 8);
+      game.listeners.add((events) => pieces.push(events.filter(({ type }) => type === 'ended')));
+      tapMove(game, move, 0);
+      expect(pieces.busy).toBe(true);
+      const sign = Math.sign(pieces.pieces[0].piece);
+      const colors = { body: [1, 1, 1, 1], trim: [0, 0, 0, 1] } as const;
+      while (pieces.busy) {
+        pieces.update(STEP);
+        const r3 = createRecordingRenderer3D(meta.view);
+        r3.record({
+          render3d() {
+            r3.begin(createBoardCamera(meta.view, SIZE, SCENE_AREA));
+            pushPiece(r3, SIZE, pieces.pieces[0], HEIGHTS[KING], FOOT_RADIUS);
+            drawPiece3D(r3, KING * sign, colors);
+            r3.pop();
+          },
+        });
+        for (const [x, , z] of outlinePoints(r3)) {
+          expect(Math.max(Math.abs(x - cx), Math.abs(z - cz))).toBeLessThanOrEqual(0.5);
+        }
+      }
+      expect(pieces.pieces[0].fall).toBe(1);
+    }
+  });
+
+  it('turns the board only when the 2D view does, once the move has been shown', () => {
+    const eye = (game: ChessGame, reducedMotion = false) => scene(game, reducedMotion).camera!.views[0].view.join();
+    const fixed = start();
+    const first = eye(fixed);
+    tapMove(fixed, 'e2e4', 2);
+    expect(eye(fixed)).toBe(first);
+    const turning = start({ plateau: 'tourne' });
+    tapMove(turning, 'e2e4', 0.3);
+    expect([eye(turning), turning.bottom]).toEqual([first, WHITE]);
+    advance(turning, 0.3);
+    expect(turning.bottom).toBe(BLACK);
+    expect(eye(turning)).not.toBe(first);
+    advance(turning, 1.5);
+    const turned = eye(turning);
+    advance(turning, 0.5);
+    expect(eye(turning)).toBe(turned);
+    const reduced = start({ plateau: 'tourne' });
+    tapMove(reduced, 'e2e4', 0.6);
+    expect(eye(reduced, true)).toBe(turned);
+  });
+});
+
+describe('two players around a board that turns', () => {
+  const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
+  /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
+  const openings = [['e2e4', 'e7', 'e5', undefined], ['a1a8', 'g8', 'g7', '6k1/8/8/8/8/8/8/R5K1 w - - 0 1']] as const;
+
+  it('takes a touch as early as the 2D view, on the square that is seen', () => {
+    for (const [move, from, to, fen] of openings) {
+      let turning = 0;
+      for (let wait = 0; wait < 110; wait += 2) {
+        const [flat, solid] = ['2d', '3d'].map((vue) => {
+          const game = start({ plateau: 'tourne', vue }, fen);
+          tapSquare(game, move.slice(0, 2), vue);
+          tapSquare(game, move.slice(2), vue);
+          steps(game, wait);
+          const find = (name: string) => (vue === '2d' ? centre(name, game.bottom, vue) : shownCentre(game, name));
+          // A tap lasts a few frames, and the finger does not follow the board.
+          for (const name of [from, to]) {
+            const [x, y] = find(name);
+            game.input({ type: 'pointer', phase: 'down', x, y });
+            const eye = vue === '3d' && scene(game).camera!.views[0].view.join();
+            steps(game, 6);
+            if (eye) expect(scene(game).camera!.views[0].view.join()).toBe(eye);
+            game.input({ type: 'pointer', phase: 'up', x, y });
+            steps(game, 1);
+            if (eye && scene(game).camera!.views[0].view.join() !== eye) turning++;
+          }
+          return game.match.history.length;
+        });
+        expect([wait, solid]).toEqual([wait, Math.max(solid, flat)]);
+        if (wait >= 12) expect([wait, solid]).toEqual([wait, 2]);
+      }
+      expect(turning).toBeGreaterThan(20);
+    }
+  });
+
+  it('takes a key as early, where the cursor is seen, and the cursor stays on the chosen piece', () => {
+    const game = start({ plateau: 'tourne' });
+    for (const key of ['up', 'primary', 'up', 'up', 'primary', 'up', 'up', 'up'] as const) press(game, key);
+    expect([game.match.history.length, squareName(game.focus!.square)]).toEqual([1, 'e7']);
+    steps(game, 13); // the 2D view has just turned
+    press(game, 'primary');
+    expect(squareName(game.selected)).toBe('e7');
+    advance(game, 2);
+    expect([game.bottom, squareName(game.focus!.square)]).toEqual([BLACK, 'e7']);
+    press(game, 'up');
+    press(game, 'up');
+    press(game, 'primary');
+    expect(game.match.history).toHaveLength(2);
+  });
+
+  it('turns once after an early touch or take-back', () => {
+    const game = start({ plateau: 'tourne' });
+    tapMove(game, 'e2e4', 0.25);
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect(game.bottom).toBe(WHITE);
+    advance(game, 2);
+    expect([game.bottom, scene(game).camera!.views[0].view]).toEqual([WHITE, scene(start()).camera!.views[0].view]);
+  });
+});
+
+describe('time with reduced motion', () => {
+  const show = (game: ChessGame, vue: string) => {
+    if (vue === '3d') scene(game, true);
+    overlay(game, true);
+  };
+
+  it.each(['2d', '3d'])('turns the board and ends the round at the next step, in %s', (vue) => {
+    const turning = start({ plateau: 'tourne', vue });
+    show(turning, vue);
+    for (const name of ['e2', 'e4']) tapSquare(turning, name, vue);
+    turning.update(STEP);
+    show(turning, vue);
+    expect(turning.bottom).toBe(BLACK);
+    if (vue === '3d') {
+      const goal = createBoardCamera(meta.view, SIZE, SCENE_AREA, true).views[0].view;
+      expect(scene(turning, true).camera!.views[0].view).toEqual(goal);
+    }
+    for (const name of ['e7', 'e5']) tapSquare(turning, name, vue);
+    expect(turning.match.history).toHaveLength(2);
+
+    const mate = start({ vue }, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+    show(mate, vue);
+    for (const name of ['a1', 'a8']) tapSquare(mate, name, vue);
+    expect(mate.outcome.value).toBeNull(); // the last position is drawn first
+    mate.update(STEP);
+    expect(mate.outcome.value?.message).toContain('Échec et mat');
+  });
+
+  it('does not turn the board under a finger', () => {
+    const game = start({ plateau: 'tourne' });
+    show(game, '3d');
+    tapMove(game, 'e2e4', 0);
+    const eye = () => scene(game, true).camera!.views[0].view.join();
+    const before = eye();
+    const [x, y] = shownCentre(game, 'e7');
+    scene(game, true);
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.update(STEP);
+    expect(eye()).toBe(before);
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    expect(squareName(game.selected)).toBe('e7');
+    game.update(STEP);
+    expect(eye()).not.toBe(before);
+  });
+
+  it('takes the usual time without it', () => {
+    const game = start({}, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+    tapMove(game, 'a1a8', 0.9);
+    expect(game.outcome.value).toBeNull();
+    advance(game, 0.6);
+    expect(game.outcome.value).not.toBeNull();
+  });
+});
+
+describe('scene', () => {
+  it('has a mark for each mark of the 2D view', () => {
+    const game = start({}, 'r2qkb1r/ppp2ppp/2n1bn2/3pp3/4P3/2NP1N2/PPP1QPPP/R1B1KB1R w KQkq - 0 1');
+    const count = () => scene(game).stats().instances;
+    const idle = count();
+    tapSquare(game, 'f3');
+    const { targets } = game;
+    const captures = targets.filter((move) => game.match.position.board[moveTo(move)]).length;
+    expect(captures).toBe(1);
+    // A frame of 4, two rings of 16, a dot in 2 parts.
+    expect(count()).toBe(idle + 4 + 32 * captures + 2 * (targets.length - captures));
+    game.input({ type: 'pointer', phase: 'down', x: centre('d4', WHITE)[0], y: centre('d4', WHITE)[1] });
+    expect(count()).toBe(idle + 4 + 32 + 2 * (targets.length - 1) + 4);
+    game.input({ type: 'pointer', phase: 'cancel', x: 0, y: 0 });
+    press(game, 'secondary');
+    press(game, 'up'); // the cursor: two frames
+    expect(count()).toBe(idle + 8);
+    press(game, 'secondary');
+    tapMove(game, 'a2a3');
+    expect(count()).toBe(idle + 16); // eight corner marks of two bars
+    tapSquare(game, 'a4');
+    expect(count()).toBe(idle + 16 + 4);
+    expect(overlay(game).texts()).toContain('?');
+    const check = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
+    const red = scene(check).shapes('box').filter(({ color }) => color[0] > 0.8 && color[1] < 0.2);
+    expect(red).toHaveLength(16);
+    const badge = (call: { method: string }) => call.method === 'circle';
+    expect(overlay(check).calls.filter(badge).length).toBeGreaterThan(overlay(start({}, '4k3/8/8/8/8/8/4b3/N3K3 w - - 0 1')).calls.filter(badge).length);
+  });
+
+  it('keeps the coordinates and the badges in view while the board turns', () => {
+    // Black is in check, and the castling of White is marked: a badge that moves with each board.
+    const check = start({ plateau: 'tourne' }, '6k1/8/8/8/8/8/8/R5K1 w - - 0 1');
+    const castling = start({ plateau: 'tourne' }, 'r3k2r/p7/8/8/8/8/P7/R3K2R w KQkq - 0 1');
+    tapMove(check, 'a1a8', 0.8);
+    tapMove(castling, 'a2a3', 0.5);
+    tap(castling, ...shownCentre(castling, 'e8'));
+    const mark = start({ plateau: 'tourne' });
+    tapMove(mark, 'e2e4', 0.4);
+    tap(mark, ...shownCentre(mark, 'e4'));
+    const badges = (game: ChessGame) => overlay(game).calls.flatMap((call) => (call.method === 'circle' && call.args[1] < 378 && call.args[1] > 46 ? [call.args] : []));
+    for (const [game, squares] of [[check, ['g8']], [castling, ['a8', 'h8']], [mark, ['e4']]] as const) {
+      let turning = 0;
+      let last: number[] = [];
+      for (let frame = 0; frame < 90; frame++) {
+        game.update(STEP);
+        const cos = scene(game).camera!.views[0].view[0];
+        if (Math.abs(cos) < 0.999) turning++;
+        const r = overlay(game);
+        for (const label of [...'abcdefgh12345678']) {
+          const at = r.calls.flatMap((call) => (call.method === 'text' && call.args[0] === label ? [call.args] : []));
+          expect([frame, label, at.length]).toEqual([frame, label, 1]);
+          const [, x, y] = at[0];
+          expect(x > 0 && x < meta.view.width && y > 40 && y < TAKE_BACK_BUTTON.y).toBe(true);
+        }
+        const shown = badges(game);
+        expect(shown.length).toBeGreaterThanOrEqual(2 * squares.length);
+        // Each one stays over its square, and glides.
+        const near = squares.map((name) => {
+          const [x, y] = shownCentre(game, name);
+          return Math.min(...shown.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
+        });
+        for (const distance of near) expect(distance).toBeLessThan(21);
+        const [cx, cy] = shown[0];
+        if (last.length) expect(Math.hypot(cx - last[0], cy - last[1])).toBeLessThan(60);
+        last = [cx, cy];
+      }
+      expect(turning).toBeGreaterThan(15);
+    }
+  });
+
+  it('allocates no pair or list at each frame', () => {
+    const game = start({ plateau: 'tourne' }, 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const r3 = new Scene3D({ view: meta.view, theme: testTheme, reducedMotion: false }); // the real one: the recorder allocates
+    tapSquare(game, 'e1');
+    game.render3d!(r3);
+    // Taking a list apart reads its iterator: that is how a short-lived pair shows.
+    const { [Symbol.iterator]: iterator } = Array.prototype;
+    let read = 0;
+    Array.prototype[Symbol.iterator] = function count(this: unknown[]) {
+      read++;
+      return iterator.call(this);
+    };
+    try {
+      game.render3d!(r3);
+    } finally {
+      Array.prototype[Symbol.iterator] = iterator;
+    }
+    expect([game.targets.length > 5, read]).toEqual([true, 0]);
+  });
+
+  it('writes the coordinates, the players and the button over the scene', () => {
+    const r = overlay(start());
+    expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    for (const call of r.calls) {
+      if (call.method !== 'text') continue;
+      expect(call.args[1]).toBeGreaterThan(0);
+      expect(call.args[1]).toBeLessThan(meta.view.width);
+    }
+  });
+
+  it('stays within the budget with the richest boards', () => {
+    const boards = ['QQQQQQQQ/QQ5k/8/8/8/8/qqqqqqqq/qK5q w - - 0 1', undefined];
+    for (const fen of boards) {
+      const game = start({}, fen);
+      let most = 0;
+      for (const square of ['a8', 'b1', 'h1', 'e2']) {
+        tapSquare(game, square);
+        const { drawCalls, triangles } = scene(game).stats();
+        expect(drawCalls).toBeLessThanOrEqual(11);
+        most = Math.max(most, triangles);
+      }
+      expect(most).toBeLessThan(35_000);
+    }
+  });
+
+  it('builds six outlines that fit their square, and two feet', () => {
+    const colors = { body: [1, 1, 1, 1], trim: [0, 0, 0, 1] } as const;
+    const draw = (piece: number) => {
+      const r3 = createRecordingRenderer3D(meta.view);
+      r3.record({ render3d() { r3.begin(createBoardCamera(meta.view, SIZE, SCENE_AREA)); drawPiece3D(r3, piece, colors); } });
+      return r3.shapes();
+    };
+    const outline = (piece: number) => JSON.stringify(draw(piece).map(({ shape, position, size }) => [shape, position, size]));
+    const kinds = [1, 2, 3, 4, 5, 6] as Kind[];
+    expect(new Set(kinds.flatMap((kind) => [outline(kind), outline(-kind)])).size).toBe(12);
+    for (const kind of kinds) {
+      let top = 0;
+      for (const { position, size } of draw(kind)) {
+        expect(Math.hypot(position[0], position[2])).toBeLessThan(FOOT_RADIUS);
+        top = Math.max(top, position[1] + size[1] / 2);
+      }
+      // The touch relies on this height.
+      expect(Math.abs(top - HEIGHTS[kind])).toBeLessThan(0.08);
+    }
+  });
+});

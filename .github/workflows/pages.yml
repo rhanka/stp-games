@@ -31,7 +31,10 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       # Types, tests, then the build that writes dist: a failing check is never published.
+      # MOVED_TO is a variable of the repository, not set today: the new address to announce (docs/RELEASE.md).
       - run: npm run check
+        env:
+          VITE_MOVED_TO: ${{ vars.MOVED_TO }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
