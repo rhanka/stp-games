@@ -4,16 +4,19 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
+import type { GameModule } from '../src/core/contract';
 import type { PlayFullRound } from './play';
 
 const directory = join(import.meta.dirname, '../src/games');
 const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
-/**
- * Games that offer a 3D view beside the 2D one. Each picks its own default view,
- * so both views are played by name below instead of assuming the default is 2D.
- */
-const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
+/** For each game with an option `vue`, the labels of the views that are not its default. */
+const otherViews = new Map<string, string[]>();
+for (const id of ids) {
+  const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
+  const views = meta.options?.find((option) => option.id === 'vue');
+  if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
+}
 
 const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
@@ -80,12 +83,11 @@ for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
     for (const id of ids) {
-      if (idsIn3D.includes(id)) {
-        // By name, whatever the game's own default view is.
-        test(`${id} in 2D`, async ({ page }) => playable(new Driver(page, device, id, '2D')));
-        test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
-      } else {
-        test(id, async ({ page }) => playable(new Driver(page, device, id)));
+      test(id, async ({ page }) => playable(new Driver(page, device, id)));
+    }
+    for (const [id, labels] of otherViews) {
+      for (const label of labels) {
+        test(`${id} in ${label}`, async ({ page }) => playable(new Driver(page, device, id, label)));
       }
     }
   });

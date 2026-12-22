@@ -1,11 +1,11 @@
 import type { GameModule } from '../core/contract';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
+import { readMovedTo } from '../pwa/moved';
 import { applyUpdate, updateReady } from '../pwa/update';
-import { Button, Tag } from './components';
+import { Shelf } from './catalogue/Shelf';
+import { Button } from './components';
 import { GamePage } from './GamePage';
-import { catalogueHref, gameHref, route } from './router';
-
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
+import { catalogueHref, route } from './router';
 
 /** Shown on the catalogue only, never during a round. */
 function UpdateNotice() {
@@ -14,6 +14,16 @@ function UpdateNotice() {
     <div class="notice update" role="status">
       <p>Une nouvelle version est prête. Elle s’appliquera au prochain démarrage.</p>
       <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>Mettre à jour maintenant</Button>
+    </div>
+  );
+}
+
+/** Shown on the catalogue only, never during a round or a tutorial. The player follows the link when they want: nothing redirects. */
+function MovedNotice({ address }: { address: string }) {
+  return (
+    <div class="notice">
+      <p>Les jeux ont une nouvelle adresse : <a href={address}>{address}</a>. Si vous avez installé l’application, installez-la de nouveau depuis cette adresse.</p>
+      <p lang="en">The games have a new address: <a href={address}>{address}</a>. If you installed the app, install it again from there.</p>
     </div>
   );
 }
@@ -34,24 +44,15 @@ function Install() {
 }
 
 function Catalogue({ games }: { games: GameModule[] }) {
+  const movedTo = readMovedTo(import.meta.env.VITE_MOVED_TO);
   return (
     <main class="page">
       <h1>Jeux en famille</h1>
       <p class="lead">Des jeux libres et gratuits, sans publicité ni compte.</p>
+      {movedTo && <MovedNotice address={movedTo} />}
       <UpdateNotice />
-      <Install />
-      {games.length === 0 && <p>Aucun jeu n’est disponible pour le moment.</p>}
-      <ul class="cards">
-        {games.map(({ meta }) => (
-          <li key={meta.id}>
-            <a class="card" href={gameHref(meta.id)}>
-              <h2>{meta.title}</h2>
-              <p>{meta.summary}</p>
-              <Tag>{players[meta.players]}</Tag>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {!movedTo && <Install />}
+      {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
     </main>
   );
 }

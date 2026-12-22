@@ -106,11 +106,22 @@ export class SceneRenderer {
     this.setup();
   }
 
-  /** Creates every GL object. Called again after a restored context. */
+  /** Changes the logical size of the areas of the cameras. */
+  setView(view: { width: number; height: number }) {
+    this.scene.width = view.width;
+    this.scene.height = view.height;
+  }
+
+  /** Creates every GL object, or none when it throws. Called again after a restored context. */
   setup() {
     const { gl } = this;
     this.solid = this.link(SOLID_VERTEX, SOLID_FRAGMENT);
-    this.shadow = this.link(SHADOW_VERTEX, SHADOW_FRAGMENT);
+    try {
+      this.shadow = this.link(SHADOW_VERTEX, SHADOW_FRAGMENT);
+    } catch (error) {
+      gl.deleteProgram(this.solid.program);
+      throw error;
+    }
     const { vertices, indices } = sharedGeometry();
     const meshes = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, meshes);

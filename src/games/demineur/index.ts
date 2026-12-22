@@ -60,6 +60,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  categories: ['reflexion'],
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
@@ -975,6 +976,19 @@ class DemineurGame implements GameInstance {
 const gameModule: GameModule = {
   meta,
   create: (ctx: GameContext): GameInstance => new DemineurGame(ctx),
+  cover: {
+    seed: 92,
+    area: { x: 47, y: 207, size: 222 },
+    play({ tap, wait }) {
+      const touch = (row: number, column: number) => tap(26 + column * 44, 98 + row * 44);
+      touch(4, 1);
+      wait(0.5);
+      tap(172, 34); // the mark tool
+      touch(7, 2);
+      touch(5, 3);
+      touch(5, 4);
+    },
+  },
 };
 
 export default gameModule;

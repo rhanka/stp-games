@@ -241,8 +241,9 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
 }
 
 describe('game instance', () => {
+  // The pictures compared here are those of the 2D view; view3d.test.ts covers the other one.
   const create = (seed: number, options: Record<string, string> = {}) =>
-    module.create(createTestContext({ seed, meta: module.meta, options }));
+    module.create(createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } }));
 
   it('plays full rounds by keyboard through a long course to a gentle end', () => {
     for (const rythme of ['calme', 'vif'] as const) {
