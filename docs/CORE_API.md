@@ -20,7 +20,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes compares the `down` and `up` positions.
 - Positions can fall outside the view when the pointer leaves it during a drag.
 - There is no `secondary` on a touch screen: draw a button of at least 44 CSS px when the game needs one.
-  At 360 px wide, one logical unit is about `328 / view.width` CSS px, less when the height is the limit.
+  At 360 px wide, one logical unit is about `336 / view.width` CSS px, less when the height is the limit.
 
 ## Loop
 
