@@ -18,10 +18,6 @@
   white-space: nowrap;
 }
 
-.page h1:focus {
-  outline: none;
-}
-
 .adult {
   max-width: 40rem;
   margin-top: var(--st-foundation-spacing-8);

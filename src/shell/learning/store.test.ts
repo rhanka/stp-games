@@ -114,3 +114,12 @@ it('ends the wait even when the clock was moved back', () => {
   store.followClock(earlier);
   expect(store.answer(true, earlier + 5000)).toBe('open');
 });
+
+it('ends the wait after an error even when the clock goes back', () => {
+  const store = createLearningStore(() => createStorage().storage);
+  const hourAgo = NOON - 3_600_000;
+  expect(store.answer(false, NOON)).toBe('wrong');
+  expect(store.answer(true, hourAgo)).toBe('wait');
+  expect(store.answer(true, hourAgo + 4_000)).toBe('wait');
+  expect(store.answer(true, hourAgo + 5_000)).toBe('open');
+});

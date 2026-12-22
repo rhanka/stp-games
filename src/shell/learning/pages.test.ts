@@ -11,7 +11,9 @@ const { learning } = await import('./store');
 const { ParentsPage, openSettings } = await import('./ParentsPage');
 const { GamePage } = await import('../GamePage');
 const { RoundNotice, RoundReward } = await import('./MinutesText');
-const { fr } = (await import('./texts')).texts;
+const { REAL_ROUND } = await import('./minutes');
+const { texts } = await import('./texts');
+const { fr } = texts;
 
 const NOON = new Date(2026, 11, 22, 12).getTime();
 
@@ -83,11 +85,87 @@ it('asks another calculation after an error, waits, then accepts the answer', as
   expect(one('button', fr.adult.submit).getAttribute('aria-disabled')).toBe('true');
   await answer(solve());
   expect(text()).not.toContain(fr.settings.on);
-  await wait(6);
+  // Not silent: the button says how long is left.
+  expect(text()).toContain(fr.adult.notYet(5));
+  await wait(3);
+  await act(() => { submit(); });
+  expect(text()).toContain(fr.adult.notYet(2));
+  await wait(3);
   expect(text()).toContain(fr.adult.again);
   expect(one('button', fr.adult.submit).getAttribute('aria-disabled')).not.toBe('true');
   await act(() => { submit(); });
   expect(text()).toContain(fr.settings.on);
+});
+
+it('says that the answer is missing', async () => {
+  await show(h(ParentsPage, {}));
+  await act(() => { submit(); });
+  expect(text()).toContain(fr.adult.empty);
+  expect(page.focused).toBe(field(fr.adult.answer));
+  expect(learning.state.value.errors).toBe(0);
+  await act(() => { type(fr.adult.answer, '1'); });
+  expect(text()).not.toContain(fr.adult.empty);
+});
+
+it('ends the wait when the clock goes back while the page is open', async () => {
+  await show(h(ParentsPage, {}));
+  await answer('1');
+  vi.setSystemTime(NOON - 3_600_000); // during the wait
+  for (let i = 0; i < 7; i++) await wait(1); // the page is drawn each second
+  expect(text()).toContain(fr.adult.again);
+  await act(() => { type(fr.adult.answer, String(solve())); });
+  vi.setSystemTime(NOON - 7_200_000); // after it, with the answer already typed
+  await act(() => { submit(); });
+  expect(text()).toContain(fr.adult.notYet(5));
+  await wait(6);
+  await act(() => { submit(); });
+  expect(text()).toContain(fr.settings.on);
+});
+
+it('asks again each time the settings are left, however they were opened', async () => {
+  await show(h(ParentsPage, {}));
+  await answer(solve());
+  expect(text()).toContain(fr.settings.on);
+  await show(null);
+  await show(h(ParentsPage, {}));
+  expect(text()).not.toContain(fr.settings.on);
+
+  await act(() => { openSettings(); });
+  await show(null);
+  await show(h(ParentsPage, {}));
+  expect(text()).toContain(fr.settings.on);
+  await show(null);
+  await show(h(ParentsPage, {}));
+  expect(text()).not.toContain(fr.settings.on);
+  expect(text()).toContain('Multipliez');
+});
+
+it('states every condition of a round that counts, and what is not checked', async () => {
+  await act(() => { openSettings(); });
+  await show(h(ParentsPage, {}));
+  expect(text()).toContain(fr.settings.earning(REAL_ROUND.active, REAL_ROUND.acted));
+  for (const { settings } of [texts.fr, texts.en]) {
+    const said = settings.earning(31, 7);
+    for (const condition of ['31', '7', settings === texts.fr.settings ? 'jusqu’au bout' : 'to its end']) expect(said).toContain(condition);
+    expect(said).not.toMatch(/vrai jeu|real play/);
+  }
+  expect(text()).toContain(fr.settings.unchecked);
+});
+
+it('tells a parent what to do about a forgotten code, without another way in', async () => {
+  const forgotten = async (what: ComponentChild) => {
+    await show(null);
+    await show(what);
+    return text().includes(fr.settings.forgotten);
+  };
+  expect(await forgotten(h(ParentsPage, {}))).toBe(false);
+  learning.set({ on: true, code: '2468' });
+  expect(await forgotten(h(ParentsPage, {}))).toBe(true);
+  // One button, which wants the code, and no calculation.
+  expect(all('button').map((button) => button.textContent)).toEqual([fr.adult.submit]);
+  expect(text()).not.toContain('Multipliez');
+  expect(await forgotten(h(GamePage, { module: games[0], games }))).toBe(false); // the page that a child sees most
+  expect(learning.state.value.settings).toMatchObject({ on: true, code: '2468' });
 });
 
 it('replaces the calculation with a code, then goes back', async () => {
@@ -180,6 +258,7 @@ it('says what a round brought, and keeps the line of the warning from the start'
   expect(all('p')).toHaveLength(0);
   for (const [reward, said] of [
     [{ kind: 'earned', minutes: 1 }, 'Bravo, 1 minute de plus pour les autres jeux.'],
+    [{ kind: 'filled', minutes: 30 }, 'Bravo, ta réserve est maintenant pleine : 30 minutes.'],
     [{ kind: 'full' }, fr.reward.full],
     [{ kind: 'short' }, fr.reward.short],
   ] as const) {

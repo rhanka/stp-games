@@ -22,5 +22,5 @@ export function RoundNotice({ minutes }: { minutes: RoundRules['minutes'] }) {
 export function RoundReward({ id, minutes }: { id: string; minutes: RoundRules['minutes'] }) {
   const reward = minutes.reward.value;
   if (!reward) return null;
-  return <p id={id}>{reward.kind === 'earned' ? t().reward.earned(reward.minutes) : t().reward[reward.kind]}</p>;
+  return <p id={id}>{'minutes' in reward ? t().reward[reward.kind](reward.minutes) : t().reward[reward.kind]}</p>;
 }

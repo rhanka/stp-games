@@ -28,6 +28,8 @@ export interface LearningStore {
   erase(): void;
 }
 
+const notAfter = (state: LearningState, now: number): LearningState => (state.failedAt > now ? { ...state, failedAt: now } : state);
+
 /** `storage` is a function because reading `localStorage` can throw. */
 export function createLearningStore(storage: () => Storage): LearningStore {
   const read = (): string | null | undefined => {
@@ -93,7 +95,8 @@ export function createLearningStore(storage: () => Storage): LearningStore {
     answer(right, now) {
       let result: 'open' | 'wrong' | 'wait' = 'wait';
       change((latest) => {
-        if (waitLeft(latest.errors, latest.failedAt, now) > 0) return latest;
+        // The page does not follow the clock while nothing moves on it: a clock that went back starts the wait again here.
+        if (waitLeft(latest.errors, latest.failedAt, now) > 0) return notAfter(latest, now);
         result = right ? 'open' : 'wrong';
         if (right) return latest.errors === 0 ? latest : { ...latest, errors: 0, failedAt: 0 };
         return { ...latest, errors: recentErrors(latest.errors, latest.failedAt, now) + 1, failedAt: now };
@@ -101,7 +104,7 @@ export function createLearningStore(storage: () => Storage): LearningStore {
       return result;
     },
     followClock(now) {
-      if (state.peek().failedAt > now) change((latest) => (latest.failedAt > now ? { ...latest, failedAt: now } : latest));
+      if (state.peek().failedAt > now) change((latest) => notAfter(latest, now));
     },
     refresh: () => change((latest) => latest),
     receive(text) {

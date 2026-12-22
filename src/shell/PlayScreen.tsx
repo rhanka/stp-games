@@ -100,8 +100,9 @@ function EndPanel({ outcome, session, minutes }: { outcome: Outcome; session: Se
   // The panel takes the focus, not its first button: a key still pressed must not start a new round.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => panel.current?.focus(), []);
+  const names = minutes.reward.value ? 'end-title end-message end-minutes' : 'end-title end-message';
   return (
-    <section class="end" ref={panel} tabIndex={-1} aria-labelledby="end-title end-message end-minutes">
+    <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
       <h2 id="end-title">{titles[outcome.result]}</h2>
       <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
       <RoundReward id="end-minutes" minutes={minutes} />

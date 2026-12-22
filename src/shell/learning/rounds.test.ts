@@ -8,7 +8,7 @@ import type { Session } from '../../core/session';
 import petitSaut from '../../games/petit-saut';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { GRACE } from './policy';
-import { click, installPage, one, page, submit } from './testPage';
+import { all, click, installPage, one, page, submit } from './testPage';
 
 /** The session of the canvas on the page: the round, or the tutorial. */
 let shown: Session;
@@ -111,6 +111,22 @@ it('earns no minutes with the tutorial of an educational game, even when its gam
   await play(60);
   await win();
   expect(learning.state.value.balance).toBe(300);
+});
+
+it('names the end of a round with texts that are on the page, with a reward or without', async () => {
+  for (const educational of [true, false]) {
+    learning.give(10);
+    const module = game(educational);
+    await show(h(GamePage, { module, games: [module] }));
+    await act(() => { submit(); });
+    await play(60);
+    await act(() => shown.input({ type: 'action', action: 'up', phase: 'down' }));
+    const names = all('section').flatMap((section) => section.getAttribute('aria-labelledby')?.split(' ') ?? []);
+    const ids = [...all('h2'), ...all('p')].map((element) => element.getAttribute('id'));
+    expect(names).toHaveLength(educational ? 3 : 2);
+    expect(ids).toEqual(expect.arrayContaining(names));
+    await show(null);
+  }
 });
 
 it('pauses and cuts a game shown in 3D like the others', async () => {

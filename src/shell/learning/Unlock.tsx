@@ -13,6 +13,8 @@ export function Unlock({ onUnlock }: { onUnlock(): void }) {
   const [problem, setProblem] = useState(() => makeProblem(Math.random));
   const [typed, setTyped] = useState('');
   const [tried, setTried] = useState(false);
+  /** What the last press of the button did, when it was not an answer. */
+  const [note, setNote] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -20,10 +22,13 @@ export function Unlock({ onUnlock }: { onUnlock(): void }) {
   const waiting = waitLeft(errors, failedAt, now) > 0;
   useClock(waiting ? 1000 : null);
   useEffect(() => learning.followClock(Date.now()));
+  useEffect(() => {
+    if (!waiting) setNote(''); // what is left to wait is no longer true
+  }, [waiting]);
 
   const texts = t().adult;
   // The message gives the whole wait and does not count down: it is announced once.
-  const message = waiting ? texts.wait(waitAfter(recentErrors(errors, failedAt, now))) : tried ? texts.again : '';
+  const message = note !== '' ? note : waiting ? texts.wait(waitAfter(recentErrors(errors, failedAt, now))) : tried ? texts.again : '';
 
   return (
     <form
@@ -31,9 +36,21 @@ export function Unlock({ onUnlock }: { onUnlock(): void }) {
       onSubmit={(event) => {
         event.preventDefault();
         field.current?.focus();
-        if (typed.trim() === '') return;
+        const refuse = () => {
+          const { errors, failedAt } = learning.state.peek();
+          const left = waitLeft(errors, failedAt, Date.now());
+          setNote(left > 0 ? texts.notYet(Math.ceil(left / 1000)) : texts.empty);
+        };
+        if (typed.trim() === '') {
+          refuse();
+          return;
+        }
         const result = learning.answer(code === null ? isAnswer(typed, problem.answer) : typed.trim() === code, Date.now());
-        if (result === 'wait') return;
+        if (result === 'wait') {
+          refuse();
+          return;
+        }
+        setNote('');
         setTyped('');
         if (result === 'open') {
           onUnlock();
@@ -54,7 +71,10 @@ export function Unlock({ onUnlock }: { onUnlock(): void }) {
         maxLength={code === null ? 8 : 4}
         aria-describedby={code === null ? `${id}-problem` : undefined}
         value={typed}
-        onInput={(event) => setTyped(event.currentTarget.value)}
+        onInput={(event) => {
+          setTyped(event.currentTarget.value);
+          if (!waiting) setNote('');
+        }}
       />
       <p role="status" class="unlock-status">{message}</p>
       <Button type="submit" tone="primary" aria-disabled={waiting}>{texts.submit}</Button>

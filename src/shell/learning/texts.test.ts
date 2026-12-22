@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import shell from '../shell.css?raw';
 import css from './learning.css?raw';
 import { texts } from './texts';
 
@@ -32,4 +33,11 @@ it('gives the warning of a round a fixed height, so that it never resizes the ca
   expect(rule).toContain('flex: none;');
   expect(rule).toContain('white-space: nowrap;');
   for (const text of [texts.fr.soon, texts.fr.over, texts.en.soon, texts.en.over]) expect(text.length).toBeLessThanOrEqual(45);
+});
+
+it('leaves the outline of a title that has the focus', () => {
+  const rules = [...`${shell}${css}`.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+  const hiding = rules.filter(([, , body]) => /outline: (none|0)/.test(body)).map(([, selector]) => selector);
+  expect(hiding.length).toBeGreaterThan(0); // the panels, which are not titles
+  expect(hiding.filter((selector) => /h1/.test(selector))).toEqual([]);
 });

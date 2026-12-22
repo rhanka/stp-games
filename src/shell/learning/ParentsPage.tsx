@@ -2,7 +2,7 @@ import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
 import { catalogueHref, parentsHref } from '../router';
-import { CHOICES, inMinutes, isCode, onDay, type Amount, type Settings } from './minutes';
+import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { learning } from './store';
 import { t } from './texts';
 import { GiveMinutes, Unlock } from './Unlock';
@@ -31,6 +31,7 @@ export function ParentsPage() {
         <>
           <h2>{texts.question}</h2>
           <Unlock onUnlock={() => setOpen(true)} />
+          {learning.state.value.settings.code !== null && <p class="help">{texts.forgotten}</p>}
         </>
       )}
       <h2>{texts.limits}</h2>
@@ -71,7 +72,8 @@ function SettingsPanel() {
           </div>
         ))}
       </div>
-      <p>{texts.earning}</p>
+      <p>{texts.earning(REAL_ROUND.active, REAL_ROUND.acted)}</p>
+      <p>{texts.unchecked}</p>
       <p class="saved" role="status">{news}</p>
 
       <h2>{texts.now}</h2>
