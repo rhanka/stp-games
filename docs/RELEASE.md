@@ -26,8 +26,8 @@ Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such
 VERSION=0.2.0
 gh release download "v$VERSION" --repo rhanka/stp-games --dir "stp-games-$VERSION"
 cd "stp-games-$VERSION"
-sha256sum --check SHA256SUMS
-COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha)
+sha256sum --check SHA256SUMS || exit 1
+COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha) || exit 1
 for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
   gh attestation verify "$FILE" --repo rhanka/stp-games \
     --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \

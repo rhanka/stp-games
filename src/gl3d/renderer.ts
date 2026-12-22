@@ -106,6 +106,12 @@ export class SceneRenderer {
     this.setup();
   }
 
+  /** Changes the logical size of the areas of the cameras. */
+  setView(view: { width: number; height: number }) {
+    this.scene.width = view.width;
+    this.scene.height = view.height;
+  }
+
   /** Creates every GL object. Called again after a restored context. */
   setup() {
     const { gl } = this;

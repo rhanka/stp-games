@@ -9,7 +9,8 @@ const address = 'https://games.example/';
 
 beforeEach(() => {
   vi.resetModules();
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), addEventListener: () => {} });
+  vi.stubGlobal('document', { createElement: () => ({}) }); // the pictures of the catalogue create their canvas on import
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,7 +66,21 @@ it('announces the new address in French and in English, with a link and no more 
   expect(all.some(({ props }) => props.class === 'install')).toBe(false);
 });
 
-it('leaves the page of a game, hence its rounds, as it is', async () => {
+it('shows the announcement above the list of games', async () => {
+  const { App } = await open(address);
+  const { Shelf } = await import('./catalogue/Shelf');
+  const games = [{ meta: { id: 'a-game' } } as GameModule];
+  const catalogue = App({ games }) as VNode;
+  const page = (catalogue.type as FunctionComponent)(catalogue.props) as VNode<{ children: ComponentChildren[] }>;
+  const parts = page.props.children.filter((child) => isValidElement(child)) as VNode<Record<string, unknown>>[];
+  const notice = parts.findIndex(({ props }) => props.address === address);
+  const list = parts.findIndex(({ type }) => type === Shelf);
+  expect(notice).toBeGreaterThan(-1);
+  expect(list).toBeGreaterThan(notice);
+  expect(parts[list].props.games).toBe(games);
+});
+
+it('leaves the page of a game, hence its rounds and its tutorial, as it is', async () => {
   const { App, GamePage, route } = await open(address);
   const module = { meta: { id: 'a-game' } } as GameModule;
   route.value = { page: 'game', id: 'a-game' };

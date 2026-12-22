@@ -6,17 +6,19 @@ import {
   inside, promotionAt, squareAt,
 } from './layout';
 import {
-  BLACK, PROMOTIONS, WHITE, Match, moveTo, squareFrom,
+  BLACK, KING, PROMOTIONS, ROOK, WHITE, Match, castlingRook, isCastle, moveTo, squareFrom,
   type Move, type PlayedMove, type Side,
 } from './rules';
 import { Search, type Level } from './search';
-import { describeEnding, describeHint, describeSelection, describeTurn, pieceName, sideName } from './texts';
+import {
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, sideName,
+} from './texts';
 import { drawScene, type Scene } from './view';
 
 /** Seconds. */
 const MOVE_TIME = 0.2;
 const END_TIME = 0.9;
-const HINT_TIME = 0.15;
+const MARK_TIME = 0.15;
 /** The computer answers between these two numbers of steps (1/60 s each), so always within 300 ms. */
 const MIN_THINKING_STEPS = 14;
 export const MAX_THINKING_STEPS = 17;
@@ -31,6 +33,8 @@ interface Press {
   /** Square of the player's own piece under the finger, or -1. */
   piece: number;
   wasSelected: boolean;
+  /** The selected king can castle with this rook: a tap does it, sliding away takes the rook instead. */
+  castles: boolean;
 }
 
 export class ChessGame implements GameInstance, Scene {
@@ -47,7 +51,7 @@ export class ChessGame implements GameInstance, Scene {
   drag: { square: number; x: number; y: number } | null = null;
   animation: { played: PlayedMove; progress: number } | null = null;
   /** Square touched where nothing can start. Its mark stays as long as the sentence that says what to do. */
-  hint: { square: number; progress: number } | null = null;
+  mark: { square: number; progress: number } | null = null;
   /** `index` is the marked choice, or -1 when neither the keyboard nor a finger is on one. */
   promotion: { moves: Move[]; index: number } | null = null;
 
@@ -113,6 +117,18 @@ export class ChessGame implements GameInstance, Scene {
     return this.targets.some((move) => moveTo(move) === square);
   }
 
+  /** Castling of the selected king with the rook on this square. */
+  private castlingWith(square: number): Move | undefined {
+    return this.targets.find((move) => castlingRook(move)?.from === square);
+  }
+
+  /** The king is selected, and this square holds a rook of its side. */
+  private joinsKingAndRook(square: number): boolean {
+    const { board } = this.match.position;
+    const { turn } = this.match;
+    return this.selected >= 0 && square >= 0 && board[this.selected] === KING * turn && board[square] === ROOK * turn;
+  }
+
   private squareUnder(x: number, y: number): number {
     return squareAt(x, y, this.bottom, (square) => this.isTarget(square) || this.isOwnPiece(square));
   }
@@ -120,19 +136,20 @@ export class ChessGame implements GameInstance, Scene {
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
-      this.press = { x, y, piece: -1, wasSelected: false };
+      this.press = { x, y, piece: -1, wasSelected: false, castles: false };
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
       this.animation = null;
-      this.clearHint();
+      this.clearMark();
       const square = this.squareUnder(x, y);
       this.hover = square;
       if (this.isOwnPiece(square)) {
         this.press.piece = square;
         this.press.wasSelected = this.selected === square;
-        if (!this.press.wasSelected) this.select(square);
+        this.press.castles = this.castlingWith(square) !== undefined;
+        if (!this.press.wasSelected && !this.press.castles) this.select(square);
       } else if (this.selected < 0) {
-        this.showHint(square);
+        this.showMark(square);
       }
       return;
     }
@@ -141,11 +158,16 @@ export class ChessGame implements GameInstance, Scene {
     if (phase === 'move') {
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay) return;
+      const square = this.squareUnder(x, y);
+      const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
+      if (press.castles && far && square !== press.piece) {
+        press.castles = false;
+        this.select(press.piece);
+      }
       if (press.piece >= 0 && press.piece === this.selected) {
-        const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
         if (this.drag || far) this.drag = { square: press.piece, x, y };
       }
-      this.hover = this.squareUnder(x, y);
+      this.hover = square;
       return;
     }
     const dragged = this.drag !== null;
@@ -175,8 +197,10 @@ export class ChessGame implements GameInstance, Scene {
     }
     if (!this.canPlay) return;
     const square = this.squareUnder(x, y);
-    if (this.isTarget(square)) this.playTo(square, dragged);
-    else if (dragged) return; // the piece goes back and stays selected
+    const castling = this.castlingWith(square);
+    if (castling !== undefined) this.play(castling, !dragged);
+    else if (this.isTarget(square)) this.playTo(square, dragged);
+    else if (dragged && !this.joinsKingAndRook(square)) return; // the piece goes back and stays selected
     else if (this.isOwnPiece(square)) {
       if (square !== this.selected) this.select(square);
       else if (press.wasSelected) this.deselect();
@@ -185,7 +209,7 @@ export class ChessGame implements GameInstance, Scene {
 
   private handleAction(action: Action): void {
     if (this.drag) return;
-    this.clearHint();
+    this.clearMark();
     if (action === 'secondary') {
       // Also the right mouse button, which needs no cursor.
       this.deselect();
@@ -230,32 +254,38 @@ export class ChessGame implements GameInstance, Scene {
   private activate(square: number): void {
     if (!this.canPlay) return;
     this.animation = null;
-    if (this.isTarget(square)) this.playTo(square, false);
+    const castling = this.castlingWith(square);
+    if (castling !== undefined) this.play(castling, true);
+    else if (this.isTarget(square)) this.playTo(square, false);
     else if (square !== this.selected && this.isOwnPiece(square)) this.select(square);
-    else if (this.selected < 0) this.showHint(square);
+    else if (this.selected < 0) this.showMark(square);
     else this.deselect();
   }
 
   /** Answers a touch on an empty square or on a piece of the other side, while no piece is selected. */
-  private showHint(square: number): void {
+  private showMark(square: number): void {
     if (square < 0) return;
-    this.hint = { square, progress: 0 };
+    this.mark = { square, progress: 0 };
     this.status.value = describeHint(this.match, this.human);
   }
 
-  private clearHint(): void {
-    if (!this.hint) return;
-    this.hint = null;
+  private clearMark(): void {
+    if (!this.mark) return;
+    this.mark = null;
     this.announce();
   }
 
   private select(square: number): void {
     const { match } = this;
-    this.hint = null;
+    const refusal = this.joinsKingAndRook(square) ? match.castlingRefusal(square) : null;
+    this.mark = null;
     this.selected = square;
     this.targets = match.movesFrom(square);
     const count = new Set(this.targets.map(moveTo)).size;
-    this.status.value = describeSelection(match.position.board[square], square, count, match.check);
+    const rooks = this.targets.filter(isCastle).length;
+    if (refusal) this.status.value = describeRefusal(refusal);
+    else if (rooks) this.status.value = describeCastling(rooks);
+    else this.status.value = describeSelection(match.position.board[square], square, count, match.check);
   }
 
   private deselect(): void {
@@ -265,7 +295,7 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   private clearSelection(): void {
-    this.hint = null;
+    this.mark = null;
     this.selected = -1;
     this.targets = [];
     this.promotion = null;
@@ -301,7 +331,7 @@ export class ChessGame implements GameInstance, Scene {
 
   private takeBack(): void {
     if (!this.canTakeBack) {
-      this.hint = null;
+      this.mark = null;
       this.status.value = 'Rien à reprendre pour l’instant.';
       return;
     }
@@ -337,7 +367,7 @@ export class ChessGame implements GameInstance, Scene {
   // Loop -------------------------------------------------------------------------------------------------------------
 
   update(dt: number): void {
-    if (this.hint) this.hint.progress = Math.min(1, this.hint.progress + dt / HINT_TIME);
+    if (this.mark) this.mark.progress = Math.min(1, this.mark.progress + dt / MARK_TIME);
     if (this.animation) {
       this.animation.progress += dt / MOVE_TIME;
       if (this.animation.progress >= 1) {

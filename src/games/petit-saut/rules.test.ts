@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
-import { createRandom } from '../../core/random';
+import { createRandom, randomInt } from '../../core/random';
+import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { CHOICES, FORWARD, HOPS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import {
@@ -427,6 +429,60 @@ describe('game instance', () => {
       }
       expect(game.outcome.value).not.toBeNull();
       expect(r.calls.length).toBeGreaterThan(50);
+    }
+  });
+});
+
+describe('full round of the browser test', () => {
+  const options = Object.fromEntries(CHOICES.map((label) => {
+    const option = module.meta.options!.find(({ choices }) => choices.some((choice) => choice.label === label))!;
+    return [option.id, option.choices.find((choice) => choice.label === label)!.value];
+  }));
+
+  it('ends on the first lane, whatever the seed, with slow and irregular frames', () => {
+    const lanes = new Set<string>();
+    for (let seed = 1; seed <= 1000; seed++) {
+      const runner = createRandom(seed + 1_000_000);
+      const session = createSession(module, { seed: () => seed });
+      session.start(options);
+      const current = session.state.value;
+      if (current.phase !== 'playing') throw new Error('The round did not start');
+      const { game } = current;
+      let seconds = 0;
+      /** From 50 frames per second down to 2. */
+      const frame = () => {
+        const elapsed = 0.02 + runner() * 0.48;
+        session.tick(elapsed);
+        seconds += elapsed;
+      };
+      for (const ahead of HOPS) {
+        while (!ahead.test(game.status.value) && seconds < 60) frame();
+        // The runner sees the status late, then the tap lasts some frames.
+        for (let late = randomInt(runner, 8); late > 0; late--) frame();
+        expect(game.status.value, `seed ${seed}`).toMatch(ahead);
+        const at = { x: FORWARD.x * VIEW.width, y: FORWARD.y * VIEW.height };
+        lanes.add(game.status.value);
+        session.input({ type: 'pointer', phase: 'down', ...at });
+        for (let held = randomInt(runner, 3); held > 0; held--) frame();
+        session.input({ type: 'pointer', phase: 'up', ...at });
+      }
+      while (session.state.value.phase === 'playing' && seconds < 60) frame();
+      expect(session.state.value.phase, `seed ${seed}`).toBe('ended');
+      expect(seconds, `seed ${seed}`).toBeLessThan(35);
+      // Row 1 when the hop ends in the water, row 2 otherwise: luck never carries the round further.
+      expect([1, 2]).toContain(game.score.value);
+      session.stop();
+    }
+    // The meadow of row 1, then both kinds of lanes.
+    expect(lanes.size).toBe(3);
+  });
+
+  it('would never end on a meadow', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const world = createWorld(createRandom(seed), 'vif');
+      hop(world, 'up');
+      run(world, 10 * CYCLE);
+      expect([world.hog.row, world.end]).toEqual([1, null]);
     }
   });
 });
