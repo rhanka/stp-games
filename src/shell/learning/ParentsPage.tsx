@@ -1,6 +1,7 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
+import { useHold } from '../hold';
 import { catalogueHref, parentsHref } from '../router';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { learning } from './store';
@@ -17,6 +18,7 @@ export function openSettings() {
 
 /** The settings, behind the question for adults. Leaving the page closes them. */
 export function ParentsPage() {
+  useHold();
   const [open, setOpen] = useState(() => answered);
   useEffect(() => {
     answered = false;
