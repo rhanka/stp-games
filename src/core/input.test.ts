@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InputEvent } from './contract';
+import type { InputEvent, Outcome } from './contract';
 import { attachInput, detectSwipe } from './input';
 import { createSession } from './session';
 
@@ -29,10 +29,11 @@ describe('attached to a round', () => {
       setPointerCapture: vi.fn(),
     });
     const received: InputEvent[] = [];
+    const outcome = signal<Outcome | null>(null);
     const session = createSession({
       meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 100 } },
       create: () => ({
-        status: signal(''), score: signal(null), outcome: signal(null),
+        status: signal(''), score: signal(null), outcome,
         input: (event) => received.push(event), update: () => {}, render: () => {}, dispose: () => {},
       }),
     });
@@ -48,7 +49,7 @@ describe('attached to a round', () => {
       page.dispatchEvent(init(type, { code, repeat }));
     const pointer = (type: string, clientX: number, clientY: number, pointerId = 1) =>
       canvas.dispatchEvent(init(type, { clientX, clientY, pointerId, pointerType: 'touch', button: 0 }));
-    return { session, source, canvas, received, key, pointer };
+    return { session, source, canvas, outcome, received, key, pointer };
   }
 
   afterEach(() => vi.unstubAllGlobals());
@@ -94,6 +95,35 @@ describe('attached to a round', () => {
     pointer('pointerdown', 20, 40);
     pointer('pointerdown', 60, 80);
     expect(received.map((event) => 'phase' in event && event.phase)).toEqual(['down', 'cancel', 'down']);
+  });
+
+  it.each(['playing', 'paused', 'ended'] as const)('consumes a touch move while %s, so that no fling takes the next tap', (phase) => {
+    const { session, canvas, outcome, key } = setup();
+    if (phase === 'paused') session.pause();
+    if (phase === 'ended') {
+      outcome.value = { result: 'lost', message: '' };
+      key('keydown', 'ArrowLeft'); // the session reads the outcome after an input
+    }
+    expect(session.state.peek().phase).toBe(phase);
+    const move = init('touchmove', {});
+    canvas.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(true);
+  });
+
+  it('leaves alone the start of a touch, a move that cannot be cancelled and a detached canvas', () => {
+    const { source, canvas } = setup();
+    const start = init('touchstart', {});
+    canvas.dispatchEvent(start);
+    expect(start.defaultPrevented).toBe(false);
+    // Chromium logs an error when a page tries to cancel such a move.
+    const late = new Event('touchmove', { cancelable: false });
+    const preventDefault = vi.spyOn(late, 'preventDefault');
+    canvas.dispatchEvent(late);
+    expect(preventDefault).not.toHaveBeenCalled();
+    source.dispose();
+    const move = init('touchmove', {});
+    canvas.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(false);
   });
 
   it('releases what is held when it is detached', () => {
