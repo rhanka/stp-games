@@ -11,7 +11,7 @@ Play at <https://rhanka.github.io/stp-games/>.
 
 ## Run it locally
 
-You need Node.js 22.12 or later.
+You need Node.js 22.12 or later. CI uses the version in `.nvmrc`.
 
 ```sh
 npm ci
@@ -19,6 +19,7 @@ npm run dev
 ```
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
+CI also plays every game in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
 ## Installation and offline play
