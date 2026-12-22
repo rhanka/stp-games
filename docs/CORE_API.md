@@ -38,6 +38,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
 
+## Catalogue
+
+A game can declare `meta.categories` and `cover`, the round shown on its picture. Both are optional: see [CATALOGUE.md](CATALOGUE.md).
+
 ## Tests
 
 `src/shell/games.test.ts` checks every game against the contract: metadata, each option, no `Math.random`, a stable `render`.

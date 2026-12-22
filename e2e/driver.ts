@@ -211,7 +211,8 @@ export class Driver {
       return;
     }
     await expect(target).toBeVisible();
-    for (let i = 0; i < 100; i++) {
+    // Two stops per game in the catalogue: enough for a hundred games.
+    for (let i = 0; i < 250; i++) {
       if (await target.evaluate((element) => element === document.activeElement)) {
         await this.page.keyboard.press('Enter');
         return;
