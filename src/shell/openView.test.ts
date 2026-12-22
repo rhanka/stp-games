@@ -1,0 +1,204 @@
+import { signal } from '@preact/signals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GameModule, Outcome } from '../core/contract';
+import { createSession, type RoundEvent } from '../core/session';
+import { createTutorial } from '../core/tutorial';
+import { failed3D, openView as open, type ViewEvents } from './openView';
+import { createStartForm } from './startForm';
+
+const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+const draw = vi.fn();
+const openView = <R>(session: Parameters<typeof open>[0], create: (scene: boolean, events: ViewEvents) => R) => open(session, create, draw);
+beforeEach(() => {
+  vi.clearAllMocks();
+  failed3D.value = false;
+});
+afterEach(() => expect(error).not.toHaveBeenCalled());
+
+/** A round of a game that opens in 3D, with or without a 2D view beside it. */
+function setup(views: string[], options: Record<string, string> = {}) {
+  const randoms: number[] = [];
+  const module: GameModule = {
+    meta: {
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 },
+      options: [{ id: 'vue', label: 'Vue', choices: views.map((value) => ({ value, label: value })), default: '3d' }],
+    },
+    create(ctx) {
+      randoms.push(ctx.random());
+      const outcome = signal<Outcome | null>(null);
+      return {
+        status: signal(''), score: signal(null), outcome,
+        input() { outcome.value = { result: 'finished', message: 'Fini' }; }, update() {}, render() {}, dispose() {},
+        render3d: ctx.options.vue === '3d' ? () => {} : undefined,
+      };
+    },
+  };
+  const events: RoundEvent[] = [];
+  let seed = 0;
+  const session = createSession(module, { policy: { refusal: () => null, record: (event) => events.push(event) }, seed: () => ++seed });
+  session.start(options);
+  const in3D = () => {
+    const state = session.state.value;
+    return 'game' in state && state.game.render3d !== undefined;
+  };
+  return { module, session, events, randoms, in3D };
+}
+
+/** A device where 3D cannot start. */
+const only2D = (scene: boolean) => {
+  if (scene) throw new Error('no 3D here');
+  return 'flat';
+};
+
+it('opens the view that the options ask for', () => {
+  const create = vi.fn((scene: boolean) => scene);
+  expect(openView(setup(['2d', '3d']).session, create)).toEqual({ renderer: true, scene: true });
+  expect(openView(setup(['2d', '3d'], { vue: '2d' }).session, create)).toEqual({ renderer: false, scene: false });
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(warn).not.toHaveBeenCalled();
+});
+
+it('goes on in 2D, in the same round, when 3D cannot start', () => {
+  const { session, events, randoms, in3D } = setup(['2d', '3d']);
+  expect(in3D()).toBe(true);
+  expect(openView(session, only2D)).toEqual({ renderer: 'flat', scene: false });
+  expect(in3D()).toBe(false);
+  expect(session.state.value.phase).toBe('playing');
+  expect(session.blocked.value).toBeNull();
+  expect(events.map(({ type }) => type)).toEqual(['round-start']);
+  expect(randoms[1]).toBe(randoms[0]);
+  session.restart();
+  expect(in3D()).toBe(false);
+});
+
+it.each([
+  ['3D', (scene: boolean) => String(scene), true],
+  ['2D when 3D cannot start', only2D, false],
+])('keeps one view for all the steps of a tutorial: %s', (_, create, expected) => {
+  const { module } = setup(['2d', '3d']);
+  const steps = [{ text: 'Un.' }, { text: 'Deux.', start: { seed: 2 } }, { text: 'Trois.', start: { options: { vue: expected ? '2d' : '3d' } } }];
+  const tutorial = createTutorial({ ...module, meta: { ...module.meta, tutorial: steps } })!;
+  const { session } = tutorial;
+  const in3D = () => {
+    const state = session.state.value;
+    return 'game' in state && state.game.render3d !== undefined;
+  };
+  expect(openView(session, create).scene).toBe(expected);
+  for (const _step of steps) {
+    expect(in3D()).toBe(expected);
+    tutorial.retry();
+    expect(in3D()).toBe(expected);
+    expect(session.state.value.phase).toBe('playing');
+    tutorial.next();
+  }
+  tutorial.stop();
+});
+
+it('throws when no view can start', () => {
+  expect(() => openView(setup(['3d']).session, only2D)).toThrow('no 3D here');
+  const nothing = () => { throw new Error('no WebGL2'); };
+  expect(() => openView(setup(['2d', '3d']).session, nothing)).toThrow('no WebGL2');
+});
+
+it('shows 2D in the form after a failure, and tries 3D again only when the player chooses it', () => {
+  const { module, session, in3D } = setup(['2d', '3d']);
+  const form = createStartForm(module.meta);
+  const create = vi.fn(only2D);
+  const play = () => {
+    create.mockClear();
+    session.start(form.options.value);
+    openView(session, create);
+    return create.mock.calls.map(([scene]) => scene);
+  };
+  expect([form.options.value.vue, form.viewNote.value]).toEqual(['3d', null]);
+  expect(play()).toEqual([true, false]);
+  expect(form.options.value.vue).toBe('2d');
+  expect(form.viewNote.value).toContain('choisissez 3D pour réessayer');
+  expect(play()).toEqual([false]);
+  // The page of a game can be left and opened again during the visit.
+  expect(createStartForm(module.meta).options.value.vue).toBe('2d');
+
+  form.choose('vue', '3d');
+  expect([form.options.value.vue, form.viewNote.value]).toEqual(['3d', null]);
+  expect(play()).toEqual([true, false]);
+  expect([form.options.value.vue, in3D()]).toEqual(['2d', false]);
+});
+
+/** Opens the view in 3D, and gives the events of its context. */
+function openIn3D(session: Parameters<typeof open>[0]) {
+  let events!: ViewEvents;
+  const view = openView(session, (_, given) => { events = given; });
+  expect(view.scene).toBe(true);
+  return { view, events };
+}
+
+it('goes on in 3D when the scene comes back', () => {
+  const { session, in3D } = setup(['2d', '3d']);
+  const { view, events } = openIn3D(session);
+  events.onLost();
+  expect(session.blocked.value).not.toBeNull();
+  events.onRestore();
+  expect([session.blocked.value, view.scene, in3D(), failed3D.value]).toEqual([null, true, true, false]);
+  expect(draw).toHaveBeenCalledOnce();
+});
+
+it('starts the same round again in 2D when the scene does not come back', () => {
+  const { session, events: rounds, randoms, in3D } = setup(['2d', '3d']);
+  const { view, events } = openIn3D(session);
+  session.tick(0.5);
+  events.onLost();
+  events.onRestore(new Error('no scene'));
+  expect([session.blocked.value, view.scene, in3D(), failed3D.value]).toEqual([null, false, false, true]);
+  expect(randoms).toEqual([randoms[0], randoms[0]]);
+  expect(draw).toHaveBeenCalledOnce();
+  expect(session.state.value.phase).toBe('paused');
+  session.resume();
+  expect(session.state.value.phase).toBe('playing');
+  session.stop();
+  // One round for the policy, with the time played before the loss.
+  expect(rounds).toMatchObject([{ type: 'round-start' }, { type: 'round-end', activeSeconds: 0.5 }]);
+});
+
+it('plays the next round in 2D when the scene is lost after the end', () => {
+  const { session, in3D } = setup(['2d', '3d']);
+  const { events } = openIn3D(session);
+  session.input({ type: 'action', action: 'primary', phase: 'down' });
+  expect(session.state.value.phase).toBe('ended');
+  events.onLost();
+  events.onRestore(new Error('no scene'));
+  expect(session.state.value.phase).toBe('ended');
+  session.restart();
+  expect([session.state.value.phase, in3D()]).toEqual(['playing', false]);
+});
+
+it('says that a game without a 2D view cannot be shown when its scene does not come back', () => {
+  const { session } = setup(['3d']);
+  const { events } = openIn3D(session);
+  events.onLost();
+  events.onRestore(new Error('no scene'));
+  expect(session.blocked.value).toContain('ne peut pas afficher le jeu');
+  expect(error).toHaveBeenCalledOnce();
+  error.mockClear();
+});
+
+it('opens the tutorial in the view of the player, and keeps 2D when the scene is lost after the end of a game', () => {
+  const { module } = setup(['2d', '3d']);
+  const withSteps = { ...module, meta: { ...module.meta, tutorial: [{ text: 'Un.' }, { text: 'Deux.' }] } };
+  const in3D = ({ session }: { session: Parameters<typeof open>[0] }) => {
+    const state = session.state.peek();
+    return 'game' in state && state.game.render3d !== undefined;
+  };
+  const flat = createTutorial(withSteps, '2d')!;
+  expect(in3D(flat)).toBe(false);
+  flat.stop();
+
+  const solid = createTutorial(withSteps, '3d')!;
+  const { events } = openIn3D(solid.session);
+  solid.session.input({ type: 'action', action: 'primary', phase: 'down' });
+  events.onLost();
+  events.onRestore(new Error('no scene'));
+  solid.next();
+  expect([solid.session.state.value.phase, in3D(solid)]).toEqual(['playing', false]);
+  solid.stop();
+});

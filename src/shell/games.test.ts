@@ -75,7 +75,8 @@ for (const [path, module] of Object.entries(modules)) {
         throw new Error('Use ctx.random, not Math.random');
       });
       try {
-        const game = module.create(createTestContext({ meta, options }));
+        const context = createTestContext({ meta, options });
+        const game = module.create(context);
         for (const reducedMotion of [false, true]) {
           const r = createRecordingRenderer({ ...meta.view, reducedMotion });
           game.render(r);
@@ -93,7 +94,8 @@ for (const [path, module] of Object.entries(modules)) {
             expectBudget(r3.stats());
           }
         }
-        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(options.vue === '3d');
+        // The view is the one of the variant, or else the default of the game.
+        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(context.options.vue === '3d');
         expect(game.status.value.trim()).not.toBe('');
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);

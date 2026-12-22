@@ -9,6 +9,7 @@ import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
+import { NO_VIEW, openView, type OpenedView } from './openView';
 
 interface GameCanvasProps {
   meta: GameMeta;
@@ -27,31 +28,25 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
     const container = stage.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const state = session.state.peek();
-    // The options choose the view, and they do not change while this canvas is shown.
-    const scene = 'game' in state && state.game.render3d !== undefined;
-    const frame = () => renderer.frame(session.render, scene ? session.render3d : undefined);
+    const frame = () => shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
-    let renderer: GLRenderer;
+    let shown: OpenedView<GLRenderer>;
     try {
-      renderer = new GLRenderer(element, {
+      shown = openView(session, (scene, events) => new GLRenderer(element, {
         view,
         theme: readTheme(dark.peek()),
         reducedMotion: motion.matches,
         scene,
-        onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
-        onRestore: () => {
-          session.block(null);
-          draw();
-        },
-      });
+        ...events,
+      }), draw);
     } catch (error) {
       console.error(error);
-      session.block('Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.');
+      session.block(NO_VIEW);
       return () => session.block(null);
     }
+    const { renderer } = shown;
 
     const fit = () => {
       const scale = Math.min(container.clientWidth / view.width, container.clientHeight / view.height);
