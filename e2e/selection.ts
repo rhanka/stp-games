@@ -5,6 +5,8 @@
  * that moves by itself and is played with swipes, and a game with timed pictures.
  */
 export const FIXED = ['aligne-4', 'serpent', 'paires'];
+/** Added to the fixed set when a renderer or the checks themselves change: a game with a 3D view. */
+export const FIXED_3D = 'petit-saut';
 
 /** Jobs that a GitHub Free account runs at the same time. */
 export const MAX_SHARDS = 20;
@@ -38,7 +40,8 @@ export function select(ids: readonly string[], files: readonly string[] | null):
   if (files === null) return { games: [...ids], reason: 'every game' };
   const touched = new Set(files.map((file) => /^src\/games\/([^/]+)\//.exec(file)?.[1]));
   const changed = ids.filter((id) => touched.has(id));
-  const games = ids.filter((id) => touched.has(id) || FIXED.includes(id));
+  const fixed = files.some((file) => /^(src\/gl(3d)?|e2e)\//.test(file)) ? [...FIXED, FIXED_3D] : FIXED;
+  const games = ids.filter((id) => touched.has(id) || fixed.includes(id));
   const shared = files.some((file) => /^(src\/(?!games\/)|e2e\/|index\.html|package|playwright|vite)/.test(file));
   return {
     games: games.length > 0 ? games : [...ids],
@@ -47,11 +50,15 @@ export function select(ids: readonly string[], files: readonly string[] | null):
   };
 }
 
-/** Deals the games out in turn, so that neighbours in the alphabet do not end up in the same job. */
-export function split(games: readonly string[]): Shard[] {
+/**
+ * Deals the games out in turn, so that neighbours in the alphabet do not end up in the same job. Those with a 3D view take
+ * twice the time: they are dealt out first, which spreads them evenly.
+ */
+export function split(games: readonly string[], idsIn3D: readonly string[] = []): Shard[] {
+  const ordered = [...games.filter((id) => idsIn3D.includes(id)), ...games.filter((id) => !idsIn3D.includes(id))];
   const count = Math.min(MAX_SHARDS, Math.ceil(games.length / GAMES_PER_SHARD));
   return Array.from({ length: count }, (_, shard) => {
-    const own = games.filter((_, i) => i % count === shard);
+    const own = ordered.filter((_, i) => i % count === shard);
     return { shard: shard + 1, games: own.join(','), count: own.length };
   });
 }

@@ -1,12 +1,10 @@
 // First job of the browser check: writes the list of parallel jobs. Usage: `node e2e/plan.ts`, Node only.
 // BASE: commit to compare with; empty for every game. GAMES: games asked for by name.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync } from 'node:fs';
+import { ids, idsIn3D } from './catalogue.ts';
 import { requested, select, split } from './selection.ts';
 
-const directory = join(import.meta.dirname, '../src/games');
-const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 const odd = ids.filter((id) => !/^[a-z0-9-]+$/.test(id));
 if (odd.length > 0) throw new Error(`Directory names must match [a-z0-9-]+: ${odd.join(', ')}`);
 
@@ -23,7 +21,7 @@ function changedFiles(base: string | undefined): string[] | null {
 
 const asked = requested(process.env.GAMES, ids);
 const { games, reason } = asked ? { games: asked, reason: 'asked for by name' } : select(ids, changedFiles(process.env.BASE));
-const shards = split(games);
+const shards = split(games, idsIn3D);
 const text = `${games.length} of ${ids.length} games in ${shards.length} jobs (${reason}).`;
 console.log(text);
 for (const { shard, games: own } of shards) console.log(`${shard}: ${own}`);

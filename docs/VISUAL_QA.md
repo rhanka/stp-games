@@ -10,7 +10,7 @@ game with the status text and the actions played under them. The table is also i
 
 | Run | Games |
 | --- | --- |
-| Pull request, push to `main` | the changed games and a fixed set of three (`FIXED` in `e2e/selection.ts`) |
+| Pull request, push to `main` | the changed games and a fixed set of three (`FIXED` in `e2e/selection.ts`), plus one with a 3D view when `src/gl/`, `src/gl3d/` or `e2e/` changes |
 | Every day at 07:23 UTC | all |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given |
 
@@ -96,7 +96,8 @@ two games at a time in each job.
 | First and last job | about 60 s together | estimated |
 
 Two hundred games in 20 jobs are ten games per job: 50 + 10 x (23 + 38) / 2 + 60 seconds, **about 7 minutes**; about 9.5 minutes on slow runners. A game with a 3D view
-counts twice, and its 3D part was never measured: at the same pace, 200 games of which 40 have one take about 8 minutes, 11 on slow runners. Two conditions:
+counts twice, and its 3D part was never measured: at the same pace, 200 games of which 40 have one take about 8 minutes, 11 on slow runners.
+The jobs share these games evenly. Two conditions:
 the 20 jobs start together, so no other workflow of the account is running, and nothing else is added to these jobs. The measures come from a catalogue of
 about ten games: the time to load a page with two hundred is unknown. The summary of each run gives the
 same projection from its own durations: trust it rather than this table. Past two hundred games, lower the time per game or the number of
