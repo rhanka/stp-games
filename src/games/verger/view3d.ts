@@ -28,6 +28,9 @@ export interface View3dHost {
   hint(): ReadonlySet<number>;
   /** Cell under the finger right now, or -1. */
   pressed(): number;
+  /** Crates as shown: they change when a harvest lands, not at the swap. Defaults to the live state. */
+  crates?(): readonly number[];
+  moss?(): readonly boolean[];
 }
 
 export interface View3D {
@@ -136,13 +139,14 @@ export function createView3d(host: View3dHost): View3D {
       const st = host.state();
       r3.begin(camera, c.look);
       drawGarden(r3, c, cols, rows);
+      const shownMoss = host.moss?.() ?? st.moss;
       for (let cell = 0; cell < cols * rows; cell++) {
         if (!st.playable[cell]) continue;
         const x = worldX(cell);
         const z = worldZ(cell);
         const even = (colOf(st, cell) + rowOf(st, cell)) % 2 === 0;
         r3.box(x, -0.09, z, 0.95, 0.18, 0.95, even ? c.slabEven : c.slabOdd, 0.04);
-        if (st.moss[cell]) {
+        if (shownMoss[cell]) {
           r3.box(x, 0.025, z, 0.78, 0.05, 0.78, c.moss, 0.02);
           r3.box(x - 0.2, 0.06, z - 0.15, 0.3, 0.05, 0.3, c.mossLight, 0.02);
         }
@@ -157,12 +161,13 @@ export function createView3d(host: View3dHost): View3D {
         r3.shadow(x + 0.05, 0.012, z + 0.04, 0.66 * f.scale, 0.66 * f.scale);
         drawFruit3D(r3, c, f, x, z);
       }
+      const crates = host.crates?.() ?? st.crate;
       for (let cell = 0; cell < cols * rows; cell++) {
-        if (!st.playable[cell] || st.crate[cell] === 0) continue;
+        if (!st.playable[cell] || crates[cell] === 0) continue;
         const x = worldX(cell);
         const z = worldZ(cell);
         r3.shadow(x + 0.05, 0.012, z + 0.04, 0.98, 0.98);
-        drawCrate3D(r3, c, x, z, st.crate[cell]);
+        drawCrate3D(r3, c, x, z, crates[cell]);
       }
       const mark = (cell: number, color: Color, y: number, size: number) => {
         if (cell < 0 || !st.playable[cell]) return;

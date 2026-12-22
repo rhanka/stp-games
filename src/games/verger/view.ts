@@ -67,6 +67,9 @@ export interface BoardViewOpts {
   readonly hintPulse: number;
   /** Cell under the finger right now, or -1. */
   readonly pressedCell: number;
+  /** Crates and moss as shown to the player: they change when a harvest lands, not when a swap starts. Defaults to the live state. */
+  readonly crates?: readonly number[];
+  readonly moss?: readonly boolean[];
 }
 
 const poly = (
@@ -261,7 +264,7 @@ export function drawBoard(r: Renderer, p: Palette, state: RunState, display: rea
     const y = geom.originY + rowOf(state, cell) * geom.cell + 2;
     const even = (colOf(state, cell) + rowOf(state, cell)) % 2 === 0;
     r.rect(x, y, geom.cell - 4, geom.cell - 4, even ? theme.surface : withAlpha(theme.surface, 0.55), { radius: 9 });
-    if (state.moss[cell]) drawMoss(r, p, centreX(geom, colOf(state, cell)), centreY(geom, rowOf(state, cell)), geom.cell, cell);
+    if ((opts.moss ?? state.moss)[cell]) drawMoss(r, p, centreX(geom, colOf(state, cell)), centreY(geom, rowOf(state, cell)), geom.cell, cell);
   }
   for (const f of display) {
     const cx = fracX(geom, f.x);
@@ -271,8 +274,9 @@ export function drawBoard(r: Renderer, p: Palette, state: RunState, display: rea
     if (f.leaf) drawLeafToken(r, p, cx, cy, geom.cell);
   }
   for (let cell = 0; cell < state.cols * state.rows; cell++) {
-    if (!state.playable[cell] || state.crate[cell] === 0) continue;
-    drawCrate(r, p, centreX(geom, colOf(state, cell)), centreY(geom, rowOf(state, cell)), geom.cell, state.crate[cell]);
+    const crates = opts.crates ?? state.crate;
+    if (!state.playable[cell] || crates[cell] === 0) continue;
+    drawCrate(r, p, centreX(geom, colOf(state, cell)), centreY(geom, rowOf(state, cell)), geom.cell, crates[cell]);
   }
   const strokeCell = (cell: number, color: Color, width: number, inset: number) => {
     const x = geom.originX + colOf(state, cell) * geom.cell + inset;

@@ -152,6 +152,10 @@ function create(ctx: GameContext): GameInstance {
   let pendingOutcome: Outcome | null = null;
 
   let shown: ShownCounters = { score: 0, gathered: 0, cratesFreed: 0, mossLeft: 0, leavesGot: 0, moves: 0 };
+  // Crates and moss as shown: like the counters, they change when a harvest
+  // lands, not when the swap starts.
+  let shownCrates: number[] = [];
+  let shownMoss: boolean[] = [];
   const syncShown = () => {
     shown.score = state.score;
     shown.gathered = state.gathered;
@@ -159,6 +163,10 @@ function create(ctx: GameContext): GameInstance {
     shown.mossLeft = state.mossLeft;
     shown.leavesGot = state.leavesGot;
     shown.moves = state.movesLeft;
+    if (shownCrates.length !== state.crate.length) shownCrates = [...state.crate];
+    else for (let i = 0; i < state.crate.length; i++) shownCrates[i] = state.crate[i];
+    if (shownMoss.length !== state.moss.length) shownMoss = [...state.moss];
+    else for (let i = 0; i < state.moss.length; i++) shownMoss[i] = state.moss[i];
   };
 
   let selected: Set<number> = new Set();
@@ -429,6 +437,8 @@ function create(ctx: GameContext): GameInstance {
     cursor: () => cursor,
     hint: () => hintCells,
     pressed: () => pressedCell,
+    crates: () => shownCrates,
+    moss: () => shownMoss,
   };
 
   const finishPlan = () => {
@@ -901,7 +911,7 @@ function create(ctx: GameContext): GameInstance {
         } else if (phase === 'pop' && phaseT >= POP_TIME) {
           phase = 'fall';
           phaseT -= POP_TIME;
-          // The harvest has landed: only now do score and goal move.
+          // The harvest has been gathered: only now do score, goal, crates and moss move.
           const st = stage();
           if (st) {
             shown.score = st.scoreAfter;
@@ -909,6 +919,8 @@ function create(ctx: GameContext): GameInstance {
             shown.cratesFreed = st.cratesFreedAfter;
             shown.mossLeft = st.mossLeftAfter;
             shown.leavesGot = st.leavesGotAfter;
+            for (const cell of st.cratesBrokenAt) if (shownCrates[cell] > 0) shownCrates[cell]--;
+            for (const cell of st.mossClearedAt) shownMoss[cell] = false;
           }
         } else if (phase === 'fall' && phaseT >= FALL_TIME) {
           phaseT -= FALL_TIME;
@@ -974,6 +986,8 @@ function create(ctx: GameContext): GameInstance {
         hint: hintCells,
         hintPulse: r.reducedMotion ? 0.5 : (hintT * 1.6) % 1,
         pressedCell,
+        crates: shownCrates,
+        moss: shownMoss,
       });
     }
     drawHud(r, palette, hudInfo);

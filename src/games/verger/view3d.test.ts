@@ -9,7 +9,7 @@ import { boardGeom } from './layout';
 import { createView3d, FRUIT_PICK_Y } from './view3d';
 import { LEVELS, levelById } from './levels';
 import module from './index';
-import { colOf, createRun, planSwap, rowOf, solveRun } from './rules';
+import { colOf, createRun, planSwap, possibleMoves, rowOf, solveRun, type Swap } from './rules';
 
 const { meta } = module;
 
@@ -240,6 +240,83 @@ describe('3D view', () => {
         expect(view.cellAtPoint(x, y), `level ${levelId} edge assist`).toBe(edgeCell);
       }
     }
+  });
+
+  it('changes crates and moss when the harvest lands, not at the start of the swap', () => {
+    const findFirstSwap = (
+      levelId: number,
+      pick: (plan: NonNullable<ReturnType<typeof planSwap>>, layersBefore: readonly number[]) => number,
+    ): { seed: number; swap: Swap; cell: number } | null => {
+      for (let seed = 1; seed <= 30; seed++) {
+        const probeRandom = createRandom(seed);
+        const probe = createRun(levelById(levelId), probeRandom);
+        for (const move of possibleMoves(probe)) {
+          const random = createRandom(seed);
+          const state = createRun(levelById(levelId), random);
+          const layersBefore = [...state.crate];
+          const plan = planSwap(state, move, random, true);
+          if (!plan) continue;
+          const cell = pick(plan, layersBefore);
+          if (cell >= 0) return { seed, swap: move, cell };
+        }
+      }
+      return null;
+    };
+    const playSwap = (levelId: number, seed: number, swap: Swap) => {
+      const game = create3d(levelId, seed);
+      const [ax, ay] = shownPoint(game, levelId, swap.a);
+      const [bx, by] = shownPoint(game, levelId, swap.b);
+      tap(game, ax, ay);
+      tap(game, bx, by);
+      return game;
+    };
+    const centreOf = (levelId: number, cell: number) => {
+      const level = levelById(levelId);
+      return [colOf(level, cell) - (level.cols - 1) / 2, rowOf(level, cell) - (level.rows - 1) / 2] as const;
+    };
+
+    const crateCase = findFirstSwap(3, (plan, layersBefore) =>
+      plan.stages[0].cratesBrokenAt.find((cell) => layersBefore[cell] === 1) ?? -1,
+    );
+    expect(crateCase, 'a swap freeing a one-layer crate should exist').not.toBeNull();
+    const crateGame = playSwap(3, crateCase!.seed, crateCase!.swap);
+    const [cwx, cwz] = centreOf(3, crateCase!.cell);
+    const rimBoxes = (game: GameInstance) =>
+      scene(game, true)
+        .shapes('box')
+        .filter(
+          (s) =>
+            Math.abs(s.position[0] - cwx) <= 0.5 &&
+            Math.abs(s.position[2] - cwz) <= 0.5 &&
+            s.size[0] >= 0.9 &&
+            s.position[1] > 0.03 &&
+            s.position[1] < 0.7,
+        );
+    advance(crateGame, 0.08); // the swap is running, the harvest has not landed
+    expect(rimBoxes(crateGame).length, 'crate still standing during the swap').toBeGreaterThan(0);
+    advance(crateGame, 0.35); // harvest gathered: the crate is gone
+    expect(rimBoxes(crateGame).length, 'crate gone once the harvest lands').toBe(0);
+
+    const mossCase = findFirstSwap(5, (plan) => plan.stages[0].mossClearedAt[0] ?? -1);
+    expect(mossCase, 'a swap clearing moss should exist').not.toBeNull();
+    const mossGame = playSwap(5, mossCase!.seed, mossCase!.swap);
+    const [mwx, mwz] = centreOf(5, mossCase!.cell);
+    const mossBoxes = (game: GameInstance) =>
+      scene(game, true)
+        .shapes('roundedBox')
+        .filter(
+          (s) =>
+            Math.abs(s.position[0] - mwx) <= 0.2 &&
+            Math.abs(s.position[2] - mwz) <= 0.2 &&
+            s.size[0] > 0.7 &&
+            s.size[0] <= 0.9 &&
+            s.position[1] >= 0 &&
+            s.position[1] < 0.1,
+        );
+    advance(mossGame, 0.08);
+    expect(mossBoxes(mossGame).length, 'moss still there during the swap').toBeGreaterThan(0);
+    advance(mossGame, 0.35);
+    expect(mossBoxes(mossGame).length, 'moss gone once the harvest lands').toBe(0);
   });
 
   it('gives each of the six fruits a different silhouette, grey included', () => {
