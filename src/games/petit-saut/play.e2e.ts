@@ -1,21 +1,17 @@
 import { expect } from '@playwright/test';
-import type { Direction, PlayFullRound } from '../../../e2e/play';
+import type { PlayFullRound } from '../../../e2e/play';
+import { CHOICES, FORWARD, HOPS } from './fullRound';
 
-/** When the way ahead is closed, look for another one on each side, then behind. */
-const DETOURS: readonly Direction[] = ['right', 'right', 'left', 'left', 'left', 'down'];
-
-/** In 3D, hops forward without looking until the hedgehog rolls up. */
-const play: PlayFullRound = async ({ page, status, choose, start, tap, swipe }) => {
-  await choose('3D');
+/** In 3D, hops onto the first lane and waits there until the hedgehog rolls up. */
+const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
+  for (const label of CHOICES) await choose(label);
   await start();
-  const end = page.getByRole('heading', { name: 'Partie terminée', exact: true });
-  let detour = 0;
-  await expect(async () => {
-    if (await end.isVisible()) return;
-    if ((await status.textContent())?.startsWith('Passage fermé')) await swipe(DETOURS[detour++ % DETOURS.length]);
-    else await tap(0.5, 0.4);
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ timeout: 60_000, intervals: [200] });
+  for (const ahead of HOPS) {
+    await expect(status).toHaveText(ahead);
+    await tap(FORWARD.x, FORWARD.y);
+  }
+  // At most 9 s of game time. A frame longer than 0.1 s slows the game down, so a slow runner needs more.
+  await expect(page.getByRole('heading', { name: 'Partie terminée', exact: true })).toBeVisible({ timeout: 60_000 });
 };
 
 export default play;

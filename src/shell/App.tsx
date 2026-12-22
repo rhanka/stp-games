@@ -1,11 +1,10 @@
 import type { GameModule } from '../core/contract';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
-import { Button, Tag } from './components';
+import { Shelf } from './catalogue/Shelf';
+import { Button } from './components';
 import { GamePage } from './GamePage';
-import { catalogueHref, gameHref, route } from './router';
-
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
+import { catalogueHref, route } from './router';
 
 /** Shown on the catalogue only, never during a round. */
 function UpdateNotice() {
@@ -40,18 +39,7 @@ function Catalogue({ games }: { games: GameModule[] }) {
       <p class="lead">Des jeux libres et gratuits, sans publicité ni compte.</p>
       <UpdateNotice />
       <Install />
-      {games.length === 0 && <p>Aucun jeu n’est disponible pour le moment.</p>}
-      <ul class="cards">
-        {games.map(({ meta }) => (
-          <li key={meta.id}>
-            <a class="card" href={gameHref(meta.id)}>
-              <h2>{meta.title}</h2>
-              <p>{meta.summary}</p>
-              <Tag>{players[meta.players]}</Tag>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
     </main>
   );
 }

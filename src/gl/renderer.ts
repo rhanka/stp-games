@@ -64,31 +64,34 @@ export interface GLRendererInit {
   scene?: boolean;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
-  /** Called when a new frame is needed after a restored context. */
-  onRestore(): void;
+  /**
+   * Called when a new frame is needed after a restored context. With an error, the scene could not be built again:
+   * the renderer goes on without it, in 2D only.
+   */
+  onRestore(sceneError?: unknown): void;
 }
 
 export class GLRenderer implements Renderer {
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   theme: Theme;
   reducedMotion: boolean;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private readonly onLost: () => void;
-  private readonly onRestore: () => void;
+  private readonly onRestore: (sceneError?: unknown) => void;
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
   private scale = 1;
   private atlas!: GlyphAtlas;
-  private readonly scene: SceneRenderer | null;
+  private scene: SceneRenderer | null = null;
   private program!: WebGLProgram;
   private vertexArray!: WebGLVertexArrayObject;
   private buffer!: WebGLBuffer;
   private uniforms!: { view: WebGLUniformLocation | null; scale: WebGLUniformLocation | null };
 
-  /** Throws when WebGL2 is not available. */
+  /** Throws when WebGL2 is not available or the scene cannot be built, and then leaves nothing on the context. */
   constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene === true });
     if (!gl) throw new Error('WebGL2 is not available');
@@ -100,10 +103,26 @@ export class GLRenderer implements Renderer {
     this.reducedMotion = init.reducedMotion;
     this.onLost = init.onLost;
     this.onRestore = init.onRestore;
-    this.setup();
-    this.scene = init.scene ? new SceneRenderer(gl, init) : null;
+    try {
+      this.setup();
+      if (init.scene) this.scene = new SceneRenderer(gl, init);
+    } catch (error) {
+      gl.deleteProgram(this.program);
+      gl.deleteVertexArray(this.vertexArray);
+      gl.deleteBuffer(this.buffer);
+      gl.deleteTexture(this.atlas?.texture);
+      throw error;
+    }
     canvas.addEventListener('webglcontextlost', this.handleLost);
     canvas.addEventListener('webglcontextrestored', this.handleRestored);
+  }
+
+  /** Changes the logical size, so that one context can draw several games. Call `resize` next. */
+  setView(view: { width: number; height: number }) {
+    this.width = view.width;
+    this.height = view.height;
+    this.scale = this.canvas.width / view.width;
+    this.scene?.setView(view);
   }
 
   /** Fits the drawing buffer to a CSS size. */
@@ -119,11 +138,11 @@ export class GLRenderer implements Renderer {
 
   /**
    * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it.
-   * Does nothing while the context is lost.
+   * Does nothing and returns false while the context is lost.
    */
-  frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void) {
+  frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): boolean {
     const { gl, scene } = this;
-    if (gl.isContextLost()) return;
+    if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
     if (solid) scene.frame(drawScene, this.theme, this.reducedMotion, this.canvas.width, this.canvas.height);
     if (scene) this.bind();
@@ -135,6 +154,7 @@ export class GLRenderer implements Renderer {
     if (!solid) this.clear();
     draw(this);
     this.flush();
+    return true;
   }
 
   /** Releases the context at once: browsers keep only a few alive. */
@@ -302,7 +322,14 @@ export class GLRenderer implements Renderer {
 
   private readonly handleRestored = () => {
     this.setup();
-    this.scene?.setup();
+    try {
+      this.scene?.setup();
+    } catch (error) {
+      this.scene = null;
+      this.bind();
+      this.onRestore(error);
+      return;
+    }
     this.onRestore();
   };
 }

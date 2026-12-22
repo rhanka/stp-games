@@ -29,6 +29,12 @@ const shown = (camera: Camera, x: number, y: number, z: number) => {
 };
 
 describe('3D view', () => {
+  it('is the default, and gives way to the choice of the player', () => {
+    const opened = (options: Record<string, string>) => module.create(createTestContext({ meta, options })).render3d !== undefined;
+    expect(opened({})).toBe(true);
+    expect(opened({ vue: '2d' })).toBe(false);
+  });
+
   it('keeps the rules: the same requests give the same round in both views', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const rounds = ['2d', '3d'].map((vue) => {
