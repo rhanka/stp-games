@@ -39,8 +39,48 @@
   font-size: 1rem;
 }
 
+.count-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--st-foundation-spacing-3);
+  max-width: 40rem;
+  margin-top: var(--st-foundation-spacing-1);
+}
+
+.only {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-foundation-spacing-2);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.only input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--st-semantic-action-primary);
+}
+
+.educational-icon {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tag .educational-icon {
+  margin-inline-end: 0.25em;
+  vertical-align: -0.2em;
+}
+
 .count {
-  margin-top: var(--st-foundation-spacing-2);
   color: var(--st-semantic-text-secondary);
   font-size: var(--st-typography-label-size);
 }

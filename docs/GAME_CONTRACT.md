@@ -37,6 +37,7 @@ export interface GameMeta {
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
+  educational?: boolean;            // teaches while playing; false when missing
 }
 
 export interface GameOption {

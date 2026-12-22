@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
 import { existingGames } from './existingGames';
-import { arrange, categoryLabels, matches, normalise } from './organise';
+import { arrange, categoryLabels, isEducational, matches, normalise } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -55,6 +55,24 @@ it('prefers what a game declares over the shared file', () => {
   expect(categoryLabels(game(id, 'Ancien').meta)).toHaveLength(categories.length);
   expect(categoryLabels(game(id, 'Ancien', { categories: ['cartes'] }).meta)).toEqual(['Cartes']);
   expect(matches(game(id, 'Ancien', { categories: [] }).meta, 'reflexion')).toBe(false);
+});
+
+it('counts a game as educational only when it says so, in its metadata first', () => {
+  const [known] = Object.entries(existingGames).find(([, { educational }]) => educational)!;
+  expect(isEducational(game('new', 'Nouveau').meta)).toBe(false);
+  expect(isEducational(game('new', 'Nouveau', { educational: true }).meta)).toBe(true);
+  expect(isEducational(game(known, 'Ancien').meta)).toBe(true);
+  expect(isEducational(game(known, 'Ancien', { educational: false }).meta)).toBe(false);
+});
+
+it('keeps only the educational games when asked, and finds them by their tag', () => {
+  const some = [...games, game('m', 'Mésange', { educational: true })];
+  const ids = (query: string, only: boolean) =>
+    arrange(some, query, { ...DEFAULTS, pinned: ['z', 'm'] }, only).groups.flatMap((group) => group.games.map(({ meta }) => meta.id));
+  expect(ids('', false)).toEqual(['z', 'm', 'a', 'e']);
+  expect(ids('', true)).toEqual(['m']);
+  expect(ids('educatif', false)).toEqual(['m']);
+  expect(ids('zebre', true)).toEqual([]);
 });
 
 it('describes only games that exist in the shared file', () => {
