@@ -1,0 +1,87 @@
+# Game contract (v0)
+
+One SPA hosts many small games. Stack: TypeScript strict, Preact, `@preact/signals`, WebGL2, Vite, Vitest, npm.
+No game engine, no other runtime dependency, no Python.
+
+## Layout and ownership
+
+| Path | Owner |
+| --- | --- |
+| `src/core/` | foundation lane: contract types, loop, input, session, random generator |
+| `src/gl/` | foundation lane: shared WebGL2 renderer |
+| `src/shell/` | foundation lane: catalogue, game page, pause, theme |
+| `src/games/<id>/` | exactly one game lane |
+
+A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
+Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file.
+A game must not import another game.
+
+## Interface (`src/core/contract.ts`)
+
+```ts
+export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
+export type InputEvent =
+  | { type: 'action'; action: Action; phase: 'down' | 'up' }
+  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
+  | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
+
+export interface GameMeta {
+  id: string;                       // equals the directory name
+  title: string;                    // French UI title, original name
+  summary: string;                  // one French sentence
+  learning: string;                 // educational intent, French
+  rules: string[];                  // short French rules
+  players: 1 | 2 | '1-2';
+  view: { width: number; height: number }; // logical size, portrait friendly
+  options?: { id: string; label: string; choices: { value: string; label: string }[]; default: string }[];
+}
+
+export interface GameContext {
+  random(): number;                 // seeded; never use Math.random
+  options: Readonly<Record<string, string>>;
+}
+
+export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
+
+export interface GameInstance {
+  status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
+  score: ReadonlySignal<number | null>;
+  outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
+  input(event: InputEvent): void;
+  update(dt: number): void;                 // seconds, fixed step 1/60
+  render(r: Renderer): void;                // draws only, no state change
+  dispose(): void;
+}
+
+export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance }
+```
+
+`src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
+
+## Renderer (`src/gl/`)
+
+Batched 2D in logical units, origin top left: `clear`, `rect` (optional corner radius, rotation), `circle`, `line`, `poly` (convex),
+`text` (glyph atlas built from system fonts), plus `r.theme`, the colours read from the design system CSS variables.
+It handles device pixel ratio, resize and WebGL context loss.
+Games take colours from `r.theme`; a colour must never be the only way to tell two pieces apart.
+
+## Shell and rounds
+
+- The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
+- It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`. The policy can refuse a new
+  round. Tonight it allows everything; round count and time limits will plug in there.
+- Nothing leaves the device: no network call at runtime, advert, tracker, account, chat or external font.
+
+## Quality bar
+
+- Playable by touch alone and by keyboard alone, at 360 x 640 and on desktop. Touch targets at least 44 CSS px.
+- Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
+- Original names, art, sounds and layouts. No third-party brand in code or UI.
+- Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
+- `npm run check` passes (types, unit tests, build).
+
+## Workstation rule
+
+Run npm commands one at a time across lanes: `flock ~/.cache/stp-games.lock npm run check`.
+No container, no watch process left running, no browser bench unless the task asks for one check.
+Commit messages are in English and carry no attribution to an AI or an agent.
