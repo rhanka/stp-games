@@ -1,14 +1,19 @@
-/** All player-visible words of Le Verger, in French and in English. The game uses `fr` for now. */
+/** All player-visible words of La cueillette, in French and in English. The game uses `fr` for now. */
 
 export interface Texts {
+  readonly title: string;
   /** Plural fruit names, by fruit index: apple, pear, plum, strawberry, cherry, grapes. */
   readonly fruits: readonly [string, string, string, string, string, string];
   readonly movesLeft: (count: number) => string;
   readonly freeMoves: string;
   readonly gatherGoal: (fruit: number, have: number, need: number) => string;
   readonly freeGoal: (have: number, need: number) => string;
-  readonly mossGoal: (left: number, total: number) => string;
-  readonly downGoal: (have: number, need: number) => string;
+  readonly orderGoal: (have: number, need: number) => string;
+  readonly ripeGoal: (have: number, need: number) => string;
+  /** Two sentences on the basket order, as shown in the rules. */
+  readonly rulesOrder: readonly [string, string];
+  /** Two sentences on picking ripe fruit, as shown in the rules. */
+  readonly rulesRipe: readonly [string, string];
   readonly levelLabel: (level: number, name: string) => string;
   readonly levelShort: (level: number) => string;
   readonly hintButton: string;
@@ -44,13 +49,22 @@ export interface Texts {
 const frFruits: Texts['fruits'] = ['Pommes', 'Poires', 'Prunes', 'Fraises', 'Cerises', 'Raisins'];
 
 export const fr: Texts = {
+  title: 'La cueillette',
   fruits: frFruits,
   movesLeft: (count) => `${count} coup${count > 1 ? 's' : ''}`,
   freeMoves: 'Sans limite',
   gatherGoal: (fruit, have, need) => `${frFruits[fruit]} ${have}/${need}`,
   freeGoal: (have, need) => `Caisses ${have}/${need}`,
-  mossGoal: (left, total) => `Mousse ${total - left}/${total}`,
-  downGoal: (have, need) => `Feuilles ${have}/${need}`,
+  orderGoal: (have, need) => `Commande ${have}/${need}`,
+  ripeGoal: (have, need) => `À point ${have}/${need}`,
+  rulesOrder: [
+    'La commande du panier demande les fruits dans l’ordre affiché : seul le fruit demandé compte pour le but.',
+    'Sers d’abord le fruit demandé, même si une plus longue ligne t’attend ailleurs.',
+  ],
+  rulesRipe: [
+    'Un fruit compte pour le but seulement cinq coups après son arrivée sur le plateau, quand la marque dorée paraît.',
+    'Laisse mûrir les fruits que tu vises, puis cueille-les à point : un fruit cueilli trop tôt ne compte pas.',
+  ],
   levelLabel: (level, name) => `Niveau ${level} · ${name}`,
   levelShort: (level) => `Niv. ${level}`,
   hintButton: 'Indice',
@@ -85,13 +99,22 @@ export const fr: Texts = {
 const enFruits: Texts['fruits'] = ['Apples', 'Pears', 'Plums', 'Strawberries', 'Cherries', 'Grapes'];
 
 export const en: Texts = {
+  title: 'Fruit Picking',
   fruits: enFruits,
   movesLeft: (count) => `${count} move${count > 1 ? 's' : ''}`,
   freeMoves: 'No limit',
   gatherGoal: (fruit, have, need) => `${enFruits[fruit]} ${have}/${need}`,
   freeGoal: (have, need) => `Crates ${have}/${need}`,
-  mossGoal: (left, total) => `Moss ${total - left}/${total}`,
-  downGoal: (have, need) => `Leaves ${have}/${need}`,
+  orderGoal: (have, need) => `Order ${have}/${need}`,
+  ripeGoal: (have, need) => `Ripe ${have}/${need}`,
+  rulesOrder: [
+    'The basket order asks for fruit in the order shown: only the fruit asked for counts toward the goal.',
+    'Serve the fruit asked for first, even if a longer line-up waits elsewhere.',
+  ],
+  rulesRipe: [
+    'A fruit counts toward the goal only five moves after it reaches the board, when the gold mark shows.',
+    'Let the fruit you aim for ripen, then pick it ripe: a fruit picked too early does not count.',
+  ],
   levelLabel: (level, name) => `Level ${level} · ${name}`,
   levelShort: (level) => `Lvl ${level}`,
   hintButton: 'Hint',

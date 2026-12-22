@@ -30,7 +30,6 @@ export interface View3dHost {
   pressed(): number;
   /** Crates as shown: they change when a harvest lands, not at the swap. Defaults to the live state. */
   crates?(): readonly number[];
-  moss?(): readonly boolean[];
 }
 
 export interface View3D {
@@ -147,17 +146,12 @@ export function createView3d(host: View3dHost): View3D {
       const st = host.state();
       r3.begin(camera, c.look);
       drawGarden(r3, c, cols, rows);
-      const shownMoss = host.moss?.() ?? st.moss;
       for (let cell = 0; cell < cols * rows; cell++) {
         if (!st.playable[cell]) continue;
         const x = worldX(cell);
         const z = worldZ(cell);
         const even = (colOf(st, cell) + rowOf(st, cell)) % 2 === 0;
         r3.box(x, -0.09, z, 0.95, 0.18, 0.95, even ? c.slabEven : c.slabOdd, 0.04);
-        if (shownMoss[cell]) {
-          r3.box(x, 0.025, z, 0.78, 0.05, 0.78, c.moss, 0.02);
-          r3.box(x - 0.2, 0.06, z - 0.15, 0.3, 0.05, 0.3, c.mossLight, 0.02);
-        }
       }
       // A low tray under the board so the holes in its shape read as holes.
       r3.box(0, -0.16, 0, cols + 0.16, 0.12, rows + 0.16, c.slabOdd);
@@ -345,7 +339,7 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
       r3.pop();
       break;
   }
-  if (f.leaf) {
+  if (f.ripe) {
     r3.push();
     r3.translate(0.3, 0.82, 0.14);
     r3.rotateY(0.6);

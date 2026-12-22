@@ -10,6 +10,7 @@ import {
   goalDone,
   hasPossibleMove,
   hintMove,
+  isRipe,
   type Placement,
   type Plan,
   planSwap,
@@ -47,7 +48,7 @@ type PendingInput =
 
 const meta: GameMeta = {
   id: 'verger',
-  title: 'Le Verger',
+  title: fr.title,
   summary: 'Échange les fruits du verger, aligne-les pour les récolter et avance de niveau en niveau.',
   learning: 'Repérer des alignements, anticiper les chutes et prévoir les effets des fruits spéciaux.',
   rules: [
@@ -57,8 +58,8 @@ const meta: GameMeta = {
     'Cinq en ligne laissent une corbeille qui récolte tout un genre de fruit.',
     'Échanger deux fruits spéciaux les combine : à découvrir !',
     'Les caisses se brisent quand le fruit dedans est récolté : libère-les toutes pour finir le niveau.',
-    'La mousse disparaît sous un fruit récolté : nettoie-la toute pour finir le niveau.',
-    'Une feuille dorée descend avec le fruit qui la porte : amène-la tout en bas pour la gagner.',
+    ...fr.rulesOrder,
+    ...fr.rulesRipe,
     'Chaque niveau a un but affiché en haut et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
     'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.',
   ],
@@ -105,7 +106,9 @@ interface DispPos {
 }
 
 function placementsOf(state: RunState): Placement[] {
-  return state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special }] : []));
+  return state.fruit.flatMap((f, cell) =>
+    f ? [{ id: f.id, cell, type: f.type, special: f.special, ripe: isRipe(state, f) }] : [],
+  );
 }
 
 function posOfCell(state: RunState, cell: number): { x: number; y: number } {
@@ -128,8 +131,8 @@ interface ShownCounters {
   score: number;
   gathered: number;
   cratesFreed: number;
-  mossLeft: number;
-  leavesGot: number;
+  orderIndex: number;
+  ripeGot: number;
   moves: number;
 }
 
@@ -139,10 +142,10 @@ function goalText(state: RunState, shown: ShownCounters): string {
       return T.gatherGoal(state.level.goal.fruit, shown.gathered, state.level.goal.count);
     case 'free':
       return T.freeGoal(shown.cratesFreed, state.cratesTotal);
-    case 'moss':
-      return T.mossGoal(shown.mossLeft, state.mossTotal);
-    case 'down':
-      return T.downGoal(shown.leavesGot, state.level.goal.count);
+    case 'order':
+      return T.orderGoal(shown.orderIndex, state.level.goal.order?.length ?? state.level.goal.count);
+    case 'ripe':
+      return T.ripeGoal(shown.ripeGot, state.level.goal.count);
   }
 }
 
@@ -164,22 +167,19 @@ function create(ctx: GameContext): GameInstance {
   let shuffleFrom: Placement[] = [];
   let pendingOutcome: Outcome | null = null;
 
-  let shown: ShownCounters = { score: 0, gathered: 0, cratesFreed: 0, mossLeft: 0, leavesGot: 0, moves: 0 };
-  // Crates and moss as shown: like the counters, they change when a harvest
+  let shown: ShownCounters = { score: 0, gathered: 0, cratesFreed: 0, orderIndex: 0, ripeGot: 0, moves: 0 };
+  // Crates as shown: like the counters, they change when a harvest
   // lands, not when the swap starts.
   let shownCrates: number[] = [];
-  let shownMoss: boolean[] = [];
   const syncShown = () => {
     shown.score = state.score;
     shown.gathered = state.gathered;
     shown.cratesFreed = state.cratesFreed;
-    shown.mossLeft = state.mossLeft;
-    shown.leavesGot = state.leavesGot;
+    shown.orderIndex = state.orderIndex;
+    shown.ripeGot = state.ripeGot;
     shown.moves = state.movesLeft;
     if (shownCrates.length !== state.crate.length) shownCrates = [...state.crate];
     else for (let i = 0; i < state.crate.length; i++) shownCrates[i] = state.crate[i];
-    if (shownMoss.length !== state.moss.length) shownMoss = [...state.moss];
-    else for (let i = 0; i < state.moss.length; i++) shownMoss[i] = state.moss[i];
   };
 
   let selected: Set<number> = new Set();
@@ -207,7 +207,7 @@ function create(ctx: GameContext): GameInstance {
   let pendingLeaveT = 0;
 
   const displayPos = new Map<number, DispPos>();
-  const displayInfo = new Map<number, { type: number; special: Placement['special'] }>();
+  const displayInfo = new Map<number, { type: number; special: Placement['special']; ripe: boolean }>();
   // Idle frames reuse the last display instead of rebuilding it sixty times a second.
   let displayDirty = true;
   let displayGen = 0;
@@ -318,7 +318,7 @@ function create(ctx: GameContext): GameInstance {
     displayPos.clear();
     displayInfo.clear();
     for (const p of placements) {
-      displayInfo.set(p.id, { type: p.type, special: p.special });
+      displayInfo.set(p.id, { type: p.type, special: p.special, ripe: p.ripe });
       displayPos.set(p.id, place(p));
     }
   };
@@ -349,7 +349,7 @@ function create(ctx: GameContext): GameInstance {
           const pos = posOfCell(state, p.cell);
           if (clearedCells.has(p.cell)) return { ...pos, scale: Math.max(0.05, 1 - e * 0.9), alpha: 1 - e };
           if (createdById.has(p.id)) {
-            displayInfo.set(p.id, { type: p.type, special: createdById.get(p.id) as Placement['special'] });
+            displayInfo.set(p.id, { type: p.type, special: createdById.get(p.id) as Placement['special'], ripe: p.ripe });
             return { ...pos, scale: 0.4 + 0.6 * e, alpha: 1 };
           }
           return { ...pos, scale: 1, alpha: 1 };
@@ -413,7 +413,7 @@ function create(ctx: GameContext): GameInstance {
     cachedBuilt = [...displayPos.entries()].flatMap(([id, pos]) => {
       const info = displayInfo.get(id);
       if (!info || pos.alpha <= 0.02) return [];
-      return [{ id, type: info.type, special: info.special, x: pos.x, y: pos.y, scale: pos.scale, alpha: pos.alpha, leaf: state.leaves.has(id) }];
+      return [{ id, type: info.type, special: info.special, x: pos.x, y: pos.y, scale: pos.scale, alpha: pos.alpha, ripe: info.ripe }];
     });
     return cachedBuilt;
   };
@@ -435,7 +435,7 @@ function create(ctx: GameContext): GameInstance {
     else placements = placementsOf(state);
     const data = placements.map((p) => {
       const pos = posOfCell(state, p.cell);
-      return { id: p.id, type: p.type, special: p.special, x: pos.x, y: pos.y, scale: 1, alpha: 1, leaf: state.leaves.has(p.id) };
+      return { id: p.id, type: p.type, special: p.special, x: pos.x, y: pos.y, scale: 1, alpha: 1, ripe: p.ripe };
     });
     cachedFinal = { key, data };
     return data;
@@ -451,7 +451,6 @@ function create(ctx: GameContext): GameInstance {
     hint: () => hintCells,
     pressed: () => pressedCell,
     crates: () => shownCrates,
-    moss: () => shownMoss,
   };
 
   const finishPlan = () => {
@@ -877,16 +876,15 @@ function create(ctx: GameContext): GameInstance {
         } else if (phase === 'pop' && phaseT >= POP_TIME) {
           phase = 'fall';
           phaseT -= POP_TIME;
-          // The harvest has been gathered: only now do score, goal, crates and moss move.
+          // The harvest has been gathered: only now do score, goal and crates move.
           const st = stage();
           if (st) {
             shown.score = st.scoreAfter;
             shown.gathered = st.gatheredAfter;
             shown.cratesFreed = st.cratesFreedAfter;
-            shown.mossLeft = st.mossLeftAfter;
-            shown.leavesGot = st.leavesGotAfter;
+            shown.orderIndex = st.orderAfter;
+            shown.ripeGot = st.ripeGotAfter;
             for (const cell of st.cratesBrokenAt) if (shownCrates[cell] > 0) shownCrates[cell]--;
-            for (const cell of st.mossClearedAt) shownMoss[cell] = false;
           }
         } else if (phase === 'fall' && phaseT >= FALL_TIME) {
           phaseT -= FALL_TIME;
@@ -904,7 +902,7 @@ function create(ctx: GameContext): GameInstance {
           phase = 'idle';
           phaseT = 0;
           idleT = 0;
-          // A shuffle can bring the last leaf down: the level ends then.
+          // A shuffle gathers nothing, so it cannot finish a level; kept general.
           if (mode === 'aventure' && goalDone(state)) {
             pending = null;
             pendingOutcome = { result: 'won', score: state.score, message: T.msgWin(state.level.id, state.level.name) };
@@ -944,7 +942,12 @@ function create(ctx: GameContext): GameInstance {
       levelText: mode === 'libre' ? T.freeLabel : T.levelShort(state.level.id),
       goalText: mode === 'libre' ? T.freeMoves : goalText(state, shown),
       movesText: Number.isFinite(shown.moves) ? T.movesLeft(shown.moves) : String(shown.score),
-      goalFruit: mode === 'aventure' && state.level.goal.kind === 'gather' ? state.level.goal.fruit : -1,
+      goalFruit:
+        mode === 'aventure' && state.level.goal.kind === 'gather'
+          ? state.level.goal.fruit
+          : mode === 'aventure' && state.level.goal.kind === 'order'
+            ? (state.level.goal.order?.[shown.orderIndex] ?? -1)
+            : -1,
     };
     if (!solid) {
       drawBoard(r, palette, state, buildDisplay(r.reducedMotion), geom, {
@@ -954,7 +957,6 @@ function create(ctx: GameContext): GameInstance {
         hintPulse: r.reducedMotion ? 0.5 : (hintT * 1.6) % 1,
         pressedCell,
         crates: shownCrates,
-        moss: shownMoss,
       });
     }
     drawHud(r, palette, hudInfo);

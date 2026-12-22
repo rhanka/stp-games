@@ -1,4 +1,4 @@
-/** The 2D view of Le Verger: board, fruit silhouettes, crates, moss, HUD and buttons. */
+/** The 2D view of La cueillette: board, fruit silhouettes, crates, ripe marks, HUD and buttons. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { BAR_Y, buttonRects, centreX, centreY, fracX, fracY, HUD_HEIGHT, VIEW } from './layout';
@@ -16,7 +16,6 @@ export interface Palette {
   readonly leafDark: Color;
   readonly wood: Color;
   readonly woodDark: Color;
-  readonly moss: Color;
   readonly mossLight: Color;
   readonly gold: Color;
   readonly shadow: Color;
@@ -40,7 +39,6 @@ export function createPalette(theme: Theme): Palette {
     leafDark: shade(theme.pieces[4], 0.5),
     wood: shade(theme.pieces[1], 0.35),
     woodDark: shade(theme.pieces[1], 0.6),
-    moss: shade(theme.pieces[4], 0.45),
     mossLight: light(theme.pieces[4], 0.25),
     gold: light(theme.pieces[5], 0.15),
     shadow: withAlpha(dark, 0.18),
@@ -56,7 +54,8 @@ export interface DisplayFruit {
   readonly y: number;
   readonly scale: number;
   readonly alpha: number;
-  readonly leaf: boolean;
+  /** Ripe right now, on a ripening level: drawn with the gold mark. */
+  readonly ripe: boolean;
 }
 
 export interface BoardViewOpts {
@@ -67,9 +66,8 @@ export interface BoardViewOpts {
   readonly hintPulse: number;
   /** Cell under the finger right now, or -1. */
   readonly pressedCell: number;
-  /** Crates and moss as shown to the player: they change when a harvest lands, not when a swap starts. Defaults to the live state. */
+  /** Crates as shown to the player: they change when a harvest lands, not when a swap starts. Defaults to the live state. */
   readonly crates?: readonly number[];
-  readonly moss?: readonly boolean[];
 }
 
 const poly = (
@@ -233,22 +231,9 @@ function drawCrate(r: Renderer, p: Palette, cx: number, cy: number, cell: number
   }
 }
 
-function drawMoss(r: Renderer, p: Palette, cx: number, cy: number, cell: number, seed: number): void {
-  const spots: readonly (readonly [number, number, number])[] = [
-    [-0.32, -0.3, 0.2],
-    [0.3, -0.34, 0.16],
-    [-0.3, 0.34, 0.15],
-    [0.34, 0.3, 0.21],
-  ];
-  spots.forEach(([dx, dy, rad], i) => {
-    if ((seed + i * 7) % 5 === 4) return;
-    r.circle(cx + dx * cell, cy + dy * cell, rad * cell, i % 2 ? p.mossLight : p.moss);
-  });
-}
-
-function drawLeafToken(r: Renderer, p: Palette, cx: number, cy: number, cell: number): void {
-  // Wholly inside the carrier's cell, up in its top-right corner, so the
-  // fruit carrying the leaf is never in doubt.
+function drawRipeToken(r: Renderer, p: Palette, cx: number, cy: number, cell: number): void {
+  // Wholly inside the fruit's cell, up in its top-right corner, so the
+  // ripe fruit is never in doubt.
   const at = (dx: number, dy: number): [number, number] => [cx + dx * cell, cy + dy * cell];
   poly(r, [at(0.04, -0.06), at(0.1, -0.28), at(0.36, -0.36), at(0.32, -0.12)], p.gold);
   const [x1, y1] = at(0.04, -0.06);
@@ -264,14 +249,13 @@ export function drawBoard(r: Renderer, p: Palette, state: RunState, display: rea
     const y = geom.originY + rowOf(state, cell) * geom.cell + 2;
     const even = (colOf(state, cell) + rowOf(state, cell)) % 2 === 0;
     r.rect(x, y, geom.cell - 4, geom.cell - 4, even ? theme.surface : withAlpha(theme.surface, 0.55), { radius: 9 });
-    if ((opts.moss ?? state.moss)[cell]) drawMoss(r, p, centreX(geom, colOf(state, cell)), centreY(geom, rowOf(state, cell)), geom.cell, cell);
   }
   for (const f of display) {
     const cx = fracX(geom, f.x);
     const cy = fracY(geom, f.y);
     r.rect(cx - geom.cell * 0.3, cy + geom.cell * 0.3, geom.cell * 0.6, geom.cell * 0.14, p.shadow, { radius: geom.cell * 0.07 });
     drawFruit2D(r, p, f.type, f.special, cx, cy, geom.cell, f.alpha, f.scale);
-    if (f.leaf) drawLeafToken(r, p, cx, cy, geom.cell);
+    if (f.ripe) drawRipeToken(r, p, cx, cy, geom.cell);
   }
   for (let cell = 0; cell < state.cols * state.rows; cell++) {
     const crates = opts.crates ?? state.crate;

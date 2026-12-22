@@ -1,11 +1,13 @@
 /**
- * Rules of Le Verger: pure seeded board logic, no DOM and no drawing.
+ * Rules of La cueillette: pure seeded board logic, no DOM and no drawing.
  *
  * Swap two neighbouring fruits to line up three or more of a kind. The lined-up
  * fruits are gathered, the ones above fall, and new chains can follow. A line
  * of four leaves an arrow fruit (row or column clearer); a line of five
  * leaves a basket that harvests a whole kind of fruit. Swapping two special
- * fruits together combines them instead of lining anything up.
+ * fruits together combines them instead of lining anything up. A level asks
+ * for one aim: gather one kind, free the crates, serve a basket order in
+ * sequence, or pick fruit ripe (five moves after it reached the board).
  */
 import { createRandom, randomInt } from '../../core/random';
 import type { LevelDef } from './levels';
@@ -17,6 +19,8 @@ export interface Fruit {
   /** 0..5, or -1 for a basket. */
   type: number;
   special: SpecialKind;
+  /** Moves played when this fruit reached the board; its age is measured from here. */
+  born: number;
 }
 
 export interface RunState {
@@ -27,19 +31,25 @@ export interface RunState {
   fruit: (Fruit | null)[];
   /** Crate layers left on each cell, 0..2. */
   readonly crate: number[];
-  readonly moss: boolean[];
-  /** Golden leaves, by carrier fruit id: how many leaves that fruit carries. */
-  readonly leaves: Map<number, number>;
   nextId: number;
+  /** Successful swaps played so far; fruit ages are counted in moves. */
+  swapCount: number;
   movesLeft: number;
   score: number;
   gathered: number;
   readonly cratesTotal: number;
   cratesFreed: number;
-  readonly mossTotal: number;
-  mossLeft: number;
-  leavesGot: number;
-  leavesTotal: number;
+  /** Fruits served toward the basket order, in sequence. */
+  orderIndex: number;
+  /** Ripe fruits picked toward a ripening goal. */
+  ripeGot: number;
+}
+
+/** Moves a fruit must spend on the board before it counts as ripe. */
+export const RIPE_AGE = 5;
+
+export function isRipe(state: RunState, fruit: Fruit): boolean {
+  return state.level.goal.kind === 'ripe' && state.swapCount - fruit.born >= RIPE_AGE;
 }
 
 export interface Swap {
@@ -58,6 +68,8 @@ export interface Placement {
   readonly cell: number;
   readonly type: number;
   readonly special: SpecialKind;
+  /** Ripe right now, on a ripening level (see isRipe). */
+  readonly ripe: boolean;
 }
 
 export interface CreatedSpecial {
@@ -75,16 +87,14 @@ export interface Stage {
   /** Every fruit after gravity and refills (for animation). */
   readonly placementAfter: readonly Placement[];
   readonly cratesBrokenAt: readonly number[];
-  readonly mossClearedAt: readonly number[];
   /** Special kinds that fired in this stage (not merely created). */
   readonly fired: readonly SpecialKind[];
   /** Cumulative counters after this step's harvest, so the progress shown follows the picture. */
   readonly scoreAfter: number;
   readonly gatheredAfter: number;
   readonly cratesFreedAfter: number;
-  readonly mossLeftAfter: number;
-  readonly leavesGotAfter: number;
-  readonly leavesDown: number;
+  readonly orderAfter: number;
+  readonly ripeGotAfter: number;
   readonly cascade: number;
 }
 
@@ -97,8 +107,8 @@ export interface Plan {
   readonly created: readonly CreatedSpecial[];
   readonly gatheredDelta: number;
   readonly cratesDelta: number;
-  readonly mossDelta: number;
-  readonly leavesDelta: number;
+  readonly orderDelta: number;
+  readonly ripeDelta: number;
   readonly scoreDelta: number;
   readonly chain: number;
 }
@@ -292,8 +302,6 @@ export function cloneRun(state: RunState): RunState {
     ...state,
     fruit: state.fruit.map((f) => (f ? { ...f } : null)),
     crate: [...state.crate],
-    moss: [...state.moss],
-    leaves: new Map(state.leaves),
   };
 }
 
@@ -302,17 +310,13 @@ export function createRun(level: LevelDef, random: () => number): RunState {
   const size = cols * rows;
   const playable = Array<boolean>(size).fill(false);
   const crate = Array<number>(size).fill(0);
-  const moss = Array<boolean>(size).fill(false);
-  const leafCells: number[] = [];
   level.shape.forEach((line, r) => {
     [...line].forEach((ch, c) => {
       const cell = idx(cols, c, r);
       if (ch === '.') return;
       playable[cell] = true;
-      if (ch === 'm') moss[cell] = true;
-      else if (ch === 'c') crate[cell] = 1;
+      if (ch === 'c') crate[cell] = 1;
       else if (ch === 'C') crate[cell] = 2;
-      else if (ch === 'l') leafCells.push(cell);
     });
   });
   let nextId = 1;
@@ -335,7 +339,7 @@ export function createRun(level: LevelDef, random: () => number): RunState {
         }
         const choices = level.fruitTypes.filter((t) => !blocked.has(t));
         const type = choices[randomInt(random, choices.length)];
-        fruit[cell] = { id: nextId++, type, special: 'none' };
+        fruit[cell] = { id: nextId++, type, special: 'none', born: 0 };
       }
     }
     return fruit;
@@ -344,64 +348,38 @@ export function createRun(level: LevelDef, random: () => number): RunState {
   for (let attempt = 0; attempt < 200 && possibleMovesOn(fruit, playable, cols, rows).length === 0; attempt++) {
     fruit = deal();
   }
-  const state: RunState = {
+  return {
     level,
     cols,
     rows,
     playable,
     fruit,
     crate,
-    moss,
-    leaves: new Map(),
     nextId,
+    swapCount: 0,
     movesLeft: level.moves > 0 ? level.moves : Number.POSITIVE_INFINITY,
     score: 0,
     gathered: 0,
     cratesTotal: crate.filter((n) => n > 0).length,
     cratesFreed: 0,
-    mossTotal: moss.filter(Boolean).length,
-    mossLeft: moss.filter(Boolean).length,
-    leavesGot: 0,
-    leavesTotal: 0,
+    orderIndex: 0,
+    ripeGot: 0,
   };
-  // A leaf rides the fruit of its cell, unless that cell is the bottom of its segment.
-  for (const cell of leafCells) {
-    const col = colOf(state, cell);
-    const segment = columnSegments(state, col).find((s) => s.includes(cell));
-    const target = segment && cell === segment[segment.length - 1] ? segment[0] : cell;
-    const f = state.fruit[target];
-    if (f) state.leaves.set(f.id, (state.leaves.get(f.id) ?? 0) + 1);
-  }
-  state.leavesTotal = [...state.leaves.values()].reduce((sum, n) => sum + n, 0);
-  return state;
 }
 
 const snapshot = (state: RunState): Placement[] =>
-  state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special }] : []));
-
-/** Lowest playable cell of each column. */
-function bottomCells(state: RunState): number[] {
-  const bottom: number[] = [];
-  for (let c = 0; c < state.cols; c++) {
-    for (let r = state.rows - 1; r >= 0; r--) {
-      const cell = idx(state.cols, c, r);
-      if (state.playable[cell]) {
-        bottom.push(cell);
-        break;
-      }
-    }
-  }
-  return bottom;
-}
+  state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special, ripe: isRipe(state, f) }] : []));
 
 interface ClearEffects {
   readonly cratesBrokenAt: number[];
-  readonly mossClearedAt: number[];
-  /** Leaves whose carrier was gathered: the cell they rode on, and how many there were. */
-  readonly pendingLeaves: { readonly cell: number; readonly count: number }[];
 }
 
-/** Gathers the fruits of `clearSet`, breaks their crates, clears their moss. Creation cells keep their fruit but not their crate or moss. */
+/**
+ * Gathers the fruits of `clearSet` and breaks their crates. Creation cells
+ * keep their fruit but not their crate. A gathered fruit serves the basket
+ * order when its kind is the one asked for next, and counts as ripe when it
+ * has spent RIPE_AGE moves on the board (worth double score).
+ */
 function applyClears(
   state: RunState,
   clearSet: ReadonlySet<number>,
@@ -416,24 +394,17 @@ function applyClears(
       effects.cratesBrokenAt.push(cell);
       if (state.crate[cell] === 0) state.cratesFreed++;
     }
-    if (state.moss[cell]) {
-      state.moss[cell] = false;
-      state.mossLeft--;
-      state.score += 20;
-      effects.mossClearedAt.push(cell);
-    }
   };
-  for (const cell of clearSet) {
+  const order = state.level.goal.order;
+  for (const cell of [...clearSet].sort((x, y) => x - y)) {
     const f = state.fruit[cell];
     if (!f) continue;
     if (f.type >= 0 && f.type === state.level.goal.fruit) state.gathered++;
-    state.score += 10 * chain;
+    if (order && state.orderIndex < order.length && f.type === order[state.orderIndex]) state.orderIndex++;
+    const ripe = isRipe(state, f);
+    if (ripe) state.ripeGot++;
+    state.score += (ripe ? 20 : 10) * chain;
     hitGround(cell);
-    const carriedLeaves = state.leaves.get(f.id) ?? 0;
-    if (carriedLeaves > 0) {
-      effects.pendingLeaves.push({ cell, count: carriedLeaves });
-      state.leaves.delete(f.id);
-    }
     state.fruit[cell] = null;
   }
   for (const [cell, kind] of creations) {
@@ -446,12 +417,8 @@ function applyClears(
   }
 }
 
-/**
- * Lets every column fall inside its segments and refills from the top.
- * Leaves whose carrier was gathered move to the fruit that lands in their cell.
- * A leaf arriving on the bottom cell of its column is brought down.
- */
-function applyGravity(state: RunState, random: () => number, pendingLeaves: ClearEffects['pendingLeaves']): number {
+/** Lets every column fall inside its segments and refills from the top; new fruits are born now, so their ripening clock starts with this move. */
+function applyGravity(state: RunState, random: () => number): void {
   for (let c = 0; c < state.cols; c++) {
     for (const segment of columnSegments(state, c)) {
       const survivors: Fruit[] = [];
@@ -479,32 +446,12 @@ function applyGravity(state: RunState, random: () => number, pendingLeaves: Clea
           id: state.nextId++,
           type: choices[randomInt(random, choices.length)],
           special: 'none',
+          born: state.swapCount,
         };
         slot--;
       }
     }
   }
-  return takeLeavesDown(state, pendingLeaves);
-}
-
-function takeLeavesDown(state: RunState, pendingLeaves: ClearEffects['pendingLeaves']): number {
-  let down = 0;
-  for (const { cell, count } of pendingLeaves) {
-    const f = state.fruit[cell];
-    if (f) state.leaves.set(f.id, (state.leaves.get(f.id) ?? 0) + count);
-  }
-  for (const cell of bottomCells(state)) {
-    const f = state.fruit[cell];
-    if (!f) continue;
-    const carried = state.leaves.get(f.id) ?? 0;
-    if (carried > 0) {
-      state.leaves.delete(f.id);
-      state.leavesGot += carried;
-      down += carried;
-      state.score += 100 * carried;
-    }
-  }
-  return down;
 }
 
 function lineCells(state: RunState, cell: number, kind: 'row' | 'col'): number[] {
@@ -606,27 +553,25 @@ function executeStage(
   fired: readonly SpecialKind[] = [],
 ): Stage {
   const placementBefore = record ? snapshot(state) : [];
-  const effects: ClearEffects = { cratesBrokenAt: [], mossClearedAt: [], pendingLeaves: [] };
+  const effects: ClearEffects = { cratesBrokenAt: [] };
   applyClears(state, clearSet, creations, chain, effects);
   const created: CreatedSpecial[] = [...creations].flatMap(([cell, kind]) => {
     const f = state.fruit[cell];
     return f ? [{ cell, id: f.id, kind }] : [];
   });
-  const leavesDown = applyGravity(state, random, effects.pendingLeaves);
+  applyGravity(state, random);
   return {
     cleared: [...clearSet],
     created,
     placementBefore,
     placementAfter: record ? snapshot(state) : [],
     cratesBrokenAt: effects.cratesBrokenAt,
-    mossClearedAt: effects.mossClearedAt,
     fired,
     scoreAfter: state.score,
     gatheredAfter: state.gathered,
     cratesFreedAfter: state.cratesFreed,
-    mossLeftAfter: state.mossLeft,
-    leavesGotAfter: state.leavesGot,
-    leavesDown,
+    orderAfter: state.orderIndex,
+    ripeGotAfter: state.ripeGot,
     cascade: chain,
   };
 }
@@ -699,12 +644,13 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
   const before = {
     gathered: state.gathered,
     cratesFreed: state.cratesFreed,
-    mossLeft: state.mossLeft,
-    leavesGot: state.leavesGot,
+    orderIndex: state.orderIndex,
+    ripeGot: state.ripeGot,
     score: state.score,
   };
   state.fruit[a] = fb;
   state.fruit[b] = fa;
+  state.swapCount++;
   if (Number.isFinite(state.movesLeft)) state.movesLeft--;
   const stages: Stage[] = [];
   let chain = 1;
@@ -731,14 +677,14 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
     created: stages.flatMap((s) => [...s.created]),
     gatheredDelta: state.gathered - before.gathered,
     cratesDelta: state.cratesFreed - before.cratesFreed,
-    mossDelta: before.mossLeft - state.mossLeft,
-    leavesDelta: state.leavesGot - before.leavesGot,
+    orderDelta: state.orderIndex - before.orderIndex,
+    ripeDelta: state.ripeGot - before.ripeGot,
     scoreDelta: state.score - before.score,
     chain: stages.length,
   };
 }
 
-/** Shuffles the fruits gently: the same fruits, other cells, no line-up, at least one swap. Crates and moss stay with their cells; leaves stay with their fruit. */
+/** Shuffles the fruits gently: the same fruits, other cells, no line-up, at least one swap. Crates stay with their cells; each fruit keeps its age. */
 export function shuffleBoard(state: RunState, random: () => number): boolean {
   const cells = state.fruit.flatMap((f, at) => (f && state.playable[at] ? [at] : []));
   const fruits = cells.map((at) => state.fruit[at]) as Fruit[];
@@ -756,8 +702,6 @@ export function shuffleBoard(state: RunState, random: () => number): boolean {
       findRuns(state.fruit, state.playable, state.cols, state.rows).length === 0 &&
       possibleMovesOn(state.fruit, state.playable, state.cols, state.rows).length > 0
     ) {
-      // A leaf shuffled onto a bottom cell is down at once, not next move.
-      takeLeavesDown(state, []);
       return true;
     }
   }
@@ -770,7 +714,7 @@ export function shuffleBoard(state: RunState, random: () => number): boolean {
 /**
  * A decent next swap for the player's actual goal: each candidate's whole
  * plan is imagined on a clone (same refill stream for every candidate) and
- * scored by what it does to crates, moss, leaves and the harvest.
+ * scored by what it does to crates, the basket order, ripeness and the harvest.
  */
 export function hintMove(state: RunState): Swap | null {
   const moves = possibleMoves(state);
@@ -797,10 +741,10 @@ export function goalProgress(state: RunState): { have: number; need: number } {
       return { have: state.gathered, need: goal.count };
     case 'free':
       return { have: state.cratesFreed, need: state.cratesTotal };
-    case 'moss':
-      return { have: state.mossTotal - state.mossLeft, need: state.mossTotal };
-    case 'down':
-      return { have: state.leavesGot, need: goal.count };
+    case 'order':
+      return { have: state.orderIndex, need: goal.order?.length ?? goal.count };
+    case 'ripe':
+      return { have: state.ripeGot, need: goal.count };
   }
 }
 
@@ -820,38 +764,10 @@ function moveValue(before: RunState, after: RunState, plan: Plan): number {
     // A first hit on a double crate frees nothing yet, but it is progress all the same.
     score += plan.stages.reduce((sum, s) => sum + s.cratesBrokenAt.length, 0) * 400;
   }
-  if (after.level.goal.kind === 'down') {
-    score += (plan.stages[0]?.leavesDown ?? 0) * 400;
-    // Distance to the bottom tray through the board's own passages: a leaf above
-    // a hole must travel sideways to a gap column before it can fall further.
-    const dist = new Array<number>(after.cols * after.rows).fill(-1);
-    const queue: number[] = [];
-    for (let c = 0; c < after.cols; c++) {
-      for (let r = after.rows - 1; r >= 0; r--) {
-        const cell = r * after.cols + c;
-        if (after.playable[cell]) {
-          dist[cell] = 0;
-          queue.push(cell);
-          break;
-        }
-      }
-    }
-    for (let head = 0; head < queue.length; head++) {
-      for (const next of neighbours(after, queue[head])) {
-        if (dist[next] === -1) {
-          dist[next] = dist[queue[head]] + 1;
-          queue.push(next);
-        }
-      }
-    }
-    const cellById = new Map<number, number>();
-    after.fruit.forEach((f, at) => {
-      if (f) cellById.set(f.id, at);
-    });
-    for (const id of after.leaves.keys()) {
-      const cell = cellById.get(id);
-      if (cell !== undefined) score -= (dist[cell] ?? 99) * 180;
-    }
+  if (after.level.goal.kind === 'ripe') {
+    // Picking ripe is the goal (counted in the progress term); this only
+    // breaks ties toward plans that also leave ripe fruit standing to pick.
+    score += after.fruit.filter((f) => f && isRipe(after, f)).length * 5;
   }
   if (goalDone(after)) score += 100_000;
   return score;
