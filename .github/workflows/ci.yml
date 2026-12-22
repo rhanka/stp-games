@@ -64,8 +64,8 @@ jobs:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
-  browser:
-    name: browser (${{ matrix.shard }}, ${{ matrix.games }})
+  play:
+    name: play (${{ matrix.shard }}, ${{ matrix.games }})
     needs: plan
     runs-on: ubuntu-latest
     # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
@@ -116,7 +116,7 @@ jobs:
 
   # One page with the pictures and the measures of every game played.
   contact-sheet:
-    needs: [plan, browser]
+    needs: [plan, play]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -148,3 +148,19 @@ jobs:
           path: sheet
           compression-level: 1
           retention-days: 14
+
+  # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
+  browser:
+    needs: [plan, play, contact-sheet]
+    # Always: a job that is skipped counts as a success for the protection of a branch.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # One result per job above; that of `play` is a success only when each of its parallel jobs succeeded.
+      - run: |
+          echo "$RESULTS"
+          jq --exit-status 'length == 3 and all(. == "success")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
