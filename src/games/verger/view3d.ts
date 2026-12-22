@@ -9,7 +9,7 @@ import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
 import { pickCell } from '../../gl3d/picking';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import type { BoardGeom } from './layout';
-import { VIEW } from './layout';
+import { BAR_Y, HUD_HEIGHT, VIEW } from './layout';
 import type { RunState } from './rules';
 import { colOf, rowOf } from './rules';
 import { createPalette, type DisplayFruit, type Palette } from './view';
@@ -39,21 +39,27 @@ interface Colors extends Palette {
   basketFruit: readonly Color[];
 }
 
-const PITCH = (58 * Math.PI) / 180;
-const FOV = (40 * Math.PI) / 180;
+// A steep, narrow lens: nearly top-down and weakly perspective, so every
+// cell, the back row included, keeps almost the size the front row has. The
+// board is then fitted into the whole strip between the HUD and the buttons.
+const PITCH = (86.5 * Math.PI) / 180;
+const FOV = (16 * Math.PI) / 180;
 
 export function createView3d(host: View3dHost): View3D {
   const geom = host.geom();
   const state = host.state();
   const cols = geom.cols;
   const rows = geom.rows;
-  const area = { x: geom.originX, y: geom.originY, width: cols * geom.cell, height: rows * geom.cell };
-  // Fit the whole board in its area with a margin for the fruit that stands on it.
+  const area = { x: 0, y: HUD_HEIGHT, width: VIEW.width, height: BAR_Y - HUD_HEIGHT };
+  // Fit the whole board in its area: a hair of margin for the tray at the
+  // sides, room above the back row for the fruit that stands on it.
   const aspect = area.width / area.height;
   const tanV = Math.tan(FOV / 2);
-  const fitWidth = (cols + 1.6) / (2 * tanV * aspect);
-  const fitHeight = (rows * Math.sin(PITCH) + cols * 0.12 + 2.2) / (2 * tanV);
-  const distance = Math.max(fitWidth, fitHeight) * 1.02;
+  const fitWidth = (cols + 0.18) / (2 * tanV * aspect);
+  const fitHeight = (rows * Math.sin(PITCH) + 0.9 * Math.cos(PITCH) + 0.3) / (2 * tanV);
+  // The front corners sit nearer the eye and loom larger than the target
+  // plane the fit above measures; leave them room.
+  const distance = Math.max(fitWidth, fitHeight) + 0.45;
   const camera = createPerspectiveCamera(VIEW, {
     area,
     target: [0, 0, 0],
@@ -101,7 +107,7 @@ export function createView3d(host: View3dHost): View3D {
         }
       }
       // A low tray under the board so the holes in its shape read as holes.
-      r3.box(0, -0.24, 0, cols + 0.5, 0.1, rows + 0.5, c.slabOdd);
+      r3.box(0, -0.24, 0, cols + 0.16, 0.1, rows + 0.16, c.slabOdd);
       const shown = r3.reducedMotion && host.finalDisplay ? host.finalDisplay() : host.display();
       for (const f of shown) {
         // Display positions are centre-based (col + 0.5); world centres run from -(cols-1)/2.

@@ -5,7 +5,7 @@ import { createRandom } from '../../core/random';
 import type { MutableVec3 } from '../../gl3d/types';
 import { pickCell, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { levelById } from './levels';
+import { LEVELS, levelById } from './levels';
 import module from './index';
 import { colOf, createRun, planSwap, rowOf, solveRun } from './rules';
 
@@ -88,6 +88,45 @@ describe('3D view', () => {
         expect(pickCell(camera!, out[0], out[1], grid)).toBe(cell);
       }
     }
+  });
+
+  it('keeps every cell at least 44 CSS px at 336 x 494, back row included', () => {
+    // The shell shows the 360 x 540 logical view at about 336 x 494 CSS px.
+    const cssX = 336 / 360;
+    const cssY = 494 / 540;
+    let smallest = Infinity;
+    let where = '';
+    for (const level of LEVELS) {
+      const game = create3d(level.id, 3);
+      const { camera } = scene(game, true);
+      const point = (wx: number, y: number, wz: number): [number, number] => {
+        const out: MutableVec3 = [0, 0, 0];
+        expect(project(camera!, wx, y, wz, out), `level ${level.id} ${wx},${y},${wz} -> ${out}`).toBe(true);
+        return [out[0], out[1]];
+      };
+      for (let cell = 0; cell < level.cols * level.rows; cell++) {
+        if (level.shape[rowOf(level, cell)][colOf(level, cell)] === '.') continue;
+        const wx = colOf(level, cell) - (level.cols - 1) / 2;
+        const wz = rowOf(level, cell) - (level.rows - 1) / 2;
+        // Both the ground plane and the picking plane (y = 0.3) must satisfy
+        // the contract; the back row is the smallest on the ground plane.
+        for (const y of [0, 0.3]) {
+        const [tl, tr, bl, br] = [
+          point(wx - 0.5, y, wz - 0.5),
+          point(wx + 0.5, y, wz - 0.5),
+          point(wx - 0.5, y, wz + 0.5),
+          point(wx + 0.5, y, wz + 0.5),
+        ];
+        const w = ((Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) + Math.hypot(br[0] - bl[0], br[1] - bl[1])) / 2) * cssX;
+        const h = ((Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) + Math.hypot(br[0] - tr[0], br[1] - tr[1])) / 2) * cssY;
+        if (Math.min(w, h) < smallest) {
+          smallest = Math.min(w, h);
+          where = `level ${level.id} cell ${cell} at y=${y}`;
+        }
+        }
+      }
+    }
+    expect(smallest, where).toBeGreaterThanOrEqual(44);
   });
 
   it('plays a round by tapping the projected fruits', { timeout: 120_000 }, () => {
