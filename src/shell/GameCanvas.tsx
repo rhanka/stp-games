@@ -18,8 +18,12 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
     const container = stage.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const state = session.state.peek();
+    // The options choose the view, and they do not change while this canvas is shown.
+    const scene = 'game' in state && state.game.render3d !== undefined;
+    const frame = () => renderer.frame(session.render, scene ? session.render3d : undefined);
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
-    const draw = () => untracked(() => renderer.frame(session.render));
+    const draw = () => untracked(frame);
 
     let renderer: GLRenderer;
     try {
@@ -27,6 +31,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
         view,
         theme: readTheme(dark.peek()),
         reducedMotion: motion.matches,
+        scene,
         onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
         onRestore: () => {
           session.block(null);
