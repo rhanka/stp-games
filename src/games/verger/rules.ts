@@ -756,33 +756,21 @@ export function shuffleBoard(state: RunState, random: () => number): boolean {
   return false;
 }
 
-/** A decent next swap, scored cheaply so it stays well inside one frame. */
+/**
+ * A decent next swap for the player's actual goal: each candidate's whole
+ * plan is imagined on a clone (same refill stream for every candidate) and
+ * scored by what it does to crates, moss, leaves and the harvest.
+ */
 export function hintMove(state: RunState): Swap | null {
   const moves = possibleMoves(state);
   if (moves.length === 0) return null;
-  const board = [...state.fruit] as (Fruit | null)[];
   let best: Swap = moves[0];
   let bestScore = -Infinity;
   for (const move of moves) {
-    const fa = board[move.a] as Fruit;
-    const fb = board[move.b] as Fruit;
-    const kind = swapKind(fa, fb);
-    let score: number;
-    if (kind !== null) {
-      score = kind === 'basket' ? 80 : 120;
-    } else {
-      board[move.a] = fb;
-      board[move.b] = fa;
-      score =
-        runThrough(board, state.playable, state.cols, state.rows, move.a, 1, 0) +
-        runThrough(board, state.playable, state.cols, state.rows, move.a, 0, 1) +
-        runThrough(board, state.playable, state.cols, state.rows, move.b, 1, 0) +
-        runThrough(board, state.playable, state.cols, state.rows, move.b, 0, 1);
-      if (fa.type === state.level.goal.fruit || fb.type === state.level.goal.fruit) score += 8;
-      if (fa.special !== 'none' || fb.special !== 'none') score += 10;
-      board[move.a] = fa;
-      board[move.b] = fb;
-    }
+    const clone = cloneRun(state);
+    const plan = planSwap(clone, move, createRandom(987_654_321), false);
+    if (!plan) continue;
+    const score = moveValue(state, clone, plan);
     if (score > bestScore) {
       bestScore = score;
       best = move;

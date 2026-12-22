@@ -498,6 +498,43 @@ describe('crates, moss and leaves', () => {
     const carrierCell = state.fruit.findIndex((f) => f?.id === carrier?.id);
     expect(rowOf(state, carrierCell) > 0 || state.leavesGot > 0).toBe(true);
   });
+
+  // One board, three goals: swapping (0,3) with (0,4) is the only move that
+  // gathers the bottom-left cell, while longer-looking runs play elsewhere.
+  const goalBoardTypes = [
+    1, 2, 1, 2, 1, 2,
+    2, 1, 2, 1, 2, 1,
+    0, 0, 0, 1, 2, 1,
+    1, 2, 1, 0, 1, 2,
+    2, 1, 1, 2, 1, 2,
+  ];
+  const goalSwap: Swap = { a: 3 * 6 + 0, b: 4 * 6 + 0 };
+
+  it('hints the swap that brings the leaf down, over longer runs elsewhere', () => {
+    const state = crafted(rect(6, 5), goalBoardTypes, { kind: 'down', fruit: -1, count: 1 });
+    const carrier = state.fruit[3 * 6 + 0];
+    if (carrier) state.leaves.set(carrier.id, 1);
+    state.leavesTotal = 1;
+    expect(hintMove(state)).toEqual(goalSwap);
+  });
+
+  it('hints the swap that frees the crate, over longer runs elsewhere', () => {
+    const state = crafted(
+      ['xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'cxxxxx'],
+      goalBoardTypes,
+      { kind: 'free', fruit: -1, count: 1 },
+    );
+    expect(hintMove(state)).toEqual(goalSwap);
+  });
+
+  it('hints the swap that clears the moss, over longer runs elsewhere', () => {
+    const state = crafted(
+      ['xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'mxxxxx'],
+      goalBoardTypes,
+      { kind: 'moss', fruit: -1, count: 1 },
+    );
+    expect(hintMove(state)).toEqual(goalSwap);
+  });
 });
 
 describe('shuffle, hint and clone', () => {
