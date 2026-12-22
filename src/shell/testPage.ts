@@ -1,6 +1,6 @@
 /**
  * Just enough of a page to run components in the unit tests: elements, attributes, events and focus. No layout and no style.
- * What a real browser shows is checked in e2e/ratings.spec.ts.
+ * What a real browser shows is checked in e2e/.
  */
 import { vi } from 'vitest';
 
@@ -73,8 +73,12 @@ export class FakeElement extends FakeNode {
   }
   getAttribute(name: string) { return this.attributes.find((attribute) => attribute.name === name)?.value ?? null; }
   focus() { page.focused = this; }
-  /** Only a tag name, which is all the components use. */
-  querySelectorAll(tag: string) { return all(tag, this); }
+  /** Only `tag` and `tag[name="value"]`, which is all the components use. */
+  querySelectorAll(selector: string) {
+    const [, tag, name, value] = /^(\w+)(?:\[(\w+)="(\w+)"\])?$/.exec(selector)!;
+    return all(tag, this).filter((element) => name === undefined || element.getAttribute(name) === value);
+  }
+  querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
   showModal() { this.setAttribute('open', ''); }
   close() { this.removeAttribute('open'); }
 }
@@ -123,7 +127,7 @@ export function choose(label: string) {
 }
 
 export const click = (element: FakeElement) => element.dispatchEvent(new Event('click'));
-export const submit = () => one('form').dispatchEvent(new Event('submit', { cancelable: true }));
+export const submit = (index = 0) => all('form')[index].dispatchEvent(new Event('submit', { cancelable: true }));
 
 /** Replaces the globals of a browser. Call it before importing a component. */
 export function installPage() {

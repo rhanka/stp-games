@@ -1,12 +1,18 @@
 // Order, groups and search of the catalogue: no DOM here.
 import { CATEGORIES, type Category } from '../../core/categories';
 import type { GameMeta, GameModule } from '../../core/contract';
+import { t } from '../learning/texts';
 import { existingGames } from './existingGames';
 import type { Preferences } from './preferences';
 
 /** The declared categories, or those of the shared file for a game that declares none. */
 export function categoriesOf(meta: GameMeta): readonly Category[] {
   return meta.categories ?? existingGames[meta.id]?.categories ?? [];
+}
+
+/** What the game declares, or the shared file; a game without any tag is not educational. */
+export function isEducational(meta: GameMeta): boolean {
+  return meta.educational ?? existingGames[meta.id]?.educational ?? false;
 }
 
 const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
@@ -39,10 +45,18 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** True when every word of the query is in the title, the summary, the learning or the categories. */
+/** True when every word of the query is in the title, the summary, the learning, the categories or the educational tag. */
 export function matches(meta: GameMeta, query: string): boolean {
-  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta)].join(' '));
+  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
   return normalise(query).split(' ').every((word) => text.includes(word));
+}
+
+/** Three educational games at most: those never played first, then those left aside for the longest time. */
+export function suggestEducational(games: readonly GameModule[], played: Preferences['played']): GameModule[] {
+  return games
+    .filter(({ meta }) => isEducational(meta))
+    .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
+    .slice(0, 3);
 }
 
 export interface Group {
@@ -63,10 +77,11 @@ export function arrange(
   games: readonly GameModule[],
   query: string,
   { pinned, sort, played }: Preferences,
+  educationalOnly = false,
   starsOf: (gameId: string) => number = () => 0,
 ): Arrangement {
   const found = games
-    .filter(({ meta }) => matches(meta, query))
+    .filter(({ meta }) => matches(meta, query) && (!educationalOnly || isEducational(meta)))
     .sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
   const first = pinned.flatMap((id) => found.find(({ meta }) => meta.id === id) ?? []);
   const others = found.filter((game) => !first.includes(game));

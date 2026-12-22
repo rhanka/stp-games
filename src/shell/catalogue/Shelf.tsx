@@ -4,12 +4,13 @@ import { signal } from '@preact/signals';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../../core/contract';
 import { Button } from '../components';
+import { t } from '../learning/texts';
 import { StarsShown } from '../ratings/Stars';
 import { ratings } from '../ratings/store';
 import { texts } from '../ratings/texts';
 import { gameHref } from '../router';
 import { Cover } from './Cover';
-import { GameTags } from './GameTags';
+import { EducationalIcon, GameTags } from './GameTags';
 import { arrange } from './organise';
 import { PinButton } from './PinButton';
 import { PinOrder } from './PinOrder';
@@ -19,12 +20,14 @@ const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemme
 
 /** Kept while the page is open, so that coming back from a game finds the same list. Never stored. */
 const query = signal('');
+const educationalOnly = signal(false);
 
 /** The games of the catalogue, with the search, the sort, the pins and what is kept on the device. */
 export function Shelf({ games }: { games: readonly GameModule[] }) {
   const { state } = preferences;
-  const { groups, count } = arrange(games, query.value, state.value, (gameId) => ratings.get(gameId)?.stars ?? 0);
-  const searching = query.value.trim() !== '';
+  const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
+  const { groups, count } = arrange(games, query.value, state.value, educationalOnly.value, starsOf);
+  const searching = query.value.trim() !== '' || educationalOnly.value;
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
   const shelf = useRef<HTMLDivElement>(null);
@@ -70,17 +73,35 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
           {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
-      <p class="count" role="status">
-        {count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`}
-      </p>
+      <div class="count-line">
+        <p class="count" role="status">
+          {count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`}
+        </p>
+        <label class="only">
+          <input
+            type="checkbox"
+            checked={educationalOnly.value}
+            onChange={(event) => {
+              educationalOnly.value = event.currentTarget.checked;
+            }}
+          />
+          <EducationalIcon />
+          {t().filter}
+        </label>
+      </div>
       <p class="visually-hidden" role="status">{news}</p>
 
       {count === 0 && (
         <div class="nothing">
-          <p>Aucun jeu ne correspond à « {query.value.trim()} ». Essayez un mot plus court, ou une catégorie comme « mémoire ».</p>
+          <p>
+            {educationalOnly.value
+              ? t().noEducationalGame
+              : `Aucun jeu ne correspond à « ${query.value.trim()} ». Essayez un mot plus court, ou une catégorie comme « mémoire ».`}
+          </p>
           <Button
             onClick={() => {
               query.value = '';
+              educationalOnly.value = false;
               search.current?.focus();
             }}
           >
@@ -107,6 +128,7 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
       <details class="kept">
         <summary>Vos choix restent sur cet appareil</summary>
         <p>Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.</p>
+        <p>{t().notErasedHere}</p>
         {ratings.list().length > 0 && <p>{texts.notErasedHere}</p>}
         <Button
           onClick={() => {

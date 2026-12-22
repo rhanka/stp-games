@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../../core/contract';
 import type { Session } from '../../core/session';
 import css from './ratings.css?raw';
-import { all, choose, click, field, installPage, one, page, submit, type } from './testPage';
+import { all, choose, click, field, installPage, one, page, submit, type } from '../testPage';
 
 installPage();
 const { MAX_COMMENT, ratings, STORAGE_KEY } = await import('./store');
@@ -39,7 +39,8 @@ function round(id: string, phase: 'playing' | 'paused' | 'ended') {
   const session = {
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
-  return h(PlayScreen, { meta: game(id).meta, session, state, onHelp: () => {}, key: `${phase}-${Math.random()}` });
+  const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };
+  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, key: `${phase}-${Math.random()}` });
 }
 
 let entries: Map<string, string>;
@@ -62,7 +63,7 @@ afterEach(async () => {
 });
 
 it('gives, changes and deletes a rating on the page of a game, each with an undo', async () => {
-  await show(h(GamePage, { module: game('a') }));
+  await show(h(GamePage, { module: game('a'), games: [] }));
   expect(text()).toContain(fr.mine);
   expect(text()).not.toContain(fr.noThanks);
   await press(fr.rate);
@@ -71,7 +72,7 @@ it('gives, changes and deletes a rating on the page of a game, each with an undo
   await act(() => { choose(fr.stars(3)); });
   await act(() => { type(fr.comment, 'Un\nDeux <b>gras</b>'); });
   expect(ratings.list()).toEqual([]);
-  await act(() => { all('form')[1].dispatchEvent(new Event('submit', { cancelable: true })); });
+  await act(() => { submit(1); });
   expect(ratings.list()).toEqual([{ gameId: 'a', stars: 3, comment: 'Un\nDeux <b>gras</b>' }]);
   expect(text()).toContain(fr.saved);
   expect(text()).toContain(fr.stars(3));
@@ -85,7 +86,7 @@ it('gives, changes and deletes a rating on the page of a game, each with an undo
   expect(field(fr.comment).value).toBe('Un\nDeux <b>gras</b>');
   expect(field(fr.stars(3)).checked).toBe(true);
   await act(() => { choose(fr.stars(5)); });
-  await act(() => { all('form')[1].dispatchEvent(new Event('submit', { cancelable: true })); });
+  await act(() => { submit(1); });
   expect(ratings.get('a')!.stars).toBe(5);
   await press(fr.undo);
   expect(ratings.get('a')).toEqual({ stars: 3, comment: 'Un\nDeux <b>gras</b>' });
