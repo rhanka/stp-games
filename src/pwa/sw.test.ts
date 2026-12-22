@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readPacks } from './pack';
 import { FakeCaches, publish, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
 const build: Files = {
@@ -202,8 +203,8 @@ describe('games', () => {
 
   it('writes in the page the files of every game, with their size, the same for the same build', async () => {
     const site = await publish(one, template, games('aaaaaaa1'));
-    const packs = JSON.parse(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1]);
-    expect(packs.map(({ id, large }: { id: string; large?: true }) => [id, large])).toEqual([['big', true], ['huge', true], ['small', undefined]]);
+    const packs = readPacks(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1])!;
+    expect(packs.map(({ id, large }) => [id, large])).toEqual([['big', true], ['huge', true], ['small', undefined]]);
     expect(packs[2].files[0]).toEqual(['./assets/small-aaaaaaa1.js', expect.stringMatching(/^sha256-.{44}$/), 7]);
     expect(await publish(one, template, games('aaaaaaa1'))).toEqual(site);
   });

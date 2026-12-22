@@ -22,7 +22,14 @@ No game is large today. Sizes shown to the player are those of the files once de
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
 
 The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
-version. The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
+version. A file that several games share is described once, and comes in the list of a game before the files that need it. The code of a game runs
+once all of them are there.
+
+Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
+leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
+code of another one, or if the page loads the code of a game. `src/pwa/build.test.ts` checks it on a real build.
+
+The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
 
 ## Several tabs, several versions
 
@@ -47,6 +54,7 @@ An update also downloads the changed files of the large games kept on the device
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
+What a game shares with others counts in the limit of each of them.
 
 | | Limit |
 | --- | --- |
@@ -55,3 +63,33 @@ Transfer sizes: compressed for text, real size for the rest. The build prints th
 | Large game | 8 MB, and 2 MB for one file |
 
 A game that becomes large leaves the app: players have to download it again.
+
+## Measured sizes
+
+In kB, as transferred, on 22 December 2026. The version of Node changes them by less than 1%.
+
+| | Size |
+| --- | --- |
+| Page, with its scripts and styles | 74.3 |
+| Pictures of the games, after the first display | 25.3 |
+| Scripts shared by several games: camera, picking, colours | 1.9 |
+| All the games, with these scripts once | 161.9 |
+
+| Game | With what it shares | Its own script |
+| --- | --- | --- |
+| aligne-4 | 3.6 | 3.5 |
+| briques | 10.0 | 8.1 |
+| cascade | 6.1 | 6.0 |
+| course | 19.3 | 17.3 |
+| dames | 7.8 | 7.7 |
+| demineur | 7.2 | 7.1 |
+| echecs | 18.7 | 16.8 |
+| jardin-des-nombres | 4.5 | 4.4 |
+| mahjong | 15.4 | 14.0 |
+| mot-mystere | 30.1 | 28.8 |
+| paires | 5.9 | 5.7 |
+| petit-saut | 10.9 | 8.9 |
+| reversi | 5.5 | 5.4 |
+| serpent | 4.7 | 4.6 |
+| solitaire | 10.5 | 10.4 |
+| sudoku | 11.6 | 11.5 |

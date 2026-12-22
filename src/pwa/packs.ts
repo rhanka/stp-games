@@ -1,12 +1,13 @@
 // Runs when the site is built: which files belong to each game, and whether they stay within their budget.
 import { gzipSync } from 'node:zlib';
-import type { Pack } from './pack.ts';
+import type { Pack, PackList } from './pack.ts';
 
 /** The part of an entry of the bundle used here. */
 export interface BundleFile {
   type: 'chunk' | 'asset';
   isEntry?: boolean;
   facadeModuleId?: string | null;
+  moduleIds?: string[];
   imports?: string[];
   dynamicImports?: string[];
   viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> };
@@ -18,16 +19,22 @@ export interface GameWeight {
   weight?: 'light' | 'large';
 }
 
-/** Every file reached from these ones. The files of the page do not count its dynamic imports: those are the games. */
-function reach(bundle: Bundle, starts: readonly string[], dynamic: boolean): Set<string> {
+/**
+ * Every file reached from these ones, each one after those it needs. The files of `loaded` are there already: neither they nor what they
+ * reach is followed. The files of the page do not count its dynamic imports: those are the games.
+ */
+function reach(bundle: Bundle, starts: readonly string[], dynamic: boolean, loaded: ReadonlySet<string> = new Set()): Set<string> {
   const found = new Set<string>();
+  const seen = new Set(loaded);
   const visit = (name: string) => {
-    if (found.has(name)) return;
-    found.add(name);
+    if (seen.has(name)) return;
+    seen.add(name);
     const file = bundle[name];
-    if (file?.type !== 'chunk') return;
-    for (const next of [...(file.imports ?? []), ...(dynamic ? file.dynamicImports ?? [] : [])]) visit(next);
-    for (const next of [...(file.viteMetadata?.importedCss ?? []), ...(file.viteMetadata?.importedAssets ?? [])]) visit(next);
+    if (file?.type === 'chunk') {
+      for (const next of [...(file.imports ?? []), ...(dynamic ? file.dynamicImports ?? [] : [])]) visit(next);
+      for (const next of [...(file.viteMetadata?.importedCss ?? []), ...(file.viteMetadata?.importedAssets ?? [])]) visit(next);
+    }
+    found.add(name);
   };
   starts.forEach(visit);
   return found;
@@ -38,17 +45,42 @@ export function findCore(bundle: Bundle): Set<string> {
   return reach(bundle, Object.keys(bundle).filter((name) => bundle[name].isEntry), false);
 }
 
-/** The files of each game that the page has not loaded already. A file shared by several games is in each of their lists. */
+/** The games whose code is in this file. */
+const gamesIn = (file: BundleFile | undefined) =>
+  [...new Set((file?.moduleIds ?? []).flatMap((id) => /\/src\/games\/([^/]+)\//.exec(id.replaceAll('\\', '/'))?.[1] ?? []))].sort();
+
+/**
+ * The files of each game that the page has not loaded already, each one after those it needs. A file shared by several games is in each of
+ * their lists. The bundler puts what the page and the games share in the main script: the games import it, and it leads to every game,
+ * so the search has to stop there. The build stops when a file holds the code of two games, or when the page loads the code of one.
+ */
 export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<string, string[]> {
   const core = findCore(bundle);
+  for (const [name, file] of Object.entries(bundle)) {
+    const inside = gamesIn(file);
+    if (inside.length > 1) throw new Error(`${name} holds the code of several games: ${inside.join(', ')}`);
+    if (inside.length > 0 && core.has(name)) throw new Error(`The page loads the code of the game ${inside[0]}, in ${name}`);
+  }
   return new Map(games.map(({ id }) => {
     const start = Object.keys(bundle).find((name) => bundle[name].facadeModuleId?.replaceAll('\\', '/').endsWith(`/src/games/${id}/index.ts`));
     if (!start || core.has(start)) throw new Error(`The game ${id} has no file of its own in the build`);
-    const files = [...reach(bundle, [start], true)].filter((name) => !core.has(name)).sort();
-    // An old page asks for its files by address alone: the address has to change with the content.
-    for (const name of files) if (!/^assets\/[^/]+-[\w-]{8}\.\w+$/.test(name)) throw new Error(`No hash in the name of ${name}`);
+    const files = [...reach(bundle, [start], true, core)];
+    for (const name of files) {
+      const other = gamesIn(bundle[name]).find((inside) => inside !== id);
+      if (other) throw new Error(`The game ${id} loads the code of the game ${other}, in ${name}`);
+      // An old page asks for its files by address alone: the address has to change with the content.
+      if (!/^assets\/[^/]+-[\w-]{8}\.\w+$/.test(name)) throw new Error(`No hash in the name of ${name}`);
+    }
     return [id, files];
   }));
+}
+
+/** The files that the page asks for by itself once it is displayed: the pictures of the games. */
+export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
+  const core = findCore(bundle);
+  const ofGames = new Set([...packs.values()].flat());
+  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name));
+  return [...reach(bundle, starts, true, core)];
 }
 
 const KB = 1000;
@@ -58,25 +90,47 @@ export const LIMITS = { core: 130 * KB, light: 40 * KB, large: 8000 * KB, file: 
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);
 
-/** The table of the sizes. A limit that is exceeded stops the build. */
-export function checkBudgets(core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>): string {
+/**
+ * The table of the sizes. A limit that is exceeded stops the build. The limit of a game applies to all that it needs beside the page, with
+ * what it shares with others; what several games share is also shown apart, once.
+ */
+export function checkBudgets(
+  core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
+): string {
   const wrong: string[] = [];
-  const line = (name: string, size: number, limit: number) => {
-    if (size > limit) wrong.push(`${name}: ${size} bytes, over the limit of ${limit}`);
-    return `${name.padEnd(28)} ${(size / KB).toFixed(1).padStart(8)} / ${limit / KB} kB`;
+  const sizeOf = (path: string) => {
+    const size = sizes.get(path);
+    if (size === undefined) throw new Error(`The size of ${path} is not known`); // it would pass under every limit
+    return size;
   };
-  const table = [line('core', core, LIMITS.core)];
+  const sum = (files: Iterable<string>) => [...files].reduce((total, path) => total + sizeOf(path), 0);
+  const kB = (size: number) => (size / KB).toFixed(1);
+  const line = (name: string, size: number, limit?: number, note = '') => {
+    if (limit !== undefined && size > limit) wrong.push(`${name}: ${size} bytes, over the limit of ${limit}`);
+    return `${name.padEnd(28)} ${kB(size).padStart(8)}${limit === undefined ? '' : ` / ${limit / KB}`} kB${note}`;
+  };
+  const all = [...packs.values()].flat();
+  const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
+  const table = [line('core', core, LIMITS.core), line('pictures', sum(later)), line('shared by several games', sum(shared))];
   for (const { id, weight = 'light' } of games) {
     const files = packs.get(id)!;
-    table.push(line(`${id} (${weight})`, files.reduce((sum, path) => sum + sizes.get(path)!, 0), LIMITS[weight]));
-    for (const path of files) if (sizes.get(path)! > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
+    const own = sum(files.filter((path) => !shared.has(path)));
+    table.push(line(`${id} (${weight})`, sum(files), LIMITS[weight], `, ${kB(own)} of its own`));
+    for (const path of files) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
   }
+  table.push(line('all the games, once', sum(new Set(all))));
   if (wrong.length > 0) throw new Error(`Too large to download:\n${wrong.join('\n')}`);
   return table.join('\n');
 }
 
-/** Written in the page: a page always knows the files of its own version, even once the site has another one. */
+/**
+ * Written in the page: a page always knows the files of its own version, even once the site has another one.
+ * A file that several games share is described once.
+ */
 export function packsMeta(packs: readonly Pack[]): string {
-  const content = JSON.stringify(packs).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
+  const files = new Map(packs.flatMap((pack) => pack.files.map((file) => [file[0], file] as const)));
+  const places = new Map([...files.keys()].map((path, index) => [path, index]));
+  const list: PackList = { files: [...files.values()], games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
+  const content = JSON.stringify(list).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
   return `<meta name="packs" content='${content}'>`;
 }

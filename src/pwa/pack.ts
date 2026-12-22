@@ -9,9 +9,17 @@ export interface Pack {
   files: PackFile[];
 }
 
+/** As written in the page: each file once, and for each game the places of its files in that list. */
+export interface PackList {
+  files: PackFile[];
+  games: (Omit<Pack, 'files'> & { files: number[] })[];
+}
+
 /** Reads what src/pwa/packs.ts wrote in the page. Null outside a build. */
 export function readPacks(text: string | undefined): Pack[] | null {
-  return text ? (JSON.parse(text) as Pack[]) : null;
+  if (!text) return null;
+  const { files, games } = JSON.parse(text) as PackList;
+  return games.map((game) => ({ ...game, files: game.files.map((place) => files[place]) }));
 }
 
 /** Name shared by every cache of the site at this address. Other sites can share the same origin. */

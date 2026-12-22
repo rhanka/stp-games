@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../../core/contract';
 import { createLibrary } from '../../pwa/library';
-import type { Pack } from '../../pwa/pack';
+import { readPacks } from '../../pwa/pack';
 import { FakeCaches, publish, serve, start, template, type FakeWindow, type Files, type Games } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
 
@@ -67,7 +67,7 @@ class Browser {
   async open(version: 1 | 2) {
     const window: FakeWindow = { id: `tab ${this.windows.length} of ${version}`, url: base };
     this.windows.push(window);
-    const packs: Pack[] = JSON.parse(/content='([^']*)'/.exec(site[version]['index.html'])![1]);
+    const packs = readPacks(/content='([^']*)'/.exec(site[version]['index.html'])![1])!;
     const library = createLibrary();
     await library.open(packs, { base, fetch: (url) => this.read(url), caches: this.caches as unknown as CacheStorage });
     /** Imports the files of the game one after the other. The module holds what each one says. */
