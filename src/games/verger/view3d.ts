@@ -188,9 +188,10 @@ function drawGarden(r3: Renderer3D, c: Colors, cols: number, rows: number): void
   r3.box(0, -0.26, -1.4, cols + 9, 0.12, rows + 6, c.grass);
   // Hedge: squashed round balls along the far edge.
   const hedgeZ = backZ - 1.15;
-  const hedgeCount = cols + 5;
+  const hedgeCount = cols;
+  const hedgeStep = cols / (hedgeCount - 1);
   for (let i = 0; i < hedgeCount; i++) {
-    const x = -((hedgeCount - 1) * 0.85) / 2 + i * 0.85;
+    const x = -cols / 2 + i * hedgeStep;
     r3.push();
     r3.translate(x, i % 2 === 0 ? 0.4 : 0.48, hedgeZ);
     r3.scale(1, 0.78, 1);
@@ -205,16 +206,14 @@ function drawGarden(r3: Renderer3D, c: Colors, cols: number, rows: number): void
     r3.translate(x, 0, z);
     r3.cylinder(0, 0.55, 0, 0.09, 1.1, c.woodDark);
     r3.sphere(0, 1.5, 0, 0.72, c.hedgeLight);
-    r3.sphere(-0.48, 1.18, 0.12, 0.5, c.hedgeDark);
-    r3.sphere(0.48, 1.24, -0.1, 0.52, c.leaf);
+    r3.sphere(-0.48, 1.18, 0.12, 0.52, c.hedgeDark);
     r3.pop();
   }
   // Flowers dotted along the foot of the hedge.
-  for (let i = 0; i < 9; i++) {
-    const x = -cols / 2 - 0.6 + i * ((cols + 1.2) / 8);
+  for (let i = 0; i < 3; i++) {
+    const x = -cols / 2 + 0.4 + i * ((cols - 0.8) / 2);
     const z = backZ - 0.45 - (i % 2) * 0.28;
-    r3.sphere(x, 0.02, z, 0.09, c.basketFruit[i % 3]);
-    r3.sphere(x, -0.12, z, 0.05, c.hedgeDark);
+    r3.sphere(x, 0.02, z, 0.1, c.basketFruit[i % 3]);
   }
 }
 

@@ -222,16 +222,29 @@ describe('inputs during a chain', () => {
     const level = levelById(5);
     const rng = createRandom(11);
     const firstState = createRun(level, rng);
-    planSwap(firstState, swaps[0], rng, false);
+    const plan = planSwap(firstState, swaps[0], rng, true) as NonNullable<ReturnType<typeof planSwap>>;
     const scoreAfterFirst = firstState.score;
+    // Seen at the first fall: a swap whose two fruits are still neighbours,
+    // and still a valid swap, once the whole chain has settled.
+    const seen: (Fruit | null)[] = Array(level.cols * level.rows).fill(null);
+    for (const p of plan.stages[0].placementAfter) seen[p.cell] = { id: p.id, type: p.type, special: p.special };
+    const seenSwap = possibleMovesOn(seen, firstState.playable, level.cols, level.rows).find((q) => {
+      const aId = seen[q.a]?.id;
+      const bId = seen[q.b]?.id;
+      if (aId === undefined || bId === undefined) return false;
+      const ca = firstState.fruit.findIndex((f) => f?.id === aId);
+      const cb = firstState.fruit.findIndex((f) => f?.id === bId);
+      return ca >= 0 && cb >= 0 && adjacent(firstState, ca, cb) && peekSwap(firstState, { a: ca, b: cb });
+    });
+    expect(seenSwap, 'a seen swap that stays valid should exist').toBeDefined();
     const geom = boardGeom(level.cols, level.rows);
     const centre = (cell: number) => [centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell))] as const;
     const game = createGame(11, { niveau: '5', vue: '2d' });
     tap(game, ...centre(swaps[0].a));
     tap(game, ...centre(swaps[0].b));
-    advance(game, 0.1); // first chain is animating
-    const [ax, ay] = centre(swaps[1].a);
-    const [bx, by] = centre(swaps[1].b);
+    advance(game, 0.6); // end of the first fall: the seen board is in place
+    const [ax, ay] = centre(seenSwap!.a);
+    const [bx, by] = centre(seenSwap!.b);
     game.input({ type: 'pointer', phase: 'down', x: ax, y: ay });
     game.input({ type: 'pointer', phase: 'move', x: bx, y: by });
     game.input({ type: 'pointer', phase: 'up', x: bx, y: by });
