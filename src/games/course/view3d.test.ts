@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../core/random';
+import { createRecordingRenderer, STEP } from '../../core/testing';
+import { project } from '../../gl3d/picking';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
+import { CALM, createEye, followKart, LIVELY } from './eye';
+import { FIELD_HEIGHT, VIEW } from './layout';
+import { type Controls, createRace, EFFECT, type Level, stepRace } from './rules';
+import { fr } from './texts';
+import { ahead, wrap } from './track';
+import { TRACK_IDS, type TrackId } from './tracks';
+import { createView3D } from './view3d';
+
+function stage(track: TrackId, level: Level = 'moyen', seed = 1) {
+  const race = createRace(createRandom(seed), track, level, 'loir');
+  const view = createView3D(race, fr);
+  const [lively, calm] = [createEye(race.karts[0]), createEye(race.karts[0])];
+  return {
+    race, view, lively, calm,
+    step(controls: Partial<Controls> = {}) {
+      stepRace(race, { steer: 0, drift: false, brake: false, bonus: false, ...controls }, STEP);
+      followKart(lively, race, LIVELY, STEP);
+      followKart(calm, race, CALM, STEP);
+    },
+    scene(reducedMotion = false, cheer = 0) {
+      return createRecordingRenderer3D({ ...VIEW, reducedMotion }).record({ render3d: (r3) => view.draw(r3, lively, calm, cheer) });
+    },
+  };
+}
+
+describe.each(TRACK_IDS)('3D view on %s', (track) => {
+  it('stays within the budget for a whole round, with both cameras', () => {
+    const game = stage(track);
+    let most = 0;
+    for (let i = 0; game.race.phase !== 'over'; i++) {
+      game.step({ bonus: true });
+      if (i % 40 !== 0) continue;
+      for (const reducedMotion of [false, true]) {
+        const { drawCalls, triangles } = game.scene(reducedMotion).stats();
+        expect(drawCalls).toBeLessThan(200);
+        most = Math.max(most, triangles);
+      }
+    }
+    expect(most).toBeLessThan(45_000);
+    expect(most).toBeGreaterThan(8_000);
+  });
+
+  it('keeps the kart at the same place and the road in sight, and turns slowly', () => {
+    for (const steer of [0, 1, -1]) {
+      const game = stage(track, 'difficile');
+      const point: MutableVec3 = [0, 0, 0];
+      for (let i = 0; i < 60 / STEP; i++) {
+        game.step({ steer, drift: i % 200 > 120 });
+        expect(Math.abs(game.lively.turn)).toBeLessThanOrEqual(LIVELY.fastest);
+        expect(Math.abs(game.calm.turn)).toBeLessThanOrEqual(CALM.fastest);
+        if (i % 60 !== 0) continue;
+        for (const reducedMotion of [false, true]) {
+          const { camera } = game.scene(reducedMotion);
+          const kart = game.race.karts[0];
+          expect(project(camera!, kart.x, 0.6, kart.z, point)).toBe(true);
+          expect(Math.abs(point[0] - VIEW.width / 2)).toBeLessThan(1);
+          expect(point[1]).toBeGreaterThan(FIELD_HEIGHT * 0.5);
+          expect(point[1]).toBeLessThan(FIELD_HEIGHT * 0.85);
+          // The horizon stays flat: the right axis of the eye has no height.
+          expect(camera!.views[0].view[4]).toBeCloseTo(0, 6);
+        }
+        const { heading } = game.race.track;
+        const road = heading[ahead(game.race.track, game.race.karts[0].at, 6)];
+        expect(Math.abs(wrap(road - game.lively.yaw))).toBeLessThan(0.75);
+        expect(Math.abs(wrap(road - game.calm.yaw))).toBeLessThan(0.6);
+      }
+    }
+  });
+
+  it('closes the road all around the lap', () => {
+    const game = stage(track);
+    const { track: road, karts } = game.race;
+    for (let at = 0; at < road.count; at += 10) {
+      Object.assign(game.lively, { x: road.x[at], z: road.z[at], yaw: road.heading[at] });
+      Object.assign(karts[0], { x: road.x[at], z: road.z[at], at });
+      const point: MutableVec3 = [0, 0, 0];
+      const { camera } = game.scene();
+      const planks = game.scene().shapes('box').filter(({ size }) => size[0] === Math.fround(road.half * 2));
+      for (let metres = 0; metres < 40; metres += 1) {
+        const i = ahead(road, at, metres);
+        if (!project(camera!, road.x[i], 0, road.z[i], point)) continue;
+        const gap = Math.min(...planks.map(({ position }) => Math.hypot(position[0] - road.x[i], position[2] - road.z[i])));
+        expect(gap).toBeLessThan(road.spacing * 1.05);
+      }
+    }
+  });
+});
+
+describe('3D scene', () => {
+  it('draws each effect, and holds still under reduced motion', () => {
+    const effects = { wind: EFFECT.wind, kite: EFFECT.kite, hop: EFFECT.hop / 2, square: 1, dance: 1, dash: 0.5 };
+    const count = (game: ReturnType<typeof stage>, still = false) => game.scene(still).stats().instances;
+    const height = (game: ReturnType<typeof stage>) => Math.max(...game.scene().shapes('sphere').map(({ position }) => position[1]));
+    for (const [effect, value] of Object.entries(effects)) {
+      const game = stage('potager');
+      const plain = [count(game), height(game)];
+      const before = JSON.stringify(game.scene().shapes());
+      Object.assign(game.race.karts[0], { [effect]: value });
+      expect(JSON.stringify(game.scene().shapes())).not.toBe(before);
+      if (effect !== 'square' && effect !== 'hop') expect(count(game)).toBeGreaterThan(plain[0]);
+      const still = JSON.stringify(game.scene(true).shapes());
+      game.race.clock += 0.13;
+      expect(JSON.stringify(game.scene(true).shapes())).toBe(still);
+    }
+  });
+
+  it('counts the charge of a drift in petals', () => {
+    const game = stage('potager');
+    const petals = [0.1, 0.6, 1].map((charge) => {
+      game.race.karts[0].drift = { hand: 1, charge };
+      return game.scene().stats().instances;
+    });
+    expect(petals[1] - petals[0]).toBe(3);
+    expect(petals[2] - petals[1]).toBe(3);
+  });
+
+  it('shows the three steps of the podium with their numbers', () => {
+    const game = stage('plage', 'facile');
+    while (game.race.phase !== 'over') game.step();
+    const { camera } = game.scene();
+    const point: MutableVec3 = [0, 0, 0];
+    for (const kart of game.scene().shapes('sphere')) expect(project(camera!, ...kart.position, point)).toBe(true);
+    const r = createRecordingRenderer(VIEW);
+    game.view.drawOver(r);
+    expect(r.texts()).toEqual([fr.podium, '1', '2', '3']);
+    expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
+    expect(JSON.stringify(game.scene(false, 0.5).shapes())).not.toBe(JSON.stringify(game.scene().shapes()));
+    expect(JSON.stringify(game.scene(true, 0.5).shapes())).toBe(JSON.stringify(game.scene(true).shapes()));
+  });
+});
