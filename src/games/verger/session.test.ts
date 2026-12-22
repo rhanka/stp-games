@@ -192,8 +192,8 @@ describe('progress display', () => {
     expect(move).toBeDefined();
     const game = createGame(11, { niveau: '1', vue: '2d' });
     const geom = boardGeom(level.cols, level.rows);
-    tap(game, centreX(geom, colOf(level, move.a)), centreY(geom, rowOf(level, move.a)));
-    tap(game, centreX(geom, colOf(level, move.b)), centreY(geom, rowOf(level, move.b)));
+    tap(game, centreX(geom, colOf(level, move!.a)), centreY(geom, rowOf(level, move!.a)));
+    tap(game, centreX(geom, colOf(level, move!.b)), centreY(geom, rowOf(level, move!.b)));
     advance(game, 0.05); // fruits still swapping places
     expect(game.score.value).toBe(0);
     const during = createRecordingRenderer(meta.view);

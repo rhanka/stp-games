@@ -11,7 +11,7 @@ import verger from './index';
 
 const palette = createPalette(testTheme);
 
-function polyPoints(special: SpecialKind): number[][] {
+function polyPoints(special: SpecialKind): number[][][] {
   const r = createRecordingRenderer({ width: 400, height: 400 });
   drawFruit2D(r, palette, 0, special, 200, 200, 100, 1, 1);
   return r.calls.flatMap((call) =>
@@ -77,7 +77,7 @@ describe('fruit drawings', () => {
     const r = fruitCalls(3);
     const calyx = r.calls.find((call) => call.method === 'poly' && sameColor(call.args[1], palette.leaf));
     expect(calyx).toBeDefined();
-    const flat = (calyx as NonNullable<typeof calyx>).args[0];
+    const flat = calyx?.method === 'poly' ? calyx.args[0] : [];
     const pts = Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
     const crosses = pts.map((p, i) => {
       const q = pts[(i + 1) % pts.length];

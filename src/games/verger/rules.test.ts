@@ -264,7 +264,7 @@ describe('special fruits', () => {
     expect(plan?.clearedCells).toContain(2 * 5 + 4);
     // Exactly the column run plus the row it fires (minus the created fruit's
     // cell): a row clearer must not also take its column.
-    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([2, 10, 11, 12, 13, 14, 17]);
+    expect([...(plan?.stages[0].cleared ?? [])].sort((x, y) => x - y)).toEqual([2, 10, 11, 12, 13, 14, 17]);
     expect(plan?.stages[0].fired).toContain('row');
   });
 
@@ -288,7 +288,7 @@ describe('special fruits', () => {
     // The partner is type 0 (twice on the board); type 1 is the most common.
     const plan = planSwap(state, swap(state, 0, 1, 1, 1), createRandom(7));
     expect(plan?.kind).toBe('basket');
-    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([5, 6, 7]);
+    expect([...(plan?.stages[0].cleared ?? [])].sort((x, y) => x - y)).toEqual([5, 6, 7]);
   });
 
   it('harvests a whole kind when a basket is swapped with a plain fruit', () => {
@@ -346,7 +346,7 @@ describe('special fruits', () => {
     if (b) b.special = 'col';
     const plan = planSwap(state, swap(state, 1, 2, 2, 2), createRandom(7));
     expect(plan?.kind).toBe('combo');
-    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([1, 6, 10, 11, 12, 13, 14, 16, 21]);
+    expect([...(plan?.stages[0].cleared ?? [])].sort((x, y) => x - y)).toEqual([1, 6, 10, 11, 12, 13, 14, 16, 21]);
   });
 
   it('gains the perpendiculars when two row clearers meet on one row', () => {
@@ -358,7 +358,7 @@ describe('special fruits', () => {
     const plan = planSwap(state, swap(state, 1, 2, 2, 2), createRandom(7));
     expect(plan?.kind).toBe('combo');
     // Their row, plus the column through each fruit: more than one row alone.
-    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([
+    expect([...(plan?.stages[0].cleared ?? [])].sort((x, y) => x - y)).toEqual([
       1, 2, 6, 7, 10, 11, 12, 13, 14, 16, 17, 21, 22,
     ]);
     expect(plan?.stages[0].cleared.length).toBeGreaterThan(5);
@@ -372,7 +372,7 @@ describe('special fruits', () => {
     if (b) b.special = 'col';
     const plan = planSwap(state, swap(state, 2, 1, 2, 2), createRandom(7));
     expect(plan?.kind).toBe('combo');
-    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([
+    expect([...(plan?.stages[0].cleared ?? [])].sort((x, y) => x - y)).toEqual([
       2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 22,
     ]);
     expect(plan?.stages[0].cleared.length).toBeGreaterThan(5);
