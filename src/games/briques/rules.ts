@@ -204,6 +204,18 @@ export interface GameState {
   message: string;
 }
 
+/**
+ * What has just happened, for a view that needs to know when. Told just before the state changes: the place and the
+ * velocity are those of the ball before the rebound. The rules never read anything back.
+ */
+export type BrickEvent =
+  | { type: 'hit'; what: 'rail' | 'paddle'; x: number; y: number; vx: number; vy: number }
+  /** A two-hit brick took its first hit. */
+  | { type: 'changed'; brick: number; x: number; y: number; vx: number; vy: number }
+  | { type: 'removed'; what: 'broken'; brick: number; x: number; y: number; vx: number; vy: number }
+  | { type: 'noted'; what: 'launched' | 'ball-lost' | 'cleared' | 'next-level' };
+export type Tell = (event: BrickEvent) => void;
+
 const clamp = (value: number, min: number, max: number): number =>
   value < min ? min : value > max ? max : value;
 
@@ -297,8 +309,9 @@ function randomLaunchAngle(random: () => number): number {
 }
 
 /** Launches a ball waiting on the paddle. Returns false when not ready. */
-export function launchBall(state: GameState, random: () => number): boolean {
+export function launchBall(state: GameState, random: () => number, tell?: Tell): boolean {
   if (state.phase !== 'ready') return false;
+  tell?.({ type: 'noted', what: 'launched' });
   const angle = state.launchAngle;
   state.ball.vx = state.speed * Math.sin(angle);
   state.ball.vy = -state.speed * Math.cos(angle);
@@ -491,7 +504,14 @@ function earliestContact(state: GameState, remaining: number): Contact | null {
   return best;
 }
 
-function moveBall(state: GameState, dt: number): void {
+function tellContact(state: GameState, { kind, brick }: Contact, tell: Tell): void {
+  const { x, y, vx, vy } = state.ball;
+  if (!brick) tell({ type: 'hit', what: kind === 'paddle' ? 'paddle' : 'rail', x, y, vx, vy });
+  else if (brick.hits > 1) tell({ type: 'changed', brick: brick.id, x, y, vx, vy });
+  else tell({ type: 'removed', what: 'broken', brick: brick.id, x, y, vx, vy });
+}
+
+function moveBall(state: GameState, dt: number, tell?: Tell): void {
   let remaining = dt;
   for (let iteration = 0; iteration < 8 && remaining > 0; iteration++) {
     const contact = earliestContact(state, remaining);
@@ -503,6 +523,7 @@ function moveBall(state: GameState, dt: number): void {
     state.ball.x += state.ball.vx * contact.t;
     state.ball.y += state.ball.vy * contact.t;
     remaining -= contact.t;
+    if (tell) tellContact(state, contact, tell);
 
     if (contact.kind === 'paddle' && contact.paddleTop) {
       const offset = (state.ball.x - paddleCenter(state)) / (state.paddleWidth / 2);
@@ -516,7 +537,7 @@ function moveBall(state: GameState, dt: number): void {
     if (contact.kind === 'brick' && contact.brick) {
       damageBrick(state, contact.brick);
       if (!state.bricks.some((brick) => brick.alive)) {
-        completeLevel(state);
+        completeLevel(state, tell);
         return;
       }
     }
@@ -550,7 +571,8 @@ function moveBall(state: GameState, dt: number): void {
   state.ball.y += state.ball.vy * remaining;
 }
 
-function loseBall(state: GameState): void {
+function loseBall(state: GameState, tell?: Tell): void {
+  tell?.({ type: 'noted', what: 'ball-lost' });
   state.ballsLeft -= 1;
   state.speed = speedForLevel(state.levelIndex);
   if (state.ballsLeft <= 0) {
@@ -567,7 +589,8 @@ function loseBall(state: GameState): void {
       : `Balle perdue ! Il reste ${state.ballsLeft} balles.`;
 }
 
-function completeLevel(state: GameState): void {
+function completeLevel(state: GameState, tell?: Tell): void {
+  tell?.({ type: 'noted', what: 'cleared' });
   state.score += SCORE_PER_LEVEL;
   state.ball.vx = 0;
   state.ball.vy = 0;
@@ -582,7 +605,8 @@ function completeLevel(state: GameState): void {
   }
 }
 
-function loadNextLevel(state: GameState): void {
+function loadNextLevel(state: GameState, tell?: Tell): void {
+  tell?.({ type: 'noted', what: 'next-level' });
   state.levelIndex += 1;
   state.bricks = buildBricks(state.levelIndex);
   state.speed = speedForLevel(state.levelIndex);
@@ -601,8 +625,8 @@ function updateParticles(state: GameState, dt: number): void {
   state.particles = state.particles.filter((particle) => particle.life > 0);
 }
 
-/** Advances the game by dt seconds. The paddle position is set by the caller. */
-export function stepGame(state: GameState, dt: number): void {
+/** Advances the game by dt seconds. The paddle position is set by the caller. `tell` changes nothing to the round. */
+export function stepGame(state: GameState, dt: number, tell?: Tell): void {
   if (state.phase === 'won' || state.phase === 'lost') return;
   state.time += dt;
   if (state.flashTimer > 0) state.flashTimer = Math.max(0, state.flashTimer - dt);
@@ -613,12 +637,12 @@ export function stepGame(state: GameState, dt: number): void {
       stickBallToPaddle(state);
       return;
     case 'playing':
-      moveBall(state, dt);
-      if (state.phase === 'playing' && state.ball.y - BALL_RADIUS > HEIGHT) loseBall(state);
+      moveBall(state, dt, tell);
+      if (state.phase === 'playing' && state.ball.y - BALL_RADIUS > HEIGHT) loseBall(state, tell);
       return;
     case 'level-clear':
       state.phaseTimer -= dt;
-      if (state.phaseTimer <= 0) loadNextLevel(state);
+      if (state.phaseTimer <= 0) loadNextLevel(state, tell);
       return;
     case 'won-pending':
       state.phaseTimer -= dt;
