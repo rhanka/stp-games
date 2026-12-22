@@ -337,6 +337,46 @@ describe('special fruits', () => {
     expect(plan?.clearedCells).toContain(1 * 5 + 4);
   });
 
+  it('clears exactly a cross when a row and a column clearer meet', () => {
+    const state = crafted(rect(5, 5), base.slice(0, 25), { kind: 'gather', fruit: 0, count: 9 });
+    const a = state.fruit[2 * 5 + 1];
+    const b = state.fruit[2 * 5 + 2];
+    if (a) a.special = 'row';
+    if (b) b.special = 'col';
+    const plan = planSwap(state, swap(state, 1, 2, 2, 2), createRandom(7));
+    expect(plan?.kind).toBe('combo');
+    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([1, 6, 10, 11, 12, 13, 14, 16, 21]);
+  });
+
+  it('gains the perpendiculars when two row clearers meet on one row', () => {
+    const state = crafted(rect(5, 5), base.slice(0, 25), { kind: 'gather', fruit: 0, count: 9 });
+    const a = state.fruit[2 * 5 + 1];
+    const b = state.fruit[2 * 5 + 2];
+    if (a) a.special = 'row';
+    if (b) b.special = 'row';
+    const plan = planSwap(state, swap(state, 1, 2, 2, 2), createRandom(7));
+    expect(plan?.kind).toBe('combo');
+    // Their row, plus the column through each fruit: more than one row alone.
+    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([
+      1, 2, 6, 7, 10, 11, 12, 13, 14, 16, 17, 21, 22,
+    ]);
+    expect(plan?.stages[0].cleared.length).toBeGreaterThan(5);
+  });
+
+  it('gains the perpendiculars when two column clearers meet on one column', () => {
+    const state = crafted(rect(5, 5), base.slice(0, 25), { kind: 'gather', fruit: 0, count: 9 });
+    const a = state.fruit[1 * 5 + 2];
+    const b = state.fruit[2 * 5 + 2];
+    if (a) a.special = 'col';
+    if (b) b.special = 'col';
+    const plan = planSwap(state, swap(state, 2, 1, 2, 2), createRandom(7));
+    expect(plan?.kind).toBe('combo');
+    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([
+      2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 22,
+    ]);
+    expect(plan?.stages[0].cleared.length).toBeGreaterThan(5);
+  });
+
   it('clears the board when two baskets meet', () => {
     const state = crafted(rect(4, 4), base.slice(0, 16), { kind: 'gather', fruit: 0, count: 9 });
     for (const cell of [5, 6]) {

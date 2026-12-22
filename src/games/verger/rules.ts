@@ -635,6 +635,16 @@ function activationCells(state: RunState, swap: Swap, kind: PlanKind): Set<numbe
   if (kind === 'combo') {
     if (fa.special === 'row' || fa.special === 'col') lineCells(state, swap.a, fa.special).forEach((c) => cells.add(c));
     if (fb.special === 'row' || fb.special === 'col') lineCells(state, swap.b, fb.special).forEach((c) => cells.add(c));
+    // Two clearers pointing the same way along the line they share would
+    // otherwise clear exactly what one of them clears: each also takes the
+    // perpendicular line through its own cell.
+    if (fa.special === 'row' && fb.special === 'row' && rowOf(state, swap.a) === rowOf(state, swap.b)) {
+      lineCells(state, swap.a, 'col').forEach((c) => cells.add(c));
+      lineCells(state, swap.b, 'col').forEach((c) => cells.add(c));
+    } else if (fa.special === 'col' && fb.special === 'col' && colOf(state, swap.a) === colOf(state, swap.b)) {
+      lineCells(state, swap.a, 'row').forEach((c) => cells.add(c));
+      lineCells(state, swap.b, 'row').forEach((c) => cells.add(c));
+    }
     return cells;
   }
   const basketCell = fa.special === 'basket' ? swap.a : swap.b;
