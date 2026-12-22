@@ -173,23 +173,24 @@ it('stops the round when the policy says so, and keeps the score to show it', ()
   expect(events).toHaveLength(2);
 });
 
-it('keeps a win whose last animation is still running when the policy stops the round', () => {
-  const { session, events, play } = limited(3, { delay: 1.5 });
+it.each(['won', 'lost', 'draw', 'finished'] as const)('keeps the outcome "%s" that comes in the last seconds of a stopped round', (result) => {
+  const { session, events, play } = limited(3, { delay: 1.5, result });
   session.start({});
   play(2.5);
   session.input(press);
   play(2);
-  expect(session.state.value).toMatchObject({ phase: 'ended', outcome: { result: 'won' } });
-  expect(events[1]).toMatchObject({ outcome: { result: 'won' } });
+  expect(session.state.value).toMatchObject({ phase: 'ended', outcome: { result } });
+  expect(events[1]).toMatchObject({ outcome: { result } });
 });
 
-it('does not show as lost a round that the policy stops', () => {
-  const { session, play } = limited(3, { delay: 1.5, result: 'lost' });
+it('does not show as lost a round that is far from its end when the policy stops it', () => {
+  const { session, events, play } = limited(3, { delay: 9, result: 'lost' });
   session.start({});
   play(2.5);
   session.input(press);
   play(2);
   expect(session.state.value.phase).toBe('stopped');
+  expect(events[1]).toMatchObject({ outcome: null });
 });
 
 it('counts the active seconds in which the player acts', () => {

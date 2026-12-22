@@ -97,8 +97,8 @@ export interface Session {
 
 /** The policy is told about the time played each time this many active seconds have passed. */
 const SPEND_EVERY = 1;
-/** Longest animation, in fixed steps, that can separate a winning move from the outcome of the round: 5 seconds. */
-const LATE_WIN_STEPS = Math.round(5 / STEP);
+/** Longest animation, in fixed steps, that can separate the last move from the outcome of the round: 5 seconds. */
+const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -164,16 +164,16 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   });
 
   /**
-   * Stops the round for the policy. A game sets its outcome after its last animation, so a round already won may not say so yet:
-   * the next seconds run unseen, and a win among them counts.
+   * Stops the round for the policy. A game sets its outcome after its last animation, so a round already over may not say so yet:
+   * the next seconds run unseen, and an outcome among them counts, whatever it is.
    */
   const cut = (message: string) => {
     interrupt();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
-    for (let left = LATE_WIN_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
-    if (game.outcome.peek()?.result === 'won') {
+    for (let left = LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    if (game.outcome.peek()) {
       settle();
       return;
     }
