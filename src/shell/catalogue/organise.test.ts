@@ -25,6 +25,16 @@ it('sorts by name in French, or by last round with the other games after', () =>
   expect(look('', { sort: 'recent', played: { z: 1, e: 2, gone: 9 } })).toEqual([['Tous les jeux', 'e', 'z', 'a']]);
 });
 
+it('sorts by the stars of the player, with the games not rated after, and the pinned games still first', () => {
+  const stars: Record<string, number> = { z: 5, e: 2, gone: 4 };
+  const look = (pinned: string[], starsOf?: (id: string) => number) =>
+    arrange(games, '', { ...DEFAULTS, sort: 'rating', pinned }, starsOf).groups.map((group) => group.games.map(({ meta }) => meta.id));
+  expect(look([], (id) => stars[id] ?? 0)).toEqual([['z', 'e', 'a']]);
+  expect(look([], () => 3)).toEqual([['a', 'e', 'z']]);
+  expect(look([])).toEqual([['a', 'e', 'z']]);
+  expect(look(['a'], (id) => stars[id] ?? 0)).toEqual([['a'], ['z', 'e']]);
+});
+
 it('puts a game in each of its categories, and in "À deux" from its number of players', () => {
   expect(look('', { sort: 'category' })).toEqual([
     ['Réflexion', 'z'], ['Mémoire', 'e'], ['Calcul', 'z'], ['À deux', 'e'], ['Autres', 'a'],

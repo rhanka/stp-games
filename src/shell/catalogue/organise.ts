@@ -58,7 +58,13 @@ export interface Arrangement {
   count: number;
 }
 
-export function arrange(games: readonly GameModule[], query: string, { pinned, sort, played }: Preferences): Arrangement {
+/** `starsOf` gives the stars of the player for a game, 0 without any. */
+export function arrange(
+  games: readonly GameModule[],
+  query: string,
+  { pinned, sort, played }: Preferences,
+  starsOf: (gameId: string) => number = () => 0,
+): Arrangement {
   const found = games
     .filter(({ meta }) => matches(meta, query))
     .sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
@@ -73,8 +79,9 @@ export function arrange(games: readonly GameModule[], query: string, { pinned, s
       groups.push({ id: `category-${normalise(title)}`, title, games: members });
     }
   } else {
-    // The sort is stable: games never played stay in alphabetical order, after the others.
+    // The sort is stable: games never played, or not rated, stay in alphabetical order, after the others.
     if (sort === 'recent') others.sort((a, b) => (played[b.meta.id] ?? 0) - (played[a.meta.id] ?? 0));
+    if (sort === 'rating') others.sort((a, b) => starsOf(b.meta.id) - starsOf(a.meta.id));
     groups.push({ id: 'all', title: first.length > 0 ? 'Autres jeux' : 'Tous les jeux', games: others });
   }
   return { groups: groups.filter((group) => group.games.length > 0), count: found.length };

@@ -1,8 +1,12 @@
 import './catalogue.css';
+import '../ratings/ratings.css';
 import { signal } from '@preact/signals';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../../core/contract';
 import { Button } from '../components';
+import { StarsShown } from '../ratings/Stars';
+import { ratings } from '../ratings/store';
+import { texts } from '../ratings/texts';
 import { gameHref } from '../router';
 import { Cover } from './Cover';
 import { GameTags } from './GameTags';
@@ -11,7 +15,7 @@ import { PinButton } from './PinButton';
 import { PinOrder } from './PinOrder';
 import { preferences, type Sort } from './preferences';
 
-const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' };
+const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie', rating: texts.sort };
 
 /** Kept while the page is open, so that coming back from a game finds the same list. Never stored. */
 const query = signal('');
@@ -19,7 +23,7 @@ const query = signal('');
 /** The games of the catalogue, with the search, the sort, the pins and what is kept on the device. */
 export function Shelf({ games }: { games: readonly GameModule[] }) {
   const { state } = preferences;
-  const { groups, count } = arrange(games, query.value, state.value);
+  const { groups, count } = arrange(games, query.value, state.value, (gameId) => ratings.get(gameId)?.stars ?? 0);
   const searching = query.value.trim() !== '';
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
@@ -103,6 +107,7 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
       <details class="kept">
         <summary>Vos choix restent sur cet appareil</summary>
         <p>Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.</p>
+        {ratings.list().length > 0 && <p>{texts.notErasedHere}</p>}
         <Button
           onClick={() => {
             preferences.erase();
@@ -119,6 +124,7 @@ export function Shelf({ games }: { games: readonly GameModule[] }) {
 
 function GameCard({ module, onToggle }: { module: GameModule; onToggle(pinned: boolean): void }) {
   const { meta } = module;
+  const rating = ratings.get(meta.id);
   const id = useId();
   return (
     <li>
@@ -127,6 +133,7 @@ function GameCard({ module, onToggle }: { module: GameModule; onToggle(pinned: b
         <div class="card-text">
           <h3 id={`${id}-title`}>{meta.title}</h3>
           <div class="card-more" id={`${id}-more`}>
+            {rating && <StarsShown stars={rating.stars} label={texts.mine} />}
             <span>{meta.summary}</span>
             <GameTags meta={meta} />
           </div>
