@@ -3,6 +3,7 @@ name: Pages
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -13,6 +14,8 @@ concurrency:
 
 jobs:
   build:
+    # A manual run can be started from any branch, but only main is published.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -24,7 +27,7 @@ jobs:
       # No dependency cache here: what gets published is installed from the lock file only.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci
       # Types, tests, then the build that writes dist: a failing check is never published.
