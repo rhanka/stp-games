@@ -80,6 +80,14 @@ it('shows the announcement above the list of games', async () => {
   expect(parts[list].props.games).toBe(games);
 });
 
+it('shows the version at the bottom of the catalogue', async () => {
+  const { App } = await open(undefined);
+  const last = (version?: string) => elements(App({ games: [], version })).at(-1)!;
+  expect(last('cb3a4ca 1798000000').props.class).toBe('version');
+  expect(text(last('cb3a4ca 1798000000'))).toMatch(/^Version cb3a4ca · /);
+  expect(text(last())).toBe('Version développement');
+});
+
 it('leaves the page of a game, hence its rounds and its tutorial, as it is', async () => {
   const { App, GamePage, route } = await open(address);
   const module = { meta: { id: 'a-game' } } as GameModule;
