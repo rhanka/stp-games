@@ -101,6 +101,24 @@ describe('touch', () => {
     expect(next(wheel).bonus).toBe(false);
   });
 
+  it('keeps nothing of a finger that a pause cancels', () => {
+    for (const [x, y] of [[300, 200], centre('left'), centre('drift')]) {
+      const wheel = createWheel();
+      point(wheel, 'down', x, y);
+      next(wheel);
+      point(wheel, 'cancel', x, y);
+      expect(Object.values(wheel.pressed)).toEqual([false, false, false, false]);
+      expect(next(wheel)).toEqual({ steer: 0, drift: false, brake: false, bonus: false });
+    }
+    const wheel = createWheel();
+    point(wheel, 'down', ...centre('bonus'));
+    point(wheel, 'up', ...centre('bonus'));
+    point(wheel, 'down', 100, 300);
+    point(wheel, 'move', 160, 300);
+    point(wheel, 'cancel', 160, 300);
+    expect(next(wheel)).toEqual({ steer: 0, drift: false, brake: false, bonus: false });
+  });
+
   it('forgets a cancelled finger, and does nothing for a mouse that hovers', () => {
     const wheel = createWheel();
     point(wheel, 'move', 300, 200);

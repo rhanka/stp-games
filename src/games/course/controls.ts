@@ -98,6 +98,11 @@ export function createWheel(): Wheel {
     }
     if (phase === 'move') return;
     finger = null;
+    // A pause cancels the finger: nothing of it is left for the moment when the race goes on.
+    if (phase === 'cancel') {
+      short.steer = short.drift = 0;
+      asked = false;
+    }
   }
 
   const wheel: Wheel = {
