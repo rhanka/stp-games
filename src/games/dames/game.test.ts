@@ -202,6 +202,70 @@ describe('two players', () => {
   });
 });
 
+describe('touch where nothing can be done', () => {
+  const draw = (game: DamesGame, reducedMotion = false) => {
+    const r = createRecordingRenderer({ ...VIEW, reducedMotion });
+    game.render(r);
+    return r;
+  };
+  const down = (game: DamesGame, square: number) => game.input({ type: 'pointer', phase: 'down', ...game.centre(square) });
+
+  it.each([
+    ['an empty square', {}, 22, 'Jouez une de vos pièces blanches.'],
+    ['a piece of the computer', {}, 17, 'Jouez une de vos pièces blanches.'],
+    ['a blocked piece', {}, 42, 'Cette pièce est bloquée.'],
+    ['an empty square, two players', DUO, 22, 'Jouez une pièce blanche.'],
+  ])('answers on press: %s', (_, options, square, status) => {
+    const game = new DamesGame(context(options));
+    expect(draw(game).texts()).not.toContain('?');
+    down(game, square);
+    expect(game.status.value).toBe(status);
+    expect(draw(game).texts()).toContain('?'); // not only a colour
+    game.input({ type: 'pointer', phase: 'up', ...game.centre(square) });
+    advance(game, 5);
+    expect(game.status.value).toBe(status);
+    expect(draw(game).texts()).toContain('?'); // as long as the sentence
+    expect([game.targets(), game.state.turn, game.outcome.value]).toEqual([[], WHITE, null]);
+    tapSquare(game, 31);
+    expect(game.status.value).toBe('Choisissez la case.');
+    expect(draw(game).texts()).not.toContain('?');
+  });
+
+  it('answers when a blocked piece is dragged', () => {
+    const game = new DamesGame(context({}));
+    down(game, 42);
+    game.input({ type: 'pointer', phase: 'move', ...game.centre(22) });
+    game.input({ type: 'pointer', phase: 'up', ...game.centre(22) });
+    expect(game.status.value).toBe('Cette pièce est bloquée.');
+    expect(draw(game).texts()).toContain('?');
+  });
+
+  it('points to the framed pieces when a capture is due', () => {
+    const game = new DamesGame(context(DUO), createState(board([32, MAN], [28, -MAN], [1, -MAN]), WHITE));
+    tapSquare(game, 0);
+    expect(game.status.value).toBe('Jouez une pièce encadrée.');
+  });
+
+  it('marks a forbidden square, answers to the keyboard, and stays still with reduced motion', () => {
+    const game = new DamesGame(context({}));
+    tapSquare(game, 31);
+    tapSquare(game, 22);
+    expect(game.status.value).toBe('Cette case n’est pas permise.');
+    expect(draw(game).texts()).toContain('?');
+    const [moving, still] = [draw(game).calls, draw(game, true).calls];
+    advance(game, 0.5);
+    expect(draw(game).calls).not.toEqual(moving);
+    expect(draw(game, true).calls).toEqual(still);
+
+    const keyboard = new DamesGame(context({}));
+    for (const action of ['up', 'up', 'primary'] as const) press(keyboard, action); // from square 33 to square 23
+    expect(keyboard.status.value).toBe('Jouez une de vos pièces blanches.');
+    press(keyboard, 'left');
+    expect(keyboard.status.value).toBe('Case 22 : vide.');
+    expect(draw(keyboard).texts()).not.toContain('?');
+  });
+});
+
 describe('end of a round', () => {
   // White takes the last black man, in one jump.
   const last = () => createState(board([32, MAN], [28, -MAN]), WHITE);
