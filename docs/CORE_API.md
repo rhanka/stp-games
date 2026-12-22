@@ -7,6 +7,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | Contract types | `../../core/contract` |
 | `randomInt`, `shuffled` on top of `ctx.random` | `../../core/random` |
 | `Color`, `Theme`, `Renderer` | `../../gl/types` |
+| `formats`, `Translated`, `Text` | `../../core/i18n` |
 | `withAlpha`, `mix` | `../../gl/color` |
 | `signal`, `computed` | `@preact/signals` |
 | Test helpers (test files only) | `../../core/testing` |
@@ -29,7 +30,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 
 - `update` stops while the game is paused and as soon as `outcome` is not null. The state that ended the round is
   drawn once, then again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
-- The status area has a constant height: three lines at 360 px, two from 640 px. Keep `status` under 100 characters.
+- The status area has a constant height: three lines at 360 px, two from 640 px. Keep `status` within 38 characters in both
+  languages: it then fits on one line at 360 px.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
 - An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
   has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must
@@ -37,6 +39,43 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - When WebGL2 is missing or its context is lost, the shell pauses the round and says why. A game has nothing to do.
 - `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
+
+## French and English
+
+The language can change while a round is paused, and the round goes on. So a game never stores a sentence: it stores *what to say*,
+a function of its texts, and everything it shows follows `ctx.language` at once.
+
+```ts
+// texts.ts
+import { formats, type Translated } from '../../core/i18n';
+
+const fr = {
+  start: 'Placez la première pièce.',
+  gain: (points: number) => `Bravo : +${formats.fr.count(points, { one: 'point', other: 'points' })}.`,
+};
+export type Texts = typeof fr;
+export const texts: Translated<Texts> = {
+  fr,
+  en: {
+    start: 'Place the first piece.',
+    gain: (points) => `Well done: +${formats.en.count(points, { one: 'point', other: 'points' })}.`,
+  },
+};
+
+// index.ts
+const say = signal((t: Texts) => t.start);
+const status = computed(() => say.value(texts[ctx.language.value]));
+say.value = (t) => t.gain(gained);                 // `gained` must not change afterwards: use a constant, not the state
+r.text(texts[ctx.language.value].start, 180, 20, 15, r.theme.text);    // in render
+outcome.value = { result: 'won', message: texts[ctx.language.value].won }; // the language cannot change once the round has ended
+```
+
+- Metadata holds both languages in place: `title: { fr: 'Briques du jardin', en: 'Garden Bricks' }`, and the same for `summary`,
+  `learning`, each rule, each option label and each choice label. The game stays entirely in French until all of them are translated.
+- `formats.fr` and `formats.en` come from `Intl`: `number`, `count` (a number and the noun that agrees with it) and `date`. French
+  says "0 point", English "0 points": never write the rule by hand.
+- Write numbers with `number` or `count` as soon as they can reach 1,000.
+- In a test, `createTestContext({ language: 'en' })` gives the English version; pass a `signal` to change the language during the round.
 
 ## Tests
 

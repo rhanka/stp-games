@@ -1,6 +1,7 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
+import { signal } from '@preact/signals';
 import type { Color, Renderer, Theme } from '../gl/types';
-import type { GameContext, GameInstance, GameMeta } from './contract';
+import type { GameContext, GameInstance, GameMeta, Language, ReadonlySignal, Text } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -10,12 +11,18 @@ export { STEP };
 export interface TestContextInit {
   seed?: number;
   /** When given, its option defaults are applied, as the shell does. */
-  meta?: GameMeta;
+  meta?: GameMeta<Text>;
   options?: Record<string, string>;
+  /** French by default. Pass a signal to change the language during the round. */
+  language?: Language | ReadonlySignal<Language>;
 }
 
-export function createTestContext({ seed = 1, meta, options = {} }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options } };
+export function createTestContext({ seed = 1, meta, options = {}, language = 'fr' }: TestContextInit = {}): GameContext {
+  return {
+    random: createRandom(seed),
+    options: meta ? resolveOptions(meta, options) : { ...options },
+    language: typeof language === 'string' ? signal(language) : language,
+  };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];

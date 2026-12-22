@@ -1,5 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from './contract';
+import type { GameInstance, GameModule, InputEvent, Language, Outcome, Renderer, Text } from './contract';
+import { language as shellLanguage } from './i18n';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -26,8 +27,8 @@ export type RoundEvent = RoundStart | RoundEnd;
 
 /** Decides whether a new round may start. Round count and time limits plug in here. */
 export interface SessionPolicy {
-  /** Null to allow the round, or a French message that explains the refusal. */
-  refusal(gameId: string, now: number): string | null;
+  /** Null to allow the round, or a message that explains the refusal. */
+  refusal(gameId: string, now: number): Text | null;
   record(event: RoundEvent): void;
 }
 
@@ -35,7 +36,7 @@ export const allowAll: SessionPolicy = { refusal: () => null, record: () => {} }
 
 export type SessionState =
   | { phase: 'idle' }
-  | { phase: 'refused'; message: string }
+  | { phase: 'refused'; message: Text }
   | { phase: 'playing' | 'paused'; game: GameInstance }
   | { phase: 'ended'; game: GameInstance; outcome: Outcome }
   | { phase: 'failed' };
@@ -44,12 +45,14 @@ export interface SessionInit {
   policy?: SessionPolicy;
   now?: () => number;
   seed?: () => number;
+  /** Default: the language of the interface. */
+  language?: ReadonlySignal<Language>;
 }
 
 export interface Session {
   readonly state: ReadonlySignal<SessionState>;
-  /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
-  readonly blocked: ReadonlySignal<string | null>;
+  /** Reason why the game cannot be displayed, or null. No round is played meanwhile. */
+  readonly blocked: ReadonlySignal<Text | null>;
   /** Starts a round, and ends the current one if needed. */
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
@@ -57,7 +60,7 @@ export interface Session {
   pause(): void;
   resume(): void;
   /** Pauses the round until `block(null)`, which leaves it paused. */
-  block(reason: string | null): void;
+  block(reason: Text | null): void;
   input(event: InputEvent): void;
   /**
    * Registers the release of held keys and pointers. It runs before the round is paused, left or replaced,
@@ -73,9 +76,12 @@ export interface Session {
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
+export function createSession(
+  module: GameModule,
+  { policy = allowAll, now = Date.now, seed = randomSeed, language = shellLanguage }: SessionInit = {},
+): Session {
   const state = signal<SessionState>({ phase: 'idle' });
-  const blocked = signal<string | null>(null);
+  const blocked = signal<Text | null>(null);
   let options: Readonly<Record<string, string>> = {};
   let current: GameInstance | null = null;
   let startedAt = 0;
@@ -138,7 +144,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     activeSeconds = 0;
     steps.reset();
     guard(() => {
-      const game = module.create({ random: createRandom(seed()), options });
+      const game = module.create({ random: createRandom(seed()), options, language });
       current = game;
       open = true;
       policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });

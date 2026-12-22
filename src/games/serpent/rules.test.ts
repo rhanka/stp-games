@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { localize } from '../../core/i18n';
 import { createRandom } from '../../core/random';
 import serpent, { BOARD_X, BOARD_Y, CELL, PAD_CENTERS } from './index';
 import {
@@ -517,8 +518,9 @@ describe('game instance', () => {
     expect(serpent.meta.options?.[1]?.choices.map((c) => c.value)).toEqual(['slow', 'medium', 'fast']);
     expect(serpent.meta.rules.length).toBeGreaterThan(0);
     // The rules state the own-body ending and the reversal wording.
-    expect(serpent.meta.rules.some((rule) => rule.includes('propre corps'))).toBe(true);
-    expect(serpent.meta.rules.some((rule) => rule.includes('Le demi-tour est refusé'))).toBe(true);
+    const { rules } = localize(serpent.meta, 'fr');
+    expect(rules.some((rule) => rule.includes('propre corps'))).toBe(true);
+    expect(rules.some((rule) => rule.includes('Le demi-tour est refusé'))).toBe(true);
   });
 });
 

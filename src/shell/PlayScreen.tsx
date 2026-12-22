@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
+import { language, textIn } from '../core/i18n';
 import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink } from './components';
 import { GameCanvas } from './GameCanvas';
@@ -60,7 +61,7 @@ function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
         <h2 id="pause-title">Pause</h2>
         {blocked === null
           ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
-          : <p class="notice" role="alert">{blocked}</p>}
+          : <p class="notice" role="alert">{textIn(blocked, language.value)}</p>}
         <Button onClick={session.restart}>Recommencer</Button>
         <Button onClick={session.stop}>Quitter la partie</Button>
         <details>

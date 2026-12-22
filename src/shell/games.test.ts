@@ -1,6 +1,7 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../core/contract';
+import { LANGUAGES, metaTexts, textIn } from '../core/i18n';
 import { advance, createRecordingRenderer, createTestContext, press } from '../core/testing';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
@@ -14,7 +15,9 @@ for (const [path, module] of Object.entries(modules)) {
   describe(path, () => {
     it('has complete metadata', () => {
       expect(meta.id).toBe(path.split('/')[2]);
-      for (const text of [meta.title, meta.summary, meta.learning, ...meta.rules]) expect(text.trim()).not.toBe('');
+      for (const text of metaTexts(meta)) {
+        for (const language of LANGUAGES) expect(textIn(text, language).trim()).not.toBe('');
+      }
       expect(meta.rules.length).toBeGreaterThan(0);
       expect(Math.min(meta.view.width, meta.view.height)).toBeGreaterThan(0);
       for (const option of meta.options ?? []) {

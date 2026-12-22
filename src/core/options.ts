@@ -1,12 +1,12 @@
-import type { GameMeta, GameOption } from './contract';
+import type { GameMeta, GameOption, Text } from './contract';
 
 /** False when the option depends on another one that has a different value. */
-export function optionApplies({ when }: GameOption, values: Readonly<Record<string, string>>): boolean {
+export function optionApplies({ when }: GameOption<Text>, values: Readonly<Record<string, string>>): boolean {
   return !when || values[when.option] === when.value;
 }
 
 /** Defaults of the game, overridden by the known and valid values of `chosen`. */
-export function resolveOptions(meta: GameMeta, chosen: Readonly<Record<string, string>> = {}): Record<string, string> {
+export function resolveOptions(meta: GameMeta<Text>, chosen: Readonly<Record<string, string>> = {}): Record<string, string> {
   const result: Record<string, string> = {};
   for (const option of meta.options ?? []) {
     const value = chosen[option.id];

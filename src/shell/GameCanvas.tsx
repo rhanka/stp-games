@@ -2,6 +2,7 @@ import { effect, untracked } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import { followSession } from '../core/frames';
+import { language } from '../core/i18n';
 import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
@@ -66,8 +67,10 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
     });
     const stopInterrupt = session.onInterrupt(input.release);
 
-    const stopTheme = effect(() => {
+    // The last frame stays on screen during a pause: redraw it in the new colours or in the new language.
+    const stopLook = effect(() => {
       renderer.theme = readTheme(dark.value);
+      void language.value;
       draw();
     });
 
@@ -84,14 +87,15 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
       stopInterrupt();
       stopFocus();
       stopFrames();
-      stopTheme();
+      stopLook();
       observer.disconnect();
       window.removeEventListener('resize', fit);
       motion.removeEventListener('change', updateMotion);
       renderer.dispose();
       session.block(null);
     };
-  }, [meta, session]);
+    // Not `meta`, which is a new object after a change of language, for the same view.
+  }, [session]);
 
   return (
     <div class="stage" ref={stage}>

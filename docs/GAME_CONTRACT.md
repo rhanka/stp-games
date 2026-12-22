@@ -19,27 +19,31 @@ A game must not import another game.
 ## Interface (`src/core/contract.ts`)
 
 ```ts
+export type Language = 'fr' | 'en';
+export type Text = string | { fr: string; en: string }; // a plain string is French only, accepted during the migration
+
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
-export interface GameMeta {
+/** `GameMeta<Text>` is what a game declares; `GameMeta` is the same in one language, as the shell shows it. */
+export interface GameMeta<T = string> {
   id: string;                       // equals the directory name
-  title: string;                    // French UI title, original name
-  summary: string;                  // one French sentence
-  learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  title: T;                         // original name
+  summary: T;                       // one sentence
+  learning: T;                      // educational intent
+  rules: T[];                       // short rules
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
-  options?: GameOption[];
+  options?: GameOption<T>[];
 }
 
-export interface GameOption {
+export interface GameOption<T = string> {
   id: string;
-  label: string;
-  choices: { value: string; label: string }[];
+  label: T;
+  choices: { value: string; label: T }[];
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -47,12 +51,13 @@ export interface GameOption {
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
+  language: ReadonlySignal<Language>; // can change during a round
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
 export interface GameInstance {
-  status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
+  status: ReadonlySignal<string>;           // in ctx.language, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   input(event: InputEvent): void;
@@ -61,10 +66,20 @@ export interface GameInstance {
   dispose(): void;
 }
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance }
+export interface GameModule { meta: GameMeta<Text>; create(ctx: GameContext): GameInstance }
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
+
+## Languages
+
+- The application and every game exist in French and in English. French is the default. The `id` is the same in both; the title may differ.
+- The texts of a round live in `src/games/<id>/texts.ts`, those of the metadata in `meta`. A missing translation fails the type check.
+- **The language can change during a round, and the round goes on.** Everything on screen follows at once: `status` is computed
+  from `ctx.language`, and `render` reads `ctx.language.value`. A game never keeps a sentence in its state, only what it says.
+- The switch is on the catalogue, on the game page and in the pause panel. It is not on the end panel, so `outcome.message` is a
+  plain string, written in the language of that moment.
+- No third-party brand in a title, in either language. The English name of a well-known game is often one.
 
 ## Renderer (`src/gl/`)
 

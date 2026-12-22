@@ -1,4 +1,5 @@
 import type { GameModule } from '../core/contract';
+import { textIn } from '../core/i18n';
 
 const loaders = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default' });
 
@@ -10,5 +11,5 @@ export async function loadGames(): Promise<GameModule[]> {
     if (result.status === 'fulfilled') games.push(result.value);
     else console.error(result.reason);
   }
-  return games.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
+  return games.sort((a, b) => textIn(a.meta.title, 'fr').localeCompare(textIn(b.meta.title, 'fr'), 'fr'));
 }

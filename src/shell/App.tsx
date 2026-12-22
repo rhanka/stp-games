@@ -1,4 +1,5 @@
 import type { GameModule } from '../core/contract';
+import { gameLanguage, language, localize } from '../core/i18n';
 import { Tag } from './components';
 import { GamePage } from './GamePage';
 import { catalogueHref, gameHref, route } from './router';
@@ -12,7 +13,7 @@ function Catalogue({ games }: { games: GameModule[] }) {
       <p class="lead">Des jeux libres et gratuits, sans publicité ni compte.</p>
       {games.length === 0 && <p>Aucun jeu n’est disponible pour le moment.</p>}
       <ul class="cards">
-        {games.map(({ meta }) => (
+        {games.map(({ meta }) => localize(meta, gameLanguage(meta, language.value))).map((meta) => (
           <li key={meta.id}>
             <a class="card" href={gameHref(meta.id)}>
               <h2>{meta.title}</h2>

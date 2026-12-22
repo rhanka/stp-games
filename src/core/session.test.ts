@@ -1,6 +1,6 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from './contract';
+import type { GameModule, Language, Outcome } from './contract';
 import { createSession, type RoundEvent, type SessionPolicy } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
@@ -28,7 +28,7 @@ function setup({ refuse = null as string | null, fail = false } = {}) {
   let time = 1000;
   let seed = 0;
   const session = createSession(module, { policy, now: () => time, seed: () => ++seed });
-  return { session, log, events, setTime: (value: number) => { time = value; } };
+  return { module, session, log, events, setTime: (value: number) => { time = value; } };
 }
 
 const press = { type: 'action', action: 'primary', phase: 'down' } as const;
@@ -73,6 +73,23 @@ it('lets the policy refuse a round', () => {
   expect(session.state.value).toEqual({ phase: 'refused', message: 'À demain' });
   expect(events).toHaveLength(0);
   expect(log.firstRandom).toHaveLength(0);
+});
+
+it('keeps the round when the language changes', () => {
+  const { module } = setup();
+  const language = signal<Language>('fr');
+  const bilingual: GameModule = {
+    ...module,
+    create: (ctx) => ({ ...module.create(ctx), status: computed(() => (ctx.language.value === 'fr' ? 'À vous.' : 'Your turn.')) }),
+  };
+  const session = createSession(bilingual, { language });
+  session.start({});
+  const before = session.state.value;
+  if (before.phase !== 'playing') throw new Error(before.phase);
+  expect(before.game.status.value).toBe('À vous.');
+  language.value = 'en';
+  expect(session.state.value).toBe(before);
+  expect(before.game.status.value).toBe('Your turn.');
 });
 
 it('contains a faulty game', () => {

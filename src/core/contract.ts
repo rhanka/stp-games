@@ -1,7 +1,8 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
+import type { Language, Text } from './i18n';
 
-export type { ReadonlySignal, Renderer };
+export type { Language, ReadonlySignal, Renderer, Text };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 export type InputEvent =
@@ -9,21 +10,22 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
-export interface GameMeta {
+/** `GameMeta<Text>` is what a game declares; `GameMeta` is the same in one language, as the shell shows it. */
+export interface GameMeta<T = string> {
   id: string;                       // equals the directory name
-  title: string;                    // French UI title, original name
-  summary: string;                  // one French sentence
-  learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  title: T;                         // original name
+  summary: T;                       // one sentence
+  learning: T;                      // educational intent
+  rules: T[];                       // short rules
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
-  options?: GameOption[];
+  options?: GameOption<T>[];
 }
 
-export interface GameOption {
+export interface GameOption<T = string> {
   id: string;
-  label: string;
-  choices: { value: string; label: string }[];
+  label: T;
+  choices: { value: string; label: T }[];
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -31,12 +33,13 @@ export interface GameOption {
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
+  language: ReadonlySignal<Language>; // can change during a round
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
 export interface GameInstance {
-  status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
+  status: ReadonlySignal<string>;           // in ctx.language, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   input(event: InputEvent): void;
@@ -45,4 +48,4 @@ export interface GameInstance {
   dispose(): void;
 }
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance }
+export interface GameModule { meta: GameMeta<Text>; create(ctx: GameContext): GameInstance }
