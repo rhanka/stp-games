@@ -25,6 +25,7 @@ const meta: GameMeta = {
     'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
   ],
   players: 1,
+  categories: ['adresse', 'reflexion'],
   view: VIEW,
   options: [
     {
@@ -138,8 +139,10 @@ function create(ctx: GameContext): GameInstance {
     if (event.phase === 'down') {
       swipeStale = false;
       const pad = padAt(event.x, event.y);
-      // A pad press only arms the direction: a finger that means to slide must
-      // not turn the firefly the pad's way first, even for a moment.
+      // A held pad press turns at once, like a held arrow key: the wish is
+      // remembered until the next opening. A slide starting on the pad can
+      // still take over with its own direction once it stretches out.
+      if (pad) turn(pad);
       gesture = { x: event.x, y: event.y, anchorX: event.x, anchorY: event.y, pad, turned: false };
     } else if (event.phase === 'move') {
       if (!gesture) return;
@@ -160,9 +163,9 @@ function create(ctx: GameContext): GameInstance {
       swipeStale = current.turned || current.pad !== null;
       if (current.turned) return;
       if (current.pad) {
-        // Released on the pad: the press counts now, and the shell's copy of
-        // this gesture as a swipe is stale, so it cannot steal the next tap.
-        turn(current.pad);
+        // Released on the pad: the direction was already taken on the press,
+        // and the shell's copy of this gesture as a swipe is stale, so it
+        // cannot steal the next tap.
         return;
       }
       if (Math.hypot(event.x - current.x, event.y - current.y) < TAP_SLOP && world.phase === 'ready') {
@@ -173,10 +176,10 @@ function create(ctx: GameContext): GameInstance {
 
   function update(dt: number): void {
     if (outcome.value) return;
-    lastPhase = world.phase;
     clock += dt;
     stepWorld(world, dt);
     refreshStatus();
+    lastPhase = world.phase;
     lastLights = world.lightsLeft;
     score.value = world.score;
     if (world.phase === 'over') {
@@ -204,5 +207,22 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = {
+  meta,
+  create,
+  // The catalogue picture: the whole 2D garden (the cover is forced to 2D),
+  // firefly set off up the first lane so moths and lights show at small size.
+  cover: {
+    seed: 1,
+    area: { x: 12, y: 110, size: 336 },
+    play({ press, wait }) {
+      press('right');
+      wait(1.2);
+      press('up');
+      wait(1.2);
+      press('left');
+      wait(0.8);
+    },
+  },
+};
 export default module;

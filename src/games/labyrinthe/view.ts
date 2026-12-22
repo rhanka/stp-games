@@ -49,14 +49,17 @@ export function createPalette(theme: Theme): Palette {
   const [blue, orange, , , green, yellow, purple] = theme.pieces;
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
-  // Garden colours of our own, told apart by pattern and wing shape first:
-  // chartreuse for the keeper, blue-violet for the tracker, pale lemon for the
-  // roamer, deep leaf green for the lurker. No red-orange-teal-pink quartet.
+  // Garden colours of our own, told apart by pattern and wing shape first,
+  // and never by a hue already used for a light or a hedge: chartreuse with
+  // dark dots for the keeper, deep blue-violet with pale stripes for the
+  // tracker, pale lilac with dark spots for the roamer (never the yellow of
+  // the lights), deep teal with a scalloped pale edge for the lurker (never
+  // the green of the hedges). No red-orange-teal-pink quartet.
   const mothBase: Record<MothKind, Color> = {
     keeper: light(mix(green, yellow, 0.5), 0.18),
     tracker: light(mix(blue, purple, 0.45), 0.12),
-    roamer: light(yellow, 0.28),
-    lurker: light(shade(green, 0.18), 0.1),
+    roamer: light(mix(purple, yellow, 0.2), 0.35),
+    lurker: light(mix(blue, green, 0.5), 0.25),
   };
   const mothWing: Record<MothKind, Color> = { ...mothBase };
   const mothBody: Record<MothKind, Color> = {

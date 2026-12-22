@@ -232,6 +232,27 @@ describe('2D details shared with the 3D view', () => {
     }
   });
 
+  it('keeps every moth wing clearly apart from the lights and the hedges, in both themes', () => {
+    const distance = (a: readonly number[], b: readonly number[]): number =>
+      Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (const theme of [testTheme, { ...testTheme, dark: !testTheme.dark }]) {
+      const p = paletteFor(theme);
+      // Rosalie is lilac, never the yellow of a light; Mira is teal, never the green of a hedge.
+      expect(distance(p.mothWing.roamer, p.glow), 'roamer vs light').toBeGreaterThan(0.25);
+      for (const hedge of p.hedge) {
+        expect(distance(p.mothWing.lurker, hedge), 'lurker vs hedge').toBeGreaterThan(0.18);
+      }
+      expect(distance(p.mothWing.lurker, p.hedgeDark), 'lurker vs hedgeDark').toBeGreaterThan(0.15);
+      // No two moths share a wing colour either.
+      const kinds = ['keeper', 'tracker', 'roamer', 'lurker'] as const;
+      for (let i = 0; i < kinds.length; i++) {
+        for (let j = i + 1; j < kinds.length; j++) {
+          expect(distance(p.mothWing[kinds[i]], p.mothWing[kinds[j]]), `${kinds[i]} vs ${kinds[j]}`).toBeGreaterThan(0.15);
+        }
+      }
+    }
+  });
+
   it('mixes the palette once per theme', () => {
     expect(paletteFor(testTheme)).toBe(paletteFor(testTheme));
     expect(paletteFor({ ...testTheme })).not.toBe(paletteFor(testTheme));
