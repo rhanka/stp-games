@@ -9,6 +9,7 @@ import {
   colOf,
   createRun,
   neighbours,
+  peekSwap,
   planSwap,
   possibleMoves,
   rowOf,
@@ -122,6 +123,60 @@ describe('a full round by touch', () => {
     advance(game, 3);
     expect(game.score.value).toBeGreaterThan(0);
     expect(game.outcome.value).toBeNull();
+  });
+
+  it('does not play a drag that came back to its start cell', () => {
+    const level = levelById(2);
+    const probe = createRun(level, createRandom(11));
+    const move = possibleMoves(probe).find(
+      (s) => rowOf(probe, s.a) === rowOf(probe, s.b) && colOf(probe, s.b) === colOf(probe, s.a) + 1,
+    );
+    expect(move).toBeDefined();
+    const game = createGame(11, { niveau: '2', vue: '2d' });
+    const geom = boardGeom(level.cols, level.rows);
+    const x = centreX(geom, colOf(level, move?.a as number));
+    const y = centreY(geom, rowOf(level, move?.a as number));
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.input({ type: 'pointer', phase: 'move', x: x + 40, y });
+    game.input({ type: 'pointer', phase: 'move', x, y });
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    advance(game, 1);
+    expect(game.score.value).toBe(0);
+    expect(game.status.value).toBe(fr.msgSelected);
+  });
+
+  it('swaps by dragging down, and by dragging up', () => {
+    const level = levelById(2);
+    const probe = createRun(level, createRandom(11));
+    const geom = boardGeom(level.cols, level.rows);
+    const vertical = possibleMoves(probe).filter(
+      (s) => colOf(probe, s.a) === colOf(probe, s.b) && rowOf(probe, s.b) === rowOf(probe, s.a) + 1,
+    );
+    const downMove = vertical.find((s) => {
+      const above = s.a - level.cols;
+      return !probe.playable[above] || !peekSwap(probe, { a: above, b: s.a });
+    });
+    const upMove = vertical.find((s) => {
+      const below = s.b + level.cols;
+      return !probe.playable[below] || !peekSwap(probe, { a: s.b, b: below });
+    });
+    expect(downMove).toBeDefined();
+    expect(upMove).toBeDefined();
+    const centre = (cell: number) => [centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell))] as const;
+    const drag = (game: GameInstance, from: number, dx: number, dy: number) => {
+      const [x, y] = centre(from);
+      game.input({ type: 'pointer', phase: 'down', x, y });
+      game.input({ type: 'pointer', phase: 'move', x: x + dx, y: y + dy });
+      game.input({ type: 'pointer', phase: 'up', x: x + dx, y: y + dy });
+    };
+    const downGame = createGame(11, { niveau: '2', vue: '2d' });
+    drag(downGame, downMove?.a as number, 4, 40);
+    advance(downGame, 3);
+    expect(downGame.score.value).toBeGreaterThan(0);
+    const upGame = createGame(11, { niveau: '2', vue: '2d' });
+    drag(upGame, upMove?.b as number, -4, -40);
+    advance(upGame, 3);
+    expect(upGame.score.value).toBeGreaterThan(0);
   });
 });
 

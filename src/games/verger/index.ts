@@ -620,10 +620,18 @@ function create(ctx: GameContext): GameInstance {
       say(T.msgTapFruit, 1.4);
       return;
     }
-    if (done.moved) {
-      if (done.dragTarget >= 0) {
+    // What is played is what is shown under the finger at release: a drag that
+    // came back to its start cell is a tap, not a swap.
+    const dx = event.x - done.startX;
+    const dy = event.y - done.startY;
+    const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
+    if (Math.hypot(dx, dy) >= threshold) {
+      const dir =
+        Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      const dragTarget = neighbourIn(done.startCell, dir);
+      if (dragTarget >= 0) {
         selected = new Set([done.startCell]);
-        trySwap(done.startCell, done.dragTarget);
+        trySwap(done.startCell, dragTarget);
       } else {
         bumpCells = [done.startCell];
         bumpT = 0.22;
