@@ -23,35 +23,68 @@ export interface Palette {
   path: Color;
   pathAlt: Color;
   glow: Color;
+  /** Glow lightened once, for the heart of a light or flower; never mixed per frame. */
+  glowLight: Color;
   petal: Color;
   petalDark: Color;
   fireflyBody: Color;
   fireflyFace: Color;
-  cocoon: Color;
+  /** Firefly body darkened once, for its stripes. */
+  fireflyDark: Color;
   wing: Color;
   ink: Color;
   mothWing: Record<MothKind, Color>;
   mothBody: Record<MothKind, Color>;
+  /** Wing lightened once per kind, for inner wings and the tracker's pale stripes. */
+  mothWingLight: Record<MothKind, Color>;
+  /** Wing darkened once per kind, for the keeper's dots and the roamer's spots. */
+  mothWingDark: Record<MothKind, Color>;
+  /** Body lightened once per kind, for the spots along a moth's back. */
+  mothBodyLight: Record<MothKind, Color>;
 }
 
 export function createPalette(theme: Theme): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
-  const [blue, orange, red, teal, green, yellow, purple] = theme.pieces;
+  const [blue, orange, , , green, yellow, purple] = theme.pieces;
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
-  const mothWing: Record<MothKind, Color> = {
-    direct: light(orange, 0.25),
-    ambush: light(red, 0.2),
-    wander: light(teal, 0.25),
-    shy: light(purple, 0.3),
+  // Garden colours of our own, told apart by pattern and wing shape first:
+  // chartreuse for the keeper, blue-violet for the tracker, pale lemon for the
+  // roamer, deep leaf green for the lurker. No red-orange-teal-pink quartet.
+  const mothBase: Record<MothKind, Color> = {
+    keeper: light(mix(green, yellow, 0.5), 0.18),
+    tracker: light(mix(blue, purple, 0.45), 0.12),
+    roamer: light(yellow, 0.28),
+    lurker: light(shade(green, 0.18), 0.1),
   };
+  const mothWing: Record<MothKind, Color> = { ...mothBase };
   const mothBody: Record<MothKind, Color> = {
-    direct: shade(orange, 0.45),
-    ambush: shade(red, 0.45),
-    wander: shade(teal, 0.45),
-    shy: shade(purple, 0.45),
+    keeper: shade(mothBase.keeper, 0.45),
+    tracker: shade(mothBase.tracker, 0.45),
+    roamer: shade(mothBase.roamer, 0.45),
+    lurker: shade(mothBase.lurker, 0.45),
   };
+  const mothWingLight: Record<MothKind, Color> = {
+    keeper: light(mothBase.keeper, 0.38),
+    tracker: light(mothBase.tracker, 0.38),
+    roamer: light(mothBase.roamer, 0.38),
+    lurker: light(mothBase.lurker, 0.38),
+  };
+  const mothWingDark: Record<MothKind, Color> = {
+    keeper: shade(mothBase.keeper, 0.55),
+    tracker: shade(mothBase.tracker, 0.55),
+    roamer: shade(mothBase.roamer, 0.55),
+    lurker: shade(mothBase.lurker, 0.55),
+  };
+  const mothBodyLight: Record<MothKind, Color> = {
+    keeper: light(mothBody.keeper, 0.3),
+    tracker: light(mothBody.tracker, 0.3),
+    roamer: light(mothBody.roamer, 0.3),
+    lurker: light(mothBody.lurker, 0.3),
+  };
+  const glow = light(yellow, 0.35);
+  const fireflyBody = shade(orange, 0.3);
   return {
     shade,
     light,
@@ -62,17 +95,33 @@ export function createPalette(theme: Theme): Palette {
     leafLight: light(green, 0.35),
     path: mix(theme.background, green, theme.dark ? 0.32 : 0.18),
     pathAlt: mix(theme.background, green, theme.dark ? 0.38 : 0.24),
-    glow: light(yellow, 0.35),
+    glow,
+    glowLight: light(glow, 0.5),
     petal: light(theme.pieces[7], 0.35),
     petalDark: shade(theme.pieces[7], 0.25),
-    fireflyBody: shade(orange, 0.3),
+    fireflyBody,
     fireflyFace: light(orange, 0.65),
-    cocoon: light(orange, 0.55),
+    fireflyDark: shade(fireflyBody, 0.45),
     wing: withAlpha(bright, 0.55),
     ink: dark,
     mothWing,
     mothBody,
+    mothWingLight,
+    mothWingDark,
+    mothBodyLight,
   };
+}
+
+const paletteCache = new WeakMap<Theme, Palette>();
+
+/** The palette of a theme, mixed once and kept: drawing a frame allocates no colour. */
+export function paletteFor(theme: Theme): Palette {
+  let palette = paletteCache.get(theme);
+  if (!palette) {
+    palette = createPalette(theme);
+    paletteCache.set(theme, palette);
+  }
+  return palette;
 }
 
 export const mixNumber = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -103,17 +152,37 @@ function ellipse(r: Renderer, cx: number, cy: number, rx: number, ry: number, an
   r.poly(points, color);
 }
 
+/**
+ * A four-point sparkle from convex pieces only: one diamond through the four
+ * hollows, plus one triangle per point. A single eight-point polygon would be
+ * fanned from its first point by the renderer and its hollows filled in.
+ */
 function star4(r: Renderer, cx: number, cy: number, radius: number, rotation: number, color: Color): void {
-  const points: number[] = [];
-  for (let i = 0; i < 8; i++) {
-    const angle = rotation + (i * Math.PI) / 4;
-    const rad = i % 2 === 0 ? radius : radius * 0.36;
-    points.push(cx + Math.cos(angle) * rad, cy + Math.sin(angle) * rad);
+  const inner: [number, number][] = [];
+  for (let k = 0; k < 4; k++) {
+    const angle = rotation + Math.PI / 4 + (k * Math.PI) / 2;
+    inner.push([cx + Math.cos(angle) * radius * 0.36, cy + Math.sin(angle) * radius * 0.36]);
   }
-  r.poly(points, color);
+  r.poly(inner.flat(), color);
+  for (let k = 0; k < 4; k++) {
+    const angle = rotation + (k * Math.PI) / 2;
+    const tipX = cx + Math.cos(angle) * radius;
+    const tipY = cy + Math.sin(angle) * radius;
+    const prev = inner[(k + 3) % 4];
+    const next = inner[k];
+    r.poly([prev[0], prev[1], tipX, tipY, next[0], next[1]], color);
+  }
 }
 
-const KIND_ORDER: Record<MothKind, number> = { direct: 0, ambush: 1, wander: 2, shy: 3 };
+const KIND_ORDER: Record<MothKind, number> = { keeper: 0, tracker: 1, roamer: 2, lurker: 3 };
+
+/** Wing reach and width per kind, cell units: round, long, middling, short and wide. */
+const WING_SHAPE: Record<MothKind, { length: number; width: number }> = {
+  keeper: { length: 0.58, width: 0.27 },
+  tracker: { length: 0.74, width: 0.18 },
+  roamer: { length: 0.66, width: 0.22 },
+  lurker: { length: 0.6, width: 0.25 },
+};
 
 function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout): void {
   const { cell } = layout;
@@ -122,57 +191,48 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
   const angle = Math.atan2(hy, hx);
   const mode = mothMode(world, moth);
   const reduced = r.reducedMotion;
-  const flapSpeed = mode === 'flee' ? 5 : 15;
-  const flap = reduced ? 0.4 : Math.sin(world.time * flapSpeed + KIND_ORDER[moth.kind] * 1.7);
+  // Asleep by a flower or in its nest, a moth does not flap: the wings stay tucked.
+  const flap = reduced || mode !== 'awake' ? -0.4 : Math.sin(world.time * 15 + KIND_ORDER[moth.kind] * 1.7);
   ellipse(r, c.x + 2, c.y + cell * 0.16, cell * 0.55, cell * 0.2, 0, p.shadow);
-  if (mode === 'eaten') {
-    // A cocoon rolling home: bands and a spiral instead of wings.
-    const spin = reduced ? 0.6 : world.time * 5;
-    r.circle(c.x, c.y, cell * 0.3, p.cocoon);
-    r.circle(c.x, c.y, cell * 0.3, p.shade(p.cocoon, 0.35), { stroke: 2 });
-    for (const offset of [-0.16, 0, 0.16]) {
-      const bx = c.x + Math.cos(spin) * cell * offset;
-      const by = c.y + Math.sin(spin) * cell * offset;
-      r.line(bx - Math.sin(spin) * cell * 0.22, by + Math.cos(spin) * cell * 0.22, bx + Math.sin(spin) * cell * 0.22, by - Math.cos(spin) * cell * 0.22, 2.5, p.shade(p.cocoon, 0.4));
-    }
-    r.circle(c.x, c.y, cell * 0.07, p.shade(p.cocoon, 0.45));
-    return;
-  }
-  const folded = mode === 'nest';
-  const spread = folded ? 2.55 : mode === 'flee' ? 2.15 : 1.15;
-  const wingLength = cell * (folded ? 0.5 : mode === 'flee' ? 0.58 : 0.66) * (1 + 0.16 * flap);
+  const folded = mode !== 'awake';
+  const spread = mode === 'nest' ? 2.55 : mode === 'sleep' ? 2.3 : 1.15;
+  const shape = WING_SHAPE[moth.kind];
+  const wingLength = cell * shape.length * (1 + 0.16 * flap);
+  const wingWidth = cell * shape.width * (folded ? 0.85 : 1);
   const wingColor = p.mothWing[moth.kind];
+  const dark = p.mothWingDark[moth.kind];
+  const pale = p.mothWingLight[moth.kind];
   for (const side of [-1, 1]) {
     const wingAngle = angle + side * spread + side * flap * 0.18;
     const wdx = Math.cos(wingAngle);
     const wdy = Math.sin(wingAngle);
     const wcx = c.x + wdx * wingLength * 0.5;
     const wcy = c.y + wdy * wingLength * 0.5;
-    ellipse(r, wcx, wcy, wingLength * 0.58, cell * 0.21, wingAngle, withAlpha(wingColor, 0.95));
-    ellipse(r, wcx, wcy, wingLength * 0.34, cell * 0.12, wingAngle, p.light(wingColor, 0.18));
-    const dark = p.shade(wingColor, 0.5);
+    ellipse(r, wcx, wcy, wingLength * 0.58, wingWidth, wingAngle, withAlpha(wingColor, 0.95));
+    ellipse(r, wcx, wcy, wingLength * 0.34, wingWidth * 0.55, wingAngle, pale);
     const px = -wdy;
     const py = wdx;
-    if (moth.kind === 'direct') {
+    // Patterns first, colour second: big, unmistakable, one per kind.
+    if (moth.kind === 'keeper') {
       for (const at of [0.25, 0.5, 0.75]) {
-        r.circle(c.x + wdx * wingLength * at, c.y + wdy * wingLength * at, cell * 0.055, dark);
+        r.circle(c.x + wdx * wingLength * at, c.y + wdy * wingLength * at, cell * 0.095, dark);
       }
-    } else if (moth.kind === 'ambush') {
+    } else if (moth.kind === 'tracker') {
       for (const at of [0.35, 0.62]) {
         const bx = c.x + wdx * wingLength * at;
         const by = c.y + wdy * wingLength * at;
-        r.line(bx - px * cell * 0.15, by - py * cell * 0.15, bx + px * cell * 0.15, by + py * cell * 0.15, cell * 0.07, dark);
+        r.line(bx - px * cell * 0.17, by - py * cell * 0.17, bx + px * cell * 0.17, by + py * cell * 0.17, cell * 0.13, pale);
       }
-    } else if (moth.kind === 'wander') {
+    } else if (moth.kind === 'roamer') {
       for (const [at, off] of [[0.3, -0.4], [0.45, 0.4], [0.62, -0.35], [0.78, 0.3]] as const) {
-        r.circle(c.x + wdx * wingLength * at + px * cell * 0.2 * off * 2, c.y + wdy * wingLength * at + py * cell * 0.2 * off * 2, cell * 0.06, p.light(wingColor, 0.55));
+        r.circle(c.x + wdx * wingLength * at + px * cell * 0.2 * off * 2, c.y + wdy * wingLength * at + py * cell * 0.2 * off * 2, cell * 0.1, dark);
       }
     } else {
       for (const off of [-1, 0, 1]) {
-        const ex = c.x + wdx * wingLength * 0.92 + px * cell * 0.14 * off;
-        const ey = c.y + wdy * wingLength * 0.92 + py * cell * 0.14 * off;
-        r.circle(ex, ey, cell * 0.075, wingColor);
-        r.circle(ex, ey, cell * 0.03, dark);
+        const ex = c.x + wdx * wingLength * 0.92 + px * cell * 0.16 * off;
+        const ey = c.y + wdy * wingLength * 0.92 + py * cell * 0.16 * off;
+        r.circle(ex, ey, cell * 0.115, pale);
+        r.circle(ex, ey, cell * 0.05, dark);
       }
     }
   }
@@ -181,7 +241,7 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
     const px = -hy * side;
     const py = hx * side;
     for (const at of [-0.12, 0, 0.12]) {
-      r.circle(c.x + hx * cell * at + px * cell * 0.16, c.y + hy * cell * at + py * cell * 0.16, cell * 0.055, p.light(p.mothBody[moth.kind], 0.3));
+      r.circle(c.x + hx * cell * at + px * cell * 0.16, c.y + hy * cell * at + py * cell * 0.16, cell * 0.055, p.mothBodyLight[moth.kind]);
     }
   }
   const headX = c.x + hx * cell * 0.27;
@@ -192,12 +252,12 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
     const py = hx * side;
     const eyeX = headX + hx * cell * 0.09 + px * cell * 0.07;
     const eyeY = headY + hy * cell * 0.09 + py * cell * 0.07;
-    if (mode === 'chase') {
+    if (mode === 'awake') {
       r.circle(eyeX, eyeY, cell * 0.035, p.ink);
     } else {
       r.line(eyeX - px * cell * 0.05, eyeY - py * cell * 0.05, eyeX + px * cell * 0.05, eyeY + py * cell * 0.05, 2, p.ink);
     }
-    const droop = mode === 'chase' ? 0 : 0.9;
+    const droop = mode === 'awake' ? 0 : 0.9;
     const swing = 0.7 + droop;
     const dirX = hx * Math.cos(swing) + px * Math.sin(swing);
     const dirY = hy * Math.cos(swing) + py * Math.sin(swing);
@@ -210,9 +270,10 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
       r.line(bx, by, bx + (dirX * 0.6 + hx * 0.4) * cell * 0.08, by + (dirY * 0.6 + hy * 0.4) * cell * 0.08, 1.5, p.ink);
     }
   }
-  if (folded) {
+  if (mode === 'nest') {
+    // Both letters stay at least 12 CSS px at the real 360 x 640 scale.
     r.text('z', c.x + cell * 0.34, c.y - cell * 0.5, 15, p.ink, { weight: 'bold' });
-    r.text('z', c.x + cell * 0.52, c.y - cell * 0.72, 12, p.ink);
+    r.text('z', c.x + cell * 0.52, c.y - cell * 0.72, 14, p.ink);
   }
 }
 
@@ -231,7 +292,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout):
     r.circle(c.x, c.y, cell * 0.34, p.fireflyBody);
     for (let i = 0; i < 6; i++) {
       const a = spin + (i * Math.PI) / 3;
-      r.line(c.x + Math.cos(a) * cell * 0.2, c.y + Math.sin(a) * cell * 0.2, c.x + Math.cos(a) * cell * 0.34, c.y + Math.sin(a) * cell * 0.34, 3, p.shade(p.fireflyBody, 0.4));
+      r.line(c.x + Math.cos(a) * cell * 0.2, c.y + Math.sin(a) * cell * 0.2, c.x + Math.cos(a) * cell * 0.34, c.y + Math.sin(a) * cell * 0.34, 3, p.fireflyDark);
     }
     r.circle(c.x + Math.cos(spin) * cell * 0.12, c.y + Math.sin(spin) * cell * 0.12, cell * 0.17, p.fireflyFace);
     r.line(c.x - cell * 0.06, c.y + cell * 0.05, c.x + cell * 0.02, c.y + cell * 0.05, 2.5, p.ink);
@@ -253,7 +314,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout):
   for (const at of [-0.08, 0.06]) {
     const bx = c.x - hx * cell * at;
     const by = c.y - hy * cell * at;
-    r.line(bx + hy * cell * 0.17, by - hx * cell * 0.17, bx - hy * cell * 0.17, by + hx * cell * 0.17, 3, p.shade(p.fireflyBody, 0.45));
+    r.line(bx + hy * cell * 0.17, by - hx * cell * 0.17, bx - hy * cell * 0.17, by + hx * cell * 0.17, 3, p.fireflyDark);
   }
   const headX = c.x + hx * cell * 0.26;
   const headY = c.y + hy * cell * 0.26;
@@ -289,21 +350,19 @@ function drawPops(r: Renderer, p: Palette, world: World, layout: MazeLayout): vo
     const c = cellCentre(layout, pop.x, pop.y);
     const t = Math.min(1, pop.t / 0.5);
     const alpha = 1 - t;
+    // Reduced motion: rings sit at their final size from the first frame,
+    // they only fade. Nothing spreads, nothing flies out.
+    const grow = r.reducedMotion ? 1 : t;
     if (pop.kind === 'light') {
-      r.circle(c.x, c.y, 4 + t * layout.cell * 0.9, withAlpha(p.glow, alpha * 0.9), { stroke: 2.5 });
+      r.circle(c.x, c.y, 4 + grow * layout.cell * 0.9, withAlpha(p.glow, alpha * 0.9), { stroke: 2.5 });
     } else if (pop.kind === 'bonus') {
-      r.circle(c.x, c.y, 6 + t * layout.cell * 1.5, withAlpha(p.petal, alpha), { stroke: 3.5 });
+      r.circle(c.x, c.y, 6 + grow * layout.cell * 1.5, withAlpha(p.petal, alpha), { stroke: 3.5 });
       for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + t * 1.2;
-        r.circle(c.x + Math.cos(a) * t * layout.cell * 1.3, c.y + Math.sin(a) * t * layout.cell * 1.3, 3.5, withAlpha(p.petal, alpha));
-      }
-    } else if (pop.kind === 'eat') {
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + 0.4;
-        r.line(c.x + Math.cos(a) * layout.cell * 0.2, c.y + Math.sin(a) * layout.cell * 0.2, c.x + Math.cos(a) * layout.cell * (0.3 + t * 0.7), c.y + Math.sin(a) * layout.cell * (0.3 + t * 0.7), 3, withAlpha(p.glow, alpha));
+        const a = (i * Math.PI) / 3 + grow * 1.2;
+        r.circle(c.x + Math.cos(a) * grow * layout.cell * 1.3, c.y + Math.sin(a) * grow * layout.cell * 1.3, 3.5, withAlpha(p.petal, alpha));
       }
     } else {
-      r.circle(c.x, c.y, 5 + t * layout.cell * 1.1, withAlpha(p.ink, alpha * 0.7), { stroke: 3 });
+      r.circle(c.x, c.y, 5 + grow * layout.cell * 1.1, withAlpha(p.ink, alpha * 0.7), { stroke: 3 });
     }
   }
 }
@@ -319,7 +378,7 @@ function drawFlower(r: Renderer, p: Palette, world: World, layout: MazeLayout, c
   }
   r.circle(c.x, c.y, cell * 0.15, p.glow);
   r.circle(c.x, c.y, cell * 0.15, p.petalDark, { stroke: 2 });
-  r.circle(c.x, c.y, cell * 0.06, p.light(p.glow, 0.5));
+  r.circle(c.x, c.y, cell * 0.06, p.glowLight);
 }
 
 function drawPad(r: Renderer, world: World, pressed: Dir | null): void {
@@ -348,7 +407,7 @@ function drawPad(r: Renderer, world: World, pressed: Dir | null): void {
 /** Wave, lives and bonus timer over the maze, in both views. */
 export function drawHud(r: Renderer, p: Palette, world: World): void {
   const { theme } = r;
-  r.text(`Vague ${world.wave}/${WIN_WAVES}`, 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
+  r.text(fr.waveLabel(world.wave, WIN_WAVES), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
     const cx = VIEW.width - 24 - i * 34;
     const alive = i < world.lives;
@@ -372,7 +431,7 @@ export function drawHud(r: Renderer, p: Palette, world: World): void {
 
 /** Texts and buttons, the same over both views. */
 export function drawControls(r: Renderer, world: World, pressed: Dir | null): void {
-  const p = createPalette(r.theme);
+  const p = paletteFor(r.theme);
   drawHud(r, p, world);
   if (world.phase === 'ready') {
     const width = r.measureText(fr.hint, 15, { weight: 'bold' }) + 32;
@@ -385,7 +444,7 @@ export function drawControls(r: Renderer, world: World, pressed: Dir | null): vo
 }
 
 export function drawScene(r: Renderer, world: World, pressed: Dir | null): void {
-  const p = createPalette(r.theme);
+  const p = paletteFor(r.theme);
   const { maze } = world;
   const layout = mazeLayout(maze.cols, maze.rows);
   const tiles = tilesOf(world);
@@ -421,7 +480,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
       const radius = layout.cell * 0.21 * pulse;
       r.circle(c.x, c.y, radius * 1.5, withAlpha(p.glow, 0.18));
       star4(r, c.x, c.y, radius, r.reducedMotion ? 0.4 : 0.4 + world.time * 0.4 + scatter(row, col) * 0.02, p.glow);
-      r.circle(c.x, c.y, radius * 0.22, p.light(p.glow, 0.5));
+      r.circle(c.x, c.y, radius * 0.22, p.glowLight);
     }
   }
   drawPops(r, p, world, layout);

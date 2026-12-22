@@ -9,7 +9,10 @@ import type { PlayFullRound } from './play';
 const directory = join(import.meta.dirname, '../src/games');
 const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
-/** Games that offer a 3D view beside the 2D one, which is their default. */
+/**
+ * Games that offer a 3D view beside the 2D one. Each picks its own default view,
+ * so both views are played by name below instead of assuming the default is 2D.
+ */
 const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
 
 const fullRounds = new Map<string, PlayFullRound>();
@@ -77,10 +80,13 @@ for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
     for (const id of ids) {
-      test(id, async ({ page }) => playable(new Driver(page, device, id)));
-    }
-    for (const id of idsIn3D) {
-      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
+      if (idsIn3D.includes(id)) {
+        // By name, whatever the game's own default view is.
+        test(`${id} in 2D`, async ({ page }) => playable(new Driver(page, device, id, '2D')));
+        test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
+      } else {
+        test(id, async ({ page }) => playable(new Driver(page, device, id)));
+      }
     }
   });
 }

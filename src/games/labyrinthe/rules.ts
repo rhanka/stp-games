@@ -1,8 +1,12 @@
 /**
  * Rules of Labyrinthe de lucioles: a firefly gathers every light in a hedge maze at dusk,
- * while sleepy moths drift after it. A moon flower turns the chase around for a few seconds.
+ * while moths go about their own business around it. An evening flower puts every awake
+ * moth to sleep where it stands for a few seconds: frozen, harmless, off its course.
  * Pure state and movement: no DOM, no drawing. Positions are in cell units, cell centres
  * at integer coordinates; headings are the four maze directions.
+ *
+ * Our own scale, learnt in two breaths: one light is one point, an evening flower is
+ * two, a finished wave adds five. No other table, no chain to double.
  */
 import { randomInt, shuffled } from '../../core/random';
 
@@ -18,7 +22,12 @@ export const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right
 const BIT: Record<Dir, number> = { up: 1, right: 2, down: 4, left: 8 };
 
 export type LevelId = 'facile' | 'moyen' | 'difficile';
-export type MothKind = 'direct' | 'ambush' | 'wander' | 'shy';
+/**
+ * The four habits, none of them a plain chase after the firefly:
+ * keeper guards the lights, tracker follows the firefly's trail behind it,
+ * roamer wanders to a far-off chosen spot, lurker hangs around the evening flowers.
+ */
+export type MothKind = 'keeper' | 'tracker' | 'roamer' | 'lurker';
 
 export interface LevelConfig {
   cols: number;
@@ -27,42 +36,49 @@ export interface LevelConfig {
   playerSpeed: number;
   mothFactor: number;
   releaseStep: number;
-  ambushAhead: number;
-  hesitate: number;
+  /** Tracker: how many cells of the firefly's trail behind it the moth aims at. */
+  trailLag: number;
+  /** Evening flowers dealt per wave, spread far apart, never in the four corners on purpose. */
+  flowers: number;
   braid: number;
 }
 
 export const LEVELS: Record<LevelId, LevelConfig> = {
   facile: {
     cols: 9, rows: 13,
-    mothKinds: ['direct', 'ambush', 'wander'],
-    playerSpeed: 5.4, mothFactor: 0.45, releaseStep: 3.0,
-    ambushAhead: 2, hesitate: 0.16, braid: 0.3,
+    mothKinds: ['roamer', 'keeper'],
+    playerSpeed: 5.4, mothFactor: 0.34, releaseStep: 5.5,
+    trailLag: 6, flowers: 2, braid: 0.38,
   },
   moyen: {
     cols: 11, rows: 15,
-    mothKinds: ['direct', 'ambush', 'wander', 'shy'],
-    playerSpeed: 5.9, mothFactor: 0.76, releaseStep: 1.7,
-    ambushAhead: 3, hesitate: 0.07, braid: 0.18,
+    mothKinds: ['keeper', 'tracker', 'roamer'],
+    playerSpeed: 5.9, mothFactor: 0.4, releaseStep: 3.0,
+    trailLag: 9, flowers: 3, braid: 0.22,
   },
   difficile: {
     cols: 13, rows: 17,
-    mothKinds: ['direct', 'ambush', 'wander', 'shy'],
-    playerSpeed: 6.4, mothFactor: 0.88, releaseStep: 1.3,
-    ambushAhead: 4, hesitate: 0, braid: 0.14,
+    mothKinds: ['keeper', 'tracker', 'roamer', 'lurker'],
+    playerSpeed: 6.4, mothFactor: 0.8, releaseStep: 1.4,
+    trailLag: 4, flowers: 3, braid: 0.18,
   },
 };
 
 /** Waves to clear for a win. */
 export const WIN_WAVES = 3;
 export const START_LIVES = 3;
-/** Seconds the moon flower keeps the moths sleepy. */
-export const BONUS_TIME = 6.5;
+/** Seconds an evening flower keeps every awake moth asleep where it stands. */
+export const BONUS_TIME = 5.5;
 export const CAUGHT_TIME = 1.1;
 export const REST_TIME = 1.7;
 const CAPTURE_RADIUS = 0.45;
 const PICKUP_RADIUS = 0.46;
-const WAVE_SCORE = 250;
+/** One light, one point. */
+export const LIGHT_POINTS = 1;
+/** One evening flower, two points: its real worth is the sleep it brings. */
+export const FLOWER_POINTS = 2;
+/** A finished wave, five points, the same at every wave. */
+export const WAVE_POINTS = 5;
 const SUBSTEP = 1 / 120;
 
 export interface Maze {
@@ -73,9 +89,9 @@ export interface Maze {
 }
 
 export type Phase = 'ready' | 'playing' | 'caught' | 'rest' | 'over';
-export type MothState = 'nest' | 'active' | 'eaten';
-export type PopKind = 'light' | 'bonus' | 'eat' | 'caught';
-export type Announce = 'bonusStart' | 'bonusEnd' | 'mothEaten' | 'waveClear' | null;
+export type MothState = 'nest' | 'active';
+export type PopKind = 'light' | 'bonus' | 'caught';
+export type Announce = 'bonusStart' | 'bonusEnd' | 'waveClear' | null;
 
 export interface Pop {
   x: number;
@@ -112,12 +128,16 @@ export interface World {
   wave: number;
   lives: number;
   score: number;
+  /** Lights gathered in the current wave. */
   collected: number;
+  /** Lights gathered since the start of the game, across waves, for the final words. */
+  totalCollected: number;
+  /** Cells the firefly has stood on this life, oldest first: the tracker's trail. */
+  trail: number[];
   lightsLeft: number;
   lights: boolean[];
   bonuses: boolean[];
   bonusTimeLeft: number;
-  eatStreak: number;
   player: {
     x: number; y: number; prevX: number; prevY: number;
     heading: Dir; facing: Dir; desired: Dir;
@@ -129,7 +149,6 @@ export interface World {
   pending: 'respawn' | 'nextWave' | null;
   restDuration: number;
   announce: Announce;
-  announcePoints: number;
 }
 
 export const cellIndex = (cols: number, col: number, row: number): number => row * cols + col;
@@ -254,14 +273,18 @@ function placeActors(world: World): void {
   const startCol = colOf(maze, world.start);
   const startRow = rowOf(maze, world.start);
   const kept = (world.player as World['player'] | undefined)?.desired;
+  const heading = firstOpen(maze, startCol, startRow, PREFERRED);
   world.player = {
     x: startCol, y: startRow, prevX: startCol, prevY: startRow,
-    heading: firstOpen(maze, startCol, startRow, PREFERRED),
-    facing: firstOpen(maze, startCol, startRow, PREFERRED),
-    desired: kept ?? firstOpen(maze, startCol, startRow, PREFERRED),
+    heading,
+    // The face looks where the firefly walks, never backwards along its path.
+    facing: heading,
+    // A turn asked during a capture or a rest is kept whole, even when the start
+    // cell is shut that way: the firefly first walks its open heading and turns
+    // when the remembered way opens at a later cell.
+    desired: kept ?? heading,
   };
-  // A turn kept across a rest must not force the firefly into a wall at the start cell.
-  if (!isOpen(maze, startCol, startRow, world.player.desired)) world.player.desired = world.player.heading;
+  world.trail = [world.start];
   const homes = farthestCells(maze, world.start, config.mothKinds.length, new Set([world.start]));
   const corners = [
     cellIndex(maze.cols, 0, 0),
@@ -277,17 +300,17 @@ function placeActors(world: World): void {
       kind, x: col, y: row, prevX: col, prevY: row,
       heading: firstOpen(maze, col, row, PREFERRED),
       state: 'nest', spawn: home,
-      releaseAt: i * config.releaseStep,
+      // Every moth sleeps a little first, even the first one out.
+      releaseAt: (i + 1) * config.releaseStep,
       wanderTarget: null, wanderUntil: 0,
       corner: i % corners.length,
     };
   });
   world.bonusTimeLeft = 0;
-  world.eatStreak = 0;
   world.playTime = 0;
 }
 
-/** A fresh maze for a wave: lights everywhere except the start cell, four moon flowers spread out. */
+/** A fresh maze for a wave: lights everywhere except the start cell, the level's evening flowers spread out. */
 function setupWave(world: World): void {
   const { config } = world;
   world.maze = generateMaze(world.random, config.cols, config.rows, config.braid);
@@ -298,7 +321,7 @@ function setupWave(world: World): void {
   world.lightsLeft = cells - 1;
   world.collected = 0;
   const homes = new Set(farthestCells(world.maze, world.start, config.mothKinds.length, new Set([world.start])));
-  const flowers = farthestCells(world.maze, world.start, 4, new Set([world.start, ...homes]));
+  const flowers = farthestCells(world.maze, world.start, config.flowers, new Set([world.start, ...homes]));
   world.bonuses = new Array<boolean>(cells).fill(false);
   for (const flower of flowers) world.bonuses[flower] = true;
   world.pops = [];
@@ -321,11 +344,12 @@ export function createWorld(random: () => number, level: LevelId): World {
     lives: START_LIVES,
     score: 0,
     collected: 0,
+    totalCollected: 0,
+    trail: [],
     lightsLeft: 0,
     lights: [],
     bonuses: [],
     bonusTimeLeft: 0,
-    eatStreak: 0,
     player: undefined as unknown as World['player'],
     moths: [],
     pops: [],
@@ -334,7 +358,6 @@ export function createWorld(random: () => number, level: LevelId): World {
     pending: null,
     restDuration: REST_TIME,
     announce: null,
-    announcePoints: 0,
   };
   setupWave(world);
   return world;
@@ -364,33 +387,31 @@ export function hedgeTiles(maze: Maze): { width: number; height: number; hedge: 
   return { width, height, hedge };
 }
 
-/** What a moth is doing right now, for the drawings: sleepy and harmless never tell by colour alone. */
-export type MothMode = 'nest' | 'eaten' | 'flee' | 'chase';
+/** What a moth is doing right now, for the drawings: nested, asleep by a flower, or about its habit. */
+export type MothMode = 'nest' | 'sleep' | 'awake';
 export function mothMode(world: World, moth: Moth): MothMode {
   if (moth.state === 'nest') return 'nest';
-  if (moth.state === 'eaten') return 'eaten';
-  return world.bonusTimeLeft > 0 ? 'flee' : 'chase';
+  return world.bonusTimeLeft > 0 ? 'sleep' : 'awake';
 }
 
 export const playerSpeed = (world: World): number =>
   world.config.playerSpeed * (1 + 0.03 * (world.wave - 1));
 
-const KIND_SPEED: Record<MothKind, number> = { direct: 1, ambush: 0.96, wander: 0.82, shy: 0.93 };
+const KIND_SPEED: Record<MothKind, number> = { keeper: 0.95, tracker: 0.9, roamer: 0.8, lurker: 0.88 };
 
+/** Speed once awake and moving; a moth asleep by a flower stands still, see stepWorld. */
 export function mothSpeed(world: World, moth: Moth): number {
   const base = world.config.playerSpeed * world.config.mothFactor * (1 + 0.06 * (world.wave - 1));
-  if (moth.state === 'eaten') return base * 1.6;
-  const mode = mothMode(world, moth);
-  return base * KIND_SPEED[moth.kind] * (mode === 'flee' ? 0.72 : 1);
+  return base * KIND_SPEED[moth.kind];
 }
 
 /**
  * Asks for a turn. The wish is kept until a way opens that way, across rests
- * and captures too, so no turn is ever lost.
+ * and captures too, so no turn is ever lost. The face is not turned here: it
+ * follows the way the firefly actually walks, see movePlayer.
  */
 export function queueDirection(world: World, dir: Dir): void {
   world.player.desired = dir;
-  world.player.facing = dir;
   if (world.phase === 'ready') {
     world.phase = 'playing';
     world.phaseTime = 0;
@@ -410,21 +431,63 @@ const playerCell = (world: World): number => {
   return cellIndex(world.maze.cols, col, row);
 };
 
-/** The cell a waiting moth aims at: a few steps ahead of the firefly, never through a hedge. */
-function aheadCell(world: World, ahead: number): number {
-  const { maze, player } = world;
-  let col = Math.round(player.x);
-  let row = Math.round(player.y);
-  for (let i = 0; i < ahead; i++) {
-    if (!isOpen(maze, col, row, player.heading)) break;
-    col += DELTA[player.heading].x;
-    row += DELTA[player.heading].y;
+/** Nearest lit cell to a moth, by maze distance; the firefly's cell when no light remains. */
+function nearestLit(world: World, moth: Moth): number {
+  const dist = bfsDistances(world.maze, cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y)));
+  let best = -1;
+  for (let cell = 0; cell < world.lights.length; cell++) {
+    if (world.lights[cell] && dist[cell] >= 0 && (best === -1 || dist[cell] < dist[best])) best = cell;
   }
-  return cellIndex(maze.cols, col, row);
+  return best === -1 ? playerCell(world) : best;
 }
 
-/** Neighbouring direction that best approaches (or flees) a target, straight first on ties. */
-function bestDir(world: World, moth: Moth, dist: Int32Array, flee: boolean): Dir {
+/** Nearest evening flower to a moth; its corner of the round when every flower is picked. */
+function nearestFlower(world: World, moth: Moth): number {
+  const { maze } = world;
+  const cell = cellIndex(maze.cols, Math.round(moth.x), Math.round(moth.y));
+  const corners = [
+    cellIndex(maze.cols, 0, 0),
+    cellIndex(maze.cols, maze.cols - 1, 0),
+    cellIndex(maze.cols, maze.cols - 1, maze.rows - 1),
+    cellIndex(maze.cols, 0, maze.rows - 1),
+  ];
+  let best = -1;
+  const dist = bfsDistances(maze, cell);
+  for (let at = 0; at < world.bonuses.length; at++) {
+    if (world.bonuses[at] && dist[at] >= 0 && (best === -1 || dist[at] < dist[best])) best = at;
+  }
+  if (best !== -1) return best;
+  if (cell === corners[moth.corner]) moth.corner = (moth.corner + 1) % corners.length;
+  return corners[moth.corner];
+}
+
+/**
+ * The one cell a moth is making for, by its habit. Exported so tests can tell
+ * the habits apart in one crafted garden instead of watching them wander.
+ */
+export function mothTarget(world: World, moth: Moth): number {
+  const { maze, config } = world;
+  const cell = cellIndex(maze.cols, Math.round(moth.x), Math.round(moth.y));
+  switch (moth.kind) {
+    case 'keeper':
+      return nearestLit(world, moth);
+    case 'tracker': {
+      const at = Math.max(0, world.trail.length - 1 - config.trailLag);
+      return world.trail[at] ?? playerCell(world);
+    }
+    case 'roamer':
+      if (moth.wanderTarget === null || moth.wanderTarget === cell || world.time >= moth.wanderUntil) {
+        moth.wanderTarget = randomInt(world.random, maze.cols * maze.rows);
+        moth.wanderUntil = world.time + 6;
+      }
+      return moth.wanderTarget;
+    case 'lurker':
+      return nearestFlower(world, moth);
+  }
+}
+
+/** Neighbouring direction that best approaches a target, straight first on ties. */
+function bestDir(world: World, moth: Moth, dist: Int32Array): Dir {
   const { maze } = world;
   const col = Math.round(moth.x);
   const row = Math.round(moth.y);
@@ -436,7 +499,7 @@ function bestDir(world: World, moth: Moth, dist: Int32Array, flee: boolean): Dir
   for (const dir of ordered) {
     const next = cellIndex(maze.cols, col + DELTA[dir].x, row + DELTA[dir].y);
     const d = dist[next] < 0 ? 0 : dist[next];
-    const score = flee ? d : -d;
+    const score = -d;
     if (score > bestScore) {
       bestScore = score;
       best = dir;
@@ -446,42 +509,12 @@ function bestDir(world: World, moth: Moth, dist: Int32Array, flee: boolean): Dir
 }
 
 function chooseMothDir(world: World, moth: Moth): Dir {
-  const { maze, config } = world;
+  const { maze } = world;
   const col = Math.round(moth.x);
   const row = Math.round(moth.y);
   const options = openDirs(maze, col, row);
   if (options.length === 1) return options[0];
-  const cell = cellIndex(maze.cols, col, row);
-  if (moth.state === 'eaten') return bestDir(world, moth, bfsDistances(maze, moth.spawn), false);
-  if (world.bonusTimeLeft > 0) return bestDir(world, moth, bfsDistances(maze, playerCell(world)), true);
-  switch (moth.kind) {
-    case 'direct':
-      if (config.hesitate > 0 && world.random() < config.hesitate) {
-        return options[randomInt(world.random, options.length)];
-      }
-      return bestDir(world, moth, bfsDistances(maze, playerCell(world)), false);
-    case 'ambush':
-      return bestDir(world, moth, bfsDistances(maze, aheadCell(world, config.ambushAhead)), false);
-    case 'wander': {
-      if (moth.wanderTarget === null || moth.wanderTarget === cell || world.time >= moth.wanderUntil) {
-        moth.wanderTarget = randomInt(world.random, maze.cols * maze.rows);
-        moth.wanderUntil = world.time + 6;
-      }
-      return bestDir(world, moth, bfsDistances(maze, moth.wanderTarget), false);
-    }
-    case 'shy': {
-      const dist = bfsDistances(maze, playerCell(world));
-      if (dist[cell] >= 0 && dist[cell] <= 4) return bestDir(world, moth, dist, false);
-      const corners = [
-        cellIndex(maze.cols, 0, 0),
-        cellIndex(maze.cols, maze.cols - 1, 0),
-        cellIndex(maze.cols, maze.cols - 1, maze.rows - 1),
-        cellIndex(maze.cols, 0, maze.rows - 1),
-      ];
-      if (cell === corners[moth.corner]) moth.corner = (moth.corner + 1) % corners.length;
-      return bestDir(world, moth, bfsDistances(maze, corners[moth.corner]), false);
-    }
-  }
+  return bestDir(world, moth, bfsDistances(maze, mothTarget(world, moth)));
 }
 
 /** Distance from `pos` along `heading` to the next cell centre. */
@@ -490,10 +523,20 @@ function toNextCentre(pos: number, heading: Dir): number {
   return pos - (Math.ceil(pos - 1e-9) - 1);
 }
 
-/** Moves the firefly, turning at centres when the remembered turn opens. */
+/** Moves the firefly, turning at centres when the remembered turn opens. The face follows the heading. */
 function movePlayer(world: World, dt: number): void {
   const p = world.player;
-  if (p.desired === OPPOSITE[p.heading]) p.heading = p.desired;
+  if (p.desired === OPPOSITE[p.heading]) {
+    // Half-turn on the spot between centres, where the way back is the way it came.
+    // At a centre, a shut way back must not be taken: keep walking the open heading
+    // and keep the wish for a later cell where that way opens.
+    const col = Math.round(p.x);
+    const row = Math.round(p.y);
+    if (!atCentre(p.x, p.y) || isOpen(world.maze, col, row, p.desired)) {
+      p.heading = p.desired;
+      p.facing = p.heading;
+    }
+  }
   let left = playerSpeed(world) * dt;
   for (let guard = 0; guard < 5 && left > 0; guard++) {
     if (atCentre(p.x, p.y)) {
@@ -503,6 +546,7 @@ function movePlayer(world: World, dt: number): void {
       const row = p.y;
       if (isOpen(world.maze, col, row, p.desired)) p.heading = p.desired;
       else if (!isOpen(world.maze, col, row, p.heading)) return;
+      p.facing = p.heading;
     }
     const axis = p.heading === 'left' || p.heading === 'right' ? 'x' : 'y';
     const d = toNextCentre(p[axis], p.heading);
@@ -522,12 +566,6 @@ function moveMoth(world: World, moth: Moth, dt: number): void {
     if (atCentre(moth.x, moth.y)) {
       moth.x = Math.round(moth.x);
       moth.y = Math.round(moth.y);
-      const cell = cellIndex(world.maze.cols, moth.x, moth.y);
-      if (moth.state === 'eaten' && cell === moth.spawn) {
-        moth.state = 'nest';
-        moth.releaseAt = world.playTime + 2.5;
-        return;
-      }
       moth.heading = chooseMothDir(world, moth);
     }
     const axis = moth.heading === 'left' || moth.heading === 'right' ? 'x' : 'y';
@@ -563,16 +601,6 @@ export function segmentDistance(
   );
 }
 
-function reverseMoths(world: World): void {
-  for (const moth of world.moths) {
-    if (moth.state !== 'active') continue;
-    const back = OPPOSITE[moth.heading];
-    if (!atCentre(moth.x, moth.y) || isOpen(world.maze, Math.round(moth.x), Math.round(moth.y), back)) {
-      moth.heading = back;
-    }
-  }
-}
-
 function agePops(world: World, dt: number): void {
   for (const pop of world.pops) pop.t += dt;
   world.pops = world.pops.filter((pop) => pop.t < 0.5);
@@ -588,34 +616,42 @@ function collectAt(world: World): void {
     world.lights[cell] = false;
     world.lightsLeft--;
     world.collected++;
-    world.score += 10;
+    world.totalCollected++;
+    world.score += LIGHT_POINTS;
     world.pops.push({ x: col, y: row, t: 0, kind: 'light' });
   }
   if (world.bonuses[cell]) {
     world.bonuses[cell] = false;
+    // Sleep where they stand: no fleeing, no half-turn, no catching them.
+    // They simply stop, then wake and walk on in their own direction.
     world.bonusTimeLeft = BONUS_TIME;
-    world.eatStreak = 0;
-    world.score += 50;
+    world.score += FLOWER_POINTS;
     world.pops.push({ x: col, y: row, t: 0, kind: 'bonus' });
     world.announce = 'bonusStart';
-    reverseMoths(world);
   }
 }
 
 function finishWave(world: World): void {
-  world.score += WAVE_SCORE * world.wave;
+  world.score += WAVE_POINTS;
   world.bonusTimeLeft = 0;
-  world.announce = 'waveClear';
   if (world.wave >= WIN_WAVES) {
     world.phase = 'over';
     world.phaseTime = 0;
     world.result = 'won';
   } else {
+    // A life given back at every wave, never past the starting three.
+    world.lives = Math.min(START_LIVES, world.lives + 1);
+    world.wave++;
+    // The new maze is dealt at once, so the rest already shows it, still and
+    // quiet, instead of the old garden: the firefly only sets off when the
+    // rest ends and the phase below turns to playing.
+    setupWave(world);
     world.phase = 'rest';
     world.phaseTime = 0;
     world.pending = 'nextWave';
     world.restDuration = REST_TIME;
   }
+  world.announce = 'waveClear';
 }
 
 function capture(world: World, moth: Moth): void {
@@ -627,34 +663,22 @@ function capture(world: World, moth: Moth): void {
   world.pops.push({ x: world.player.x, y: world.player.y, t: 0, kind: 'caught' });
 }
 
-function eatMoth(world: World, moth: Moth): void {
-  moth.state = 'eaten';
-  const points = 200 * 2 ** Math.min(world.eatStreak, 3);
-  world.eatStreak++;
-  world.score += points;
-  world.announce = 'mothEaten';
-  world.announcePoints = points;
-  world.pops.push({ x: moth.x, y: moth.y, t: 0, kind: 'eat' });
-}
-
 function checkCollisions(world: World): void {
+  // A moth asleep by an evening flower is harmless: the firefly slips past it.
+  if (world.bonusTimeLeft > 0) return;
   const p = world.player;
   for (const moth of world.moths) {
     if (moth.state !== 'active') continue;
     const d = segmentDistance(p.prevX, p.prevY, p.x, p.y, moth.prevX, moth.prevY, moth.x, moth.y);
     if (d >= CAPTURE_RADIUS) continue;
-    if (world.bonusTimeLeft > 0) eatMoth(world, moth);
-    else {
-      capture(world, moth);
-      return;
-    }
+    capture(world, moth);
+    return;
   }
 }
 
 /** Advances the world by `dt` seconds, in small substeps so no crossing slips between steps. */
 export function stepWorld(world: World, dt: number): void {
   world.announce = null;
-  world.announcePoints = 0;
   world.time += dt;
   world.player.prevX = world.player.x;
   world.player.prevY = world.player.y;
@@ -686,13 +710,11 @@ export function stepWorld(world: World, dt: number): void {
     return;
   }
   if (world.phase === 'rest') {
+    // The next maze (nextWave) or the same maze (respawn) is already dealt and
+    // still: only the end of the rest sets the firefly off.
     world.phaseTime += dt;
     agePops(world, dt);
     if (world.phaseTime >= world.restDuration) {
-      if (world.pending === 'nextWave') {
-        world.wave++;
-        setupWave(world);
-      }
       world.pending = null;
       world.phase = 'playing';
       world.phaseTime = 0;
@@ -715,16 +737,24 @@ export function stepWorld(world: World, dt: number): void {
       }
     }
     movePlayer(world, h);
-    for (const moth of world.moths) {
-      if (moth.state !== 'nest') moveMoth(world, moth, h);
+    // The trail the tracker reads: one entry per new centre cell, this life.
+    const here = playerCell(world);
+    if (world.trail[world.trail.length - 1] !== here) {
+      world.trail.push(here);
+      if (world.trail.length > 80) world.trail.splice(0, world.trail.length - 80);
+    }
+    // Asleep by a flower, a moth does not move at all, whatever its habit.
+    if (world.bonusTimeLeft <= 0) {
+      for (const moth of world.moths) {
+        if (moth.state !== 'nest') moveMoth(world, moth, h);
+      }
     }
     if (world.bonusTimeLeft > 0) {
       world.bonusTimeLeft -= h;
       if (world.bonusTimeLeft <= 0) {
         world.bonusTimeLeft = 0;
-        world.eatStreak = 0;
+        // Waking up turns nobody round: each moth walks its own way again.
         world.announce = 'bonusEnd';
-        reverseMoths(world);
       }
     }
     collectAt(world);

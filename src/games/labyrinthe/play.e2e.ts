@@ -6,8 +6,8 @@ const PAD_X: Record<Direction, number> = { left: 0.125, down: 0.375, up: 0.625, 
 const TURNS: readonly Direction[] = ['right', 'up', 'left', 'down', 'right', 'down', 'left', 'up'];
 
 /**
- * Runs the firefly round and round the maze on the easiest level:
- * the moths always find it in the end, through three tries.
+ * Runs the firefly round and round the maze on the easiest level,
+ * turning at random until the round ends, won or lost.
  */
 const play: PlayFullRound = async ({ page, choose, start, tap, swipe }) => {
   await choose('Facile');

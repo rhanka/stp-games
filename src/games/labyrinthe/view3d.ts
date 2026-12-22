@@ -12,11 +12,11 @@ import { FIELD_HEIGHT, VIEW } from './layout';
 import {
   BONUS_TIME, CAUGHT_TIME, cellIndex, hedgeTiles, mothMode, type Dir, type Moth, type MothKind, type World,
 } from './rules';
-import { createPalette, drawControls, scatter, type Palette } from './view';
+import { drawControls, paletteFor, scatter, type Palette } from './view';
 
 const PITCH = (62 * Math.PI) / 180;
 const TURN: Record<Dir, number> = { up: 0, left: Math.PI / 2, down: Math.PI, right: -Math.PI / 2 };
-const KIND_ORDER: Record<MothKind, number> = { direct: 0, ambush: 1, wander: 2, shy: 3 };
+const KIND_ORDER: Record<MothKind, number> = { keeper: 0, tracker: 1, roamer: 2, lurker: 3 };
 
 interface Colors extends Palette {
   look: SceneLook;
@@ -27,7 +27,7 @@ interface Colors extends Palette {
 }
 
 function createColors(theme: Theme): Colors {
-  const p = createPalette(theme);
+  const p = paletteFor(theme);
   return {
     ...p,
     look: { background: p.dusk },
@@ -44,20 +44,32 @@ export interface View3D {
 }
 
 export function createView3D(world: World): View3D {
-  const { maze } = world;
-  const camera = createIsometricCamera(VIEW, {
-    area: { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT },
-    show: { width: maze.cols + 2.4, height: 1.6, depth: maze.rows + 2.4 },
-    yaw: 0,
-    pitch: PITCH,
-    target: [0, 0, 0],
-  });
+  const cameraFor = (cols: number, rows: number) =>
+    createIsometricCamera(VIEW, {
+      area: { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT },
+      show: { width: cols + 2.4, height: 1.6, depth: rows + 2.4 },
+      yaw: 0,
+      pitch: PITCH,
+      target: [0, 0, 0],
+    });
+  let camera = cameraFor(world.maze.cols, world.maze.rows);
   let theme: Theme | null = null;
   let colors: Colors;
   const point: MutableVec3 = [0, 0, 0];
-  const tiles = hedgeTiles(maze);
-  const wx = (col: number): number => col - (maze.cols - 1) / 2;
-  const wz = (row: number): number => row - (maze.rows - 1) / 2;
+  // The maze changes at every wave: hedges are rebuilt whenever the maze object
+  // changes, never frozen at the first wave. Sizes stay per level, so the
+  // camera only follows if dimensions ever differ.
+  let tileMaze: World['maze'] | null = null;
+  let tiles: ReturnType<typeof hedgeTiles> | null = null;
+  const tilesOf = (maze: World['maze']): ReturnType<typeof hedgeTiles> => {
+    if (tiles === null || tileMaze !== maze) {
+      tileMaze = maze;
+      tiles = hedgeTiles(maze);
+    }
+    return tiles;
+  };
+  let shownCols = world.maze.cols;
+  let shownRows = world.maze.rows;
 
   return {
     draw(r3) {
@@ -65,13 +77,22 @@ export function createView3D(world: World): View3D {
         theme = r3.theme;
         colors = createColors(theme);
       }
+      const maze = world.maze;
+      if (maze.cols !== shownCols || maze.rows !== shownRows) {
+        shownCols = maze.cols;
+        shownRows = maze.rows;
+        camera = cameraFor(maze.cols, maze.rows);
+      }
+      const currentTiles = tilesOf(maze);
+      const wx = (col: number): number => col - (maze.cols - 1) / 2;
+      const wz = (row: number): number => row - (maze.rows - 1) / 2;
       const reduced = r3.reducedMotion;
       r3.begin(camera, colors.look);
       r3.box(wx((maze.cols - 1) / 2), -0.1, wz((maze.rows - 1) / 2), maze.cols + 1.8, 0.2, maze.rows + 1.8, colors.trim, 0.06);
       r3.box(wx((maze.cols - 1) / 2), -0.02, wz((maze.rows - 1) / 2), maze.cols + 1.2, 0.04, maze.rows + 1.2, colors.ground);
-      for (let ty = 0; ty < tiles.height; ty++) {
-        for (let tx = 0; tx < tiles.width; tx++) {
-          if (!tiles.hedge[ty * tiles.width + tx]) continue;
+      for (let ty = 0; ty < currentTiles.height; ty++) {
+        for (let tx = 0; tx < currentTiles.width; tx++) {
+          if (!currentTiles.hedge[ty * currentTiles.width + tx]) continue;
           const x = (tx - maze.cols) * 0.5;
           const z = (ty - maze.rows) * 0.5;
           const seed = scatter(tx, ty);
@@ -108,6 +129,9 @@ export function createView3D(world: World): View3D {
       drawFirefly3d(r3, colors, world, wx(world.player.x), wz(world.player.y));
     },
     drawOver(r, pressed) {
+      const maze = world.maze;
+      const wx = (col: number): number => col - (maze.cols - 1) / 2;
+      const wz = (row: number): number => row - (maze.rows - 1) / 2;
       for (const moth of world.moths) {
         if (mothMode(world, moth) !== 'nest') continue;
         if (project(camera, wx(moth.x), 1.05, wz(moth.y), point)) {
@@ -149,51 +173,43 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
     const x = pop.x - (world.maze.cols - 1) / 2;
     const z = pop.y - (world.maze.rows - 1) / 2;
     const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.ink : c.glow;
-    r3.cylinder(x, 0.04, z, 0.25 + t * 1.1, 0.03, withAlpha(color, alpha));
-    if (pop.kind === 'eat' || pop.kind === 'bonus') {
+    // Reduced motion: the ring is born at its final size, it only fades.
+    const grow = r3.reducedMotion ? 1 : t;
+    r3.cylinder(x, 0.04, z, 0.25 + grow * 1.1, 0.03, withAlpha(color, alpha));
+    if (pop.kind === 'bonus') {
       for (let i = 0; i < 6; i++) {
         r3.push();
         r3.translate(x, 0.12, z);
-        r3.rotateY((i * Math.PI) / 3 + t * 1.4);
-        r3.box(0, 0, -(0.3 + t * 0.8), 0.1, 0.08, 0.22, withAlpha(color, alpha), 0.03);
+        r3.rotateY((i * Math.PI) / 3 + grow * 1.4);
+        r3.box(0, 0, -(0.3 + grow * 0.8), 0.1, 0.08, 0.22, withAlpha(color, alpha), 0.03);
         r3.pop();
       }
     }
   }
 }
 
+/** Wing stretch per kind, in the moth's own frame: round, long, middling, short and wide. */
+const WING_SCALE_3D: Record<MothKind, readonly [number, number, number]> = {
+  keeper: [1.25, 0.2, 1.1],
+  tracker: [1.85, 0.18, 0.72],
+  roamer: [1.5, 0.2, 0.95],
+  lurker: [1.3, 0.22, 1.2],
+};
+
 function drawMoth3d(r3: Renderer3D, c: Colors, world: World, moth: Moth, x: number, z: number): void {
   const mode = mothMode(world, moth);
   const reduced = r3.reducedMotion;
   const phase = KIND_ORDER[moth.kind] * 1.7;
   r3.shadow(x, 0.01, z, 0.95, 0.95);
-  if (mode === 'eaten') {
-    const spin = reduced ? 1 : world.time * 6;
-    r3.push();
-    r3.translate(x, 0.3, z);
-    r3.rotateY(TURN[moth.heading]);
-    r3.rotateX(spin);
-    r3.push();
-    r3.scale(1, 0.92, 1.3);
-    r3.sphere(0, 0, 0, 0.3, c.cocoon);
-    r3.pop();
-    for (const offset of [-0.17, 0, 0.17]) {
-      r3.push();
-      r3.translate(0, 0, offset);
-      r3.rotateX(Math.PI / 2);
-      r3.cylinder(0, 0, 0, 0.31, 0.055, c.shade(c.cocoon, 0.4));
-      r3.pop();
-    }
-    r3.pop();
-    return;
-  }
-  const bob = reduced || mode === 'nest' ? 0 : 0.045 * Math.sin(world.time * 7 + phase);
-  const flapSpeed = mode === 'flee' ? 5 : 14;
-  const flap = reduced ? 0.4 : Math.sin(world.time * flapSpeed + phase);
-  const wingAngle = mode === 'nest' ? 1.15 : mode === 'flee' ? -0.3 + flap * 0.08 : 0.45 + flap * 0.5;
-  const sweep = mode === 'nest' ? 1.0 : mode === 'flee' ? 0.75 : 0.15 * flap;
+  const bob = reduced || mode !== 'awake' ? 0 : 0.045 * Math.sin(world.time * 7 + phase);
+  // Nested or asleep by a flower: no bob, no flap, wings tucked flat.
+  const flap = reduced || mode !== 'awake' ? -0.2 : Math.sin(world.time * 14 + phase);
+  const wingAngle = mode === 'nest' ? 1.15 : mode === 'sleep' ? 0.95 : 0.45 + flap * 0.5;
+  const sweep = mode === 'nest' ? 1.0 : mode === 'sleep' ? 0.85 : 0.15 * flap;
   const wingColor = c.mothWing[moth.kind];
-  const dark = c.shade(wingColor, 0.5);
+  const dark = c.mothWingDark[moth.kind];
+  const pale = c.mothWingLight[moth.kind];
+  const [wingX, wingY, wingZ] = WING_SCALE_3D[moth.kind];
   r3.push();
   r3.translate(x, 0.34 + bob, z);
   r3.rotateY(TURN[moth.heading]);
@@ -203,35 +219,37 @@ function drawMoth3d(r3: Renderer3D, c: Colors, world: World, moth: Moth, x: numb
     r3.rotateY(side * sweep);
     r3.push();
     r3.translate(side * 0.44, 0.04, 0.1);
-    r3.scale(1.5, 0.2, 0.95);
+    r3.scale(wingX, wingY, wingZ);
     r3.sphere(0, 0, 0, 0.3, wingColor);
     r3.pop();
-    if (moth.kind === 'direct') {
-      for (const [dx, dz] of [[-0.18, -0.06], [0.05, 0.08], [0.28, -0.04]] as const) {
+    // Patterns first, colour second, and big enough to read at 360 px:
+    // flattened spheres of about 0.22 m across, thick pale stripes, big cones.
+    if (moth.kind === 'keeper') {
+      for (const [dx, dz] of [[-0.2, -0.07], [0.06, 0.09], [0.3, -0.05]] as const) {
         r3.push();
-        r3.translate(side * (0.44 + dx), 0.11, 0.1 + dz);
+        r3.translate(side * (0.44 + dx), 0.12, 0.1 + dz);
         r3.scale(1, 0.35, 1);
-        r3.sphere(0, 0, 0, 0.06, dark);
+        r3.sphere(0, 0, 0, 0.11, dark);
         r3.pop();
       }
-    } else if (moth.kind === 'ambush') {
-      for (const dx of [-0.22, 0, 0.22]) {
-        r3.box(side * (0.44 + dx), 0.1, 0.1, 0.07, 0.04, 0.44, dark);
+    } else if (moth.kind === 'tracker') {
+      for (const dx of [-0.26, 0.02, 0.3]) {
+        r3.box(side * (0.44 + dx), 0.11, 0.1, 0.11, 0.05, 0.52, pale);
       }
-    } else if (moth.kind === 'wander') {
-      for (const [dx, dz] of [[-0.2, -0.1], [0, 0.12], [0.2, -0.08], [0.34, 0.08]] as const) {
+    } else if (moth.kind === 'roamer') {
+      for (const [dx, dz] of [[-0.22, -0.12], [0.02, 0.14], [0.22, -0.1], [0.38, 0.1]] as const) {
         r3.push();
-        r3.translate(side * (0.44 + dx), 0.11, 0.1 + dz);
+        r3.translate(side * (0.44 + dx), 0.12, 0.1 + dz);
         r3.scale(1, 0.35, 1);
-        r3.sphere(0, 0, 0, 0.075, c.light(wingColor, 0.55));
+        r3.sphere(0, 0, 0, 0.115, dark);
         r3.pop();
       }
     } else {
-      for (const dz of [-0.16, 0, 0.16]) {
+      for (const dz of [-0.2, 0, 0.2]) {
         r3.push();
-        r3.translate(side * 0.86, 0.06, 0.1 + dz);
+        r3.translate(side * 0.95, 0.07, 0.1 + dz);
         r3.rotateZ(-side * Math.PI / 2);
-        r3.cone(0, 0, 0, 0.09, 0.18, wingColor);
+        r3.cone(0, 0, 0, 0.13, 0.26, pale);
         r3.pop();
       }
     }
@@ -242,19 +260,19 @@ function drawMoth3d(r3: Renderer3D, c: Colors, world: World, moth: Moth, x: numb
   r3.sphere(0, 0, 0.03, 0.27, c.mothBody[moth.kind]);
   r3.pop();
   for (const side of [-1, 1] as const) {
-    r3.sphere(side * 0.16, 0.17, -0.06, 0.08, c.light(c.mothBody[moth.kind], 0.3));
-    r3.sphere(side * 0.16, 0.17, 0.14, 0.08, c.light(c.mothBody[moth.kind], 0.3));
+    r3.sphere(side * 0.16, 0.17, -0.06, 0.08, c.mothBodyLight[moth.kind]);
+    r3.sphere(side * 0.16, 0.17, 0.14, 0.08, c.mothBodyLight[moth.kind]);
   }
   r3.sphere(0, 0.04, -0.33, 0.17, c.mothBody[moth.kind]);
   for (const side of [-1, 1] as const) {
-    if (mode === 'chase') {
+    if (mode === 'awake') {
       r3.sphere(side * 0.09, 0.09, -0.46, 0.04, c.ink);
     } else {
       r3.box(side * 0.09, 0.09, -0.47, 0.1, 0.03, 0.03, c.ink);
     }
     r3.push();
     r3.translate(side * 0.08, 0.16, -0.4);
-    r3.rotateX(mode === 'chase' ? -0.9 : -0.25);
+    r3.rotateX(mode === 'awake' ? -0.9 : -0.25);
     r3.rotateZ(side * -0.45);
     r3.cone(0, 0.15, 0, 0.055, 0.32, c.ink);
     r3.pop();
@@ -313,8 +331,8 @@ function drawFirefly3d(r3: Renderer3D, c: Colors, world: World, x: number, z: nu
   r3.scale(1, 0.82, 1.35);
   r3.sphere(0, 0.3, 0, 0.28, c.fireflyBody);
   r3.pop();
-  r3.box(0, 0.5, 0.1, 0.46, 0.05, 0.07, c.shade(c.fireflyBody, 0.4));
-  r3.box(0, 0.52, -0.06, 0.5, 0.05, 0.07, c.shade(c.fireflyBody, 0.4));
+  r3.box(0, 0.5, 0.1, 0.46, 0.05, 0.07, c.fireflyDark);
+  r3.box(0, 0.52, -0.06, 0.5, 0.05, 0.07, c.fireflyDark);
   r3.sphere(0, 0.33, -0.32, 0.18, c.fireflyFace);
   r3.box(0, 0.29, -0.47, 0.13, 0.12, 0.13, c.fireflyFace, 0.05);
   r3.sphere(0, 0.3, -0.54, 0.045, c.ink);

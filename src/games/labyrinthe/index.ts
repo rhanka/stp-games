@@ -11,16 +11,18 @@ const texts: Texts = fr;
 const meta: GameMeta = {
   id: 'labyrinthe',
   title: 'Labyrinthe de lucioles',
-  summary: 'Guide une luciole dans un jardin de haies : ramasse les lumières et évite les phalènes endormies.',
+  summary: 'Guide une luciole dans un jardin de haies : ramasse les lumières et évite les phalènes éveillées.',
   learning: 'S’orienter dans un labyrinthe, garder une direction en tête et reconnaître les habitudes de chacun.',
   rules: [
     'Glisse le doigt, touche une flèche du bas ou utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
-    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y en a trois vagues.',
-    'Jeanne, la phalène rayée de pois, fonce toujours vers toi.',
-    'Gaspard, la phalène à rayures, vise un peu devant toi : là où tu vas aller.',
-    'Rosalie, la phalène à pois, se promène où bon lui semble ; Léopold, la phalène festonnée, ne s’approche que par petits bonds.',
-    'La fleur de lune endort les phalènes quelques instants : ailes basses, yeux fermés, tu peux les attraper.',
-    'Touché par une phalène éveillée, tu perds une vie. Trois vies, puis la nuit douce pour tout le monde.',
+    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a trois vagues.',
+    'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
+    'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi.',
+    'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
+    'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
+    'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles.',
+    'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Quand elles se réveillent, elles repartent dans leur sens.',
+    'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
   ],
   players: 1,
   view: VIEW,
@@ -53,6 +55,8 @@ const TAP_SLOP = 14;
 const SEGMENT = 24;
 /** Seconds of the last picture before the outcome is set. */
 const END_TIME = 1.2;
+/** Seconds a flower message stays up, long enough for a child to read it. */
+const NOTICE_TIME = 1.4;
 
 const isDir = (value: string): value is Dir =>
   value === 'up' || value === 'down' || value === 'left' || value === 'right';
@@ -61,7 +65,7 @@ function conclude(world: World): Outcome {
   if (world.result === 'won') {
     return { result: 'won', score: world.score, message: texts.wonOutcome };
   }
-  return { result: 'lost', score: world.score, message: texts.lostOutcome(world.collected, world.score) };
+  return { result: 'lost', score: world.score, message: texts.lostOutcome(world.totalCollected, world.score) };
 }
 
 function create(ctx: GameContext): GameInstance {
@@ -82,21 +86,29 @@ function create(ctx: GameContext): GameInstance {
   let endTimer = 0;
   let lastLights = world.lightsLeft;
   let lastPhase = world.phase;
+  let clock = 0;
+  let notice = '';
+  let noticeUntil = -1;
 
   function turn(dir: Dir): void {
     queueDirection(world, dir);
   }
 
   function refreshStatus(): void {
+    if (world.announce === 'bonusStart') {
+      notice = texts.bonusStart;
+      noticeUntil = clock + NOTICE_TIME;
+    } else if (world.announce === 'bonusEnd') {
+      notice = texts.bonusEnd;
+      noticeUntil = clock + NOTICE_TIME;
+    }
     if (world.phase === 'ready') status.value = texts.ready;
     else if (world.phase === 'caught' && world.caughtBy) status.value = texts.caught(texts.mothNames[world.caughtBy]);
     else if (world.phase === 'rest') {
       status.value = world.pending === 'nextWave' ? texts.waveClear : texts.respawn;
     } else if (world.phase === 'over') {
       status.value = world.result === 'won' ? texts.wonStatus : texts.lostStatus;
-    } else if (world.announce === 'bonusStart') status.value = texts.bonusStart;
-    else if (world.announce === 'bonusEnd') status.value = texts.bonusEnd;
-    else if (world.announce === 'mothEaten') status.value = texts.mothEaten(world.announcePoints);
+    } else if (clock < noticeUntil) status.value = notice;
     else if (world.announce === 'waveClear') status.value = texts.waveClear;
     else if (world.lightsLeft !== lastLights) status.value = texts.lightsLeft(world.lightsLeft);
     else if (lastPhase !== world.phase) status.value = texts.lightsLeft(world.lightsLeft);
@@ -126,8 +138,9 @@ function create(ctx: GameContext): GameInstance {
     if (event.phase === 'down') {
       swipeStale = false;
       const pad = padAt(event.x, event.y);
-      gesture = { x: event.x, y: event.y, anchorX: event.x, anchorY: event.y, pad, turned: pad !== null };
-      if (pad) turn(pad);
+      // A pad press only arms the direction: a finger that means to slide must
+      // not turn the firefly the pad's way first, even for a moment.
+      gesture = { x: event.x, y: event.y, anchorX: event.x, anchorY: event.y, pad, turned: false };
     } else if (event.phase === 'move') {
       if (!gesture) return;
       const dx = event.x - gesture.anchorX;
@@ -138,13 +151,20 @@ function create(ctx: GameContext): GameInstance {
       gesture.anchorX = event.x;
       gesture.anchorY = event.y;
       gesture.turned = true;
+      gesture.pad = null;
     } else if (event.phase === 'cancel') {
       gesture = null;
     } else if (event.phase === 'up' && gesture) {
       const current = gesture;
       gesture = null;
-      swipeStale = current.turned;
-      if (current.pad || current.turned) return;
+      swipeStale = current.turned || current.pad !== null;
+      if (current.turned) return;
+      if (current.pad) {
+        // Released on the pad: the press counts now, and the shell's copy of
+        // this gesture as a swipe is stale, so it cannot steal the next tap.
+        turn(current.pad);
+        return;
+      }
       if (Math.hypot(event.x - current.x, event.y - current.y) < TAP_SLOP && world.phase === 'ready') {
         turn(world.player.heading);
       }
@@ -154,6 +174,7 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     lastPhase = world.phase;
+    clock += dt;
     stepWorld(world, dt);
     refreshStatus();
     lastLights = world.lightsLeft;

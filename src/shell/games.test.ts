@@ -63,7 +63,10 @@ for (const [path, module] of Object.entries(modules)) {
             expectBudget(r3.stats());
           }
         }
-        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(options.vue === '3d');
+        // Each game picks its own default view: {} above resolved to that default,
+        // so compare against it, never against an assumed 2D default.
+        const vueOption = meta.options?.find(({ id }) => id === 'vue');
+        if (vueOption) expect(game.render3d !== undefined).toBe((options.vue ?? vueOption.default) === '3d');
         expect(game.status.value.trim()).not.toBe('');
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);

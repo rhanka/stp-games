@@ -12,11 +12,11 @@ export interface Texts {
   lightsLeft: (count: number) => string;
   bonusStart: string;
   bonusEnd: string;
-  mothEaten: (points: number) => string;
   caught: (name: string) => string;
   respawn: string;
   waveClear: string;
-  waveStart: (wave: number) => string;
+  /** The small label over the maze, for example "Vague 2/3". */
+  waveLabel: (wave: number, total: number) => string;
   wonStatus: string;
   lostStatus: string;
   wonOutcome: string;
@@ -27,37 +27,39 @@ export interface Texts {
 export const fr: Texts = {
   ready: 'Glisse ou flèche pour partir.',
   hint: 'Glisse ou flèche pour partir',
-  lightsLeft: (count) => `${count} lucioles à trouver.`,
-  bonusStart: 'Fleur de lune : phalènes endormies !',
+  lightsLeft: (count) => (count === 1 ? '1 luciole à trouver.' : `${count} lucioles à trouver.`),
+  bonusStart: 'Fleur du soir : les phalènes dorment !',
   bonusEnd: 'Les phalènes se réveillent.',
-  mothEaten: (points) => `Phalène attrapée : +${points} !`,
   caught: (name) => `${name} t’a rattrapé !`,
   respawn: 'Ouf ! On repart doucement.',
   waveClear: 'Jardin illuminé, bravo !',
-  waveStart: (wave) => `Vague ${wave} : le jardin respire.`,
+  waveLabel: (wave, total) => `Vague ${wave}/${total}`,
   wonStatus: 'Le jardin brille tout entier !',
-  lostStatus: 'Les phalènes dorment enfin.',
+  lostStatus: 'La nuit douce pour tout le monde.',
   wonOutcome: 'Le jardin brille de mille feux : claire comme une luciole, tu as tout ramassé.',
   lostOutcome: (collected, score) =>
-    `Les phalènes sont trop rapides ce soir. Tu as ramassé ${collected} lucioles pour ${score} points : le jardin t’attend demain.`,
-  mothNames: { direct: 'Jeanne', ambush: 'Gaspard', wander: 'Rosalie', shy: 'Léopold' },
+    collected === 1
+      ? `Les phalènes sont trop rapides ce soir. Tu as ramassé 1 luciole pour ${score} points : le jardin t’attend demain.`
+      : `Les phalènes sont trop rapides ce soir. Tu as ramassé ${collected} lucioles pour ${score} points : le jardin t’attend demain.`,
+  mothNames: { keeper: 'Margot', tracker: 'Oscar', roamer: 'Rosalie', lurker: 'Mira' },
 };
 
 export const en: Texts = {
   ready: 'Swipe or arrow to set off.',
   hint: 'Swipe or arrow to set off',
-  lightsLeft: (count) => `${count} fireflies to find.`,
-  bonusStart: 'Moon flower: the moths are sleepy!',
+  lightsLeft: (count) => (count === 1 ? '1 firefly to find.' : `${count} fireflies to find.`),
+  bonusStart: 'Evening flower: the moths are asleep!',
   bonusEnd: 'The moths are waking up.',
-  mothEaten: (points) => `Moth caught: +${points}!`,
   caught: (name) => `${name} caught you!`,
   respawn: 'Phew! Off we go, gently.',
   waveClear: 'The garden glows. Well done!',
-  waveStart: (wave) => `Wave ${wave}: the garden breathes.`,
+  waveLabel: (wave, total) => `Wave ${wave}/${total}`,
   wonStatus: 'The whole garden glows!',
-  lostStatus: 'The moths are asleep at last.',
+  lostStatus: 'A soft night for everyone.',
   wonOutcome: 'The garden sparkles with a thousand lights: bright as a firefly, you gathered them all.',
   lostOutcome: (collected, score) =>
-    `The moths were too quick tonight. You gathered ${collected} fireflies for ${score} points: the garden waits for you tomorrow.`,
-  mothNames: { direct: 'June', ambush: 'Gus', wander: 'Rosie', shy: 'Leo' },
+    collected === 1
+      ? `The moths were too quick tonight. You gathered 1 firefly for ${score} points: the garden waits for you tomorrow.`
+      : `The moths were too quick tonight. You gathered ${collected} fireflies for ${score} points: the garden waits for you tomorrow.`,
+  mothNames: { keeper: 'Margot', tracker: 'Oscar', roamer: 'Rosie', lurker: 'Mira' },
 };
