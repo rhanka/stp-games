@@ -1,4 +1,7 @@
-/** Describes what a move of the rules did, as events for the views and the sounds. */
+/**
+ * Describes what a move of the rules did, as events for the views and the sounds. Two notes are words of this game:
+ * `castled`, after the two `moved` of a king and a rook, and `checked`, on the king that must be saved.
+ */
 import type { BoardEvent } from '../../gl3d/board/events';
 import {
   KNIGHT, ROOK, castlingRook, isEnPassant, kindOf, movePromotion, moveFrom, moveTo,
@@ -19,11 +22,11 @@ export function eventsOfMove(match: Match, dropped = -1): BoardEvent[] {
   if (captured) events.push({ type: 'captured', piece: captured, at: captureSquare(played) });
   events.push({ type: 'moved', piece, from, to, jumps: kindOf(piece) === KNIGHT, ...(dropped >= 0 && { dropped }) });
   const rook = castlingRook(move);
-  if (rook) events.push({ type: 'moved', piece: ROOK * side, ...rook, jumps: true }, { type: 'castled', at: to });
+  if (rook) events.push({ type: 'moved', piece: ROOK * side, ...rook, jumps: true }, { type: 'noted', what: 'castled', at: to });
   const promotion = movePromotion(move);
   if (promotion) events.push({ type: 'promoted', at: to, piece, into: promotion * side });
   const king = match.position.kingSquare(match.turn);
-  if (match.check) events.push({ type: 'checked', at: king });
+  if (match.check) events.push({ type: 'noted', what: 'checked', at: king, hops: true });
   if (match.ending) events.push({ type: 'ended', reason: match.ending, fallen: match.ending === 'checkmate' ? king : -1 });
   return events;
 }

@@ -146,7 +146,7 @@ describe('drawing', () => {
         const asked: number[] = [];
         drawBoard(r3, CHESS, color, (square) => { asked.push(square); return color; });
         expect(asked).toEqual(Array.from({ length: 64 }, (_, square) => square));
-        pushPiece(r3, CHESS, { piece: 1, square: 0, column: 3.5, row: 3.5, lift: 0, scale: 1, fall: 1 }, 1, 0.3);
+        pushPiece(r3, CHESS, { piece: 1, square: 0, column: 3.5, row: 3.5, lift: 0, scale: 1, fall: 1, yaw: 0, flip: 0 }, 1, 0.3);
         r3.sphere(0, 0.45, 0, 0.1, color); // its middle
         r3.pop();
       },
@@ -155,5 +155,26 @@ describe('drawing', () => {
     expect(Math.hypot(position[0], position[2])).toBeLessThan(0.1);
     expect(position[1]).toBeGreaterThan(0.2);
     expect(up[1]).toBeLessThan(0.2);
+  });
+
+  it('turns a piece to face a direction, and over on its middle', () => {
+    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    /** A point in front of a disc 0.2 high, and the way up of the disc. */
+    const pose = (turn: { yaw?: number; flip?: number }) => {
+      const r3 = createRecordingRenderer3D(VIEW);
+      r3.record({
+        render3d() {
+          r3.begin(camera);
+          pushPiece(r3, CHESS, { piece: 1, square: 0, column: 3.5, row: 3.5, lift: 0, scale: 1, fall: 0, yaw: 0, flip: 0, ...turn }, 0.2, 0.3);
+          r3.sphere(0, 0.1, 0.3, 0.1, color);
+          r3.pop();
+        },
+      });
+      const [{ position, up }] = r3.shapes('sphere');
+      return { position: position.map((value) => Math.round(value * 100) / 100 + 0), up: Math.round(up[1] * 100) / 100 };
+    };
+    expect(pose({})).toEqual({ position: [0, 0.1, 0.3], up: 1 });
+    expect(pose({ yaw: Math.PI / 2 })).toEqual({ position: [0.3, 0.1, 0], up: 1 });
+    expect(pose({ flip: Math.PI })).toEqual({ position: [0, 0.1, -0.3], up: -1 });
   });
 });

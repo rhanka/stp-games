@@ -157,11 +157,16 @@ export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorO
   }
 }
 
+/** Half of the width of a head, in squares, kept free at the end of a piece that lies down. */
+const HEAD = 0.055;
+
 /**
  * Opens the group of a piece, its foot on the origin, and draws its shadow. Close it with `r3.pop()`.
  * `height` and `radius` are those of the piece, in squares.
  */
-export function pushPiece(r3: Renderer3D, size: BoardSize, { column, row, lift, scale, fall }: ShownPiece, height: number, radius: number): void {
+export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, height: number, radius: number): void {
+  const { column, row, lift, fall, yaw, flip } = pose;
+  let { scale } = pose;
   const x = columnX(size, column);
   const z = rowZ(size, row);
   const spread = 2.5 * radius * scale * (1 - 0.3 * Math.min(1, lift));
@@ -169,11 +174,21 @@ export function pushPiece(r3: Renderer3D, size: BoardSize, { column, row, lift, 
   r3.push();
   r3.translate(x, lift, z);
   if (fall > 0) {
-    // Lies along the diagonal, where its own square has the most room.
+    // Lies along the diagonal, where its own square has the most room. A tall piece shrinks a little to stay on it.
     const angle = fall * (Math.PI / 2 - 0.12);
+    const fit = Math.min(1, (Math.SQRT2 - 2 * HEAD) / (height + radius));
+    // The foot goes back as fast as the head goes forward.
+    const down = Math.sin(angle);
+    scale *= 1 - down * (1 - fit);
     r3.rotateY((3 * Math.PI) / 4);
-    r3.translate(-fall * height * 0.45, radius * Math.sin(angle), 0);
+    r3.translate((-down * fit * (height - radius)) / 2, radius * down, 0);
     r3.rotateZ(-angle);
+  }
+  if (yaw !== 0) r3.rotateY(yaw);
+  if (flip !== 0) {
+    r3.translate(0, height / 2, 0);
+    r3.rotateX(flip);
+    r3.translate(0, -height / 2, 0);
   }
   if (scale !== 1) r3.scale(Math.max(scale, 0.001));
 }

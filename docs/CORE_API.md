@@ -127,8 +127,11 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 ```
 
 - **Events** (`events.ts`) are plain data, made once by the game after its rules have accepted an action: `moved`, `captured`,
-  `placed`, `promoted`, `castled`, `checked`, `undone`, `refused`, `ended`. They hold no time and no drawing. The game sends those of
+  `placed`, `promoted`, `turned`, `noted`, `undone`, `refused`, `ended`. They hold no time and no drawing. The game sends those of
   one action together to its `BoardListener`s, in both views: the same round gives the same events in 2D and in 3D.
+- **Words of one game** go in `noted`: `{ type: 'noted', what: 'checked', at, hops: true }` in Échecs. The shared layer never reads `what`.
+- **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
+  keeps its `yaw` when it moves; the third argument of `createPlayback` gives the first one, for instance half a turn for one side.
 - **Order matters**: put a `captured` before the `moved` that takes it, so that it leaves while the other piece arrives. A
   `captured` after the last `moved` leaves at the end. Two `moved` of one piece follow each other; those of two pieces overlap.
 - **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
@@ -144,7 +147,7 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
   use now, the square behind is meant. A useful square answers up to `reach`. Leave out `heightAt` while a piece is dragged.
 - **Drawing**: `drawBoard` asks for the colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are
   the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
-  draw the piece with its foot on the origin, inside a radius of 0.3, then call `pop`.
+  draw the piece with its foot on the origin, inside a radius of 0.3, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
   while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
 

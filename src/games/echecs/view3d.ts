@@ -103,7 +103,7 @@ export function createView3D(scene: Scene): View3D {
   const playback = createPlayback(match.position.board, COLUMNS);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused, so that a frame allocates nothing. */
-  const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: 0, scale: 1.1, fall: 0 };
+  const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: 0, scale: 1.1, fall: 0, yaw: 0, flip: 0 };
   let theme: Theme | null = null;
   let colors: Colors;
   /** The mark of a check waits for the end of the move that gives it. */

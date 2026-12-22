@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
-import { columnX, createBoardCamera, rowZ } from '../../gl3d/board/board';
+import { columnX, createBoardCamera, pushPiece, rowZ } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
 import { project } from '../../gl3d/picking';
-import { Scene as Scene3D } from '../../gl3d/scene';
+import { INSTANCE_FLOATS, Scene as Scene3D } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -68,8 +68,20 @@ const touched = (game: ChessGame, x: number, y: number): string => {
   press(game, 'secondary');
   return hover < 0 ? '' : squareName(hover);
 };
+/** Points on the edge of every solid of a scene, in the world. */
+const outlinePoints = (r3: Scene3D): MutableVec3[] => r3.batches.flatMap(({ shape, data, count }) => {
+  if (shape === 'shadow') return [];
+  const round = Array.from({ length: 24 }, (_, i) => [Math.cos((i * Math.PI) / 12) / 2, Math.sin((i * Math.PI) / 12) / 2]);
+  const around = shape === 'cylinder' || shape === 'cone' ? round : [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]];
+  return Array.from({ length: count }, (_, index) => data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS)).flatMap((m) =>
+    [-0.5, 0.5].flatMap((end) => around.map(([across, along]): MutableVec3 => {
+      const tip = shape === 'cone' && end > 0 ? 0 : 1;
+      const [x, y, z] = [across * tip * m[12], end * m[13], along * tip * m[14]];
+      return [0, 4, 8].map((row) => m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3]) as MutableVec3;
+    })));
+});
 const names = Array.from({ length: 64 }, (_, square) => squareName(square));
-const types = (events: readonly BoardEvent[]) => events.map(({ type }) => type);
+const types = (events: readonly BoardEvent[]) => events.map((event) => (event.type === 'noted' ? event.what : event.type));
 
 describe('one game, two views', () => {
   it('gives the same events, sentences and outcome for the same touches', () => {
@@ -102,7 +114,7 @@ describe('one game, two views', () => {
           return { events, story, outcome: game.outcome.value };
         });
         expect(rounds[1]).toEqual(rounds[0]);
-        for (const { type } of rounds[1].events) seen.add(type);
+        for (const type of types(rounds[1].events)) seen.add(type);
       }
     }
     expect([...seen]).toEqual(expect.arrayContaining(['moved', 'captured', 'checked', 'refused', 'undone', 'placed']));
@@ -146,7 +158,7 @@ describe('one game, two views', () => {
     expect(types(promotion)).toEqual(['moved', 'promoted', 'checked', 'undone', 'promoted', 'moved']);
     expect(promotion[1]).toMatchObject({ piece: 1, into: ROOK });
     expect(story('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8').slice(1)).toEqual([
-      { type: 'checked', at: squareFrom('g8') }, { type: 'ended', reason: 'checkmate', fallen: squareFrom('g8') },
+      { type: 'noted', what: 'checked', at: squareFrom('g8'), hops: true }, { type: 'ended', reason: 'checkmate', fallen: squareFrom('g8') },
     ]);
     expect(story('7k/8/6K1/8/8/8/8/5Q2 w - - 0 1', 'f1f7').at(-1)).toEqual({ type: 'ended', reason: 'stalemate', fallen: -1 });
   });
@@ -227,6 +239,22 @@ describe('touch at 360 x 640', () => {
     const only = (square: number) => square === squareFrom('d4');
     expect(span(only, 1, 0)).toBeGreaterThanOrEqual(44);
     expect(span(only, 0, 1)).toBeGreaterThanOrEqual(44);
+  });
+
+  it('knows from the game which squares are useful: behind an idle piece, and up to 21 units around', () => {
+    for (const { side, letter } of SIDES) {
+      const [rook, king, behind] = side === WHITE ? ['h5', 'e4', 'e5'] : ['h4', 'e5', 'e4'];
+      const fen = side === WHITE ? '8/8/8/7R/4k3/8/8/K7' : '7k/8/8/4K3/7r/8/8/8';
+      const game = start({ plateau: 'tourne' }, `${fen} ${letter} - - 0 1`);
+      const [x, y] = centre(king, side);
+      const head = y - 0.6 * (centre('b1', WHITE)[0] - centre('a1', WHITE)[0]);
+      expect(touched(game, x, head)).toBe(king); // nothing is chosen: the other king is seen, and means itself
+      const [toX, toY] = centre(behind, side);
+      for (const [px, py] of [[x, head], [toX, toY - 21]]) {
+        tapSquare(game, rook);
+        expect([letter, touched(game, px, py)]).toEqual([letter, behind]);
+      }
+    }
   });
 
   it('never plays to the square behind a piece whose head is touched', () => {
@@ -460,6 +488,39 @@ describe('animations', () => {
       if (reducedMotion) expect(picture(game, true)).toBe(last);
       const lying = scene(game).shapes('box').filter(({ size, up }) => Math.abs(size[1] - 0.36) < 1e-3 && up[1] < 0.2);
       expect(lying).toHaveLength(1);
+    }
+  });
+
+  it('keeps a fallen king on its own square, from the first step of its fall', () => {
+    for (const [fen, move, king] of [
+      ['6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8', 'g8'], ['r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1', 'a8a1', 'g1'],
+    ]) {
+      const game = start({}, fen);
+      const square = squareFrom(king);
+      const [cx, cz] = [columnX(SIZE, square & 7), rowZ(SIZE, square >> 3)];
+      // Alone on the board, so that every solid above it is a part of it.
+      const pieces = createPlayback(game.match.position.board.map((piece, at) => (at === square ? piece : 0)), 8);
+      game.listeners.add((events) => pieces.push(events.filter(({ type }) => type === 'ended')));
+      tapMove(game, move, 0);
+      expect(pieces.busy).toBe(true);
+      const sign = Math.sign(pieces.pieces[0].piece);
+      const colors = { body: [1, 1, 1, 1], trim: [0, 0, 0, 1] } as const;
+      while (pieces.busy) {
+        pieces.update(STEP);
+        const r3 = createRecordingRenderer3D(meta.view);
+        r3.record({
+          render3d() {
+            r3.begin(createBoardCamera(meta.view, SIZE, SCENE_AREA));
+            pushPiece(r3, SIZE, pieces.pieces[0], HEIGHTS[KING], FOOT_RADIUS);
+            drawPiece3D(r3, KING * sign, colors);
+            r3.pop();
+          },
+        });
+        for (const [x, , z] of outlinePoints(r3)) {
+          expect(Math.max(Math.abs(x - cx), Math.abs(z - cz))).toBeLessThanOrEqual(0.5);
+        }
+      }
+      expect(pieces.pieces[0].fall).toBe(1);
     }
   });
 

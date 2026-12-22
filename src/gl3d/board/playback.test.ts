@@ -79,6 +79,49 @@ describe('playback', () => {
     expect(find(playback.pieces, -1)!.fall).toBe(0);
   });
 
+  it('turns discs over together, and shows the other side from the middle of the turn', () => {
+    const playback = createPlayback([1, 1, 0, 0], 4);
+    playback.push([{ type: 'turned', at: 0, piece: 1, into: -1 }, { type: 'turned', at: 1, piece: 1, into: -1 }]);
+    expect(places(playback.settled)).toEqual(['-1@0', '-1@1']);
+    const { film, seconds } = run(playback);
+    expect(seconds).toBeLessThan(0.5);
+    const disc = film.map((pieces) => pieces.find(({ square }) => square === 0)!);
+    // Never a jump: the side that is up has turned by `flip`, and the other one is half a turn from it.
+    const angles = disc.map(({ piece, flip }) => flip + (piece === 1 ? 0 : Math.PI));
+    angles.forEach((angle, i) => {
+      expect(angle).toBeGreaterThanOrEqual(i ? angles[i - 1] : 0);
+      expect(angle - (i ? angles[i - 1] : 0)).toBeLessThan(0.3);
+    });
+    expect(Math.max(...disc.map(({ lift }) => lift))).toBeGreaterThan(0.45);
+    expect(film.some((pieces) => pieces.every(({ flip }) => flip !== 0))).toBe(true);
+    expect(disc.at(-1)).toMatchObject({ piece: -1, flip: 0, lift: 0 });
+  });
+
+  it('keeps the direction of a piece when it moves, and pivots it on demand', () => {
+    const playback = createPlayback([1, 0, 0, -1], 4, (piece) => (piece < 0 ? Math.PI : 0));
+    playback.push([{ type: 'moved', piece: -1, from: 3, to: 2 }]);
+    expect(find(playback.settled, -1)).toMatchObject({ square: 2, yaw: Math.PI });
+    playback.push([{ type: 'turned', at: 0, piece: 1, yaw: 1 }, { type: 'moved', piece: 1, from: 0, to: 1 }]);
+    const { film } = run(playback);
+    expect(film.some((pieces) => find(pieces, 1)!.yaw > 0.2 && find(pieces, 1)!.yaw < 0.8)).toBe(true);
+    expect(film.every((pieces) => find(pieces, 1)!.flip === 0)).toBe(true);
+    expect(places(playback.pieces)).toEqual(['-1@2', '1@1']);
+    for (const pieces of [playback.pieces, playback.settled]) {
+      expect([find(pieces, 1)!.yaw, find(pieces, -1)!.yaw]).toEqual([1, Math.PI]);
+    }
+  });
+
+  it('knows no word of a game: a note moves its piece only when asked', () => {
+    const quiet = start();
+    quiet.push([{ type: 'noted', what: 'anything', at: 0 }]);
+    expect(quiet.busy).toBe(false);
+    const hopping = start();
+    hopping.push([{ type: 'noted', what: 'anything', at: 0, hops: true }]);
+    const { film } = run(hopping);
+    expect(Math.max(...film.map((pieces) => find(pieces, 1)!.lift))).toBeGreaterThan(0.15);
+    expect(find(hopping.pieces, 1)).toMatchObject({ square: 0, lift: 0 });
+  });
+
   it('is not busy with an event that moves nothing', () => {
     const playback = start();
     playback.push([{ type: 'refused', at: 1 }]);

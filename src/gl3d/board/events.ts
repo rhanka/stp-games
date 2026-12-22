@@ -16,10 +16,17 @@ export type BoardEvent =
   | { readonly type: 'placed'; readonly piece: number; readonly at: number }
   /** A piece becomes another one where it stands. */
   | { readonly type: 'promoted'; readonly at: number; readonly piece: number; readonly into: number }
-  /** A king and a rook have moved together: their two `moved` come first. */
-  | { readonly type: 'castled'; readonly at: number }
-  /** The piece at this square is attacked and must be saved. */
-  | { readonly type: 'checked'; readonly at: number }
+  /**
+   * A piece turns where it stands. `into`: it goes over, as a disc that shows its other side, and is that piece from then on.
+   * `yaw`: it pivots to that direction, in radians, counterclockwise seen from above; 0 is the way it is drawn.
+   * Several `turned` in a row overlap.
+   */
+  | { readonly type: 'turned'; readonly at: number; readonly piece: number; readonly into?: number; readonly yaw?: number }
+  /**
+   * Nothing changes on the board, but the players should know. Each game chooses its words for `what`, which only its own
+   * views and sounds understand. `hops`: the piece at this square jumps to show itself.
+   */
+  | { readonly type: 'noted'; readonly what: string; readonly at: number; readonly hops?: boolean }
   /** The last action was undone: the events that follow bring the pieces back. */
   | { readonly type: 'undone' }
   /** Nothing can start from this square. */
