@@ -85,14 +85,16 @@ export class Driver {
     await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
   }
 
+  /** One full cycle of the generic inputs at most: a limit in seconds would try fewer of them on a slow runner. */
   async expectInputHasEffect() {
     const before = await this.look();
-    await expect(async () => {
-      await this.nextInput();
+    for (let i = 0; i <= this.inputs.length; i++) {
+      if (i < this.inputs.length) await this.nextInput();
+      else await this.page.waitForTimeout(1000); // a late answer to the last inputs
       const after = await this.look();
-      const changed = after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE;
-      expect(changed, 'neither the canvas nor the status changed after an input').toBe(true);
-    }).toPass({ timeout: 15_000 });
+      if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
+    }
+    throw new Error(`Neither the canvas nor the status changed after ${this.inputs.length} different inputs`);
   }
 
   async pause() {
