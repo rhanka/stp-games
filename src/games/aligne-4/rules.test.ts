@@ -134,6 +134,37 @@ describe('game', () => {
     expect(game.status.value).toContain('Croix');
   });
 
+  it('drops the full column message when another column is chosen', () => {
+    const game = start('duo');
+    for (let i = 0; i < 6; i++) {
+      tap(game, x(0), 200);
+      advance(game, 1);
+    }
+    tap(game, x(0), 200);
+    expect(game.status.value).toContain('pleine');
+    press(game, 'right');
+    expect(game.status.value).toBe('Au tour des Ronds.');
+  });
+
+  it('ignores a press made during the turn of the computer, even when released later', () => {
+    const game = start('ordinateur');
+    tap(game, x(0), 200);
+    advance(game, 0.2);
+    game.input({ type: 'pointer', phase: 'down', x: x(3), y: 200 });
+    advance(game, 2);
+    expect(game.status.value).toContain('À vous');
+    game.input({ type: 'pointer', phase: 'up', x: x(3), y: 200 });
+    advance(game, 1);
+    expect(game.status.value).toContain('À vous');
+  });
+
+  it('gives the turn back within half a second, the longest fall', () => {
+    const game = start('duo');
+    tap(game, x(0), 200);
+    advance(game, 0.5);
+    expect(game.status.value).toContain('Croix');
+  });
+
   it('ends in a draw when the grid is full', () => {
     const game = start('duo');
     for (const column of DRAWN_GAME) {
