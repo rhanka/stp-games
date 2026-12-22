@@ -218,6 +218,32 @@ describe('special fruits', () => {
     expect(plan).not.toBeNull();
     expect(plan?.clearedCells).toContain(2 * 5 + 0);
     expect(plan?.clearedCells).toContain(2 * 5 + 4);
+    // Exactly the column run plus the row it fires (minus the created fruit's
+    // cell): a row clearer must not also take its column.
+    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([2, 10, 11, 12, 13, 14, 17]);
+  });
+
+  it('harvests only the swapped kind when a basket meets a plain fruit', () => {
+    const state = crafted(
+      rect(6, 5),
+      [
+        1, 2, 1, 2, 1, 0,
+        0, 1, 2, 1, 2, 1,
+        1, 2, 1, 2, 1, 2,
+        2, 1, 2, 1, 2, 1,
+        1, 2, 1, 2, 1, 2,
+      ],
+      { kind: 'gather', fruit: 0, count: 9 },
+    );
+    const basket = state.fruit[1 * 6 + 1];
+    if (basket) {
+      basket.type = -1;
+      basket.special = 'basket';
+    }
+    // The partner is type 0 (twice on the board); type 1 is the most common.
+    const plan = planSwap(state, swap(state, 0, 1, 1, 1), createRandom(7));
+    expect(plan?.kind).toBe('basket');
+    expect([...plan?.stages[0].cleared].sort((x, y) => x - y)).toEqual([5, 6, 7]);
   });
 
   it('harvests a whole kind when a basket is swapped with a plain fruit', () => {

@@ -528,12 +528,21 @@ function mostCommonType(state: RunState): number {
 }
 
 /**
- * Special fruits caught in `clearSet` fire: a striped fruit takes its row or
+ * Special fruits caught in `clearSet` fire: an arrow fruit takes its row or
  * column, a basket takes the most gathered kind of fruit. Blasts can catch
- * further specials, which fire in turn. Creation cells are spared.
+ * further specials, which fire in turn. Creation cells are spared, and fruits
+ * in `alreadyFired` (the swapped pair) do not fire a second time.
  */
-function expandTriggers(state: RunState, clearSet: Set<number>, creations: ReadonlyMap<number, SpecialKind>): void {
-  const fired = new Set<number>();
+function expandTriggers(
+  state: RunState,
+  clearSet: Set<number>,
+  creations: ReadonlyMap<number, SpecialKind>,
+  alreadyFired: ReadonlySet<number> = new Set(),
+): void {
+  // Fruits swapped into their activation (a basket with its partner) have
+  // already fired once: a basket then takes only its partner's kind, not the
+  // most common kind on top of it.
+  const fired = new Set<number>(alreadyFired);
   const queue = [...clearSet];
   for (let head = 0; head < queue.length; head++) {
     const cell = queue[head];
@@ -669,7 +678,7 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
   let chain = 1;
   if (kind !== null) {
     const clearSet = activationCells(state, swap, kind);
-    expandTriggers(state, clearSet, new Map());
+    expandTriggers(state, clearSet, new Map(), new Set([fa.id, fb.id]));
     stages.push(executeStage(state, random, record, chain, clearSet, new Map()));
     chain++;
   }
