@@ -10,7 +10,14 @@ import {
   type RecordingRenderer,
 } from '../../core/testing';
 import gameModule from './index';
-import { FACES, MISMATCH_VISIBLE_SECONDS, createDeck, layoutBoard } from './rules';
+import {
+  FACES,
+  FINISH_VISIBLE_SECONDS,
+  MISMATCH_VISIBLE_SECONDS,
+  createDeck,
+  getFace,
+  layoutBoard,
+} from './rules';
 
 const faceNames = new Set(FACES.map((face) => face.name));
 
@@ -50,6 +57,16 @@ function mismatchIndices(deck: readonly string[]): [number, number, number] {
   return [a, b, third];
 }
 
+/** First seed whose 12-card deck contains `faceId`, plus its two indices. */
+function seedWithFace(faceId: string): { seed: number; pair: [number, number] } {
+  for (let seed = 1; seed <= 80; seed++) {
+    const deck = deckFor(seed, 6);
+    const first = deck.indexOf(faceId);
+    if (first >= 0) return { seed, pair: [first, deck.indexOf(faceId, first + 1)] };
+  }
+  throw new Error(`no seed found for face ${faceId}`);
+}
+
 /** Removes one occurrence of each already-matched face name from a render. */
 function pendingNames(allNames: readonly string[], matchedNames: ReadonlyMap<number, string>): string[] {
   const remaining = [...allNames];
@@ -79,15 +96,24 @@ describe('Paires instance', () => {
     expect(reduced.texts().filter((text) => faceNames.has(text))).toEqual(names);
   });
 
-  it('moves the keyboard cursor and flips with primary', () => {
-    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta }));
+  it('moves the keyboard cursor to the card it opens', () => {
+    const seed = 4;
+    const deck = deckFor(seed, 6);
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
-    const statusBefore = game.status.value;
     press(game, 'right');
     press(game, 'primary');
-    expect(visibleFaceNames(game, r)).toHaveLength(1);
-    expect(game.status.value).not.toBe(statusBefore);
-    expect(game.status.value).toContain('Trouve son jumeau');
+    expect(visibleFaceNames(game, r)).toEqual([getFace(deck[1]).name]);
+    expect(game.status.value).toContain('Trouve la même carte.');
+    press(game, 'right');
+    press(game, 'primary');
+    expect(visibleFaceNames(game, r)).toEqual([getFace(deck[1]).name, getFace(deck[2]).name]);
+
+    // Down from the first card of a 3-column board lands on its fourth card.
+    const other = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    press(other, 'down');
+    press(other, 'primary');
+    expect(visibleFaceNames(other, r)).toEqual([getFace(deck[3]).name]);
   });
 
   it('keeps two mismatched cards readable, blocks a third, then passes the turn', () => {
@@ -109,13 +135,14 @@ describe('Paires instance', () => {
     // A third card cannot be opened while the mismatch is on show.
     const afterThird = flip(game, r, points, third);
     expect(afterThird).toEqual(bothNames);
-    expect(game.status.value).not.toContain('Au tour du joueur 2');
+    expect(game.status.value).not.toContain('Joueur 2, retourne une carte.');
 
-    advance(game, MISMATCH_VISIBLE_SECONDS / 2);
+    // Two seconds is an absolute floor: a beginner must still read both names.
+    advance(game, 2);
     expect(visibleFaceNames(game, r)).toHaveLength(2);
     advance(game, MISMATCH_VISIBLE_SECONDS);
     expect(visibleFaceNames(game, r)).toEqual([]);
-    expect(game.status.value).toBe('Au tour du joueur 2 : retourne une carte.');
+    expect(game.status.value).toBe('Joueur 2, retourne une carte.');
   });
 
   it('links the solo score to completed attempts', () => {
@@ -139,8 +166,125 @@ describe('Paires instance', () => {
     expect(r.texts()).toContain('Joueur 1');
     expect(r.texts()).toContain('Joueur 2');
     expect(r.texts()).toContain('0 paire');
-    expect(game.status.value).toContain('joueur 1');
+    expect(game.status.value).toContain('Joueur 1');
     expect(game.score.value).toBeNull();
+  });
+
+  it('draws the card borders under the face name, never over it', () => {
+    const seed = 3;
+    const deck = deckFor(seed, 6);
+    const faceId = deck[0];
+    const mate = deck.indexOf(faceId, 1);
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const points = centres(12);
+    const sameColor = (a: readonly number[], b: readonly number[]) => a.join(',') === b.join(',');
+
+    tap(game, points[0][0], points[0][1]);
+    r.reset();
+    game.render(r);
+    const pendingBorder = r.calls.findIndex(
+      (call) => call.method === 'rect' && call.args[5]?.stroke === 3 && sameColor(call.args[4], r.theme.info),
+    );
+    const pendingText = r.calls.findIndex((call) => call.method === 'text' && call.args[0] === getFace(faceId).name);
+    expect(pendingBorder).toBeGreaterThanOrEqual(0);
+    expect(pendingText).toBeGreaterThan(pendingBorder);
+
+    tap(game, points[mate][0], points[mate][1]);
+    r.reset();
+    game.render(r);
+    const matchedBorder = r.calls.findIndex(
+      (call) => call.method === 'rect' && call.args[5]?.stroke === 4 && sameColor(call.args[4], r.theme.success),
+    );
+    const matchedText = r.calls.findIndex((call) => call.method === 'text' && call.args[0] === getFace(faceId).name);
+    expect(matchedBorder).toBeGreaterThanOrEqual(0);
+    expect(matchedText).toBeGreaterThan(matchedBorder);
+
+    // The word also sits high enough that its descenders clear the border.
+    const rect = layoutBoard(12, gameModule.meta.view.width, gameModule.meta.view.height).cards[0];
+    const textCall = r.calls[matchedText];
+    expect(textCall.method).toBe('text');
+    if (textCall.method === 'text') {
+      expect(textCall.args[2]).toBeLessThanOrEqual(rect.y + rect.height - 8);
+    }
+  });
+
+  it("announces the étoile pair with the right elision", () => {
+    const { seed, pair } = seedWithFace('etoile');
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const points = centres(12);
+    tap(game, points[pair[0]][0], points[pair[0]][1]);
+    tap(game, points[pair[1]][0], points[pair[1]][1]);
+    expect(game.status.value).toContain("de l'étoile");
+    expect(game.status.value).not.toContain('la étoile');
+  });
+
+  it('sets the outcome only after the last pair has been shown', () => {
+    const seed = 5;
+    const deck = deckFor(seed, 6);
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const points = centres(12);
+    const byFace = new Map<string, number[]>();
+    deck.forEach((faceId, index) => byFace.set(faceId, [...(byFace.get(faceId) ?? []), index]));
+    for (const indices of byFace.values()) {
+      tap(game, points[indices[0]][0], points[indices[0]][1]);
+      tap(game, points[indices[1]][0], points[indices[1]][1]);
+    }
+    expect(game.outcome.value).toBeNull();
+    expect(visibleFaceNames(game, r)).toHaveLength(12);
+    advance(game, FINISH_VISIBLE_SECONDS + 0.1);
+    expect(game.outcome.value).not.toBeNull();
+  });
+
+  it('marks the active player in the header and the status after a first flip', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 6, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
+    );
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const points = centres(12);
+    tap(game, points[0][0], points[0][1]);
+    expect(game.status.value).toContain('Joueur 1');
+    r.reset();
+    game.render(r);
+    const strokes = r.calls.flatMap((call) =>
+      call.method === 'rect' && call.args[1] === 8 && call.args[3] === 44 && call.args[5]?.stroke !== undefined
+        ? [call.args[5].stroke]
+        : [],
+    );
+    expect(strokes).toContain(4);
+    expect(strokes).toContain(2);
+  });
+
+  it('keeps every status text on one short line, for every face', () => {
+    for (const face of FACES) {
+      const { seed, pair } = seedWithFace(face.id);
+      const points = centres(12);
+
+      const solo = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+      expect(solo.status.value.length).toBeLessThanOrEqual(38);
+      tap(solo, points[pair[0]][0], points[pair[0]][1]);
+      expect(solo.status.value.length).toBeLessThanOrEqual(38);
+      tap(solo, points[pair[1]][0], points[pair[1]][1]);
+      expect(solo.status.value).toContain('Bravo, paire');
+      expect(solo.status.value.length).toBeLessThanOrEqual(38);
+
+      const duo = gameModule.create(
+        createTestContext({ seed, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
+      );
+      tap(duo, points[pair[0]][0], points[pair[0]][1]);
+      expect(duo.status.value.length).toBeLessThanOrEqual(38);
+      tap(duo, points[pair[1]][0], points[pair[1]][1]);
+      expect(duo.status.value.length).toBeLessThanOrEqual(38);
+
+      const deck = deckFor(seed, 6);
+      const other = deck.findIndex((faceId, index) => faceId !== face.id && index !== pair[0] && index !== pair[1]);
+      const mixed = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+      tap(mixed, points[pair[0]][0], points[pair[0]][1]);
+      tap(mixed, points[other][0], points[other][1]);
+      expect(mixed.status.value).toContain('Pas pareil');
+      expect(mixed.status.value.length).toBeLessThanOrEqual(38);
+    }
   });
 
   it('drives a full solo round through input and update to a non-null outcome', () => {

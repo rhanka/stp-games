@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import {
   FACES,
+  MISMATCH_VISIBLE_SECONDS,
   createDeck,
   createState,
   flipCard,
@@ -92,6 +93,14 @@ describe('seeded fair shuffle', () => {
     }
     expect(chosenSets.size).toBeGreaterThan(1);
     expect(firstCards.size).toBeGreaterThan(1);
+  });
+
+  it('does not leave the two copies of a pair side by side', () => {
+    // Without the second shuffle every deck would be [x, x, y, y, ...].
+    for (let seed = 1; seed <= 12; seed++) {
+      const deck = createDeck(createRandom(seed), 6);
+      expect(deck.some((faceId, index) => index % 2 === 0 && faceId !== deck[index + 1])).toBe(true);
+    }
   });
 
   it('scales to 8 and 12 pairs', () => {
@@ -245,6 +254,25 @@ describe('end of round', () => {
     expect(outcome?.score).toBe(6);
     expect(outcome?.message).toContain('Joueur 1 gagne');
     expect(outcome?.message).toContain('contre 0');
+  });
+
+  it('keeps a mismatched pair readable for at least two seconds', () => {
+    expect(MISMATCH_VISIBLE_SECONDS).toBeGreaterThanOrEqual(2.2);
+    expect(MISMATCH_VISIBLE_SECONDS).toBeLessThanOrEqual(3.5);
+  });
+
+  it('keeps every outcome message on one short line', () => {
+    const solo = freshState(12, 1);
+    const soloDone: MemoryState = { ...solo, matchedPairs: solo.pairCount, attempts: [12, 0], pairs: [12, 0] };
+    // pairCount is 6 here; the message only depends on the attempt count.
+    expect(outcomeFor(soloDone)?.message.length).toBeLessThanOrEqual(38);
+
+    const duo = freshState(13, 2, 24);
+    const duoWon: MemoryState = { ...duo, matchedPairs: duo.pairCount, pairs: [12, 0] };
+    expect(outcomeFor(duoWon)?.message.length).toBeLessThanOrEqual(38);
+
+    const duoDraw: MemoryState = { ...duo, matchedPairs: duo.pairCount, pairs: [6, 6] };
+    expect(outcomeFor(duoDraw)?.message.length).toBeLessThanOrEqual(38);
   });
 
   it('declares a draw at equal pairs', () => {

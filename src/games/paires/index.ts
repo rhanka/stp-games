@@ -4,6 +4,7 @@ import { mix, withAlpha } from '../../gl/color';
 import type { Renderer } from '../../gl/types';
 import { drawFace } from './art';
 import {
+  FINISH_VISIBLE_SECONDS,
   MISMATCH_VISIBLE_SECONDS,
   createState,
   flipCard,
@@ -60,10 +61,10 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/** "de la pomme", "du chat", "de l'oiseau" — partitive agreeing with the face name. */
+/** "de la pomme", "du chat", "de l'étoile" — partitive agreeing with the face name. */
 function pairPhrase(face: FaceDef): string {
-  if (face.article === 'la') return `de la ${face.name}`;
-  return /^[aeiouâéèêàh]/i.test(face.name) ? `de l'${face.name}` : `du ${face.name}`;
+  if (/^[aeiouâéèêàh]/i.test(face.name)) return `de l'${face.name}`;
+  return face.article === 'la' ? `de la ${face.name}` : `du ${face.name}`;
 }
 
 function pairWord(count: number): string {
@@ -84,8 +85,8 @@ function fitTextSize(
 }
 
 /** Player 1 is a filled circle, player 2 a triangle: shape backs up the colour. */
-function drawPlayerToken(r: Renderer, player: 0 | 1, cx: number, cy: number, radius: number): void {
-  const color = r.theme.pieces[player];
+function drawPlayerToken(r: Renderer, player: 0 | 1, cx: number, cy: number, radius: number, alpha = 1): void {
+  const color = withAlpha(r.theme.pieces[player], alpha);
   if (player === 0) {
     r.circle(cx, cy, radius, color);
   } else {
@@ -119,9 +120,9 @@ function drawHeader(r: Renderer, state: MemoryState, statusText: string): void {
       });
       r.rect(x, pillY, pillWidth, pillHeight, active ? theme.accent : theme.border, {
         radius: 12,
-        stroke: active ? 3 : 2,
+        stroke: active ? 4 : 2,
       });
-      drawPlayerToken(r, player, x + 24, pillY + pillHeight / 2, 10);
+      drawPlayerToken(r, player, x + 24, pillY + pillHeight / 2, 10, active ? 1 : 0.4);
       const name = `Joueur ${player + 1}`;
       r.text(name, x + 42, pillY + 16, fitTextSize(r, name, pillWidth - 52, 14, 'bold'), theme.text, {
         align: 'left',
@@ -232,6 +233,13 @@ function drawCard(
     const nameHeight = Math.max(18, Math.min(30, rect.height * 0.24));
     const shapeHeight = rect.height - nameHeight - 10;
     const shapeWidth = rect.width - 14;
+    // State borders go under the artwork and the word, so they never
+    // cover the descenders of letters such as the "p" in "pomme".
+    if (phase === 'matched') {
+      r.rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4, theme.success, { radius: 8, stroke: 4 });
+    } else if (options.isPending) {
+      r.rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, theme.info, { radius: 8, stroke: 3 });
+    }
     // Matched cards always draw at full size: on the final pair the shell
     // stops calling update as soon as the outcome is set.
     const progress =
@@ -240,16 +248,11 @@ function drawCard(
     const unit = Math.min(shapeWidth, shapeHeight) * 0.58 * (0.84 + 0.16 * ease);
     drawFace(r, faceId, rect.x + rect.width / 2, rect.y + 6 + shapeHeight / 2, unit);
     const nameSize = fitTextSize(r, face.name, rect.width - 10, Math.min(16, nameHeight * 0.64), 'bold');
-    r.text(face.name, rect.x + rect.width / 2, rect.y + rect.height - nameHeight / 2 + 1, nameSize, theme.text, {
+    r.text(face.name, rect.x + rect.width / 2, rect.y + rect.height - nameHeight / 2 - 1, nameSize, theme.text, {
       baseline: 'middle',
       weight: 'bold',
     });
-    if (phase === 'matched') {
-      r.rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4, theme.success, { radius: 8, stroke: 4 });
-      drawMatchedBadge(r, rect);
-    } else if (options.isPending) {
-      r.rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, theme.info, { radius: 8, stroke: 3 });
-    }
+    if (phase === 'matched') drawMatchedBadge(r, rect);
   }
 
   if (options.isCursor) drawCursor(r, rect);
@@ -257,7 +260,7 @@ function drawCard(
 
 function turnStatus(state: MemoryState): string {
   return state.playerCount === 2
-    ? `Au tour du joueur ${state.currentPlayer + 1} : retourne une carte.`
+    ? `Joueur ${state.currentPlayer + 1}, retourne une carte.`
     : 'Retourne une carte pour continuer.';
 }
 
@@ -268,12 +271,14 @@ function createGame(ctx: GameContext): GameInstance {
   let state = createState(ctx.random, { cardCount, playerCount });
   let cursor = 0;
   let resolvingTimer = 0;
+  let finishTimer = 0;
+  let pendingOutcome: Outcome | null = null;
   let clock = 0;
   let disposed = false;
   const revealAt: number[] = state.cards.map(() => -1000);
 
   const status = signal<string>(
-    playerCount === 2 ? 'Au tour du joueur 1 : retourne une carte.' : 'Retourne une carte pour commencer.',
+    playerCount === 2 ? 'Joueur 1, retourne une carte.' : 'Retourne une carte pour commencer.',
   );
   const score = signal<number | null>(playerCount === 1 ? 0 : null);
   const outcome = signal<Outcome | null>(null);
@@ -294,22 +299,28 @@ function createGame(ctx: GameContext): GameInstance {
     if (state.phase === 'resolving' && state.firstIndex !== null) {
       resolvingTimer = MISMATCH_VISIBLE_SECONDS;
       const firstFace = getFace(state.cards[state.firstIndex].faceId);
-      status.value = `${capitalize(firstFace.name)} et ${face.name} ne vont pas ensemble.`;
+      status.value = `Pas pareil : ${firstFace.name} et ${face.name}.`;
     } else if (state.cards[index].phase === 'matched') {
       if (state.phase === 'finished') {
         const result = outcomeFor(state);
         if (result) {
           status.value = result.message;
-          outcome.value = result;
+          // The shell stops the loop as soon as the outcome is set, so hold
+          // it back until the last pair has been drawn at full size.
+          pendingOutcome = result;
+          finishTimer = FINISH_VISIBLE_SECONDS;
         }
       } else {
         status.value =
           playerCount === 2
-            ? `Bravo, paire ${pairPhrase(face)} trouvée ! Joueur ${state.currentPlayer + 1} rejoue.`
+            ? `Paire ${pairPhrase(face)} ! Joueur ${state.currentPlayer + 1} rejoue.`
             : `Bravo, paire ${pairPhrase(face)} trouvée !`;
       }
     } else {
-      status.value = `${capitalize(face.name)} ! Trouve son jumeau.`;
+      status.value =
+        playerCount === 2
+          ? `${capitalize(face.name)} ! Joueur ${state.currentPlayer + 1} : même carte.`
+          : `${capitalize(face.name)} ! Trouve la même carte.`;
     }
     syncScore();
   };
@@ -335,7 +346,7 @@ function createGame(ctx: GameContext): GameInstance {
     score,
     outcome,
     input(event: InputEvent) {
-      if (disposed || outcome.value) return;
+      if (disposed || outcome.value || pendingOutcome) return;
       if (event.type === 'action') {
         if (event.phase !== 'down') return;
         if (event.action === 'primary') {
@@ -359,6 +370,14 @@ function createGame(ctx: GameContext): GameInstance {
     update(dt: number) {
       if (disposed || outcome.value || !Number.isFinite(dt) || dt <= 0) return;
       clock += dt;
+      if (pendingOutcome) {
+        finishTimer -= dt;
+        if (finishTimer <= 1e-9) {
+          outcome.value = pendingOutcome;
+          pendingOutcome = null;
+        }
+        return;
+      }
       if (state.phase !== 'resolving') return;
       resolvingTimer -= dt;
       if (resolvingTimer > 0) return;

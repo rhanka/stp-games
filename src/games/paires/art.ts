@@ -163,16 +163,16 @@ export function drawFace(r: Renderer, faceId: string, cx: number, cy: number, u:
     case 'lapin': {
       rectC(-0.23, -0.44, 0.2, 0.64, main, -0.12);
       rectC(0.23, -0.44, 0.2, 0.64, main, 0.12);
-      rectC(-0.25, -0.46, 0.1, 0.42, theme.pieces[7], -0.12);
-      rectC(0.25, -0.46, 0.1, 0.42, theme.pieces[7], 0.12);
+      rectC(-0.25, -0.46, 0.1, 0.42, dark, -0.12);
+      rectC(0.25, -0.46, 0.1, 0.42, dark, 0.12);
       circ(0, 0.14, 0.45, main);
       eye(-0.17, 0.04);
       eye(0.17, 0.04);
       poly([[-0.07, 0.16], [0.07, 0.16], [0, 0.26]], theme.pieces[2]);
       rectC(0, 0.34, 0.13, 0.15, pale);
       path([[0, 0.28], [0, 0.41]], 0.035, ink);
-      circ(-0.3, 0.2, 0.07, theme.pieces[7]);
-      circ(0.3, 0.2, 0.07, theme.pieces[7]);
+      circ(-0.3, 0.2, 0.07, dark);
+      circ(0.3, 0.2, 0.07, dark);
       break;
     }
     case 'papillon': {

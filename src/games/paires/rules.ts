@@ -37,8 +37,8 @@ export const FACES: readonly FaceDef[] = [
   { id: 'papillon', name: 'papillon', article: 'le', category: 'animal', colorIndex: 6 },
   { id: 'maison', name: 'maison', article: 'la', category: 'objet', colorIndex: 0 },
   { id: 'bateau', name: 'bateau', article: 'le', category: 'objet', colorIndex: 0 },
-  { id: 'cle', name: 'clé', article: 'la', category: 'objet', colorIndex: 5 },
-  { id: 'etoile', name: 'étoile', article: 'la', category: 'objet', colorIndex: 5 },
+  { id: 'cle', name: 'clé', article: 'la', category: 'objet', colorIndex: 0 },
+  { id: 'etoile', name: 'étoile', article: 'la', category: 'objet', colorIndex: 1 },
   { id: 'ballon', name: 'ballon', article: 'le', category: 'objet', colorIndex: 2 },
   { id: 'parapluie', name: 'parapluie', article: 'le', category: 'objet', colorIndex: 3 },
 ];
@@ -98,7 +98,10 @@ export interface BoardLayout {
 }
 
 /** How long two unmatched cards stay visible so children can read both names. */
-export const MISMATCH_VISIBLE_SECONDS = 1.6;
+export const MISMATCH_VISIBLE_SECONDS = 2.5;
+
+/** How long the last matched pair stays on show before the outcome is set. */
+export const FINISH_VISIBLE_SECONDS = 0.3;
 
 /**
  * Board geometry in logical units for a `viewWidth` x `viewHeight` view.
@@ -296,7 +299,7 @@ export function outcomeFor(state: MemoryState): Outcome | null {
     return {
       result: 'won',
       score: attempts,
-      message: `Bravo ! Tu as trouvé toutes les paires en ${plural(attempts, 'essai', 'essais')}.`,
+      message: `Bravo, toutes les paires en ${plural(attempts, 'essai', 'essais')}.`,
     };
   }
   const [first, second] = state.pairs;
@@ -304,7 +307,7 @@ export function outcomeFor(state: MemoryState): Outcome | null {
     return {
       result: 'draw',
       score: first,
-      message: `Égalité ! Chaque joueur a trouvé ${plural(first, 'paire', 'paires')}.`,
+      message: `Égalité : ${plural(first, 'paire', 'paires')} partout !`,
     };
   }
   const winner = first > second ? 0 : 1;
@@ -313,6 +316,6 @@ export function outcomeFor(state: MemoryState): Outcome | null {
   return {
     result: 'won',
     score: winning,
-    message: `Joueur ${winner + 1} gagne avec ${plural(winning, 'paire', 'paires')} contre ${plural(losing, 'paire', 'paires')} !`,
+    message: `Joueur ${winner + 1} gagne : ${winning} contre ${losing} !`,
   };
 }
