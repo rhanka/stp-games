@@ -38,7 +38,8 @@ a {
 .page {
   max-width: 60rem;
   margin: 0 auto;
-  padding: var(--st-foundation-spacing-6) var(--st-foundation-spacing-4) var(--st-foundation-spacing-12);
+  padding: max(var(--st-foundation-spacing-6), env(safe-area-inset-top)) max(var(--st-foundation-spacing-4), env(safe-area-inset-right))
+    max(var(--st-foundation-spacing-12), env(safe-area-inset-bottom)) max(var(--st-foundation-spacing-4), env(safe-area-inset-left));
 }
 
 .page h1 {
@@ -82,6 +83,18 @@ a {
 }
 
 /* Catalogue */
+
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-foundation-spacing-3);
+}
+
+.install {
+  margin-top: var(--st-foundation-spacing-4);
+}
 
 .cards {
   display: grid;
@@ -314,7 +327,8 @@ form {
   box-shadow: var(--st-shadow-floating);
 }
 
-.panel summary {
+.panel summary,
+.install summary {
   min-height: 2.75rem;
   line-height: 2.75rem;
   cursor: pointer;
