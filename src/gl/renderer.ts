@@ -80,8 +80,8 @@ export interface GLRendererInit {
 }
 
 export class GLRenderer implements Renderer {
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   theme: Theme;
   reducedMotion: boolean;
 
@@ -112,6 +112,13 @@ export class GLRenderer implements Renderer {
     canvas.addEventListener('webglcontextrestored', this.handleRestored);
   }
 
+  /** Changes the logical size, so that one context can draw several games. Call `resize` next. */
+  setView(view: { width: number; height: number }) {
+    this.width = view.width;
+    this.height = view.height;
+    this.scale = this.canvas.width / view.width;
+  }
+
   /** Fits the drawing buffer to a CSS size. */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
     const width = Math.max(1, Math.round(cssWidth * pixelRatio));
@@ -123,10 +130,10 @@ export class GLRenderer implements Renderer {
     if (!this.gl.isContextLost()) this.atlas.clear();
   }
 
-  /** Draws one frame. Does nothing while the context is lost. */
-  frame(draw: (renderer: Renderer) => void) {
+  /** Draws one frame. Does nothing and returns false while the context is lost. */
+  frame(draw: (renderer: Renderer) => void): boolean {
     const { gl } = this;
-    if (gl.isContextLost()) return;
+    if (gl.isContextLost()) return false;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.uniforms.view, this.width, this.height);
     gl.uniform1f(this.uniforms.scale, this.scale);
@@ -135,6 +142,7 @@ export class GLRenderer implements Renderer {
     this.clear();
     draw(this);
     this.flush();
+    return true;
   }
 
   /** Releases the context at once: browsers keep only a few alive. */

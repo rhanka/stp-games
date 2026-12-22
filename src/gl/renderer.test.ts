@@ -36,6 +36,23 @@ it('reports a lost context, asks for its return, then reports the return', () =>
   expect(onLost).toHaveBeenCalledOnce();
 });
 
+it('draws another view with the same context, and says when it could not draw', () => {
+  let lost = false;
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => (name === 'isContextLost' ? () => lost : Reflect.get(target, name)),
+  });
+  const { canvas, create } = setup(context);
+  const renderer = create();
+  renderer.setView({ width: 20, height: 40 });
+  renderer.resize(60, 120, 1);
+  const draw = vi.fn();
+  expect(renderer.frame(draw)).toBe(true);
+  expect([renderer.width, renderer.height, canvas.width, canvas.height]).toEqual([20, 40, 60, 120]);
+  lost = true;
+  expect(renderer.frame(draw)).toBe(false);
+  expect(draw).toHaveBeenCalledOnce();
+});
+
 it('throws when WebGL2 is not available', () => {
   expect(setup(null).create).toThrow('WebGL2 is not available');
 });

@@ -34,6 +34,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
+  categories?: readonly Category[]; // src/core/categories.ts
 }
 
 export interface GameOption {
@@ -61,7 +62,21 @@ export interface GameInstance {
   dispose(): void;
 }
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance }
+/** Plays the round shown on the picture of a game. Nothing happens any more once the round has ended. */
+export interface CoverRound {
+  press(action: Action): void;
+  tap(x: number, y: number): void;  // logical units
+  wait(seconds: number): void;      // runs the fixed steps
+}
+
+export interface GameCover {
+  seed?: number;
+  options?: Readonly<Record<string, string>>; // others keep their default
+  area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
+  play?(round: CoverRound): void;   // default: a few inputs that suit most games
+}
+
+export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance; cover?: GameCover }
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
