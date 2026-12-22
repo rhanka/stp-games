@@ -6,6 +6,7 @@ import { GameTags } from '../catalogue/GameTags';
 import { suggestEducational } from '../catalogue/organise';
 import { preferences } from '../catalogue/preferences';
 import { Button } from '../components';
+import { useHold } from '../hold';
 import { catalogueHref, gameHref } from '../router';
 import { openSettings } from './ParentsPage';
 import { learning } from './store';
@@ -27,6 +28,7 @@ interface TimeUpProps {
 
 /** Shown in place of a game that waits for minutes: other games to play, a break, and the way in for an adult. */
 export function TimeUp({ meta, games, reason, stopped, asked, onGiven, onLeave }: TimeUpProps) {
+  useHold();
   const texts = t().timeUp;
   const { perRound, perDay } = learning.state.value.settings;
   const title = useRef<HTMLHeadingElement>(null);

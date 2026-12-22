@@ -1,38 +1,121 @@
 import { signal } from '@preact/signals';
 
-/** A new version is downloaded and waits for the next start, or for `applyUpdate`. */
+/** A new version is downloaded, or already applied from another tab: this page is an old one until it is loaded again. */
 export const updateReady = signal(false);
 
+/** Time between two looks for a new version, in milliseconds. */
+export const LOOK_EVERY = 60_000;
+/** The version of the last automatic reload of this tab, kept by the tab only. */
+export const RELOADED_KEY = 'stp-games.reloaded';
+const ANSWER_TIME = 5000;
+
+export interface UpdateHooks {
+  /** Whether the page can be loaded again by itself without disturbing the player. */
+  mayReload(): boolean;
+  /** Called just before this page is loaded again, by itself or by the player. */
+  beforeReload?(): void;
+}
+
+let hooks: UpdateHooks = { mayReload: () => false };
 let registration: ServiceWorkerRegistration | undefined;
+/** The active worker when the page started: another one means that another tab applied a new version. */
+let own: ServiceWorker | null = null;
+let lastLook = -Infinity;
+let reloading = false;
 
 /** Registers the service worker (src/pwa/sw.js), which makes every game available offline from the second visit. */
-export async function followUpdates() {
+export async function followUpdates(given: UpdateHooks = hooks) {
+  hooks = given;
   if (!('serviceWorker' in navigator)) return;
   try {
     // Relative to the page, hence valid in a sub-directory and at a domain root.
     const current = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
     registration = current;
-    // Without an active version, this is the first install and not an update.
-    const check = () => {
-      if (current.active && current.waiting) updateReady.value = true;
-    };
-    const watch = () => current.installing?.addEventListener('statechange', check);
-    check();
+    const watch = () => current.installing?.addEventListener('statechange', tryUpdate);
     watch();
     current.addEventListener('updatefound', watch);
+    lookForUpdate();
   } catch (error) {
     // Private browsing or storage turned off: the games still work online.
     console.error(error);
   }
 }
 
+/** Applies a version that is ready, if the player can be left undisturbed. Otherwise the notice of the catalogue stays. */
+export function tryUpdate() {
+  if (!registration) return;
+  // Without an active version, this is the first install and not an update.
+  own ??= registration.active;
+  if (own && (registration.waiting || (registration.active && registration.active !== own))) updateReady.value = true;
+  if (updateReady.peek()) void applyAlone();
+}
+
+/** Applies a version that is ready, and asks the server for a newer one, at most once a minute. */
+export function lookForUpdate() {
+  tryUpdate();
+  if (!registration?.active || Math.abs(Date.now() - lastLook) < LOOK_EVERY) return;
+  lastLook = Date.now();
+  // Offline, or a deployment in progress: the next look will tell.
+  registration.update().catch(() => {});
+}
+
+const newest = () => registration?.waiting ?? registration?.active ?? null;
+
+/** At most one reload for each version: a version that does not take over, or a tab without storage, keeps the notice. */
+async function applyAlone() {
+  const worker = newest();
+  if (!worker || !hooks.mayReload()) return;
+  const version = await versionOf(worker);
+  // A newer version may have replaced this one meanwhile: it makes its own attempt.
+  if (version === null || worker !== newest() || !hooks.mayReload() || !canReloadFor(version)) return;
+  applyUpdate(() => hooks.mayReload() && noteReload(version));
+}
+
+/** Asks a worker for its version. Null without an answer: a retired worker gives none. */
+function versionOf(worker: ServiceWorker): Promise<string | null> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const finish = (version: string | null) => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(version);
+    };
+    const timer = setTimeout(finish, ANSWER_TIME, null);
+    port1.onmessage = ({ data }) => finish(typeof data === 'string' ? data : null);
+    worker.postMessage('version', [port2]);
+  });
+}
+
+function canReloadFor(version: string): boolean {
+  try {
+    return sessionStorage.getItem(RELOADED_KEY) !== version;
+  } catch {
+    return false;
+  }
+}
+
+/** False when the reload cannot be noted, hence could happen again and again. */
+function noteReload(version: string): boolean {
+  try {
+    if (sessionStorage.getItem(RELOADED_KEY) === version) return false;
+    sessionStorage.setItem(RELOADED_KEY, version);
+    return sessionStorage.getItem(RELOADED_KEY) === version;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Switches to the new version, then reloads this page only. Another tab keeps its round: its code is already loaded.
+ * Switches to the new version, then reloads this page only. Another tab keeps its round: its code is already loaded,
+ * since src/main.tsx loads every game before it shows anything (src/pwa/lazy.test.ts).
  * `mayReload` is asked at the last moment, in case a game was opened in the meantime.
  */
 export function applyUpdate(mayReload: () => boolean) {
   const reload = () => {
-    if (mayReload()) location.reload();
+    if (reloading || !mayReload()) return;
+    reloading = true;
+    hooks.beforeReload?.();
+    location.reload();
   };
   const worker = registration?.waiting;
   // Already applied from another tab.

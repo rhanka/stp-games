@@ -4,6 +4,7 @@ import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
+import { expireNews, viewNews } from './openView';
 import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
@@ -56,12 +57,23 @@ export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreen
           {game.hint && <p class="hint">{game.hint}</p>}
         </Message>
         <RoundNotice minutes={minutes} />
-        <GameCanvas meta={meta} session={session} />
+        <GameCanvas meta={meta} session={session}>
+          <ViewNews paused={phase === 'paused'} />
+        </GameCanvas>
         {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
     </main>
   );
+}
+
+/** Says once why the game is not in 3D. */
+function ViewNews({ paused }: { paused: boolean }) {
+  const news = viewNews.value;
+  useEffect(() => expireNews(paused), [news, paused]);
+  // Leaving the round is enough: the next one does not say it again.
+  useEffect(() => () => void (viewNews.value = null), []);
+  return <div class="view-news" role="status">{news && <p>{news}</p>}</div>;
 }
 
 function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
