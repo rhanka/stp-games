@@ -74,6 +74,26 @@ a {
   padding-inline-start: 1.25rem;
 }
 
+.rules-only {
+  display: grid;
+  gap: var(--st-foundation-spacing-3);
+  margin: var(--st-foundation-spacing-6) 0;
+  font-size: 1.25rem;
+}
+
+.page h1:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .notice {
   margin: var(--st-foundation-spacing-4) 0;
   padding: var(--st-foundation-spacing-3) var(--st-foundation-spacing-4);
@@ -255,8 +275,8 @@ form {
   white-space: nowrap;
 }
 
-/* Constant height, three lines on a phone: a longer status must not resize the canvas during a round. */
-.status {
+/* Constant height, three lines on a phone: a longer text must not resize the canvas during a round. */
+.message {
   display: grid;
   flex: none;
   align-content: safe center;
@@ -266,9 +286,26 @@ form {
   text-align: center;
 }
 
+.hint,
+.keys {
+  color: var(--st-semantic-text-secondary);
+}
+
+.step {
+  font-weight: 600;
+}
+
+.keys {
+  display: none;
+}
+
 @media (min-width: 40rem) {
-  .status {
+  .message {
     height: 2.6em;
+  }
+
+  .keys {
+    display: block;
   }
 }
 
@@ -278,6 +315,31 @@ form {
   place-items: center;
   min-height: 0;
   overflow: hidden;
+}
+
+.board {
+  position: relative;
+}
+
+/* What a tutorial step points at. The light edges keep it visible on any colour of the game. */
+.target {
+  position: absolute;
+  border: 3px solid var(--st-semantic-action-primary);
+  border-radius: var(--st-radius-md);
+  box-shadow: 0 0 0 2px var(--st-semantic-surface-default), inset 0 0 0 2px var(--st-semantic-surface-default);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .target {
+    animation: target 1s var(--st-motion-easing) infinite alternate;
+  }
+}
+
+@keyframes target {
+  to {
+    transform: scale(0.94);
+  }
 }
 
 .stage canvas {
@@ -337,11 +399,15 @@ form {
   font-size: 1.25rem;
 }
 
+.actions,
 .end-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--st-foundation-spacing-2);
+}
+
+.end-actions {
+  justify-content: center;
 }
 
 .end-actions .button {

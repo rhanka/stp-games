@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../core/contract';
 import { optionApplies, resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
 import { Button, Choice } from './components';
+import { HowToPlay } from './HowToPlay';
 import { PlayScreen } from './PlayScreen';
 import { catalogueHref } from './router';
 
@@ -13,10 +14,32 @@ export function GamePage({ module }: { module: GameModule }) {
   const [options, setOptions] = useState(() => resolveOptions(meta));
   useEffect(() => () => session.stop(), [session]);
 
+  const [help, setHelp] = useState(false);
+  const helpButton = useRef<HTMLButtonElement>(null);
+  const helpShown = useRef(false);
+  useEffect(() => {
+    // The focus comes back to the button that opened the help. The pause panel places its own.
+    if (!help && helpShown.current) helpButton.current?.focus();
+    helpShown.current = help;
+  }, [help]);
+
   const state = session.state.value;
-  if (state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended') {
-    return <PlayScreen meta={meta} session={session} state={state} />;
+  const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
+  if (help) {
+    return (
+      <HowToPlay
+        module={module}
+        playLabel={inRound ? 'Reprendre' : 'Jouer'}
+        onPlay={() => {
+          setHelp(false);
+          if (inRound) session.resume();
+          else session.start(options);
+        }}
+        onLeave={() => setHelp(false)}
+      />
+    );
   }
+  if (inRound) return <PlayScreen meta={meta} session={session} state={state} onHelp={() => setHelp(true)} />;
 
   return (
     <main class="page">
@@ -41,7 +64,10 @@ export function GamePage({ module }: { module: GameModule }) {
             onChange={(value) => setOptions({ ...options, [option.id]: value })}
           />
         ))}
-        <Button type="submit" tone="primary">Jouer</Button>
+        <div class="actions">
+          <Button type="submit" tone="primary">Jouer</Button>
+          <button ref={helpButton} type="button" class="button button-secondary" onClick={() => setHelp(true)}>Comment jouer</button>
+        </div>
       </form>
       <h2>Règles</h2>
       <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
