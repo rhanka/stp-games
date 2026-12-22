@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer, testTheme as theme } from '../core/testing';
 import type { Renderer } from '../gl/types';
+import type { Renderer3D } from '../gl3d/types';
 import { type Recording, recordFrames } from './record';
 
 function scene(r: Renderer) {
@@ -41,4 +42,17 @@ it('gives the real renderer the same calls, and keeps them', () => {
   stop();
   new FakeRenderer().frame(scene);
   expect(recordings).toHaveLength(1);
+});
+
+it('leaves the 3D scene to the real renderer', () => {
+  const scenes: unknown[] = [];
+  class FakeRenderer {
+    frame(_draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void) {
+      scenes.push(drawScene);
+    }
+  }
+  recordFrames(FakeRenderer, () => {});
+  const drawScene = () => {};
+  new FakeRenderer().frame(scene, drawScene);
+  expect(scenes).toEqual([drawScene]);
 });

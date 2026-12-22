@@ -26,6 +26,8 @@ export interface Scene {
   readonly drag: { readonly square: number; readonly x: number; readonly y: number } | null;
   /** Move being shown, from 0 to 1. */
   readonly animation: { readonly played: PlayedMove; readonly progress: number } | null;
+  /** Touched square where nothing can start; its mark grows while `progress` goes from 0 to 1. */
+  readonly hint: { readonly square: number; readonly progress: number } | null;
   /** Promotion being chosen; `index` is the marked choice, or -1. */
   readonly promotion: { readonly index: number } | null;
   /** Name of the player of each side. */
@@ -52,6 +54,7 @@ export function drawScene(r: Renderer, scene: Scene): void {
   drawBoard(r, scene, colors);
   drawPieces(r, scene);
   drawFocus(r, scene, colors);
+  drawHint(r, scene, colors);
   const top = -scene.bottom as Side;
   drawPlayer(r, scene, top, 13, 32, BOARD);
   drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8);
@@ -172,6 +175,19 @@ function drawCheckBadge(r: Renderer, scene: Scene): void {
   // An exclamation mark.
   r.line(cx, cy - 3.6, cx, cy + 0.4, 2.2, light);
   r.circle(cx, cy + 3.6, 1.3, light);
+}
+
+/** A question mark in the corner of the square, clear of the finger and of the piece. */
+function drawHint(r: Renderer, { hint, bottom }: Scene, colors: Palette): void {
+  if (!hint) return;
+  const { x, y } = squarePosition(hint.square, bottom);
+  r.rect(x, y, SQUARE, SQUARE, withAlpha(colors.dark, 0.15));
+  const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress;
+  const cx = x + SQUARE - 10;
+  const cy = y + 10;
+  r.circle(cx, cy, 9.5 * scale, colors.light);
+  r.circle(cx, cy, 8 * scale, colors.dark);
+  r.text('?', cx, cy, 12 * scale, colors.light, { weight: 'bold' });
 }
 
 function drawFocusBox(r: Renderer, box: Box, colors: Palette): void {

@@ -1,7 +1,8 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
+import type { Renderer3D } from '../gl3d/types';
 
-export type { ReadonlySignal, Renderer };
+export type { ReadonlySignal, Renderer, Renderer3D };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 export type InputEvent =
@@ -42,6 +43,7 @@ export interface GameInstance {
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   render(r: Renderer): void;                // draws only, no state change
+  render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   dispose(): void;
 }
 

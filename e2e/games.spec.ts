@@ -1,9 +1,12 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds, ids, phone, roundOf } from './games';
+import { fullRounds, ids, idsIn3D, phone, roundOf } from './games';
 
 async function playable(driver: Driver) {
+  // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
+  // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
+  test.setTimeout(60_000 + 2 * driver.effectLimit);
   await driver.openFromCatalogue();
   await driver.start();
   await driver.expectDrawn();
@@ -33,6 +36,23 @@ test('the catalogue lists every game', async ({ page }) => {
   expect(links.sort()).toEqual(ids.map((id) => `#/jeu/${id}`));
 });
 
+// When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
+test.describe('after a swipe', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test('a button answers to the first tap', async ({ page }) => {
+    const driver = new Driver(page, 'phone', ids[0]);
+    await driver.openFromCatalogue();
+    await driver.start();
+    await driver.swipe('right');
+    expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe that ends at rest').toBe(true);
+    await driver.resume();
+
+    // What a player does. Without the `touchmove` listener of src/core/input.ts, Chromium starts a fling that takes this tap.
+    await driver.swipe('right', 'in movement');
+    expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe lifted in movement').toBe(true);
+  });
+});
+
 const devices: Record<Device, Parameters<typeof test.use>[0]> = {
   phone,
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -43,6 +63,9 @@ for (const device of ['phone', 'desktop'] as const) {
     test.use(devices[device]);
     for (const id of ids) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
+    }
+    for (const id of idsIn3D) {
+      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
     }
   });
 }

@@ -1,5 +1,6 @@
 import type { DrawCall } from '../core/testing';
 import type { Renderer, Theme } from '../gl/types';
+import type { Renderer3D } from '../gl3d/types';
 
 export interface Recording {
   view: { width: number; height: number };
@@ -9,7 +10,7 @@ export interface Recording {
 
 /** The part of the `GLRenderer` class that the recorder needs. */
 export interface FrameSource {
-  prototype: { frame(draw: (renderer: Renderer) => void): void };
+  prototype: { frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): void };
 }
 
 /** Passes every call on to the real renderer, unchanged, and keeps a copy. */
@@ -49,16 +50,16 @@ export function recorder(target: Renderer): { renderer: Renderer; recording: Rec
   return { renderer, recording: { view: { width: target.width, height: target.height }, theme: target.theme, calls } };
 }
 
-/** Records every frame that a renderer class draws from now on. Returns the way to undo it. */
+/** Records every frame that a renderer class draws from now on, without its 3D scene. Returns the way to undo it. */
 export function recordFrames(source: FrameSource, onFrame: (recording: Recording) => void): () => void {
   const { prototype } = source;
   const original = prototype.frame;
-  prototype.frame = function (draw) {
+  prototype.frame = function (draw, drawScene) {
     original.call(this, (target) => {
       const { renderer, recording } = recorder(target);
       draw(renderer);
       onFrame(recording);
-    });
+    }, drawScene);
   };
   return () => {
     prototype.frame = original;
