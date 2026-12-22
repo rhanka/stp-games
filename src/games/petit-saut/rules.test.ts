@@ -1,0 +1,348 @@
+import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { createRandom } from '../../core/random';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import module from './index';
+import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
+import {
+  cartAt, COLUMNS, createWorld, CYCLE, type Direction, END_TIME, ensureRows, findCrossing, HOP_TIME, isOver, itemX, type Lane,
+  type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, stepWorld, type World,
+} from './rules';
+
+const clear = (blocked: number[] = [], trail = 4): Meadow => ({
+  kind: 'meadow', trail, blocks: Array.from({ length: COLUMNS }, (_, i) => (blocked.includes(i) ? 'stone' : null)),
+});
+/** One item whose centre is at column `x` when the time is 0. */
+const lane = (kind: Lane['kind'], x: number, velocity: number, size = 2): Lane => ({
+  kind, velocity, loop: 14, items: [{ at: x + 3, size, cargo: kind === 'path' ? 'hay' : null }],
+});
+
+function worldOf(...rows: Row[]): World {
+  const world = createWorld(createRandom(1), 'calme');
+  // A closing meadow lets the generator extend the hand-made course.
+  world.rows.splice(0, world.rows.length, ...rows, clear());
+  return world;
+}
+
+const run = (world: World, seconds: number) => {
+  for (let i = Math.round(seconds / STEP); i > 0; i--) stepWorld(world, STEP);
+};
+const hop = (world: World, direction: Direction) => {
+  const result = requestHop(world, direction);
+  run(world, HOP_TIME);
+  return result;
+};
+
+/** Splits a course into groups of lanes with the meadow row on each side. */
+function sections(rows: readonly Row[]): { from: number; lanes: Lane[]; before: Meadow; after: Meadow }[] {
+  const result = [];
+  let from = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const [before, after] = [rows[from], rows[i]];
+    if (before.kind !== 'meadow' || after.kind !== 'meadow') continue;
+    result.push({ from, lanes: rows.slice(from + 1, i) as Lane[], before, after });
+    from = i;
+  }
+  return result;
+}
+
+describe('hopping', () => {
+  it('moves one cell, stops at bushes and at the edges, and keeps the furthest row', () => {
+    const world = worldOf(clear([5]), clear(), clear([4]));
+    expect(hop(world, 'right')).toBe('blocked');
+    expect(hop(world, 'down')).toBe('blocked');
+    expect(hop(world, 'up')).toBe('started');
+    expect([world.hog.row, world.hog.x, world.best]).toEqual([1, 4, 1]);
+    expect(hop(world, 'up')).toBe('blocked');
+    for (let i = 0; i < 4; i++) expect(hop(world, 'left')).toBe('started');
+    expect(hop(world, 'left')).toBe('blocked');
+    hop(world, 'down');
+    expect([world.hog.row, world.hog.x, world.best]).toEqual([0, 0, 1]);
+  });
+
+  it('keeps one more hop asked in the air', () => {
+    const world = worldOf(clear(), clear(), clear(), clear());
+    requestHop(world, 'up');
+    run(world, HOP_TIME / 3);
+    expect(requestHop(world, 'left')).toBe('queued');
+    expect(requestHop(world, 'up')).toBe('queued');
+    run(world, HOP_TIME * 3);
+    expect([world.hog.row, world.hog.x]).toEqual([2, 4]);
+  });
+
+  it('never forces the player forward', () => {
+    const world = createWorld(createRandom(5), 'vif');
+    run(world, 90);
+    expect([world.hog.row, world.end]).toEqual([0, null]);
+  });
+});
+
+describe('carts', () => {
+  it('detects contact along the whole cart, margin included', () => {
+    const cart = lane('path', 4, 1);
+    expect(cartAt(cart, 4, 0)).not.toBeNull();
+    expect(cartAt(cart, 5.2, 0)).not.toBeNull();
+    expect(cartAt(cart, 5.3, 0)).toBeNull();
+    expect(cartAt(cart, 5.3, 1)).not.toBeNull();
+    expect(cartAt(cart, 4, 14)).not.toBeNull();
+  });
+
+  it('rolls the hedgehog up when a cart arrives, then ends the round', () => {
+    const world = worldOf(clear(), lane('path', 0, 1), clear());
+    hop(world, 'up');
+    expect([world.best, world.end]).toEqual([1, null]);
+    run(world, 2);
+    expect(world.end).toBeNull();
+    run(world, 1);
+    expect(world.end?.cause).toBe('cart');
+    const stopped = world.time;
+    expect(requestHop(world, 'up')).toBe('ignored');
+    run(world, END_TIME);
+    expect(isOver(world)).toBe(true);
+    expect(world.time).toBe(stopped);
+  });
+});
+
+describe('logs', () => {
+  it('carries the hedgehog and lands it on the nearest column', () => {
+    const world = worldOf(clear(), lane('stream', 4, 1, 3), clear());
+    hop(world, 'up');
+    run(world, 1.2);
+    expect(world.hog.x).toBeCloseTo(5.2, 5);
+    expect(world.end).toBeNull();
+    hop(world, 'up');
+    expect([world.hog.row, world.hog.x, world.best]).toEqual([2, 5, 2]);
+  });
+
+  it('allows steps along the log and a splash beside it', () => {
+    const world = worldOf(clear(), lane('stream', 4, 0.5, 3), clear());
+    hop(world, 'up');
+    hop(world, 'right');
+    expect(world.end).toBeNull();
+    expect(world.hog.x).toBeCloseTo(5 + 0.5 * HOP_TIME, 5);
+    hop(world, 'right');
+    expect(world.end?.cause).toBe('water');
+  });
+
+  it('does not count a row reached in the water', () => {
+    const world = worldOf(clear(), lane('stream', 0, 1), clear());
+    hop(world, 'up');
+    expect([world.end?.cause, world.best]).toEqual(['water', 0]);
+  });
+
+  it('keeps the hedgehog in view until the log has gone by', () => {
+    const world = worldOf(clear(), lane('stream', 6, 1, 4), clear());
+    world.hog.x = 7;
+    hop(world, 'up');
+    run(world, 3);
+    expect([world.hog.x, world.end]).toEqual([8, null]);
+    run(world, 2);
+    expect(world.end?.cause).toBe('water');
+  });
+});
+
+describe('generated course', () => {
+  const PACES: Pace[] = ['calme', 'vif'];
+
+  it('depends only on the seed and the pace', () => {
+    const still = createWorld(createRandom(9), 'calme');
+    const moving = createWorld(createRandom(9), 'calme');
+    ensureRows(still, 60);
+    for (let count = 15; count <= 60; count++) ensureRows(moving, count);
+    expect(moving.rows).toEqual(still.rows);
+    ensureRows(moving, 200);
+    expect(moving.rows.slice(0, still.rows.length)).toEqual(still.rows);
+    expect(createWorld(createRandom(10), 'calme').rows).not.toEqual(createWorld(createRandom(9), 'calme').rows);
+  });
+
+  it('repeats the traffic exactly every cycle, with items apart and hidden when they wrap', () => {
+    for (const pace of PACES) {
+      const world = createWorld(createRandom(4), pace);
+      ensureRows(world, 200);
+      for (const row of world.rows) {
+        if (row.kind === 'meadow') continue;
+        const turns = (row.velocity * CYCLE) / row.loop;
+        expect(turns).toBeCloseTo(Math.round(turns), 9);
+        expect(Math.abs(row.velocity)).toBeLessThanOrEqual(3);
+        for (const item of row.items) {
+          expect(-3 + item.size / 2).toBeLessThan(-0.5);
+          expect(row.loop - 3 - item.size / 2).toBeGreaterThan(COLUMNS - 0.5);
+          for (const other of row.items) {
+            if (other === item) continue;
+            const apart = Math.abs(itemX(row, item, 0) - itemX(row, other, 0));
+            expect(Math.min(apart, row.loop - apart)).toBeGreaterThan((item.size + other.size) / 2 + 1);
+          }
+        }
+      }
+    }
+  });
+
+  it('is passable for many seeds', () => {
+    for (const pace of PACES) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const world = createWorld(createRandom(seed), pace);
+        ensureRows(world, 120);
+        for (const { from, lanes, before, after } of sections(world.rows)) {
+          const open = lanes.length > 0
+            ? findCrossing(before, lanes, after) !== null
+            : openColumns(before).some((column) => openColumns(after).includes(column));
+          expect(open, `${pace}, seed ${seed}, after row ${from}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('reports a closed course', () => {
+    expect(findCrossing(clear(), [{ ...lane('stream', 0, 1), items: [] }], clear())).toBeNull();
+    expect(findCrossing(clear(), [lane('path', 4, 0, 12)], clear())).toBeNull();
+  });
+});
+
+/** Plays with real inputs: it follows the planner's plans until the given row. */
+function playTo(game: GameInstance, mirror: World, goal: number): void {
+  const act = (direction: Direction) => {
+    press(game, direction);
+    requestHop(mirror, direction);
+  };
+  const wait = (seconds: number) => {
+    advance(game, seconds);
+    run(mirror, seconds);
+  };
+  const walk = (column: number) => {
+    while (mirror.hog.x !== column) {
+      act(mirror.hog.x < column ? 'right' : 'left');
+      wait(PLAN_STEP);
+    }
+  };
+  while (mirror.hog.row < goal) {
+    const from = mirror.hog.row;
+    const before = mirror.rows[from] as Meadow;
+    const end = mirror.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
+    const lanes = mirror.rows.slice(from + 1, end) as Lane[];
+    const after = mirror.rows[end] as Meadow;
+    if (lanes.length === 0) {
+      walk(openColumns(before).find((column) => openColumns(after).includes(column))!);
+      act('up');
+      wait(PLAN_STEP);
+    } else {
+      const plan = findCrossing(before, lanes, after)!;
+      walk(plan.column);
+      wait((((plan.start - mirror.time) % CYCLE) + CYCLE) % CYCLE);
+      for (const move of plan.moves) {
+        if (move !== 'stay') act(move);
+        wait(PLAN_STEP);
+      }
+    }
+    expect(mirror.end).toBeNull();
+    expect(mirror.hog.row).toBe(end);
+  }
+}
+
+describe('game instance', () => {
+  const create = (seed: number, options: Record<string, string> = {}) =>
+    module.create(createTestContext({ seed, meta: module.meta, options }));
+
+  it('plays full rounds by keyboard through a long course to a gentle end', () => {
+    for (const rythme of ['calme', 'vif'] as const) {
+      const game = create(3, { rythme });
+      const mirror = createWorld(createRandom(3), rythme);
+      playTo(game, mirror, 70);
+      expect(game.score.value).toBe(mirror.best);
+      expect(game.outcome.value).toBeNull();
+      // Then stand on the next lane: sooner or later a cart arrives or the log goes away.
+      while (mirror.rows[mirror.hog.row + 1].kind === 'meadow') playTo(game, mirror, mirror.hog.row + 1);
+      const row = mirror.hog.row;
+      const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
+      const plan = findCrossing(mirror.rows[row] as Meadow, mirror.rows.slice(row + 1, next) as Lane[], mirror.rows[next] as Meadow)!;
+      while (mirror.hog.x !== plan.column) {
+        const side = mirror.hog.x < plan.column ? 'right' : 'left';
+        press(game, side);
+        hop(mirror, side);
+        advance(game, HOP_TIME);
+      }
+      const pause = (((plan.start - mirror.time) % CYCLE) + CYCLE) % CYCLE;
+      advance(game, pause);
+      press(game, 'up');
+      advance(game, CYCLE * 2);
+      expect(game.score.value).toBe(row + 1);
+      expect(game.outcome.value).toMatchObject({ result: 'finished', score: game.score.value });
+      expect(game.outcome.value!.message).toContain(`${game.score.value} rangées`);
+      game.dispose();
+    }
+  });
+
+  it('accepts one hop per tap, swipe, button or key', () => {
+    const { hog: start } = createWorld(createRandom(2), 'calme');
+    const shown = (game: GameInstance) => {
+      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    /** The same request made with a key, as the reference picture. */
+    const byKey = (direction: Direction) => {
+      const game = create(2);
+      press(game, direction);
+      advance(game, 0.5);
+      return shown(game);
+    };
+    const drag = (game: GameInstance, dx: number, dy: number, direction: Direction) => {
+      game.input({ type: 'pointer', phase: 'down', x: 180, y: 200 });
+      game.input({ type: 'pointer', phase: 'move', x: 180 + dx, y: 200 + dy });
+      game.input({ type: 'pointer', phase: 'up', x: 180 + dx, y: 200 + dy });
+      game.input({ type: 'swipe', direction });
+    };
+    expect([start.row, start.x]).toEqual([0, 4]);
+    for (const [direction, dx, dy] of [['up', 0, -60], ['left', -60, 5], ['right', 60, 5], ['down', 0, 60]] as const) {
+      const expected = byKey(direction);
+      const swiped = create(2);
+      drag(swiped, dx, dy, direction);
+      advance(swiped, 0.5);
+      expect(shown(swiped)).toBe(expected);
+      const button = create(2);
+      const { x, y, width, height } = padButton(direction);
+      tap(button, x + width / 2, y + height / 2);
+      advance(button, 0.5);
+      expect(shown(button)).toBe(expected);
+      const bare = create(2);
+      bare.input({ type: 'swipe', direction });
+      advance(bare, 0.5);
+      expect(shown(bare)).toBe(expected);
+    }
+    const tapped = create(2);
+    tap(tapped, 100, 100);
+    advance(tapped, 0.5);
+    expect(shown(tapped)).toBe(byKey('up'));
+    expect(tapped.score.value).toBe(1);
+  });
+
+  it('keeps direction buttons above 44 CSS px at 360 x 640', () => {
+    const scale = 328 / VIEW.width;
+    for (const direction of PAD) {
+      const { x, y, width, height } = padButton(direction);
+      expect(Math.min(width, height) * scale).toBeGreaterThanOrEqual(44);
+      expect(x >= 0 && y >= FIELD_HEIGHT && x + width <= VIEW.width && y + height <= VIEW.height).toBe(true);
+    }
+  });
+
+  it('renders every stage without changing the state', () => {
+    for (const reducedMotion of [false, true]) {
+      const game = create(3);
+      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
+      game.render(r);
+      expect(r.calls[0].method).toBe('clear');
+      expect(r.texts()).toContain('Touche le décor pour sauter');
+      const first = JSON.stringify(r.calls);
+      r.reset();
+      game.render(r);
+      expect(JSON.stringify(r.calls)).toBe(first);
+      for (let i = 0; i < 2000 && !game.outcome.value; i++) {
+        if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+        game.update(STEP);
+        r.reset();
+        game.render(r);
+      }
+      expect(game.outcome.value).not.toBeNull();
+      expect(r.calls.length).toBeGreaterThan(50);
+    }
+  });
+});
