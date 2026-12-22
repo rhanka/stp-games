@@ -16,6 +16,9 @@ for (const id of ids) {
 }
 
 async function playable(driver: Driver) {
+  // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
+  // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
+  test.setTimeout(60_000 + 2 * driver.effectLimit);
   await driver.openFromCatalogue();
   await driver.start();
   await driver.expectDrawn();
