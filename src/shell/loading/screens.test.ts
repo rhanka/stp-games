@@ -1,0 +1,206 @@
+// The page of a game while it loads, and the list of what is kept, run in a minimal page. The library is the real one.
+import { signal } from '@preact/signals';
+import { h, render, type ComponentChild } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GameModule, Outcome } from '../../core/contract';
+import { createTutorial } from '../../core/tutorial';
+import type { Session } from '../../core/session';
+import type { Pack } from '../../pwa/pack';
+import { FakeCaches } from '../../pwa/testSite';
+import type { GameCard } from '../catalogue/card';
+import { all, click, installPage, one, page, submit } from '../testPage';
+
+let shown: Session;
+vi.mock('../GameCanvas', () => ({ GameCanvas: ({ session }: { session: Session }) => { shown = session; return h('canvas', {}); } }));
+const loadGame = vi.fn();
+vi.mock('../games', () => ({ loadGame }));
+
+const base = 'https://games.example/';
+const card = (id: string): GameCard => ({ meta: { id, title: `Jeu ${id}`, summary: 'Un résumé.', learning: 'Un savoir.', players: 1 } });
+const cards = ['petit', 'grand', 'autre'].map(card);
+const module: GameModule = {
+  meta: { ...card('petit').meta, rules: ['Une règle.'], view: { width: 1, height: 1 }, tutorial: [{ text: 'Un.' }] },
+  create() {
+    const outcome = signal<Outcome | null>(null);
+    return {
+      status: signal('En jeu'), score: signal(null), outcome, update: () => {}, render: () => {}, dispose: () => {},
+      input: (event) => { if (event.type === 'action') outcome.value = { result: 'won', message: 'Fin' }; },
+    };
+  },
+};
+
+const digest = async (content: string) => `sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(content)))))}`;
+const content = 'x'.repeat(2_000_000);
+const packs: Pack[] = [
+  { id: 'petit', files: [['./assets/petit.js', await digest('petit'), 5]] },
+  { id: 'grand', large: true, files: [['./assets/grand.js', await digest('grand'), 5], ['./assets/grand.bin', await digest(content), content.length]] },
+  { id: 'autre', large: true, files: [['./assets/autre.js', await digest('autre'), 5]] },
+];
+const served = (url: string) => new Response(url.endsWith('.bin') ? content : /(\w+)\.js$/.exec(url)![1]);
+
+let caches: FakeCaches;
+let fetch: ReturnType<typeof vi.fn<(url: string) => Promise<Response>>>;
+let screens: { GameEntry: typeof import('./GameEntry').GameEntry; KeptGames: typeof import('./KeptGames').KeptGames; library: typeof import('../library').library; update: typeof import('../../pwa/update') };
+let fr: typeof import('./texts').fr;
+const connection = { onLine: true };
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  installPage();
+  connection.onLine = true;
+  vi.stubGlobal('navigator', connection);
+  vi.stubGlobal('location', { hash: '#/jeu/petit', reload: vi.fn() });
+  loadGame.mockReset().mockResolvedValue(module);
+  caches = new FakeCaches();
+  fetch = vi.fn(async (url: string) => served(url));
+  const { library } = await import('../library');
+  const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))));
+  await library.open(packs, { base, fetch: (url, { signal }) => Promise.race([fetch(url), aborted(signal!)]), caches: caches as unknown as CacheStorage });
+  screens = { library, GameEntry: (await import('./GameEntry')).GameEntry, KeptGames: (await import('./KeptGames')).KeptGames, update: await import('../../pwa/update') };
+  ({ fr } = await import('./texts'));
+});
+afterEach(async () => {
+  await show(null);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
+const open = (id: string) => show(h(screens.GameEntry, { card: cards.find(({ meta }) => meta.id === id)!, games: cards }));
+const text = () => page.root.textContent.replace(/\s/g, ' ');
+const plain = (value: string) => value.replace(/\s/g, ' ');
+const press = (label: string) => act(async () => { click(one('button', label)); });
+/** Lets the downloads and the page go on until this holds. The page is drawn again at the end of each `act`. */
+async function until(check: () => void) {
+  for (let turn = 0; ; turn++) {
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 2)));
+    try {
+      return check();
+    } catch (error) {
+      if (turn > 200) throw error;
+    }
+  }
+}
+
+it('loads a small game at once, then the round and the tutorial need no file', async () => {
+  let answer = () => {};
+  fetch.mockImplementation((url) => new Promise((resolve) => { answer = () => resolve(served(url)); }));
+  await open('petit');
+  expect(one('h1').textContent).toBe('Jeu petit');
+  expect(one('p', fr.loading).getAttribute('role')).toBe('status');
+  expect(all('progress')).toHaveLength(1);
+  expect(text()).toContain('Un savoir.');
+  expect(all('button').map((button) => button.textContent)).toEqual(['Épingler']);
+  await until(() => expect(fetch).toHaveBeenCalledOnce());
+  await act(async () => answer());
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(page.focused).toBeNull(); // the player asked for nothing yet
+
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  caches.stores.clear();
+  await press('Comment jouer');
+  expect(text()).toContain('Un.');
+  await press('Fermer');
+  await act(() => { submit(); });
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  await press('Rejouer');
+  expect(shown.state.value.phase).toBe('playing');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(loadGame).toHaveBeenCalledOnce();
+  expect(createTutorial(module)).not.toBeNull();
+});
+
+it('says that a small game needs a connection, and opens it when the connection is back', async () => {
+  connection.onLine = false;
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await open('petit');
+  await until(() => expect(one('p', fr.notHere).getAttribute('role')).toBe('alert'));
+  expect(one('button', fr.retry)).toBeDefined();
+  expect(one('a', 'Tous les jeux').getAttribute('href')).toBe('#/');
+  expect(loadGame).not.toHaveBeenCalled();
+  connection.onLine = true;
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+});
+
+it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
+  await open('grand');
+  const button = plain(fr.download(2_000_005));
+  await until(() => expect(all('button').map((button) => plain(button.textContent))).toContain(button));
+  expect(button).toBe('Télécharger (2 Mo)');
+  expect(text()).toContain(fr.largeGame);
+  expect(fetch).not.toHaveBeenCalled();
+
+  let answer = () => {};
+  fetch.mockImplementation((url) => (url.endsWith('.bin') ? new Promise((resolve) => { answer = () => resolve(served(url)); }) : Promise.resolve(served(url))));
+  await act(async () => { click(all('button').at(-1)!); });
+  await until(() => expect(text()).toContain(plain(fr.progress(5, 2_000_005))));
+  await press(fr.stop);
+  await until(() => expect(all('button').map((button) => plain(button.textContent))).toContain(plain(fr.resume(2_000_000))));
+  answer();
+  fetch.mockClear().mockImplementation(async (url) => served(url));
+  await act(async () => { click(all('button').at(-1)!); });
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${base}assets/grand.bin`]);
+  expect(page.focused).toBe(one('button', 'Jouer'));
+});
+
+it.each([
+  ['offline', () => Promise.reject(new TypeError('Failed to fetch')), 'resume'],
+  ['replaced', async () => new Response('', { status: 404 }), 'reload'],
+] as const)('has a text and a way out for a download that is %s', async (reason, answer, way) => {
+  await open('autre');
+  await until(() => expect(all('button').length).toBeGreaterThan(1));
+  fetch.mockImplementation(answer);
+  await act(async () => { click(all('button').at(-1)!); });
+  await until(() => expect(text()).toContain(plain(fr[reason])));
+  if (way === 'reload') {
+    await press(fr.reload);
+    expect(location.reload).toHaveBeenCalledOnce();
+    await act(() => { screens.update.updateReady.value = true; });
+    expect(one('button', fr.update)).toBeDefined();
+  } else {
+    fetch.mockImplementation(async (url) => served(url));
+    await act(async () => { click(all('button').at(-1)!); });
+    await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  }
+});
+
+it('says when the device is full, and when a game does not start', async () => {
+  await open('autre');
+  await until(() => expect(all('button').length).toBeGreaterThan(1));
+  caches.refuse = Object.assign(new Error(), { name: 'QuotaExceededError' });
+  await act(async () => { click(all('button').at(-1)!); });
+  await until(() => expect(text()).toContain(plain(fr.full(5))));
+  caches.refuse = null;
+  loadGame.mockRejectedValue(new Error('faulty'));
+  await act(async () => { click(all('button').at(-1)!); });
+  await until(() => expect(text()).toContain(fr.broken));
+  expect(one('button', fr.reload)).toBeDefined();
+});
+
+it('lists what is on this device, and removes a large game', async () => {
+  const { library, KeptGames } = screens;
+  await show(h(KeptGames, { games: cards }));
+  expect(text()).toContain(plain(fr.smallMissing(0, 1)));
+  expect(text()).toContain(fr.noLarge);
+  await act(async () => { await Promise.all(['petit', 'grand'].map(library.ensure)); });
+  expect(text()).toContain(plain(fr.small(1, 5)));
+  expect(all('li').map((item) => plain(item.textContent))).toEqual(['Jeu grand2 MoRetirer']);
+  await act(async () => { click(all('button')[0]); });
+  await until(() => expect(text()).toContain(fr.removed('Jeu grand')));
+  expect(all('li')).toHaveLength(0);
+  expect(caches.paths(base)).toEqual(['assets/petit.js']);
+  expect(page.focused).toBe(one('summary'));
+});
+
+it('shows on the card of a large game whether it is on this device', async () => {
+  const { GameTags } = await import('../catalogue/GameTags');
+  await show(cards.map(({ meta }) => h(GameTags, { key: meta.id, meta })));
+  expect(text()).toContain(plain(`1 joueurAutres${fr.toDownload(2_000_005)}`));
+  await act(async () => { await screens.library.ensure('grand'); });
+  expect(text()).toContain(fr.here);
+});

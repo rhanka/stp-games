@@ -1,14 +1,15 @@
-import type { GameModule } from '../core/contract';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { readMovedTo } from '../pwa/moved';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
+import type { GameCard } from './catalogue/card';
 import { Shelf } from './catalogue/Shelf';
 import { Button } from './components';
-import { GamePage } from './GamePage';
 import { MinutesLeft } from './learning/MinutesText';
 import { ParentsPage } from './learning/ParentsPage';
 import { t } from './learning/texts';
+import { GameEntry } from './loading/GameEntry';
+import { KeptGames } from './loading/KeptGames';
 import { catalogueHref, parentsHref, route } from './router';
 
 /** Shown on the catalogue only, never during a round. */
@@ -48,7 +49,7 @@ function Install() {
 }
 
 interface AppProps {
-  games: GameModule[];
+  games: readonly GameCard[];
   /** Commit and time of the build, as src/pwa/version.ts writes them in the page. */
   version?: string;
 }
@@ -64,6 +65,7 @@ function Catalogue({ games, version }: AppProps) {
       {!movedTo && <Install />}
       <MinutesLeft />
       {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
+      {games.length > 0 && <KeptGames games={games} />}
       <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
       <p class="version">{versionLine(version)}</p>
     </main>
@@ -74,8 +76,8 @@ export function App({ games, version }: AppProps) {
   const current = route.value;
   if (current.page === 'catalogue') return <Catalogue games={games} version={version} />;
   if (current.page === 'parents') return <ParentsPage />;
-  const module = games.find((game) => game.meta.id === current.id);
-  if (module) return <GamePage key={module.meta.id} module={module} games={games} />;
+  const card = games.find((game) => game.meta.id === current.id);
+  if (card) return <GameEntry key={card.meta.id} card={card} games={games} />;
   return (
     <main class="page">
       <h1>Jeu introuvable</h1>

@@ -5,6 +5,9 @@ import type { GameModule } from '../core/contract';
 import { readMovedTo } from '../pwa/moved';
 import { serviceWorker } from '../pwa/plugin';
 
+// The real one needs the cards of all the games.
+vi.mock('./games', () => ({ loadGame: vi.fn() }));
+
 const address = 'https://games.example/';
 
 beforeEach(() => {
@@ -38,8 +41,8 @@ async function open(movedTo: string | undefined) {
   vi.stubGlobal('navigator', { standalone: false });
   const { App } = await import('./App');
   const { route } = await import('./router');
-  const { GamePage } = await import('./GamePage');
-  return { App, GamePage, route };
+  const { GameEntry } = await import('./loading/GameEntry');
+  return { App, GameEntry, route };
 }
 
 it.each([undefined, ''])('announces nothing by default: %o', async (value) => {
@@ -89,12 +92,12 @@ it('shows the version at the bottom of the catalogue', async () => {
 });
 
 it('leaves the page of a game, hence its rounds and its tutorial, as it is', async () => {
-  const { App, GamePage, route } = await open(address);
+  const { App, GameEntry, route } = await open(address);
   const module = { meta: { id: 'a-game' } } as GameModule;
   route.value = { page: 'game', id: 'a-game' };
   const page = App({ games: [module] });
-  expect(page.type).toBe(GamePage);
-  expect(page.props).toEqual({ module, games: [module] });
+  expect(page.type).toBe(GameEntry);
+  expect(page.props).toEqual({ card: module, games: [module] });
 });
 
 it.each(['http://games.example/', 'javascript:alert(1)', 'games.example'])('stops the build on the address %s', (value) => {

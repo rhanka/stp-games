@@ -1,11 +1,40 @@
+// Applying a version in a tab must take no file away from another one. src/shell/loading/versions.test.ts checks the caches; this
+// file checks the other half: what is on screen during a round or a tutorial has nothing left to load.
 import { expect, it } from 'vitest';
 
-const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../shell/build/*'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
+const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|\?worker\b/;
+/** Runs when the site is built, never in the page. */
+const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
+const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-// Applying a version deletes the files of the previous one, also for a tab in the middle of a round (src/pwa/update.ts).
-// The pictures are asked for before the first page, and nothing depends on them.
-it('leaves nothing to load once the first page is shown', () => {
-  const lazy = Object.entries(sources).filter(([, code]) => /\bimport\(|import\.meta\.glob|new (Shared)?Worker\(|\bfetch\(|new URL\([^)]*import\.meta\.url/.test(code));
-  expect(lazy.map(([path]) => path)).toEqual(['../shell/catalogue/pictures.ts', '../shell/games.ts']);
-  expect(sources['../main.tsx']).toMatch(/render\(<App [^>]*games=\{await loadGames\(\)\}/);
+it('loads files from four places only, and from no game, no renderer and no session', () => {
+  expect(page.length).toBeGreaterThan(100);
+  expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
+    './library.ts', // downloads the files of a game, before it opens
+    '../main.tsx', // gives `fetch` to the library
+    '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
+    '../shell/games.ts', // imports the code of a game
+  ].sort());
+});
+
+it('imports the code of a game in one place, once its files are there', () => {
+  const users = page.filter(([, code]) => /\bloadGame\b/.test(code)).map(([path]) => path).sort();
+  expect(users).toEqual(['../shell/games.ts', '../shell/loading/opening.ts']);
+  expect(sources['../shell/games.ts']).not.toContain('eager');
+  const opening = sources['../shell/loading/opening.ts'];
+  expect(opening.indexOf('await games.ensure(id)')).toBeGreaterThan(0);
+  expect(opening.indexOf('await load(card)')).toBeGreaterThan(opening.indexOf('await games.ensure(id)'));
+});
+
+it('shows the catalogue without the code of any game, nor what only the build uses', () => {
+  for (const [path, code] of page) {
+    if (path.startsWith('../games/')) continue;
+    const imports = [...code.matchAll(/\b(?:from|import)\s+'([^']+)'/g)].map((match) => match[1]);
+    const wrong = imports.filter((from) => /\/games\/|\/build\/|\/(plugin|packs)(\.ts)?$/.test(from) && !code.includes(`import type { Pack } from '${from}'`));
+    expect(wrong, path).toEqual([]);
+    // The rounds of the pictures are played by the build.
+    if (path !== '../shell/catalogue/cover.ts') expect(imports.filter((from) => /\/(cover|existingGames)$/.test(from)), path).toEqual([]);
+  }
+  expect(sources['../main.tsx']).not.toMatch(/await/);
 });

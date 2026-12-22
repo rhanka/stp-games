@@ -80,10 +80,13 @@ export interface FakeWindow {
   url: string;
 }
 
-/** Runs the published worker as a browser would, for the site found at `base`. `windows` are the open pages of the origin. */
-export function start(site: Files, base: string, caches = new FakeCaches(), windows: FakeWindow[] = []) {
+/**
+ * Runs the worker published in `site` as a browser would, for the address `base`. `windows` are the open pages of the origin, and
+ * `server` the files that the server has now, when they are no longer those of `site`.
+ */
+export function start(site: Files, base: string, caches = new FakeCaches(), windows: FakeWindow[] = [], server = site) {
   const listeners: Record<string, (event: unknown) => void> = {};
-  const fetch = serve(site, base);
+  const fetch = serve(server, base);
   const self = {
     location: new URL('sw.js', base),
     registration: { unregister: vi.fn(async () => true), installing: null as unknown, waiting: null as unknown },

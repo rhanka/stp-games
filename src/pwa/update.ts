@@ -64,6 +64,12 @@ export function lookForUpdate() {
   registration.update().catch(() => {});
 }
 
+/** Asks the server at once: a file of this version is no longer there. */
+export function lookNow() {
+  lastLook = -Infinity;
+  lookForUpdate();
+}
+
 const newest = () => registration?.waiting ?? registration?.active ?? null;
 
 /** At most one reload for each version: a version that does not take over, or a tab without storage, keeps the notice. */
@@ -111,8 +117,10 @@ function noteReload(version: string): boolean {
 }
 
 /**
- * Switches to the new version, then reloads this page only. Another tab keeps its round: its code is already loaded,
- * since src/main.tsx loads every game before it shows anything (src/pwa/lazy.test.ts).
+ * Switches to the new version, then reloads this page only. Another tab loses nothing:
+ * - the code of its round or of its tutorial is in memory, whole, since before the game was shown (src/shell/loading/opening.ts);
+ * - the files of its version stay in the caches as long as it is open, for the games that it has not loaded yet (src/pwa/sw.js).
+ * src/shell/loading/versions.test.ts and src/pwa/lazy.test.ts hold this.
  * `mayReload` is asked at the last moment, in case a game was opened in the meantime.
  */
 export function applyUpdate(mayReload: () => boolean) {

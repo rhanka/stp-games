@@ -17,8 +17,15 @@ import { createRoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
 import { createStartForm } from './startForm';
 
+interface GamePageProps {
+  module: GameModule;
+  games: readonly GameCard[];
+  /** The player has waited for this page: the focus goes to its first button. */
+  takeFocus?: boolean;
+}
+
 /** Presentation and options of a game, then the round itself. */
-export function GamePage({ module, games }: { module: GameModule; games: readonly GameCard[] }) {
+export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
   const rules = useMemo(() => createRoundRules(meta), [meta]);
   const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
@@ -27,7 +34,7 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
   useEffect(() => () => session.stop(), [session]);
 
   const formElement = useRef<HTMLFormElement>(null);
-  const given = useRef(false);
+  const given = useRef(takeFocus);
   useEffect(() => {
     if (!given.current || !formElement.current) return;
     given.current = false;

@@ -1,5 +1,7 @@
 import { Tag } from '../components';
 import { t } from '../learning/texts';
+import { library } from '../library';
+import { texts } from '../loading/texts';
 import type { CardMeta } from './card';
 import { categoryLabels, FOR_TWO, isEducational } from './organise';
 
@@ -17,8 +19,16 @@ export function GameTags({ meta }: { meta: CardMeta }) {
   return (
     <span class="game-tags">
       {isEducational(meta) && <Tag><EducationalIcon />{t().tag}</Tag>}
+      <DownloadTag id={meta.id} />
       <Tag>{players[meta.players]}</Tag>
       {categoryLabels(meta).filter((label) => label !== FOR_TWO).map((label) => <Tag key={label}>{label}</Tag>)}
     </span>
   );
+}
+
+/** Only for a large game: whether it is on this device, and its size otherwise. */
+function DownloadTag({ id }: { id: string }) {
+  if (!library.isLarge(id)) return null;
+  const { phase } = library.state(id).value;
+  return <Tag>{phase === 'ready' ? texts.here : phase === 'loading' ? texts.coming : texts.toDownload(library.total(id))}</Tag>;
 }
