@@ -23,7 +23,8 @@ const meta: GameMeta = {
     'Glissez le doigt sur la grille, touchez les flèches de la croix directionnelle ou utilisez les touches fléchées.',
     'Chaque fruit mangé allonge le serpent d’une case.',
     'En bords fermés, les murs arrêtent le serpent ; en bords traversants, ils le font réapparaître de l’autre côté.',
-    'Faire un demi-tour est refusé. La grille entièrement remplie est une victoire.',
+    'Toucher un mur en bords fermés, ou son propre corps, arrête le serpent.',
+    'Le demi-tour est refusé. La grille entièrement remplie est une victoire.',
   ],
   players: 1,
   view: { width: 360, height: 640 },
@@ -50,13 +51,17 @@ const meta: GameMeta = {
   ],
 };
 
-/** Layout in logical units, for the 360x640 view. At 360 px wide a unit is about 0.91 CSS px. */
+/**
+ * Layout in logical units, for the 360x640 view. At 360x640 the shell height
+ * limits the scale to about 0.83 CSS px per unit (less when its status wraps),
+ * which is why status lines stay short and pad buttons are 56 units wide.
+ */
 export const CELL = 20;
 export const BOARD_X = 30;
 export const BOARD_Y = 50;
 export const BOARD_W = COLS * CELL;
 export const BOARD_H = ROWS * CELL;
-/** Pad button centres. Buttons are 56 units wide (about 51 CSS px at 360 px). */
+/** Pad button centres. Buttons are 56 units wide (about 46 CSS px at 360x640). */
 export const PAD_CENTERS: Readonly<Record<Direction, { readonly x: number; readonly y: number }>> = {
   up: { x: 180, y: 486 },
   down: { x: 180, y: 606 },
@@ -68,6 +73,13 @@ const PAD_CENTER = { x: 180, y: 546 };
 const SWIPE_MIN = 24;
 const END_PAUSE_LOST = 0.9;
 const END_PAUSE_WON = 1.2;
+
+/** Score wording agreed with its number, for display and announcement. */
+function fruitsEaten(score: number): string {
+  if (score === 0) return 'aucun fruit mangé';
+  if (score === 1) return '1 fruit mangé';
+  return `${score} fruits mangés`;
+}
 
 function isDirection(value: string): value is Direction {
   return value === 'up' || value === 'down' || value === 'left' || value === 'right';
@@ -110,6 +122,16 @@ class SerpentGame implements GameInstance {
   private clock = 0;
   private pressed: Direction | null = null;
   private pointerDown: { x: number; y: number } | null = null;
+  /**
+   * Whether the current pointer gesture already produced a direction (from a
+   * drag segment or a pad press). The shell sends its `swipe` after `up`,
+   * computed from the whole gesture, so it must not add a stale turn on top
+   * of the segment turns — nor turn the end of a refused drag into a tap.
+   */
+  private gestureTurnAttempted = false;
+  /** Fruit eaten by the last step, drawn until the head reaches its cell. */
+  private eatenFruit: Cell | null = null;
+  private deathCause: 'wall' | 'self' | null = null;
 
   constructor(ctx: GameContext) {
     this.random = ctx.random;
@@ -118,16 +140,15 @@ class SerpentGame implements GameInstance {
       ctx.options.speed === 'slow' || ctx.options.speed === 'fast' ? ctx.options.speed : 'medium';
     this.interval = speedIntervalSeconds(speed);
     this.state = createGame(ctx.random, walls);
+    // Short enough to stay on one line in the shell at 360 px wide.
     this.status.value =
-      walls === 'wrap'
-        ? 'Bords traversants : touchez une flèche, glissez le doigt ou appuyez sur Entrée pour partir.'
-        : 'Bords fermés : touchez une flèche, glissez le doigt ou appuyez sur Entrée pour partir.';
+      walls === 'wrap' ? 'Bords traversants : flèche ou Entrée.' : 'Bords fermés : flèche ou Entrée pour partir.';
   }
 
   private start(): void {
     if (this.started || this.ended) return;
     this.started = true;
-    this.status.value = 'C’est parti : mangez les fruits pour grandir.';
+    this.status.value = 'C’est parti ! Mangez les fruits.';
   }
 
   private tryTurn(direction: Direction): void {
@@ -145,8 +166,8 @@ class SerpentGame implements GameInstance {
     }
     if (result.rejection === 'reversal') {
       this.status.value = this.started
-        ? 'Pas de demi-tour : le serpent continue tout droit.'
-        : 'Le serpent partira vers la droite : choisissez une autre flèche.';
+        ? 'Demi-tour refusé : le serpent continue.'
+        : 'Cap à droite : choisissez une autre flèche.';
     }
   }
 
@@ -166,15 +187,21 @@ class SerpentGame implements GameInstance {
       return;
     }
     if (event.type === 'swipe') {
-      this.tryTurn(event.direction);
+      // The shell sends this after `pointer up`, from the whole gesture. When
+      // the drag segments already produced a direction, it is stale: ignore
+      // it instead of queueing a turn the player never asked for.
+      if (!this.gestureTurnAttempted) this.tryTurn(event.direction);
+      this.gestureTurnAttempted = false;
       return;
     }
-    // Pointer events: pad buttons answer on press, drags become swipes.
+    // Pointer events: pad buttons answer on press, drags become segment turns.
     if (event.phase === 'down') {
       this.pointerDown = { x: event.x, y: event.y };
+      this.gestureTurnAttempted = false;
       const pad = padButtonAt(event.x, event.y);
       if (pad) {
         this.pressed = pad;
+        this.gestureTurnAttempted = true;
         this.tryTurn(pad);
       }
       return;
@@ -184,6 +211,7 @@ class SerpentGame implements GameInstance {
       const direction = swipeDirection(this.pointerDown, event);
       if (direction) {
         this.pressed = direction;
+        this.gestureTurnAttempted = true;
         this.tryTurn(direction);
         // Re-anchor so an L-shaped drag can queue a second turn.
         this.pointerDown = { x: event.x, y: event.y };
@@ -195,8 +223,11 @@ class SerpentGame implements GameInstance {
       if (this.pointerDown) {
         const direction = swipeDirection(this.pointerDown, event);
         if (direction) {
+          this.gestureTurnAttempted = true;
           this.tryTurn(direction);
-        } else if (!this.started && !padButtonAt(event.x, event.y)) {
+        } else if (!this.started && !this.gestureTurnAttempted && !padButtonAt(event.x, event.y)) {
+          // A genuine tap (no direction at any point of the gesture) starts.
+          // The end of a refused drag is not a tap and must not start either.
           const onCentre = Math.hypot(event.x - PAD_CENTER.x, event.y - PAD_CENTER.y) <= PAD_SIZE / 2;
           if (insideBoard(event.x, event.y) || onCentre) this.start();
         }
@@ -205,6 +236,7 @@ class SerpentGame implements GameInstance {
       return;
     }
     this.pointerDown = null;
+    this.gestureTurnAttempted = false;
     this.pressed = null;
   }
 
@@ -215,10 +247,16 @@ class SerpentGame implements GameInstance {
       // Show the final position briefly, then let the shell close the round.
       this.endTimer -= dt;
       if (this.endTimer <= 0) {
+        const cause =
+          this.deathCause === 'self' ? 'sur son propre corps' : this.deathCause === 'wall' ? 'contre un mur' : 'doucement';
         this.outcome.value =
           this.endKind === 'won'
-            ? { result: 'won', score: this.state.score, message: `Grille remplie : ${this.state.score} fruits mangés. Quelle belle partie !` }
-            : { result: 'lost', score: this.state.score, message: `Le serpent s’est arrêté doucement. Bien joué : ${this.state.score} fruit(s) mangé(s).` };
+            ? { result: 'won', score: this.state.score, message: `Grille remplie : ${fruitsEaten(this.state.score)}. Quelle belle partie !` }
+            : {
+                result: 'lost',
+                score: this.state.score,
+                message: `Le serpent s’est arrêté ${cause}. Bien joué : ${fruitsEaten(this.state.score)}.`,
+              };
       }
       return;
     }
@@ -228,20 +266,27 @@ class SerpentGame implements GameInstance {
     while (this.accumulator >= this.interval && guard < 5) {
       this.accumulator -= this.interval;
       guard += 1;
+      const before = this.state;
       const { state, event } = step(this.state, this.random);
       this.state = state;
+      // The eaten fruit stays drawn until the interpolated head reaches it.
+      this.eatenFruit = event.ate && !event.won ? before.fruit : null;
       if (event.ate) {
         this.score.value = state.score;
-        this.status.value = event.won
-          ? 'Grille remplie : quelle belle partie !'
-          : `Bravo, un fruit de plus : ${state.score} au compteur.`;
+        this.status.value = event.won ? 'Grille remplie : quelle belle partie !' : `Bravo ! ${fruitsEaten(state.score)}.`;
       }
       if (event.died || event.won) {
         this.ended = true;
         this.endKind = event.won ? 'won' : 'lost';
+        this.deathCause = event.deathCause;
         this.endTimer = event.won ? END_PAUSE_WON : END_PAUSE_LOST;
         this.accumulator = 0;
-        if (event.died) this.status.value = 'Le serpent s’est arrêté doucement.';
+        if (event.died) {
+          this.status.value =
+            event.deathCause === 'self'
+              ? 'Le serpent s’est arrêté sur son corps.'
+              : 'Le serpent s’est arrêté contre un mur.';
+        }
         break;
       }
     }
@@ -284,7 +329,12 @@ class SerpentGame implements GameInstance {
       const radius = CELL * 0.36 * (1 - 0.35 * t);
       if (i > 0) {
         const ahead = centres[i - 1] as { x: number; y: number };
-        r.line(at.x, at.y, ahead.x, ahead.y, radius * 1.85, body);
+        // In wrap mode a segment pair can sit on opposite edges: those cells
+        // are neighbours on the torus but far apart on screen, so joining
+        // them would draw a parasite bar across the whole board.
+        if (Math.hypot(ahead.x - at.x, ahead.y - at.y) <= CELL * 1.5) {
+          r.line(at.x, at.y, ahead.x, ahead.y, radius * 1.85, body);
+        }
       }
       r.circle(at.x, at.y, radius, i === 0 ? headColour : body);
     }
@@ -410,9 +460,12 @@ class SerpentGame implements GameInstance {
       r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, theme.borderStrong, { radius: 12, stroke: 3 });
     }
 
-    if (this.state.fruit && !this.state.won) this.drawFruit(r, this.state.fruit);
-
     const alpha = !this.started || this.ended || r.reducedMotion ? 1 : Math.min(1, Math.max(0, this.accumulator / this.interval));
+    // Until the head reaches the eaten cell (alpha 1), keep that fruit drawn
+    // instead of showing its replacement early.
+    const fruit = alpha < 1 && this.eatenFruit ? this.eatenFruit : this.state.fruit;
+    if (fruit && !this.state.won) this.drawFruit(r, fruit);
+
     this.drawSnake(r, alpha);
     this.drawPad(r);
 
@@ -421,8 +474,8 @@ class SerpentGame implements GameInstance {
       r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, withAlpha(theme.raised, 0.94), { radius: 10 });
       r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, theme.borderStrong, { radius: 10, stroke: 1 });
       r.text('À vous de guider le serpent !', 180, panelY + 17, 15, theme.text, { weight: 'bold' });
-      r.text('Glissez le doigt ou touchez les flèches.', 180, panelY + 38, 11, theme.textSecondary);
-      r.text('Les touches fléchées fonctionnent aussi.', 180, panelY + 55, 11.5, theme.textSecondary);
+      r.text('Glissez ou touchez les flèches.', 180, panelY + 38, 13, theme.textSecondary);
+      r.text('Flèches du clavier acceptées aussi.', 180, panelY + 55, 13, theme.textSecondary);
     }
 
     if (this.ended) {
@@ -434,12 +487,13 @@ class SerpentGame implements GameInstance {
       r.rect(panelX, panelY, panelW, panelH, theme.borderStrong, { radius: 16, stroke: 2 });
       if (this.endKind === 'won') {
         r.text('Grille remplie !', 180, panelY + 34, 19, theme.text, { weight: 'bold' });
-        r.text(`Formidable : ${this.state.score} fruits mangés.`, 180, panelY + 60, 13, theme.textSecondary);
+        r.text(`Formidable : ${fruitsEaten(this.state.score)}.`, 180, panelY + 60, 13, theme.textSecondary);
       } else {
         r.text('Le serpent s’est arrêté', 180, panelY + 34, 19, theme.text, { weight: 'bold' });
-        r.text(`Bien joué : ${this.state.score} fruit(s) mangé(s).`, 180, panelY + 60, 13, theme.textSecondary);
+        const causeLabel = this.deathCause === 'self' ? 'Son corps touché' : 'Mur touché';
+        r.text(`${causeLabel} — ${fruitsEaten(this.state.score)}.`, 180, panelY + 60, 13, theme.textSecondary);
       }
-      r.text('Recommencez quand vous voulez.', 180, panelY + 79, 11.5, theme.textMuted);
+      r.text('Recommencez quand vous voulez.', 180, panelY + 79, 13, theme.textMuted);
     }
   }
 

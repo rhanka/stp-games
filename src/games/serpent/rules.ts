@@ -97,12 +97,18 @@ export function createGame(random: () => number, walls: WallsMode = 'stop'): Gam
     { x: cx - 1, y: cy },
     { x: cx - 2, y: cy },
   ];
+  // Keep the first fruit clear of the start panel drawn over the last rows,
+  // so it stays visible before the round starts.
+  let fruit = spawnFruit(snake, random);
+  for (let attempt = 0; fruit !== null && fruit.y >= ROWS - 4 && attempt < 8; attempt++) {
+    fruit = spawnFruit(snake, random);
+  }
   return {
     snake,
     previous: snake,
     direction: 'right',
     pending: [],
-    fruit: spawnFruit(snake, random),
+    fruit,
     score: 0,
     alive: true,
     won: false,
@@ -135,16 +141,23 @@ export function queueDirection(state: GameState, direction: Direction): QueueRes
 export interface StepEvent {
   readonly ate: boolean;
   readonly died: boolean;
+  /** Why the round ended: a closed wall, or the snake's own body. Null while alive. */
+  readonly deathCause: 'wall' | 'self' | null;
   readonly won: boolean;
   readonly wrapped: boolean;
 }
 
-const NO_EVENT: StepEvent = { ate: false, died: false, won: false, wrapped: false };
+const NO_EVENT: StepEvent = { ate: false, died: false, deathCause: null, won: false, wrapped: false };
 
-function died(state: GameState, direction: Direction, pending: readonly Direction[]): { state: GameState; event: StepEvent } {
+function died(
+  state: GameState,
+  direction: Direction,
+  pending: readonly Direction[],
+  cause: 'wall' | 'self',
+): { state: GameState; event: StepEvent } {
   return {
     state: { ...state, direction, pending, alive: false, previous: state.snake },
-    event: { ate: false, died: true, won: false, wrapped: false },
+    event: { ate: false, died: true, deathCause: cause, won: false, wrapped: false },
   };
 }
 
@@ -173,7 +186,7 @@ export function step(state: GameState, random: () => number): { state: GameState
   let ny = head.y + delta.y;
   let wrapped = false;
   if (!inBounds({ x: nx, y: ny })) {
-    if (state.walls !== 'wrap') return died(state, direction, rest);
+    if (state.walls !== 'wrap') return died(state, direction, rest, 'wall');
     nx = (nx + COLS) % COLS;
     ny = (ny + ROWS) % ROWS;
     wrapped = true;
@@ -183,7 +196,7 @@ export function step(state: GameState, random: () => number): { state: GameState
 
   // The tail cell is vacated this step unless the snake grows.
   const body = eating ? state.snake : state.snake.slice(0, -1);
-  if (body.some((cell) => sameCell(cell, newHead))) return died(state, direction, rest);
+  if (body.some((cell) => sameCell(cell, newHead))) return died(state, direction, rest, 'self');
 
   const snake: Cell[] = eating ? [newHead, ...state.snake] : [newHead, ...state.snake.slice(0, -1)];
   const tail = state.snake[state.snake.length - 1] as Cell;
@@ -204,7 +217,7 @@ export function step(state: GameState, random: () => number): { state: GameState
       won,
       walls: state.walls,
     },
-    event: { ate: eating, died: false, won, wrapped },
+    event: { ate: eating, died: false, deathCause: null, won, wrapped },
   };
 }
 
