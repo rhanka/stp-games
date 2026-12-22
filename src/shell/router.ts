@@ -18,5 +18,8 @@ export function followHash() {
     route.value = parseRoute(location.hash);
   };
   read();
-  window.addEventListener('hashchange', read);
+  window.addEventListener('hashchange', () => {
+    read();
+    window.scrollTo(0, 0);
+  });
 }

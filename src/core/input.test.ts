@@ -81,6 +81,21 @@ describe('attached to a round', () => {
     expect(received).toEqual([left('down'), left('up'), { type: 'pointer', phase: 'down', x: 10, y: 20 }]);
   });
 
+  it('keeps the gesture when the pointer cannot be captured', () => {
+    const { canvas, received, pointer } = setup();
+    canvas.setPointerCapture.mockImplementation(() => { throw new Error('NotFoundError'); });
+    pointer('pointerdown', 20, 40);
+    pointer('pointerup', 20, 40);
+    expect(received.map((event) => 'phase' in event && event.phase)).toEqual(['down', 'up']);
+  });
+
+  it('cancels a gesture whose release was lost when the same pointer is pressed again', () => {
+    const { received, pointer } = setup();
+    pointer('pointerdown', 20, 40);
+    pointer('pointerdown', 60, 80);
+    expect(received.map((event) => 'phase' in event && event.phase)).toEqual(['down', 'cancel', 'down']);
+  });
+
   it('releases what is held when it is detached', () => {
     const { source, received, key } = setup();
     key('keydown', 'ArrowLeft');
