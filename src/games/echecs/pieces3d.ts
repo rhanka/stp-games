@@ -7,6 +7,7 @@
  * a corner towards the player, and each wears a belt in the tone of the other.
  */
 import type { Color } from '../../gl/types';
+import { type Solid, createSolid } from '../../gl3d/solid';
 import type { Renderer3D } from '../../gl3d/types';
 import { BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, kindOf, type Kind } from './rules';
 
@@ -186,4 +187,14 @@ export function drawPiece3D(r3: Renderer3D, piece: number, colors: PieceColors):
   r3.rotateY((piece > 0 ? 0 : Math.PI) - KNIGHT_TURN);
   drawKnight(r3, colors);
   r3.pop();
+}
+
+const solids = new Map<number, Solid>();
+const ANY: Color = [0, 0, 0, 1];
+const ANY_COLORS: PieceColors = { body: ANY, trim: ANY, shade: ANY };
+/** The volume of a signed piece, for the touch: made once, from the drawing above. */
+export function solidOf(piece: number): Solid {
+  let solid = solids.get(piece);
+  if (!solid) solids.set(piece, (solid = createSolid((r3) => drawPiece3D(r3, piece, ANY_COLORS))));
+  return solid;
 }

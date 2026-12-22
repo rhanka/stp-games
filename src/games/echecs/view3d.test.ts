@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
-import { columnX, createBoardCamera, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
+import { type BoardPieces, columnX, createBoardCamera, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
-import { project } from '../../gl3d/picking';
-import { INSTANCE_FLOATS, Scene as Scene3D } from '../../gl3d/scene';
+import { VERTEX_FLOATS } from '../../gl3d/geometry';
+import { pickCell, project } from '../../gl3d/picking';
+import { INSTANCE_FLOATS, Scene as Scene3D, sharedGeometry } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
 import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
-import { FOOT_RADIUS, HEIGHTS, drawPiece3D } from './pieces3d';
+import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
-import { createView3D } from './view3d';
+import { CHOSEN_LIFT, createView3D } from './view3d';
 
 const { meta } = module;
 const SIZE = { columns: 8, rows: 8 };
@@ -48,18 +49,25 @@ const centre = (name: string, bottom: Side, vue = '3d', height = 0): [number, nu
   project(seatedCamera(bottom === BLACK), columnX(SIZE, square & 7), height, rowZ(SIZE, square >> 3), out);
   return [out[0], out[1]];
 };
-/** Where a player aims: at the head of a piece, which nothing hides, or at the open part of an empty square. */
-const headAt = (game: ChessGame, square: number) => 0.85 * heightAt(game, square);
+/** Where a player aims: at the middle of the head of a piece, which nothing hides, or at the open part of an empty square. */
+const headAt = (game: ChessGame, square: number) => 0.75 * heightAt(game, square);
 const heightAt = (game: ChessGame, square: number) => {
   const piece = game.match.position.board[square];
   return piece ? HEIGHTS[kindOf(piece)] : 0;
 };
+const piecesOf = (game: ChessGame): BoardPieces => ({
+  solidAt(square) {
+    const piece = game.match.position.board[square];
+    return piece ? solidOf(piece) : null;
+  },
+  liftAt: (square) => (square === game.selected ? CHOSEN_LIFT : 0),
+});
 const aim = (game: ChessGame, name: string, vue?: string, bottom = game.bottom): [number, number] => {
   const square = squareFrom(name);
   if (vue === '2d' || heightAt(game, square)) return centre(name, bottom, vue, headAt(game, square));
   const out: MutableVec3 = [0, 0, 0];
   const camera = seatedCamera(bottom === BLACK);
-  expect(findOpenSpot(camera, SIZE, square, (other) => heightAt(game, other), out)).toBe(true);
+  expect(findOpenSpot(camera, SIZE, square, piecesOf(game), out)).toBe(true);
   project(camera, out[0], 0, out[2], out);
   return [out[0], out[1]];
 };
@@ -69,7 +77,7 @@ const shownCentre = (game: ChessGame, name: string, height?: number): [number, n
   const out: MutableVec3 = [0, 0, 0];
   const camera = scene(game).camera!;
   if (height !== undefined || heightAt(game, square)) [out[0], out[2]] = [columnX(SIZE, square & 7), rowZ(SIZE, square >> 3)];
-  else findOpenSpot(camera, SIZE, square, (other) => heightAt(game, other), out);
+  else findOpenSpot(camera, SIZE, square, piecesOf(game), out);
   expect(project(camera, out[0], height ?? headAt(game, square), out[2], out)).toBe(true);
   return [out[0], out[1]];
 };
@@ -253,7 +261,7 @@ describe('touch at 360 x 640', () => {
           const [x, y] = aim(game, name, '3d', back ? BLACK : WHITE);
           expect([fen, name, squareName(view.squareAt(x, y, all, false))]).toEqual([fen, name, name]);
           const room = seen.get(square) ?? 0;
-          expect(room, `${name} in ${fen}`).toBeGreaterThan(361); // 19 x 19 CSS px, for the most hidden ones
+          expect(room, `${name} in ${fen}`).toBeGreaterThan(400); // 20 x 20 CSS px; the most hidden one, d7 behind a queen, has 466
         }
       }
     }
@@ -284,7 +292,8 @@ describe('touch at 360 x 640', () => {
 
   it('never plays with the tap that chooses a piece, even from the edge of the next square', () => {
     const game = start({}, '4k3/3p4/8/8/8/8/8/4K3 b - - 0 1');
-    const [x, y] = centre('d6', WHITE);
+    const [x, middle] = centre('d6', WHITE);
+    const y = middle - 5; // the far part of d6
     tap(game, x, y); // the pawn, close above, is the nearest choice
     expect([squareName(game.selected), game.match.history.length]).toEqual(['d7', 0]);
     tap(game, x, y);
@@ -387,6 +396,125 @@ describe('touch at 360 x 640', () => {
     at('move', [to[0], to[1] + 10]);
     at('up', [to[0], to[1] + 10]);
     expect(events).toEqual([expect.objectContaining({ type: 'moved', to: squareFrom('e2'), dropped: squareFrom('e2') })]);
+  });
+});
+
+describe('touch follows the drawing', () => {
+  /** Of a sample, in logical units, and how far from the drawn outline the touch may differ from it. */
+  const GRID = 0.5;
+  const TOLERANCE = 0.5;
+  /** Between two touches. */
+  const EVERY = 1;
+  const KINDS = [1, 2, 3, 4, 5, 6] as Kind[];
+
+  /** The view of a chosen piece, alone or absent. Every square can be reached: more than any piece can. */
+  const viewOf = (piece: number, square: number, bottom: Side, seated: boolean) => {
+    const game = create();
+    game.match.position.board.fill(0);
+    game.match.position.board[square] = piece;
+    const view = createView3D({ ...sceneOf(game), bottom, selected: square }, seated);
+    view.update(1);
+    const r3 = createRecordingRenderer3D(meta.view);
+    r3.record({ render3d: (into) => view.draw(into) });
+    return { view, r3 };
+  };
+
+  /** The triangles of the solids that only the first scene has, on the screen: what the graphics card fills. */
+  const drawnTriangles = (r3: Scene3D, without: Scene3D): number[][] => {
+    const solids = (scene: Scene3D) => scene.batches.flatMap(({ shape, data, count }) => (shape === 'shadow' ? [] : Array.from({ length: count }, (_, i) => ({
+      shape, m: [...data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)],
+    }))));
+    const others = new Set(solids(without).map((solid) => JSON.stringify(solid)));
+    const { vertices, indices, ranges } = sharedGeometry();
+    const out: MutableVec3 = [0, 0, 0];
+    return solids(r3).filter((solid) => !others.has(JSON.stringify(solid))).flatMap(({ shape, m }) => {
+      const { first, count } = ranges[shape];
+      const points = Array.from(indices.subarray(first, first + count), (index) => {
+        const [x, y, z] = [0, 1, 2].map((i) => vertices[index * VERTEX_FLOATS + i] * (m[12 + i] - 2 * m[15]) + vertices[index * VERTEX_FLOATS + 3 + i] * m[15]);
+        const [px, py, pz] = [0, 4, 8].map((row) => m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3]);
+        project(r3.camera!, px, py, pz, out);
+        return [out[0], out[1]];
+      });
+      return Array.from({ length: count / 3 }, (_, i) => points.slice(3 * i, 3 * i + 3).flat());
+    });
+  };
+
+  /** Fills triangles on a grid. Tells if a point of the grid is covered. */
+  const fill = (shapes: number[][]) => {
+    const wide = meta.view.width / GRID + 1;
+    const mask = new Uint8Array(wide * (meta.view.height / GRID + 1));
+    for (const [ax, ay, bx, by, cx, cy] of shapes) {
+      const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (Math.abs(area) < 1e-9) continue;
+      for (let j = Math.ceil(Math.min(ay, by, cy) / GRID); j * GRID <= Math.max(ay, by, cy); j++) {
+        for (let i = Math.ceil(Math.min(ax, bx, cx) / GRID); i * GRID <= Math.max(ax, bx, cx); i++) {
+          const [x, y] = [i * GRID, j * GRID];
+          const u = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / area;
+          const v = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / area;
+          if (u >= 0 && v >= 0 && u + v <= 1) mask[j * wide + i] = 1;
+        }
+      }
+    }
+    return (x: number, y: number) => mask[Math.round(y / GRID) * wide + Math.round(x / GRID)] === 1;
+  };
+
+  const AROUND = [[0, 0], [TOLERANCE, 0], [-TOLERANCE, 0], [0, TOLERANCE], [0, -TOLERANCE]];
+  const cases = KINDS.flatMap((kind) => [WHITE, BLACK].map((side) => ({ kind, side })));
+  it.each(cases)('kind $kind of side $side: its outline means the piece, the board beside it its own square', ({ kind, side }) => {
+    for (const seated of [true, false]) {
+      for (const bottom of [WHITE, BLACK]) {
+        for (const name of ['e4', 'a1', 'h8', 'b6']) {
+          const square = squareFrom(name);
+          const { view, r3 } = viewOf(kind * side, square, bottom, seated);
+          const shapes = drawnTriangles(r3, viewOf(0, square, bottom, seated).r3);
+          const covered = fill(shapes);
+          const xs = shapes.flatMap(([ax, , bx, , cx]) => [ax, bx, cx]);
+          const ys = shapes.flatMap(([, ay, , by, , cy]) => [ay, by, cy]);
+          const wrong: unknown[] = [];
+          let [inside, outside] = [0, 0];
+          for (let y = Math.max(1, Math.floor(Math.min(...ys)) - 6); y <= Math.max(...ys) + 6; y += EVERY) {
+            for (let x = Math.max(1, Math.floor(Math.min(...xs)) - 12); x <= Math.min(meta.view.width - 1, Math.max(...xs) + 12); x += EVERY) {
+              const hits = AROUND.filter(([dx, dy]) => covered(x + dx, y + dy)).length;
+              if (hits > 0 && hits < AROUND.length) continue; // on the outline, within the tolerance
+              const ground = pickCell(r3.camera!, x, y, SIZE);
+              if (!hits && ground < 0) continue; // beside the board
+              const picked = view.squareAt(x, y, () => true, false);
+              if (hits) inside++;
+              else outside++;
+              if (picked !== (hits ? square : ground)) wrong.push([x, y, hits > 0, picked]);
+            }
+          }
+          expect({ seated, bottom, name, wrong }).toEqual({ seated, bottom, name, wrong: [] });
+          expect(inside).toBeGreaterThan(200);
+          expect(outside).toBeGreaterThan(200);
+        }
+      }
+    }
+  });
+
+  it('takes the queen by a point of her crown, and plays beside her stem', () => {
+    for (const camera of ['assis', 'haut']) {
+      for (const side of [WHITE, BLACK]) {
+        const fen = side === WHITE ? '7k/8/8/8/4Q3/8/8/K7 w - - 0 1' : 'k7/8/8/4q3/8/8/8/7K b - - 0 1';
+        const [queen, behind] = side === WHITE ? ['e4', 'e5'] : ['e5', 'e4'];
+        const square = squareFrom(queen);
+        const at = (game: ChessGame, across: number, height: number, away = 0): [number, number] => {
+          const out: MutableVec3 = [0, 0, 0];
+          project(scene(game).camera!, columnX(SIZE, square & 7) + side * across, height, rowZ(SIZE, square >> 3) - side * away, out);
+          return [out[0], out[1]];
+        };
+        for (const way of [-1, 1]) {
+          const game = start({ plateau: 'tourne', camera }, fen);
+          tap(game, ...at(game, 0, 0.9));
+          expect(squareName(game.selected)).toBe(queen);
+          tap(game, ...at(game, way * 0.25, 1.17 + CHOSEN_LIFT, 0.1)); // near the tip of a point
+          expect([camera, side, way, game.match.history.length, game.selected]).toEqual([camera, side, way, 0, -1]);
+          tap(game, ...at(game, 0, 0.9));
+          tap(game, ...at(game, way * 0.42, 0, 0.62)); // the near corner of the square behind
+          expect(squareName(moveTo(game.match.last!.move))).toBe(behind);
+        }
+      }
+    }
   });
 });
 
@@ -577,6 +705,43 @@ describe('animations', () => {
     expect(picture(game, true)).toBe(before);
     expect(untilStill(game)).toBeLessThan(1.3);
     expect(picture(game)).toBe(before);
+  });
+
+  it('shows any promotion in less than 0.9 s, and the answer of the computer no later', () => {
+    const LIMIT = 0.9;
+    // Plain, with a capture, with a check, with both.
+    const rounds: [string, string][] = [
+      ['8/P6k/8/8/8/8/7p/K7 w - - 0 1', 'a7a8'], ['1n6/P6k/8/8/8/8/7p/K7 w - - 0 1', 'a7b8'],
+      ['7k/P7/8/8/8/8/7p/K7 w - - 0 1', 'a7a8'], ['1n5k/P7/8/8/8/8/7p/K7 w - - 0 1', 'a7b8'],
+    ];
+    for (const [fen, move] of rounds) {
+      for (let choice = 0; choice < 4; choice++) {
+        const alone = start({}, fen);
+        const shown = createPlayback(alone.match.position.board, 8);
+        alone.listeners.add(shown.push);
+        tapMove(alone, move, 0);
+        tapBox(alone, promotionTile(choice));
+        let seconds = 0;
+        for (; shown.busy; seconds += STEP) shown.update(STEP);
+        expect([fen, choice, seconds < LIMIT]).toEqual([fen, choice, true]);
+
+        const game = start({ mode: 'ordinateur', camp: 'blancs' }, fen);
+        const follower = createPlayback(game.match.position.board, 8);
+        game.listeners.add(follower.push);
+        tapMove(game, move, 0);
+        tapBox(game, promotionTile(choice));
+        const answers = () => {
+          const last = game.match.history.length === 2 && game.match.last!;
+          return last && follower.pieces.some(({ piece, square, lift }) => piece === last.piece && square === moveTo(last.move) && lift > 0);
+        };
+        let wait = 0;
+        for (; !answers() && wait < 3; wait += STEP) {
+          game.update(STEP);
+          follower.update(STEP);
+        }
+        expect([fen, choice, wait < LIMIT]).toEqual([fen, choice, true]);
+      }
+    }
   });
 
   it('rolls a captured piece off the board, over the pieces in its way, with dust where the other lands', () => {

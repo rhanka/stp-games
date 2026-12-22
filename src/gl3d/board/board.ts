@@ -6,6 +6,7 @@ import type { Color } from '../../gl/types';
 import { type CameraRig, createIsometricCamera, createRig } from '../camera';
 import { perspective } from '../matrix';
 import { pickCell, pickRay, project } from '../picking';
+import { type Solid, enterSolid } from '../solid';
 import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
 
@@ -22,8 +23,8 @@ const THICKNESS = 0.42;
 const HIGH_PITCH = (55 * Math.PI) / 180;
 /** Tallest piece that stays in view on the last row, in squares. */
 const TALLEST = 1.42;
-/** Of a player on a chair: the far edge of the board is a quarter shorter than the near one. */
-const SEATED_PITCH = (50 * Math.PI) / 180;
+/** Of a player on a chair: the far edge of the board is a quarter shorter than the near one. Lower, tall pieces hide too much. */
+const SEATED_PITCH = (54 * Math.PI) / 180;
 const SEATED_FOV = (40 * Math.PI) / 180;
 /** The arrival at the table: from which height, in how many seconds. */
 const ARRIVAL_PITCH = (80 * Math.PI) / 180;
@@ -137,62 +138,49 @@ export function createSeatedCamera(view: ViewSize, size: BoardSize, { fit, back 
 
 // Touch ------------------------------------------------------------------------------------------------------------
 
-/** What answers to a touch on a piece, in squares: three upright cylinders, for its foot, its body and the end of its head. */
-const BODY = 0.2;
-const TIP = 0.14;
-/** Share of the height that is as wide as the body. */
-const SHOULDER = 0.85;
-const FOOT = 0.3;
-const FOOT_HEIGHT = 0.14;
 const start: MutableVec3 = [0, 0, 0];
 const along: MutableVec3 = [0, 0, 0];
 const foot: MutableVec3 = [0, 0, 0];
 const head: MutableVec3 = [0, 0, 0];
 
-/** Part of the ray before it enters an upright cylinder that stands on the board, or Infinity. */
-function enter(x: number, z: number, radius: number, height: number): number {
-  const a = along[0] * along[0] + along[2] * along[2];
-  const dx = start[0] - x;
-  const dz = start[2] - z;
-  const b = dx * along[0] + dz * along[2];
-  const c = dx * dx + dz * dz - radius * radius;
-  let first = 0;
-  let last = 1;
-  if (a > 1e-12) {
-    const root = b * b - a * c;
-    if (root < 0) return Infinity;
-    first = (-b - Math.sqrt(root)) / a;
-    last = (-b + Math.sqrt(root)) / a;
-  } else if (c > 0) return Infinity;
-  // The ray goes down: it is below the top first, then above the board.
-  first = Math.max(first, (height - start[1]) / along[1]);
-  last = Math.min(last, -start[1] / along[1]);
-  return first <= last ? first : Infinity;
+/** The pieces as they are drawn now, upright on the middle of their squares. */
+export interface BoardPieces {
+  /** Volume of the piece on a square, made by `createSolid` from its drawing, or null. */
+  solidAt(square: number): Solid | null;
+  /** How high it is held above the board, in squares. Default: 0. */
+  liftAt?(square: number): number;
 }
 
-/** The same for a whole piece. */
-const enterPiece = (x: number, z: number, height: number): number =>
-  Math.min(enter(x, z, FOOT, Math.min(height, FOOT_HEIGHT)), enter(x, z, BODY, height * SHOULDER), enter(x, z, TIP, height));
+/** Part of the ray before it meets the piece on a square, or Infinity. */
+function enterPiece(size: BoardSize, square: number, { solidAt, liftAt }: BoardPieces): number {
+  const solid = solidAt(square);
+  if (!solid) return Infinity;
+  const x = start[0] - columnX(size, square % size.columns);
+  const z = start[2] - rowZ(size, Math.floor(square / size.columns));
+  const y = start[1] - (liftAt ? liftAt(square) : 0);
+  // The board stops the ray.
+  return enterSolid(solid, x, y, z, along[0], along[1], along[2], Math.min(1, -start[1] / along[1]));
+}
 
 export interface BoardTouch {
   /** Half of the smallest comfortable touch target, in logical units. */
   reach: number;
   /** True for a square where a touch does something now. */
   isUseful(square: number): boolean;
-  /** Height in squares of the piece on a square, 0 for none. Leave it out while a piece is dragged: only squares count then. */
-  heightAt?(square: number): number;
+  /** Leave it out while a piece is dragged: only squares count then. */
+  pieces?: BoardPieces;
 }
 
 /** Above a head, a finger is already on another square: this far, in logical units, it still means the piece. */
 const OVER_HEAD = 6;
 
 /**
- * Square meant by a touch, or -1. The ray under the finger meets the pieces first, then the board: the nearest useful one wins,
- * so that the head of a piece means its own square and not the one behind it. When nothing useful is under the finger, the
+ * Square meant by a touch, or -1. The ray under the finger meets the pieces first, exactly as they are drawn, then the board: the
+ * nearest useful one wins. The head of a piece means its own square, and the board seen beside its stem the square behind. When nothing useful is under the finger, the
  * nearest useful square answers, up to `reach` around its centre and along the piece that stands on it.
  */
 export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number, touch: BoardTouch): number {
-  const { reach, isUseful, heightAt } = touch;
+  const { reach, isUseful, pieces } = touch;
   const count = size.columns * size.rows;
   const centre = (square: number, height: number, out: MutableVec3) =>
     project(camera, columnX(size, square % size.columns), height, rowZ(size, Math.floor(square / size.columns)), out);
@@ -200,13 +188,11 @@ export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number
   const ground = pickCell(camera, x, y, size);
   let seen = ground;
   let useful = ground >= 0 && isUseful(ground) ? ground : -1;
-  if (pickRay(camera, x, y, start, along) && heightAt) {
+  if (pickRay(camera, x, y, start, along) && pieces) {
     let nearest = Infinity;
     let nearestUseful = Infinity;
     for (let square = 0; square < count; square++) {
-      const height = heightAt(square);
-      if (height <= 0) continue;
-      const at = enterPiece(columnX(size, square % size.columns), rowZ(size, Math.floor(square / size.columns)), height);
+      const at = enterPiece(size, square, pieces);
       if (at < nearest) {
         nearest = at;
         seen = square;
@@ -224,7 +210,7 @@ export function pickSquare(camera: Camera, size: BoardSize, x: number, y: number
   for (let square = 0; square < count; square++) {
     if (!isUseful(square)) continue;
     centre(square, 0, foot);
-    centre(square, heightAt ? heightAt(square) : 0, head);
+    centre(square, pieces?.solidAt(square)?.height ?? 0, head);
     const dx = Math.abs(x - foot[0]);
     const below = y - foot[1];
     const above = head[1] - y;
@@ -244,7 +230,7 @@ const SPOTS = [[0, 0], [0.29, 0], [-0.29, 0], [0.29, 0.29], [-0.29, 0.29]] as co
  * Writes in `out` a place on an empty square that no piece hides now, for its mark: the middle, or else as near as possible to
  * it. A touch there means the square. Returns false when the whole square is hidden.
  */
-export function findOpenSpot(camera: Camera, size: BoardSize, square: number, heightAt: (square: number) => number, out: MutableVec3): boolean {
+export function findOpenSpot(camera: Camera, size: BoardSize, square: number, pieces: BoardPieces, out: MutableVec3): boolean {
   const { view } = camera.views[0];
   const x = columnX(size, square % size.columns);
   const z = rowZ(size, Math.floor(square / size.columns));
@@ -255,29 +241,21 @@ export function findOpenSpot(camera: Camera, size: BoardSize, square: number, he
     out[0] = x + view[0] * right + view[8] * away;
     out[1] = 0;
     out[2] = z + view[8] * right - view[0] * away;
-    if (coveringSquare(camera, size, out[0], out[2], square, heightAt) < 0) return true;
+    if (!isHidden(camera, size, out[0], out[2], square, pieces)) return true;
   }
   out[0] = x;
   out[2] = z;
   return false;
 }
 
-/** Square of the piece that hides a point of the board now, or -1. A piece on `square` itself does not count. */
-function coveringSquare(camera: Camera, size: BoardSize, x: number, z: number, square: number, heightAt: (square: number) => number): number {
+/** True when a piece hides a point of the board now. A piece on `square` itself does not count. */
+function isHidden(camera: Camera, size: BoardSize, x: number, z: number, square: number, pieces: BoardPieces): boolean {
   project(camera, x, 0, z, foot);
-  if (!pickRay(camera, foot[0], foot[1], start, along)) return -1;
-  let nearest = 1;
-  let covering = -1;
+  if (!pickRay(camera, foot[0], foot[1], start, along)) return false;
   for (let other = 0; other < size.columns * size.rows; other++) {
-    const height = other === square ? 0 : heightAt(other);
-    if (height <= 0) continue;
-    const at = enterPiece(columnX(size, other % size.columns), rowZ(size, Math.floor(other / size.columns)), height);
-    if (at < nearest) {
-      nearest = at;
-      covering = other;
-    }
+    if (other !== square && enterPiece(size, other, pieces) < 1) return true;
   }
-  return covering;
+  return false;
 }
 
 // Over the scene ---------------------------------------------------------------------------------------------------

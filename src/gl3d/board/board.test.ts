@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { project } from '../picking';
+import { createSolid } from '../solid';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3 } from '../types';
 import {
-  type BoardCamera, type BoardSize, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
+  type BoardCamera, type BoardPieces, type BoardSize, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
   drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
 } from './board';
 
@@ -32,6 +33,14 @@ const cameras = [
   { name: 'seated', create: (size: BoardSize, back?: boolean) => createSeatedCamera(VIEW, size, { fit: FIT, back }) },
 ];
 const any = { reach: 22, isUseful: () => true };
+/** Round posts on a wide foot, as tall as `heightAt` tells, 0 for none. */
+const posts = (heightAt: (square: number) => number): BoardPieces => {
+  const made = new Map([0.88, 1.42].map((height) => [height, createSolid((r3) => {
+    r3.cylinder(0, height / 2, 0, 0.14, height, [1, 1, 1, 1]);
+    r3.cylinder(0, 0.07, 0, 0.3, 0.14, [1, 1, 1, 1]);
+  })]));
+  return { solidAt: (square) => made.get(heightAt(square)) ?? null };
+};
 
 describe.each(cameras)('$name camera', ({ create }) => {
   it.each(SIZES)('shows the whole board in its area, from both sides: %o', (size) => {
@@ -95,7 +104,7 @@ describe('seated camera', () => {
       expect(out[1]).toBeLessThanOrEqual(FIT.y + FIT.height + 0.01);
       const foot = out[1];
       project(camera, 0, 0, z, out);
-      expect(foot - out[1]).toBeGreaterThan(6);
+      expect(foot - out[1]).toBeGreaterThan(size === CHESS ? 6 : 5); // smaller squares, thinner board
     }
   });
 
@@ -122,14 +131,15 @@ describe('seated camera', () => {
 describe.each(cameras)('touch, $name', ({ create }) => {
   it.each(SIZES)('finds every square and the head of every piece, at rest and while the board turns: %o', (size) => {
     const camera = create(size);
+    // A small piece in a crowd of the tallest ones.
+    const crowds = Array.from({ length: size.columns * size.rows }, (_, square) => posts((other) => (other === square ? 0.88 : 1.42)));
     for (let turn = 0; turn < 20; turn++) {
       for (let square = 0; square < size.columns * size.rows; square++) {
         const [x, y] = centre(camera, size, square);
         expect(pickSquare(camera, size, x, y, any)).toBe(square);
-        // A small piece in a crowd of the tallest ones.
-        const heightAt = (other: number) => (other === square ? 0.88 : 1.42);
+        const pieces = crowds[square];
         const [headX, headY] = centre(camera, size, square, 0.75);
-        expect([turn, pickSquare(camera, size, headX, headY, { ...any, heightAt })]).toEqual([turn, square]);
+        expect([turn, pickSquare(camera, size, headX, headY, { ...any, pieces })]).toEqual([turn, square]);
       }
       camera.face(true, 1 / 60);
     }
@@ -140,24 +150,24 @@ describe.each(cameras)('touch, $name', ({ create }) => {
     const camera = create(CHESS);
     const [front, behind] = [36, 28];
     const units = squareUnits(camera, CHESS, front);
-    const heightAt = (square: number) => (square === front ? 1.42 : 0);
+    const pieces = posts((square) => (square === front ? 1.42 : 0));
     const [x, y] = centre(camera, CHESS, front, 1.35);
     expect(pickSquare(camera, CHESS, x, y, any)).toBe(behind); // the ground, seen through the piece
-    expect(pickSquare(camera, CHESS, x, y, { ...any, heightAt })).toBe(front);
+    expect(pickSquare(camera, CHESS, x, y, { ...any, pieces })).toBe(front);
     // Up to the top, over the whole width of a head.
     const [topX, topY] = centre(camera, CHESS, front, 1.41);
-    for (const side of [-0.12, 0, 0.12]) expect(pickSquare(camera, CHESS, topX + units * side, topY, { ...any, heightAt })).toBe(front);
-    expect(pickSquare(camera, CHESS, x + units * 0.35, y, { ...any, heightAt })).toBe(behind);
+    for (const side of [-0.12, 0, 0.12]) expect(pickSquare(camera, CHESS, topX + units * side, topY, { ...any, pieces })).toBe(front);
+    expect(pickSquare(camera, CHESS, x + units * 0.35, y, { ...any, pieces })).toBe(behind);
     // A piece of no use now does not get in the way of a square that has one.
-    expect(pickSquare(camera, CHESS, x, y, { ...any, heightAt, isUseful: (square) => square === behind })).toBe(behind);
+    expect(pickSquare(camera, CHESS, x, y, { ...any, pieces, isUseful: (square) => square === behind })).toBe(behind);
     // A mark on the square behind goes where nothing hides it, and a touch there means that square.
     const spot: MutableVec3 = [0, 0, 0];
     for (const square of [behind, front - 9, front + 1]) {
-      expect(findOpenSpot(camera, CHESS, square, heightAt, spot)).toBe(true);
+      expect(findOpenSpot(camera, CHESS, square, pieces, spot)).toBe(true);
       const [column, row] = [spot[0] + 3.5, spot[2] + 3.5];
       expect(Math.max(Math.abs(column - (square % 8)), Math.abs(row - Math.floor(square / 8)))).toBeLessThan(0.31);
       project(camera, spot[0], 0, spot[2], spot);
-      expect(pickSquare(camera, CHESS, spot[0], spot[1], { ...any, heightAt })).toBe(square);
+      expect(pickSquare(camera, CHESS, spot[0], spot[1], { ...any, pieces })).toBe(square);
     }
   });
 
@@ -169,7 +179,7 @@ describe.each(cameras)('touch, $name', ({ create }) => {
     expect(pickSquare(camera, CHESS, x, y - 24, only)).toBe(19);
     const [headX, headY] = centre(camera, CHESS, 27, 1.42);
     expect(pickSquare(camera, CHESS, headX + 15, headY - 4, only)).not.toBe(27);
-    expect(pickSquare(camera, CHESS, headX + 15, headY - 4, { ...only, heightAt: (square) => (square === 27 ? 1.42 : 0) })).toBe(27);
+    expect(pickSquare(camera, CHESS, headX + 15, headY - 4, { ...only, pieces: posts((square) => (square === 27 ? 1.42 : 0)) })).toBe(27);
   });
 });
 

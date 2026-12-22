@@ -5,7 +5,7 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  BOARD_LIGHT, type TableColors, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
+  BOARD_LIGHT, type BoardPieces, type TableColors, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
   drawDust, drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
@@ -14,7 +14,7 @@ import { pickGround, project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { REACH, SCENE_AREA, SEATED_AREA, VIEW } from './layout';
-import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D } from './pieces3d';
+import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
 import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawOver, drawQuestion, palette } from './view';
 
@@ -23,7 +23,7 @@ const SIZE = { columns: COLUMNS, rows: 8 };
 const DRAG_ABOVE = 16;
 const DRAG_LIFT = 0.45;
 /** The chosen piece stands a little above the others. */
-const CHOSEN_LIFT = 0.1;
+export const CHOSEN_LIFT = 0.1;
 
 /** A colour for a light square, then for a dark one. */
 type Pair = readonly [light: Color, dark: Color];
@@ -126,9 +126,14 @@ export function createView3D(scene: Scene, seated = true): View3D {
   };
   const xOf = (square: number) => columnX(SIZE, square % COLUMNS);
   const zOf = (square: number) => rowZ(SIZE, square >> 3);
-  const heightAt = (square: number) => {
-    const piece = match.position.board[square];
-    return piece ? HEIGHTS[kindOf(piece)] : 0;
+  const liftOf = (square: number) => (square === scene.selected ? CHOSEN_LIFT : 0);
+  /** What a touch meets: the pieces at rest, whatever still moves. */
+  const standing: BoardPieces = {
+    solidAt(square) {
+      const piece = match.position.board[square];
+      return piece ? solidOf(piece) : null;
+    },
+    liftAt: liftOf,
   };
   const checkedSquare = () => (match.check && calm ? match.position.kingSquare(match.turn) : -1);
 
@@ -161,7 +166,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       drawRing(r3, x, z, 0.4, 0.09, 0.08, accent);
     } else {
       // Beside the head of the piece in front, when that one hides the middle of the square.
-      findOpenSpot(camera, SIZE, square, heightAt, point);
+      findOpenSpot(camera, SIZE, square, standing, point);
       drawDot(r3, point[0], point[2], accent, colors.light);
     }
     if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, accent);
@@ -226,7 +231,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   return {
     get busy() { return playback.busy; },
     squareAt: (x, y, isUseful, dragging) =>
-      pickSquare(camera, SIZE, x, y, { reach: REACH, isUseful, heightAt: dragging ? undefined : heightAt }),
+      pickSquare(camera, SIZE, x, y, { reach: REACH, isUseful, pieces: dragging ? undefined : standing }),
     show: playback.push,
     settle: playback.settle,
     update(dt) {
@@ -246,7 +251,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
       for (let i = 0; i < pieces.length; i++) {
         const { square } = pieces[i];
-        if (scene.drag?.square !== square) drawPose(r3, pieces[i], square === scene.selected ? CHOSEN_LIFT : 0);
+        if (scene.drag?.square !== square) drawPose(r3, pieces[i], liftOf(square));
         drawDust(r3, SIZE, pieces[i], FOOT_RADIUS, colors.dust);
       }
       if (scene.drag) drawInHand(r3, scene.drag);

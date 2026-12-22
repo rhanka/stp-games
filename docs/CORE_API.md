@@ -183,17 +183,19 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
   every animation: draw that one with reduced motion. Actions wait for each other, faster when several wait.
   A move is an arc of about half a second, with a small rebound; `drawDust` shows the `dust` of a pose.
+  A `promoted` starts when its move lands, and a check `hops` once the new piece shows: less than 0.9 s in all.
   Call `settle()` when the player touches the board: an animation never blocks an input. Keep `outcome` null while `busy`.
   With reduced motion, call `settle()` in `update` too, so that the clock of the game does not wait for movements nobody sees.
-- **Camera**: `createSeatedCamera(view, size, { fit, back, arrives })` shows the board in perspective, as from a chair: 50 degrees above
-  the horizon, a field of view of 40 degrees, the far edge at 0.74 of the near one, which takes the width of `fit`. For 8 columns at
-  360 px, squares go from 38 x 33 CSS px in front to 29 x 20 at the back. `arrives` starts from above and sits down in 0.8 s.
+- **Camera**: `createSeatedCamera(view, size, { fit, back, arrives })` shows the board in perspective, as from a chair: 54 degrees above
+  the horizon, a field of view of 40 degrees, the far edge at 0.75 of the near one, which takes the width of `fit`. For 8 columns at
+  360 px, squares go from 38 x 35 CSS px in front to 29 x 22 at the back. `arrives` starts from above and sits down in 0.8 s.
   `createBoardCamera(view, size, area, back)` looks from higher, with parallel lines: every square is 41 x 34. Échecs offers both with
   its option `camera`. `face(back, dt)` turns the board to the other player; the touch stays right while it turns. Do not call it
   between the `down` and the `up` of a pointer: the finger would end on another square.
-- **Touch**: `pickSquare` sends a ray under the finger: it meets the volume of the pieces first, then the board, and the nearest useful
-  one wins. So a head means its own piece, never a move to the square behind, and an idle piece lets the touch through. With nothing
-  useful under the finger, the nearest useful square answers, up to `reach`. Leave out `heightAt` while a piece is dragged.
+- **Touch**: `pickSquare` sends a ray under the finger: it meets the pieces first, exactly as they are drawn, then the board, and the
+  nearest useful one wins. `pieces.solidAt` gives their volume: make it once per piece with `createSolid(draw)` (`gl3d/solid.ts`), from the
+  function that draws it; `liftAt` tells how high a chosen piece is held. So a head means its own piece, never a move to the square behind, and an idle piece lets the touch through. With nothing
+  useful under the finger, the nearest useful square answers, up to `reach`. Leave out `pieces` while a piece is dragged.
 - **Hidden squares**: from a chair, a piece 1.42 squares tall hides the middle of the square behind it, but never the head of a piece
   0.88 tall. `findOpenSpot` gives the place where a mark on an empty square stays in sight; a touch there means that square.
   A tap that chooses a piece must not also play, even when a mark shows up under the finger: see `squareHeld` in `game.ts`.
