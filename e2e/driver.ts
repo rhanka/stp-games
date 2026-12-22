@@ -1,0 +1,233 @@
+// Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
+import { expect, type Locator, type Page } from '@playwright/test';
+import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
+import type { Direction } from './play';
+
+export type Device = 'phone' | 'desktop';
+
+const SCREENSHOTS = 'e2e-output/screenshots';
+
+/** Fewer changed pixels than this is noise, not a move. */
+const VISIBLE_CHANGE = 50;
+
+/** Taps stay above the bottom of the canvas: a round that ends shows its buttons there. */
+const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
+const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
+const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
+
+const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+interface Look {
+  status: string | null;
+  pixels: Pixels;
+}
+
+export class Driver {
+  readonly page: Page;
+  readonly status: Locator;
+  private readonly device: Device;
+  private readonly id: string;
+  private readonly canvas: Locator;
+  private readonly pauseButton: Locator;
+  private readonly pausePanel: Locator;
+  private readonly endPanel: Locator;
+  private readonly inputs: (() => Promise<void>)[];
+  private turn = 0;
+
+  constructor(page: Page, device: Device, id: string) {
+    this.page = page;
+    this.device = device;
+    this.id = id;
+    this.status = page.locator('.status');
+    this.canvas = page.locator('.stage canvas');
+    this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
+    this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
+    this.endPanel = page.locator('.end');
+    this.inputs = device === 'phone'
+      ? TAPS.flatMap(([x, y], i) => [() => this.tap(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
+      : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
+  }
+
+  /** Opens the catalogue, then the page of the game from its card. */
+  async openFromCatalogue() {
+    await this.page.goto('./');
+    const card = this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
+    await expect(card).toBeVisible();
+    await this.expectNoOverflow('catalogue');
+    await this.activate(card);
+    await expect(this.button('Jouer')).toBeVisible();
+    await this.expectNoOverflow('game page');
+  }
+
+  async start() {
+    await this.activate(this.button('Jouer'));
+    await this.expectReady();
+  }
+
+  /** Generic inputs for some seconds, starting a new round when one ends. */
+  async playFor(seconds: number) {
+    const end = Date.now() + seconds * 1000;
+    while (Date.now() < end) {
+      await this.nextInput();
+      await this.page.waitForTimeout(100);
+    }
+  }
+
+  async expectDrawn() {
+    // A share of 0.5 % is already a few small shapes.
+    await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+  }
+
+  async expectInputHasEffect() {
+    const before = await this.look();
+    await expect(async () => {
+      await this.nextInput();
+      const after = await this.look();
+      const changed = after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE;
+      expect(changed, 'neither the canvas nor the status changed after an input').toBe(true);
+    }).toPass({ timeout: 15_000 });
+  }
+
+  async pause() {
+    // The round can end just before the pause: then a new one is started and paused.
+    await expect(async () => {
+      if (await this.pausePanel.isVisible()) return;
+      await this.replayIfEnded();
+      if (this.device === 'phone') await this.pauseButton.tap({ timeout: 1000 });
+      else await this.page.keyboard.press('Escape');
+      await expect(this.pausePanel).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+  }
+
+  /** Nothing moves during a pause, and inputs go nowhere. */
+  async expectPaused() {
+    await this.page.waitForTimeout(300); // end of the button transitions
+    const before = await this.look();
+    if (this.device === 'desktop') await this.page.keyboard.press('ArrowRight');
+    await this.page.waitForTimeout(700);
+    const after = await this.look();
+    expect(after.status, 'the status changed during a pause').toBe(before.status);
+    expect(changedPixels(before.pixels, after.pixels), 'pixels that changed during a pause').toBeLessThanOrEqual(VISIBLE_CHANGE);
+    await this.expectNoOverflow('pause');
+  }
+
+  async resume() {
+    await this.activate(this.button('Reprendre'));
+    await expect(this.pausePanel).toBeHidden();
+  }
+
+  /** Leaves the round from the pause panel, then goes back to the catalogue. */
+  async quit() {
+    await this.pause();
+    await this.activate(this.button('Quitter la partie'));
+    await expect(this.canvas).toHaveCount(0);
+    await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
+    await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
+    await expect(this.page.locator(`a.card[href="#/jeu/${this.id}"]`)).toBeVisible();
+  }
+
+  async useColourMode(mode: 'light' | 'dark') {
+    await this.page.emulateMedia({ colorScheme: mode });
+    await expect(this.page.locator('html')).toHaveAttribute('data-color-mode', mode);
+  }
+
+  /** Takes a screenshot during a round. */
+  async screenshotInPlay(mode: 'light' | 'dark') {
+    await expect(async () => {
+      await this.replayIfEnded();
+      await this.screenshot(mode);
+      await expect(this.pauseButton).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+  }
+
+  async expectEnded() {
+    await expect(this.endPanel).toBeVisible();
+    await this.expectNoOverflow('end of the round');
+  }
+
+  async screenshot(name: string) {
+    await this.page.screenshot({ path: `${SCREENSHOTS}/${this.id}-${this.device}-${name}.png` });
+  }
+
+  async tap(x: number, y: number) {
+    const box = await this.canvasBox();
+    await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
+  }
+
+  /** Playwright only offers taps, so the gesture goes through the DevTools protocol. */
+  async swipe(direction: Direction) {
+    const box = await this.canvasBox();
+    const [dx, dy] = VECTORS[direction];
+    const reach = Math.min(box.width, box.height) * 0.25;
+    const at = (t: number) => [{ x: box.x + box.width / 2 + dx * reach * t, y: box.y + box.height / 2 + dy * reach * t }];
+    const devtools = await this.page.context().newCDPSession(this.page);
+    await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(-1) });
+    for (const t of [-0.5, 0, 0.5, 1]) await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(t) });
+    await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await devtools.detach();
+  }
+
+  async expectNoOverflow(where: string) {
+    const width = this.page.viewportSize()!.width;
+    const { content, outside } = await this.page.evaluate((limit) => ({
+      content: document.documentElement.scrollWidth,
+      outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas')]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && (box.left < -1 || box.right > limit + 1);
+        })
+        .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
+    }), width);
+    expect.soft(content, `${where}: width of the content`).toBeLessThanOrEqual(width);
+    expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
+  }
+
+  private async nextInput() {
+    await this.replayIfEnded();
+    await this.inputs[this.turn++ % this.inputs.length]();
+  }
+
+  private async replayIfEnded() {
+    if (!(await this.endPanel.isVisible())) return;
+    await this.expectNoOverflow('end of the round');
+    await this.activate(this.button('Rejouer'));
+    await expect(this.endPanel).toBeHidden();
+    await this.expectReady();
+  }
+
+  /** The canvas takes the focus when a round starts, so the keyboard works at once. */
+  private async expectReady() {
+    await expect(this.page.getByRole('alert')).toHaveCount(0);
+    await expect(this.canvas).toBeFocused();
+  }
+
+  private button(name: string) {
+    return this.page.getByRole('button', { name, exact: true });
+  }
+
+  private async activate(target: Locator) {
+    if (this.device === 'phone') {
+      await target.tap();
+      return;
+    }
+    await expect(target).toBeVisible();
+    for (let i = 0; i < 100; i++) {
+      if (await target.evaluate((element) => element === document.activeElement)) {
+        await this.page.keyboard.press('Enter');
+        return;
+      }
+      await this.page.keyboard.press('Tab');
+    }
+    throw new Error(`Not reachable with the Tab key: ${target}`);
+  }
+
+  private async canvasBox() {
+    const box = await this.canvas.boundingBox();
+    if (!box) throw new Error('The canvas is not displayed');
+    return box;
+  }
+
+  private async look(): Promise<Look> {
+    return { status: await this.status.textContent(), pixels: decodePng(await this.canvas.screenshot()) };
+  }
+}
