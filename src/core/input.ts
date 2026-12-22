@@ -41,15 +41,17 @@ export interface InputSource {
 export function attachInput({ canvas, view, isActive, send }: InputInit): InputSource {
   const held = new Map<string, Action>();
   let pointer: { id: number; x: number; y: number; time: number } | null = null;
+  let last = { x: 0, y: 0 }; // latest position of the pointer, in logical units
   const listeners = new AbortController();
   const { signal } = listeners;
 
   const position = (event: PointerEvent) => {
     const box = canvas.getBoundingClientRect();
-    return {
+    last = {
       x: ((event.clientX - box.left) / box.width) * view.width,
       y: ((event.clientY - box.top) / box.height) * view.height,
     };
+    return last;
   };
 
   const release = () => {
@@ -57,7 +59,7 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
     held.clear();
     if (pointer) {
       pointer = null;
-      send({ type: 'pointer', phase: 'cancel', x: 0, y: 0 });
+      send({ type: 'pointer', phase: 'cancel', ...last });
     }
   };
 
@@ -119,5 +121,11 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 
-  return { release, dispose: () => listeners.abort() };
+  return {
+    release,
+    dispose() {
+      release();
+      listeners.abort();
+    },
+  };
 }

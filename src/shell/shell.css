@@ -255,9 +255,21 @@ form {
   white-space: nowrap;
 }
 
+/* Constant height, three lines on a phone: a longer status must not resize the canvas during a round. */
 .status {
-  min-height: 1.5em;
+  display: grid;
+  flex: none;
+  align-content: safe center;
+  height: 3.9em;
+  overflow: auto;
+  line-height: 1.3;
   text-align: center;
+}
+
+@media (min-width: 40rem) {
+  .status {
+    height: 2.6em;
+  }
 }
 
 .stage {
