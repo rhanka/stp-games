@@ -19,6 +19,7 @@ npm run dev
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
 CI also plays every game in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+`npm run ergonomics` looks for hidden, cramped or pale texts in every game: see [the ergonomics checker](docs/ERGONOMICS.md).
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
 ## Add a game

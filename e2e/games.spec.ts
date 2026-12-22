@@ -1,19 +1,7 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import type { PlayFullRound } from './play';
-
-const directory = join(import.meta.dirname, '../src/games');
-const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
-
-const fullRounds = new Map<string, PlayFullRound>();
-for (const id of ids) {
-  const script = join(directory, id, 'play.e2e.ts');
-  if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
-}
+import { fullRounds, ids, phone, roundOf } from './games';
 
 async function playable(driver: Driver) {
   await driver.openFromCatalogue();
@@ -46,7 +34,7 @@ test('the catalogue lists every game', async ({ page }) => {
 });
 
 const devices: Record<Device, Parameters<typeof test.use>[0]> = {
-  phone: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  phone,
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 
@@ -65,18 +53,7 @@ test.describe('full round', () => {
     test(id, async ({ page }) => {
       const driver = new Driver(page, 'phone', id);
       await driver.openFromCatalogue();
-      await play({
-        page,
-        status: driver.status,
-        choose: async (label) => {
-          const choice = page.getByRole('radio', { name: label, exact: true });
-          await choice.tap();
-          await expect(choice).toBeChecked();
-        },
-        start: () => driver.start(),
-        tap: (x, y) => driver.tap(x, y),
-        swipe: (direction) => driver.swipe(direction),
-      });
+      await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
     });

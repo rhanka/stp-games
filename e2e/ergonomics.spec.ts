@@ -1,0 +1,186 @@
+// Checks what every game really draws, in several states, with the fonts of the browser. See docs/ERGONOMICS.md.
+import type { Page } from '@playwright/test';
+import type { FrameReport } from '../src/ergo/ergo';
+import { isCertain, type Observation, summarise } from '../src/ergo/summary';
+import { Driver } from './driver';
+import { type Attached, ATTACHMENT } from './ergonomics-reporter';
+import { expect, test } from './fixtures';
+import { fullRounds, ids, phone, roundOf } from './games';
+
+/** Set it to true once the games are clean: a defect, or a state that could not be checked, then fails the build. */
+const BLOCKING = false;
+
+/** Right after each key, the cursor lies over what the key has just changed: a chosen tile, its badge. */
+const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Enter', 'ArrowLeft', 'Space', 'ArrowUp', 'KeyX', 'ArrowRight', 'Enter'];
+const INPUTS = 8;
+const SECONDS_TO_END = 15;
+const SECONDS_FOR_OPTIONS = 25;
+
+// Reduced motion draws the end state of the animations: a tile halfway behind a panel is not a defect.
+test.use({ ...phone, contextOptions: { reducedMotion: 'reduce' } });
+
+async function frameReport(page: Page): Promise<FrameReport> {
+  const report = await page.evaluate(() => window.stpErgo?.report() ?? null);
+  if (!report) throw new Error('the ergonomics debugger recorded no frame');
+  return report;
+}
+
+async function observe(page: Page, driver: Driver, id: string, observations: Observation[], notCovered: string[]) {
+  /** Checks the state on screen in both colour modes; the theme change draws the frame again, even during a pause. */
+  const look = async (state: string) => {
+    for (const mode of ['dark', 'light'] as const) {
+      await driver.useColourMode(mode);
+      const report = await frameReport(page);
+      observations.push({ state, mode: report.mode, defects: report.defects });
+    }
+  };
+  /** One part that fails does not hide the others. */
+  const part = async (state: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      if (BLOCKING) throw error;
+      notCovered.push(`${state}: ${String(error).split('\n')[0].slice(0, 160)}`);
+    }
+  };
+  let ended = false;
+  const lookAfter = async (state: string) => {
+    if (await driver.hasEnded()) {
+      if (!ended) await look('end');
+      ended = true;
+    } else {
+      await look(state);
+    }
+  };
+
+  await driver.openFromCatalogue('./?debug=ergo-data');
+  await driver.start();
+  await look('start');
+
+  await part('input', async () => {
+    for (let i = 0; i < INPUTS; i++) {
+      await driver.nextInput();
+      await page.waitForTimeout(250);
+      await lookAfter('input');
+    }
+  });
+
+  await part('keyboard', async () => {
+    for (const key of KEYS) {
+      await driver.replayIfEnded();
+      await page.keyboard.press(key, { delay: 40 });
+      await page.waitForTimeout(150);
+      await lookAfter('keyboard');
+    }
+    // One picture for people: the boxes and the reasons over the game.
+    await page.evaluate(() => window.stpErgo!.show(true));
+    await driver.screenshot('ergonomics');
+    await page.evaluate(() => window.stpErgo!.show(false));
+  });
+
+  await part('pause', async () => {
+    await driver.pause();
+    await look('pause');
+    await driver.resume();
+  });
+
+  await part('options', async () => {
+    await driver.leaveRound();
+    const limit = Date.now() + SECONDS_FOR_OPTIONS * 1000;
+    const seen = new Set<string>();
+    // The list is read again after each round: a choice can show other options, or hide them.
+    for (;;) {
+      const choices = await page.locator('.choice input').evaluateAll((inputs) =>
+        (inputs as HTMLInputElement[]).map(({ name, value, checked }) => ({ name, value, checked })));
+      for (const { name, value, checked } of choices) if (checked) seen.add(`${name}=${value}`);
+      const next = choices.find(({ name, value }) => !seen.has(`${name}=${value}`));
+      if (!next) break;
+      if (Date.now() > limit) throw new Error(`stopped after ${SECONDS_FOR_OPTIONS} s, before ${next.name}=${next.value}`);
+      const { name, value } = next;
+      await page.locator(`.choice input[name="${name}"][value="${value}"]`).tap();
+      await driver.start();
+      await driver.nextInput();
+      await page.waitForTimeout(250);
+      await lookAfter(`${name}=${value}`);
+      await driver.replayIfEnded();
+      await driver.leaveRound();
+    }
+  });
+
+  if (ended) return;
+  await part('end', async () => {
+    const play = fullRounds.get(id);
+    if (play) {
+      await driver.openFromCatalogue('./?debug=ergo-data');
+      await play(roundOf(page, driver));
+      await driver.expectEnded();
+    } else {
+      if (!(await page.locator('.stage canvas').isVisible())) await driver.start();
+      const limit = Date.now() + SECONDS_TO_END * 1000;
+      while (!(await driver.hasEnded()) && Date.now() < limit) await driver.nextInput();
+      if (!(await driver.hasEnded())) throw new Error(`not reached in ${SECONDS_TO_END} s of generic inputs, and no play.e2e.ts`);
+    }
+    await look('end');
+  });
+}
+
+test.describe('ergonomics report', () => {
+  test.setTimeout(150_000);
+  for (const id of ids) {
+    test(id, async ({ page }, testInfo) => {
+      const observations: Observation[] = [];
+      const notCovered: string[] = [];
+      try {
+        await observe(page, new Driver(page, 'phone', id), id, observations, notCovered);
+      } finally {
+        const attached: Attached = { blocking: BLOCKING, summary: summarise(id, observations, notCovered) };
+        await testInfo.attach(ATTACHMENT, { body: JSON.stringify(attached), contentType: 'application/json' });
+      }
+      expect(observations.length).toBeGreaterThan(0);
+      if (!BLOCKING) return;
+      const found = summarise(id, observations).defects.filter(isCertain);
+      expect(found.map(({ kind, text, detail, states }) => `${kind}: ${text} (${detail}) in ${states.join(', ')}`)).toEqual([]);
+    });
+  }
+});
+
+// The tool itself. These tests always count: a broken tool would report nothing.
+test.describe('ergonomics debugger', () => {
+  const [id] = ids;
+  const debuggerChunk = /\/ergo-[^/]*\.js$/;
+
+  test('is not loaded without the address parameter', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
+    const driver = new Driver(page, 'phone', id);
+    await driver.openFromCatalogue();
+    await driver.start();
+    expect(scripts.filter((path) => debuggerChunk.test(path))).toEqual([]);
+    expect(await page.evaluate(() => 'stpErgo' in window)).toBe(false);
+  });
+
+  test('shows the overlay, copies the report and knows the size of the phone stage', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const chunk = page.waitForRequest(debuggerChunk);
+    const driver = new Driver(page, 'phone', id);
+    await driver.openFromCatalogue('./?debug=ergo');
+    await chunk; // the same pattern proves nothing in the first test unless it matches here
+    await driver.start();
+    await expect(page.locator('.ergo-marks')).toBeVisible();
+    const report = await frameReport(page);
+    expect(report.game).toBe(id);
+    // PHONE_STAGE in src/ergo/check.ts must follow the layout of the shell.
+    expect(Math.abs(report.scale / report.phoneScale - 1), 'scale on the page against PHONE_STAGE').toBeLessThan(0.02);
+
+    const panel = page.locator('.ergo-panel');
+    await expect(panel.locator('summary')).toContainText(/^Ergo : \d+ défaut/);
+    await panel.locator('summary').tap();
+    await panel.getByRole('button', { name: 'Copier le rapport' }).tap();
+    await expect(panel.getByRole('button')).toHaveText('Rapport copié');
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as FrameReport;
+    expect(copied.game).toBe(id);
+    await driver.screenshot('overlay');
+    // The panel leaves the focus to the game.
+    await expect(page.locator('.stage canvas')).toBeFocused();
+  });
+});

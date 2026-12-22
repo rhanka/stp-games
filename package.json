@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "playwright test --project=games",
+    "ergonomics": "playwright test --project=ergonomics",
     "build": "vite build",
     "check": "npm run types && npm run test && npm run build"
   },

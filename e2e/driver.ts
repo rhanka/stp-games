@@ -49,8 +49,8 @@ export class Driver {
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
-  async openFromCatalogue() {
-    await this.page.goto('./');
+  async openFromCatalogue(address = './') {
+    await this.page.goto(address);
     const card = this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
     await expect(card).toBeVisible();
     await this.expectNoOverflow('catalogue');
@@ -116,11 +116,16 @@ export class Driver {
     await expect(this.pausePanel).toBeHidden();
   }
 
-  /** Leaves the round from the pause panel, then goes back to the catalogue. */
-  async quit() {
+  /** Leaves the round from the pause panel, back to the page of the game. */
+  async leaveRound() {
     await this.pause();
     await this.activate(this.button('Quitter la partie'));
     await expect(this.canvas).toHaveCount(0);
+  }
+
+  /** Leaves the round, then goes back to the catalogue. */
+  async quit() {
+    await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
     await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
     await expect(this.page.locator(`a.card[href="#/jeu/${this.id}"]`)).toBeVisible();
@@ -182,12 +187,16 @@ export class Driver {
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
   }
 
-  private async nextInput() {
+  async hasEnded() {
+    return this.endPanel.isVisible();
+  }
+
+  async nextInput() {
     await this.replayIfEnded();
     await this.inputs[this.turn++ % this.inputs.length]();
   }
 
-  private async replayIfEnded() {
+  async replayIfEnded() {
     if (!(await this.endPanel.isVisible())) return;
     await this.expectNoOverflow('end of the round');
     await this.activate(this.button('Rejouer'));

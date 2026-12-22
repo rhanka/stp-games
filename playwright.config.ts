@@ -5,7 +5,6 @@ const site = 'http://127.0.0.1:4173/stp-games/';
 
 export default defineConfig({
   testDir: 'e2e',
-  outputDir: 'e2e-output/results',
   forbidOnly: true,
   fullyParallel: true,
   // Software rendering is heavy: more workers would slow every game down.
@@ -16,7 +15,7 @@ export default defineConfig({
   // Shorter than the limit of the CI job, so that the screenshots are still uploaded.
   globalTimeout: 10 * 60_000,
   expect: { timeout: 10_000 },
-  reporter: process.env.CI ? [['list'], ['github']] : 'list',
+  reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts']],
   use: {
     baseURL: site,
     browserName: 'chromium',
@@ -25,6 +24,12 @@ export default defineConfig({
     // No film strip: capturing it would weigh on the main-thread measures.
     trace: { mode: 'retain-on-failure', screenshots: false },
   },
+  // Two projects, run by two commands: the time spent on the ergonomics report never shortens the game checks.
+  // Each has its own output directory, because a run empties the one of its project.
+  projects: [
+    { name: 'games', testMatch: 'games.spec.ts', outputDir: 'e2e-output/results' },
+    { name: 'ergonomics', testMatch: 'ergonomics.spec.ts', outputDir: 'e2e-output/ergonomics-results' },
+  ],
   webServer: {
     command: 'npx vite preview --base /stp-games/ --host 127.0.0.1 --port 4173 --strictPort',
     url: site,
