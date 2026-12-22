@@ -1,0 +1,46 @@
+# Core API for game lanes
+
+Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/core/` and `src/gl/`, never from another game.
+
+| Need | Import |
+| --- | --- |
+| Contract types | `../../core/contract` |
+| `randomInt`, `shuffled` on top of `ctx.random` | `../../core/random` |
+| `Color`, `Theme`, `Renderer` | `../../gl/types` |
+| `withAlpha`, `mix` | `../../gl/color` |
+| `signal`, `computed` | `@preact/signals` |
+| Test helpers (test files only) | `../../core/testing` |
+
+## Input
+
+- Arrows and the physical W, A, S, D keys (Z, Q, S, D on AZERTY) send the four directions. Enter and Space send `primary`.
+  Backspace, X and the right mouse button send `secondary`. Key auto-repeat is filtered out.
+- Escape and P belong to the shell (pause).
+- One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
+- A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes compares the `down` and `up` positions.
+- Positions can fall outside the view when the pointer leaves it during a drag.
+- There is no `secondary` on a touch screen: draw a button of at least 44 CSS px when the game needs one.
+  At 360 px wide, one logical unit is about `328 / view.width` CSS px, less when the height is the limit.
+
+## Loop
+
+- `update` stops while the game is paused and as soon as `outcome` is not null; `render` goes on.
+  Set `outcome` after the last animation, not before it.
+- Options arrive complete: a missing or unknown choice is replaced by its default.
+- `r.reducedMotion` tells `render` to draw the end state of an animation.
+
+## Tests
+
+```ts
+import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import module from './index';
+
+const game = module.create(createTestContext({ seed: 3, meta: module.meta, options: { mode: 'duo' } }));
+press(game, 'primary');
+tap(game, 40, 100);
+advance(game, 1.5); // seconds
+const r = createRecordingRenderer(module.meta.view);
+game.render(r);
+r.texts(); // strings drawn
+r.calls;   // every drawing call
+```
