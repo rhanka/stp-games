@@ -30,6 +30,8 @@ const meta: GameMeta = {
   players: 1,
   categories: ['cartes', 'reflexion'],
   view: VIEW,
+  // A pastime: there is some planning, but the deal decides much of the round.
+  educational: false,
   options: [
     {
       id: 'tirage',
