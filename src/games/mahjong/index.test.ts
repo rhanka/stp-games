@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import type { Color, Theme } from '../../gl/types';
 import { createRandom } from '../../core/random';
+import { type Ink, marksOf } from './art';
 import { type Cursor, buttonRect, BUTTONS, faceAt, fitBoard, type Frame, MIN_TOUCH, moveCursor, targetAt, tileAt, VIEW } from './board';
 import module from './index';
 import { LAYOUT_IDS, LAYOUT_SLOTS } from './layouts';
@@ -9,7 +11,7 @@ import { type Board, createLayout, deal, freeTiles, isFree, remaining, removePai
 import { en, fr, MAX_STATUS, nameOf, type Texts } from './texts';
 import { prepareCover } from '../../shell/catalogue/cover';
 import { choosePairs, type Kind, SETS } from './tiles';
-import { contrast, LOOK_2D, paletteOf } from './view';
+import { BLOCKED_INK, contrast, LOOK_2D, paletteOf } from './view';
 import { LOOK_3D } from './view3d';
 
 const { meta } = module;
@@ -465,10 +467,64 @@ describe('texts', () => {
   });
 });
 
-it('tells free tiles from blocked ones by their light and by their frame', () => {
+const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
+
+/** Fixed copy of the dark default theme, converted from oklch() to sRGB, for the colours used here. */
+const darkTheme: Theme = {
+  ...testTheme,
+  dark: true,
+  background: hex(0x080c10), surface: hex(0x0f141a), raised: hex(0x13191f), inverse: hex(0xeff2f5),
+  text: hex(0xeff2f5), textMuted: hex(0x8a939d), textInverse: hex(0x080c10), borderStrong: hex(0x474e56),
+  pieces: [hex(0x5386ac), hex(0xe89b3e), ...testTheme.pieces.slice(2, 4), hex(0x53af65), ...testTheme.pieces.slice(5)] as unknown as Theme['pieces'],
+};
+
+describe.each([['light', testTheme], ['dark', darkTheme]] as const)('drawings, %s theme', (_name, theme) => {
+  const palette = paletteOf(theme);
+
+  it('tells free tiles from blocked ones', () => {
+    expect(contrast(palette.face, palette.faceBlocked)).toBeGreaterThan(1.5);
+    expect(contrast(palette.frames.free, palette.face)).toBeGreaterThan(2);
+  });
+
+  it('keeps every drawing visible, also on a blocked tile', () => {
+    // The light parts and the holes lie on another ink, so they are not measured against the tile.
+    const inks = [...new Set([...SETS.images, ...SETS.familles].flatMap((kind) => marksOf(kind).map(({ ink }) => ink)))]
+      .filter((ink: Ink) => ink !== 'pale' && ink !== 'face' && ink !== 'dot');
+    expect(inks.length).toBeGreaterThan(8);
+    for (const ink of inks) {
+      expect(contrast(palette.inks[ink], palette.face), ink).toBeGreaterThanOrEqual(1.9);
+      expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeGreaterThanOrEqual(BLOCKED_INK);
+      expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeLessThan(contrast(palette.inks.ink, palette.face));
+    }
+  });
+});
+
+it('gives every tile its own shapes, whatever the colours', () => {
+  const kinds = [...new Set<Kind>([...SETS.images, ...SETS.familles])];
+  const shapes = kinds.map((kind) => JSON.stringify(marksOf(kind).map(({ ink: _ink, ...shape }) => shape)));
+  expect(new Set(shapes).size).toBe(kinds.length);
+});
+
+it('marks a hinted tile and one that blocks another in different places', () => {
+  const { frames } = paletteOf(testTheme);
+  const diamonds = (game: GameInstance, color: Color) => drawn(game, true)
+    .flatMap((call) => (call.method === 'rect' && call.args[4] === color && call.args[5]?.rotation ? [call.args] : []));
+  const game = create({ vue: '2d' });
+  tap(game, ...middleOf('hint'));
+  const { board, frame } = twin({ vue: '2d' });
+  const hinted = diamonds(game, frames.hinted).slice(0, 4).map(([left, , width]) => left + width / 2);
+  expect(hinted.length).toBe(4);
+  for (const at of hinted) expect(hinted.filter((other) => Math.abs(other - at) < 1).length).toBe(2); // two on each side
+  const blocked = remaining(board).find((tile) => !isFree(board, tile) && pointOn(board, frame, tile))!;
+  const point = pointOn(board, frame, blocked);
+  tap(game, point.x, point.y);
+  const marked = diamonds(game, frames.marked).slice(0, 4).map(([left, , width]) => left + width / 2);
+  expect(marked.length).toBe(4);
+  expect(new Set(marked.map(Math.round)).size).toBe(3); // left, middle twice, right
+});
+
+it('frames the free tiles only', () => {
   const palette = paletteOf(createRecordingRenderer().theme);
-  expect(contrast(palette.face, palette.faceBlocked)).toBeGreaterThan(1.5);
-  expect(contrast(palette.frames.free, palette.face)).toBeGreaterThan(2);
   const { board } = twin({ vue: '2d' });
   const frames = drawn(create({ vue: '2d' })).filter((call) => call.method === 'rect' && call.args[4] === palette.frames.free);
   expect(frames.length).toBe(freeTiles(board).length);

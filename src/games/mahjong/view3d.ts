@@ -12,7 +12,7 @@ import { type Mark, marksOf } from './art';
 import { type Frame, type Look, VIEW } from './board';
 import type { Spot } from './motion';
 import { type Board, isFree } from './rules';
-import { ART_SCALE, drawOver, frameWidth, type Palette, paletteOf, type Scene, type Style, styleOf } from './view';
+import { ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, paletteOf, type Scene, type Style, styleOf } from './view';
 import type { Kind } from './tiles';
 
 const PITCH = Math.PI / 3;
@@ -134,26 +134,25 @@ function drawTile(
     const marks = marksOf(kind);
     for (let i = 0; i < marks.length; i++) drawMark(r3, marks[i], RELIEF + i * RELIEF_STEP, inks[marks[i].ink]);
     const line = frameWidth(style);
-    if (line > 0) drawFrame(r3, width, depth, line, c.frames[style], style === 'hinted' || style === 'marked');
+    if (line > 0) drawFrame(r3, width, depth, line, c.frames[style], style === 'hinted' || style === 'marked' ? DIAMONDS[style] : []);
   }
   r3.pop();
 }
 
-/** Four bars along the edges, with diamonds in the corners for a tile to look at. */
-function drawFrame(r3: Renderer3D, width: number, depth: number, line: number, color: Color, corners: boolean): void {
+/** Four bars along the edges, with diamonds on them for a tile to look at. */
+function drawFrame(r3: Renderer3D, width: number, depth: number, line: number, color: Color, diamonds: (typeof DIAMONDS)['hinted']): void {
   const x = width / 2 - RADIUS * 0.6;
   const z = depth / 2 - RADIUS * 0.6;
   for (let side = -1; side <= 1; side += 2) {
     r3.box(side * (x - line / 2), 0, 0, line, 0.05, 2 * z, color);
     r3.box(0, 0, side * (z - line / 2), 2 * (x - line), 0.05, line, color);
-    if (!corners) continue;
-    for (let end = -1; end <= 1; end += 2) {
-      r3.push();
-      r3.translate(side * x, 0, end * z);
-      r3.rotateY(Math.PI / 4);
-      r3.box(0, 0, 0, 0.2, 0.14, 0.2, color);
-      r3.pop();
-    }
+  }
+  for (const [i, j] of diamonds) {
+    r3.push();
+    r3.translate(i * x, 0, j * z);
+    r3.rotateY(Math.PI / 4);
+    r3.box(0, 0, 0, 0.2, 0.14, 0.2, color);
+    r3.pop();
   }
 }
 

@@ -64,6 +64,9 @@ const FRAME_WIDTH: Readonly<Record<Style, number>> = { blocked: 0, free: 0.035, 
 /** Width of the frame for a tile of width 1. */
 export const frameWidth = (style: Style): number => FRAME_WIDTH[style];
 
+/** Least contrast of a drawing on a blocked tile. */
+export const BLOCKED_INK = 1.9;
+
 let last: { theme: Theme; palette: Palette } | null = null;
 
 /** Mixed once for each theme. */
@@ -94,7 +97,9 @@ function createPalette(theme: Theme): Palette {
     dot: theme.dark ? theme.background : theme.text,
     face,
   };
-  const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) => [ink, mix(color, faceBlocked, 0.45)])) as Record<Ink, Color>;
+  // Quieter than on a free tile, but still clear enough to plan ahead.
+  const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) =>
+    [ink, standOut(mix(color, faceBlocked, 0.3), faceBlocked, end, BLOCKED_INK)])) as Record<Ink, Color>;
   const accent = standOut(theme.accent, face, end, 3);
   return {
     table,
@@ -175,14 +180,19 @@ function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Styl
   if (line === 0) return;
   const color = c.frames[style];
   r.rect(x, y, width, height, color, { radius, stroke: line });
-  if (style === 'hinted' || style === 'marked') drawCorners(r, x, y, width, height, color);
+  if (style === 'hinted' || style === 'marked') drawDiamonds(r, style, x, y, width, height, color);
 }
 
-/** Diamonds in the four corners. */
-function drawCorners(r: Renderer, x: number, y: number, width: number, height: number, color: Color): void {
+/** In the corners of a hinted tile, in the middle of the sides of one that blocks another. In half sizes, from the middle. */
+export const DIAMONDS: Readonly<Record<'hinted' | 'marked', readonly (readonly [x: number, y: number])[]>> = {
+  hinted: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  marked: [[0, -1], [-1, 0], [1, 0], [0, 1]],
+};
+
+function drawDiamonds(r: Renderer, style: 'hinted' | 'marked', x: number, y: number, width: number, height: number, color: Color): void {
   const size = width * 0.2;
-  for (const [cx, cy] of [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]) {
-    r.rect(cx - size / 2, cy - size / 2, size, size, color, { rotation: Math.PI / 4 });
+  for (const [i, j] of DIAMONDS[style]) {
+    r.rect(x + ((i + 1) * width - size) / 2, y + ((j + 1) * height - size) / 2, size, size, color, { rotation: Math.PI / 4 });
   }
 }
 
