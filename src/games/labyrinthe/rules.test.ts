@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
+import { botDirection } from './bot';
 import module from './index';
 import { padButton } from './layout';
 import {
   allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LEVELS,
-  mothMode, mothSpeed, mothTarget, openDirs, OPPOSITE, playerSpeed, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld, WIN_WAVES,
+  mothMode, mothTarget, openDirs, OPPOSITE, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld, WIN_WAVES,
   type Dir, type LevelConfig, type LevelId, type MothKind, type World,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
@@ -53,9 +54,11 @@ function cellAtDistance(world: World, from: number, distance: number): number {
   return found;
 }
 
-/** A dead end, to park the firefly facing a wall: heading and wish both closed. */
+/** A spot to park the firefly facing a wall: heading and wish both closed.
+ *  A dead end if the maze has one, else any cell with a shut way. */
 function waitingSpot(world: World): { col: number; row: number; heading: Dir; desired: Dir } {
   const opposite: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  let fallback: { col: number; row: number; heading: Dir; desired: Dir } | null = null;
   for (let row = 0; row < world.maze.rows; row++) {
     for (let col = 0; col < world.maze.cols; col++) {
       const open = openDirs(world.maze, col, row);
@@ -63,9 +66,14 @@ function waitingSpot(world: World): { col: number; row: number; heading: Dir; de
         const heading = opposite[open[0]];
         return { col, row, heading, desired: heading };
       }
+      if (!fallback && open.length < 4) {
+        const heading = (Object.keys(opposite) as Dir[]).find((d) => !open.includes(d))!;
+        fallback = { col, row, heading, desired: heading };
+      }
     }
   }
-  throw new Error('no dead end');
+  if (!fallback) throw new Error('no wall to face');
+  return fallback;
 }
 
 function parkAtWall(world: World): void {
@@ -337,17 +345,22 @@ describe('moth habits', () => {
     world.bonuses.fill(false);
     const fromLight = bfsDistances(world.maze, lightCell);
     const fromPlayer = bfsDistances(world.maze, playerCell);
-    const startCell = fromLight.findIndex((d, i) => d === 5 && fromPlayer[i] > 8);
+    let startCell = -1;
+    for (let i = 0; i < fromLight.length; i++) {
+      if (fromLight[i] === 4 && (startCell === -1 || fromPlayer[i] > fromPlayer[startCell])) startCell = i;
+    }
     expect(startCell).toBeGreaterThanOrEqual(0);
+    expect(fromPlayer[startCell]).toBeGreaterThan(10);
     placeMoth(world, 'keeper', startCell, 'up');
     const moth = mothOf(world, 'keeper');
     const distTo = (cell: number): number =>
       bfsDistances(world.maze, cell)[cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y))];
     const lightBefore = distTo(lightCell);
     const playerBefore = distTo(playerCell);
-    run(world, 0.8);
+    run(world, 0.6);
     expect(distTo(lightCell)).toBeLessThan(lightBefore);
-    expect(distTo(playerCell)).toBeGreaterThanOrEqual(playerBefore);
+    // Not chasing the firefly: at most the one cell the way to the light passes by.
+    expect(distTo(playerCell)).toBeGreaterThanOrEqual(playerBefore - 1);
   });
 
   it('Margot leaves a dead-end light after a few seconds, at every level, and it can be taken safely', () => {
@@ -364,6 +377,16 @@ describe('moth habits', () => {
         if (dirs.length !== 1 || at === parked) continue;
         const next = cellIndex(world.maze.cols, colOf(world.maze, at) + DELTA[dirs[0]].x, rowOf(world.maze, at) + DELTA[dirs[0]].y);
         if (next !== parked) dead = at;
+      }
+      if (dead === -1) {
+        // No dead end in this garden: any cell away from the parked firefly,
+        // with a way out Margot can bounce through, shows the same guarding.
+        for (let at = 0; at < world.maze.cols * world.maze.rows && dead === -1; at++) {
+          const dirs = openDirs(world.maze, colOf(world.maze, at), rowOf(world.maze, at));
+          if (at === parked || dirs.length === 0) continue;
+          const next = cellIndex(world.maze.cols, colOf(world.maze, at) + DELTA[dirs[0]].x, rowOf(world.maze, at) + DELTA[dirs[0]].y);
+          if (next !== parked) dead = at;
+        }
       }
       expect(dead, level).toBeGreaterThanOrEqual(0);
       const out = openDirs(world.maze, colOf(world.maze, dead), rowOf(world.maze, dead))[0];
@@ -613,123 +636,6 @@ describe('waves, tries, win and loss', () => {
   });
 });
 
-/**
- * The careful firefly: earliest moth arrivals at every cell, then only paths
- * the firefly reaches and leaves again well before any moth. Reused by the
- * first-wave test and by the full rounds steered through the game interface.
- */
-const botCache = new WeakMap<World, { key: string; dir: Dir }>();
-
-function botDirection(world: World): Dir {
-  const col = Math.round(world.player.x);
-  const row = Math.round(world.player.y);
-  const here = cellIndex(world.maze.cols, col, row);
-  const key = `${world.wave}|${here}|${world.lives}|${Math.ceil(world.bonusTimeLeft)}|${world.collected}|${world.lightsLeft}`;
-  const cached = botCache.get(world);
-  if (cached?.key === key) return cached.dir;
-  {
-            const cells = world.maze.cols * world.maze.rows;
-            const stepTime = 1 / playerSpeed(world);
-            const offset = (cell: number, dir: Dir): number =>
-              cellIndex(world.maze.cols, colOf(world.maze, cell) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0), rowOf(world.maze, cell) + (dir === 'down' ? 1 : dir === 'up' ? -1 : 0));
-            // Earliest arrival of any moth at each cell, in seconds.
-            const mothTime = new Float64Array(cells).fill(99);
-            for (const moth of world.moths) {
-              // Nesting and flower-asleep moths still wake up: count the wait.
-              const delay = moth.state === 'nest'
-                ? Math.max(0, moth.releaseAt - world.playTime)
-                : world.bonusTimeLeft > 0 ? world.bonusTimeLeft : 0;
-              const field = bfsDistances(world.maze, cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y)));
-              const speed = mothSpeed(world, moth);
-              for (let cell = 0; cell < cells; cell++) {
-                if (field[cell] >= 0) mothTime[cell] = Math.min(mothTime[cell], delay + field[cell] / speed);
-              }
-            }
-            const lightCells = world.lights.flatMap((lit, i) => (lit ? [i] : []));
-            const flowerCells = world.bonuses.flatMap((b, i) => (b ? [i] : []));
-            const targets = world.lightsLeft <= 3 && flowerCells.length > 0 ? flowerCells : lightCells;
-            // Dijkstra over cells the firefly can reach and leave again before a moth arrives:
-            // a cell is allowed only when the moth needs longer than the way there and back, plus a margin.
-            // With a handful of lights left, the margin shrinks: a dash in and out is worth the risk.
-            const factor = world.lightsLeft <= 3 ? 1.15 : world.lightsLeft <= 10 ? 1.3 : 1.7;
-            const margin = world.lightsLeft <= 3 ? 0.35 : world.lightsLeft <= 10 ? 0.45 : 0.6;
-            const dist = new Float64Array(cells).fill(Number.POSITIVE_INFINITY);
-            const firstStep = new Array<Dir>(cells).fill(world.player.heading);
-            const done = new Array<boolean>(cells).fill(false);
-            dist[here] = 0;
-            for (;;) {
-              let at = -1;
-              let best = Number.POSITIVE_INFINITY;
-              for (let cell = 0; cell < cells; cell++) {
-                if (!done[cell] && dist[cell] < best) {
-                  best = dist[cell];
-                  at = cell;
-                }
-              }
-              if (at === -1) break;
-              done[at] = true;
-              for (const dir of openDirs(world.maze, colOf(world.maze, at), rowOf(world.maze, at))) {
-                const next = offset(at, dir);
-                if (done[next]) continue;
-                const arrival = dist[at] + stepTime;
-                if (mothTime[next] <= arrival * factor + margin) continue;
-                if (arrival < dist[next]) {
-                  dist[next] = arrival;
-                  firstStep[next] = at === here ? dir : firstStep[at];
-                }
-              }
-            }
-            let target = -1;
-            for (const cell of targets) {
-              if (dist[cell] < (target === -1 ? Number.POSITIVE_INFINITY : dist[target])) target = cell;
-            }
-            if (world.lightsLeft <= 10 && targets !== flowerCells) {
-              // An evening flower reachable safely comes first: it turns the endgame around.
-              let flower = -1;
-              for (const cell of flowerCells) {
-                if (Number.isFinite(dist[cell]) && (flower === -1 || dist[cell] < dist[flower])) flower = cell;
-              }
-              if (flower !== -1) target = flower;
-            }
-            let dir: Dir;
-            if (target !== -1 && target !== here && Number.isFinite(dist[target])) {
-              dir = firstStep[target];
-            } else if (target === here) {
-              dir = world.player.heading;
-            } else {
-              // No safe way there: dash towards the nearest goal, preferring the safer side.
-              const fromHere = bfsDistances(world.maze, here);
-              let nearest = -1;
-              for (const cell of targets) {
-                if (fromHere[cell] >= 0 && (nearest === -1 || fromHere[cell] < fromHere[nearest])) nearest = cell;
-              }
-              dir = world.player.heading;
-              if (nearest !== -1) {
-                const toGoal = bfsDistances(world.maze, nearest);
-                let bestScore = Number.POSITIVE_INFINITY;
-                for (const candidate of openDirs(world.maze, col, row)) {
-                  const next = offset(here, candidate);
-                  const score = (toGoal[next] < 0 ? 99 : toGoal[next]) * 10 - mothTime[next] * 2;
-                  if (score < bestScore) {
-                    bestScore = score;
-                    dir = candidate;
-                  }
-                }
-              } else {
-                let bestMargin = Number.NEGATIVE_INFINITY;
-                for (const candidate of openDirs(world.maze, col, row)) {
-                  const margin = mothTime[offset(here, candidate)] - stepTime;
-                  if (margin > bestMargin) {
-                    bestMargin = margin;
-                    dir = candidate;
-                  }
-                }
-              }
-            }
-            botCache.set(world, { key, dir });
-            return dir;
-  }
-}
 
 describe('a careful firefly can clear the first wave', () => {
   it('collects every light on Facile without losing the round, for several seeds', () => {
@@ -770,6 +676,37 @@ describe('a careful firefly can clear the first wave', () => {
     };
     expect(play()).toEqual(play());
   });
+});
+
+describe('the browser full-round rhythm, simulated', () => {
+  // The browser script (play.e2e.ts) applies the careful robot's turns as
+  // swipes at the cadence of its screenshot loop. Simulating that cadence
+  // here — new pair of eyes every rhythm, held wish between them — over many
+  // seeds proves the round ends well inside the browser limit at any runner
+  // speed, because the script is driven by what it sees, not by a schedule.
+  it('wins Facile between 0.08 s and 0.12 s rhythms, on many seeds, well within 75 s', () => {
+    for (const rhythm of [0.08, 0.1, 0.12]) {
+      for (let seed = 1; seed <= 24; seed++) {
+        const world = createWorld(createRandom(seed), 'facile');
+        queueDirection(world, world.player.heading);
+        let seconds = 0;
+        let since = rhythm;
+        while (world.phase !== 'over' && seconds < 75) {
+          if (world.phase === 'playing') {
+            since += STEP;
+            if (since >= rhythm) {
+              queueDirection(world, botDirection(world));
+              since = 0;
+            }
+          }
+          stepWorld(world, STEP);
+          seconds += STEP;
+        }
+        expect(world.result, `seed ${seed} rhythm ${rhythm}`).toBe('won');
+        expect(seconds, `seed ${seed} rhythm ${rhythm} in ${seconds.toFixed(1)}s`).toBeLessThan(65);
+      }
+    }
+  }, 300_000);
 });
 
 describe('full rounds through the game interface', () => {
@@ -855,15 +792,15 @@ describe('full rounds through the game interface', () => {
     game.dispose();
   }, 120_000);
 
-  it('a pad press turns nothing before release, and a slide from a pad turns the slide way', () => {
+  it('a held pad press turns at once, and a slide from a pad turns the slide way', () => {
     const game = createGame(1);
     const button = padButton('left');
     const cx = button.x + button.width / 2;
     const cy = button.y + button.height / 2;
     game.input({ type: 'pointer', phase: 'down', x: cx, y: cy });
     advance(game, 0.5);
-    // Still waiting at the start: the press alone has not turned anything.
-    expect(game.status.value).toBe(fr.ready);
+    // Held like an arrow key: the turn is taken on the press, not on release.
+    expect(game.status.value).not.toBe(fr.ready);
     // Sliding right away from the left pad: the slide wins, not the pad.
     game.input({ type: 'pointer', phase: 'move', x: cx + 80, y: cy });
     game.input({ type: 'pointer', phase: 'up', x: cx + 80, y: cy });

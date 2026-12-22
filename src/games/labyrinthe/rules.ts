@@ -45,22 +45,22 @@ export interface LevelConfig {
 
 export const LEVELS: Record<LevelId, LevelConfig> = {
   facile: {
-    cols: 9, rows: 13,
+    cols: 7, rows: 8,
     mothKinds: ['roamer', 'keeper'],
-    playerSpeed: 5.4, mothFactor: 0.34, releaseStep: 5.5,
-    trailLag: 6, flowers: 2, braid: 0.38,
+    playerSpeed: 6.4, mothFactor: 0.3, releaseStep: 6.0,
+    trailLag: 6, flowers: 2, braid: 0.25,
   },
   moyen: {
     cols: 11, rows: 15,
     mothKinds: ['keeper', 'tracker', 'roamer'],
-    playerSpeed: 5.9, mothFactor: 0.4, releaseStep: 3.0,
-    trailLag: 9, flowers: 3, braid: 0.22,
+    playerSpeed: 5.9, mothFactor: 0.55, releaseStep: 3.2,
+    trailLag: 8, flowers: 3, braid: 0.22,
   },
   difficile: {
     cols: 13, rows: 17,
     mothKinds: ['keeper', 'tracker', 'roamer', 'lurker'],
-    playerSpeed: 6.4, mothFactor: 0.8, releaseStep: 1.4,
-    trailLag: 4, flowers: 3, braid: 0.18,
+    playerSpeed: 6.4, mothFactor: 0.62, releaseStep: 2.2,
+    trailLag: 6, flowers: 3, braid: 0.18,
   },
 };
 
