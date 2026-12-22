@@ -3,7 +3,8 @@
 Small games for the whole family, in one web page. Free and open source. The interface is in French.
 
 - **Zero ads, zero payment.** Nothing to buy, nothing to unlock.
-- **Nothing leaves the device.** No account, no tracker, no chat, and no network call once the page is loaded.
+- **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.
+- **Installable, and playable offline.** Every game works without a connection from the second visit.
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
 Play at <https://rhanka.github.io/stp-games/>.
@@ -19,6 +20,13 @@ npm run dev
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
+
+## Installation and offline play
+
+- The build writes `dist/sw.js`, a service worker that stores every published file. `npm run dev` does not use it.
+- An update waits for the next start, or for the player to accept it on the catalogue. It never interrupts a round.
+- [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
+- The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.
 
 ## Add a game
 

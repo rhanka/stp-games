@@ -13,6 +13,7 @@
     "types": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "icons": "node scripts/icons.mjs",
     "check": "npm run types && npm run test && npm run build"
   },
   "dependencies": {
