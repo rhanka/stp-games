@@ -15,7 +15,9 @@ Add `?debug=ergo` before the `#`: `http://localhost:5173/?debug=ergo#/jeu/serpen
 - The panel, top left, lists the defects and copies the report as JSON.
 
 `?debug=ergo-data` records without showing anything; `stpErgo.report()` in the console gives the report of the last frame.
-Without the parameter, the code is not even downloaded.
+Without the parameter, the code is not even downloaded: the service worker does not store it either (`src/pwa/plugin.ts`).
+So it needs a connection, and the site at its current version. When it cannot load, the console says so and the app starts without it;
+after a deployment, close every tab of the site, or accept the update on the catalogue, then open the address again.
 
 ## Rules
 

@@ -157,6 +157,14 @@ test.describe('ergonomics debugger', () => {
     await driver.start();
     expect(scripts.filter((path) => debuggerChunk.test(path))).toEqual([]);
     expect(await page.evaluate(() => 'stpErgo' in window)).toBe(false);
+    // Nor does the service worker download it for offline play.
+    const stored = await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      const files = await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()));
+      return files.flat().map((request) => new URL(request.url).pathname);
+    });
+    expect(stored.some((path) => path.endsWith('.js'))).toBe(true);
+    expect(stored.filter((path) => debuggerChunk.test(path))).toEqual([]);
   });
 
   test('shows the overlay, copies the report and knows the size of the phone stage', async ({ page, context }) => {

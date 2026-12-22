@@ -15,6 +15,7 @@
     "e2e": "playwright test --project=games",
     "ergonomics": "playwright test --project=ergonomics",
     "build": "vite build",
+    "icons": "node scripts/icons.mjs",
     "check": "npm run types && npm run test && npm run build"
   },
   "dependencies": {
