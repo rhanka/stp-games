@@ -23,7 +23,18 @@ it('writes one table for all games, and one for each game with defects', () => {
     summarise('serpent', [{ state: 'start', mode: 'light', defects: [defect('covered', 'a|b')] }], ['end: not reached']),
     summarise('dames', [{ state: 'start', mode: 'light', defects: [] }]),
   ], false);
-  expect(text).toContain('| dames | 0 | 0 | start 1 |  |\n| serpent | 1 | 0 | start 1 | end: not reached |');
-  expect(text).toContain('| covered | a\\|b | 1, 2 | 1 \\| 2 | start | light |');
+  expect(text).toContain('| dames | 0 | 0 | 0 |  | start 1 |  |\n| serpent | 1 | 0 | 0 |  | start 1 | end: not reached |');
+  expect(text).toContain('| covered (new) | a\\|b | 1, 2 | 1 \\| 2 | start | light |');
   expect(text).not.toContain('### dames');
+});
+
+it('keeps the known defects in the report, by game and by kind, after the new ones', () => {
+  const known = { serpent: { small: 'texts of the scene', padding: 'the hint' }, dames: { covered: 'other game' } };
+  const observed = [{ state: 'start', mode: 'light' as const, defects: [defect('small', 'Fruits : 1'), defect('covered', 'Score')] }];
+  const summary = summarise('serpent', observed, [], { view: '3D', known });
+  expect(summary.defects.map(({ kind, known: why }) => [kind, why])).toEqual([['covered', null], ['small', 'texts of the scene']]);
+  expect(summary.unseen).toEqual(['padding']);
+  const text = toMarkdown([summary], false);
+  expect(text).toContain('| serpent, 3D | 1 | 1 | 0 | padding | start 1 |');
+  expect(text).toContain('| small (known) | Fruits : 1 |');
 });

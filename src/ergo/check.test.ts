@@ -35,6 +35,28 @@ function tile(r: Renderer, cursor: 'around' | 'over the badge') {
   if (cursor === 'around') badge();
 }
 
+describe('what can be touched on the canvas', () => {
+  const board = (r: Renderer, cell: number) => {
+    for (let i = 0; i < 64; i++) r.rect((i % 8) * cell, 40 + Math.floor(i / 8) * cell, cell, cell, i % 2 ? theme.surface : theme.raised);
+  };
+  const targets = (draw: (r: Renderer) => void) => check(draw).filter(({ kind }) => kind === 'canvas-target');
+
+  it('points at the squares of a board under 44 px, once', () => {
+    expect(targets((r) => board(r, 36))).toMatchObject([{ text: 'board of 8 x 8', detail: '40.3 px, minimum 44 px' }]);
+    expect(targets((r) => {
+      for (let i = 0; i < 16; i++) r.rect((i % 4) * 70, Math.floor(i / 4) * 70, 60, 60, theme.raised);
+    })).toEqual([]);
+  });
+
+  it('points at a button that is too low, not at a tall one', () => {
+    expect(targets((r) => {
+      r.rect(20, 100, 120, 30, theme.raised);
+      r.text('Marquer', 80, 115, 15, theme.text);
+    })).toMatchObject([{ text: 'Marquer', detail: '33.6 px, minimum 44 px' }]);
+    expect(targets((r) => button(r, 'Valider'))).toEqual([]);
+  });
+});
+
 describe('the defects found by eye', () => {
   it('finds an icon drawn over the label of a button', () => {
     const defects = check((r) => {

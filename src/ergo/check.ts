@@ -10,13 +10,14 @@ import {
   toShape, toTextBox,
 } from './shapes';
 
-export type DefectKind = 'covered' | 'crossing' | 'overlap' | 'padding' | 'outside' | 'small' | 'contrast' | 'duplicate' | 'offscreen' | 'shape-contrast';
+export type DefectKind = 'covered' | 'crossing' | 'overlap' | 'padding' | 'outside' | 'small' | 'contrast' | 'duplicate' | 'cut' | 'target' | 'shrink'
+  | 'offscreen' | 'shape-contrast' | 'canvas-target';
 
 /**
  * A person must look at these: a program cannot tell a meaningful shape from a decoration, nor a lost label from
- * the scenery of a scrolling world.
+ * the scenery of a scrolling world, nor what can be touched on the canvas.
  */
-export const TO_REVIEW: ReadonlySet<DefectKind> = new Set(['offscreen', 'shape-contrast']);
+export const TO_REVIEW: ReadonlySet<DefectKind> = new Set(['offscreen', 'shape-contrast', 'canvas-target']);
 
 export interface Defect {
   kind: DefectKind;
@@ -61,6 +62,9 @@ export const LIMITS = {
   textContrast: 4.5,
   largeTextContrast: 3,
   shapeContrast: 3,
+  target: 44, // CSS px
+  /** Share of its surface that the board has to keep at the end of a round: a little over half, so that a board cut by half is always caught. */
+  endArea: 0.55,
   /** Smaller contacts, in square CSS px, are smoothing or rounding. */
   contact: 3,
 } as const;
@@ -222,7 +226,52 @@ export function inspect({ view, theme, calls, measure, shell = {} }: Frame): Ins
     report('shape-contrast', name(low.shape), low.shape.bounds,
       `${low.ratio.toFixed(2)}:1, minimum ${LIMITS.shapeContrast}:1${low.count > 1 ? `, × ${low.count}` : ''}`);
   }
+  for (const { name: what, box, side } of smallTargets(shapes, contexts)) {
+    const size = side / px;
+    if (size < LIMITS.target - 0.5) report('canvas-target', what, box, `${size.toFixed(1)} px, minimum ${LIMITS.target} px`);
+  }
   return { texts, defects };
+}
+
+/** What looks like something to touch: the squares of a board, and the boxes that hold a label. */
+function smallTargets(shapes: readonly Shape[], contexts: readonly { text: TextBox; holder?: Shape; behind: boolean }[]) {
+  const found: { name: string; box: Box; side: number }[] = [];
+  const labels = new Map<Shape, string>();
+  for (const { text, holder, behind } of contexts) {
+    if (behind || holder?.method !== 'rect' || holder.short > 3 * text.size) continue;
+    labels.set(holder, labels.has(holder) ? `${labels.get(holder)} ${text.value}` : text.value);
+  }
+  for (const [shape, name] of labels) found.push({ name, box: shape.bounds, side: shape.short });
+
+  // At least three rows and three columns of shapes of one size, at an even distance: a finger has the whole square, gap included.
+  const sizes = new Map<string, Shape[]>();
+  for (const shape of shapes) {
+    if (shape.method !== 'rect' && shape.method !== 'circle') continue;
+    const key = `${shape.method} ${Math.round(shape.short)} ${Math.round(shape.long)}`;
+    sizes.set(key, [...(sizes.get(key) ?? []), shape]);
+  }
+  let least: { name: string; box: Box; side: number } | null = null;
+  for (const same of sizes.values()) {
+    if (same.length < 9) continue;
+    const columns = steps(same.map(({ center }) => center.x));
+    const rows = steps(same.map(({ center }) => center.y));
+    if (!columns || !rows || same[0].long > 1.1 * Math.max(columns.step, rows.step)) continue;
+    const side = Math.min(columns.step, rows.step);
+    // Small marks on a board are not its squares: they fill less than half of the step.
+    if (same[0].short < side / 2 || (least && least.side <= side)) continue;
+    least = { name: `board of ${columns.count} x ${rows.count}`, box: same[0].bounds, side };
+  }
+  return least ? [...found, least] : found;
+}
+
+/** The even distance between positions, or null for fewer than three of them or an uneven one. */
+function steps(values: number[]): { step: number; count: number } | null {
+  const sorted = [...values].sort((a, b) => a - b).filter((value, i, all) => i === 0 || value - all[i - 1] > 0.5);
+  if (sorted.length < 3) return null;
+  const gaps = sorted.slice(1).map((value, i) => value - sorted[i]);
+  const step = Math.min(...gaps);
+  const even = gaps.every((gap) => Math.abs(gap / step - Math.round(gap / step)) < 0.08);
+  return even ? { step, count: Math.round((sorted.at(-1)! - sorted[0]) / step) + 1 } : null;
 }
 
 /** Shortest way, under the limit, from the middle half of each side to an edge that `edgeAt` recognises. */

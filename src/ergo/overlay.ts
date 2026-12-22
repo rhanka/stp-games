@@ -11,8 +11,12 @@ const LABELS: Record<DefectKind, string> = {
   small: 'Texte trop petit',
   contrast: 'Contraste du texte',
   duplicate: 'Déjà affiché par la page',
+  cut: 'Texte coupé',
+  target: 'Commande trop petite',
+  shrink: 'Plateau trop réduit à la fin',
   offscreen: 'Texte hors de la vue (à vérifier)',
   'shape-contrast': 'Contraste de la forme (à vérifier)',
+  'canvas-target': 'Zone à toucher trop petite (à vérifier)',
 };
 
 const REFRESH = 500; // ms

@@ -6,6 +6,7 @@
 import { type Defect, inspect, phoneScale } from './check';
 import { createMeasure } from './measure';
 import { createOverlay } from './overlay';
+import { endBoard, inspectPage, readPage, type Size } from './page';
 import { type FrameSource, type Recording, recordFrames } from './record';
 import type { MeasureText, TextBox } from './shapes';
 
@@ -24,6 +25,11 @@ export interface FrameReport {
 export interface ErgoApi {
   /** Checks the last frame drawn; null when no game is on screen. */
   report(): FrameReport | null;
+  /** Checks the texts and the controls of the page around the canvas. Positions are in CSS px on this screen. */
+  page(): Defect[];
+  /** Size of the board now, then as the end panel would leave it; null when no game is on screen. */
+  board(): Size | null;
+  boardAtEnd(): Size | null;
   /** Shows or hides the overlay. */
   show(visible: boolean): void;
 }
@@ -78,6 +84,10 @@ export function start(source: FrameSource, visible: boolean): void {
     overlay?.remove();
     overlay = wanted ? createOverlay(report) : null;
   };
-  window.stpErgo = { report, show };
+  const board = () => {
+    const box = document.querySelector('.stage canvas')?.getBoundingClientRect();
+    return box ? { width: box.width, height: box.height } : null;
+  };
+  window.stpErgo = { report, page: () => inspectPage(readPage()), board, boardAtEnd: () => (last ? endBoard(last.view) : null), show };
   show(visible);
 }
