@@ -1,0 +1,723 @@
+import { signal } from '@preact/signals';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
+import type { Theme } from '../../gl/types';
+import { boardGeom, buttonRects, cellAt, hitButton, VIEW } from './layout';
+import type { BoardGeom } from './layout';
+import { FREE_LEVEL, levelById, LEVELS } from './levels';
+import {
+  adjacent,
+  type Fruit,
+  goalDone,
+  goalProgress,
+  hasPossibleMove,
+  hintMove,
+  type Placement,
+  type Plan,
+  planSwap,
+  shuffleBoard,
+  type RunState,
+  type Stage,
+  colOf,
+  createRun,
+  rowOf,
+} from './rules';
+import { fr } from './texts';
+import { createPalette, drawBoard, drawButtons, drawHud, type DisplayFruit, type Palette } from './view';
+import { createView3d, type View3D } from './view3d';
+
+const T = fr;
+const SWAP_TIME = 0.16;
+const POP_TIME = 0.2;
+const FALL_TIME = 0.26;
+const SHUFFLE_TIME = 0.3;
+const END_TIME = 0.55;
+const HINT_AFTER = 8;
+const DRAG_MIN = 12;
+
+type Mode = 'aventure' | 'libre';
+type Phase = 'idle' | 'swap' | 'pop' | 'fall' | 'shuffle' | 'ending';
+type ButtonId = 'prev' | 'next' | 'hint' | 'shuffle';
+
+const meta: GameMeta = {
+  id: 'verger',
+  title: 'Le Verger',
+  summary: 'Échange les fruits du verger, aligne-les pour les récolter et avance de niveau en niveau.',
+  learning: 'Repérer des alignements, anticiper les chutes et prévoir les effets des fruits spéciaux.',
+  rules: [
+    'Touche un fruit, puis un voisin pour les échanger, ou glisse depuis un fruit vers son voisin.',
+    'Aligne trois fruits pareils ou plus : ils sont récoltés, les autres tombent.',
+    'Quatre en ligne laissent un fruit rayé qui emporte sa ligne ou sa colonne.',
+    'Cinq en ligne laissent une corbeille qui récolte tout un genre de fruit.',
+    'Échanger deux fruits spéciaux les combine : à découvrir !',
+    'Chaque niveau a un but et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
+    'Au clavier : flèches pour viser, Entrée pour choisir, puis une flèche pour échanger.',
+  ],
+  players: 1,
+  view: VIEW,
+  options: [
+    {
+      id: 'mode',
+      label: 'Mode',
+      choices: [
+        { value: 'aventure', label: 'Aventure' },
+        { value: 'libre', label: 'Mode libre' },
+      ],
+      default: 'aventure',
+    },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [
+        { value: '2d', label: '2D' },
+        { value: '3d', label: '3D' },
+      ],
+      default: '2d',
+    },
+    {
+      id: 'niveau',
+      label: 'Niveau de départ',
+      choices: LEVELS.map((level) => ({ value: String(level.id), label: T.levelLabel(level.id, level.name) })),
+      default: '1',
+      when: { option: 'mode', value: 'aventure' },
+    },
+  ],
+};
+
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+interface DispPos {
+  x: number;
+  y: number;
+  scale: number;
+  alpha: number;
+}
+
+function placementsOf(state: RunState): Placement[] {
+  return state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special }] : []));
+}
+
+function posOfCell(state: RunState, cell: number): { x: number; y: number } {
+  return { x: colOf(state, cell) + 0.5, y: rowOf(state, cell) + 0.5 };
+}
+
+function goalText(state: RunState): string {
+  const { have, need } = goalProgress(state);
+  switch (state.level.goal.kind) {
+    case 'gather':
+      return T.gatherGoal(state.level.goal.fruit, have, need);
+    case 'free':
+      return T.freeGoal(have, need);
+    case 'moss':
+      return T.mossGoal(need - have, need);
+    case 'down':
+      return T.downGoal(have, need);
+  }
+}
+
+function create(ctx: GameContext): GameInstance {
+  const mode: Mode = ctx.options.mode === 'libre' ? 'libre' : 'aventure';
+  const is3d = ctx.options.vue === '3d';
+  let levelId = mode === 'libre' ? 0 : Number.parseInt(ctx.options.niveau ?? '1', 10) || 1;
+  let state: RunState;
+  let geom: BoardGeom;
+  let solid: View3D | null = null;
+  let segTopByCell: number[] = [];
+
+  let phase: Phase = 'idle';
+  let phaseT = 0;
+  let plan: Plan | null = null;
+  let stageIndex = 0;
+  let swapFrom: Placement[] = [];
+  let swapIds: { aId: number; bId: number; aCell: number; bCell: number } | null = null;
+  let shuffleFrom: Placement[] = [];
+  let pendingOutcome: Outcome | null = null;
+
+  let selected: Set<number> = new Set();
+  let cursor = -1;
+  let hintCells: Set<number> = new Set();
+  let hintActive = false;
+  let idleT = 0;
+  let hintT = 0;
+
+  let noticeText = '';
+  let noticeT = 0;
+  let bumpCells: number[] = [];
+  let bumpT = 0;
+
+  let gesture: { startX: number; startY: number; startCell: number; moved: boolean; dragTarget: number } | null = null;
+  let pressedCell = -1;
+  let pressedButton: ButtonId | null = null;
+
+  const displayPos = new Map<number, DispPos>();
+  const displayInfo = new Map<number, { type: number; special: Placement['special'] }>();
+  let cachedTheme: Theme | null = null;
+  let cachedPalette: Palette | null = null;
+
+  const status = signal('');
+  const score = signal(0);
+  const outcome = signal<Outcome | null>(null);
+
+  const paletteFor = (theme: Theme): Palette => {
+    if (theme !== cachedTheme || !cachedPalette) {
+      cachedTheme = theme;
+      cachedPalette = createPalette(theme);
+    }
+    return cachedPalette;
+  };
+
+  const computeSegTops = () => {
+    segTopByCell = Array<number>(state.cols * state.rows).fill(0);
+    for (let c = 0; c < state.cols; c++) {
+      let top = -1;
+      for (let r = 0; r < state.rows; r++) {
+        const cell = r * state.cols + c;
+        if (state.playable[cell]) {
+          if (top < 0) top = r;
+          segTopByCell[cell] = top;
+        } else top = -1;
+      }
+    }
+  };
+
+  const firstPlayable = () => state.playable.findIndex(Boolean);
+
+  const setLevel = (id: number) => {
+    levelId = mode === 'libre' ? 0 : Math.max(1, Math.min(LEVELS.length, id || 1));
+    state = createRun(mode === 'libre' ? FREE_LEVEL : levelById(levelId), ctx.random);
+    geom = boardGeom(state.cols, state.rows);
+    solid = is3d ? createView3d(host) : null;
+    computeSegTops();
+    phase = 'idle';
+    phaseT = 0;
+    plan = null;
+    stageIndex = 0;
+    pendingOutcome = null;
+    selected = new Set();
+    hintCells = new Set();
+    hintActive = false;
+    idleT = 0;
+    noticeText = mode === 'libre' ? T.msgFreeMode : '';
+    noticeT = mode === 'libre' ? 2.5 : 0;
+    cursor = firstPlayable();
+    score.value = state.score;
+    refreshDisplay();
+    status.value = mode === 'libre' ? T.msgFreeMode : idleStatus();
+  };
+
+  const idleStatus = () =>
+    T.statusLine(
+      Number.isFinite(state.movesLeft) ? T.movesLeft(state.movesLeft) : T.freeMoves,
+      mode === 'libre' ? T.freeLabel : goalText(state),
+    );
+
+  const computeStatus = (): string => {
+    if (outcome.value) return status.value;
+    if (noticeT > 0 && noticeText) return noticeText;
+    if (hintActive && hintCells.size > 0) return T.msgHint;
+    if (phase !== 'idle' && plan && plan.chain > 1 && stageIndex > 0) return T.msgChain(stageIndex + 1);
+    return idleStatus();
+  };
+
+  const say = (text: string, seconds: number) => {
+    noticeText = text;
+    noticeT = seconds;
+  };
+
+  const clearHint = () => {
+    hintCells = new Set();
+    hintActive = false;
+  };
+
+  const showHint = () => {
+    const move = hintMove(state);
+    if (!move) return;
+    hintCells = new Set([move.a, move.b]);
+    hintActive = true;
+    hintT = 0;
+  };
+
+  const stage = (): Stage | null => plan?.stages[stageIndex] ?? null;
+
+  const setDisplay = (placements: readonly Placement[], place: (p: Placement) => DispPos) => {
+    displayPos.clear();
+    displayInfo.clear();
+    for (const p of placements) {
+      displayInfo.set(p.id, { type: p.type, special: p.special });
+      displayPos.set(p.id, place(p));
+    }
+  };
+
+  const refreshDisplay = () => {
+    if (phase === 'swap' && plan && swapIds) {
+      const e = easeOut(Math.min(1, phaseT / SWAP_TIME));
+      const fromPos = new Map(swapFrom.map((p) => [p.id, posOfCell(state, p.cell)]));
+      const aFrom = fromPos.get(swapIds.aId) as { x: number; y: number };
+      const bFrom = fromPos.get(swapIds.bId) as { x: number; y: number };
+      const aTo = posOfCell(state, swapIds.bCell);
+      const bTo = posOfCell(state, swapIds.aCell);
+      setDisplay(swapFrom, (p) => {
+        if (p.id === swapIds?.aId) return { x: lerp(aFrom.x, aTo.x, e), y: lerp(aFrom.y, aTo.y, e), scale: 1, alpha: 1 };
+        if (p.id === swapIds?.bId) return { x: lerp(bFrom.x, bTo.x, e), y: lerp(bFrom.y, bTo.y, e), scale: 1, alpha: 1 };
+        const pos = fromPos.get(p.id) as { x: number; y: number };
+        return { x: pos.x, y: pos.y, scale: 1, alpha: 1 };
+      });
+    } else if ((phase === 'pop' || phase === 'fall') && stage()) {
+      const st = stage() as Stage;
+      if (phase === 'pop') {
+        const e = easeOut(Math.min(1, phaseT / POP_TIME));
+        const clearedCells = new Set(st.cleared);
+        const createdById = new Map(st.created.map((c) => [c.id, c.kind]));
+        setDisplay(st.placementBefore, (p) => {
+          const pos = posOfCell(state, p.cell);
+          if (clearedCells.has(p.cell)) return { ...pos, scale: Math.max(0.05, 1 - e * 0.9), alpha: 1 - e };
+          if (createdById.has(p.id)) {
+            displayInfo.set(p.id, { type: p.type, special: createdById.get(p.id) as Placement['special'] });
+            return { ...pos, scale: 0.4 + 0.6 * e, alpha: 1 };
+          }
+          return { ...pos, scale: 1, alpha: 1 };
+        });
+      } else {
+        const raw = Math.min(1, phaseT / FALL_TIME);
+        const e = raw * raw;
+        const beforeById = new Map(st.placementBefore.map((p) => [p.id, p]));
+        const spawnedBySegment = new Map<number, Placement[]>();
+        for (const p of st.placementAfter) {
+          if (!beforeById.has(p.id)) {
+            const seg = segTopByCell[p.cell] * 100 + colOf(state, p.cell);
+            spawnedBySegment.set(seg, [...(spawnedBySegment.get(seg) ?? []), p]);
+          }
+        }
+        const spawnStart = new Map<number, number>();
+        for (const group of spawnedBySegment.values()) {
+          const sorted = [...group].sort((x, y) => rowOf(state, x.cell) - rowOf(state, y.cell));
+          sorted.forEach((p, i) => {
+            const segTop = segTopByCell[p.cell];
+            spawnStart.set(p.id, segTop - 1 - (sorted.length - 1 - i));
+          });
+        }
+        setDisplay(st.placementAfter, (p) => {
+          const to = posOfCell(state, p.cell);
+          const before = beforeById.get(p.id);
+          if (before) {
+            const from = posOfCell(state, before.cell);
+            return { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e), scale: 1, alpha: 1 };
+          }
+          const startY = (spawnStart.get(p.id) ?? rowOf(state, p.cell) - 2) + 0.5;
+          return { x: to.x, y: lerp(startY, to.y, e), scale: 1, alpha: 1 };
+        });
+      }
+    } else if (phase === 'shuffle') {
+      const e = easeOut(Math.min(1, phaseT / SHUFFLE_TIME));
+      const beforeById = new Map(shuffleFrom.map((p) => [p.id, p]));
+      setDisplay(placementsOf(state), (p) => {
+        const to = posOfCell(state, p.cell);
+        const before = beforeById.get(p.id);
+        if (!before) return { ...to, scale: 1, alpha: 1 };
+        const from = posOfCell(state, before.cell);
+        return { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e), scale: 1, alpha: 1 };
+      });
+    } else {
+      setDisplay(placementsOf(state), (p) => ({ ...posOfCell(state, p.cell), scale: 1, alpha: 1 }));
+    }
+    if (bumpT > 0 && bumpCells.length) {
+      const offset = Math.sin((bumpT / 0.22) * Math.PI) * 0.14 * (bumpCells.length ? 1 : 0);
+      for (const cell of bumpCells) {
+        const f = state.fruit[cell];
+        const pos = f ? displayPos.get(f.id) : undefined;
+        if (pos) pos.x += offset;
+      }
+    }
+  };
+
+  const buildDisplay = (finalState: boolean): DisplayFruit[] => {
+    if (finalState) return finalDisplay();
+    return [...displayPos.entries()].flatMap(([id, pos]) => {
+      const info = displayInfo.get(id);
+      if (!info || pos.alpha <= 0.02) return [];
+      return [{ id, type: info.type, special: info.special, x: pos.x, y: pos.y, scale: pos.scale, alpha: pos.alpha, leaf: state.leaves.has(id) }];
+    });
+  };
+
+  const finalDisplay = (): DisplayFruit[] => {
+    let placements: readonly Placement[];
+    if (phase === 'swap' && stage()) placements = stage()?.placementBefore ?? placementsOf(state);
+    else if (phase === 'pop' && stage()) {
+      const st = stage() as Stage;
+      const createdById = new Map(st.created.map((c) => [c.id, c.kind]));
+      placements = st.placementBefore.flatMap((p) => {
+        if (st.cleared.includes(p.cell)) return [];
+        const kind = createdById.get(p.id);
+        return [kind ? { ...p, special: kind } : p];
+      });
+    } else if (phase === 'fall' && stage()) placements = stage()?.placementAfter ?? placementsOf(state);
+    else placements = placementsOf(state);
+    return placements.map((p) => {
+      const pos = posOfCell(state, p.cell);
+      return { id: p.id, type: p.type, special: p.special, x: pos.x, y: pos.y, scale: 1, alpha: 1, leaf: state.leaves.has(p.id) };
+    });
+  };
+
+  const host = {
+    state: () => state,
+    display: () => buildDisplay(false),
+    finalDisplay: () => finalDisplay(),
+    geom: () => geom,
+    selected: () => selected,
+    cursor: () => cursor,
+    hint: () => hintCells,
+  };
+
+  const finishPlan = () => {
+    plan = null;
+    selected = new Set();
+    if (mode === 'aventure' && goalDone(state)) {
+      pendingOutcome = { result: 'won', score: state.score, message: T.msgWin(state.level.id, state.level.name) };
+      phase = 'ending';
+      phaseT = 0;
+      return;
+    }
+    if (mode === 'aventure' && Number.isFinite(state.movesLeft) && state.movesLeft <= 0) {
+      pendingOutcome = { result: 'lost', score: state.score, message: T.msgLose(state.level.id, state.level.name) };
+      phase = 'ending';
+      phaseT = 0;
+      return;
+    }
+    if (!hasPossibleMove(state)) {
+      shuffleFrom = placementsOf(state);
+      if (shuffleBoard(state, ctx.random)) {
+        phase = 'shuffle';
+        phaseT = 0;
+        say(T.msgShuffle, 2.2);
+        return;
+      }
+    }
+    phase = 'idle';
+    phaseT = 0;
+    idleT = 0;
+  };
+
+  const planMessage = (p: Plan): string | null => {
+    if (p.kind === 'combo' || p.kind === 'basketCombo') return T.msgCombo;
+    if (p.kind === 'basket') return T.msgBasket;
+    if (p.chain > 1) return T.msgChain(p.chain);
+    const made = p.created.find((c) => c.kind === 'row');
+    if (made) return T.msgSpecialLine;
+    const madeCol = p.created.find((c) => c.kind === 'col');
+    if (madeCol) return T.msgSpecialColumn;
+    return null;
+  };
+
+  const trySwap = (a: number, b: number): boolean => {
+    if (phase !== 'idle') {
+      say(T.msgBusy, 1);
+      return false;
+    }
+    const fa = state.fruit[a] as Fruit;
+    const fb = state.fruit[b] as Fruit;
+    const from = placementsOf(state);
+    const result = planSwap(state, { a, b }, ctx.random, true);
+    if (!result) {
+      bumpCells = [a, b];
+      bumpT = 0.22;
+      selected = new Set([a]);
+      cursor = a;
+      say(T.msgInvalid, 1.8);
+      idleT = 0;
+      return false;
+    }
+    plan = result;
+    stageIndex = 0;
+    swapFrom = from;
+    swapIds = { aId: fa.id, bId: fb.id, aCell: a, bCell: b };
+    selected = new Set();
+    clearHint();
+    cursor = b;
+    phase = 'swap';
+    phaseT = 0;
+    idleT = 0;
+    const message = planMessage(result);
+    if (message) say(message, 1.8);
+    return true;
+  };
+
+  const neighbourIn = (cell: number, dir: 'up' | 'down' | 'left' | 'right'): number => {
+    const c = colOf(state, cell);
+    const r = rowOf(state, cell);
+    const nc = c + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0);
+    const nr = r + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0);
+    if (nc < 0 || nr < 0 || nc >= state.cols || nr >= state.rows) return -1;
+    const at = nr * state.cols + nc;
+    return state.playable[at] ? at : -1;
+  };
+
+  const tapCell = (cell: number) => {
+    if (selected.has(cell)) {
+      selected = new Set();
+      return;
+    }
+    if (selected.size === 1) {
+      const [only] = [...selected];
+      if (adjacent(state, only, cell)) {
+        trySwap(only, cell);
+        return;
+      }
+    }
+    selected = new Set([cell]);
+    cursor = cell;
+    say(T.msgSelected, 1.4);
+  };
+
+  const activateButton = (id: ButtonId) => {
+    if (phase !== 'idle') {
+      say(T.msgBusy, 1);
+      return;
+    }
+    idleT = 0;
+    if (id === 'hint') {
+      showHint();
+      if (hintCells.size === 0) say(T.msgShuffle, 1.8);
+    } else if (id === 'shuffle') {
+      shuffleFrom = placementsOf(state);
+      if (shuffleBoard(state, ctx.random)) {
+        phase = 'shuffle';
+        phaseT = 0;
+        say(T.msgShuffle, 2.2);
+      }
+    } else if (id === 'prev' && mode === 'aventure') {
+      setLevel(levelId - 1 < 1 ? LEVELS.length : levelId - 1);
+    } else if (id === 'next' && mode === 'aventure') {
+      setLevel(levelId + 1 > LEVELS.length ? 1 : levelId + 1);
+    }
+  };
+
+  const buttonAt = (x: number, y: number): ButtonId | null => {
+    const rects = buttonRects(mode);
+    for (const id of ['prev', 'next', 'hint', 'shuffle'] as const) {
+      if (hitButton(rects[id], x, y)) return id;
+    }
+    return null;
+  };
+
+  const pickCellPoint = (x: number, y: number): number => {
+    if (solid) {
+      const cell = solid.cellAtPoint(x, y);
+      return cell >= 0 && state.playable[cell] ? cell : -1;
+    }
+    const cell = cellAt(geom, x, y);
+    return cell >= 0 && state.playable[cell] ? cell : -1;
+  };
+
+  const input = (event: InputEvent) => {
+    if (outcome.value) return;
+    if (event.type === 'action') {
+      if (event.phase === 'up') return;
+      idleT = 0;
+      if (event.action === 'secondary') {
+        selected = new Set();
+        clearHint();
+        return;
+      }
+      if (phase !== 'idle') {
+        say(T.msgBusy, 1);
+        return;
+      }
+      clearHint();
+      if (event.action === 'primary') {
+        if (cursor >= 0 && state.playable[cursor]) {
+          if (selected.has(cursor)) selected = new Set();
+          else {
+            selected = new Set([cursor]);
+            say(T.msgSelected, 1.4);
+          }
+        }
+        return;
+      }
+      const dir = event.action;
+      if (selected.size === 1) {
+        const [only] = [...selected];
+        const target = neighbourIn(only, dir);
+        if (target < 0) {
+          bumpCells = [only];
+          bumpT = 0.22;
+          say(T.msgEdge, 1.2);
+          return;
+        }
+        trySwap(only, target);
+        return;
+      }
+      const target = cursor >= 0 ? neighbourIn(cursor, dir) : -1;
+      if (target < 0) {
+        say(T.msgEdge, 1.2);
+        return;
+      }
+      cursor = target;
+      return;
+    }
+    if (event.type === 'swipe') return;
+    // Pointer. Hover moves do nothing; what is pressed is what the release plays.
+    if (event.phase === 'down') {
+      idleT = 0;
+      clearHint();
+      const button = buttonAt(event.x, event.y);
+      if (button) {
+        pressedButton = button;
+        gesture = null;
+        pressedCell = -1;
+        return;
+      }
+      pressedButton = null;
+      if (phase !== 'idle') {
+        say(T.msgBusy, 1);
+        gesture = null;
+        return;
+      }
+      const cell = pickCellPoint(event.x, event.y);
+      gesture = { startX: event.x, startY: event.y, startCell: cell, moved: false, dragTarget: -1 };
+      pressedCell = cell;
+      if (cell >= 0) cursor = cell;
+      return;
+    }
+    if (event.phase === 'move') {
+      if (!gesture || gesture.startCell < 0) return;
+      const dx = event.x - gesture.startX;
+      const dy = event.y - gesture.startY;
+      const distance = Math.hypot(dx, dy);
+      const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
+      if (distance >= threshold) {
+        gesture.moved = true;
+        const dir =
+          Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+        gesture.dragTarget = neighbourIn(gesture.startCell, dir);
+        pressedCell = gesture.dragTarget >= 0 ? gesture.dragTarget : gesture.startCell;
+      } else {
+        pressedCell = gesture.startCell;
+      }
+      return;
+    }
+    if (event.phase === 'cancel') {
+      gesture = null;
+      pressedCell = -1;
+      pressedButton = null;
+      return;
+    }
+    // up
+    if (pressedButton) {
+      const id = pressedButton;
+      pressedButton = null;
+      if (buttonAt(event.x, event.y) === id) activateButton(id);
+      return;
+    }
+    pressedCell = -1;
+    if (!gesture) return;
+    const done = gesture;
+    gesture = null;
+    if (phase !== 'idle') {
+      say(T.msgBusy, 1);
+      return;
+    }
+    if (done.startCell < 0) {
+      say(T.msgTapFruit, 1.4);
+      return;
+    }
+    if (done.moved) {
+      if (done.dragTarget >= 0) {
+        selected = new Set([done.startCell]);
+        trySwap(done.startCell, done.dragTarget);
+      } else {
+        bumpCells = [done.startCell];
+        bumpT = 0.22;
+        say(T.msgEdge, 1.2);
+      }
+      return;
+    }
+    tapCell(done.startCell);
+  };
+
+  const update = (dt: number) => {
+    if (outcome.value) return;
+    score.value = state.score;
+    if (noticeT > 0) noticeT = Math.max(0, noticeT - dt);
+    if (bumpT > 0) bumpT = Math.max(0, bumpT - dt);
+    if (phase !== 'idle') {
+      phaseT += dt;
+      let guard = 0;
+      while (guard++ < 8) {
+        if (phase === 'swap' && phaseT >= SWAP_TIME) {
+          phase = 'pop';
+          phaseT -= SWAP_TIME;
+        } else if (phase === 'pop' && phaseT >= POP_TIME) {
+          phase = 'fall';
+          phaseT -= POP_TIME;
+        } else if (phase === 'fall' && phaseT >= FALL_TIME) {
+          phaseT -= FALL_TIME;
+          stageIndex++;
+          if (plan && stageIndex < plan.stages.length) {
+            phase = 'pop';
+          } else {
+            finishPlan();
+            break;
+          }
+        } else if (phase === 'shuffle' && phaseT >= SHUFFLE_TIME) {
+          phase = 'idle';
+          phaseT = 0;
+          idleT = 0;
+        } else if (phase === 'ending' && phaseT >= END_TIME) {
+          if (pendingOutcome) outcome.value = pendingOutcome;
+          phase = 'idle';
+          phaseT = 0;
+        } else break;
+      }
+    } else {
+      phaseT = 0;
+      idleT += dt;
+      hintT += dt;
+      if (idleT >= HINT_AFTER && !hintActive) showHint();
+    }
+    refreshDisplay();
+    status.value = computeStatus();
+  };
+
+  const render = (r: Renderer) => {
+    const palette = paletteFor(r.theme);
+    if (!solid) r.clear();
+    const hudInfo = {
+      levelText: mode === 'libre' ? T.freeLabel : T.levelShort(state.level.id),
+      goalText: mode === 'libre' ? T.freeMoves : goalText(state),
+      movesText: Number.isFinite(state.movesLeft) ? T.movesLeft(state.movesLeft) : String(state.score),
+      goalFruit: mode === 'aventure' && state.level.goal.kind === 'gather' ? state.level.goal.fruit : -1,
+    };
+    if (!solid) {
+      drawBoard(r, palette, state, buildDisplay(r.reducedMotion), geom, {
+        selected,
+        cursor,
+        hint: hintCells,
+        hintPulse: (hintT * 1.6) % 1,
+        pressedCell,
+      });
+    }
+    drawHud(r, palette, hudInfo);
+    drawButtons(r, T, mode, pressedButton);
+  };
+
+  setLevel(levelId);
+
+  const game: GameInstance = {
+    status,
+    score,
+    outcome,
+    input,
+    update,
+    render,
+    dispose: () => {
+      gesture = null;
+      pressedCell = -1;
+      pressedButton = null;
+    },
+  };
+  if (solid) game.render3d = (r3) => solid?.draw(r3);
+  return game;
+}
+
+const module: GameModule = { meta, create };
+export default module;

@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
+import { createRandom } from '../../core/random';
+import { boardGeom, buttonRects, centreX, centreY } from './layout';
+import { FREE_LEVEL, levelById } from './levels';
+import module from './index';
+import {
+  colOf,
+  createRun,
+  neighbours,
+  planSwap,
+  possibleMoves,
+  rowOf,
+  shuffleBoard,
+  solveRun,
+  type RunState,
+  type Swap,
+} from './rules';
+import { fr } from './texts';
+
+const { meta } = module;
+
+/** The rules run a session with the same seed would live, solved by the test player. */
+function mirror(levelId: number, seed: number, mode: 'best' | 'worst' = 'best') {
+  const random = createRandom(seed);
+  const state = createRun(levelById(levelId), random);
+  const firstPlayable = state.playable.findIndex(Boolean);
+  const { won, swaps } = solveRun(state, random, mode);
+  return { state, won, swaps, firstPlayable, finalScore: state.score };
+}
+
+function createGame(seed: number, options: Record<string, string>): GameInstance {
+  return module.create(createTestContext({ seed, meta, options }));
+}
+
+/** Taps both cells of every swap, letting each plan finish animating. */
+function playByTouch(game: GameInstance, levelId: number, swaps: readonly Swap[]) {
+  const level = levelById(levelId);
+  const geom = boardGeom(level.cols, level.rows);
+  for (const swap of swaps) {
+    tap(game, centreX(geom, colOf(level, swap.a)), centreY(geom, rowOf(level, swap.a)));
+    tap(game, centreX(geom, colOf(level, swap.b)), centreY(geom, rowOf(level, swap.b)));
+    advance(game, 6);
+    if (game.outcome.value) return;
+  }
+}
+
+type Dir = 'up' | 'down' | 'left' | 'right';
+
+/** Arrow presses walking the cursor from one cell to another over playable cells. */
+function pathBetween(state: RunState, from: number, to: number): Dir[] {
+  if (from === to) return [];
+  const previous = new Map<number, number>([[from, -1]]);
+  const queue = [from];
+  for (let head = 0; head < queue.length; head++) {
+    for (const next of neighbours(state, queue[head])) {
+      if (!previous.has(next)) {
+        previous.set(next, queue[head]);
+        queue.push(next);
+      }
+    }
+  }
+  const dirs: Dir[] = [];
+  let at = to;
+  while (at !== from && at >= 0) {
+    const before = previous.get(at) as number;
+    const dc = colOf(state, at) - colOf(state, before);
+    const dr = rowOf(state, at) - rowOf(state, before);
+    dirs.unshift(dr < 0 ? 'up' : dr > 0 ? 'down' : dc < 0 ? 'left' : 'right');
+    at = before;
+  }
+  return dirs;
+}
+
+/** Plays every swap at the keyboard, collecting the status story along the way. */
+function playByKeyboard(game: GameInstance, levelId: number, swaps: readonly Swap[], firstPlayable: number): string[] {
+  const playableState = createRun(levelById(levelId), createRandom(1));
+  let cursor = firstPlayable;
+  const story: string[] = [];
+  for (const swap of swaps) {
+    for (const dir of pathBetween(playableState, cursor, swap.a)) press(game, dir);
+    press(game, 'primary');
+    const dc = colOf(playableState, swap.b) - colOf(playableState, swap.a);
+    const dr = rowOf(playableState, swap.b) - rowOf(playableState, swap.a);
+    press(game, dr < 0 ? 'up' : dr > 0 ? 'down' : dc < 0 ? 'left' : 'right');
+    cursor = swap.b;
+    advance(game, 0.7);
+    story.push(game.status.value, String(game.score.value));
+    advance(game, 5.3);
+    if (game.outcome.value) break;
+  }
+  return story;
+}
+
+describe('a full round by touch', () => {
+  it('wins a moss level and lands on the mirrored score', { timeout: 120_000 }, () => {
+    const { swaps, won, finalScore } = mirror(5, 11);
+    expect(won).toBe(true);
+    expect(swaps.length).toBeGreaterThan(2);
+    const game = createGame(11, { niveau: '5', vue: '2d' });
+    playByTouch(game, 5, swaps);
+    advance(game, 1);
+    expect(game.outcome.value?.result).toBe('won');
+    expect(game.score.value).toBe(finalScore);
+  });
+
+  it('swaps by dragging a finger to the neighbouring fruit', () => {
+    const level = levelById(2);
+    const probe = createRun(level, createRandom(11));
+    const move = possibleMoves(probe).find(
+      (s) => rowOf(probe, s.a) === rowOf(probe, s.b) && colOf(probe, s.b) === colOf(probe, s.a) + 1,
+    );
+    expect(move).toBeDefined();
+    const game = createGame(11, { niveau: '2', vue: '2d' });
+    const geom = boardGeom(level.cols, level.rows);
+    const x = centreX(geom, colOf(level, move?.a as number));
+    const y = centreY(geom, rowOf(level, move?.a as number));
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.input({ type: 'pointer', phase: 'move', x: x + 30, y });
+    game.input({ type: 'pointer', phase: 'up', x: x + 30, y });
+    advance(game, 3);
+    expect(game.score.value).toBeGreaterThan(0);
+    expect(game.outcome.value).toBeNull();
+  });
+});
+
+describe('a full round by keyboard', () => {
+  it('wins a crate level with arrows and Enter', { timeout: 120_000 }, () => {
+    const { swaps, won, firstPlayable, finalScore } = mirror(12, 11);
+    expect(won).toBe(true);
+    const game = createGame(11, { niveau: '12', vue: '2d' });
+    playByKeyboard(game, 12, swaps, firstPlayable);
+    advance(game, 1);
+    expect(game.outcome.value?.result).toBe('won');
+    expect(game.score.value).toBe(finalScore);
+  });
+});
+
+describe('both ends of a round', () => {
+  it('loses when the moves run out with the goal unmet', { timeout: 300_000 }, () => {
+    let found: ReturnType<typeof mirror> | null = null;
+    let seedUsed = 0;
+    for (const seed of [11, 99, 7, 23, 4, 42]) {
+      const attempt = mirror(41, seed, 'worst');
+      if (!attempt.won) {
+        found = attempt;
+        seedUsed = seed;
+        break;
+      }
+    }
+    expect(found, 'the worst player should run out of moves somewhere').not.toBeNull();
+    const game = createGame(seedUsed, { niveau: '41', vue: '2d' });
+    playByTouch(game, 41, (found as NonNullable<typeof found>).swaps);
+    advance(game, 1);
+    expect(game.outcome.value?.result).toBe('lost');
+    expect(game.score.value).toBe((found as NonNullable<typeof found>).finalScore);
+  });
+});
+
+describe('both views, same events', () => {
+  it('plays the same keyboard round in 2D and in 3D', { timeout: 300_000 }, () => {
+    const { swaps, won, firstPlayable } = mirror(16, 11);
+    expect(won).toBe(true);
+    expect(swaps.length).toBeGreaterThan(5);
+    const stories = ['2d', '3d'].map((vue) => {
+      const game = createGame(11, { niveau: '16', vue });
+      const story = playByKeyboard(game, 16, swaps, firstPlayable);
+      advance(game, 1);
+      return { story, outcome: game.outcome.value, score: game.score.value };
+    });
+    expect(stories[1].story).toEqual(stories[0].story);
+    expect(stories[1].outcome).toEqual(stories[0].outcome);
+    expect(stories[1].score).toBe(stories[0].score);
+    expect(stories[0].outcome?.result).toBe('won');
+  });
+});
+
+describe('free mode and small answers', () => {
+  it('plays on without a move limit or an end', () => {
+    const random = createRandom(3);
+    const mirrorState = createRun(FREE_LEVEL, random);
+    const swaps: Swap[] = [];
+    for (let i = 0; i < 3; i++) {
+      let moves = possibleMoves(mirrorState);
+      if (moves.length === 0) {
+        expect(shuffleBoard(mirrorState, random)).toBe(true);
+        moves = possibleMoves(mirrorState);
+      }
+      swaps.push(moves[0]);
+      expect(planSwap(mirrorState, moves[0], random, false)).not.toBeNull();
+    }
+    const game = createGame(3, { mode: 'libre', vue: '2d' });
+    const geom = boardGeom(FREE_LEVEL.cols, FREE_LEVEL.rows);
+    for (const swap of swaps) {
+      tap(game, centreX(geom, colOf(FREE_LEVEL, swap.a)), centreY(geom, rowOf(FREE_LEVEL, swap.a)));
+      tap(game, centreX(geom, colOf(FREE_LEVEL, swap.b)), centreY(geom, rowOf(FREE_LEVEL, swap.b)));
+      advance(game, 3);
+    }
+    expect(game.outcome.value).toBeNull();
+    expect(game.score.value).toBeGreaterThan(0);
+    expect(game.status.value).toContain(fr.freeMoves);
+  });
+
+  it('answers every tap, and hover answers nothing', () => {
+    const game = createGame(5, { niveau: '1', vue: '2d' });
+    const before = game.status.value;
+    game.input({ type: 'pointer', phase: 'move', x: 180, y: 300 });
+    advance(game, 0.1);
+    expect(game.status.value).toBe(before);
+    tap(game, 4, 4);
+    advance(game, 0.1);
+    expect(game.status.value).toBe(fr.msgTapFruit);
+  });
+
+  it('shows a hint after a pause, and on the hint button', () => {
+    const idle = createGame(5, { niveau: '1', vue: '2d' });
+    advance(idle, 8.2);
+    expect(idle.status.value).toBe(fr.msgHint);
+    const pressed = createGame(5, { niveau: '1', vue: '2d' });
+    const rect = buttonRects('aventure').hint;
+    tap(pressed, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    advance(pressed, 0.1);
+    expect(pressed.status.value).toBe(fr.msgHint);
+  });
+});
+
+describe('frame budget', () => {
+  it('keeps every update under 4 ms while swaps animate', { timeout: 120_000 }, () => {
+    const { swaps } = mirror(1, 11);
+    const game = createGame(11, { niveau: '1', vue: '2d' });
+    const level = levelById(1);
+    const geom = boardGeom(level.cols, level.rows);
+    let worst = 0;
+    for (const swap of swaps.slice(0, 3)) {
+      tap(game, centreX(geom, colOf(level, swap.a)), centreY(geom, rowOf(level, swap.a)));
+      tap(game, centreX(geom, colOf(level, swap.b)), centreY(geom, rowOf(level, swap.b)));
+      for (let i = 0; i < 240; i++) {
+        const start = performance.now();
+        game.update(STEP);
+        worst = Math.max(worst, performance.now() - start);
+        if (game.outcome.value) break;
+      }
+      if (game.outcome.value) break;
+    }
+    expect(worst).toBeLessThan(4);
+  });
+});

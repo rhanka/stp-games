@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { advance, createRecordingRenderer, createTestContext, tap } from '../../core/testing';
+import { createRandom } from '../../core/random';
+import type { MutableVec3 } from '../../gl3d/types';
+import { pickCell, project } from '../../gl3d/picking';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { levelById } from './levels';
+import module from './index';
+import { colOf, createRun, planSwap, rowOf, solveRun } from './rules';
+
+const { meta } = module;
+
+function create3d(levelId: number, seed: number): GameInstance {
+  return module.create(createTestContext({ seed, meta, options: { niveau: String(levelId), vue: '3d' } }));
+}
+
+const scene = (game: GameInstance, reducedMotion = false) =>
+  createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
+
+/** Logical point where a board cell's fruit appears in the 3D view. */
+function shownPoint(game: GameInstance, levelId: number, cell: number): [number, number] {
+  const level = levelById(levelId);
+  const { camera } = scene(game, true);
+  const out: MutableVec3 = [0, 0, 0];
+  const ok = project(
+    camera!,
+    colOf(level, cell) - (level.cols - 1) / 2,
+    0.3,
+    rowOf(level, cell) - (level.rows - 1) / 2,
+    out,
+  );
+  expect(ok).toBe(true);
+  return [out[0], out[1]];
+}
+
+describe('3D view', () => {
+  it('stays in budget and leaves the 2D overlay clear-free', () => {
+    const game = create3d(1, 11);
+    const recorded = scene(game);
+    const { drawCalls, triangles, instances } = recorded.stats();
+    expect(instances).toBeGreaterThan(0);
+    expect(drawCalls).toBeLessThan(200);
+    expect(triangles).toBeLessThanOrEqual(50_000);
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    expect(r.calls.some((call) => call.method === 'clear')).toBe(false);
+    expect(r.calls.length).toBeGreaterThan(0);
+  });
+
+  it('picks back every cell it projects', () => {
+    const level = levelById(27);
+    const game = create3d(27, 4);
+    const { camera } = scene(game, true);
+    const grid = { columns: level.cols, rows: level.rows, cell: 1, x: -level.cols / 2, z: -level.rows / 2, y: 0.3 };
+    for (let cell = 0; cell < level.cols * level.rows; cell++) {
+      if (!level.shape.flat().join('').split('')[cell] || level.shape[rowOf(level, cell)][colOf(level, cell)] === '.') continue;
+      const [x, y] = shownPoint(game, 27, cell);
+      expect(pickCell(camera!, x, y, grid)).toBe(cell);
+    }
+  });
+
+  it('plays a round by tapping the projected fruits', { timeout: 120_000 }, () => {
+    const levelId = 6;
+    const random = createRandom(11);
+    const mirrorState = createRun(levelById(levelId), random);
+    const { won, swaps } = solveRun(mirrorState, random);
+    expect(won).toBe(true);
+    expect(swaps.length).toBeGreaterThan(2);
+    const game = create3d(levelId, 11);
+    for (const swap of swaps) {
+      const [ax, ay] = shownPoint(game, levelId, swap.a);
+      const [bx, by] = shownPoint(game, levelId, swap.b);
+      tap(game, ax, ay);
+      tap(game, bx, by);
+      advance(game, 7);
+      if (game.outcome.value) break;
+    }
+    advance(game, 2);
+    expect(game.outcome.value?.result).toBe('won');
+    expect(game.score.value).toBe(mirrorState.score);
+  });
+
+  it('shows the end of an animation at once under reduced motion', () => {
+    const levelId = 6;
+    const random = createRandom(11);
+    const mirrorState = createRun(levelById(levelId), random);
+    const { swaps } = solveRun(mirrorState, random);
+    const game = create3d(levelId, 11);
+    const first = swaps[0];
+    // The mirrored first plan tells us when its last fall starts.
+    const planRandom = createRandom(11);
+    const planState = createRun(levelById(levelId), planRandom);
+    const plan = planSwap(planState, first, planRandom) as NonNullable<ReturnType<typeof planSwap>>;
+    const lastFallStart = 0.16 + plan.stages.length * 0.2 + (plan.stages.length - 1) * 0.26;
+    const [ax, ay] = shownPoint(game, levelId, first.a);
+    const [bx, by] = shownPoint(game, levelId, first.b);
+    tap(game, ax, ay);
+    tap(game, bx, by);
+    advance(game, lastFallStart + 0.05);
+    const positions = (reducedMotion: boolean) =>
+      scene(game, reducedMotion)
+        .shapes('sphere')
+        .map((s) => s.position.map((v) => Math.round(v * 1000)).join(','))
+        .sort();
+    const duringFall = positions(true);
+    // Once the fall ends, normal motion rests on exactly those positions.
+    advance(game, 0.3);
+    expect(positions(false)).toEqual(duringFall);
+  });
+});

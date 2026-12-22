@@ -1,0 +1,100 @@
+/** All player-visible words of Le Verger, in French and in English. The game uses `fr` for now. */
+
+export interface Texts {
+  /** Plural fruit names, by fruit index: apple, pear, plum, strawberry, cherry, grapes. */
+  readonly fruits: readonly [string, string, string, string, string, string];
+  readonly movesLeft: (count: number) => string;
+  readonly freeMoves: string;
+  readonly gatherGoal: (fruit: number, have: number, need: number) => string;
+  readonly freeGoal: (have: number, need: number) => string;
+  readonly mossGoal: (left: number, total: number) => string;
+  readonly downGoal: (have: number, need: number) => string;
+  readonly levelLabel: (level: number, name: string) => string;
+  readonly levelShort: (level: number) => string;
+  readonly hintButton: string;
+  readonly shuffleButton: string;
+  readonly freeLabel: string;
+  /** Short status line: moves remaining plus the current goal. */
+  readonly statusLine: (moves: string, goal: string) => string;
+  readonly msgInvalid: string;
+  readonly msgShuffle: string;
+  readonly msgHint: string;
+  readonly msgBusy: string;
+  readonly msgTapFruit: string;
+  readonly msgEdge: string;
+  readonly msgSelected: string;
+  readonly msgCombo: string;
+  readonly msgBasket: string;
+  readonly msgSpecialLine: string;
+  readonly msgSpecialColumn: string;
+  readonly msgChain: (chain: number) => string;
+  readonly msgWin: (level: number, name: string) => string;
+  readonly msgLose: (level: number, name: string) => string;
+  readonly msgFreeMode: string;
+}
+
+const frFruits: Texts['fruits'] = ['Pommes', 'Poires', 'Prunes', 'Fraises', 'Cerises', 'Raisins'];
+
+export const fr: Texts = {
+  fruits: frFruits,
+  movesLeft: (count) => `${count} coup${count > 1 ? 's' : ''}`,
+  freeMoves: 'Sans limite',
+  gatherGoal: (fruit, have, need) => `${frFruits[fruit]} ${have}/${need}`,
+  freeGoal: (have, need) => `Caisses ${have}/${need}`,
+  mossGoal: (left, total) => `Mousse ${total - left}/${total}`,
+  downGoal: (have, need) => `Feuilles ${have}/${need}`,
+  levelLabel: (level, name) => `Niveau ${level} · ${name}`,
+  levelShort: (level) => `Niv. ${level}`,
+  hintButton: 'Indice',
+  shuffleButton: 'Mélanger',
+  freeLabel: 'Libre',
+  statusLine: (moves, goal) => `${moves} · ${goal}`,
+  msgInvalid: 'Aucun alignement : réessaie.',
+  msgShuffle: 'Plus aucun coup : on mélange.',
+  msgHint: 'Un coup possible est entouré.',
+  msgBusy: 'Encore un instant…',
+  msgTapFruit: 'Touche un fruit du plateau.',
+  msgEdge: 'Bord du plateau.',
+  msgSelected: 'Fruit choisi : touche son voisin.',
+  msgCombo: 'Combinaison surprise au verger !',
+  msgBasket: 'La corbeille récolte tout un fruit.',
+  msgSpecialLine: 'Fruit rayé : toute la ligne part !',
+  msgSpecialColumn: 'Fruit rayé : toute la colonne part !',
+  msgChain: (chain) => `Chaîne x${chain} !`,
+  msgWin: (level, name) => `Niveau ${level} réussi : ${name}. Beau verger !`,
+  msgLose: (level, name) => `Plus aucun coup au niveau ${level} : ${name}.`,
+  msgFreeMode: 'Mode libre : sans limite de coups.',
+};
+
+const enFruits: Texts['fruits'] = ['Apples', 'Pears', 'Plums', 'Strawberries', 'Cherries', 'Grapes'];
+
+export const en: Texts = {
+  fruits: enFruits,
+  movesLeft: (count) => `${count} move${count > 1 ? 's' : ''}`,
+  freeMoves: 'No limit',
+  gatherGoal: (fruit, have, need) => `${enFruits[fruit]} ${have}/${need}`,
+  freeGoal: (have, need) => `Crates ${have}/${need}`,
+  mossGoal: (left, total) => `Moss ${total - left}/${total}`,
+  downGoal: (have, need) => `Leaves ${have}/${need}`,
+  levelLabel: (level, name) => `Level ${level} · ${name}`,
+  levelShort: (level) => `Lvl ${level}`,
+  hintButton: 'Hint',
+  shuffleButton: 'Shuffle',
+  freeLabel: 'Free',
+  statusLine: (moves, goal) => `${moves} · ${goal}`,
+  msgInvalid: 'No line-up: try another pair.',
+  msgShuffle: 'No move left: shuffling softly.',
+  msgHint: 'A possible move is circled.',
+  msgBusy: 'One moment…',
+  msgTapFruit: 'Tap a fruit on the board.',
+  msgEdge: 'Edge of the board.',
+  msgSelected: 'Fruit picked: tap a neighbour.',
+  msgCombo: 'A surprise combo in the orchard!',
+  msgBasket: 'The basket harvests a whole fruit.',
+  msgSpecialLine: 'Striped fruit: the whole row goes!',
+  msgSpecialColumn: 'Striped fruit: the whole column goes!',
+  msgChain: (chain) => `Chain x${chain}!`,
+  msgWin: (level, name) => `Level ${level} cleared: ${name}. Fine orchard!`,
+  msgLose: (level, name) => `No moves left at level ${level}: ${name}.`,
+  msgFreeMode: 'Free mode: no move limit.',
+};

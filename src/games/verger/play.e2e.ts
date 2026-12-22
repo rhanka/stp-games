@@ -1,0 +1,56 @@
+import { expect } from '@playwright/test';
+import type { PlayFullRound } from '../../../e2e/play';
+
+/**
+ * Level 1 is a 6 x 7 rectangle with three kinds of fruit and a small harvest
+ * to gather, so sweeping neighbouring pairs finds its swaps on any seed.
+ * Geometry mirrors layout.ts for that board: cell 54, origin (18, 83), view 360 x 540.
+ */
+const COLS = 6;
+const ROWS = 7;
+const CELL = 54;
+const ORIGIN_X = 18;
+const ORIGIN_Y = 83;
+const VIEW_W = 360;
+const VIEW_H = 540;
+
+const centre = (col: number, row: number): [number, number] => [
+  (ORIGIN_X + (col + 0.5) * CELL) / VIEW_W,
+  (ORIGIN_Y + (row + 0.5) * CELL) / VIEW_H,
+];
+
+const PAIRS: [number, number, number, number][] = [];
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS - 1; c++) PAIRS.push([c, r, c + 1, r]);
+  for (let c = 0; c < COLS; c++) PAIRS.push([c, r, c, Math.min(ROWS - 1, r + 1)]);
+}
+const uniquePairs = PAIRS.filter((pair, i) => {
+  const [a, b, c, d] = pair;
+  return !(a === c && b === d) && PAIRS.findIndex((p) => p[0] === a && p[1] === b && p[2] === c && p[3] === d) === i;
+});
+
+/** Two players' worth of patience: tap each neighbouring pair in turn until the orchard is gathered. */
+const play: PlayFullRound = async ({ page, choose, start, tap }) => {
+  await choose('2D');
+  await start();
+  const won = page.getByRole('heading', { name: 'Gagné', exact: true });
+  let attempts = 0;
+  for (let cycle = 0; cycle < 30 && attempts < 260; cycle++) {
+    const offset = (cycle * 17) % uniquePairs.length;
+    const ordered = [...uniquePairs.slice(offset), ...uniquePairs.slice(0, offset)];
+    for (const [c1, r1, c2, r2] of ordered) {
+      if (attempts++ >= 260) break;
+      const [x1, y1] = centre(c1, r1);
+      const [x2, y2] = centre(c2, r2);
+      await tap(x1, y1);
+      await tap(x2, y2);
+      // Let the swap, the gathering and the fall finish before the next pair.
+      await page.waitForTimeout(480);
+      if (await won.isVisible().catch(() => false)) break;
+    }
+    if (await won.isVisible().catch(() => false)) break;
+  }
+  await expect(won).toBeVisible();
+};
+
+export default play;
