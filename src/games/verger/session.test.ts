@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import { createSession, type RoundEvent } from '../../core/session';
 import { boardGeom, buttonRects, centreX, centreY } from './layout';
@@ -26,6 +26,7 @@ import {
   type Swap,
 } from './rules';
 import { fr } from './texts';
+import { createPalette } from './view';
 
 const { meta } = module;
 
@@ -187,7 +188,53 @@ describe('a full round by touch', () => {
   });
 });
 
+describe('opening view', () => {
+  it('is the 3D one unless the player chooses 2D', () => {
+    expect(createGame(1, {}).render3d).toBeDefined();
+    expect(createGame(1, { vue: '2d' }).render3d).toBeUndefined();
+  });
+});
+
 describe('progress display', () => {
+  it('changes crates and moss in 2D when the harvest lands, not when the swap starts', () => {
+    const palette = createPalette(testTheme);
+    const moss = [palette.moss, palette.mossLight].map(String);
+    // Crate planks and moss spots, as drawn.
+    const drawn = { 3: 'crates', 5: 'moss' } as const;
+    for (const levelId of [3, 5] as const) {
+      const level = levelById(levelId);
+      const geom = boardGeom(level.cols, level.rows);
+      const picture = (game: GameInstance) => {
+        const r = createRecordingRenderer(meta.view);
+        game.render(r);
+        return JSON.stringify(r.calls.filter((call) =>
+          levelId === 3
+            ? call.method === 'rect' && call.args[5]?.radius === 2
+            : call.method === 'circle' && moss.includes(String(call.args[3]))));
+      };
+      let checked = 0;
+      for (let seed = 1; seed <= 30 && checked < 3; seed++) {
+        const random = createRandom(seed);
+        const state = createRun(level, random);
+        const move = possibleMoves(state)[0];
+        const stage = planSwap(state, move, random, true)?.stages[0];
+        if (!stage || (levelId === 3 ? stage.cratesBrokenAt : stage.mossClearedAt).length === 0) continue;
+        checked++;
+        const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+        const before = picture(game);
+        expect(before.length, drawn[levelId]).toBeGreaterThan(2);
+        for (const cell of [move.a, move.b]) tap(game, centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell)));
+        for (const wait of [0.08, 0.2]) {
+          advance(game, wait); // swapping, then being gathered
+          expect(picture(game), `${drawn[levelId]} seed ${seed}`).toBe(before);
+        }
+        advance(game, 0.12); // the harvest has landed
+        expect(picture(game), `${drawn[levelId]} seed ${seed}`).not.toBe(before);
+      }
+      expect(checked, drawn[levelId]).toBeGreaterThan(0);
+    }
+  });
+
   it('shows score, goal and moves only when the harvest lands', () => {
     const level = levelById(1);
     const probe = createRun(level, createRandom(11));
