@@ -10,8 +10,9 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
-    "types": "tsc --noEmit",
+    "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
+    "e2e": "playwright test",
     "build": "vite build",
     "check": "npm run types && npm run test && npm run build"
   },
@@ -22,6 +23,8 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"
