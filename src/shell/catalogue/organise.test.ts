@@ -97,8 +97,8 @@ it('gives a level of energy to every game, and the more careful one to a game th
   expect(energy({ categories: ['reflexion', 'adresse'] })).toBe('lively');
   expect(energy({})).toBe('lively');
   expect(energy({ categories: ['adresse'], energy: 'calm' })).toBe('calm');
-  expect(energy({}, 'cascade')).toBe('very-lively');
-  expect(energy({ energy: 'lively' }, 'cascade')).toBe('lively');
+  expect(energy({}, 'serpent')).toBe('lively');
+  expect(energy({ energy: 'calm' }, 'serpent')).toBe('calm');
 });
 
 it('describes only games that exist in the shared file', () => {

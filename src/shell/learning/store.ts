@@ -1,7 +1,8 @@
-// The educational mode on this device: one versioned entry, shared by the tabs. No account, no network.
+// The educational mode and the time limits on this device: one versioned entry, shared by the tabs. No account, no network.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { recentErrors, waitLeft } from './adult';
-import { DEFAULTS, earn, give, parseState, serialize, use, type LearningState, type Reward, type Settings } from './minutes';
+import type { Go, LimitState } from '../limits/limits';
+import { DEFAULTS, earn, give, parseState, serialize, use, useGift, type LearningState, type Reward, type Settings } from './minutes';
 import type { RoundEnd } from '../../core/session';
 
 export const STORAGE_KEY = 'stp-games.learning';
@@ -12,23 +13,32 @@ export interface LearningStore {
   readonly kept: ReadonlySignal<boolean>;
   set(part: Partial<Settings>): void;
   give(minutes: number): void;
+  /** Covers the time played with the gift. Returns the seconds that it could not cover. */
+  useGift(seconds: number): number;
+  /** Changes the time limits, or what they count. */
+  limit(next: (limits: LimitState) => LimitState): void;
   /** Uses the time played. Returns the seconds that no minutes covered. */
   use(seconds: number, now: number): number;
   /** Counts a finished educational round. Returns what to tell the player, or null for an abandoned round. */
   earn(round: RoundEnd): Reward | null;
   /** Counts an answer to the question for adults. */
   answer(right: boolean, now: number): 'open' | 'wrong' | 'wait';
-  /** Starts the wait again when the clock went back before the last error, so that it still ends. */
+  /** Starts the wait after an error, or the break of the limits, again when the clock went back before it, so that it still ends. */
   followClock(now: number): void;
   /** Reads the device again: a tab in the background may not have heard from the others yet. */
   refresh(): void;
   /** Takes the text written by another tab. */
   receive(text: string | null): void;
-  /** Removes the entry from the device: the mode is off again. */
+  /** Removes the entry from the device: the mode and the limits are off again. */
   erase(): void;
 }
 
-const notAfter = (state: LearningState, now: number): LearningState => (state.failedAt > now ? { ...state, failedAt: now } : state);
+const notAfter = (state: LearningState, now: number): LearningState => {
+  const { failedAt, limits: { go, long } } = state;
+  if (Math.max(failedAt, go.at, long.at) <= now) return state;
+  const before = (time: Go): Go => ({ ...time, at: Math.min(time.at, now) });
+  return { ...state, failedAt: Math.min(failedAt, now), limits: { ...state.limits, go: before(go), long: before(long) } };
+};
 
 /** `storage` is a function because reading `localStorage` can throw. */
 export function createLearningStore(storage: () => Storage): LearningStore {
@@ -74,6 +84,19 @@ export function createLearningStore(storage: () => Storage): LearningStore {
     kept,
     set: (part) => change((latest) => ({ ...latest, settings: { ...latest.settings, ...part } })),
     give: (minutes) => change((latest) => give(latest, minutes)),
+    useGift(seconds) {
+      let left = seconds;
+      change((latest) => {
+        const result = useGift(latest, seconds);
+        left = result.left;
+        return result.state;
+      });
+      return left;
+    },
+    limit: (next) => change((latest) => {
+      const limits = next(latest.limits);
+      return limits === latest.limits ? latest : { ...latest, limits };
+    }),
     use(seconds, now) {
       let missing = 0;
       change((latest) => {
@@ -104,7 +127,7 @@ export function createLearningStore(storage: () => Storage): LearningStore {
       return result;
     },
     followClock(now) {
-      if (state.peek().failedAt > now) change((latest) => notAfter(latest, now));
+      if (notAfter(state.peek(), now) !== state.peek()) change((latest) => notAfter(latest, now));
     },
     refresh: () => change((latest) => latest),
     receive(text) {

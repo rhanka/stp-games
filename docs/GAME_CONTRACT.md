@@ -39,6 +39,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   energy?: Energy;                  // src/core/energy.ts; by category when missing
+  endless?: boolean;                // losing is the only end; the game then says when it is at rest
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -62,7 +63,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string }[];
+  choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -83,6 +84,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
+  atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   dispose(): void;

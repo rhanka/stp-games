@@ -109,7 +109,7 @@ it('never reloads while the settings are open', async () => {
   const { texts: { fr } } = await import('./learning/texts');
   openSettings();
   location.hash = '#/';
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games: [] }));
   await write(fr.settings.newCode, '24');
   await newVersion();
   expect(field(fr.settings.newCode).value).toBe('24');
@@ -118,7 +118,28 @@ it('never reloads while the settings are open', async () => {
 
 it('never reloads while the screen without minutes is open', async () => {
   const { TimeUp } = await import('./learning/TimeUp');
-  await show(h(TimeUp, { meta, games: [], reason: 'stock', stopped: null, asked: false, onGiven: () => {}, onLeave: () => {} }));
+  await show(h(TimeUp, { meta, games: [], closure: { reason: 'stock', at: null, needsMinutes: false }, stopped: null, asked: false, onGiven: () => {}, onLeave: () => {} }));
+  await newVersion();
+  await appliedOnceGone();
+});
+
+it('never reloads while a break of the time limits is on screen', async () => {
+  const { TimeUp } = await import('./learning/TimeUp');
+  await show(h(TimeUp, { meta, games: [], closure: { reason: 'break', at: Date.now(), needsMinutes: false }, stopped: null, asked: false, onGiven: () => {}, onLeave: () => {} }));
+  await newVersion();
+  await appliedOnceGone();
+});
+
+it('never reloads while the time limits are being adjusted', async () => {
+  const { LimitsPage } = await import('./limits/LimitsPage');
+  await show(h(LimitsPage, { games: [], onBack: () => {} }));
+  await newVersion();
+  await appliedOnceGone();
+});
+
+it('never reloads while the time limits of the settings are on screen', async () => {
+  const { LimitsPanel } = await import('./limits/LimitsPanel');
+  await show(h(LimitsPanel, { back: false, onAdjust: () => {} }));
   await newVersion();
   await appliedOnceGone();
 });

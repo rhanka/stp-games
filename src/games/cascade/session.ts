@@ -82,6 +82,8 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   let lockTimer = 0;
   let adjustments = 0;
   let lowestRow = 0;
+  /** Where the present piece came in. */
+  let firstRow = 0;
 
   const heldKeys = new Set<ButtonId>();
   let heldPointer: ButtonId | null = null;
@@ -110,7 +112,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     state.clears = null;
     serial++;
     fallTimer = lockTimer = adjustments = 0;
-    lowestRow = piece.y;
+    lowestRow = firstRow = piece.y;
     if (fits(state.grid, piece)) {
       state.piece = piece;
       enter('fall');
@@ -337,6 +339,8 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Vous avez ${points(total)}.` };
       }
     },
+    // A new piece, still at the top, that nobody is moving.
+    atRest: () => state.phase === 'fall' && lowestRow === firstRow && !gesture && !heldPointer && heldKeys.size === 0,
     render(r): void {
       drawGame(r, state, isHeld);
     },

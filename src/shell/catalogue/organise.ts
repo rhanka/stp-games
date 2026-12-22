@@ -26,6 +26,12 @@ export function energyOf(meta: GameMeta): Energy {
   return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
 }
 
+/** The game as it is played with these options: one of them can change its level. The same object when none does. */
+export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
+  const energy = meta.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
+  return energy ? { ...meta, energy } : meta;
+}
+
 const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
 
 export const FOR_TWO = 'À deux';

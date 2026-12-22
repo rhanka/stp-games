@@ -7,7 +7,8 @@ import type { Action, Category, CoverRound, Energy, GameCover } from '../../core
 interface ExistingGame {
   categories: readonly Category[];
   educational: boolean;
-  energy: Energy;
+  /** Missing when the game declares it. */
+  energy?: Energy;
   cover: GameCover;
 }
 
@@ -64,7 +65,6 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['reflexion', 'adresse'],
     // Turning pieces trains the eye, but the falling pace decides the game more than thinking does.
     educational: false,
-    energy: 'very-lively',
     cover: {
       options: { pace: 'calm' },
       area: { x: 8, y: 188, size: 240 },
@@ -155,7 +155,6 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['adresse'],
     // Rhythm and reflexes, played for fun: decided by the owner.
     educational: false,
-    energy: 'lively',
     cover: {
       seed: 5,
       area: { x: 0, y: 90, size: 360 },

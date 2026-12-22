@@ -7,7 +7,7 @@ import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { existingGames } from './catalogue/existingGames';
-import { categoriesOf, energyOf } from './catalogue/organise';
+import { categoriesOf, energyOf, playedAs } from './catalogue/organise';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
@@ -18,8 +18,12 @@ it('finds games by directory', () => {
 it('knows which games are lively', () => {
   const metas = Object.values(modules).map(({ meta }) => meta);
   const of = (energy: Energy) => metas.filter((meta) => energyOf(meta) === energy).map(({ id }) => id).sort();
-  expect(of('very-lively')).toEqual(['cascade', 'course']);
-  expect(of('lively')).toEqual(['briques', 'petit-saut', 'serpent']);
+  expect(of('very-lively')).toEqual(['cascade', 'course', 'petit-saut']);
+  expect(of('lively')).toEqual(['briques', 'serpent']);
+  // At a constant speed, Cascade is less so.
+  const cascade = metas.find(({ id }) => id === 'cascade')!;
+  expect(energyOf(playedAs(cascade, { pace: 'calm' }))).toBe('lively');
+  expect(energyOf(playedAs(cascade, { pace: 'progressive' }))).toBe('very-lively');
   // Declared by each game or in the shared file, never guessed.
   for (const meta of metas) expect(meta.energy ?? existingGames[meta.id]?.energy, meta.id).toBeDefined();
 });
@@ -73,6 +77,19 @@ for (const [path, module] of Object.entries(modules)) {
       const first = draw();
       expect(first.calls.length).toBeGreaterThan(0);
       expect(draw()).toEqual(first);
+    });
+
+    it.runIf(meta.endless)('says when it is at rest within half a minute of an endless round', () => {
+      const game = module.create(createTestContext({ meta }));
+      let rest = false;
+      for (let step = 0; step < 30 * 60 && !rest; step++) {
+        game.update(1 / 60);
+        rest = game.atRest!();
+      }
+      expect(rest).toBe(true);
+      expect(game.outcome.value).toBeNull();
+      game.input({ type: 'action', action: 'up', phase: 'down' });
+      expect(game.atRest!(), 'in the middle of a move').toBe(false);
     });
 
     it.runIf(meta.tutorial)('has a tutorial that the real game completes', () => {

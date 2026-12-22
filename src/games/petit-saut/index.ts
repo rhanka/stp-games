@@ -20,6 +20,9 @@ const meta: GameMeta = {
   ],
   players: 1,
   view: VIEW,
+  // Carts and logs move, always more of them, and one bump ends the round.
+  energy: 'very-lively',
+  endless: true,
   options: [
     {
       id: 'rythme',
@@ -137,6 +140,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     input,
     update,
+    atRest: () => !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (solid) solid.drawOver(r, pressed);
