@@ -9,7 +9,7 @@ No game engine, no other runtime dependency, no Python.
 | --- | --- |
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
-| `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking |
+| `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
