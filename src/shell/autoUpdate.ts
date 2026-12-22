@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals';
 import { followUpdates, lookForUpdate, tryUpdate } from '../pwa/update';
+import { keepPlace } from './catalogue/place';
 import { query } from './catalogue/query';
 import { parseRoute, route } from './router';
 
@@ -20,7 +21,7 @@ export function catalogueIsIdle(): boolean {
 
 /** Follows new versions: when the page starts, when it is visible again, and at each return to the catalogue. */
 export function keepUpToDate() {
-  void followUpdates({ mayReload: catalogueIsIdle });
+  void followUpdates({ mayReload: catalogueIsIdle, beforeReload: keepPlace });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) lookForUpdate();
   });

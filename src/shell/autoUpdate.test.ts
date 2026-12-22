@@ -76,7 +76,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     querySelector: (selector: string) => (page.open !== null && selector.includes(page.open) ? {} : null),
   });
   const location = { hash, reload: vi.fn() };
-  const globals = { document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
+  const globals = { window: { scrollY: 0 }, document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
   /** Gives the globals to this tab, then runs. Two tabs never run in the same turn here. */
   const enter = async (run: () => void = () => {}) => {
     for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
@@ -118,6 +118,7 @@ it('reloads once when a version becomes ready on the catalogue, and once more fo
   await tab.enter(() => site.download('v2'));
   await tab.show();
   expect(tab.reload).toHaveBeenCalledOnce();
+  expect(tab.store.getItem('stp-games.place')).not.toBeNull();
   const next = await openTab(site, { store: tab.store });
   await next.enter(() => site.download('v3'));
   expect(next.reload).toHaveBeenCalledOnce();
