@@ -25,6 +25,8 @@ export interface Texts {
   reeds: (count: Digit) => string;
   number: (digit: Digit) => string;
   start: string;
+  /** Shown by the shell under the status until the first pair is gone. */
+  help: { free: string; twin: string };
   picked: (name: string) => string;
   dropped: string;
   covered: string;
@@ -74,6 +76,7 @@ export const fr: Texts = {
   reeds: (count) => (count === 1 ? '1 roseau' : `${count} roseaux`),
   number: (digit) => `Nombre ${digit}`,
   start: 'Trouve deux tuiles claires identiques.',
+  help: { free: 'Une tuile claire a un côté dégagé et rien au-dessus.', twin: 'Touche la même image, sur une autre tuile claire.' },
   picked: (name) => `${name} : où est son double ?`,
   dropped: 'Tuile reposée.',
   covered: 'Bloquée : une tuile est posée dessus.',
@@ -129,6 +132,7 @@ export const en: Texts = {
   reeds: (count) => (count === 1 ? '1 reed' : `${count} reeds`),
   number: (digit) => `Number ${digit}`,
   start: 'Find two bright tiles that match.',
+  help: { free: 'A bright tile has an open side and nothing on top.', twin: 'Touch the same drawing on another bright tile.' },
   picked: (name) => `${name}: where is its twin?`,
   dropped: 'Tile put back.',
   covered: 'Blocked: a tile lies on it.',

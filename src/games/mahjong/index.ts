@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { GameContext, GameInstance, GameCover, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { type Cursor, fitBoard, moveCursor, nearestCursor, sameTarget, type Target, targetAt, VIEW } from './board';
 import { LAYOUT_IDS, LAYOUT_SLOTS, type LayoutId } from './layouts';
@@ -19,6 +19,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: texts.rules,
   players: 1,
+  categories: ['reflexion'],
   view: VIEW,
   options: [
     {
@@ -69,6 +70,7 @@ function create(ctx: GameContext): GameInstance {
   const motion = new Motion(board, frame);
 
   const status = signal(texts.start);
+  const hint = signal(texts.help.free);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   let gesture: { x: number; y: number; first: Target } | null = null;
@@ -113,6 +115,9 @@ function create(ctx: GameContext): GameInstance {
       status.value = describe(event);
     }
     score.value = (layout.slots.length - board.left) / 2;
+    // The first pair is the lesson: after it, the status is enough.
+    if (score.value > 0) hint.value = '';
+    else hint.value = round.selected >= 0 ? texts.help.twin : texts.help.free;
     if (cursor && board.version !== version) placeCursor(asked);
   }
 
@@ -190,6 +195,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status,
+    hint,
     score,
     outcome,
     input,
@@ -205,5 +211,17 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+/** Twin rabbits on the top of the nest, one of them picked. */
+const cover: GameCover = {
+  seed: 20,
+  options: { plateau: 'nid', tuiles: 'images' },
+  area: { x: 72, y: 66, size: 192 },
+  play({ tap, wait }) {
+    wait(1);
+    tap(140, 160);
+    wait(0.5);
+  },
+};
+
+const module: GameModule = { meta, create, cover };
 export default module;

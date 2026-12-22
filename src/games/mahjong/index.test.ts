@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import { type Cursor, buttonRect, BUTTONS, faceAt, fitBoard, type Frame, MIN_TOUCH, moveCursor, targetAt, tileAt, VIEW } from './board';
 import module from './index';
 import { LAYOUT_IDS, LAYOUT_SLOTS } from './layouts';
 import { type Board, createLayout, deal, freeTiles, isFree, remaining, removePair } from './rules';
 import { en, fr, MAX_STATUS, nameOf, type Texts } from './texts';
+import { prepareCover } from '../../shell/catalogue/cover';
 import { choosePairs, type Kind, SETS } from './tiles';
 import { contrast, LOOK_2D, paletteOf } from './view';
 import { LOOK_3D } from './view3d';
@@ -362,6 +363,33 @@ describe('when no pair is left', () => {
       expect(game.status.value).toBe(fr.sureHint);
     }
     expect(met).toBe(3);
+  });
+});
+
+describe('help and catalogue', () => {
+  it('explains the first pair in the help line, then keeps quiet', () => {
+    const game = create();
+    const { board, frame } = twin();
+    expect(game.hint!.value).toBe(fr.help.free);
+    const [a, b] = board.plan![0].map((tile) => pointOn(board, frame, tile));
+    tap(game, a.x, a.y);
+    expect(game.hint!.value).toBe(fr.help.twin);
+    tap(game, b.x, b.y);
+    expect(game.hint!.value).toBe('');
+    for (const texts of [fr, en]) for (const line of Object.values(texts.help)) expect(line.length, line).toBeLessThanOrEqual(HELP_LIMIT);
+  });
+
+  it('shows twin tiles on its picture, one of them picked', () => {
+    const { game, area } = prepareCover(module);
+    expect(game.status.value).toBe(fr.picked(fr.names.lapin));
+    const { board, frame } = twin({ ...module.cover!.options, vue: '2d' }, module.cover!.seed);
+    const inside = freeTiles(board).filter((tile) => {
+      const { x, y, z } = board.layout.slots[board.slotOf[tile]];
+      const face = faceAt(frame, x, y, z);
+      return face.x > area.x && face.y > area.y && face.x + face.width < area.x + area.size && face.y + face.height < area.y + area.size;
+    });
+    expect(inside.filter((tile) => board.kinds[tile] === 'lapin').length).toBe(2);
+    expect((frame.scale / area.size) * 104).toBeGreaterThan(30); // CSS px of a tile on a small card
   });
 });
 
