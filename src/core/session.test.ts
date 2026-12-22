@@ -85,3 +85,22 @@ it('contains a faulty game', () => {
   expect(log.disposed).toBe(1);
   silence.mockRestore();
 });
+
+it('plays no round while the display is blocked', () => {
+  const { session, log } = setup();
+  const phase = () => session.state.value.phase;
+  session.start({});
+  session.block('Affichage interrompu');
+  expect(session.blocked.value).toBe('Affichage interrompu');
+  expect(phase()).toBe('paused');
+  session.resume();
+  expect(phase()).toBe('paused');
+  session.restart();
+  expect(phase()).toBe('paused');
+  session.tick(1);
+  expect(log.updates).toBe(0);
+  session.block(null);
+  expect(phase()).toBe('paused');
+  session.resume();
+  expect(phase()).toBe('playing');
+});

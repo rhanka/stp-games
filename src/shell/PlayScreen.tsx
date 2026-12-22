@@ -50,13 +50,17 @@ export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: 
 }
 
 function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
+  const blocked = session.blocked.value;
+  const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  useEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
   return (
     <div class="overlay">
-      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <section class="panel" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <h2 id="pause-title">Pause</h2>
-        <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
+        {blocked === null
+          ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
+          : <p class="notice" role="alert">{blocked}</p>}
         <Button onClick={session.restart}>Recommencer</Button>
         <Button onClick={session.stop}>Quitter la partie</Button>
         <details>

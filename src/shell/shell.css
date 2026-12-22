@@ -328,6 +328,7 @@ form {
   text-align: center;
 }
 
+.panel:focus,
 .end:focus {
   outline: none;
 }

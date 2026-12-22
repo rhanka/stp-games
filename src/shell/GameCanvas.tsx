@@ -1,5 +1,5 @@
 import { effect, untracked } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
@@ -12,7 +12,6 @@ import { dark } from './colorMode';
 export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const element = canvas.current!;
@@ -24,11 +23,20 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
 
     let renderer: GLRenderer;
     try {
-      renderer = new GLRenderer(element, { view, theme: readTheme(dark.peek()), reducedMotion: motion.matches, onRestore: () => draw() });
+      renderer = new GLRenderer(element, {
+        view,
+        theme: readTheme(dark.peek()),
+        reducedMotion: motion.matches,
+        onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
+        onRestore: () => {
+          session.block(null);
+          draw();
+        },
+      });
     } catch (error) {
       console.error(error);
-      setUnavailable(true);
-      return;
+      session.block('Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.');
+      return () => session.block(null);
     }
 
     const fit = () => {
@@ -81,14 +89,13 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
       window.removeEventListener('resize', fit);
       motion.removeEventListener('change', updateMotion);
       renderer.dispose();
+      session.block(null);
     };
   }, [meta, session]);
 
   return (
     <div class="stage" ref={stage}>
-      {unavailable
-        ? <p class="notice" role="alert">Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.</p>
-        : <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} />}
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} />
     </div>
   );
 }
