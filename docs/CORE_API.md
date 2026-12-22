@@ -43,6 +43,51 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
 
+## Catalogue
+
+A game can declare `meta.categories` and `cover`, the round shown on its picture. Both are optional: see [CATALOGUE.md](CATALOGUE.md).
+
+## Help and tutorial
+
+The shell shows every help text, above the canvas and at a constant height. Do not draw small help texts in the canvas.
+
+- `hint`, optional in `GameInstance`, is the help of the moment: "Touche une tuile voisine.", or `''` for none. It appears under the
+  status and is not announced, so `status` must be enough by itself. At most 60 characters, and 100 together with the status.
+- `tutorial`, optional in `GameMeta`, is a list of three to six steps, as data. The shell plays them in the real game behind
+  "Comment jouer". Without it, the shell shows `rules`. `src/games/aligne-4/tutorial.ts` is an example.
+
+| Field of a step | Use |
+| --- | --- |
+| `text` | One French sentence, 60 characters at most |
+| `keys` | The same gesture with the keyboard, same limits, shown on wide screens only |
+| `start` | New game: `options`, `seed` (1 by default) and `prepared`. Without it, the current game goes on |
+| `target` | Rectangle outlined over the canvas, in logical units |
+| `action` | Completes the step when the game reports it. Without it, the player reads and presses "Suivant" |
+
+The game receives two optional members in its context, only during a tutorial:
+
+- `ctx.prepared` is the position to start from, as a string in a format chosen by the game. Prefer a list of moves replayed by
+  `rules.ts`: the position is then always legal.
+- `ctx.did?.('align')` names what the player has just achieved. Call it once the effect is visible, from the code that applies the
+  rule and not from the one that reads the input, and never for a move of the computer. Names are free; unknown ones are ignored.
+
+The next step comes 0.9 s after the action. "Suivant" is always available, "Refaire" sets the latest scene again, and
+"Fermer" or Escape leaves. The tutorial has its own session without a `SessionPolicy`; a round paused behind it does not move.
+One canvas serves all the steps: in a game with both views, they all use the same `vue`.
+
+Checklist for a game:
+
+- [ ] Three to six steps, one idea and one gesture each, the goal of the game included.
+- [ ] Each sentence names what to touch: the outline is not read by a screen reader.
+- [ ] Each step also works when the previous ones were skipped; otherwise it has its own `start`.
+- [ ] No step waits for a move of the computer or for luck: choose `options`, `seed` or `prepared`.
+- [ ] One tap on the centre of `target`, or one swipe from it, completes each step that has an `action`.
+- [ ] A test of the game completes the steps with the keyboard.
+- [ ] Help texts drawn in the canvas moved to `hint` or to the tutorial.
+
+`src/shell/games.test.ts` runs `checkTutorial` on every declared tutorial: lengths, targets, options, and each action in the real
+game. It does not check the keyboard or the wording.
+
 ## Tests
 
 `src/shell/games.test.ts` checks every game against the contract: metadata, each option, no `Math.random`, a stable `render`.

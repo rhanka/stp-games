@@ -1,13 +1,20 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { Button, ButtonLink } from './components';
+import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { catalogueHref } from './router';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
-export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: Session; state: RoundState }) {
+interface PlayScreenProps {
+  meta: GameMeta;
+  session: Session;
+  state: RoundState;
+  onHelp(): void;
+}
+
+export function PlayScreen({ meta, session, state, onHelp }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -40,16 +47,19 @@ export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: 
           {score !== null && <p class="score">Score : {score}</p>}
           {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
         </header>
-        <p class="status" role="status">{game.status}</p>
+        <Message>
+          <p class="status" role="status">{game.status}</p>
+          {game.hint && <p class="hint">{game.hint}</p>}
+        </Message>
         <GameCanvas meta={meta} session={session} />
         {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} />}
       </div>
-      {phase === 'paused' && <PausePanel meta={meta} session={session} />}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} onHelp={onHelp} />}
     </main>
   );
 }
 
-function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
+function PausePanel({ meta, session, onHelp }: Pick<PlayScreenProps, 'meta' | 'session' | 'onHelp'>) {
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -61,6 +71,7 @@ function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
         {blocked === null
           ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
           : <p class="notice" role="alert">{blocked}</p>}
+        <Button onClick={onHelp}>Comment jouer</Button>
         <Button onClick={session.restart}>Recommencer</Button>
         <Button onClick={session.stop}>Quitter la partie</Button>
         <details>
