@@ -9,7 +9,7 @@ export type Files = Record<string, string>;
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** A build directory in memory. */
-function memory(files: Files): FileSystem {
+export function memory(files: Files): FileSystem {
   const read = (path: string) => path.replace(/^dist\//, '');
   return {
     readdir: async (path) => {

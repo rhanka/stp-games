@@ -16,6 +16,7 @@ No game engine, no other runtime dependency, no Python.
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
 Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file.
+The build also runs each game, in Node, to make its card and its picture: importing a game must not need a browser.
 A game must not import another game.
 
 ## Interface (`src/core/contract.ts`)
@@ -38,6 +39,7 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  weight?: 'light' | 'large';       // light when missing; see LOADING.md
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -119,7 +121,14 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; one of them is the [educational mode](LEARNING_MODE.md).
-- Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
+- Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
+
+## Files of a game
+
+- A game loads nothing by itself: no `import()`, `fetch`, worker, font or file address. The shell loads all its code before its page is
+  complete, so a round and a tutorial never wait for a file and never lose one. `src/pwa/lazy.test.ts` checks it.
+- Most games are `light`: 40 kB compressed at most, kept offline with the app. Above, declare `weight: 'large'`: the player then
+  downloads the game when they want it. The build stops on a game that exceeds its limit. See [LOADING.md](LOADING.md).
 
 ## Help
 

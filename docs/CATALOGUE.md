@@ -5,8 +5,9 @@ on the page of a game.
 
 ## Pictures
 
-Each game draws its own picture: `cover.ts` creates a seeded round, plays a few inputs, then `painter.ts` renders that state with the
-shared renderer and copies a square of it into the page.
+Each game draws its own picture, when the site is built: `cover.ts` creates a seeded round and plays a few inputs, then
+`src/shell/build/pictures.ts` records the drawing calls of that state in the light theme and in the dark one. The catalogue replays these
+calls with the shared renderer (`picture.ts`, `painter.ts`), so it needs no code of any game.
 
 ```ts
 const module: GameModule = {
@@ -31,21 +32,20 @@ Advice: show the board rather than the score or the buttons, choose an area that
 of game time. Avoid options where the computer thinks. `src/shell/games.test.ts` checks that the picture is always the same.
 A game with both views is always shown in 2D, whatever its default: `cover.ts` sets the option `vue` to `2d`.
 
+The pictures of all the games are one file, about 25 kB compressed for 16 games. It is requested at the start, and the catalogue does not wait for it.
 One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
 other picture once 8 ms are spent. It is drawn again when the theme changes. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
 
-### Why not pictures produced in CI
+### True to the game
 
-| | Drawn by the game (chosen) | Produced in CI |
-| --- | --- | --- |
-| Theme, light and dark | Follows the device | Two files per game, wrong after a theme update until the next run |
-| After a change of the game | Always right | Stale until regenerated, and a commit or a build step to maintain |
-| Download | Nothing: the game code is already loaded | Two images per game, about a hundred files for fifty games |
-| Sharpness | Drawn for the screen | One size, or several files |
-| Cost on the device | Playing takes 1 to 5 ms per game on a workstation; drawing on a phone is not measured yet | Image decoding only |
-| Without WebGL2 | Placeholder, and the games do not work either | Still shown |
+- A picture is not a file of the repository. Each build runs the games again, so a picture cannot be older than its game.
+- `src/shell/build/catalogue.test.ts` compares, for each game and both themes, what the picture draws with what the game draws.
+- The colours are those of the theme file, read by `src/shell/build/theme.ts`: a picture follows light and dark. An unknown notation
+  stops the build.
+- One known difference: `measureText` gives estimated widths during the build, so a game that fits a text to a width can choose a slightly
+  different size in its picture. The text itself is drawn with the font of the device.
 
-CI pictures would become the better choice if games were loaded only when opened: the catalogue would then no longer have their code.
+Images would need two files per game, for one size, and a browser in the build. The recorded calls are smaller, and sharp on every screen.
 
 ## Categories
 
@@ -64,8 +64,8 @@ these games, and the search finds them by the word. What the tag changes for the
 
 ## Offline
 
-Nothing to add for the catalogue: pictures are drawn by the code of the games, and the service worker stores every file of the build,
-including the script of each game and the styles.
+Nothing to add for the catalogue: the cards are in its script and the pictures in their file, and the service worker stores both. Which games are kept, and
+how a large one is removed, is in [LOADING.md](LOADING.md).
 
 ## Pins, sort and search
 

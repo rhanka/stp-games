@@ -42,7 +42,7 @@ function Install() {
       <ol class="rules">
         <li>Dans Safari, ouvrez le menu Partager.</li>
         <li>Choisissez « Sur l’écran d’accueil », puis « Ajouter ».</li>
-        <li>Ouvrez l’application une première fois avec une connexion. Elle fonctionne ensuite sans.</li>
+        <li>Ouvrez l’application une première fois avec une connexion. Les petits jeux fonctionnent ensuite sans.</li>
       </ol>
     </details>
   );

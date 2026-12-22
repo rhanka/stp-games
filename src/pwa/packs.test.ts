@@ -1,6 +1,9 @@
-import { expect, it } from 'vitest';
+import type { ResolvedConfig } from 'vite';
+import { expect, it, vi } from 'vitest';
 import { readPacks } from './pack';
 import { type Bundle, checkBudgets, findCore, findPacks, LIMITS, packsMeta, transferSize } from './packs';
+import { serviceWorker } from './plugin';
+import { memory, template } from './testSite';
 
 const chunk = (part: Partial<Bundle[string]> = {}) => ({ type: 'chunk' as const, ...part });
 const game = (id: string, part: Partial<Bundle[string]> = {}) => chunk({ facadeModuleId: `/home/me/stp-games/src/games/${id}/index.ts`, ...part });
@@ -64,4 +67,32 @@ it('writes the list in the page so that it can be read again', () => {
   expect(content).not.toContain('<');
   expect(readPacks(content.replaceAll('&lt;', '<').replaceAll('&#39;', "'").replaceAll('&amp;', '&'))).toEqual(packs);
   expect(readPacks(undefined)).toBeNull();
+});
+
+it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {
+  const publish = async () => {
+    const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': '<head>\n  </head>' };
+    for (const name of Object.keys(bundle)) site[name] ??= name;
+    const fs = memory(site);
+    const read = fs.readFile;
+    fs.readFile = async (path) => (path.endsWith('src/pwa/sw.js') ? new TextEncoder().encode(template) : read(path));
+    const info = vi.fn();
+    const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
+    (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
+    const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
+    await handler.call({ fs }, { dir: 'dist' }, bundle);
+    return { site, table: info.mock.calls[0][0] as string };
+  };
+  const { site, table } = await publish();
+  expect(table).toMatch(/core .*\n.*b \(large\).*\n.*a \(light\)/);
+  const [a, b] = readPacks(/content='([^']*)'/.exec(site['index.html'])![1])!;
+  expect([a.id, a.large, b.id, b.large]).toEqual(['a', undefined, 'b', true]);
+  const [, files, large] = /const FILES = (\[.*?\n\]);.*?const GAMES = (\{.*?\n\});/s.exec(site['sw.js'])!;
+  // What the two games share comes with the small one.
+  expect(JSON.parse(files).map(([path]: [string]) => path)).toEqual(expect.arrayContaining(['./', './assets/shared-aaaaaaaa.js', './assets/pictures-aaaaaaaa.js', './icons/icon.svg']));
+  expect(JSON.parse(files).map(([path]: [string]) => path)).not.toContain('./assets/model-aaaaaaaa.bin');
+  expect(JSON.parse(large).b.map(([path]: [string]) => path)).toEqual([
+    './assets/b-aaaaaaaa.css', './assets/b-aaaaaaaa.js', './assets/late-aaaaaaaa.png', './assets/later-aaaaaaaa.js', './assets/model-aaaaaaaa.bin',
+  ]);
+  expect((await publish()).site).toEqual(site);
 });

@@ -1,0 +1,57 @@
+# Loading the games
+
+The catalogue appears without the code of any game. A game is loaded when the player chooses it, whole, before its page offers "Jouer".
+
+| | Small (`light`, the default) | Large (`weight: 'large'`) |
+| --- | --- | --- |
+| Offline | Kept with the app, by the service worker, at the first visit | Once downloaded |
+| On its page | Loaded at once, with a progress bar | "Télécharger (6 Mo)", then progress, "Arrêter", "Reprendre" |
+| On its card | Nothing special | "À télécharger : 6 Mo", or "Sur cet appareil" |
+| Removed | With the app | "Jeux sur cet appareil", at the end of the catalogue |
+
+No game is large today. Sizes shown to the player are those of the files once decompressed, which is also the room they take.
+
+## Where things are
+
+| Code | Role |
+| --- | --- |
+| `src/shell/build/` | Runs with the build: cards and pictures of the games, from the games themselves ([CATALOGUE.md](CATALOGUE.md)) |
+| `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
+| `src/pwa/library.ts` | What is stored, downloads, removal |
+| `src/shell/loading/` | Opens a game, says what happens, lists what is kept |
+| `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
+
+The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
+version. The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
+
+## Several tabs, several versions
+
+A new version can be applied in one tab while another one plays, shows a tutorial or loads a game. That tab loses nothing:
+
+1. **A round and a tutorial need no file.** All the code of a game is in memory before its page is complete, and neither the games nor the
+   renderers can load anything (`src/pwa/lazy.test.ts`).
+2. **A game being loaded, or chosen later in an old tab, finds the files of its version.** Applying a version deletes nothing. The new worker
+   answers the old tab from the caches of the old version. Older files go only when a page asks for it 10 seconds after its start,
+   is the only window of the site, shows the version of the worker, and no other version is on its way.
+3. **Versions never mix.** The files have a hash of their content in their name, and are requested by that name only. When a file cannot be found, the game
+   does not start and the page offers the new version.
+
+`src/shell/loading/versions.test.ts` applies a version at each moment of a loading, with the real worker and the real library.
+
+What this does not cover: a server that has already deleted the files of the previous version, as GitHub Pages does. A large game that is not yet
+on the device can then not be downloaded from an old page: it says so, and what is common to both versions is not downloaded again.
+The same holds for a small game when the first visit is cut short by a deployment.
+
+An update also downloads the changed files of the large games kept on the device. If one is missing, the previous version stays in use.
+
+## Limits, checked by the build
+
+Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
+
+| | Limit |
+| --- | --- |
+| Page, with its scripts and styles, without icons and pictures | 130 kB |
+| Small game | 40 kB |
+| Large game | 8 MB, and 2 MB for one file |
+
+A game that becomes large leaves the app: players have to download it again.

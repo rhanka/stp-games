@@ -52,6 +52,8 @@ gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <secon
 
 Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
 file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
+Keep the `assets/` of the previous version too if you can, for a week for example: a page left open can then still download a large game of its version.
+Their names never clash. Without them, that page asks the player to load the new version ([LOADING.md](LOADING.md)).
 
 | Cache class | Files | `Cache-Control` |
 | --- | --- | --- |
@@ -70,14 +72,15 @@ Cross-Origin-Resource-Policy: same-origin
 Permissions-Policy: camera=(), geolocation=(), microphone=()
 ```
 
-The app needs its own scripts, styles, icons, manifest and service worker, and `connect-src` for the downloads of that worker.
+The app needs its own scripts, styles, icons, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
 It needs no inline code, `eval`, `data:` or `blob:` URL, web font or other origin. The browser check runs under these headers.
 Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
 your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.
 
 ## Roll back
 
-- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update.
+- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
+  games deletes the large games of the device, never the results.
 - **Repository**: revert on `main` and publish a higher version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
 
