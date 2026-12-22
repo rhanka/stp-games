@@ -85,3 +85,10 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 Run npm commands one at a time across lanes: `flock ~/.cache/stp-games.lock npm run check`.
 No container, no watch process left running, no browser bench unless the task asks for one check.
 Commit messages are in English and carry no attribution to an AI or an agent.
+
+## 2D and 3D (v0.1)
+
+Games may be 2D or 3D. The 2D `Renderer` above is the base layer. A shared 3D layer comes next in `src/gl3d/`, owned by its own lane:
+instanced boxes and simple meshes, orthographic or perspective camera, one directional light, picking from screen to board.
+`rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.
+Every game stays playable without a server and has no means of payment.
