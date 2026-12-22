@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule } from '../core/contract';
-import { optionApplies, resolveOptions } from '../core/options';
+import { optionApplies } from '../core/options';
 import { createSession } from '../core/session';
 import { GameIntro } from './catalogue/GameIntro';
 import { rememberRounds } from './catalogue/preferences';
@@ -8,13 +8,15 @@ import { Button, Choice } from './components';
 import { HowToPlay } from './HowToPlay';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
+import { createStartForm } from './startForm';
 import { catalogueHref } from './router';
 
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module }: { module: GameModule }) {
   const { meta } = module;
   const session = useMemo(() => createSession(module, { policy: rememberRounds }), [module]);
-  const [options, setOptions] = useState(() => resolveOptions(meta));
+  const form = useMemo(() => createStartForm(meta), [meta]);
+  const options = form.options.value;
   useEffect(() => () => session.stop(), [session]);
 
   const [help, setHelp] = useState(false);
@@ -32,6 +34,7 @@ export function GamePage({ module }: { module: GameModule }) {
     return (
       <HowToPlay
         module={module}
+        view={options.vue}
         playLabel={inRound ? 'Reprendre' : 'Jouer'}
         onPlay={() => {
           setHelp(false);
@@ -65,7 +68,8 @@ export function GamePage({ module }: { module: GameModule }) {
             label={option.label}
             choices={option.choices}
             value={options[option.id]}
-            onChange={(value) => setOptions({ ...options, [option.id]: value })}
+            note={option.id === 'vue' ? form.viewNote.value : null}
+            onChange={(value) => form.choose(option.id, value)}
           />
         ))}
         <div class="actions">

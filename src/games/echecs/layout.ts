@@ -6,8 +6,10 @@ export const BOARD = SQUARE * 8;
 export const VIEW = { width: BOARD, height: 428 };
 export const BOARD_TOP = 46;
 export const BOARD_BOTTOM = BOARD_TOP + BOARD;
+/** Part of the view that shows the 3D scene, between the names of the players. */
+export const SCENE_AREA = { x: 0, y: BOARD_TOP - 2, width: BOARD, height: BOARD + 6 };
 /** Half of the smallest comfortable touch target. */
-const REACH = 22;
+export const REACH = 22;
 
 export interface Box {
   x: number;

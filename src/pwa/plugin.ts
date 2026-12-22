@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { readMovedTo } from './moved.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -54,6 +55,7 @@ export function serviceWorker(): Plugin {
     apply: 'build',
     configResolved(config) {
       root = config.root;
+      readMovedTo(config.env.VITE_MOVED_TO); // a wrong address must stop the build, not break the page
     },
     writeBundle: {
       order: 'post',

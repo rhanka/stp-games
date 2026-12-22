@@ -26,13 +26,16 @@ interface ChoiceProps {
   label: string;
   choices: { value: string; label: string }[];
   value: string;
+  /** One sentence under the choices. */
+  note?: string | null;
   onChange(value: string): void;
 }
 
 /** One option of a game: native radio buttons shown side by side. */
-export function Choice({ name, label, choices, value, onChange }: ChoiceProps) {
+export function Choice({ name, label, choices, value, note, onChange }: ChoiceProps) {
+  const noteId = `${name}-note`;
   return (
-    <fieldset class="choice">
+    <fieldset class="choice" aria-describedby={note ? noteId : undefined}>
       <legend>{label}</legend>
       <div class="choice-items">
         {choices.map((choice) => (
@@ -42,6 +45,7 @@ export function Choice({ name, label, choices, value, onChange }: ChoiceProps) {
           </label>
         ))}
       </div>
+      {note && <p class="hint" id={noteId}>{note}</p>}
     </fieldset>
   );
 }
