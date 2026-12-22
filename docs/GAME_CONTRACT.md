@@ -9,7 +9,9 @@ No game engine, no other runtime dependency, no Python.
 | --- | --- |
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
+| `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
+| `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
@@ -58,6 +60,7 @@ export interface GameInstance {
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   render(r: Renderer): void;                // draws only, no state change
+  render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   dispose(): void;
 }
 
@@ -78,7 +81,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`. The policy can refuse a new
   round. Tonight it allows everything; round count and time limits will plug in there.
-- Nothing leaves the device: no network call at runtime, advert, tracker, account, chat or external font.
+- Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
 
 ## Quality bar
 
@@ -96,7 +99,10 @@ Commit messages are in English and carry no attribution to an AI or an agent.
 
 ## 2D and 3D (v0.1)
 
-Games may be 2D or 3D. The 2D `Renderer` above is the base layer. A shared 3D layer comes next in `src/gl3d/`, owned by its own lane:
-instanced boxes and simple meshes, orthographic or perspective camera, one directional light, picking from screen to board.
+Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
+meshes, orthographic or perspective camera, one directional light, soft shadows, picking from screen to board.
+A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
+same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
+A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.
 Every game stays playable without a server and has no means of payment.
