@@ -184,6 +184,11 @@ function create(ctx: GameContext): GameInstance {
 
   const displayPos = new Map<number, DispPos>();
   const displayInfo = new Map<number, { type: number; special: Placement['special'] }>();
+  // Idle frames reuse the last display instead of rebuilding it sixty times a second.
+  let displayDirty = true;
+  let displayGen = 0;
+  let cachedBuilt: DisplayFruit[] | null = null;
+  let cachedFinal: { key: string; data: DisplayFruit[] } | null = null;
   let cachedTheme: Theme | null = null;
   let cachedPalette: Palette | null = null;
 
@@ -241,6 +246,8 @@ function create(ctx: GameContext): GameInstance {
     idleT = 0;
     noticeText = mode === 'libre' ? T.msgFreeMode : '';
     noticeT = mode === 'libre' ? 2.5 : 0;
+    displayDirty = true;
+    displayGen++;
     cursor = firstPlayable();
     syncShown();
     outcome.value = null;
@@ -284,6 +291,7 @@ function create(ctx: GameContext): GameInstance {
   const stage = (): Stage | null => plan?.stages[stageIndex] ?? null;
 
   const setDisplay = (placements: readonly Placement[], place: (p: Placement) => DispPos) => {
+    cachedBuilt = null;
     displayPos.clear();
     displayInfo.clear();
     for (const p of placements) {
@@ -293,6 +301,8 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const refreshDisplay = () => {
+    if (phase === 'idle' && bumpT <= 0 && !displayDirty) return;
+    displayDirty = false;
     if (phase === 'swap' && plan && swapIds) {
       const e = easeOut(Math.min(1, phaseT / SWAP_TIME));
       const fromPos = new Map(swapFrom.map((p) => [p.id, posOfCell(state, p.cell)]));
@@ -376,14 +386,18 @@ function create(ctx: GameContext): GameInstance {
 
   const buildDisplay = (finalState: boolean): DisplayFruit[] => {
     if (finalState) return finalDisplay();
-    return [...displayPos.entries()].flatMap(([id, pos]) => {
+    if (cachedBuilt) return cachedBuilt;
+    cachedBuilt = [...displayPos.entries()].flatMap(([id, pos]) => {
       const info = displayInfo.get(id);
       if (!info || pos.alpha <= 0.02) return [];
       return [{ id, type: info.type, special: info.special, x: pos.x, y: pos.y, scale: pos.scale, alpha: pos.alpha, leaf: state.leaves.has(id) }];
     });
+    return cachedBuilt;
   };
 
   const finalDisplay = (): DisplayFruit[] => {
+    const key = `${displayGen}|${phase}|${stageIndex}`;
+    if (cachedFinal?.key === key) return cachedFinal.data;
     let placements: readonly Placement[];
     if (phase === 'swap' && stage()) placements = stage()?.placementBefore ?? placementsOf(state);
     else if (phase === 'pop' && stage()) {
@@ -396,10 +410,12 @@ function create(ctx: GameContext): GameInstance {
       });
     } else if (phase === 'fall' && stage()) placements = stage()?.placementAfter ?? placementsOf(state);
     else placements = placementsOf(state);
-    return placements.map((p) => {
+    const data = placements.map((p) => {
       const pos = posOfCell(state, p.cell);
       return { id: p.id, type: p.type, special: p.special, x: pos.x, y: pos.y, scale: 1, alpha: 1, leaf: state.leaves.has(p.id) };
     });
+    cachedFinal = { key, data };
+    return data;
   };
 
   const host = {
@@ -415,6 +431,7 @@ function create(ctx: GameContext): GameInstance {
 
   const finishPlan = () => {
     syncShown();
+    displayGen++;
     plan = null;
     selected = new Set();
     if (mode === 'aventure' && goalDone(state)) {
@@ -432,6 +449,7 @@ function create(ctx: GameContext): GameInstance {
     if (!hasPossibleMove(state)) {
       shuffleFrom = placementsOf(state);
       if (shuffleBoard(state, ctx.random)) {
+        displayGen++;
         phase = 'shuffle';
         phaseT = 0;
         say(T.msgShuffle, 2.2);
@@ -478,6 +496,7 @@ function create(ctx: GameContext): GameInstance {
       return false;
     }
     plan = result;
+    displayGen++;
     madeMove = true;
     pendingLeave = null;
     pendingLeaveT = 0;
@@ -539,6 +558,7 @@ function create(ctx: GameContext): GameInstance {
     } else if (id === 'shuffle') {
       shuffleFrom = placementsOf(state);
       if (shuffleBoard(state, ctx.random)) {
+        displayGen++;
         phase = 'shuffle';
         phaseT = 0;
         say(T.msgShuffleManual, 2.2);
@@ -838,7 +858,10 @@ function create(ctx: GameContext): GameInstance {
       pendingLeaveT = Math.max(0, pendingLeaveT - dt);
       if (pendingLeaveT === 0) pendingLeave = null;
     }
-    if (bumpT > 0) bumpT = Math.max(0, bumpT - dt);
+    if (bumpT > 0) {
+      bumpT = Math.max(0, bumpT - dt);
+      if (bumpT === 0) displayDirty = true; // drop the bump offset
+    }
     if (phase !== 'idle') {
       phaseT += dt;
       let guard = 0;
@@ -871,6 +894,7 @@ function create(ctx: GameContext): GameInstance {
             break;
           }
         } else if (phase === 'shuffle' && phaseT >= SHUFFLE_TIME) {
+          displayDirty = true;
           syncShown();
           phase = 'idle';
           phaseT = 0;

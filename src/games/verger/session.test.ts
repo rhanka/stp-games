@@ -493,6 +493,18 @@ describe('free mode and small answers', () => {
 });
 
 describe('frame budget', () => {
+  it('does not rebuild the display on idle frames', () => {
+    const game = createGame(11, { niveau: '1', vue: '2d' });
+    for (let i = 0; i < 200; i++) game.update(STEP); // warm up, settle idle
+    let best = Infinity;
+    for (let trial = 0; trial < 3; trial++) {
+      const start = performance.now();
+      for (let i = 0; i < 20000; i++) game.update(STEP);
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(best, `20000 idle updates took ${best.toFixed(1)} ms`).toBeLessThan(40);
+  });
+
   it('keeps every update under 4 ms while swaps animate', { timeout: 120_000 }, () => {
     const { swaps } = mirror(5, 11);
     const game = createGame(11, { niveau: '5', vue: '2d' });
