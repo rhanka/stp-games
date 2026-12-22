@@ -17,16 +17,24 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   Backspace, X and the right mouse button send `secondary`. Key auto-repeat is filtered out.
 - Escape and P belong to the shell (pause).
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
-- A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes compares the `down` and `up` positions.
+- A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
+  `up`, never on `down`, and compares the two positions to leave swipes out.
 - Positions can fall outside the view when the pointer leaves it during a drag.
+- Before a pause, a hidden page or the end of the visit, the game receives `up` for each held action and `cancel` for the
+  current pointer, at its last position. A key still held after the pause counts again only once pressed again.
 - There is no `secondary` on a touch screen: draw a button of at least 44 CSS px when the game needs one.
   At 360 px wide, one logical unit is about `336 / view.width` CSS px, less when the height is the limit.
 
 ## Loop
 
-- `update` stops while the game is paused and as soon as `outcome` is not null. The last frame stays on screen and is
-  drawn again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
+- `update` stops while the game is paused and as soon as `outcome` is not null. The state that ended the round is
+  drawn once, then again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
+- The status area has a constant height: three lines at 360 px, two from 640 px. Keep `status` under 100 characters.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
+- An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
+  has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must
+  exist and have no `when` itself.
+- When WebGL2 is missing or its context is lost, the shell pauses the round and says why. A game has nothing to do.
 - `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
 

@@ -41,24 +41,29 @@ export interface InputSource {
 export function attachInput({ canvas, view, isActive, send }: InputInit): InputSource {
   const held = new Map<string, Action>();
   let pointer: { id: number; x: number; y: number; time: number } | null = null;
+  let last = { x: 0, y: 0 }; // latest position of the pointer, in logical units
   const listeners = new AbortController();
   const { signal } = listeners;
 
   const position = (event: PointerEvent) => {
     const box = canvas.getBoundingClientRect();
-    return {
+    last = {
       x: ((event.clientX - box.left) / box.width) * view.width,
       y: ((event.clientY - box.top) / box.height) * view.height,
     };
+    return last;
+  };
+
+  const endPointer = () => {
+    if (!pointer) return;
+    pointer = null;
+    send({ type: 'pointer', phase: 'cancel', ...last });
   };
 
   const release = () => {
     for (const action of held.values()) send({ type: 'action', action, phase: 'up' });
     held.clear();
-    if (pointer) {
-      pointer = null;
-      send({ type: 'pointer', phase: 'cancel', x: 0, y: 0 });
-    }
+    endPointer();
   };
 
   window.addEventListener('keydown', (event) => {
@@ -83,6 +88,8 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
   window.addEventListener('blur', release, { signal });
 
   canvas.addEventListener('pointerdown', (event) => {
+    // The same pointer pressed again: its release was lost.
+    if (pointer?.id === event.pointerId) endPointer();
     if (!isActive() || pointer) return;
     if (event.button === 2) {
       send({ type: 'action', action: 'secondary', phase: 'down' });
@@ -90,7 +97,11 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
       return;
     }
     if (event.button !== 0) return;
-    canvas.setPointerCapture(event.pointerId);
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer is no longer active. The gesture still counts, without the capture.
+    }
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
     send({ type: 'pointer', phase: 'down', ...position(event) });
   }, { signal });
@@ -119,5 +130,11 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 
-  return { release, dispose: () => listeners.abort() };
+  return {
+    release,
+    dispose() {
+      release();
+      listeners.abort();
+    },
+  };
 }

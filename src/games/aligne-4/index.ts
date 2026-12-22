@@ -51,6 +51,12 @@ function create(ctx: GameContext): GameInstance {
     falling = { cell: row * COLUMNS + target, player, y: TOP / 2, speed: 0 };
   };
 
+  const select = (target: number) => {
+    if (target === column) return;
+    column = target;
+    if (canPlay()) status.value = turnText(); // the "full column" message is about the previous column
+  };
+
   const winOutcome = (): Outcome => {
     if (computer === null) return { result: 'won', message: `Les ${NAMES[player]} ont aligné quatre jetons.` };
     return player === computer
@@ -77,17 +83,17 @@ function create(ctx: GameContext): GameInstance {
 
   const input = (event: InputEvent) => {
     if (event.type === 'action' && event.phase === 'down') {
-      if (event.action === 'left') column = Math.max(0, column - 1);
-      else if (event.action === 'right') column = Math.min(COLUMNS - 1, column + 1);
+      if (event.action === 'left') select(Math.max(0, column - 1));
+      else if (event.action === 'right') select(Math.min(COLUMNS - 1, column + 1));
       else if ((event.action === 'primary' || event.action === 'down') && canPlay()) play(column);
     } else if (event.type === 'pointer') {
-      if (event.phase === 'down') pressed = true;
+      if (event.phase === 'down') pressed = canPlay(); // a press during another turn does not count later
       if (event.phase === 'cancel') {
         pressed = false;
         return;
       }
       const target = columnAt(event.x, event.y);
-      if (target !== null) column = target;
+      if (target !== null) select(target);
       if (event.phase === 'up') {
         // The finger can slide to another column; leaving the board cancels the move.
         if (pressed && target !== null && canPlay()) play(target);
@@ -179,6 +185,7 @@ const module: GameModule = {
         label: 'Niveau de l’ordinateur',
         choices: [{ value: 'facile', label: 'Facile' }, { value: 'difficile', label: 'Difficile' }],
         default: 'facile',
+        when: { option: 'mode', value: 'ordinateur' },
       },
     ],
   },
