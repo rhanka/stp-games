@@ -3,7 +3,10 @@ import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
+import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
 import { expireNews, viewNews } from './openView';
+import { RatingInvitation } from './ratings/RatingInvitation';
+import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
@@ -12,10 +15,11 @@ interface PlayScreenProps {
   meta: GameMeta;
   session: Session;
   state: RoundState;
+  minutes: RoundRules['minutes'];
   onHelp(): void;
 }
 
-export function PlayScreen({ meta, session, state, onHelp }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -52,12 +56,13 @@ export function PlayScreen({ meta, session, state, onHelp }: PlayScreenProps) {
           <p class="status" role="status">{game.status}</p>
           {game.hint && <p class="hint">{game.hint}</p>}
         </Message>
+        <RoundNotice minutes={minutes} />
         <GameCanvas meta={meta} session={session}>
           <ViewNews paused={phase === 'paused'} />
         </GameCanvas>
-        {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} />}
+        {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
-      {phase === 'paused' && <PausePanel meta={meta} session={session} onHelp={onHelp} />}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
     </main>
   );
 }
@@ -71,7 +76,7 @@ function ViewNews({ paused }: { paused: boolean }) {
   return <div class="view-news" role="status">{news && <p>{news}</p>}</div>;
 }
 
-function PausePanel({ meta, session, onHelp }: Pick<PlayScreenProps, 'meta' | 'session' | 'onHelp'>) {
+function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -83,6 +88,7 @@ function PausePanel({ meta, session, onHelp }: Pick<PlayScreenProps, 'meta' | 's
         {blocked === null
           ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
           : <p class="notice" role="alert">{blocked}</p>}
+        {minutes.limited.value && <MinutesLeft />}
         <Button onClick={onHelp}>Comment jouer</Button>
         <Button onClick={session.restart}>Recommencer</Button>
         <Button onClick={session.stop}>Quitter la partie</Button>
@@ -102,15 +108,20 @@ const titles: Record<Outcome['result'], string> = {
   finished: 'Partie terminée',
 };
 
-/** Sits under the canvas, so that the final position stays visible. */
-function EndPanel({ outcome, session }: { outcome: Outcome; session: Session }) {
+type EndPanelProps = Pick<PlayScreenProps, 'meta' | 'session' | 'minutes'> & { outcome: Outcome };
+
+/** Sits under the canvas, so that the final position stays visible. What the round brought comes before the invitation to rate. */
+function EndPanel({ meta, outcome, session, minutes }: EndPanelProps) {
   // The panel takes the focus, not its first button: a key still pressed must not start a new round.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => panel.current?.focus(), []);
+  const names = minutes.reward.value ? 'end-title end-message end-minutes' : 'end-title end-message';
   return (
-    <section class="end" ref={panel} tabIndex={-1} aria-labelledby="end-title end-message">
+    <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
       <h2 id="end-title">{titles[outcome.result]}</h2>
       <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
+      <RoundReward id="end-minutes" minutes={minutes} />
+      <RatingInvitation meta={meta} />
       <div class="end-actions">
         <Button tone="primary" onClick={session.restart}>Rejouer</Button>
         <Button onClick={session.stop}>Options</Button>

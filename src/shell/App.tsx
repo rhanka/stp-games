@@ -6,7 +6,10 @@ import { versionLine } from '../pwa/version';
 import { Shelf } from './catalogue/Shelf';
 import { Button } from './components';
 import { GamePage } from './GamePage';
-import { catalogueHref, route } from './router';
+import { MinutesLeft } from './learning/MinutesText';
+import { ParentsPage } from './learning/ParentsPage';
+import { t } from './learning/texts';
+import { catalogueHref, parentsHref, route } from './router';
 
 /** Shown on the catalogue only, never during a round. */
 function UpdateNotice() {
@@ -59,7 +62,9 @@ function Catalogue({ games, version }: AppProps) {
       {movedTo && <MovedNotice address={movedTo} />}
       <UpdateNotice />
       {!movedTo && <Install />}
+      <MinutesLeft />
       {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
+      <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
       <p class="version">{versionLine(version)}</p>
     </main>
   );
@@ -68,8 +73,9 @@ function Catalogue({ games, version }: AppProps) {
 export function App({ games, version }: AppProps) {
   const current = route.value;
   if (current.page === 'catalogue') return <Catalogue games={games} version={version} />;
+  if (current.page === 'parents') return <ParentsPage />;
   const module = games.find((game) => game.meta.id === current.id);
-  if (module) return <GamePage key={module.meta.id} module={module} />;
+  if (module) return <GamePage key={module.meta.id} module={module} games={games} />;
   return (
     <main class="page">
       <h1>Jeu introuvable</h1>

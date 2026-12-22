@@ -2,6 +2,7 @@ import { effect } from '@preact/signals';
 import { followUpdates, lookForUpdate, tryUpdate } from '../pwa/update';
 import { keepPlace } from './catalogue/place';
 import { query } from './catalogue/query';
+import { isHeld } from './hold';
 import { parseRoute, route } from './router';
 
 /** Time left to the player after the last gesture on the catalogue, in milliseconds. */
@@ -15,6 +16,8 @@ const OPEN = 'dialog[open], [role="dialog"], details[open], .pin-order';
 export function catalogueIsIdle(): boolean {
   // The address changes before the route does: a game that is being opened counts as open.
   if (route.peek().page !== 'catalogue' || parseRoute(location.hash).page !== 'catalogue') return false;
+  // A rating being written or that can be undone, the settings, the minutes, the question for adults.
+  if (isHeld()) return false;
   if (query.peek() !== '' || document.activeElement?.matches(FIELD)) return false;
   return document.querySelector(OPEN) === null;
 }

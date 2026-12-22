@@ -37,6 +37,7 @@ export interface GameMeta {
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
+  educational?: boolean;            // teaches while playing; false when missing
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -115,8 +116,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 ## Shell and rounds
 
 - The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
-- It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`. The policy can refuse a new
-  round. Tonight it allows everything; round count and time limits will plug in there.
+- It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
+  time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
+  The policies of the site are in `src/shell/roundPolicy.ts`; one of them is the [educational mode](LEARNING_MODE.md).
 - Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
 
 ## Help

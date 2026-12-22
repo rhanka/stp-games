@@ -4,6 +4,7 @@ Small games for the whole family, in one web page. Free and open source. The int
 
 - **Zero ads, zero payment.** Nothing to buy, nothing to unlock.
 - **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.
+- **Optional [educational mode](docs/LEARNING_MODE.md).** An adult can ask for some learning before the other games. Off by default.
 - **Installable, and playable offline.** Every game works without a connection from the second visit.
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
@@ -25,7 +26,8 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 ## Installation and offline play
 
 - The build writes `dist/sw.js`, a service worker that stores every published file. `npm run dev` does not use it.
-- An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round.
+- An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round,
+  a rating being written or that can be undone, the settings, the screens of the minutes or the question for adults.
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.
 - The icons come from `public/icons/icon.svg`. After a change, run `npm run icons` and commit the PNG files.
 

@@ -94,7 +94,7 @@ it('leaves the page of a game, hence its rounds and its tutorial, as it is', asy
   route.value = { page: 'game', id: 'a-game' };
   const page = App({ games: [module] });
   expect(page.type).toBe(GamePage);
-  expect(page.props).toEqual({ module });
+  expect(page.props).toEqual({ module, games: [module] });
 });
 
 it.each(['http://games.example/', 'javascript:alert(1)', 'games.example'])('stops the build on the address %s', (value) => {

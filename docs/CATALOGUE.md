@@ -53,8 +53,14 @@ CI pictures would become the better choice if games were loaded only when opened
 A game without any category is labelled "Autres", on its card, in the search and when the list is sorted by category. Otherwise it
 appears under each of its categories.
 
-`existingGames.ts` holds the categories and the pictures of the games written before these fields. New games do not go there, and what a
+`existingGames.ts` holds the categories, the educational tags and the pictures of the games written before these fields. New games do not go there, and what a
 game declares wins over that file. After a change of the layout of one of these games, check its picture there too.
+
+## Educational games
+
+A game that teaches while playing declares `meta.educational: true`, with one sentence of reason in a comment. A game without the tag
+is not educational. The tag is shown with an icon and a word on the card and on the page of the game, "Jeux éducatifs" keeps only
+these games, and the search finds them by the word. What the tag changes for the player is in [LEARNING_MODE.md](LEARNING_MODE.md).
 
 ## Offline
 
@@ -66,10 +72,13 @@ including the script of each game and the styles.
 - Pinned games come first, whatever the sort, and are not repeated below. Their order changes with two buttons per game, in a list opened
   by "Changer l’ordre": the same gesture by touch, mouse, keyboard and screen reader. There is no drag and drop.
 - The search ignores accents, case and punctuation. Every word must be found in the title, summary, learning or categories.
-  The search is never stored.
+  The search and the filter are never stored.
+- The sort "Mes notes" puts the games with the most stars of the player first, then the games not rated, by name. The stars come from
+  the [ratings](RATINGS.md), which the catalogue only reads.
 
 ## What is kept on the device
 
 One `localStorage` entry, `stp-games.catalogue`: `{ version: 1, pinned, sort, played }`. `played` holds the start of the last round of each
 game, no score. A damaged field falls back to its default, and an entry of another version is ignored. Without storage, choices last for the
-visit. "Effacer mes choix", at the end of the catalogue, removes the entry.
+visit. "Effacer mes choix", at the end of the catalogue, removes the entry. The [ratings](RATINGS.md) have an entry of
+their own, which it leaves.

@@ -82,10 +82,6 @@ a {
   font-size: 1.25rem;
 }
 
-.page h1:focus {
-  outline: none;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;

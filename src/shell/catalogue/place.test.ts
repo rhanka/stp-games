@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { keepPlace, takePlace } from './place';
-import { query } from './query';
+import { educationalOnly, query } from './query';
 
 const values = new Map<string, string>();
 let top: number;
@@ -35,6 +35,15 @@ it('brings back the search and the same place in the list, once', () => {
   takePlace()();
   expect(query.value).toBe('');
   expect(scrollBy).toHaveBeenCalledOnce();
+});
+
+it('brings back the filter of the educational games', () => {
+  educationalOnly.value = true;
+  keepPlace();
+  educationalOnly.value = false; // the page is loaded again
+  takePlace();
+  expect(educationalOnly.value).toBe(true);
+  educationalOnly.value = false;
 });
 
 it('stays at the top of the page when it was there', () => {

@@ -28,6 +28,8 @@ const module: GameModule = {
     players: 1,
     categories: ['reflexion'],
     view: VIEW,
+    // Every digit is deduced from the others, with all the time needed.
+    educational: true,
     options: [
       {
         id: 'size',
