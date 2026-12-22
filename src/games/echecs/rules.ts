@@ -31,6 +31,19 @@ export const movePromotion = (move: Move): number => (move >> 12) & 7;
 export const isEnPassant = (move: Move): boolean => (move & FLAG_EN_PASSANT) !== 0;
 export const isCastle = (move: Move): boolean => (move & FLAG_CASTLE) !== 0;
 
+/** Square of the rook that castles with this move, or -1. Allocates nothing: a view can ask at every frame. */
+export function castlingRookSquare(move: Move): number {
+  if (!isCastle(move)) return -1;
+  const to = moveTo(move);
+  return to > moveFrom(move) ? to + 1 : to - 2;
+}
+
+/** Squares of the rook that moves with the king, or null when the move is not castling. */
+export function castlingRook(move: Move): { from: number; to: number } | null {
+  const from = castlingRookSquare(move);
+  return from < 0 ? null : { from, to: (moveFrom(move) + moveTo(move)) / 2 };
+}
+
 export const rowOf = (square: number): number => square >> 3;
 export const colOf = (square: number): number => square & 7;
 export const squareName = (square: number): string => 'abcdefgh'[colOf(square)] + String(8 - rowOf(square));
@@ -356,6 +369,9 @@ export function perft(position: Position, depth: number): number {
 
 export type Ending = 'checkmate' | 'stalemate' | 'material' | 'repetition' | 'fifty';
 
+/** Why the king cannot castle with a rook. The first two last until the end of the game. */
+export type CastlingRefusal = 'king-moved' | 'rook-moved' | 'check' | 'blocked' | 'crossing' | 'arrival';
+
 export interface PlayedMove {
   move: Move;
   /** Signed piece before any promotion. */
@@ -394,6 +410,25 @@ export class Match {
 
   movesFrom(square: number): Move[] {
     return this.legal.filter((move) => moveFrom(move) === square);
+  }
+
+  /** Why the side to move cannot castle with its rook on `rook`, or null when it can. */
+  castlingRefusal(rook: number): CastlingRefusal | null {
+    const { position, turn, history } = this;
+    const king = position.kingSquare(turn);
+    const home = turn === WHITE ? 60 : 4;
+    if (king !== home || history.some(({ piece }) => piece === KING * turn)) return 'king-moved';
+    const short = rook > king;
+    const right = turn === WHITE
+      ? (short ? CASTLE_WHITE_SHORT : CASTLE_WHITE_LONG)
+      : (short ? CASTLE_BLACK_SHORT : CASTLE_BLACK_LONG);
+    if (rook !== (short ? home + 3 : home - 4) || !(position.castling & right)) return 'rook-moved';
+    if (this.check) return 'check';
+    const step = short ? 1 : -1;
+    for (let square = king + step; square !== rook; square += step) if (position.board[square]) return 'blocked';
+    const enemy = -turn as Side;
+    if (position.isAttacked(king + step, enemy)) return 'crossing';
+    return position.isAttacked(king + 2 * step, enemy) ? 'arrival' : null;
   }
 
   /** Plays a legal move. Returns false, and changes nothing, when it is not legal or the game is over. */

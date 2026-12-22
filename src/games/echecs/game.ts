@@ -8,11 +8,13 @@ import {
   inside, promotionAt, squareAt,
 } from './layout';
 import {
-  BLACK, PROMOTIONS, WHITE, Match, moveTo, squareFrom,
+  BLACK, KING, PROMOTIONS, ROOK, WHITE, Match, castlingRook, isCastle, moveTo, squareFrom,
   type Move, type PlayedMove, type Side,
 } from './rules';
 import { Search, type Level } from './search';
-import { describeEnding, describeHint, describeSelection, describeTurn, pieceName, sideName } from './texts';
+import {
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, sideName,
+} from './texts';
 import { drawScene, type Scene } from './view';
 import { createView3D, type View3D } from './view3d';
 
@@ -34,6 +36,8 @@ interface Press {
   /** Square of the player's own piece under the finger, or -1. */
   piece: number;
   wasSelected: boolean;
+  /** The selected king can castle with this rook: a tap does it, sliding away takes the rook instead. */
+  castles: boolean;
 }
 
 export class ChessGame implements GameInstance, Scene {
@@ -127,6 +131,18 @@ export class ChessGame implements GameInstance, Scene {
     return this.targets.some((move) => moveTo(move) === square);
   }
 
+  /** Castling of the selected king with the rook on this square. */
+  private castlingWith(square: number): Move | undefined {
+    return this.targets.find((move) => castlingRook(move)?.from === square);
+  }
+
+  /** The king is selected, and this square holds a rook of its side. */
+  private joinsKingAndRook(square: number): boolean {
+    const { board } = this.match.position;
+    const { turn } = this.match;
+    return this.selected >= 0 && square >= 0 && board[this.selected] === KING * turn && board[square] === ROOK * turn;
+  }
+
   private squareUnder(x: number, y: number, dragging = false): number {
     const isUseful = (square: number) => this.isTarget(square) || this.isOwnPiece(square);
     return this.solid ? this.solid.squareAt(x, y, isUseful, dragging) : squareAt(x, y, this.bottom, isUseful);
@@ -135,7 +151,7 @@ export class ChessGame implements GameInstance, Scene {
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
-      this.press = { x, y, piece: -1, wasSelected: false };
+      this.press = { x, y, piece: -1, wasSelected: false, castles: false };
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
       this.cutAnimation();
@@ -145,7 +161,8 @@ export class ChessGame implements GameInstance, Scene {
       if (this.isOwnPiece(square)) {
         this.press.piece = square;
         this.press.wasSelected = this.selected === square;
-        if (!this.press.wasSelected) this.select(square);
+        this.press.castles = this.castlingWith(square) !== undefined;
+        if (!this.press.wasSelected && !this.press.castles) this.select(square);
       } else if (this.selected < 0) {
         this.showHint(square);
       }
@@ -156,8 +173,12 @@ export class ChessGame implements GameInstance, Scene {
     if (phase === 'move') {
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay) return;
+      const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
+      if (press.castles && far && this.squareUnder(x, y) !== press.piece) {
+        press.castles = false;
+        this.select(press.piece);
+      }
       if (press.piece >= 0 && press.piece === this.selected) {
-        const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
         if (this.drag || far) this.drag = { square: press.piece, x, y };
       }
       this.hover = this.squareUnder(x, y, this.drag !== null);
@@ -190,8 +211,10 @@ export class ChessGame implements GameInstance, Scene {
     }
     if (!this.canPlay) return;
     const square = this.squareUnder(x, y, dragged);
-    if (this.isTarget(square)) this.playTo(square, dragged);
-    else if (dragged) return; // the piece goes back and stays selected
+    const castling = this.castlingWith(square);
+    if (castling !== undefined) this.play(castling, dragged ? square : -1);
+    else if (this.isTarget(square)) this.playTo(square, dragged);
+    else if (dragged && !this.joinsKingAndRook(square)) return; // the piece goes back and stays selected
     else if (this.isOwnPiece(square)) {
       if (square !== this.selected) this.select(square);
       else if (press.wasSelected) this.deselect();
@@ -245,7 +268,9 @@ export class ChessGame implements GameInstance, Scene {
   private activate(square: number): void {
     if (!this.canPlay) return;
     this.cutAnimation();
-    if (this.isTarget(square)) this.playTo(square, false);
+    const castling = this.castlingWith(square);
+    if (castling !== undefined) this.play(castling);
+    else if (this.isTarget(square)) this.playTo(square, false);
     else if (square !== this.selected && this.isOwnPiece(square)) this.select(square);
     else if (this.selected < 0) this.showHint(square);
     else this.deselect();
@@ -267,11 +292,15 @@ export class ChessGame implements GameInstance, Scene {
 
   private select(square: number): void {
     const { match } = this;
+    const refusal = this.joinsKingAndRook(square) ? match.castlingRefusal(square) : null;
     this.hint = null;
     this.selected = square;
     this.targets = match.movesFrom(square);
     const count = new Set(this.targets.map(moveTo)).size;
-    this.status.value = describeSelection(match.position.board[square], square, count, match.check);
+    const rooks = this.targets.filter(isCastle).length;
+    if (refusal) this.status.value = describeRefusal(refusal);
+    else if (rooks) this.status.value = describeCastling(rooks);
+    else this.status.value = describeSelection(match.position.board[square], square, count, match.check);
   }
 
   private deselect(): void {
@@ -308,20 +337,21 @@ export class ChessGame implements GameInstance, Scene {
       this.status.value = 'Choisis la nouvelle pièce.';
       return;
     }
-    this.play(moves[0], !dragged);
+    this.play(moves[0], dragged ? square : -1);
   }
 
   private choosePromotion(index: number): void {
     // The four moves are generated in the order of PROMOTIONS.
-    if (this.promotion) this.play(this.promotion.moves[index], true);
+    if (this.promotion) this.play(this.promotion.moves[index]);
   }
 
-  private play(move: Move, animated: boolean): void {
+  /** `dropped` is the square where a finger let the piece go, or -1. A king can be dropped on its rook. */
+  private play(move: Move, dropped = -1): void {
     if (!this.match.play(move)) return;
     this.clearSelection();
-    this.animation = animated ? { played: this.match.last!, progress: 0 } : null;
-    if (!animated) this.turnBoard();
-    this.tell(eventsOfMove(this.match, !animated));
+    this.animation = dropped < 0 ? { played: this.match.last!, progress: 0 } : null;
+    if (dropped >= 0) this.turnBoard();
+    this.tell(eventsOfMove(this.match, dropped));
     this.announce();
     this.startThinking();
   }
@@ -389,7 +419,7 @@ export class ChessGame implements GameInstance, Scene {
     search.run(POSITIONS_PER_STEP);
     if (this.thinkingSteps >= MAX_THINKING_STEPS || (search.done && this.thinkingSteps >= MIN_THINKING_STEPS)) {
       this.search = null;
-      this.play(search.best, true);
+      this.play(search.best);
     }
   }
 

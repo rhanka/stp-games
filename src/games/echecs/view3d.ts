@@ -14,8 +14,8 @@ import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { REACH, SCENE_AREA, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D } from './pieces3d';
-import { BLACK, PROMOTIONS, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
-import { type Palette, type Scene, drawExclamation, drawOver, drawQuestion, palette } from './view';
+import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
+import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawOver, drawQuestion, palette } from './view';
 
 const SIZE = { columns: COLUMNS, rows: 8 };
 /** The piece in hand is above the finger, in logical units and in squares. */
@@ -62,6 +62,28 @@ function createColors(theme: Theme): Colors {
     white: { body: light, trim: body },
     black: { body, trim: light },
   };
+}
+
+/** Of the sign of castling: on the board in squares, over the corner of the rook in logical units. */
+const SIGN = 0.34;
+const SIGN_BADGE = 10;
+
+/** The sign of the 2D view, lying on the board: two opposite arrows on a disc, the same for both players. */
+function drawCastlingMark(r3: Renderer3D, x: number, z: number, { light, dark }: Palette): void {
+  r3.cylinder(x, 0.015, z, SIGN, 0.03, light);
+  r3.cylinder(x, 0.03, z, SIGN * 0.89, 0.05, dark);
+  const tip = SIGN * 0.62;
+  const head = SIGN * 0.4;
+  for (let way = -1; way <= 1; way += 2) {
+    const side = z - way * SIGN * 0.32;
+    r3.box(x - (way * head) / 2, 0.06, side, 2 * tip - head, 0.03, SIGN * 0.16, light);
+    r3.push();
+    r3.translate(x + way * (tip - head / 2), 0.06, side);
+    r3.rotateZ((-way * Math.PI) / 2);
+    r3.scale(0.2, 1, 1); // a flat cone is a triangle
+    r3.cone(0, 0, 0, SIGN * 0.27, head, light);
+    r3.pop();
+  }
 }
 
 export interface View3D {
@@ -113,16 +135,21 @@ export function createView3D(scene: Scene): View3D {
   };
 
   /**
-   * A dot for a plain move, a ring for a capture, including en passant where the square is empty. A new kind of target,
-   * such as the rook of a castling, gets its own shape here: a colour is not enough.
+   * A dot for a plain move, a ring for a capture, including en passant where the square is empty, two arrows for castling:
+   * a colour is not enough. The rook that castles wears the same arrows as a badge, clear of its walls.
    */
   const drawTarget = (r3: Renderer3D, move: Move) => {
     const promotion = movePromotion(move);
     if (promotion && promotion !== PROMOTIONS[0]) return; // the four choices share one mark
     const square = moveTo(move);
-    const [x, z] = [xOf(square), zOf(square)];
+    const x = xOf(square);
+    const z = zOf(square);
     const { accent } = r3.theme;
-    if (match.position.board[square] || isEnPassant(move)) {
+    const rook = castlingRookSquare(move);
+    if (rook >= 0) {
+      drawCastlingMark(r3, x, z, colors);
+      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, accent);
+    } else if (match.position.board[square] || isEnPassant(move)) {
       drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.light);
       drawRing(r3, x, z, 0.4, 0.09, 0.08, accent);
     } else {
@@ -214,7 +241,11 @@ export function createView3D(scene: Scene): View3D {
         drawLabels(r);
         const checked = checkedSquare();
         if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
-        const { hint } = scene;
+        const { hint, targets } = scene;
+        for (let i = 0; i < targets.length; i++) {
+          const rook = castlingRookSquare(targets[i]);
+          if (rook >= 0 && findBadge(rook)) drawCastlingSign(r, point[0], point[1], SIGN_BADGE);
+        }
         if (hint && findBadge(hint.square)) {
           drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress, colors);
         }

@@ -7,9 +7,9 @@
 export type BoardEvent =
   /**
    * A piece goes from one square to another. Two moves of the same piece follow each other; those of two pieces overlap.
-   * `jumps`: it passes over other pieces. `carried`: the player already brought it there with a finger.
+   * `jumps`: it passes over other pieces. `dropped`: a finger already brought it to this square, most often `to`.
    */
-  | { readonly type: 'moved'; readonly piece: number; readonly from: number; readonly to: number; readonly jumps?: boolean; readonly carried?: boolean }
+  | { readonly type: 'moved'; readonly piece: number; readonly from: number; readonly to: number; readonly jumps?: boolean; readonly dropped?: number }
   /** A piece leaves the board. Before the `moved` that takes it, it leaves while the other piece arrives. */
   | { readonly type: 'captured'; readonly piece: number; readonly at: number }
   /** A piece enters the board, or comes back to it. */

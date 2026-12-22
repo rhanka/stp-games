@@ -40,7 +40,10 @@ describe('playback', () => {
       return { lift: Math.max(...film.map((pieces) => find(pieces, 1)!.lift)), first: film[0].find(({ piece }) => piece === 1)! };
     };
     expect(highest({ jumps: true }).lift).toBeGreaterThan(1);
-    expect(highest({ carried: true }).first).toMatchObject({ column: 1, row: 1 });
+    expect(highest({ dropped: 5 }).first).toMatchObject({ column: 1, row: 1 });
+    // Dropped beside its square, it slides to it from there.
+    const { column, row, lift } = highest({ dropped: 7 }).first;
+    expect([column > 2 && column < 3, row, lift > 0]).toEqual([true, 1, true]);
   });
 
   it('keeps a captured piece until the other one comes near', () => {

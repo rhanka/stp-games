@@ -9,9 +9,9 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
 import module from './index';
-import { SCENE_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
+import { SCENE_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D } from './pieces3d';
-import { BLACK, KING, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
+import { BLACK, KING, ROOK, WHITE, isCastle, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
 import { createView3D } from './view3d';
 
 const { meta } = module;
@@ -196,7 +196,134 @@ describe('touch at 360 x 640', () => {
     expect(scene(game).shapes('shadow')).toHaveLength(4);
     at('move', [to[0], to[1] + 10]);
     at('up', [to[0], to[1] + 10]);
-    expect(events).toEqual([expect.objectContaining({ type: 'moved', to: squareFrom('e2'), carried: true })]);
+    expect(events).toEqual([expect.objectContaining({ type: 'moved', to: squareFrom('e2'), dropped: squareFrom('e2') })]);
+  });
+});
+
+describe('castling: the king, then the rook', () => {
+  const FEN = (side: Side) => `r3k2r/8/8/8/8/8/8/R3K2R ${side === WHITE ? 'w' : 'b'} KQkq - 0 1`;
+  const cases = [WHITE, BLACK].flatMap((side) => {
+    const row = side === WHITE ? '1' : '8';
+    return [
+      { side, king: `e${row}`, rook: `h${row}`, kingTo: `g${row}`, rookTo: `f${row}` },
+      { side, king: `e${row}`, rook: `a${row}`, kingTo: `c${row}`, rookTo: `d${row}` },
+    ];
+  });
+  type Play = (game: ChessGame, king: string, rook: string, vue?: string) => void;
+  const gestures: Record<string, Play> = {
+    'two taps': (game, king, rook, vue) => {
+      tapSquare(game, king, vue);
+      tapSquare(game, rook, vue);
+    },
+    'dragging the king': (game, king, rook, vue) => {
+      const [[x, y], [toX, toY]] = [centre(king, game.bottom, vue), centre(rook, game.bottom, vue)];
+      game.input({ type: 'pointer', phase: 'down', x, y });
+      game.input({ type: 'pointer', phase: 'move', x: (x + toX) / 2, y: (y + toY) / 2 });
+      game.input({ type: 'pointer', phase: 'move', x: toX, y: toY });
+      game.input({ type: 'pointer', phase: 'up', x: toX, y: toY });
+    },
+    keyboard: (game, king, rook) => {
+      press(game, 'up'); // shows the cursor
+      for (const name of [king, rook]) {
+        const shown = (square: number) => (game.bottom === WHITE ? square : 63 - square);
+        const goal = shown(squareFrom(name));
+        for (let at = shown(game.focus!.square); at !== goal; at = shown(game.focus!.square)) {
+          if (at >> 3 !== goal >> 3) press(game, at > goal ? 'up' : 'down');
+          else press(game, at > goal ? 'left' : 'right');
+        }
+        press(game, 'primary');
+      }
+    },
+  };
+  const plays = Object.entries(gestures).map(([gesture, play]) => ({ gesture, play }));
+
+  describe.each(plays)('$gesture', ({ play }) => {
+    it.each(cases)('$king $rook, with the events of the 2D view', ({ side, king, rook, kingTo, rookTo }) => {
+      for (const plateau of ['fixe', 'tourne']) {
+        const [flat, solid] = ['2d', '3d'].map((vue) => {
+          const game = start({ plateau, vue }, FEN(side));
+          const events = record(game);
+          play(game, king, rook, vue);
+          const { board } = game.match.position;
+          expect([king, rook, kingTo, rookTo].map((name) => board[squareFrom(name)])).toEqual([0, 0, KING * side, ROOK * side]);
+          return events;
+        });
+        expect(types(solid)).toEqual(['moved', 'moved', 'castled']);
+        expect(solid).toEqual(flat);
+      }
+    });
+
+    it('says why it is refused, then selects the rook', () => {
+      for (const [fen, reason] of [
+        ['5rk1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'Pas de roque : le passage est attaqué.'],
+        ['6k1/8/8/8/8/8/8/R3K1NR w KQ - 0 1', 'Pas de roque : une pièce les sépare.'],
+      ]) {
+        const game = start({}, fen);
+        play(game, 'e1', 'h1');
+        expect([game.status.value, squareName(game.selected), game.match.history.length]).toEqual([reason, 'h1', 0]);
+      }
+    });
+  });
+
+  it('moves both pieces, also when the king is dropped on the rook', () => {
+    for (const { play } of plays) {
+      const game = start({}, FEN(WHITE));
+      const follower = createPlayback(game.match.position.board, 8);
+      game.listeners.add(follower.push);
+      play(game, 'e1', 'h1');
+      const film = [];
+      while (follower.busy) {
+        follower.update(STEP);
+        const at = (piece: number, to: string) => ({ ...follower.pieces.find((shown) => shown.piece === piece && shown.square === squareFrom(to))! });
+        film.push({ king: at(KING, 'g1'), rook: at(ROOK, 'f1') });
+      }
+      expect(Math.min(...film.map(({ rook }) => rook.column))).toBeLessThan(5.1);
+      expect(Math.max(...film.map(({ rook }) => rook.column))).toBeGreaterThan(6.5);
+      expect(Math.max(...film.map(({ rook }) => rook.lift))).toBeGreaterThan(1); // over the king
+      const first = film[0].king.column;
+      expect(play === gestures['dragging the king'] ? first > 6.5 : first < 4.5).toBe(true);
+      expect(film.at(-1)!.king).toMatchObject({ column: 6, lift: 0 });
+    }
+  });
+
+  it('marks the arrival square and the rook with two opposite arrows', () => {
+    /** Squares whose mark holds two flat arrow heads, one to each side; on the board, then over the scene. */
+    const signs = (game: ChessGame) => {
+      const ways = new Map<string, number[]>();
+      const add = (name: string, way: number) => ways.set(name, [...(ways.get(name) ?? []), way]);
+      for (const { position, up } of scene(game).shapes('cone')) {
+        if (Math.abs(up[0]) > 0.99) add(squareName(Math.round(position[2] + 3.5) * 8 + Math.round(position[0] + 3.5)), Math.sign(up[0]));
+      }
+      const onBoard = [...ways].filter(([, heads]) => heads.length === 2 && heads[0] === -heads[1]).map(([name]) => name).sort();
+      ways.clear();
+      for (const call of overlay(game).calls) {
+        if (call.method !== 'poly' || call.args[0].length !== 6 || call.args[0][2] !== call.args[0][4]) continue;
+        const [x, y, back] = call.args[0];
+        // The badge is in the far corner of the square: its centre is a third of a square away.
+        const name = squareName(squareAt(x - 11 - Math.sign(x - back) * 6, y + 12, game.bottom, () => true));
+        if (y > SCENE_AREA.y && y < TAKE_BACK_BUTTON.y) add(name, Math.sign(x - back));
+      }
+      const over = [...ways].filter(([, heads]) => heads.includes(1) && heads.includes(-1)).map(([name]) => name).sort();
+      return { onBoard, over };
+    };
+    for (const { side, king } of cases) {
+      const row = side === WHITE ? '1' : '8';
+      const game = start({ plateau: 'tourne' }, FEN(side));
+      expect(signs(game)).toEqual({ onBoard: [], over: [] });
+      tapSquare(game, king);
+      expect(game.targets.filter(isCastle)).toHaveLength(2);
+      expect(signs(game)).toEqual({ onBoard: [`c${row}`, `g${row}`], over: [`a${row}`, `h${row}`] });
+    }
+    const refused = start({}, '4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1');
+    tapSquare(refused, 'e1');
+    expect(signs(refused)).toEqual({ onBoard: [], over: [] });
+    // Under the finger, the rook is framed like any other target.
+    const game = start({}, FEN(WHITE));
+    tapSquare(game, 'e1');
+    const { instances } = scene(game).stats();
+    const [x, y] = centre('h1', WHITE);
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    expect(scene(game).stats().instances).toBe(instances + 4);
   });
 });
 

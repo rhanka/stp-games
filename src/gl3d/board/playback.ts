@@ -134,16 +134,18 @@ export function createPlayback(board: ArrayLike<number>, columns: number): Playb
       } else if (event.type === 'moved') {
         const actor = at(pieces, event.from);
         if (!actor) continue;
-        const { from, to, carried, jumps } = event;
-        const [column, row, toColumn, toRow] = [columnOf(from), rowOf(from), columnOf(to), rowOf(to)];
+        const { from, to, jumps } = event;
+        const carried = event.dropped !== undefined;
+        const origin = event.dropped ?? from;
+        const [column, row, toColumn, toRow] = [columnOf(origin), rowOf(origin), columnOf(to), rowOf(to)];
         const distance = Math.max(Math.abs(toColumn - column), Math.abs(toRow - row));
-        const duration = carried ? LANDING : TRAVEL + TRAVEL_SQUARE * distance;
+        const duration = (carried ? LANDING : TRAVEL) + TRAVEL_SQUARE * distance;
         const height = jumps ? JUMP : LIFT;
         const start: number = !previous ? end : previous.to === from ? previous.end : previous.start + STAGGER;
         actor.square = to;
         add(actor, start, duration, (shown, t) => {
-          // Up, across, then down.
-          const across = carried ? 1 : smooth(clamp((t - 0.12) / 0.76));
+          // Up, across, then down. From a finger, only the end of it.
+          const across = carried ? smooth(t) : smooth(clamp((t - 0.12) / 0.76));
           shown.column = between(column, toColumn, across);
           shown.row = between(row, toRow, across);
           shown.lift = carried ? CARRY * (1 - smooth(t)) : height * smooth(clamp(Math.min(t, 1 - t) / 0.35));
