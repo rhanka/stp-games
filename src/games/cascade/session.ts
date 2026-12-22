@@ -1,0 +1,334 @@
+/** One round of Cascade: timing, input and announcements on top of the pure rules. */
+import { signal } from '@preact/signals';
+import type { Action, GameContext, GameInstance, InputEvent, Outcome } from '../../core/contract';
+import { drawGame } from './draw';
+import { buttonAt, type ButtonId } from './layout';
+import {
+  clearScore, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
+  removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
+} from './rules';
+import { CLEAR_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
+
+/** Durations in seconds. */
+export const LOCK_DELAY = 0.5;
+const SOFT_INTERVAL = 0.05;
+const SHIFT_DELAY = 0.22;
+const SHIFT_REPEAT = 0.07;
+/** A piece that has landed can be adjusted this many times before the lock delay stops restarting. */
+const MAX_ADJUSTMENTS = 10;
+
+/** Gestures on the well, in logical units and seconds. */
+const TAP_SLOP = 12;
+const DRAG_STEP = 26;
+const FLICK_DISTANCE = 60;
+const FLICK_TIME = 0.3;
+
+export interface CascadeInstance extends GameInstance {
+  readonly state: Readonly<CascadeState>;
+  isHeld(button: ButtonId): boolean;
+}
+
+const KIND_NAMES: Record<Kind, string> = { leaf: 'feuilles', drop: 'gouttes', sun: 'soleils', stone: 'pierres' };
+
+const points = (count: number): string => `${count} ${count > 1 ? 'points' : 'point'}`;
+
+function describeClears({ rows, groups }: Clears, chain: number, gained: number): string {
+  const parts: string[] = [];
+  if (rows.length > 0) parts.push(rows.length === 1 ? 'une ligne pleine' : `${rows.length} lignes pleines`);
+  for (const group of groups) parts.push(`un groupe de ${group.cells.length} ${KIND_NAMES[group.kind]}`);
+  const text = parts.join(' et ');
+  const sentence = `${text[0].toUpperCase()}${text.slice(1)} : ${points(gained)}.`;
+  return chain > 1 ? `Chaîne de ${chain}. ${sentence}` : sentence;
+}
+
+const ACTION_BUTTONS: Record<Exclude<Action, 'secondary'>, ButtonId> = {
+  left: 'left', right: 'right', down: 'down', up: 'rotate', primary: 'drop',
+};
+
+interface Gesture {
+  startX: number;
+  startY: number;
+  /** Position of the last step sent to the piece. */
+  x: number;
+  y: number;
+  time: number;
+  axis: 'none' | 'x' | 'y';
+  /** The piece on screen at the start: a gesture never carries over to the next piece. */
+  serial: number;
+}
+
+/** `grid` lets tests start from a given position. */
+export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): CascadeInstance {
+  const supply = createSupply(ctx.random);
+  const status = signal('Placez la première pièce.');
+  const score = signal<number | null>(0);
+  const outcome = signal<Outcome | null>(null);
+  const state: CascadeState = {
+    phase: 'fall', time: 0, grid, piece: null, next: supply(), calm: ctx.options.pace === 'calm',
+    level: 1, chain: 0, bestChain: 0, gained: 0, clears: null, falls: [],
+  };
+
+  let clearedCells = 0;
+  let serial = 0;
+  let fallTimer = 0;
+  let lockTimer = 0;
+  let adjustments = 0;
+  let lowestRow = 0;
+
+  const heldKeys = new Set<ButtonId>();
+  let heldPointer: ButtonId | null = null;
+  let shift: 'left' | 'right' | null = null;
+  let shiftTimer = 0;
+  /** Cleared at each landing: the next piece speeds up only after a new press. */
+  let softArmed = false;
+  let gesture: Gesture | null = null;
+
+  const isHeld = (button: ButtonId): boolean => heldKeys.has(button) || heldPointer === button;
+
+  function releaseAll(): void {
+    heldKeys.clear();
+    heldPointer = shift = gesture = null;
+    softArmed = false;
+  }
+
+  function enter(phase: Phase): void {
+    state.phase = phase;
+    state.time = 0;
+  }
+
+  function spawn(): void {
+    const piece = state.next;
+    state.next = supply();
+    state.clears = null;
+    serial++;
+    fallTimer = lockTimer = adjustments = 0;
+    lowestRow = piece.y;
+    if (fits(state.grid, piece)) {
+      state.piece = piece;
+      enter('fall');
+    } else {
+      status.value = 'Le puits est plein.';
+      releaseAll();
+      enter('over');
+    }
+  }
+
+  /** Clears what can be cleared now, or brings the next piece. */
+  function resolve(): void {
+    const clears = findClears(state.grid);
+    if (!clears) {
+      spawn();
+      return;
+    }
+    state.clears = clears;
+    state.chain++;
+    state.bestChain = Math.max(state.bestChain, state.chain);
+    state.gained = clearScore(clears.cells.length, state.chain);
+    score.value = (score.value ?? 0) + state.gained;
+    clearedCells += clears.cells.length;
+    let text = describeClears(clears, state.chain, state.gained);
+    const level = levelFor(clearedCells);
+    if (!state.calm && level > state.level) {
+      state.level = level;
+      text += ` Niveau ${level}.`;
+    }
+    status.value = text;
+    enter('clear');
+  }
+
+  function finishClear(): void {
+    const settled = removeAndSettle(state.grid, state.clears!.cells);
+    state.grid = settled.grid;
+    state.falls = settled.falls;
+    if (settled.falls.some((rows) => rows > 0)) enter('settle');
+    else resolve();
+  }
+
+  function lock(): void {
+    state.grid = lockPiece(state.grid, state.piece!);
+    state.piece = null;
+    state.chain = 0;
+    softArmed = false;
+    resolve();
+  }
+
+  /** Applies a player move. A landed piece gets a new lock delay, a limited number of times. */
+  function adjust(moved: Piece | null): void {
+    if (!moved) return;
+    state.piece = moved;
+    if (lockTimer > 0 && adjustments < MAX_ADJUSTMENTS) {
+      adjustments++;
+      lockTimer = 0;
+    }
+  }
+
+  function shiftPiece(direction: 'left' | 'right'): void {
+    if (state.piece) adjust(movePiece(state.grid, state.piece, direction === 'left' ? -1 : 1, 0));
+  }
+
+  function turnPiece(clockwise: boolean): void {
+    if (state.piece) adjust(rotatePiece(state.grid, state.piece, clockwise));
+  }
+
+  function stepDown(): boolean {
+    const moved = state.piece && movePiece(state.grid, state.piece, 0, 1);
+    if (!moved) return false;
+    state.piece = moved;
+    if (moved.y > lowestRow) {
+      lowestRow = moved.y;
+      lockTimer = adjustments = 0;
+    }
+    return true;
+  }
+
+  function dropPiece(): void {
+    if (!state.piece) return;
+    state.piece = landPiece(state.grid, state.piece);
+    lock();
+  }
+
+  function press(button: ButtonId): void {
+    if (button === 'rotate') turnPiece(true);
+    else if (button === 'drop') dropPiece();
+    else if (button === 'down') {
+      softArmed = true;
+      fallTimer = 0;
+      stepDown();
+    } else {
+      shift = button;
+      shiftTimer = SHIFT_DELAY;
+      shiftPiece(button);
+    }
+  }
+
+  /** Call after a button left `heldKeys` or `heldPointer`. */
+  function released(): void {
+    if (shift && !isHeld(shift)) {
+      const other = shift === 'left' ? 'right' : 'left';
+      shift = isHeld(other) ? other : null;
+      shiftTimer = SHIFT_DELAY;
+    }
+    if (softArmed && !isHeld('down')) {
+      softArmed = false;
+      fallTimer = 0;
+    }
+  }
+
+  function onAction(action: Action, down: boolean): void {
+    if (action === 'secondary') {
+      if (down) turnPiece(false);
+      return;
+    }
+    const button = ACTION_BUTTONS[action];
+    if (down) {
+      heldKeys.add(button);
+      press(button);
+    } else if (heldKeys.delete(button)) released();
+  }
+
+  function dragTo(drag: Gesture, x: number, y: number): void {
+    if (drag.serial !== serial) return;
+    const dx = x - drag.startX;
+    const dy = y - drag.startY;
+    if (drag.axis === 'none' && Math.max(Math.abs(dx), Math.abs(dy)) >= TAP_SLOP) {
+      drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+    if (drag.axis === 'x') {
+      while (Math.abs(x - drag.x) >= DRAG_STEP) {
+        const right = x > drag.x;
+        shiftPiece(right ? 'right' : 'left');
+        drag.x += right ? DRAG_STEP : -DRAG_STEP;
+      }
+    } else if (drag.axis === 'y') {
+      while (y - drag.y >= DRAG_STEP) {
+        if (stepDown()) fallTimer = 0;
+        drag.y += DRAG_STEP;
+      }
+    }
+  }
+
+  function endGesture(drag: Gesture, x: number, y: number): void {
+    dragTo(drag, x, y);
+    if (drag.serial !== serial) return;
+    if (drag.axis === 'none') turnPiece(true);
+    else if (drag.axis === 'y' && y - drag.startY >= FLICK_DISTANCE && drag.time <= FLICK_TIME) dropPiece();
+  }
+
+  function onPointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
+    if (phase === 'down') {
+      const button = buttonAt(x, y);
+      if (button) {
+        heldPointer = button;
+        press(button);
+      } else {
+        gesture = { startX: x, startY: y, x, y, time: 0, axis: 'none', serial };
+      }
+      return;
+    }
+    if (phase === 'move') {
+      if (gesture) dragTo(gesture, x, y);
+      else if (heldPointer && buttonAt(x, y) !== heldPointer) {
+        // Sliding off a button releases it.
+        heldPointer = null;
+        released();
+      }
+      return;
+    }
+    if (gesture && phase === 'up') endGesture(gesture, x, y);
+    gesture = null;
+    if (heldPointer) {
+      heldPointer = null;
+      released();
+    }
+  }
+
+  function updateFall(dt: number): void {
+    if (shift) {
+      shiftTimer -= dt;
+      while (shiftTimer <= 0) {
+        shiftPiece(shift);
+        shiftTimer += SHIFT_REPEAT;
+      }
+    }
+    if (movePiece(state.grid, state.piece!, 0, 1)) {
+      fallTimer += dt;
+      const base = fallInterval(state.level, state.calm);
+      const interval = softArmed ? Math.min(SOFT_INTERVAL, base) : base;
+      while (fallTimer >= interval && stepDown()) fallTimer -= interval;
+    } else {
+      fallTimer = 0;
+      lockTimer += dt;
+      if (lockTimer >= LOCK_DELAY) lock();
+    }
+  }
+
+  spawn();
+
+  return {
+    status, score, outcome, state, isHeld,
+    input(event: InputEvent): void {
+      if (state.phase === 'over') return;
+      if (event.type === 'action') onAction(event.action, event.phase === 'down');
+      else if (event.type === 'pointer') onPointer(event.phase, event.x, event.y);
+      // A `swipe` repeats a pointer gesture that was already followed cell by cell, so it is ignored.
+    },
+    update(dt: number): void {
+      if (outcome.value) return;
+      state.time += dt;
+      if (gesture) gesture.time += dt;
+      if (state.phase === 'fall') updateFall(dt);
+      else if (state.phase === 'clear') {
+        if (state.time >= CLEAR_TIME) finishClear();
+      } else if (state.phase === 'settle') {
+        if (state.time >= settleTime(Math.max(...state.falls))) resolve();
+      } else if (state.time >= OVER_TIME) {
+        const total = score.value ?? 0;
+        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Vous avez ${points(total)}.` };
+      }
+    },
+    render(r): void {
+      drawGame(r, state, isHeld);
+    },
+    dispose: releaseAll,
+  };
+}
