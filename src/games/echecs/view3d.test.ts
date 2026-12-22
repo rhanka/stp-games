@@ -40,6 +40,13 @@ const centre = (name: string, bottom: Side, vue = '3d'): [number, number] => {
   project(createBoardCamera(meta.view, SIZE, SCENE_AREA, bottom === BLACK), columnX(SIZE, square & 7), 0, rowZ(SIZE, square >> 3), out);
   return [out[0], out[1]];
 };
+/** Where a square is drawn now, also while the board turns. */
+const shownCentre = (game: ChessGame, name: string): [number, number] => {
+  const square = squareFrom(name);
+  const out: MutableVec3 = [0, 0, 0];
+  expect(project(scene(game).camera!, columnX(SIZE, square & 7), 0, rowZ(SIZE, square >> 3), out)).toBe(true);
+  return [out[0], out[1]];
+};
 const tapSquare = (game: ChessGame, name: string, vue?: string) => tap(game, ...centre(name, game.bottom, vue));
 const tapMove = (game: ChessGame, move: string, seconds = 1.5) => {
   tapSquare(game, move.slice(0, 2));
@@ -424,6 +431,120 @@ describe('animations', () => {
     const reduced = start({ plateau: 'tourne' });
     tapMove(reduced, 'e2e4', 0.6);
     expect(eye(reduced, true)).toBe(turned);
+  });
+});
+
+describe('two players around a board that turns', () => {
+  const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
+  /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
+  const openings = [['e2e4', 'e7', 'e5', undefined], ['a1a8', 'g8', 'g7', '6k1/8/8/8/8/8/8/R5K1 w - - 0 1']] as const;
+
+  it('takes a touch as early as the 2D view, on the square that is seen', () => {
+    for (const [move, from, to, fen] of openings) {
+      let turning = 0;
+      for (let wait = 0; wait < 110; wait += 2) {
+        const [flat, solid] = ['2d', '3d'].map((vue) => {
+          const game = start({ plateau: 'tourne', vue }, fen);
+          tapSquare(game, move.slice(0, 2), vue);
+          tapSquare(game, move.slice(2), vue);
+          steps(game, wait);
+          const find = (name: string) => (vue === '2d' ? centre(name, game.bottom, vue) : shownCentre(game, name));
+          // A tap lasts a few frames, and the finger does not follow the board.
+          for (const name of [from, to]) {
+            const [x, y] = find(name);
+            game.input({ type: 'pointer', phase: 'down', x, y });
+            const eye = vue === '3d' && scene(game).camera!.views[0].view.join();
+            steps(game, 6);
+            if (eye) expect(scene(game).camera!.views[0].view.join()).toBe(eye);
+            game.input({ type: 'pointer', phase: 'up', x, y });
+            steps(game, 1);
+            if (eye && scene(game).camera!.views[0].view.join() !== eye) turning++;
+          }
+          return game.match.history.length;
+        });
+        expect([wait, solid]).toEqual([wait, Math.max(solid, flat)]);
+        if (wait >= 12) expect([wait, solid]).toEqual([wait, 2]);
+      }
+      expect(turning).toBeGreaterThan(20);
+    }
+  });
+
+  it('takes a key as early, where the cursor is seen, and the cursor stays on the chosen piece', () => {
+    const game = start({ plateau: 'tourne' });
+    for (const key of ['up', 'primary', 'up', 'up', 'primary', 'up', 'up', 'up'] as const) press(game, key);
+    expect([game.match.history.length, squareName(game.focus!.square)]).toEqual([1, 'e7']);
+    steps(game, 13); // the 2D view has just turned
+    press(game, 'primary');
+    expect(squareName(game.selected)).toBe('e7');
+    advance(game, 2);
+    expect([game.bottom, squareName(game.focus!.square)]).toEqual([BLACK, 'e7']);
+    press(game, 'up');
+    press(game, 'up');
+    press(game, 'primary');
+    expect(game.match.history).toHaveLength(2);
+  });
+
+  it('turns once after an early touch or take-back', () => {
+    const game = start({ plateau: 'tourne' });
+    tapMove(game, 'e2e4', 0.25);
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect(game.bottom).toBe(WHITE);
+    advance(game, 2);
+    expect([game.bottom, scene(game).camera!.views[0].view]).toEqual([WHITE, scene(start()).camera!.views[0].view]);
+  });
+});
+
+describe('time with reduced motion', () => {
+  const show = (game: ChessGame, vue: string) => {
+    if (vue === '3d') scene(game, true);
+    overlay(game, true);
+  };
+
+  it.each(['2d', '3d'])('turns the board and ends the round at the next step, in %s', (vue) => {
+    const turning = start({ plateau: 'tourne', vue });
+    show(turning, vue);
+    for (const name of ['e2', 'e4']) tapSquare(turning, name, vue);
+    turning.update(STEP);
+    show(turning, vue);
+    expect(turning.bottom).toBe(BLACK);
+    if (vue === '3d') {
+      const goal = createBoardCamera(meta.view, SIZE, SCENE_AREA, true).views[0].view;
+      expect(scene(turning, true).camera!.views[0].view).toEqual(goal);
+    }
+    for (const name of ['e7', 'e5']) tapSquare(turning, name, vue);
+    expect(turning.match.history).toHaveLength(2);
+
+    const mate = start({ vue }, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+    show(mate, vue);
+    for (const name of ['a1', 'a8']) tapSquare(mate, name, vue);
+    expect(mate.outcome.value).toBeNull(); // the last position is drawn first
+    mate.update(STEP);
+    expect(mate.outcome.value?.message).toContain('Échec et mat');
+  });
+
+  it('does not turn the board under a finger', () => {
+    const game = start({ plateau: 'tourne' });
+    show(game, '3d');
+    tapMove(game, 'e2e4', 0);
+    const eye = () => scene(game, true).camera!.views[0].view.join();
+    const before = eye();
+    const [x, y] = shownCentre(game, 'e7');
+    scene(game, true);
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.update(STEP);
+    expect(eye()).toBe(before);
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    expect(squareName(game.selected)).toBe('e7');
+    game.update(STEP);
+    expect(eye()).not.toBe(before);
+  });
+
+  it('takes the usual time without it', () => {
+    const game = start({}, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+    tapMove(game, 'a1a8', 0.9);
+    expect(game.outcome.value).toBeNull();
+    advance(game, 0.6);
+    expect(game.outcome.value).not.toBeNull();
   });
 });
 

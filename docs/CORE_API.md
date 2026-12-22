@@ -134,9 +134,11 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
   every animation: draw that one with reduced motion. Actions wait for each other, faster when several wait.
   Call `settle()` when the player touches the board: an animation never blocks an input. Keep `outcome` null while `busy`.
+  With reduced motion, call `settle()` in `update` too, so that the clock of the game does not wait for movements nobody sees.
 - **Camera**: `createBoardCamera(view, size, area, back)` fits the board in the width. The lines of its projection are parallel, so
   the far squares are as large as the near ones: 41 x 34 CSS px for 8 columns at 360 px. `face(back, dt)` turns the board to
-  the other player; the touch stays right while it turns.
+  the other player; the touch stays right while it turns. Do not call it between the `down` and the `up` of a pointer: the
+  finger would end on another square.
 - **Touch**: `pickSquare` means what is seen under the finger. A piece up to 1.2 squares tall never covers the centre of the square
   behind it, only its near edge; there, the touch means the piece, never a move to the square behind. If the piece is of no
   use now, the square behind is meant. A useful square answers up to `reach`. Leave out `heightAt` while a piece is dragged.

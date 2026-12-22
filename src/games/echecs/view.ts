@@ -24,6 +24,8 @@ export interface Scene {
   /** Square under the finger while it is held down, or -1. */
   readonly hover: number;
   readonly drag: { readonly square: number; readonly x: number; readonly y: number } | null;
+  /** A finger is down: a board that turned now would put another square under it. */
+  readonly held: boolean;
   /** Move being shown, from 0 to 1. */
   readonly animation: { readonly played: PlayedMove; readonly progress: number } | null;
   /** Touched square where nothing can start; its mark grows while `progress` goes from 0 to 1. */

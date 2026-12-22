@@ -219,11 +219,11 @@ export function createView3D(scene: Scene): View3D {
     settle: playback.settle,
     update(dt) {
       playback.update(dt);
-      if (!playback.busy) camera.face(scene.bottom === BLACK, dt);
+      if (!playback.busy && !scene.held) camera.face(scene.bottom === BLACK, dt);
     },
     draw(r3) {
       useTheme(r3.theme);
-      if (r3.reducedMotion) camera.face(scene.bottom === BLACK);
+      if (r3.reducedMotion && !scene.held) camera.face(scene.bottom === BLACK);
       calm = r3.reducedMotion || !playback.busy;
       r3.begin(camera, colors.look);
       drawBoard(r3, SIZE, colors.border, colorOf);

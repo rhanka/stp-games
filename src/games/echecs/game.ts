@@ -69,6 +69,8 @@ export class ChessGame implements GameInstance, Scene {
   private readonly random: () => number;
   private lastFocus: number;
   private press: Press | null = null;
+  /** Told by the last frame. Only the clock of the game depends on it, never the rules. */
+  private reducedMotion = false;
   private search: Search | null = null;
   private thinkingSteps = 0;
   private endTime = 0;
@@ -88,7 +90,10 @@ export class ChessGame implements GameInstance, Scene {
     if (vue === '3d') {
       const solid = createView3D(this);
       this.solid = solid;
-      this.render3d = (r3) => solid.draw(r3);
+      this.render3d = (r3) => {
+        this.reducedMotion = r3.reducedMotion;
+        solid.draw(r3);
+      };
       this.listeners.add((events) => solid.show(events));
     }
     this.announce();
@@ -105,6 +110,10 @@ export class ChessGame implements GameInstance, Scene {
     return !ending && history.some(({ piece }) => this.human === null || Math.sign(piece) === this.human);
   }
 
+  get held(): boolean {
+    return this.press !== null;
+  }
+
   // Input ------------------------------------------------------------------------------------------------------------
 
   input(event: InputEvent): void {
@@ -118,8 +127,9 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   private get canPlay(): boolean {
-    // A board about to turn round must not receive a move aimed at its previous layout.
-    if (this.animation && this.turnsBoard) return false;
+    // A board about to turn round must not receive a move aimed at its previous layout. The 3D view shows the move for
+    // longer, but it answers with the square that is seen: it does not wait more than the 2D one.
+    if (this.animation && this.animation.progress < 1 && this.turnsBoard) return false;
     return !this.match.ending && (this.human === null || this.match.turn === this.human);
   }
 
@@ -268,6 +278,9 @@ export class ChessGame implements GameInstance, Scene {
   private activate(square: number): void {
     if (!this.canPlay) return;
     this.cutAnimation();
+    // The board may turn now: the cursor stays on the chosen square rather than at its place on the screen.
+    if (this.focus) this.focus.square = square;
+    this.lastFocus = square;
     const castling = this.castlingWith(square);
     if (castling !== undefined) this.play(castling);
     else if (this.isTarget(square)) this.playTo(square, false);
@@ -324,10 +337,11 @@ export class ChessGame implements GameInstance, Scene {
     for (const listener of this.listeners) listener(events);
   }
 
-  /** The player goes on: what is still moving goes straight to its place. */
+  /** The player goes on: what is still moving goes straight to its place, and the board turns if it was about to. */
   private cutAnimation(): void {
     this.animation = null;
     this.solid?.settle();
+    this.turnBoard();
   }
 
   private playTo(square: number, dragged: boolean): void {
@@ -397,10 +411,13 @@ export class ChessGame implements GameInstance, Scene {
   // Loop -------------------------------------------------------------------------------------------------------------
 
   update(dt: number): void {
+    const { reducedMotion } = this;
+    // Nothing is seen moving: nothing to wait for either.
+    if (reducedMotion) this.solid?.settle();
     this.solid?.update(dt);
     if (this.hint) this.hint.progress = Math.min(1, this.hint.progress + dt / HINT_TIME);
     if (this.animation) {
-      this.animation.progress += dt / MOVE_TIME;
+      this.animation.progress = reducedMotion ? 1 : this.animation.progress + dt / MOVE_TIME;
       if (this.animation.progress >= 1 && !this.solid?.busy) {
         this.animation = null;
         this.turnBoard();
@@ -408,7 +425,7 @@ export class ChessGame implements GameInstance, Scene {
     }
     if (this.match.ending) {
       this.endTime += dt;
-      if (this.endTime >= END_TIME && !this.solid?.busy) this.finish();
+      if (reducedMotion || (this.endTime >= END_TIME && !this.solid?.busy)) this.finish();
     } else if (this.search) {
       this.think(this.search);
     }
@@ -433,6 +450,7 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   render(r: Renderer): void {
+    this.reducedMotion = r.reducedMotion;
     if (this.solid) this.solid.drawOver(r);
     else drawScene(r, this);
   }
