@@ -1,15 +1,14 @@
 // What the two browser checks share: the games, their full-round scripts and the phone.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
-import { directory, ids, type View } from './catalogue';
+import { ids, scriptOf, type View } from './catalogue';
 import type { Driver } from './driver';
 import type { FullRound, PlayFullRound } from './play';
 
 export const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
-  const script = join(directory, id, 'play.e2e.ts');
+  const script = scriptOf(id);
   if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
 }
 

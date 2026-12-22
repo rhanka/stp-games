@@ -1,7 +1,9 @@
 # Visual QA
 
 Films one round of every game, measures how it plays, and gives a grid to the person or the vision model that looks at the pictures.
-It reports and never judges by itself: only a round that cannot be opened, a console error or a request to another origin fails the job.
+It reports and never judges by itself. Only a page wider than its screen, a console error or a request to another origin fails the job. A film that is slow,
+cut or impossible to start never does: the sheet counts such films first, and says for each one what is not covered. A round that cannot be
+opened fails the game check, which plays the same games before, in the same job.
 
 ## Where to find it
 
@@ -10,12 +12,15 @@ game with the status text and the actions played under them. The table is also i
 
 | Run | Games |
 | --- | --- |
-| Pull request, push to `main` | the changed games and a fixed set of three (`FIXED` in `e2e/selection.ts`), plus one with a 3D view when `src/gl/`, `src/gl3d/` or `e2e/` changes |
+| Pull request, push to `main` | the changed games and a fixed set of three (`FIXED` in `e2e/selection.ts`) |
+| The same, when shared files change | also a game with a 3D view, and twelve others drawn with the commit |
 | Every day at 07:23 UTC | all |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given |
 
-A change of the core, the renderer or the shell can break any game, but only plays the fixed set: the summary says so. Start a run on demand
-on that branch before merging it. On `main`, a new push cancels the run of the previous one; the daily run covers what was cancelled.
+Shared files are everything in `src/` outside of the games (core, renderers, shell), `e2e/`, `index.html`, the packages and the configurations. They can break any
+game. The sample of twelve is even, always the same for one commit, and another one for the next: the summary of the job `plan` names the commit. It
+sees a defect that touches one game in five with a probability of 93 %, and one game in ten with 72 %. Rarer ones are left to the daily run, or to a run on
+demand on the branch, which is worth its time for a deep change. On `main`, a new push cancels the run of the previous one; the daily run covers what was cancelled.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
 (Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
@@ -36,7 +41,7 @@ A game with the option `vue` is filmed twice, in 2D and in 3D, on the three scre
 The player knows nothing of the game: it taps, swipes or presses keys in a fixed order, and the seed comes from the name of the test. Time is
 real, so a game that moves by itself can differ a little between two runs. To end the round, the script `src/games/<id>/play.e2e.ts` is used when it
 exists; otherwise the player sweeps the canvas for at most ten seconds.
-The script has 30 seconds here, and plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
+A script ends its round in 60 seconds at most: the film stops it after 70, with its start. It plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
 that uses `page.keyboard`. A game with a goal, such as a puzzle, needs both scripts to have its end filmed.
 
 The red square under each picture is 44 CSS px at the scale of the picture.
@@ -85,20 +90,41 @@ Review each view as a game: `petit-saut 3D | …`.
 
 ## Duration
 
-The aim is ten minutes for two hundred games. The games are dealt out to at most 20 parallel jobs, the limit of a GitHub Free account, with
-two games at a time in each job.
+The games are split between parallel jobs by what their tests cost, with two tests at a time in each job. `e2e/cost.ts` holds the costs and the limits.
+A unit test computes the sums below from them, and fails when this page does not show the same ones or when a job could go past a limit.
 
-| Part | Time | Source |
+| Seconds of tests | Usual | Slowest seen, used for the sums |
 | --- | --- | --- |
-| Installation, build, browser | about 50 s | measured, run 51179885993 |
-| Game check, touch and keyboard, per game | 23 s; 36 s on a slow runner | measured, runs 51179885993 and 51181087084 |
-| Visual QA, per game | 38 s; 55 s on a slow runner, 68 s when no end is reached | estimated from the steps, not measured yet |
-| First and last job | about 60 s together | estimated |
+| Game check, per view: phone, desktop | 18 + 11 | 28 + 19 |
+| Full round, for a game with a script | 8 | 14 |
+| Ergonomics checker, per game | 45 | 60 |
+| Film, per view: phone, desktop, smallest | 45 + 25 + 17 | 60 + 41 + 22 |
+| Longer film on the phone, for a game with a script | | 30, estimated |
+| Installation, build, browser | 25 | 50 |
+| First and last job | 25 | 60, estimated for a large sheet |
 
-Two hundred games in 20 jobs are ten games per job: 50 + 10 x (23 + 38) / 2 + 60 seconds, **about 7 minutes**; about 9.5 minutes on slow runners. A game with a 3D view
-counts twice, and its 3D part was never measured: at the same pace, 200 games of which 40 have one take about 8 minutes, 11 on slow runners.
-The jobs share these games evenly. Two conditions:
-the 20 jobs start together, so no other workflow of the account is running, and nothing else is added to these jobs. The measures come from a catalogue of
-about ten games: the time to load a page with two hundred is unknown. The summary of each run gives the
-same projection from its own durations: trust it rather than this table. Past two hundred games, lower the time per game or the number of
-daily games; more jobs need a paid plan.
+Measured in the CI runs 51182217416, 51186868947 (ten games: check and ergonomics), 51186119215 (four games: check and film) and 51179885993 (installation).
+Only five views have been filmed so far, one of them in 3D. A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
+
+A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
+check, ergonomics and film take 131.5 + 180 + 337.5 = 649 s.
+
+| Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
+| --- | --- | --- | --- | --- | --- |
+| Pull request, one game | 4 | 2 | 304 s | 486 s | 6.9 min |
+| Pull request, shared files | 16 | 6 | 419 s | 670 s | 8.8 min |
+| Every game, one view each | 200 | 40 | 649 s | 1038 s | 24.3 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 593 s | 949 s | 31.7 min |
+
+The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
+At the usual costs, 200 games with one view take about 17 minutes.
+
+**A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 160 / 2 = 16000 s of work, or 13 minutes for 20 jobs without any
+installation. A pull request does, on a usual runner. Without the films, the full run would take about 9 minutes; a paid plan, with more jobs at once, is the other way.
+
+Each part of a job has its own limit, in minutes: installation, game check, ergonomics, film and upload have 3 + 10 + 10 + 15 + 2 = 40 minutes, which is the limit of the job.
+The jobs are small enough for each step to end before its limit on a slow runner. If one is slower still, the report steps give up by themselves:
+a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
+
+Above `QUICK_SECONDS` per job and 20 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about a thousand games: past that, the job `plan` fails
+and says so. The summary of each run compares its slowest job with its plan. The time to load a catalogue of two hundred games is unknown.

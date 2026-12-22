@@ -2,6 +2,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { GameShape } from './cost.ts';
+
 /** The label of a choice of the option `vue`. */
 export type View = '2D' | '3D';
 
@@ -13,3 +15,8 @@ export const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d
 
 /** The views to film: null for a game with a single one. */
 export const viewsOf = (id: string): (View | null)[] => (idsIn3D.includes(id) ? ['2D', '3D'] : [null]);
+
+/** The full-round script of a game, which it may not have. */
+export const scriptOf = (id: string) => join(directory, id, 'play.e2e.ts');
+
+export const shapeOf = (id: string): GameShape => ({ id, views: viewsOf(id).length, script: existsSync(scriptOf(id)) });

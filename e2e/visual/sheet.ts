@@ -1,4 +1,6 @@
 // Turns the records of the visual QA into one static page and one table for the summary of the run. Pure: see make-sheet.ts.
+import { type GameShape, PARALLEL, runSeconds } from '../cost.ts';
+import { split } from '../selection.ts';
 import { type GameRecord, type Picture, type Screen, type Sequence, STATES } from './record.ts';
 
 /** What the ergonomics checker found in one game: the part of GameSummary (src/ergo/summary.ts) that the sheet shows. */
@@ -40,6 +42,8 @@ const STATE_3D = 'vue=3d';
 export interface Timing {
   shard: number;
   games: number;
+  /** Longest time that its tests should take, in seconds: see e2e/cost.ts. */
+  planned: number;
   /** Seconds spent before the first test, then in the whole job. */
   setup: number;
   total: number;
@@ -129,7 +133,7 @@ export const COLUMNS = [
 
 const keyOf = ({ game, view }: Sequence) => (view ? `${game}/${view}` : game);
 
-function sequencesOf({ records, expected }: SheetInput): [string, Sequence][] {
+function sequencesOf({ records, expected }: Pick<SheetInput, 'records' | 'expected'>): [string, Sequence][] {
   const all = new Map([...expected, ...records].map(({ game, view }) => [keyOf({ game, view }), { game, view }]));
   return [...all].sort(([a], [b]) => (a < b ? -1 : 1));
 }
@@ -199,30 +203,40 @@ function rows(input: SheetInput): Row[] {
   });
 }
 
-/** Time that a run of `games` games would take with the costs seen in this one. Null without timings. */
-export function project(timings: Timing[], games: number, maxShards: number): { minutes: number; perGame: number; setup: number } | null {
-  const useful = timings.filter((timing) => timing.games > 0 && timing.total > timing.setup);
+/** Compares the jobs with their plan, and gives the time of a run of `games` games at this pace. Null without timings. */
+export function project(timings: Timing[], games: number): { slowest: Timing; pace: number; jobs: number; minutes: number } | null {
+  const paceOf = ({ planned, setup, total }: Timing) => (total - setup) / planned;
+  const useful = timings.filter((timing) => timing.planned > 0 && timing.total > timing.setup);
   if (useful.length === 0) return null;
-  // The slowest job decides, not the average one.
-  const perGame = Math.max(...useful.map(({ total, setup, games: own }) => (total - setup) / own));
-  const setup = Math.max(...useful.map((timing) => timing.setup));
-  return { minutes: (setup + perGame * Math.ceil(games / maxShards)) / 60, perGame, setup };
+  // The job that keeps its plan worst decides, not the average one.
+  const slowest = useful.reduce((worst, timing) => (paceOf(timing) > paceOf(worst) ? timing : worst));
+  const jobs = split(Array.from({ length: games }, (_, i): GameShape => ({ id: `game-${i}`, views: 1, script: false })));
+  return { slowest, pace: paceOf(slowest), jobs: jobs.length, minutes: runSeconds(jobs, paceOf(slowest)) / 60 };
 }
 
-function projection(timings: Timing[], maxShards: number): string {
-  const seen = project(timings, 200, maxShards);
+function projection(timings: Timing[]): string {
+  const seen = project(timings, 200);
   if (!seen) return 'No job duration was recorded.';
-  return `Slowest job: ${Math.round(seen.setup)} s of installation, then ${Math.round(seen.perGame)} s per game. `
-    + `At this pace, 200 games in ${maxShards} jobs take ${seen.minutes.toFixed(1)} minutes, without the first and the last job.`;
+  const { shard, planned, setup, total } = seen.slowest;
+  return `Slowest job against its plan: number ${shard}, ${Math.round(total - setup)} s of tests for ${planned} s planned at most (${percent(seen.pace)}). `
+    + (seen.pace > 1 ? 'It went past its plan: when other runs do too, raise the costs in e2e/cost.ts. ' : '')
+    + `At this pace, 200 games with one view take ${Math.ceil(seen.minutes)} minutes in ${seen.jobs} jobs, ${PARALLEL} at a time.`;
 }
 
-export function toMarkdown(input: SheetInput, maxShards: number): string {
+/** Says first how much of the run is missing: a slow film never fails its job. */
+function coverage({ records, expected }: SheetInput): string {
+  const total = sequencesOf({ records, expected }).length * SCREENS.length;
+  const whole = records.filter(({ notCovered }) => notCovered.length === 0).length;
+  return whole === total ? `All the ${total} films are complete.` : `${total - whole} of ${total} films are missing or partial: each game says what is not covered.`;
+}
+
+export function toMarkdown(input: SheetInput): string {
   const cell = (text: string) => text.replace(/[|\r\n]/g, ' ').replace(/[<>]/g, '');
   const all = rows(input);
   const lines = [
     '## Visual QA', '',
     'Report only. Pictures and grid: artifact `visual-qa`, file `index.html`. Grid and severity levels: docs/VISUAL_QA.md.', '',
-    projection(input.timings, maxShards), '',
+    coverage(input), '', projection(input.timings), '',
     `| Game | ${COLUMNS.join(' | ')} |`, `| --- |${' --- |'.repeat(COLUMNS.length)}`,
     ...all.map((row) => `| ${[row.title, ...row.cells].map(cell).join(' | ')} |`), '',
     ...all.filter((row) => row.remarks.length > 0).flatMap((row) => [`- **${cell(row.title)}**`, ...row.remarks.map((text) => `  - ${cell(text)}`)]),
@@ -249,14 +263,14 @@ function figure(record: GameRecord, picture: Picture): string {
   const actions = picture.mode === 'light' ? picture.actions.join(' · ') || 'none' : 'same as in light';
   const mark = (44 * shown) / picture.width;
   return `<figure style="width:${shown}px"><a href="${file}"><img src="${file}" width="${shown}" loading="lazy" alt="${escape([record.title, record.view, picture.state, picture.mode].filter(Boolean).join(', '))}"></a>
-<figcaption><b>${escape(picture.state)}</b>, ${picture.mode} <i class="mark" style="width:${mark.toFixed(1)}px;height:${mark.toFixed(1)}px" title="44 CSS px at this scale"></i>
+<figcaption><b>${escape(picture.state)}</b>, ${escape(picture.mode)} <i class="mark" style="width:${mark.toFixed(1)}px;height:${mark.toFixed(1)}px" title="44 CSS px at this scale"></i>
 <br>Status: ${picture.status ? `<q>${escape(picture.status)}</q>` : '–'}${picture.over ? `<br>Over: <q>${escape(picture.over)}</q>` : ''}<br><small>Played: ${escape(actions)}</small></figcaption></figure>`;
 }
 
 function strip(record: GameRecord): string {
   const ordered = [...record.pictures].sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state));
   const groups = (['light', 'dark'] as const).map((mode) => ordered.filter((picture) => picture.mode === mode)).filter((group) => group.length > 0);
-  return `<h3>${titles[record.screen]} (${record.viewport.width} x ${record.viewport.height})</h3>
+  return `<h3>${titles[record.screen]} (${escape(record.viewport.width)} x ${escape(record.viewport.height)})</h3>
 ${groups.map((group) => `<div class="strip">${group.map((picture) => figure(record, picture)).join('\n')}</div>`).join('\n')}`;
 }
 
@@ -277,7 +291,7 @@ function ergonomicsBlock(input: SheetInput, sequence: Sequence): string {
   return `<details${certain > 0 ? ' open' : ''}><summary>${title}: ${certain} defects, ${items.length - certain} to review</summary>${list}${picture}</details>`;
 }
 
-export function toHtml(input: SheetInput, maxShards: number): string {
+export function toHtml(input: SheetInput): string {
   const all = rows(input);
   const header = `<tr><th>Game</th>${COLUMNS.map((name) => `<th>${escape(name)}</th>`).join('')}<th>To look at</th></tr>`;
   const table = all.map((row) =>
@@ -306,7 +320,7 @@ figcaption { font-size: 12px; overflow-wrap: anywhere; }
 .remarks { font-weight: 600; }
 </style></head><body>
 <h1>Visual QA</h1>
-<p>${input.records.length} sequences of ${new Set(all.map((row) => row.game)).size} games. ${escape(projection(input.timings, maxShards))}</p>
+<p>${input.records.length} sequences of ${new Set(all.map((row) => row.game)).size} games. <b>${escape(coverage(input))}</b> ${escape(projection(input.timings))}</p>
 <p>The red square is a finger, 44 CSS px at the scale of each picture. Targets drawn in the canvas are not measured: compare them with it.
 A dark picture is taken just after the light one, so a game that moves by itself has moved a little. “Not verified” means that no end was
 reached by a player who knows nothing of the game, not that there is none.</p>

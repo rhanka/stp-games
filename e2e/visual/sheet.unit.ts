@@ -18,7 +18,7 @@ const report = (game: string, extra: Partial<ErgonomicsGame> = {}): ErgonomicsRe
 });
 
 test('texts are escaped and every picture is linked', () => {
-  const html = toHtml(input(), 20);
+  const html = toHtml(input());
   expect(html).toContain('À &#60;vous&#62;');
   expect(html).not.toContain('<vous>');
   expect(html).toContain('src="pictures/a/phone-start-light.jpg"');
@@ -26,7 +26,7 @@ test('texts are escaped and every picture is linked', () => {
 });
 
 test('a game without any record is reported, not left out', () => {
-  const html = toHtml(input({ expected: [{ game: 'a', view: null }, { game: 'b', view: null }] }), 20);
+  const html = toHtml(input({ expected: [{ game: 'a', view: null }, { game: 'b', view: null }] }));
   expect(html).toContain('<section id="b">');
   expect(html).toContain('Phone, by touch: no record');
 });
@@ -39,7 +39,7 @@ test('each view of a game has its row and its pictures, and a missing one is rep
   const expected: SheetInput['expected'] = [{ game: 'a', view: '2D' }, { game: 'a', view: '3D' }];
   const ergonomics = report('a', { frames: { start: 2, 'vue=3d': 2 }, defects: [defect('covered', 'Score', ['start']), defect('small', 'Loin', ['vue=3d'])] });
 
-  const both = toHtml(input({ records: [solid, flat], expected, ergonomics }), 20);
+  const both = toHtml(input({ records: [solid, flat], expected, ergonomics }));
   const [, first, second] = both.split('<section id="');
   expect(first).toMatch(/^a\/2D"><h2>Jeu a, 2D /);
   expect(first).not.toContain('phone-3d-');
@@ -51,24 +51,24 @@ test('each view of a game has its row and its pictures, and a missing one is rep
   expect(second).toContain('<q>Loin</q>');
   expect(second).not.toContain('<q>Score</q>');
   expect(second).toContain('not covered: the 3D view after its first inputs');
-  expect(toHtml(input({ records: [solid], expected, ergonomics: report('a') }), 20)).toContain('the checker did not reach the 3D view');
+  expect(toHtml(input({ records: [solid], expected, ergonomics: report('a') }))).toContain('the checker did not reach the 3D view');
   expect(both).toContain('2 sequences of 1 games.');
 
-  const markdown = toMarkdown(input({ records: [flat], expected }), 20);
+  const markdown = toMarkdown(input({ records: [flat], expected }));
   expect(markdown).toContain('- **Jeu a, 3D**\n  - Phone, by touch: no record');
 });
 
 test('the ergonomics report has its place, with or without a report', () => {
-  expect(toHtml(input(), 20)).toContain('no report in this run');
+  expect(toHtml(input())).toContain('no report in this run');
   const ergonomics = report('a', { defects: [defect('covered', 'Score', ['start']), defect('offscreen', 'Pause', ['pause'])], notCovered: ['end: not reached'] });
-  const html = toHtml(input({ ergonomics }), 20);
+  const html = toHtml(input({ ergonomics }));
   expect(html).toContain('1 defects, 1 to review');
   expect(html).toContain('covered: <q>Score</q> by a tile <small>start, light</small>');
   expect(html).toContain('offscreen (to review): <q>Pause</q>');
   expect(html).toContain('not covered: end: not reached');
   expect(html).not.toContain('pictures/a/ergonomics.png');
-  expect(toHtml(input({ ergonomics, ergonomicsPictures: ['a'] }), 20)).toContain('src="pictures/a/ergonomics.png"');
-  expect(toMarkdown(input({ ergonomics }), 20)).toContain('| 1, 1 to review |');
+  expect(toHtml(input({ ergonomics, ergonomicsPictures: ['a'] }))).toContain('src="pictures/a/ergonomics.png"');
+  expect(toMarkdown(input({ ergonomics }))).toContain('| 1, 1 to review |');
 });
 
 test('the reports of the jobs become one, with the games that were cut', () => {
@@ -77,7 +77,7 @@ test('the reports of the jobs become one, with the games that were cut', () => {
   const merged = mergeReports([report('c'), cut, report('b')])!;
   expect(merged.games.map(({ game }) => game)).toEqual(['b', 'c']);
   expect(merged.toReview).toEqual(['offscreen']);
-  expect(toHtml(input({ ergonomics: merged }), 20)).toContain('no report: the check was timedOut');
+  expect(toHtml(input({ ergonomics: merged }))).toContain('no report: the check was timedOut');
 });
 
 test('remarks point at the measures beyond the limits', () => {
@@ -96,16 +96,43 @@ test('remarks point at the measures beyond the limits', () => {
 });
 
 test('the table has one row per game, and a title cannot break it', () => {
-  const markdown = toMarkdown(input({ records: [record('a', 'phone', {}, { title: 'Un | <b>deux' })] }), 20);
+  const markdown = toMarkdown(input({ records: [record('a', 'phone', {}, { title: 'Un | <b>deux' })] }));
   const row = markdown.split('\n').find((line) => line.startsWith('| Un'))!;
   expect(row.split('|')).toHaveLength(12);
   expect(row).not.toContain('<');
 });
 
 test('the projection follows the slowest job', () => {
-  const timings = [{ shard: 1, games: 3, setup: 50, total: 170 }, { shard: 2, games: 2, setup: 60, total: 160 }];
-  const seen = project(timings, 200, 20)!;
-  expect(seen.perGame).toBe(50);
-  expect(seen.minutes).toBeCloseTo((60 + 50 * 10) / 60);
-  expect(project([], 200, 20)).toBeNull();
+  const timings = [
+    { shard: 1, games: 3, planned: 400, setup: 50, total: 170 }, { shard: 2, games: 1, planned: 200, setup: 60, total: 160 },
+  ];
+  const seen = project(timings, 200)!;
+  expect(seen.slowest.shard).toBe(2);
+  expect(seen.pace).toBe(0.5);
+  expect(seen.minutes).toBeGreaterThan(project([{ ...timings[0], planned: 1200 }], 200)!.minutes);
+  expect(project([], 200)).toBeNull();
+  expect(toMarkdown(input({ timings }))).toContain('100 s of tests for 200 s planned at most (50 %)');
+  expect(toMarkdown(input({ timings }))).not.toContain('raise the costs');
+  expect(toMarkdown(input({ timings: [{ ...timings[1], total: 400 }] }))).toContain('raise the costs in e2e/cost.ts');
+});
+
+test('a film that is cut, or missing, is counted and explained', () => {
+  expect(toMarkdown(input())).toContain('All the 3 films are complete.');
+  const cut = record('a', 'phone', {}, { pictures: [], notCovered: ['card: <b>too slow</b>', 'everything after that: there was no round to film'] });
+  const partial = input({ records: [cut, record('a', 'desktop')] });
+  expect(toMarkdown(partial)).toContain('2 of 3 films are missing or partial');
+  const html = toHtml(partial);
+  expect(html).toContain('Phone, by touch: not covered: card: &#60;b&#62;too slow&#60;/b&#62;');
+  expect(html).toContain('not covered: everything after that');
+  expect(html).toContain('Smallest screen, by touch: no record');
+});
+
+test('nothing of a record gets into the page as markup', () => {
+  const attack = '<img src=x onerror=alert(1)>';
+  const hostile = JSON.parse(JSON.stringify(record('a', 'phone', {}, { title: attack, notCovered: [attack] }))) as GameRecord;
+  const raw = hostile as unknown as { viewport: { width: unknown; height: unknown }; pictures: Record<string, unknown>[] };
+  raw.viewport = { width: attack, height: attack };
+  Object.assign(raw.pictures[0], { state: attack, status: attack, over: attack, actions: [attack], file: attack });
+  expect(toHtml(input({ records: [hostile] }))).not.toContain('<img src=x');
+  expect(toHtml(input({ records: [hostile] }))).toContain('(&#60;img src=x onerror=alert(1)&#62; x ');
 });

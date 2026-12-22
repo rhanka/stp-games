@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { MINUTES, WORKERS } from './e2e/cost';
 
 // The build only uses relative paths. Serving it under a sub-path, as GitHub Pages does, proves it.
 const site = 'http://127.0.0.1:4173/stp-games/';
@@ -8,12 +9,12 @@ export default defineConfig({
   forbidOnly: true,
   fullyParallel: true,
   // Software rendering is heavy: more workers would slow every game down.
-  workers: 2,
+  workers: WORKERS,
   // A flaky game must be seen, not hidden.
   retries: 0,
   timeout: 90_000,
   // Shorter than the limit of the CI job, so that the screenshots are still uploaded.
-  globalTimeout: 10 * 60_000,
+  globalTimeout: MINUTES.check * 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts']],
   use: {

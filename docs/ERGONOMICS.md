@@ -40,7 +40,7 @@ Lengths are judged at 360 x 640, whatever the screen, so one frame always gets o
 
 `npm run ergonomics`, after `npm run build`, plays the games of the run (`E2E_GAMES`, see [VISUAL_QA.md](VISUAL_QA.md)) at 360 x 640 with reduced motion, in light and dark: start, after inputs, with
 the keyboard cursor, pause, each choice of each option, end. The end comes from `play.e2e.ts` when the game has one, otherwise from
-generic inputs for some seconds. The column "Not covered" names each state that could not be checked.
+generic inputs for some seconds. A game has 150 seconds in all. The column "Not covered" names each state that could not be checked.
 
 The table is in the summary of each job and the full list, for all the jobs, in the `ergonomics` artifact. The contact sheet of the `visual-qa`
 artifact shows the defects of each game and one picture with its boxes, which is also `<id>-phone-ergonomics.png` in the `browser-check` artifacts.

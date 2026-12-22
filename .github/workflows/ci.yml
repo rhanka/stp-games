@@ -60,12 +60,16 @@ jobs:
           # On a pull request, HEAD is its merge with the target branch, which is the first parent.
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
           GAMES: ${{ inputs.games }}
+          # Draws the sample of a shared change. On a pull request, the commit that its author sees.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
   browser:
+    name: browser (${{ matrix.shard }}, ${{ matrix.games }})
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -89,16 +93,17 @@ jobs:
       # Report only: see BLOCKING in e2e/ergonomics.spec.ts. The table is in the summary of each job.
       - if: success() || failure()
         run: npm run ergonomics
-      # Report only, see docs/VISUAL_QA.md: it fails when a round cannot be opened, never because of a measure.
+      # Report only, see docs/VISUAL_QA.md: a slow or cut film says what it does not cover, and never fails the job.
       - if: success() || failure()
         run: npm run visual
       - if: always() && env.PLAY_START
         run: >-
-          mkdir -p e2e-output && printf '{"shard":%d,"games":%d,"setup":%d,"total":%d}\n'
-          "$SHARD" "$COUNT" "$((PLAY_START - JOB_START))" "$(($(date +%s) - JOB_START))" > e2e-output/timing.json
+          mkdir -p e2e-output && printf '{"shard":%d,"games":%d,"planned":%d,"setup":%d,"total":%d}\n'
+          "$SHARD" "$COUNT" "$PLANNED" "$((PLAY_START - JOB_START))" "$(($(date +%s) - JOB_START))" > e2e-output/timing.json
         env:
           SHARD: ${{ matrix.shard }}
           COUNT: ${{ matrix.count }}
+          PLANNED: ${{ matrix.seconds }}
       # Screenshots and records of the games, plus the trace of each failed test.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -114,7 +119,7 @@ jobs:
     needs: [plan, browser]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

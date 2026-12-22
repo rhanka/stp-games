@@ -3,7 +3,6 @@
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, sep } from 'node:path';
 import { viewsOf } from '../catalogue.ts';
-import { MAX_SHARDS } from '../selection.ts';
 import type { GameRecord } from './record.ts';
 import { ERGONOMICS_PICTURE, type ErgonomicsReport, mergeReports, type Timing, toHtml, toMarkdown } from './sheet.ts';
 
@@ -41,7 +40,7 @@ const expected = (process.env.EXPECTED ?? '').split(',').filter(Boolean).flatMap
 const input = { records, ergonomics, ergonomicsPictures, expected, timings };
 mkdirSync(target, { recursive: true });
 if (ergonomics) writeFileSync(join(target, 'ergonomics.json'), `${JSON.stringify(ergonomics, null, 2)}\n`);
-writeFileSync(join(target, 'index.html'), toHtml(input, MAX_SHARDS));
+writeFileSync(join(target, 'index.html'), toHtml(input));
 writeFileSync(join(target, 'visual-qa.json'), `${JSON.stringify(input, null, 2)}\n`);
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, toMarkdown(input, MAX_SHARDS));
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, toMarkdown(input));
 console.log(`${records.length} sequences in ${join(target, 'index.html')}`);

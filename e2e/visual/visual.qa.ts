@@ -1,12 +1,13 @@
 // Films one round of every game on three screens, and measures how it plays. See docs/VISUAL_QA.md.
-// It reports and does not judge: a game that measures badly passes, a sequence with a missing part is said to be partial.
+// It reports and does not judge: a game that measures badly passes, and a film that is slow or cut says what it does not cover.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
-import { ids, type View, viewsOf } from '../catalogue';
+import { ids, scriptOf, type View, viewsOf } from '../catalogue';
+import { FILM } from '../cost';
 import { Driver, type Device, within } from '../driver';
-import { expect, test } from '../fixtures';
+import { test } from '../fixtures';
 import { phone as smallest, roundOf } from '../games';
 import type { PlayFullRound } from '../play';
 import { requested } from '../selection';
@@ -19,8 +20,8 @@ const REST_MS = 400;
 const TIMED_INPUTS = 6;
 /** Generic play during which the frames are counted. */
 const PLAY_MS = 2000;
-/** Limit of a full-round script, which can be longer in the game check. It leaves the test the time to save its record. */
-const SCRIPT_MS = 30_000;
+/** After this moment, no film starts: set by playwright.visual.config.ts for the whole step. */
+const LAST_START = Number(process.env.VISUAL_LAST_START);
 
 interface Setup {
   device: Device;
@@ -41,8 +42,8 @@ const screens: Record<Screen, Setup> = {
 type Script = { default: PlayFullRound; byKeyboard?: PlayFullRound };
 
 /** The script that ends a round on this screen, if the game has one. */
-async function scriptOf(id: string, device: Device): Promise<PlayFullRound | undefined> {
-  const file = join(import.meta.dirname, '../../src/games', id, 'play.e2e.ts');
+async function scriptFor(id: string, device: Device): Promise<PlayFullRound | undefined> {
+  const file = scriptOf(id);
   if (!existsSync(file)) return undefined;
   const script = (await import(pathToFileURL(file).href)) as Script;
   return device === 'phone' ? script.default : script.byKeyboard;
@@ -58,6 +59,7 @@ class Film {
   private readonly driver: Driver;
   private readonly directory: string;
   private readonly setup: Setup;
+  private readonly end = Date.now() + FILM.limitMs;
 
   constructor(page: Page, driver: Driver, game: string, view: View | null, screen: Screen) {
     this.page = page;
@@ -76,12 +78,17 @@ class Film {
     return view ? `${screen}-${view.toLowerCase()}` : screen;
   }
 
-  /** A part that fails is reported, and does not hide the following ones. */
-  async part(name: string, run: () => Promise<void>) {
+  /** False for a part that fails or lasts too long. It is reported, and does not hide the following ones. */
+  async part(name: string, run: () => Promise<void>): Promise<boolean> {
+    const cut = () => `the film was stopped at its limit of ${FILM.limitMs / 1000} s`;
     try {
-      await run();
+      const left = this.end - Date.now();
+      if (left <= 0) throw new Error(cut());
+      await within(left, run(), cut);
+      return true;
     } catch (error) {
       this.record.notCovered.push(`${name}: ${reason(error)}`);
+      return false;
     }
   }
 
@@ -172,7 +179,7 @@ class Film {
       await this.driver.leaveRound();
       this.driver.actions.push('play.e2e.ts');
       const round = script(roundOf(this.page, this.driver, this.record.view));
-      await within(SCRIPT_MS, round, () => `play.e2e.ts did not end the round in ${SCRIPT_MS / 1000} s`);
+      await within(FILM.scriptMs, round, () => `play.e2e.ts did not end the round in ${FILM.scriptMs / 1000} s`);
       await this.driver.expectEnded();
     } else {
       for (let i = 0; seconds() < this.setup.finishSeconds && !(await this.driver.hasEnded()); i++) await this.driver.sweep(i);
@@ -216,16 +223,29 @@ for (const screen of Object.keys(screens) as Screen[]) {
         await page.addInitScript(installObserver);
         const driver = new Driver(page, device, id, view);
         const film = new Film(page, driver, id, view, screen);
+        if (started > LAST_START) {
+          film.record.notCovered.push('the whole film: the time of its job was used up');
+          film.save();
+          return;
+        }
         try {
-          // Without these three states there is no round to film: the test fails.
-          await driver.openCatalogue();
-          await film.take('card');
-          await driver.openPage();
-          film.record.title = (await page.getByRole('heading', { level: 1 }).textContent()) ?? id;
-          await film.take('page');
-          await driver.start();
-          await driver.expectDrawn();
-          await film.take('start');
+          const opened = await film.part('card', async () => {
+            await driver.openCatalogue();
+            await film.take('card');
+          }) && await film.part('page', async () => {
+            await driver.openPage();
+            film.record.title = (await page.getByRole('heading', { level: 1 }).textContent()) ?? id;
+            await film.take('page');
+          }) && await film.part('start', async () => {
+            await driver.start();
+            await driver.expectDrawn();
+            await film.take('start');
+          });
+          if (!opened) {
+            // The game check has opened the same game before, by touch and by keyboard: a round that cannot be opened fails there.
+            film.record.notCovered.push('everything after that: there was no round to film');
+            return;
+          }
 
           await film.part('play area', () => film.measurePlayArea());
           await film.part('first action', () => film.timeInputs());
@@ -239,14 +259,13 @@ for (const screen of Object.keys(screens) as Screen[]) {
             await driver.resume();
           });
           await film.part('end', async () => {
-            await film.finish(await scriptOf(id, device));
+            await film.finish(await scriptFor(id, device));
             await film.take('end');
           });
         } finally {
           film.record.seconds = (Date.now() - started) / 1000;
           film.save();
         }
-        expect(film.record.pictures.length).toBeGreaterThan(0);
       });
     }
   });

@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import type { FrameReport } from '../src/ergo/ergo';
 import { isCertain, type Observation, summarise } from '../src/ergo/summary';
 import { ids } from './catalogue';
-import { Driver } from './driver';
+import { FILM } from './cost';
+import { Driver, within } from './driver';
 import { type Attached, ATTACHMENT } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
@@ -39,10 +40,14 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
       observations.push({ state, mode: report.mode, defects: report.defects });
     }
   };
-  /** One part that fails does not hide the others. */
+  const end = Date.now() + FILM.limitMs;
+  /** One part that fails does not hide the others. A slow game is cut before the limit of Playwright, which would fail the job. */
   const part = async (state: string, run: () => Promise<void>) => {
+    const cut = () => `stopped at the limit of ${FILM.limitMs / 1000} s for one game`;
     try {
-      await run();
+      const left = end - Date.now();
+      if (left <= 0) throw new Error(cut());
+      await within(left, run(), cut);
     } catch (error) {
       if (BLOCKING) throw error;
       notCovered.push(`${state}: ${String(error).split('\n')[0].slice(0, 160)}`);
@@ -130,7 +135,7 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
 }
 
 test.describe('ergonomics report', () => {
-  test.setTimeout(150_000);
+  test.setTimeout(FILM.testMs);
   for (const id of played) {
     test(id, async ({ page }, testInfo) => {
       const observations: Observation[] = [];
