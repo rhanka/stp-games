@@ -1,8 +1,8 @@
 import { effect, untracked } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
+import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
-import { startLoop } from '../core/loop';
 import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
@@ -56,6 +56,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
     });
+    const stopInterrupt = session.onInterrupt(input.release);
 
     const stopTheme = effect(() => {
       renderer.theme = readTheme(dark.value);
@@ -63,30 +64,19 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
     });
 
     // Frames run only while playing; otherwise the last one stays on screen.
-    let stopLoop = () => {};
-    let phase: string | null = null;
-    const stopPhase = effect(() => {
-      const next = session.state.value.phase;
-      if (next === phase) return;
-      phase = next;
-      stopLoop();
-      stopLoop = () => {};
-      if (next === 'playing') {
-        // On the next frame, once the pause panel is gone and the canvas can take the focus.
-        requestAnimationFrame(() => element.focus({ preventScroll: true }));
-        stopLoop = startLoop((elapsed) => {
-          session.tick(elapsed);
-          draw();
-          return session.state.peek().phase === 'playing';
-        });
-      }
+    const stopFrames = followSession(session, draw);
+    const stopFocus = effect(() => {
+      if (session.state.value.phase !== 'playing') return;
+      // On the next frame, once the pause panel is gone and the canvas can take the focus.
+      requestAnimationFrame(() => element.focus({ preventScroll: true }));
     });
 
     return () => {
-      stopPhase();
-      stopTheme();
-      stopLoop();
       input.dispose();
+      stopInterrupt();
+      stopFocus();
+      stopFrames();
+      stopTheme();
       observer.disconnect();
       window.removeEventListener('resize', fit);
       motion.removeEventListener('change', updateMotion);

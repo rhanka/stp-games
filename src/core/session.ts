@@ -55,6 +55,11 @@ export interface Session {
   pause(): void;
   resume(): void;
   input(event: InputEvent): void;
+  /**
+   * Registers the release of held keys and pointers. It runs before the round is paused, left or replaced,
+   * while the game still receives input. Returns the removal.
+   */
+  onInterrupt(release: () => void): () => void;
   /** Advances the game by a real duration in seconds. */
   tick(elapsed: number): void;
   render(renderer: Renderer): void;
@@ -71,6 +76,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let startedAt = 0;
   let activeSeconds = 0;
   let open = false; // a round-start waits for its round-end
+  let interrupt = () => {};
 
   const closeRound = (outcome: Outcome | null) => {
     if (!open) return;
@@ -114,6 +120,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   });
 
   const start = (chosen: Readonly<Record<string, string>>) => {
+    interrupt();
     closeRound(null);
     disposeGame();
     options = resolveOptions(module.meta, chosen);
@@ -139,6 +146,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     start,
     restart: () => start(options),
     pause() {
+      if (state.peek().phase !== 'playing') return;
+      interrupt();
+      // The release itself can end the round.
       if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
     },
     resume() {
@@ -151,6 +161,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
         settle();
       });
     },
+    onInterrupt(release) {
+      interrupt = release;
+      return () => {
+        if (interrupt === release) interrupt = () => {};
+      };
+    },
     tick(elapsed) {
       if (state.peek().phase !== 'playing') return;
       activeSeconds += Math.min(Math.max(elapsed, 0), 1);
@@ -160,6 +176,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       guard(() => current?.render(renderer));
     },
     stop() {
+      interrupt();
       closeRound(null);
       disposeGame();
       state.value = { phase: 'idle' };
