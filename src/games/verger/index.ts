@@ -178,6 +178,9 @@ function create(ctx: GameContext): GameInstance {
   // One input made while the board animates is kept and played once it rests.
   let pending: PendingInput | null = null;
   let busyGesture: { startX: number; startY: number; startCell: number; button: ButtonId | null } | null = null;
+  let madeMove = false;
+  let pendingLeave: ButtonId | null = null;
+  let pendingLeaveT = 0;
 
   const displayPos = new Map<number, DispPos>();
   const displayInfo = new Map<number, { type: number; special: Placement['special'] }>();
@@ -224,6 +227,9 @@ function create(ctx: GameContext): GameInstance {
     stageIndex = 0;
     pending = null;
     busyGesture = null;
+    madeMove = false;
+    pendingLeave = null;
+    pendingLeaveT = 0;
     gesture = null;
     pressedButton = null;
     pressedCell = -1;
@@ -472,6 +478,9 @@ function create(ctx: GameContext): GameInstance {
       return false;
     }
     plan = result;
+    madeMove = true;
+    pendingLeave = null;
+    pendingLeaveT = 0;
     stageIndex = 0;
     swapFrom = from;
     swapIds = { aId: fa.id, bId: fb.id, aCell: a, bCell: b };
@@ -520,6 +529,10 @@ function create(ctx: GameContext): GameInstance {
     }
     idleT = 0;
     noticeT = 0;
+    if (id === 'hint' || id === 'shuffle') {
+      pendingLeave = null;
+      pendingLeaveT = 0;
+    }
     if (id === 'hint') {
       showHint();
       if (hintCells.size === 0) say(T.msgShuffle, 1.8);
@@ -531,6 +544,15 @@ function create(ctx: GameContext): GameInstance {
         say(T.msgShuffleManual, 2.2);
       }
     } else if ((id === 'prev' || id === 'next') && mode === 'aventure') {
+      // Leaving a level once play has started takes a second tap.
+      if (madeMove && pendingLeave !== id) {
+        pendingLeave = id;
+        pendingLeaveT = 3;
+        say(T.msgLeave, 3);
+        return;
+      }
+      pendingLeave = null;
+      pendingLeaveT = 0;
       setLevel(levelNeighbour(id));
     }
   };
@@ -812,6 +834,10 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     score.value = shown.score;
     if (noticeT > 0) noticeT = Math.max(0, noticeT - dt);
+    if (pendingLeaveT > 0) {
+      pendingLeaveT = Math.max(0, pendingLeaveT - dt);
+      if (pendingLeaveT === 0) pendingLeave = null;
+    }
     if (bumpT > 0) bumpT = Math.max(0, bumpT - dt);
     if (phase !== 'idle') {
       phaseT += dt;

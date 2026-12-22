@@ -291,6 +291,37 @@ describe('buttons from the keyboard', () => {
   });
 });
 
+describe('leaving a level', () => {
+  it('asks for a second tap once play has started, and forgets after a while', () => {
+    const level = levelById(1);
+    const probe = createRun(level, createRandom(11));
+    const move = possibleMoves(probe)[0];
+    const geom = boardGeom(level.cols, level.rows);
+    const game = createGame(11, { niveau: '1', vue: '2d' });
+    tap(game, centreX(geom, colOf(level, move.a)), centreY(geom, rowOf(level, move.a)));
+    tap(game, centreX(geom, colOf(level, move.b)), centreY(geom, rowOf(level, move.b)));
+    advance(game, 2); // one move played, board at rest
+    const next = buttonRects('aventure').next;
+    const tapNext = () => tap(game, next.x + next.width / 2, next.y + next.height / 2);
+    const shownLevel = () => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return r.texts();
+    };
+    tapNext();
+    advance(game, 0.05);
+    expect(game.status.value).toBe(fr.msgLeave);
+    expect(shownLevel()).toContain(fr.levelShort(1));
+    advance(game, 3.2); // the prompt expires
+    tapNext();
+    advance(game, 0.05);
+    expect(shownLevel()).toContain(fr.levelShort(1));
+    tapNext();
+    advance(game, 0.1);
+    expect(shownLevel()).toContain(fr.levelShort(2));
+  });
+});
+
 describe('after a win', () => {
   it('opens the next level from the next arrow, and from Enter', () => {
     const { swaps, won } = mirror(1, 11);
