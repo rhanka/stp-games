@@ -4,7 +4,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readF
 import { basename, dirname, join, sep } from 'node:path';
 import { viewsOf } from '../catalogue.ts';
 import type { GameRecord } from './record.ts';
-import { ERGONOMICS_PICTURE, type ErgonomicsReport, mergeReports, type Timing, toHtml, toMarkdown } from './sheet.ts';
+import { ergonomicsPicture, type ErgonomicsReport, keyOf, mergeReports, type Timing, toHtml, toMarkdown } from './sheet.ts';
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node e2e/visual/make-sheet.ts <results> <sheet>');
@@ -26,12 +26,12 @@ const reports = files.filter((file) => basename(file) === 'ergonomics.json' && !
 const ergonomics = mergeReports(reports.map((file) => read(file) as ErgonomicsReport));
 const ergonomicsPictures: string[] = [];
 for (const report of reports) {
-  for (const { game } of (read(report) as ErgonomicsReport).games) {
-    const picture = join(dirname(report), 'screenshots', `${game}-phone-ergonomics.png`);
+  for (const { game, view } of (read(report) as ErgonomicsReport).games) {
+    const picture = join(dirname(report), 'screenshots', `${[game, view, 'phone-ergonomics'].filter(Boolean).join('-')}.png`);
     if (!existsSync(picture)) continue;
     mkdirSync(join(target, 'pictures', game), { recursive: true });
-    copyFileSync(picture, join(target, 'pictures', game, ERGONOMICS_PICTURE));
-    ergonomicsPictures.push(game);
+    copyFileSync(picture, join(target, 'pictures', game, ergonomicsPicture(view)));
+    ergonomicsPictures.push(keyOf({ game, view }));
   }
 }
 const timings = files.filter((file) => basename(file) === 'timing.json').map((file) => read(file) as Timing);

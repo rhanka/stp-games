@@ -6,10 +6,13 @@ import { type GameRecord, type Picture, type Screen, type Sequence, STATES } fro
 /** What the ergonomics checker found in one game: the part of GameSummary (src/ergo/summary.ts) that the sheet shows. */
 export interface ErgonomicsGame {
   game: string;
+  view: Sequence['view'];
   /** Number of frames checked in each state. */
   frames: Record<string, number>;
-  defects: { kind: string; text: string; detail: string; states: string[]; modes: string[] }[];
+  defects: { kind: string; text: string; detail: string; states: string[]; modes: string[]; known: string | null }[];
   notCovered: string[];
+  /** Kinds of known defects that the run did not see. */
+  unseen: string[];
 }
 
 /** e2e-output/ergonomics.json, written by e2e/ergonomics-reporter.ts in each job. */
@@ -19,7 +22,7 @@ export interface ErgonomicsReport {
   toReview: string[];
   games: ErgonomicsGame[];
   /** Games whose check was cut before its report, with the reason. */
-  missing: { game: string; status: string }[];
+  missing: { game: string; view: Sequence['view']; status: string }[];
 }
 
 /** One report for the whole run, or null when no job has one. */
@@ -28,15 +31,13 @@ export function mergeReports(reports: readonly ErgonomicsReport[]): ErgonomicsRe
   return {
     blocking: reports.some((report) => report.blocking),
     toReview: [...new Set(reports.flatMap((report) => report.toReview))],
-    games: reports.flatMap((report) => report.games).sort((a, b) => (a.game < b.game ? -1 : 1)),
+    games: reports.flatMap((report) => report.games).sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1)),
     missing: reports.flatMap((report) => report.missing),
   };
 }
 
 /** Picture of the checker with its boxes, next to those of the game. */
-export const ERGONOMICS_PICTURE = 'ergonomics.png';
-/** The state where the checker plays the 3D view: the option `vue` with its choice `3d`. */
-const STATE_3D = 'vue=3d';
+export const ergonomicsPicture = (view: Sequence['view']) => (view ? `ergonomics-${view.toLowerCase()}.png` : 'ergonomics.png');
 
 /** Duration of one parallel job, written by the workflow. */
 export interface Timing {
@@ -53,7 +54,7 @@ export interface SheetInput {
   records: GameRecord[];
   /** Null when no ergonomics report was found. */
   ergonomics: ErgonomicsReport | null;
-  /** Games that have a picture of the ergonomics checker. */
+  /** Keys of the sequences that have a picture of the ergonomics checker. */
   ergonomicsPictures: string[];
   /** Games that were asked for, with each of their views: one without a record is reported as missing. */
   expected: Sequence[];
@@ -128,36 +129,29 @@ interface Row extends Sequence {
 
 export const COLUMNS = [
   'Reaction, touch / keys (median, ms)', 'Without effect, touch / keys', 'Play area, phone / smallest', 'Smallest target (px)',
-  'Frames per second, phone / desktop', 'Longest frame, phone / desktop (ms)', 'Finished by touch', 'Finished by keyboard', 'Text defects',
+  'Frames per second, phone / desktop', 'Longest frame, phone / desktop (ms)', 'Finished by touch', 'Finished by keyboard', 'Layout defects',
 ];
 
-const keyOf = ({ game, view }: Sequence) => (view ? `${game}/${view}` : game);
+export const keyOf = ({ game, view }: Sequence) => (view ? `${game}/${view}` : game);
 
 function sequencesOf({ records, expected }: Pick<SheetInput, 'records' | 'expected'>): [string, Sequence][] {
   const all = new Map([...expected, ...records].map(({ game, view }) => [keyOf({ game, view }), { game, view }]));
   return [...all].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
-/** The checker plays the default view of a game, then the 3D one for a moment, as one choice of its options. */
-function reportOf({ ergonomics }: SheetInput, { game, view }: Sequence): ErgonomicsGame | undefined {
-  const entry = ergonomics?.games.find((own) => own.game === game);
-  if (view !== '3D' || !entry) return entry;
-  if (!entry.frames[STATE_3D]) return undefined;
-  return {
-    ...entry,
-    defects: entry.defects.filter(({ states }) => states.includes(STATE_3D)),
-    notCovered: ['the 3D view after its first inputs: the checker only looks at the start of a round'],
-  };
+const reportOf = ({ ergonomics }: SheetInput, sequence: Sequence) => ergonomics?.games.find((own) => keyOf(own) === keyOf(sequence));
+
+/** New and known defects, then what only asks for a look. */
+function countsOf({ ergonomics }: SheetInput, { defects }: ErgonomicsGame): string {
+  const certain = defects.filter(({ kind }) => !ergonomics?.toReview.includes(kind));
+  const fresh = certain.filter(({ known }) => known === null).length;
+  return `${fresh} new, ${certain.length - fresh} known, ${defects.length - certain.length} to review`;
 }
 
-const certainOf = ({ ergonomics }: SheetInput, { defects }: ErgonomicsGame) => defects.filter(({ kind }) => !ergonomics?.toReview.includes(kind)).length;
-
 /** Why a game has no report of the checker. */
-function noReport({ ergonomics }: SheetInput, { game, view }: Sequence): string {
-  const cut = ergonomics?.missing.find((entry) => entry.game === game);
-  if (cut) return `no report: the check was ${cut.status}`;
-  if (view === '3D' && ergonomics?.games.some((entry) => entry.game === game)) return 'not covered: the checker did not reach the 3D view';
-  return 'no report in this run';
+function noReport({ ergonomics }: SheetInput, sequence: Sequence): string {
+  const cut = ergonomics?.missing.find((entry) => keyOf(entry) === keyOf(sequence));
+  return cut ? `no report: the check was ${cut.status}` : 'no report in this run';
 }
 
 function rows(input: SheetInput): Row[] {
@@ -193,7 +187,7 @@ function rows(input: SheetInput): Row[] {
         pair(phone?.frames?.longest, desktop?.frames?.longest, (value) => String(Math.round(value))),
         finished(phone),
         finished(desktop),
-        checked ? `${certainOf(input, checked)}, ${checked.defects.length - certainOf(input, checked)} to review` : noReport(input, { game, view }),
+        checked ? countsOf(input, checked) : noReport(input, { game, view }),
       ],
       remarks: [
         ...SCREENS.filter((screen) => !own.some((record) => record.screen === screen)).map((screen) => `${titles[screen]}: no record`),
@@ -275,20 +269,20 @@ ${groups.map((group) => `<div class="strip">${group.map((picture) => figure(reco
 }
 
 function ergonomicsBlock(input: SheetInput, sequence: Sequence): string {
-  const title = 'Hidden, touching, cut or tiny texts, from the <a href="ergonomics.json">ergonomics checker</a>';
+  const title = 'Layout defects, from the <a href="ergonomics.json">ergonomics checker</a>';
   const entry = reportOf(input, sequence);
   if (!entry) return `<p>${title}: ${escape(noReport(input, sequence))}.</p>`;
-  const certain = certainOf(input, entry);
-  const items = entry.defects.map(({ kind, text, detail, states, modes }) =>
-    `<li>${escape(kind)}${input.ergonomics?.toReview.includes(kind) ? ' (to review)' : ''}: <q>${escape(text)}</q> ${escape(detail)} <small>${escape([...states, ...modes].join(', '))}</small></li>`);
+  const items = entry.defects.map(({ kind, text, detail, states, modes, known }) =>
+    `<li>${escape(kind)}${input.ergonomics?.toReview.includes(kind) ? ' (to review)' : known === null ? ' (new)' : ' (known)'}: <q>${escape(text)}</q> ${escape(detail)} <small>${escape([...states, ...modes].join(', '))}</small></li>`);
   const missing = entry.notCovered.map((part) => `<li>not covered: ${escape(part)}</li>`);
-  const list = items.length + missing.length > 0 ? `<ul>${[...items, ...missing].join('')}</ul>` : '';
-  const file = `pictures/${encodeURIComponent(sequence.game)}/${ERGONOMICS_PICTURE}`;
-  const picture = sequence.view !== '3D' && input.ergonomicsPictures.includes(sequence.game)
+  const unseen = entry.unseen.map((kind) => `<li>known, not seen in this run: ${escape(kind)}</li>`);
+  const list = items.length + unseen.length + missing.length > 0 ? `<ul>${[...items, ...unseen, ...missing].join('')}</ul>` : '';
+  const file = `pictures/${encodeURIComponent(sequence.game)}/${ergonomicsPicture(sequence.view)}`;
+  const picture = input.ergonomicsPictures.includes(keyOf(sequence))
     ? `<figure style="width:${SHOWN.small}px"><a href="${file}"><img src="${file}" width="${SHOWN.small}" loading="lazy" alt="${escape(`${sequence.game}, boxes of the ergonomics checker`)}"></a>
 <figcaption>Boxes of the checker: red for a defect, amber to review, blue for the other texts.</figcaption></figure>`
     : '';
-  return `<details${certain > 0 ? ' open' : ''}><summary>${title}: ${certain} defects, ${items.length - certain} to review</summary>${list}${picture}</details>`;
+  return `<details${items.length > 0 ? ' open' : ''}><summary>${title}: ${countsOf(input, entry)}</summary>${list}${picture}</details>`;
 }
 
 export function toHtml(input: SheetInput): string {

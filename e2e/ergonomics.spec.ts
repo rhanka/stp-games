@@ -1,19 +1,21 @@
 // Checks what every game really draws, in several states, with the fonts of the browser. See docs/ERGONOMICS.md.
 import type { Page } from '@playwright/test';
 import type { FrameReport } from '../src/ergo/ergo';
-import { isCertain, type Observation, summarise } from '../src/ergo/summary';
-import { ids } from './catalogue';
+import { boardShrink, type Size } from '../src/ergo/page';
+import { isNew, type Observation, summarise } from '../src/ergo/summary';
+import { ids, type View, viewsOf } from './catalogue';
 import { FILM } from './cost';
 import { Driver, within } from './driver';
-import { type Attached, ATTACHMENT } from './ergonomics-reporter';
+import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
+import { KNOWN } from './known-defects';
 import { FIXED, requested } from './selection';
 
 /** The same games as the game check: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
-/** Set it to true once the games are clean: a defect, or a state that could not be checked, then fails the build. */
+/** Set it to true once the known list is complete: a new defect, or a state that could not be checked, then fails the build. */
 const BLOCKING = false;
 
 /** Right after each key, the cursor lies over what the key has just changed: a chosen tile, its badge. */
@@ -31,13 +33,18 @@ async function frameReport(page: Page): Promise<FrameReport> {
   return report;
 }
 
-async function observe(page: Page, driver: Driver, id: string, observations: Observation[], notCovered: string[]) {
+async function observe(page: Page, driver: Driver, id: string, view: View | null, observations: Observation[], notCovered: string[]) {
+  /** The board during a round, to compare it with the one of the end. */
+  let playing: Size | null = null;
   /** Checks the state on screen in both colour modes; the theme change draws the frame again, even during a pause. */
   const look = async (state: string) => {
     for (const mode of ['dark', 'light'] as const) {
       await driver.useColourMode(mode);
       const report = await frameReport(page);
-      observations.push({ state, mode: report.mode, defects: report.defects });
+      const { around, board } = await page.evaluate(() => ({ around: window.stpErgo!.page(), board: window.stpErgo!.board() }));
+      const shrink = state === 'end' && playing && board ? boardShrink(playing, board) : null;
+      if (state === 'start') playing = board;
+      observations.push({ state, mode: report.mode, defects: [...report.defects, ...around, ...(shrink ? [shrink] : [])] });
     }
   };
   const end = Date.now() + FILM.limitMs;
@@ -64,6 +71,7 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
   };
 
   await driver.openFromCatalogue('./?debug=ergo-data');
+  observations.push({ state: 'page', mode: 'light', defects: await page.evaluate(() => window.stpErgo!.page()) });
   await driver.start();
   await look('start');
 
@@ -103,7 +111,8 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
       const choices = await page.locator('.choice input').evaluateAll((inputs) =>
         (inputs as HTMLInputElement[]).map(({ name, value, checked }) => ({ name, value, checked })));
       for (const { name, value, checked } of choices) if (checked) seen.add(`${name}=${value}`);
-      const next = choices.find(({ name, value }) => !seen.has(`${name}=${value}`));
+      // Each view has its own test.
+      const next = choices.find(({ name, value }) => name !== 'vue' && !seen.has(`${name}=${value}`));
       if (!next) break;
       if (Date.now() > limit) throw new Error(`stopped after ${SECONDS_FOR_OPTIONS} s, before ${next.name}=${next.value}`);
       const { name, value } = next;
@@ -118,11 +127,20 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
   });
 
   if (ended) return;
+  // Many games do not end within the time of a test: the end panel is the same for all, so its place is computed.
+  await part('board at the end', async () => {
+    if (!(await page.locator('.stage canvas').isVisible())) await driver.start();
+    await driver.replayIfEnded();
+    const { before, after } = await page.evaluate(() => ({ before: window.stpErgo!.board(), after: window.stpErgo!.boardAtEnd() }));
+    if (!before || !after) throw new Error('no board on screen');
+    const shrink = boardShrink(before, after);
+    observations.push({ state: 'end, computed', mode: 'light', defects: shrink ? [shrink] : [] });
+  });
   await part('end', async () => {
     const play = fullRounds.get(id);
     if (play) {
       await driver.openFromCatalogue('./?debug=ergo-data');
-      await play(roundOf(page, driver));
+      await play(roundOf(page, driver, view));
       await driver.expectEnded();
     } else {
       if (!(await page.locator('.stage canvas').isVisible())) await driver.start();
@@ -136,19 +154,19 @@ async function observe(page: Page, driver: Driver, id: string, observations: Obs
 
 test.describe('ergonomics report', () => {
   test.setTimeout(FILM.testMs);
-  for (const id of played) {
-    test(id, async ({ page }, testInfo) => {
+  for (const { id, view } of played.flatMap((game) => viewsOf(game).map((own) => ({ id: game, view: own })))) {
+    test(titleOf(id, view), async ({ page }, testInfo) => {
       const observations: Observation[] = [];
       const notCovered: string[] = [];
       try {
-        await observe(page, new Driver(page, 'phone', id), id, observations, notCovered);
+        await observe(page, new Driver(page, 'phone', id, view), id, view, observations, notCovered);
       } finally {
-        const attached: Attached = { blocking: BLOCKING, summary: summarise(id, observations, notCovered) };
+        const attached: Attached = { blocking: BLOCKING, summary: summarise(id, observations, notCovered, { view, known: KNOWN }) };
         await testInfo.attach(ATTACHMENT, { body: JSON.stringify(attached), contentType: 'application/json' });
       }
       expect(observations.length).toBeGreaterThan(0);
       if (!BLOCKING) return;
-      const found = summarise(id, observations).defects.filter(isCertain);
+      const found = summarise(id, observations, [], { view, known: KNOWN }).defects.filter(isNew);
       expect(found.map(({ kind, text, detail, states }) => `${kind}: ${text} (${detail}) in ${states.join(', ')}`)).toEqual([]);
     });
   }
