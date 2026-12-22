@@ -1,0 +1,654 @@
+import { signal } from '@preact/signals';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { mix, withAlpha } from '../../gl/color';
+import type { Color, Renderer, Theme } from '../../gl/types';
+import {
+  TOOLBAR_HEIGHT,
+  TOOLBAR_WIDTH,
+  TOOLBAR_X,
+  TOOLBAR_Y,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
+  cellAt,
+  cellRect,
+  colOf,
+  createBoard,
+  generateMines,
+  layoutFor,
+  nearestCellAt,
+  parseLevel,
+  placeMines,
+  remainingMarks,
+  rowOf,
+  toggleFlag,
+  totalSafeCells,
+  uncover,
+  uncoveredSafeCount,
+} from './rules';
+import type { BoardLayout, BoardState, LevelConfig } from './rules';
+
+/**
+ * Démineur doux: the mines are hedgehogs asleep in the grass. Uncovering
+ * one only wakes it; the round then ends kindly, after a short animation.
+ *
+ * Input follows the real event order of the core: actions happen on
+ * pointer release, a long press marks, and a swipe reported after the
+ * pointer up never triggers a second action because the gesture already
+ * travelled too far to count as a tap.
+ */
+
+const meta: GameMeta = {
+  id: 'demineur',
+  title: 'Démineur',
+  summary: 'Découvre le champ sans réveiller les hérissons endormis, en lisant les nombres.',
+  learning: 'Logique et déduction : lire les nombres, marquer les cases certaines, avancer sans deviner.',
+  rules: [
+    'Des hérissons dorment dans le champ : découvre les cases sans les réveiller.',
+    'La première case découverte est toujours sûre et ouvre une zone entière.',
+    'Un nombre dit combien de hérissons dorment dans les cases voisines.',
+    'Marque les hérissons endormis avec le bouton Marquer, un appui long, ou la touche X au clavier.',
+    'Découvrir un nombre dont toutes les marques voisines sont posées ouvre ses autres voisines.',
+    'Chaque grille est vérifiée par un solveur : elle se déduit logiquement, sans deviner.',
+    'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.',
+  ],
+  players: 1,
+  view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
+  options: [
+    {
+      id: 'niveau',
+      label: 'Niveau',
+      choices: [
+        { value: 'facile', label: 'Facile' },
+        { value: 'moyen', label: 'Moyen' },
+        { value: 'difficile', label: 'Difficile' },
+      ],
+      default: 'facile',
+    },
+  ],
+};
+
+type Tool = 'uncover' | 'mark';
+type Phase = 'playing' | 'preparing' | 'ending' | 'ended';
+
+/** Toolbar geometry: two segments of 104 units, then the remaining-marks counter. */
+const SEGMENT_WIDTH = 104;
+const SEGMENT_GAP = 8;
+const COUNTER_X = TOOLBAR_X + SEGMENT_WIDTH * 2 + SEGMENT_GAP;
+const COUNTER_WIDTH = TOOLBAR_WIDTH - SEGMENT_WIDTH * 2 - SEGMENT_GAP;
+
+/** Pointer travel (logical units) beyond which a gesture is a drag, not a tap. */
+const TAP_SLOP = 18;
+/** Hold time (seconds) after which a press on a cell marks it. */
+const LONG_PRESS_SECONDS = 0.45;
+/** Seconds the final position stays visible before the outcome is set. */
+const WIN_HOLD_SECONDS = 0.8;
+const LOSE_HOLD_SECONDS = 0.9;
+/** Mines tried per frame while the solvable placement is searched in slices. */
+const GENERATION_ATTEMPTS_PER_FRAME = 3;
+/** Revealed number size in logical units: 19 at a 336/360 scale is about 17.7 CSS px. */
+export const NUMBER_TEXT_SIZE = 19;
+
+function segmentAt(x: number, y: number): Tool | null {
+  if (y < TOOLBAR_Y || y > TOOLBAR_Y + TOOLBAR_HEIGHT) return null;
+  if (x >= TOOLBAR_X && x < TOOLBAR_X + SEGMENT_WIDTH) return 'uncover';
+  const markX = TOOLBAR_X + SEGMENT_WIDTH + SEGMENT_GAP;
+  if (x >= markX && x < markX + SEGMENT_WIDTH) return 'mark';
+  return null;
+}
+
+/** Largest size at or below `base`, never under `floor`, whose measured width fits `maxWidth`. */
+function fitTextSize(
+  r: Renderer,
+  text: string,
+  maxWidth: number,
+  base: number,
+  floor: number,
+  weight: 'normal' | 'bold' = 'bold',
+): number {
+  let size = base;
+  while (size > floor && r.measureText(text, size, { weight }) > maxWidth) size -= 0.5;
+  return size;
+}
+
+function luminance(color: Color): number {
+  const linear = (channel: number): number => {
+    const c = Math.min(1, Math.max(0, channel));
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2]);
+}
+
+export function contrastRatio(a: Color, b: Color): number {
+  const first = luminance(a);
+  const second = luminance(b);
+  const [hi, lo] = first >= second ? [first, second] : [second, first];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Background of a revealed cell, shared by the drawing and the digit colour choice. */
+export function revealedBackground(theme: Theme): Color {
+  return mix(theme.surface, theme.background, 0.35);
+}
+
+/**
+ * Colour for a revealed number: the theme piece colour for that number,
+ * darkened or lightened until it reaches 4.5:1 on the revealed-cell
+ * background in the current theme. The digit glyph itself carries the
+ * distinction, so colour is never the only cue.
+ */
+export function numberColour(r: Renderer, count: number): Color {
+  const theme = r.theme;
+  const background = revealedBackground(theme);
+  const piece = theme.pieces[(count - 1 + 8) % 8];
+  const target: Color = luminance(background) > 0.4 ? [0, 0, 0, 1] : [1, 1, 1, 1];
+  let colour: Color = piece;
+  for (let step = 0; step < 16 && contrastRatio(colour, background) < 4.5; step++) {
+    colour = mix(colour, target, 0.18);
+  }
+  return colour;
+}
+
+/** Magnifying glass: the uncover tool icon (circle outline plus handle). */
+function drawUncoverIcon(r: Renderer, cx: number, cy: number, color: Color): void {
+  r.circle(cx - 2, cy - 2, 7, color, { stroke: 3 });
+  r.line(cx + 3, cy + 3, cx + 9, cy + 9, 3.5, color);
+}
+
+/** Flag on a pole: the mark tool icon, also used on marked cells. */
+function drawFlagIcon(r: Renderer, cx: number, cy: number, color: Color, flagColor: Color, reach: number): void {
+  const half = reach * 0.72;
+  r.line(cx, cy - half, cx, cy + half, 3, color);
+  r.line(cx - reach * 0.55, cy + half, cx + reach * 0.55, cy + half, 3, color);
+  r.poly([cx, cy - half, cx + reach * 0.95, cy - half + reach * 0.42, cx, cy - half + reach * 0.84], flagColor);
+}
+
+/** Grass blades on a covered cell: every covered cell looks the same, mines included. */
+function drawGrass(r: Renderer, cx: number, cy: number, size: number): void {
+  const blade = withAlpha(r.theme.success, 0.85);
+  const droop = size * 0.22;
+  const rise = size * 0.3;
+  r.line(cx - droop * 0.8, cy + droop * 0.55, cx - droop, cy - rise * 0.4, 2.2, blade);
+  r.line(cx, cy + droop * 0.6, cx - droop * 0.15, cy - rise, 2.2, blade);
+  r.line(cx + droop * 0.8, cy + droop * 0.55, cx + droop, cy - rise * 0.5, 2.2, blade);
+  r.circle(cx - droop * 0.45, cy + droop * 0.62, 1.4, blade);
+  r.circle(cx + droop * 0.5, cy + droop * 0.62, 1.4, blade);
+}
+
+/**
+ * A hedgehog drawn with shapes only: spiky half-disc body, pale face at
+ * the front, an ear and a nose. Asleep it shows a closed eye and a drawn
+ * "Z"; awake the eye opens and an exclamation mark pops above its back.
+ */
+function drawHedgehog(r: Renderer, cx: number, cy: number, size: number, awake: boolean, scale: number): void {
+  const theme = r.theme;
+  const unit = size * scale;
+  const rx = unit * 0.4;
+  const ry = unit * 0.3;
+  const bodyCx = cx - unit * 0.03;
+  const bodyCy = cy + unit * 0.1;
+  const body = mix(theme.pieces[1], theme.text, 0.3);
+
+  const arc: number[] = [];
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const angle = Math.PI - (i / steps) * Math.PI;
+    arc.push(bodyCx + Math.cos(angle) * rx, bodyCy - Math.sin(angle) * ry);
+  }
+  arc.push(bodyCx + rx, bodyCy, bodyCx - rx, bodyCy);
+  r.poly(arc, body);
+
+  const spike = withAlpha(theme.text, 0.75);
+  for (let i = 0; i < 7; i++) {
+    const angle = Math.PI * (0.12 + (i / 6) * 0.76);
+    const x1 = bodyCx + Math.cos(angle) * rx * 0.96;
+    const y1 = bodyCy - Math.sin(angle) * ry * 0.96;
+    r.line(x1, y1, x1 + Math.cos(angle) * unit * 0.09, y1 - Math.sin(angle) * unit * 0.09, 2, spike);
+  }
+
+  const faceX = bodyCx + rx * 0.58;
+  const faceY = bodyCy - ry * 0.18;
+  const faceR = unit * 0.17;
+  r.circle(faceX, faceY, faceR, mix(theme.pieces[1], theme.raised, 0.55));
+  // Ear: a small triangle on top of the face.
+  r.poly(
+    [faceX - faceR * 0.5, faceY - faceR * 0.75, faceX + faceR * 0.25, faceY - faceR * 1.25, faceX + faceR * 0.55, faceY - faceR * 0.55],
+    body,
+  );
+  // Nose at the front point of the face.
+  r.circle(faceX + faceR * 0.92, faceY + faceR * 0.28, Math.max(1.4, unit * 0.04), theme.text);
+  const eyeX = faceX + faceR * 0.22;
+  const eyeY = faceY - faceR * 0.22;
+  if (awake) {
+    r.circle(eyeX, eyeY, Math.max(1.5, unit * 0.045), theme.text);
+    // Exclamation above the back: a stroke and a dot, both shapes.
+    const bangX = bodyCx - rx * 0.55;
+    const bangY = bodyCy - ry - unit * 0.2;
+    r.line(bangX, bangY - unit * 0.12, bangX, bangY + unit * 0.03, 2.6, theme.text);
+    r.circle(bangX, bangY + unit * 0.11, 1.8, theme.text);
+  } else {
+    r.line(eyeX - unit * 0.05, eyeY, eyeX + unit * 0.05, eyeY + unit * 0.02, 2, theme.text);
+    // A "Z" drawn with three strokes, floating by the back spikes.
+    const zx = bodyCx - rx - unit * 0.16;
+    const zy = bodyCy - ry - unit * 0.16;
+    const zw = unit * 0.13;
+    const zh = unit * 0.15;
+    const zed = withAlpha(theme.textSecondary, 0.9);
+    r.line(zx, zy, zx + zw, zy, 2, zed);
+    r.line(zx + zw, zy, zx, zy + zh, 2, zed);
+    r.line(zx, zy + zh, zx + zw, zy + zh, 2, zed);
+  }
+}
+
+/** Cursor frame, drawn before the cell it surrounds so no fill or text can cover it. */
+function drawCursorFrame(r: Renderer, x: number, y: number, size: number): void {
+  const grow = 3;
+  r.rect(x - grow, y - grow, size + grow * 2, size + grow * 2, r.theme.accent, { radius: 11, stroke: 3.5 });
+  const d = 4.5;
+  const corners: readonly (readonly [number, number])[] = [
+    [x - grow, y - grow],
+    [x + size + grow, y - grow],
+    [x - grow, y + size + grow],
+    [x + size + grow, y + size + grow],
+  ];
+  for (const [cornerX, cornerY] of corners) {
+    r.poly([cornerX, cornerY - d, cornerX + d, cornerY, cornerX, cornerY + d, cornerX - d, cornerY], r.theme.accent);
+  }
+}
+
+interface PointerTrack {
+  downX: number;
+  downY: number;
+  x: number;
+  y: number;
+  /** Game clock at press time, for the long-press mark. */
+  time: number;
+  /** Tool segment under the pointer at press time, or null when the press began on the board. */
+  downSegment: Tool | 'board' | null;
+  longFired: boolean;
+  dragged: boolean;
+}
+
+class DemineurGame implements GameInstance {
+  readonly status = signal('');
+  readonly score = signal<number | null>(0);
+  readonly outcome = signal<Outcome | null>(null);
+
+  private readonly ctx: GameContext;
+  private readonly config: LevelConfig;
+  private readonly layout: BoardLayout;
+  private board: BoardState;
+  private cursor = 0;
+  private tool: Tool = 'uncover';
+  private phase: Phase = 'playing';
+  private time = 0;
+  private pointer: PointerTrack | null = null;
+  private pendingSafe: number | null = null;
+  private woke: number | null = null;
+  private wokeAt = 0;
+  private pendingOutcome: Outcome | null = null;
+  private endTimer = 0;
+  private disposed = false;
+  private readonly revealedAt: number[];
+
+  constructor(ctx: GameContext) {
+    this.ctx = ctx;
+    this.config = parseLevel(ctx.options.niveau);
+    this.layout = layoutFor(this.config);
+    this.board = createBoard(this.config);
+    this.revealedAt = Array.from({ length: this.config.cols * this.config.rows }, () => -1000);
+    this.cursor = Math.floor(this.config.rows / 2) * this.config.cols + Math.floor(this.config.cols / 2);
+    this.status.value = `${this.config.label} : découvre une case.`;
+  }
+
+  private get interactive(): boolean {
+    return !this.disposed && !this.outcome.value && this.phase !== 'ending' && this.phase !== 'ended';
+  }
+
+  private syncScore(): void {
+    this.score.value = uncoveredSafeCount(this.board);
+  }
+
+  private moveCursor(dr: number, dc: number): void {
+    const row = rowOf(this.config.cols, this.cursor);
+    const col = colOf(this.config.cols, this.cursor);
+    const nextRow = Math.min(this.config.rows - 1, Math.max(0, row + dr));
+    const nextCol = Math.min(this.config.cols - 1, Math.max(0, col + dc));
+    this.cursor = nextRow * this.config.cols + nextCol;
+  }
+
+  private toggleFlagAt(index: number): void {
+    if (!this.interactive || this.phase === 'preparing') return;
+    if (this.board.revealed[index]) {
+      this.status.value = 'Case déjà ouverte.';
+      return;
+    }
+    const result = toggleFlag(this.board, index);
+    if (!result.changed) return;
+    this.status.value = result.flagged ? 'Marque posée sur le champ.' : 'Marque retirée.';
+  }
+
+  private applyUncover(index: number): void {
+    if (!this.interactive || this.phase === 'preparing') return;
+    if (!this.board.placed) {
+      if (this.board.flagged[index]) {
+        this.status.value = 'Case marquée : retire la marque.';
+        return;
+      }
+      if (this.board.revealed[index]) return;
+      // The first uncover starts the sliced search for a solvable placement
+      // that keeps this cell and its neighbours free of hedgehogs.
+      this.pendingSafe = index;
+      this.phase = 'preparing';
+      this.status.value = 'Le champ se prépare…';
+      return;
+    }
+
+    const result = uncover(this.board, index);
+    for (const cell of result.revealed) this.revealedAt[cell] = this.time;
+    this.syncScore();
+
+    if (result.woke !== null) {
+      this.woke = result.woke;
+      this.wokeAt = this.time;
+      this.phase = 'ending';
+      this.endTimer = LOSE_HOLD_SECONDS;
+      this.pendingOutcome = {
+        result: 'lost',
+        score: uncoveredSafeCount(this.board),
+        message: 'Un hérisson endormi s’est réveillé. Merci d’avoir joué en douceur.',
+      };
+      this.status.value = 'Un hérisson se réveille en douceur.';
+      return;
+    }
+    if (result.won) {
+      // Every remaining covered cell is a hedgehog: mark them kindly.
+      for (let cell = 0; cell < this.board.mine.length; cell++) {
+        if (this.board.mine[cell] && !this.board.revealed[cell]) this.board.flagged[cell] = true;
+      }
+      this.phase = 'ending';
+      this.endTimer = WIN_HOLD_SECONDS;
+      this.pendingOutcome = {
+        result: 'won',
+        score: uncoveredSafeCount(this.board),
+        message: 'Bravo ! Tu as découvert tout le champ sans réveiller les hérissons.',
+      };
+      this.status.value = 'Bravo ! Champ entièrement découvert.';
+      return;
+    }
+    if (!result.changed) {
+      if (this.board.flagged[index] && !this.board.revealed[index]) {
+        this.status.value = 'Case marquée : retire la marque.';
+      } else if (result.chord || this.board.count[index] > 0) {
+        this.status.value = 'Ce nombre garde des voisins cachés.';
+      } else {
+        this.status.value = 'Case déjà ouverte.';
+      }
+      return;
+    }
+    const remaining = totalSafeCells(this.board) - uncoveredSafeCount(this.board);
+    this.status.value =
+      remaining === 1 ? 'Encore 1 case à découvrir.' : `Encore ${remaining} cases à découvrir.`;
+  }
+
+  /** Applies the current touch tool at a cell: uncover, or mark when the Marquer segment is active. */
+  private applyToolAt(index: number): void {
+    if (this.tool === 'mark') this.toggleFlagAt(index);
+    else this.applyUncover(index);
+  }
+
+  input(event: InputEvent): void {
+    if (this.disposed || this.outcome.value) return;
+
+    if (event.type === 'swipe') {
+      // Reported after the pointer up. A gesture long enough to be a swipe
+      // already travelled past the tap slop on its up event, so there is
+      // never a second action to take here.
+      return;
+    }
+
+    if (event.type === 'action') {
+      if (event.phase !== 'down') return;
+      switch (event.action) {
+        case 'up':
+          this.moveCursor(-1, 0);
+          break;
+        case 'down':
+          this.moveCursor(1, 0);
+          break;
+        case 'left':
+          this.moveCursor(0, -1);
+          break;
+        case 'right':
+          this.moveCursor(0, 1);
+          break;
+        case 'primary':
+          // Keyboard uncover is independent of the touch tool segment.
+          this.applyUncover(this.cursor);
+          break;
+        case 'secondary':
+          this.toggleFlagAt(this.cursor);
+          break;
+      }
+      return;
+    }
+
+    // Pointer events. A hovering mouse sends moves with no preceding down:
+    // those only move the cursor, never act.
+    if (event.phase === 'down') {
+      const segment = this.interactive ? segmentAt(event.x, event.y) : null;
+      const cell = cellAt(this.layout, this.config, event.x, event.y);
+      this.pointer = {
+        downX: event.x,
+        downY: event.y,
+        x: event.x,
+        y: event.y,
+        time: this.time,
+        downSegment: segment ?? (cell !== null ? 'board' : null),
+        longFired: false,
+        dragged: false,
+      };
+      if (cell !== null) this.cursor = cell;
+      return;
+    }
+    if (event.phase === 'move') {
+      if (this.pointer) {
+        this.pointer.x = event.x;
+        this.pointer.y = event.y;
+        if (Math.hypot(event.x - this.pointer.downX, event.y - this.pointer.downY) > TAP_SLOP) {
+          this.pointer.dragged = true;
+        }
+      }
+      const cell = cellAt(this.layout, this.config, event.x, event.y);
+      if (cell !== null && this.phase !== 'ending') this.cursor = cell;
+      return;
+    }
+    if (event.phase === 'cancel') {
+      this.pointer = null;
+      return;
+    }
+    // Release: the only moment a tap acts, so a misplaced finger can slide
+    // to its real target before anything happens.
+    const track = this.pointer;
+    this.pointer = null;
+    if (!track || track.longFired || track.dragged) return;
+    if (Math.hypot(event.x - track.downX, event.y - track.downY) > TAP_SLOP) return;
+    if (!this.interactive || this.phase === 'preparing') return;
+
+    const segment = segmentAt(event.x, event.y);
+    if (segment !== null) {
+      if (track.downSegment === segment) this.tool = segment;
+      return;
+    }
+    if (track.downSegment !== 'board') return;
+    const cell = nearestCellAt(this.layout, this.config, event.x, event.y);
+    if (cell === null) return;
+    this.cursor = cell;
+    this.applyToolAt(cell);
+  }
+
+  update(dt: number): void {
+    if (this.disposed || this.outcome.value || !Number.isFinite(dt) || dt <= 0) return;
+    this.time += dt;
+
+    if (this.phase === 'preparing' && this.pendingSafe !== null) {
+      const mines = generateMines(this.config, this.pendingSafe, this.ctx.random, GENERATION_ATTEMPTS_PER_FRAME);
+      if (mines) {
+        placeMines(this.board, mines);
+        const safe = this.pendingSafe;
+        this.pendingSafe = null;
+        this.phase = 'playing';
+        this.applyUncover(safe);
+      }
+      return;
+    }
+
+    if (this.phase === 'ending' && this.pendingOutcome) {
+      this.endTimer -= dt;
+      if (this.endTimer <= 0) {
+        const outcome = this.pendingOutcome;
+        this.pendingOutcome = null;
+        this.phase = 'ended';
+        // The status keeps its short one-line wording; the longer outcome
+        // message is shown by the shell end panel.
+        // Set only here, after the last animation has played.
+        this.outcome.value = outcome;
+      }
+      return;
+    }
+
+    // Long press: holding a finger on a cell marks it, whatever the tool.
+    const track = this.pointer;
+    if (track && !track.longFired && !track.dragged && this.time - track.time >= LONG_PRESS_SECONDS) {
+      track.longFired = true;
+      const cell = cellAt(this.layout, this.config, track.x, track.y);
+      if (cell !== null) {
+        this.cursor = cell;
+        this.toggleFlagAt(cell);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.pointer = null;
+  }
+
+  private drawToolbar(r: Renderer): void {
+    const theme = r.theme;
+    const segments: readonly { tool: Tool; label: string }[] = [
+      { tool: 'uncover', label: 'Découvrir' },
+      { tool: 'mark', label: 'Marquer' },
+    ];
+    segments.forEach(({ tool, label }, index) => {
+      const x = TOOLBAR_X + index * (SEGMENT_WIDTH + SEGMENT_GAP);
+      const active = this.tool === tool;
+      const ink = active ? theme.accentText : theme.text;
+      r.rect(x, TOOLBAR_Y, SEGMENT_WIDTH, TOOLBAR_HEIGHT, active ? theme.accent : theme.raised, { radius: 12 });
+      r.rect(x, TOOLBAR_Y, SEGMENT_WIDTH, TOOLBAR_HEIGHT, active ? theme.accent : theme.borderStrong, {
+        radius: 12,
+        stroke: active ? 3 : 2,
+      });
+      const iconX = x + SEGMENT_WIDTH / 2;
+      const iconY = TOOLBAR_Y + 14;
+      if (tool === 'uncover') drawUncoverIcon(r, iconX, iconY, ink);
+      else drawFlagIcon(r, iconX, iconY, ink, ink, 11);
+      const labelSize = fitTextSize(r, label, SEGMENT_WIDTH - 16, 15, 13);
+      r.text(label, x + SEGMENT_WIDTH / 2, TOOLBAR_Y + 38, labelSize, ink, {
+        baseline: 'middle',
+        weight: 'bold',
+      });
+    });
+
+    const counterText = `Reste : ${remainingMarks(this.board)}`;
+    r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.raised, { radius: 12 });
+    r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.borderStrong, { radius: 12, stroke: 2 });
+    drawFlagIcon(r, COUNTER_X + 19, TOOLBAR_Y + TOOLBAR_HEIGHT / 2, theme.text, theme.accent, 11);
+    r.text(
+      counterText,
+      COUNTER_X + 38,
+      TOOLBAR_Y + TOOLBAR_HEIGHT / 2,
+      fitTextSize(r, counterText, COUNTER_WIDTH - 46, 15, 13),
+      theme.text,
+      { align: 'left', baseline: 'middle', weight: 'bold' },
+    );
+  }
+
+  render(r: Renderer): void {
+    const theme = r.theme;
+    const { cols, rows } = this.config;
+    const layout = this.layout;
+    const lost = this.woke !== null;
+    const showCursor = this.phase === 'playing' || this.phase === 'preparing';
+    const pressedCell =
+      this.pointer && !this.pointer.longFired && this.pointer.downSegment === 'board'
+        ? cellAt(layout, this.config, this.pointer.x, this.pointer.y)
+        : null;
+
+    r.clear(theme.background);
+    this.drawToolbar(r);
+
+    const pad = 6;
+    r.rect(layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, theme.surface, {
+      radius: 16,
+    });
+    r.rect(layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, theme.border, {
+      radius: 16,
+      stroke: 2,
+    });
+
+    const revealedBg = revealedBackground(theme);
+    for (let index = 0; index < cols * rows; index++) {
+      const rect = cellRect(layout, cols, index);
+      const cx = rect.x + rect.size / 2;
+      const cy = rect.y + rect.size / 2;
+
+      if (showCursor && index === this.cursor) drawCursorFrame(r, rect.x, rect.y, rect.size);
+
+      const revealed = this.board.revealed[index];
+      r.rect(rect.x, rect.y, rect.size, rect.size, revealed ? revealedBg : theme.raised, { radius: 9 });
+      r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.borderStrong, 0.55), { radius: 9, stroke: 1.5 });
+      if (pressedCell === index) {
+        r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.accent, 0.25), { radius: 9 });
+      }
+
+      if (index === this.woke) {
+        const wakeAge = r.reducedMotion ? 1 : Math.min(1, Math.max(0, (this.time - this.wokeAt) / 0.5));
+        const wakeScale = 0.6 + 0.4 * (1 - (1 - wakeAge) * (1 - wakeAge));
+        drawHedgehog(r, cx, cy, rect.size, true, wakeScale);
+      } else if (lost && this.board.mine[index] && !this.board.flagged[index]) {
+        drawHedgehog(r, cx, cy, rect.size, false, 1);
+      } else if (this.board.flagged[index] && !revealed) {
+        drawFlagIcon(r, cx, cy, theme.text, theme.accent, rect.size * 0.32);
+        if (lost && !this.board.mine[index]) {
+          const inset = rect.size * 0.18;
+          r.line(rect.x + inset, rect.y + inset, rect.x + rect.size - inset, rect.y + rect.size - inset, 2.5, theme.error);
+          r.line(rect.x + rect.size - inset, rect.y + inset, rect.x + inset, rect.y + rect.size - inset, 2.5, theme.error);
+        }
+      } else if (revealed) {
+        const pop = r.reducedMotion ? 1 : Math.min(1, Math.max(0, (this.time - this.revealedAt[index]) / 0.22));
+        const ease = 1 - (1 - pop) * (1 - pop);
+        const count = this.board.count[index];
+        if (count === 0) {
+          const reach = rect.size * 0.16 * (0.7 + 0.3 * ease);
+          r.poly([cx, cy - reach, cx + reach, cy, cx, cy + reach, cx - reach, cy], withAlpha(theme.success, 0.8));
+        } else {
+          r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (0.72 + 0.28 * ease), numberColour(r, count), {
+            baseline: 'middle',
+            weight: 'bold',
+          });
+        }
+      } else {
+        drawGrass(r, cx, cy, rect.size);
+      }
+    }
+  }
+}
+
+const gameModule: GameModule = {
+  meta,
+  create: (ctx: GameContext): GameInstance => new DemineurGame(ctx),
+};
+
+export default gameModule;
+
+
