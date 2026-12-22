@@ -36,11 +36,11 @@ export const centreY = (g: BoardGeom, row: number) => g.originY + (row + 0.5) * 
 export const fracX = (g: BoardGeom, x: number) => g.originX + x * g.cell;
 export const fracY = (g: BoardGeom, y: number) => g.originY + y * g.cell;
 
-/** Cell index (row * cols + col) at a logical point, or -1 outside the board rectangle. */
-export function cellAt(g: BoardGeom, x: number, y: number): number {
-  const col = Math.floor((x - g.originX) / g.cell);
-  const row = Math.floor((y - g.originY) / g.cell);
-  return col >= 0 && col < g.cols && row >= 0 && row < g.rows ? row * g.cols + col : -1;
+/** Board point under a logical point, in fractional cells, or null outside the board rectangle. */
+export function pointAt(g: BoardGeom, x: number, y: number): { x: number; y: number } | null {
+  const col = (x - g.originX) / g.cell;
+  const row = (y - g.originY) / g.cell;
+  return col >= 0 && col < g.cols && row >= 0 && row < g.rows ? { x: col, y: row } : null;
 }
 
 export interface ButtonRect {

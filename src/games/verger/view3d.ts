@@ -8,7 +8,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
-import { pickCell, pickGround } from '../../gl3d/picking';
+import { pickGround } from '../../gl3d/picking';
 import type { MutableVec3 } from '../../gl3d/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import type { BoardGeom } from './layout';
@@ -36,6 +36,8 @@ export interface View3dHost {
 export interface View3D {
   readonly camera: CameraRig;
   draw(r3: Renderer3D): void;
+  /** Board point under a logical point, in fractional cells at fruit height, or null. */
+  boardPoint(x: number, y: number): { x: number; y: number } | null;
   /** Board cell under a logical point, or -1. */
   cellAtPoint(x: number, y: number): number;
 }
@@ -105,18 +107,23 @@ export function createView3d(host: View3dHost): View3D {
   const worldX = (cell: number) => colOf(state, cell) - (cols - 1) / 2;
   const worldZ = (cell: number) => rowOf(state, cell) - (rows - 1) / 2;
 
+  const boardPoint = (x: number, y: number): { x: number; y: number } | null => {
+    if (!pickGround(camera, x, y, pickHit, FRUIT_PICK_Y)) return null;
+    const px = pickHit[0] + cols / 2;
+    const py = pickHit[2] + rows / 2;
+    if (px >= 0 && px < cols && py >= 0 && py < rows) return { x: px, y: py };
+    // Missed the board: help the touch onto the centre of the nearest cell within reach.
+    const cx = Math.min(cols - 1, Math.max(0, Math.floor(px))) + 0.5;
+    const cy = Math.min(rows - 1, Math.max(0, Math.floor(py))) + 0.5;
+    return Math.hypot(px - cx, py - cy) <= PICK_HELP ? { x: cx, y: cy } : null;
+  };
+
   return {
     camera,
+    boardPoint,
     cellAtPoint(x, y) {
-      const picked = pickCell(camera, x, y, { columns: cols, rows, cell: 1, x: -cols / 2, z: -rows / 2, y: FRUIT_PICK_Y });
-      if (picked >= 0) return picked;
-      // Missed the board: help the touch onto the nearest fruit within reach.
-      if (!pickGround(camera, x, y, pickHit, FRUIT_PICK_Y)) return -1;
-      const col = Math.min(cols - 1, Math.max(0, Math.round(pickHit[0] + cols / 2 - 0.5)));
-      const row = Math.min(rows - 1, Math.max(0, Math.round(pickHit[2] + rows / 2 - 0.5)));
-      const dx = pickHit[0] - (-cols / 2 + col + 0.5);
-      const dz = pickHit[2] - (-rows / 2 + row + 0.5);
-      return dx * dx + dz * dz <= PICK_HELP * PICK_HELP ? row * cols + col : -1;
+      const at = boardPoint(x, y);
+      return at ? Math.floor(at.y) * cols + Math.floor(at.x) : -1;
     },
     draw(r3) {
       if (r3.theme !== theme || !colors) {

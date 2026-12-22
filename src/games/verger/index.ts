@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
 import type { Theme } from '../../gl/types';
-import { boardGeom, buttonRects, cellAt, hitButton, VIEW } from './layout';
+import { boardGeom, buttonRects, hitButton, pointAt, VIEW } from './layout';
 import type { BoardGeom } from './layout';
 import { FREE_LEVEL, levelById, LEVELS } from './levels';
 import {
@@ -36,10 +36,11 @@ const DRAG_MIN = 12;
 type Mode = 'aventure' | 'libre';
 type Phase = 'idle' | 'swap' | 'pop' | 'fall' | 'shuffle' | 'ending';
 type ButtonId = 'prev' | 'next' | 'hint' | 'shuffle';
+type Dir = 'up' | 'down' | 'left' | 'right';
 type PendingInput =
-  | { readonly kind: 'tap'; readonly x: number; readonly y: number }
-  // A kept swipe remembers the two fruits it started from, not their cells:
+  // A kept tap or swipe remembers the fruits it was made on, not their cells:
   // the chain may move or gather them before the board rests.
+  | { readonly kind: 'tap'; readonly id: number }
   | { readonly kind: 'swap'; readonly aId: number; readonly bId: number }
   | { readonly kind: 'button'; readonly id: ButtonId }
   | { readonly kind: 'action'; readonly action: 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary' };
@@ -93,6 +94,7 @@ const meta: GameMeta = {
 };
 
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+const STEP_OF: Readonly<Record<Dir, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface DispPos {
@@ -108,6 +110,17 @@ function placementsOf(state: RunState): Placement[] {
 
 function posOfCell(state: RunState, cell: number): { x: number; y: number } {
   return { x: colOf(state, cell) + 0.5, y: rowOf(state, cell) + 0.5 };
+}
+
+/** A finger on the board, with the fruits that were drawn under it and around it when it landed. */
+interface Gesture {
+  readonly startX: number;
+  readonly startY: number;
+  readonly startCell: number;
+  /** Id of the fruit drawn under the finger at the press, or -1. */
+  readonly fruitId: number;
+  /** Ids of the fruits drawn one cell away from the finger at the press, or -1. */
+  readonly around: Readonly<Record<Dir, number>>;
 }
 
 /** Counters as shown to the player: they move when a harvest lands, not when the swap starts. */
@@ -182,12 +195,13 @@ function create(ctx: GameContext): GameInstance {
   let bumpCells: number[] = [];
   let bumpT = 0;
 
-  let gesture: { startX: number; startY: number; startCell: number; moved: boolean; dragTarget: number } | null = null;
+  let gesture: Gesture | null = null;
   let pressedCell = -1;
   let pressedButton: ButtonId | null = null;
   // One input made while the board animates is kept and played once it rests.
   let pending: PendingInput | null = null;
-  let busyGesture: { startX: number; startY: number; startCell: number; button: ButtonId | null } | null = null;
+  // Whether the last frame was drawn with reduced motion: it then showed the end of the animation.
+  let drawnReduced = false;
   let madeMove = false;
   let pendingLeave: ButtonId | null = null;
   let pendingLeaveT = 0;
@@ -241,7 +255,6 @@ function create(ctx: GameContext): GameInstance {
     plan = null;
     stageIndex = 0;
     pending = null;
-    busyGesture = null;
     madeMove = false;
     pendingLeave = null;
     pendingLeaveT = 0;
@@ -529,11 +542,9 @@ function create(ctx: GameContext): GameInstance {
     return true;
   };
 
-  const neighbourIn = (cell: number, dir: 'up' | 'down' | 'left' | 'right'): number => {
-    const c = colOf(state, cell);
-    const r = rowOf(state, cell);
-    const nc = c + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0);
-    const nr = r + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0);
+  const neighbourIn = (cell: number, dir: Dir): number => {
+    const nc = colOf(state, cell) + STEP_OF[dir][0];
+    const nr = rowOf(state, cell) + STEP_OF[dir][1];
     if (nc < 0 || nr < 0 || nc >= state.cols || nr >= state.rows) return -1;
     const at = nr * state.cols + nc;
     return state.playable[at] ? at : -1;
@@ -573,6 +584,7 @@ function create(ctx: GameContext): GameInstance {
     } else if (id === 'shuffle') {
       shuffleFrom = placementsOf(state);
       if (shuffleBoard(state, ctx.random)) {
+        selected = new Set(); // the chosen fruit has left its cell
         displayGen++;
         phase = 'shuffle';
         phaseT = 0;
@@ -621,25 +633,73 @@ function create(ctx: GameContext): GameInstance {
     return null;
   };
 
-  const pickCellPoint = (x: number, y: number): number => {
-    if (solid) {
-      const cell = solid.cellAtPoint(x, y);
-      return cell >= 0 && state.playable[cell] ? cell : -1;
-    }
-    const cell = cellAt(geom, x, y);
-    return cell >= 0 && state.playable[cell] ? cell : -1;
+  /** Point of the board under the finger, in fractional cells, or null outside its playable cells. */
+  const boardPoint = (x: number, y: number): { x: number; y: number; cell: number } | null => {
+    const at = solid ? solid.boardPoint(x, y) : pointAt(geom, x, y);
+    if (!at) return null;
+    const cell = Math.floor(at.y) * state.cols + Math.floor(at.x);
+    return state.playable[cell] ? { ...at, cell } : null;
   };
 
-  /** Id of the fruit shown in `cell` right now, mid-animation included. */
-  const seenFruitId = (cell: number): number => {
-    let placements: readonly Placement[] | null = null;
-    if (phase === 'fall' && stage()) placements = stage()?.placementAfter ?? null;
-    else if ((phase === 'pop' || phase === 'swap') && stage()) placements = stage()?.placementBefore ?? null;
-    else if (phase === 'swap') placements = swapFrom;
-    else if (phase === 'shuffle') placements = shuffleFrom;
-    const shownFruit = placements?.find((p) => p.cell === cell);
-    if (shownFruit) return shownFruit.id;
-    return state.fruit[cell]?.id ?? -1;
+  /**
+   * Id of the one fruit drawn over a board point, or -1. Mid-animation this is
+   * the fruit in the picture, not the one bound for that cell; where two fruits
+   * cross, nobody can tell which one was meant, so neither is taken.
+   */
+  const drawnFruitAt = (x: number, y: number): number => {
+    let found = -1;
+    for (const f of buildDisplay(drawnReduced)) {
+      const dx = x - f.x;
+      const dy = y - f.y;
+      if (dx < -0.5 || dx >= 0.5 || dy < -0.5 || dy >= 0.5) continue;
+      if (found >= 0) return -1;
+      found = f.id;
+    }
+    return found;
+  };
+
+  /** Notes, at the press, which fruits the player has under the finger and beside it. */
+  const startGesture = (startX: number, startY: number): Gesture => {
+    const at = boardPoint(startX, startY);
+    const seen = (dir: Dir | null): number => {
+      const cell = at && dir ? neighbourIn(at.cell, dir) : (at?.cell ?? -1);
+      if (!at || cell < 0) return -1;
+      // At rest the cell says it all, a refused swap's little shake included.
+      if (phase === 'idle') return state.fruit[cell]?.id ?? -1;
+      const [dx, dy] = dir ? STEP_OF[dir] : [0, 0];
+      return drawnFruitAt(at.x + dx, at.y + dy);
+    };
+    return {
+      startX,
+      startY,
+      startCell: at?.cell ?? -1,
+      fruitId: seen(null),
+      around: { up: seen('up'), down: seen('down'), left: seen('left'), right: seen('right') },
+    };
+  };
+
+  /** Direction of a drag, or null while it is too short to be more than a tap. */
+  const dragDir = (g: Gesture, x: number, y: number): Dir | null => {
+    const dx = x - g.startX;
+    const dy = y - g.startY;
+    if (Math.hypot(dx, dy) < Math.max(DRAG_MIN, geom.cell * 0.28)) return null;
+    return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+  };
+
+  const cellOfFruit = (id: number): number => (id < 0 ? -1 : state.fruit.findIndex((f) => f?.id === id));
+
+  /** Plays on the fruits noted at the press. A fruit that has gone, or a pair that has parted, plays nothing. */
+  const playSeen = (p: Extract<PendingInput, { kind: 'tap' | 'swap' }>) => {
+    if (p.kind === 'tap') {
+      const cell = cellOfFruit(p.id);
+      if (cell >= 0) tapCell(cell);
+      return;
+    }
+    const a = cellOfFruit(p.aId);
+    const b = cellOfFruit(p.bId);
+    if (a < 0 || b < 0 || !adjacent(state, a, b)) return;
+    selected = new Set([a]);
+    trySwap(a, b);
   };
 
   const queueInput = (p: PendingInput) => {
@@ -648,19 +708,8 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const replayPending = (p: PendingInput) => {
-    if (p.kind === 'tap') {
-      const cell = pickCellPoint(p.x, p.y);
-      if (cell >= 0) tapCell(cell);
-      else say(T.msgTapFruit, 1.4);
-    } else if (p.kind === 'swap') {
-      // Play only if the two fruits the player saw are still there and still
-      // neighbours; otherwise the swipe is dropped, never retargeted.
-      const a = state.fruit.findIndex((f) => f?.id === p.aId);
-      const b = state.fruit.findIndex((f) => f?.id === p.bId);
-      if (a >= 0 && b >= 0 && adjacent(state, a, b)) {
-        selected = new Set([a]);
-        trySwap(a, b);
-      }
+    if (p.kind === 'tap' || p.kind === 'swap') {
+      playSeen(p);
     } else if (p.kind === 'button') {
       activateButton(p.id);
     } else {
@@ -743,134 +792,65 @@ function create(ctx: GameContext): GameInstance {
         pressedButton = button;
         gesture = null;
         pressedCell = -1;
-        if (phase !== 'idle') busyGesture = { startX: event.x, startY: event.y, startCell: -1, button };
         return;
       }
       pressedButton = null;
-      if (phase !== 'idle') {
-        const cell = pickCellPoint(event.x, event.y);
-        busyGesture = { startX: event.x, startY: event.y, startCell: cell, button: null };
-        gesture = null;
-        pressedCell = cell;
-        return;
+      gesture = startGesture(event.x, event.y);
+      pressedCell = gesture.startCell;
+      if (phase === 'idle') {
+        kbFocus = 'board';
+        if (pressedCell >= 0) cursor = pressedCell;
       }
-      busyGesture = null;
-      kbFocus = 'board';
-      const cell = pickCellPoint(event.x, event.y);
-      gesture = { startX: event.x, startY: event.y, startCell: cell, moved: false, dragTarget: -1 };
-      pressedCell = cell;
-      if (cell >= 0) cursor = cell;
       return;
     }
     if (event.phase === 'move') {
-      if (busyGesture) {
-        if (busyGesture.button || busyGesture.startCell < 0) return;
-        const dx = event.x - busyGesture.startX;
-        const dy = event.y - busyGesture.startY;
-        const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
-        if (Math.hypot(dx, dy) >= threshold) {
-          const dir =
-            Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-          const target = neighbourIn(busyGesture.startCell, dir);
-          pressedCell = target >= 0 ? target : busyGesture.startCell;
-        } else {
-          pressedCell = busyGesture.startCell;
-        }
-        return;
-      }
       if (!gesture || gesture.startCell < 0) return;
-      const dx = event.x - gesture.startX;
-      const dy = event.y - gesture.startY;
-      const distance = Math.hypot(dx, dy);
-      const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
-      if (distance >= threshold) {
-        gesture.moved = true;
-        const dir =
-          Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-        gesture.dragTarget = neighbourIn(gesture.startCell, dir);
-        pressedCell = gesture.dragTarget >= 0 ? gesture.dragTarget : gesture.startCell;
-      } else {
-        pressedCell = gesture.startCell;
-      }
+      const dir = dragDir(gesture, event.x, event.y);
+      const target = dir ? neighbourIn(gesture.startCell, dir) : -1;
+      pressedCell = target >= 0 ? target : gesture.startCell;
       return;
     }
     if (event.phase === 'cancel') {
       gesture = null;
-      busyGesture = null;
       pressedCell = -1;
       pressedButton = null;
       return;
     }
     // up
-    if (busyGesture) {
-      const bg = busyGesture;
-      busyGesture = null;
-      if (phase !== 'idle') {
-        pressedCell = -1;
-        pressedButton = null;
-        if (bg.button) {
-          if (buttonAt(event.x, event.y) === bg.button) queueInput({ kind: 'button', id: bg.button });
-        } else if (bg.startCell >= 0) {
-          const dx = event.x - bg.startX;
-          const dy = event.y - bg.startY;
-          const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
-          if (Math.hypot(dx, dy) >= threshold) {
-            const dir =
-              Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-            const target = neighbourIn(bg.startCell, dir);
-            if (target >= 0) {
-              const aId = seenFruitId(bg.startCell);
-              const bId = seenFruitId(target);
-              if (aId >= 0 && bId >= 0) queueInput({ kind: 'swap', aId, bId });
-            }
-          } else {
-            queueInput({ kind: 'tap', x: bg.startX, y: bg.startY });
-          }
-        }
-        return;
-      }
-      // The board came to rest under the finger: play it as a normal gesture.
-      if (bg.button) pressedButton = bg.button;
-      else gesture = { startX: bg.startX, startY: bg.startY, startCell: bg.startCell, moved: true, dragTarget: -1 };
-    }
+    pressedCell = -1;
     if (pressedButton) {
       const id = pressedButton;
       pressedButton = null;
-      if (buttonAt(event.x, event.y) === id) activateButton(id);
+      if (buttonAt(event.x, event.y) !== id) return;
+      if (phase === 'idle') activateButton(id);
+      else queueInput({ kind: 'button', id });
       return;
     }
-    pressedCell = -1;
     if (!gesture) return;
     const done = gesture;
     gesture = null;
-    if (phase !== 'idle') {
-      say(T.msgBusy, 1);
-      return;
-    }
     if (done.startCell < 0) {
-      say(T.msgTapFruit, 1.4);
+      if (phase === 'idle') say(T.msgTapFruit, 1.4);
       return;
     }
-    // What is played is what is shown under the finger at release: a drag that
-    // came back to its start cell is a tap, not a swap.
-    const dx = event.x - done.startX;
-    const dy = event.y - done.startY;
-    const threshold = Math.max(DRAG_MIN, geom.cell * 0.28);
-    if (Math.hypot(dx, dy) >= threshold) {
-      const dir =
-        Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-      const dragTarget = neighbourIn(done.startCell, dir);
-      if (dragTarget >= 0) {
-        selected = new Set([done.startCell]);
-        trySwap(done.startCell, dragTarget);
-      } else {
-        bumpCells = [done.startCell];
+    // The release says tap or swipe, and which way: a drag that came back to
+    // its start is a tap. The fruits are those seen at the press.
+    const dir = dragDir(done, event.x, event.y);
+    if (dir && neighbourIn(done.startCell, dir) < 0) {
+      const cell = cellOfFruit(done.fruitId);
+      if (phase === 'idle' && cell >= 0) {
+        bumpCells = [cell];
         bumpT = 0.22;
         say(T.msgEdge, 1.2);
       }
       return;
     }
-    tapCell(done.startCell);
+    if (done.fruitId < 0 || (dir && done.around[dir] < 0)) return;
+    const play = dir
+      ? ({ kind: 'swap', aId: done.fruitId, bId: done.around[dir] } as const)
+      : ({ kind: 'tap', id: done.fruitId } as const);
+    if (phase === 'idle') playSeen(play);
+    else queueInput(play);
   };
 
   const update = (dt: number) => {
@@ -958,6 +938,7 @@ function create(ctx: GameContext): GameInstance {
 
   const render = (r: Renderer) => {
     const palette = paletteFor(r.theme);
+    drawnReduced = r.reducedMotion;
     if (!solid) r.clear();
     const hudInfo = {
       levelText: mode === 'libre' ? T.freeLabel : T.levelShort(state.level.id),
@@ -991,13 +972,16 @@ function create(ctx: GameContext): GameInstance {
     render,
     dispose: () => {
       gesture = null;
-      busyGesture = null;
       pending = null;
       pressedCell = -1;
       pressedButton = null;
     },
   };
-  if (solid) game.render3d = (r3) => solid?.draw(r3);
+  if (solid)
+    game.render3d = (r3) => {
+      drawnReduced = r3.reducedMotion;
+      solid?.draw(r3);
+    };
   return game;
 }
 
