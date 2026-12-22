@@ -10,12 +10,13 @@ import {
   type Move, type PlayedMove, type Side,
 } from './rules';
 import { Search, type Level } from './search';
-import { describeEnding, describeSelection, describeTurn, pieceName, sideName } from './texts';
+import { describeEnding, describeHint, describeSelection, describeTurn, pieceName, sideName } from './texts';
 import { drawScene, type Scene } from './view';
 
 /** Seconds. */
 const MOVE_TIME = 0.2;
 const END_TIME = 0.9;
+const HINT_TIME = 0.15;
 /** The computer answers between these two numbers of steps (1/60 s each), so always within 300 ms. */
 const MIN_THINKING_STEPS = 14;
 export const MAX_THINKING_STEPS = 17;
@@ -45,6 +46,8 @@ export class ChessGame implements GameInstance, Scene {
   hover = -1;
   drag: { square: number; x: number; y: number } | null = null;
   animation: { played: PlayedMove; progress: number } | null = null;
+  /** Square touched where nothing can start. Its mark stays as long as the sentence that says what to do. */
+  hint: { square: number; progress: number } | null = null;
   /** `index` is the marked choice, or -1 when neither the keyboard nor a finger is on one. */
   promotion: { moves: Move[]; index: number } | null = null;
 
@@ -121,12 +124,15 @@ export class ChessGame implements GameInstance, Scene {
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
       this.animation = null;
+      this.clearHint();
       const square = this.squareUnder(x, y);
       this.hover = square;
       if (this.isOwnPiece(square)) {
         this.press.piece = square;
         this.press.wasSelected = this.selected === square;
         if (!this.press.wasSelected) this.select(square);
+      } else if (this.selected < 0) {
+        this.showHint(square);
       }
       return;
     }
@@ -179,6 +185,7 @@ export class ChessGame implements GameInstance, Scene {
 
   private handleAction(action: Action): void {
     if (this.drag) return;
+    this.clearHint();
     if (action === 'secondary') {
       // Also the right mouse button, which needs no cursor.
       this.deselect();
@@ -225,11 +232,26 @@ export class ChessGame implements GameInstance, Scene {
     this.animation = null;
     if (this.isTarget(square)) this.playTo(square, false);
     else if (square !== this.selected && this.isOwnPiece(square)) this.select(square);
+    else if (this.selected < 0) this.showHint(square);
     else this.deselect();
+  }
+
+  /** Answers a touch on an empty square or on a piece of the other side, while no piece is selected. */
+  private showHint(square: number): void {
+    if (square < 0) return;
+    this.hint = { square, progress: 0 };
+    this.status.value = describeHint(this.match, this.human);
+  }
+
+  private clearHint(): void {
+    if (!this.hint) return;
+    this.hint = null;
+    this.announce();
   }
 
   private select(square: number): void {
     const { match } = this;
+    this.hint = null;
     this.selected = square;
     this.targets = match.movesFrom(square);
     const count = new Set(this.targets.map(moveTo)).size;
@@ -243,6 +265,7 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   private clearSelection(): void {
+    this.hint = null;
     this.selected = -1;
     this.targets = [];
     this.promotion = null;
@@ -278,6 +301,7 @@ export class ChessGame implements GameInstance, Scene {
 
   private takeBack(): void {
     if (!this.canTakeBack) {
+      this.hint = null;
       this.status.value = 'Rien à reprendre pour l’instant.';
       return;
     }
@@ -313,6 +337,7 @@ export class ChessGame implements GameInstance, Scene {
   // Loop -------------------------------------------------------------------------------------------------------------
 
   update(dt: number): void {
+    if (this.hint) this.hint.progress = Math.min(1, this.hint.progress + dt / HINT_TIME);
     if (this.animation) {
       this.animation.progress += dt / MOVE_TIME;
       if (this.animation.progress >= 1) {

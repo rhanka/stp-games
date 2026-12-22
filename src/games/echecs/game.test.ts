@@ -7,7 +7,7 @@ import { ChessGame, MAX_THINKING_STEPS } from './game';
 import module from './index';
 import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
-import { MAX_STATUS, describeEnding } from './texts';
+import { MAX_STATUS, describeEnding, describeHint } from './texts';
 
 const { meta } = module;
 const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
@@ -170,6 +170,77 @@ describe('touch', () => {
   });
 });
 
+describe('touch where nothing can start', () => {
+  const draw = (game: ChessGame, reducedMotion = false) => {
+    const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+    game.render(r);
+    return r;
+  };
+
+  // The first five squares are those of the browser test, in its order.
+  it.each(['e4', 'b6', 'g6', 'c3', 'f3', 'e7'])('answers on press, on %s', (name) => {
+    const game = start();
+    const before = draw(game);
+    expect(before.texts()).not.toContain('?');
+    point(game, 'down', centre(name));
+    expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
+    expect(squareName(game.hint!.square)).toBe(name);
+    expect(draw(game).texts()).toContain('?'); // not only a colour
+    point(game, 'up', centre(name));
+    advance(game, 5);
+    expect(draw(game).texts()).toContain('?'); // as long as the sentence
+    expect([game.selected, game.match.history.length, game.outcome.value]).toEqual([-1, 0, null]);
+  });
+
+  it('moves the mark with the touch, then gives way to a choice', () => {
+    const game = start();
+    tapSquare(game, 'e4');
+    const first = draw(game).calls;
+    tapSquare(game, 'd5');
+    expect(draw(game).calls).not.toEqual(first);
+    tapSquare(game, 'g1');
+    expect([game.hint, game.status.value]).toEqual([null, 'Cavalier en g1 : 2 cases possibles.']);
+    tapSquare(game, 'g1');
+    tapSquare(game, 'e4');
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect([game.hint, game.status.value]).toEqual([null, 'Rien à reprendre pour l’instant.']);
+  });
+
+  it('answers to the keyboard, until the cursor moves', () => {
+    const game = start();
+    for (const action of ['up', 'up', 'up', 'primary'] as const) press(game, action); // the first one shows the cursor on e2
+    expect(squareName(game.hint!.square)).toBe('e4');
+    expect(game.status.value).toBe('Choisis une de tes pièces blanches.');
+    press(game, 'left');
+    expect([game.hint, game.status.value]).toEqual([null, 'À toi de jouer avec les Blancs.']);
+  });
+
+  it('names the side to play with two players, and the check', () => {
+    const game = start({ mode: 'duo' });
+    tapMove(game, 'e2e4');
+    tapSquare(game, 'd2');
+    expect(game.status.value).toBe('Choisis une pièce noire.');
+    const check = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
+    tapSquare(check, 'a5');
+    expect(check.status.value).toBe('Protège ton roi : il est en échec.');
+  });
+
+  it('says that a blocked piece cannot move', () => {
+    const game = start();
+    tapSquare(game, 'e1');
+    expect(game.status.value).toBe('Roi en e1 : aucun coup possible.');
+  });
+
+  it('does not move the mark with reduced motion', () => {
+    const game = start();
+    tapSquare(game, 'e4');
+    const [moving, still] = [draw(game).calls, draw(game, true).calls];
+    advance(game, 0.5);
+    expect(draw(game).calls).not.toEqual(moving);
+    expect(draw(game, true).calls).toEqual(still);
+  });
+});
+
 describe('events in the order of the real input', () => {
   it('ignores a hovering mouse, before a press and after a cancelled one', () => {
     const game = start({ mode: 'duo' });
@@ -278,6 +349,9 @@ describe('status', () => {
     });
     for (const ending of ['checkmate', 'stalemate', 'material', 'repetition', 'fifty'] as const) {
       for (const loser of [WHITE, BLACK]) for (const human of [WHITE, BLACK, null]) seen.add(describeEnding(ending, loser, human));
+    }
+    for (const { match } of [pinned, start(), start({ mode: 'duo' }, '7k/8/8/8/8/8/8/R5K1 b - - 0 1')]) {
+      for (const human of [match.turn, null]) seen.add(describeHint(match, human));
     }
     expect(tooLong(seen)).toEqual([]);
   });
