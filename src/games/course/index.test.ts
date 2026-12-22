@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { FIELD_HEIGHT, type Pad, padBox, VIEW } from './layout';
-import { BONUSES } from './rules';
+import { createPalette } from './palette';
+import { BONUSES, PILOTS } from './rules';
 import { en, fr } from './texts';
 
 const { meta } = module;
@@ -103,11 +104,13 @@ describe.each(['2d', '3d'])('answers in %s', (vue) => {
     return r;
   };
 
-  it('shows the countdown, the hint, then the place and the lap', () => {
+  it('shows the countdown, the place and the lap, and leaves the help to the shell', () => {
     const game = open();
-    expect(drawn(game).texts()).toEqual(expect.arrayContaining(['3', ...fr.hint, '3e', 'sur 5', 'Tour 1/3', fr.drift, fr.noBonus]));
+    expect(drawn(game).texts()).toEqual(expect.arrayContaining(['3', '3e', 'sur 5', 'Tour 1/3', fr.drift, fr.noBonus]));
+    expect(game.hint!.value).toBe(fr.hint);
     advance(game, 5);
-    expect(drawn(game).texts()).not.toContain(fr.hint[0]);
+    expect(game.hint!.value).toBe('');
+    expect(drawn(game).texts()).not.toContain(fr.go);
   });
 
   it('changes the picture as soon as something is touched, even before the start', () => {
@@ -161,10 +164,28 @@ describe.each(['2d', '3d'])('answers in %s', (vue) => {
   });
 });
 
+it('shows karts in front of the lanterns on its picture', () => {
+  const { seed, area, play: playCover } = module.cover!;
+  const game = create({ vue: '2d' }, seed);
+  playCover!({ press: (action) => press(game, action), tap: (x, y) => tap(game, x, y), wait: (seconds) => advance(game, seconds) });
+  const r = createRecordingRenderer(meta.view);
+  game.render(r);
+  const { pilots, sun } = createPalette(testTheme, 'garden');
+  /** Discs of this colour entirely inside the picture. */
+  const discs = (wanted: readonly number[]) => r.calls.filter((call) => {
+    if (call.method !== 'circle' || String(call.args[3]) !== String(wanted)) return false;
+    const [x, y, radius] = call.args;
+    return x - radius >= area!.x && y - radius >= area!.y && x + radius <= area!.x + area!.size && y + radius <= area!.y + area!.size;
+  }).length;
+  expect(PILOTS.filter((pilot) => discs(pilots[pilot].skin) > 0).length).toBeGreaterThanOrEqual(4);
+  expect(discs(sun)).toBeGreaterThanOrEqual(3);
+});
+
 it('has the same texts in both languages, short enough for the status', () => {
   const shape = (value: unknown): unknown =>
     value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)])) : typeof value;
   expect(shape(en)).toEqual(shape(fr));
+  for (const texts of [fr, en]) expect(texts.hint.length).toBeLessThanOrEqual(HELP_LIMIT);
   for (const texts of [fr, en]) {
     const statuses = [
       ...Object.values(texts.bonuses).map(([, found]) => found), ...Object.values(texts.used), ...Object.values(texts.tricked), texts.ready,

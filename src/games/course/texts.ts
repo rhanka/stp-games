@@ -21,7 +21,8 @@ export interface Texts {
   tricked: Record<'trampoline' | 'carre' | 'fanfare', string>;
   drift: string;
   noBonus: string;
-  hint: readonly [string, string];
+  /** Help of the countdown, shown by the shell: 60 characters at most. */
+  hint: string;
   ready: string;
   go: string;
   lap: (lap: number, laps: number) => string;
@@ -84,7 +85,7 @@ export const fr: Texts = {
   },
   drift: 'Dérape',
   noBonus: 'Bonus',
-  hint: ['Tiens un côté pour tourner', 'ou glisse le pouce'],
+  hint: 'Pour tourner, tiens un côté, une flèche ou glisse le pouce.',
   ready: 'À vos roulettes…',
   go: 'Partez !',
   lap: (lap, laps) => `Tour ${lap}/${laps}`,
@@ -151,7 +152,7 @@ export const en: Texts = {
   },
   drift: 'Drift',
   noBonus: 'Bonus',
-  hint: ['Hold one side to steer', 'or slide your thumb'],
+  hint: 'To steer, hold one side or an arrow, or slide your thumb.',
   ready: 'On your wheels…',
   go: 'Go!',
   lap: (lap, laps) => `Lap ${lap}/${laps}`,

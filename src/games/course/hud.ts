@@ -59,10 +59,6 @@ export function createHud(race: Race, texts: Texts): Hud {
     r.rect((VIEW.width - width) / 2, 92, width, 76, withAlpha(theme.raised, 0.94), { radius: 24 });
     r.rect((VIEW.width - width) / 2, 92, width, 76, theme.accent, { radius: 24, stroke: 3 });
     r.text(value, VIEW.width / 2, 130, go ? 28 : 46, theme.text, { weight: 'bold' });
-    if (go) return;
-    r.rect(60, 392, 240, 48, withAlpha(theme.raised, 0.94), { radius: 16 });
-    r.text(texts.hint[0], VIEW.width / 2, 407, 15, theme.text, { weight: 'bold' });
-    r.text(texts.hint[1], VIEW.width / 2, 426, 15, theme.text);
   }
 
   return {

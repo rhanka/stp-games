@@ -20,6 +20,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  categories: ['adresse'],
   options: [
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
@@ -73,6 +74,7 @@ function create(ctx: GameContext): GameInstance {
   const flat = createView(race, texts);
   const solid = vue === '3d' ? createView3D(race, texts) : null;
   const status = signal(texts.ready);
+  const hint = signal(texts.hint);
   const outcome = signal<Outcome | null>(null);
   let notice = 0;
   let cheer = 0;
@@ -81,6 +83,7 @@ function create(ctx: GameContext): GameInstance {
     status,
     score: signal(null),
     outcome,
+    hint,
     input(event) {
       if (outcome.value) return;
       wheel.input(event);
@@ -102,6 +105,7 @@ function create(ctx: GameContext): GameInstance {
         status.value = text;
         notice = NOTICE_TIME;
       }
+      if (race.phase !== 'countdown') hint.value = '';
       if (race.phase === 'race' && notice === 0) {
         status.value = texts.state(lapOf(race, player), LAPS, texts.rank(player.rank), race.karts.length);
       }
@@ -117,5 +121,14 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = {
+  meta,
+  create,
+  // Close to the karts: four of them, side by side in front of a row of lanterns.
+  cover: {
+    seed: 15,
+    area: { x: 143, y: 251, size: 138 },
+    play: ({ wait }) => wait(7.9),
+  },
+};
 export default module;
