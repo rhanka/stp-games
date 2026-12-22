@@ -105,7 +105,8 @@ function drawGrid(r: Renderer, state: Readonly<CascadeState>): void {
     const row = Math.floor(i / COLUMNS);
     const cy = rowCentre(row);
     if (clearing.has(i)) {
-      if (!r.reducedMotion) drawTile(r, kind, cx, cy, CELL * scale, scale);
+      // With reduced motion the tiles rest as well, then go at once.
+      if (!r.reducedMotion || scale === 1) drawTile(r, kind, cx, cy, CELL * scale, scale);
       const side = CELL * 0.94;
       r.rect(cx - side / 2, cy - side / 2, side, side, r.theme.accent, { radius: CELL * 0.2, stroke: 2 });
       return;
@@ -116,12 +117,12 @@ function drawGrid(r: Renderer, state: Readonly<CascadeState>): void {
 }
 
 function drawPiece(r: Renderer, state: Readonly<CascadeState>, piece: Piece): void {
-  // The landing shadow keeps the symbols: they matter for the groups.
+  // The landing shadow is an empty outline with small symbols in full ink: they matter for the groups.
   for (const { x, y, kind } of placedCells(landPiece(state.grid, piece))) {
     const ink = inkOf(r.theme, kind);
     const side = CELL * 0.88;
     r.rect(columnCentre(x) - side / 2, rowCentre(y) - side / 2, side, side, withAlpha(ink, 0.7), { radius: CELL * 0.2, stroke: 1.5 });
-    drawSymbol(r, kind, columnCentre(x), rowCentre(y), CELL * 0.5, withAlpha(ink, 0.35), r.theme.surface);
+    drawSymbol(r, kind, columnCentre(x), rowCentre(y), CELL * 0.5, ink, r.theme.surface);
   }
   for (const { x, y, kind } of placedCells(piece)) drawTile(r, kind, columnCentre(x), rowCentre(y), CELL);
 }

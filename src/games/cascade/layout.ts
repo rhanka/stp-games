@@ -19,11 +19,13 @@ export const BUTTONS: readonly Button[] = (
   id, label, x: 8 + i * (BUTTON_WIDTH + BUTTON_GAP), y: 438, width: BUTTON_WIDTH, height: 62,
 }));
 
-/** The button at this position. Half of each gap belongs to its neighbours, so no tap falls between two buttons. */
+/**
+ * The button at this position. Half of each gap belongs to its neighbours and the outer buttons reach the edges of the
+ * view, so no tap in the button row counts as a tap on the well.
+ */
 export function buttonAt(x: number, y: number): ButtonId | null {
   const margin = BUTTON_GAP / 2;
-  const hit = BUTTONS.find((b) => (
-    x >= b.x - margin && x < b.x + b.width + margin && y >= b.y - margin && y < b.y + b.height + margin
-  ));
-  return hit?.id ?? null;
+  if (x < 0 || x > VIEW.width || y < BUTTONS[0].y - margin || y > VIEW.height) return null;
+  const index = Math.floor((x - BUTTONS[0].x + margin) / (BUTTON_WIDTH + BUTTON_GAP));
+  return BUTTONS[Math.max(0, Math.min(BUTTONS.length - 1, index))].id;
 }

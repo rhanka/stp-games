@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import game from './index';
-import { BUTTONS, VIEW, WELL, buttonAt, type ButtonId } from './layout';
+import { BUTTONS, CELL, VIEW, WELL, buttonAt, type ButtonId } from './layout';
 import {
   COLUMNS, KINDS, MAX_LEVEL, ROWS, SHAPES, cellIndex, clearScore, createPiece, createSupply, emptyGrid, fallInterval, findClears,
   fits, landPiece, levelFor, lockPiece, movePiece, placedCells, removeAndSettle, rotatePiece, type Grid, type Kind,
   type Piece,
 } from './rules';
-import { LOCK_DELAY, createSession, type CascadeInstance } from './session';
+import { LOCK_DELAY, createSession, describeClears, type CascadeInstance } from './session';
 
 const [PAIR, STICK, CORNER, SQUARE, FORK] = SHAPES;
 const LETTERS: Record<string, Kind | null> = { '.': null, l: 'leaf', d: 'drop', s: 'sun', o: 'stone' };
@@ -163,13 +163,13 @@ describe('round', () => {
     press(instance, 'primary');
     expect(instance.state.phase).toBe('clear');
     expect(instance.score.value).toBe(50);
-    expect(instance.status.value).toBe('Un groupe de 5 feuilles : 50 points.');
+    expect(instance.status.value).toBe('5 feuilles : +50 points.');
     advance(instance, 0.6);
     expect(instance.state.phase).toBe('settle');
     advance(instance, 0.4);
     expect(instance.state).toMatchObject({ phase: 'clear', chain: 2 });
     expect(instance.score.value).toBe(150);
-    expect(instance.status.value).toBe('Chaîne de 2. Un groupe de 5 soleils : 100 points.');
+    expect(instance.status.value).toBe('Chaîne ×2 : +100 points.');
     advance(instance, 0.6);
     expect(instance.state).toMatchObject({ phase: 'fall', bestChain: 2, clears: null });
     expect(instance.state.grid).toEqual(emptyGrid());
@@ -179,7 +179,7 @@ describe('round', () => {
     const instance = session(well('ldsold..'));
     give(instance, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
     press(instance, 'primary');
-    expect(instance.status.value).toBe('Une ligne pleine : 80 points.');
+    expect(instance.status.value).toBe('1 ligne : +80 points.');
   });
 
   it('goes up a level with the cleared cells, and never in calm mode', () => {
@@ -194,6 +194,66 @@ describe('round', () => {
       press(instance, 'primary');
       expect(instance.score.value).toBe(400);
       expect(instance.state.level).toBe(level);
+      expect(instance.status.value).toBe(level === 2 ? 'Niveau 2 : +160 points.' : '2 lignes : +160 points.');
+    }
+  });
+
+  it('replaces the status at the next landing', () => {
+    const instance = session();
+    expect(instance.status.value).toBe('Placez la première pièce.');
+    press(instance, 'primary');
+    expect(instance.status.value).toBe('Formez une ligne ou un groupe de 5.');
+
+    const cleared = session(well('ldsold..'));
+    give(cleared, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
+    press(cleared, 'primary');
+    advance(cleared, 0.6);
+    expect(cleared.state.phase).toBe('fall');
+    expect(cleared.status.value).toBe('1 ligne : +80 points.');
+    press(cleared, 'primary');
+    expect(cleared.status.value).toBe('Formez une ligne ou un groupe de 5.');
+  });
+
+  it('keeps every status on one line at 360 px', () => {
+    const cells = (count: number) => Array.from({ length: count }, (_, i) => i);
+    const group = { kind: 'leaf', cells: cells(24) } as const;
+    const large = { rows: [11, 12, 13], cells: cells(48) };
+    const texts = [
+      describeClears({ ...large, groups: [group] }, 1, 480, null),
+      describeClears({ ...large, groups: [group, group] }, 1, 480, null),
+      describeClears({ ...large, groups: [group] }, 1, 480, MAX_LEVEL),
+      describeClears({ ...large, groups: [group] }, 12, 5760, null),
+      describeClears({ ...large, groups: [group] }, 12, 5760, MAX_LEVEL),
+    ];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const instance = session(undefined, seed);
+      for (let i = 0; i < 2000 && !instance.outcome.value; i++) {
+        if (instance.state.phase === 'fall') {
+          press(instance, i % 3 ? 'left' : 'right');
+          press(instance, 'primary');
+        }
+        texts.push(instance.status.value);
+        advance(instance, 0.1);
+      }
+    }
+    for (const text of texts) expect(text.length, text).toBeLessThanOrEqual(38);
+  });
+
+  it('skips the wait for the fall with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    try {
+      const instance = session(CHAIN_START);
+      give(instance, { ...rotatePiece(emptyGrid(), { ...createPiece(PAIR, 'leaf'), y: 3 })!, x: 0 });
+      press(instance, 'primary');
+      const seen = new Set<string>();
+      for (let i = 0; i < 65; i++) {
+        advance(instance, 1 / 60);
+        seen.add(instance.state.phase);
+      }
+      expect([...seen]).toEqual(['clear', 'fall']);
+      expect(instance.state).toMatchObject({ bestChain: 2, grid: emptyGrid() });
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 
@@ -297,6 +357,33 @@ describe('keyboard and touch', () => {
     expect(instance.state.piece).toMatchObject({ cells, x: start + 2 });
   });
 
+  it('a slanted start does not decide the direction of a drag, and is not a tap', () => {
+    const instance = session();
+    const [x, y] = wellMiddle;
+    give(instance, { ...createPiece(PAIR, 'leaf'), y: 5 });
+    const { cells, x: start, y: row } = instance.state.piece!;
+    instance.input({ type: 'pointer', phase: 'down', x, y });
+    instance.input({ type: 'pointer', phase: 'move', x: x + 10, y: y + 14 });
+    instance.input({ type: 'pointer', phase: 'move', x: x + 60, y: y + 16 });
+    instance.input({ type: 'pointer', phase: 'up', x: x + 60, y: y + 16 });
+    expect(instance.state.piece).toMatchObject({ cells, x: start + 2, y: row });
+    instance.input({ type: 'pointer', phase: 'down', x, y });
+    instance.input({ type: 'pointer', phase: 'up', x: x + 15, y: y + 15 });
+    expect(instance.state.piece).toMatchObject({ cells, x: start + 2, y: row });
+  });
+
+  it('a drag past the wall leaves no dead zone on the way back', () => {
+    const instance = session();
+    const [x, y] = wellMiddle;
+    give(instance, { ...createPiece(PAIR, 'leaf'), y: 5 });
+    instance.input({ type: 'pointer', phase: 'down', x, y });
+    // Ten steps of 26 units, only three of which are possible.
+    instance.input({ type: 'pointer', phase: 'move', x: x + 260, y });
+    expect(instance.state.piece!.x).toBe(COLUMNS - 2);
+    instance.input({ type: 'pointer', phase: 'move', x: x + 234, y });
+    expect(instance.state.piece!.x).toBe(COLUMNS - 3);
+  });
+
   it('a quick flick down drops, a slow drag only lowers, a cancelled one never drops', () => {
     const drag = (seconds: number, end: 'up' | 'cancel') => {
       const instance = session();
@@ -326,7 +413,13 @@ describe('keyboard and touch', () => {
       expect(Math.min(width, height) * scale).toBeGreaterThanOrEqual(44);
       expect(x >= 0 && x + width <= VIEW.width && y + height <= VIEW.height).toBe(true);
     }
-    for (let x = BUTTONS[0].x; x < BUTTONS[4].x + BUTTONS[4].width; x++) expect(buttonAt(x, 460)).not.toBeNull();
+    for (let x = 0; x <= VIEW.width; x++) {
+      for (const y of [BUTTONS[0].y, VIEW.height]) expect(buttonAt(x, y)).not.toBeNull();
+    }
+    for (const { id, x, y, width, height } of BUTTONS) {
+      expect([buttonAt(x, y), buttonAt(x + width - 1, y + height - 1)]).toEqual([id, id]);
+    }
+    expect([buttonAt(-1, 460), buttonAt(VIEW.width + 1, 460), buttonAt(100, VIEW.height + 1)]).toEqual([null, null, null]);
     expect(buttonAt(WELL.x + WELL.width / 2, WELL.y + WELL.height)).toBeNull();
   });
 });
@@ -349,6 +442,25 @@ describe('contract', () => {
         instance.dispose();
       }
     }
+  });
+
+  it('sets the outcome only once the last animation is over', () => {
+    const instance = session();
+    for (let i = 0; i < 2000 && instance.state.phase !== 'over'; i++) {
+      press(instance, 'primary');
+      advance(instance, 1 / 60);
+    }
+    const frame = (reducedMotion: boolean) => {
+      const r = createRecordingRenderer({ ...VIEW, reducedMotion });
+      instance.render(r);
+      return r.calls;
+    };
+    // Reduced motion draws the end state.
+    expect(instance.outcome.value).toBeNull();
+    expect(frame(false)).not.toEqual(frame(true));
+    advance(instance, 2);
+    expect(instance.outcome.value).not.toBeNull();
+    expect(frame(false)).toEqual(frame(true));
   });
 
   it('ends without any input', () => {
@@ -394,6 +506,41 @@ describe('contract', () => {
       expect([...seen].sort()).toEqual(['clear', 'fall', 'over', 'settle']);
       expect(r.texts()).toContain('Puits plein');
     }
+  });
+
+  it('draws the landing shadow as an empty outline with readable symbols', () => {
+    const luminance = (color: readonly number[]) => {
+      const [red, green, blue] = color.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    for (const kind of KINDS) {
+      const instance = session();
+      give(instance, createPiece(PAIR, kind));
+      const r = createRecordingRenderer(VIEW);
+      instance.render(r);
+      const start = r.calls.findIndex((call) => call.method === 'rect' && call.args[0] < WELL.x + WELL.width
+        && call.args[1] > WELL.y + (ROWS - 1) * CELL && call.args[1] < WELL.y + WELL.height);
+      const [box, symbol] = r.calls.slice(start);
+      expect(box.method === 'rect' && box.args[5]?.stroke).toBeGreaterThan(0);
+      const color = symbol.method === 'poly' ? symbol.args[1] : symbol.method === 'circle' ? symbol.args[3] : null;
+      const surface = r.theme.surface;
+      const seen = color!.slice(0, 3).map((c, i) => c * color![3] + surface[i] * (1 - color![3]));
+      expect((luminance(surface) + 0.05) / (luminance(seen) + 0.05), kind).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('shows the tiles to be cleared at first, with reduced motion too', () => {
+    const instance = session(well('ldsold..'));
+    give(instance, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
+    press(instance, 'primary');
+    const polygons = () => {
+      const r = createRecordingRenderer({ ...VIEW, reducedMotion: true });
+      instance.render(r);
+      return r.calls.filter((call) => call.method === 'poly' && call.args[0][1] < WELL.y + WELL.height && call.args[0][0] < WELL.x + WELL.width).length;
+    };
+    expect(polygons()).toBeGreaterThan(0);
+    advance(instance, 0.3);
+    expect(polygons()).toBe(0);
   });
 
   it('draws each symbol with its own shape', () => {

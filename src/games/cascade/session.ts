@@ -32,13 +32,16 @@ const KIND_NAMES: Record<Kind, string> = { leaf: 'feuilles', drop: 'gouttes', su
 
 const points = (count: number): string => `${count} ${count > 1 ? 'points' : 'point'}`;
 
-function describeClears({ rows, groups }: Clears, chain: number, gained: number): string {
+/** Fits one line at 360 px, about 38 characters. `newLevel` is null when the level did not change. */
+export function describeClears({ rows, groups }: Clears, chain: number, gained: number, newLevel: number | null): string {
+  const gain = `+${points(gained)}.`;
+  if (chain > 1) return `${newLevel ? `Niveau ${newLevel}. ` : ''}Chaîne ×${chain} : ${gain}`;
+  if (newLevel) return `Niveau ${newLevel} : ${gain}`;
   const parts: string[] = [];
-  if (rows.length > 0) parts.push(rows.length === 1 ? 'une ligne pleine' : `${rows.length} lignes pleines`);
-  for (const group of groups) parts.push(`un groupe de ${group.cells.length} ${KIND_NAMES[group.kind]}`);
-  const text = parts.join(' et ');
-  const sentence = `${text[0].toUpperCase()}${text.slice(1)} : ${points(gained)}.`;
-  return chain > 1 ? `Chaîne de ${chain}. ${sentence}` : sentence;
+  if (rows.length > 0) parts.push(`${rows.length} ${rows.length > 1 ? 'lignes' : 'ligne'}`);
+  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${KIND_NAMES[groups[0].kind]}`);
+  else if (groups.length > 1) parts.push(`${groups.length} groupes`);
+  return `${parts.join(' et ')} : ${gain}`;
 }
 
 const ACTION_BUTTONS: Record<Exclude<Action, 'secondary'>, ButtonId> = {
@@ -52,6 +55,9 @@ interface Gesture {
   x: number;
   y: number;
   time: number;
+  /** Went too far to be a tap. */
+  moved: boolean;
+  /** Chosen when the first step is due, so that a slanted start does not decide too early. */
   axis: 'none' | 'x' | 'y';
   /** The piece on screen at the start: a gesture never carries over to the next piece. */
   serial: number;
@@ -60,6 +66,8 @@ interface Gesture {
 /** `grid` lets tests start from a given position. */
 export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): CascadeInstance {
   const supply = createSupply(ctx.random);
+  /** `update` cannot see the renderer, and `render` must not change the timing. Absent outside a browser. */
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const status = signal('Placez la première pièce.');
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
@@ -117,6 +125,8 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   function resolve(): void {
     const clears = findClears(state.grid);
     if (!clears) {
+      // The report of a chain stays on screen until the next landing.
+      if (state.chain === 0) status.value = 'Formez une ligne ou un groupe de 5.';
       spawn();
       return;
     }
@@ -126,13 +136,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     state.gained = clearScore(clears.cells.length, state.chain);
     score.value = (score.value ?? 0) + state.gained;
     clearedCells += clears.cells.length;
-    let text = describeClears(clears, state.chain, state.gained);
-    const level = levelFor(clearedCells);
-    if (!state.calm && level > state.level) {
-      state.level = level;
-      text += ` Niveau ${level}.`;
-    }
-    status.value = text;
+    const level = state.calm ? 1 : levelFor(clearedCells);
+    status.value = describeClears(clears, state.chain, state.gained, level > state.level ? level : null);
+    state.level = level;
     enter('clear');
   }
 
@@ -140,7 +146,8 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     const settled = removeAndSettle(state.grid, state.clears!.cells);
     state.grid = settled.grid;
     state.falls = settled.falls;
-    if (settled.falls.some((rows) => rows > 0)) enter('settle');
+    // With reduced motion the fall is not drawn: waiting for it would look like a stall.
+    if (!reducedMotion?.matches && settled.falls.some((rows) => rows > 0)) enter('settle');
     else resolve();
   }
 
@@ -230,9 +237,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     if (drag.serial !== serial) return;
     const dx = x - drag.startX;
     const dy = y - drag.startY;
-    if (drag.axis === 'none' && Math.max(Math.abs(dx), Math.abs(dy)) >= TAP_SLOP) {
-      drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
-    }
+    const distance = Math.max(Math.abs(dx), Math.abs(dy));
+    if (distance >= TAP_SLOP) drag.moved = true;
+    if (drag.axis === 'none' && distance >= DRAG_STEP) drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     if (drag.axis === 'x') {
       while (Math.abs(x - drag.x) >= DRAG_STEP) {
         const right = x > drag.x;
@@ -250,7 +257,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   function endGesture(drag: Gesture, x: number, y: number): void {
     dragTo(drag, x, y);
     if (drag.serial !== serial) return;
-    if (drag.axis === 'none') turnPiece(true);
+    if (!drag.moved) turnPiece(true);
     else if (drag.axis === 'y' && y - drag.startY >= FLICK_DISTANCE && drag.time <= FLICK_TIME) dropPiece();
   }
 
@@ -261,7 +268,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         heldPointer = button;
         press(button);
       } else {
-        gesture = { startX: x, startY: y, x, y, time: 0, axis: 'none', serial };
+        gesture = { startX: x, startY: y, x, y, time: 0, moved: false, axis: 'none', serial };
       }
       return;
     }
