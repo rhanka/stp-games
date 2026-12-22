@@ -16,6 +16,7 @@ const JUMP_PAUSE = 0.15;
 /** Time during which all the captured pieces stay visible before leaving the board together. */
 const CAPTURE_HOLD = 0.3;
 const END_HOLD = 0.8;
+const MARK_TIME = 0.15;
 /** The computer never answers instantly, so that the player sees the turn change. */
 const MIN_THINKING = 0.2;
 const DRAG_THRESHOLD = 10;
@@ -68,6 +69,8 @@ export class DamesGame implements GameInstance {
   private pressed: Press | null = null;
   /** One-off remark shown instead of the usual status, until the next choice. */
   private notice = '';
+  /** Square that the remark is about, marked as long as the remark is shown. */
+  private mark: { square: number; progress: number } | null = null;
   /** Move that the computer has just played, recalled during the turn of the player. */
   private answer = '';
 
@@ -91,6 +94,7 @@ export class DamesGame implements GameInstance {
 
   update(dt: number): void {
     if (this.outcome.value) return;
+    if (this.mark) this.mark.progress = Math.min(1, this.mark.progress + dt / MARK_TIME);
     if (this.slide) {
       this.slide.time += dt;
       if (this.slide.time < this.slide.duration) return;
@@ -127,6 +131,7 @@ export class DamesGame implements GameInstance {
       taken: this.trail.length > 0 ? (this.candidates()[0]?.captured.slice(0, this.trail.length) ?? []) : [],
       lastMove: this.lastMove,
       cursor: this.cursorShown && ready ? this.cursor : null,
+      mark: this.mark,
       moving: slide && { from: slide.from, to: slide.to, progress: slide.duration > 0 ? Math.min(1, slide.time / slide.duration) : 1 },
       dragged: drag && at !== null ? { square: at, x: drag.x, y: drag.y } : null,
       canGoBack: ready && this.selected !== null,
@@ -235,7 +240,9 @@ export class DamesGame implements GameInstance {
     if (square === null) return null;
     this.cursor = square;
     // Selecting on press shows the possible squares at once, and lets the same gesture go on as a drag.
-    const fresh = this.trail.length === 0 && square !== this.selected && this.sources().includes(square);
+    // While no piece is selected, any other square answers on press too, whatever the gesture becomes.
+    const fresh = this.selected === null
+      || (this.trail.length === 0 && square !== this.selected && this.sources().includes(square));
     if (fresh) this.activate(square);
     this.refresh();
     return { kind: 'square', square, startX: x, startY: y, x, y, fresh, dragging: false };
@@ -252,7 +259,7 @@ export class DamesGame implements GameInstance {
     if (square === null) return;
     if (far && pressed.square === this.position()) {
       if (square === pressed.square) return;
-      this.notice = '';
+      this.clearNotice();
       if (this.isTarget(square)) this.step(square, true);
       else this.explain(square);
       this.refresh();
@@ -268,7 +275,7 @@ export class DamesGame implements GameInstance {
 
   /** Tap on a square, or main key on the cursor. */
   private activate(square: number): void {
-    this.notice = '';
+    this.clearNotice();
     if (this.isTarget(square)) {
       this.step(square, false);
     } else if (this.trail.length === 0 && this.sources().includes(square)) {
@@ -280,22 +287,33 @@ export class DamesGame implements GameInstance {
     this.refresh();
   }
 
-  /** Says why nothing happens on this square. */
+  private clearNotice(): void {
+    this.notice = '';
+    this.mark = null;
+  }
+
+  /** Marks a square where nothing can be done, and says why or what to do instead. */
   private explain(square: number): void {
     const required = this.required();
+    this.mark = { square, progress: 0 };
     if (this.trail.length > 0) {
       this.notice = 'La prise n’est pas finie.';
     } else if (sideOf(this.state.board[square]) === this.state.turn) {
       this.notice = required > 0 ? 'Jouez une pièce encadrée.' : 'Cette pièce est bloquée.';
     } else if (this.selected !== null) {
       this.notice = 'Cette case n’est pas permise.';
+    } else if (required > 0) {
+      this.notice = 'Jouez une pièce encadrée.';
+    } else {
+      const colour = this.state.turn === WHITE ? 'blanche' : 'noire';
+      this.notice = this.computer === null ? `Jouez une pièce ${colour}.` : `Jouez une de vos pièces ${colour}s.`;
     }
   }
 
   /** Takes back the last jump of an unfinished capture, or the choice of the piece. */
   private goBack(): void {
     if (!this.ready() || this.selected === null) return;
-    this.notice = '';
+    this.clearNotice();
     if (this.trail.length > 0) this.trail.pop();
     else this.selected = null;
     this.refresh();
@@ -325,7 +343,7 @@ export class DamesGame implements GameInstance {
 
   private commit(): void {
     const [move] = this.candidates();
-    this.notice = '';
+    this.clearNotice();
     this.answer = this.plan ? notation(move) : '';
     this.state = applyMove(this.state, move);
     this.lastMove = { from: move.from, to: destination(move) };
@@ -393,7 +411,7 @@ export class DamesGame implements GameInstance {
   /** Replaces the status with the square under the keyboard cursor. */
   private describeCursor(): void {
     if (!this.ready()) return;
-    this.notice = '';
+    this.clearNotice();
     const cell = this.position() === this.cursor && this.selected !== null
       ? this.state.board[this.selected]
       : this.cursor === this.selected ? EMPTY : this.state.board[this.cursor];

@@ -23,6 +23,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
+- The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
 - Positions can fall outside the view when the pointer leaves it during a drag.
 - Before a pause, a hidden page or the end of the visit, the game receives `up` for each held action and `cancel` for the
   current pointer, at its last position. A key still held after the pause counts again only once pressed again.
@@ -119,5 +120,6 @@ on desktop: generic inputs, pause, resume, exit, light and dark. A game needs no
 the longest main-thread task of each test is in the summary of the run. A game with a `view3d.ts` is also played in 3D.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
-`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. Rounds are seeded at random, so the script reads the status or
-picks moves that work for any seed.
+`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
+rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:
+a slow runner gives fewer inputs to a moving game.

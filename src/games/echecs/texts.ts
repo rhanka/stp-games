@@ -49,6 +49,13 @@ export function describeSelection(piece: number, square: number, moves: number, 
   return check && kindOf(piece) !== KING ? `${name} : le roi est en échec.` : `${name} : aucun coup possible.`;
 }
 
+/** What to do, after a touch on a square where nothing can start. `human` is null when two players share the device. */
+export function describeHint({ check, turn }: Match, human: Side | null): string {
+  if (check) return `${human === null ? 'Protège le roi' : 'Protège ton roi'} : il est en échec.`;
+  const colour = turn === WHITE ? 'blanche' : 'noire';
+  return human === null ? `Choisis une pièce ${colour}.` : `Choisis une de tes pièces ${colour}s.`;
+}
+
 /** `human` is null when two players share the device. */
 export function describeEnding(ending: Ending, loser: Side, human: Side | null): string {
   switch (ending) {
