@@ -18,7 +18,9 @@ const LEAVING = 0.55;
 /** Part of the travel after which the captured piece starts to leave. */
 const LEAVING_AT = 0.6;
 const ENTERING = 0.18;
-const CHANGING = 0.55;
+const CHANGING = 0.4;
+/** Part of the change after which the new piece is there: it gives its check without waiting for the rest. */
+const CHANGED_AT = 0.5;
 const HOP = 0.24;
 const TURNING = 0.32;
 /** Between the starts of two pieces that turn together. */
@@ -170,6 +172,8 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
     let previous: { to: number; start: number; end: number } | null = null;
     /** Start of the last piece that turned, or -1 when something else came after it. */
     let turned = -1;
+    /** When the last promoted piece takes its new shape, or -1. */
+    let changed = -1;
 
     for (const event of events) {
       if (event.type !== 'turned') turned = -1;
@@ -217,11 +221,13 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
         const { into } = event;
         const actor = at(pieces, event.at);
         if (!actor) continue;
-        // It rises and spins, thin in the middle, where it becomes the other piece.
+        // It rises and spins as soon as it lands, thin in the middle, where it becomes the other piece.
+        const start: number = previous?.to === event.at ? previous.end : end;
+        changed = start + CHANGING * CHANGED_AT;
         let first: number | null = null;
-        add(actor, end, CHANGING, (shown, t) => {
+        add(actor, start, CHANGING, (shown, t) => {
           first ??= shown.yaw;
-          if (t >= 0.5) shown.piece = into;
+          if (t >= CHANGED_AT) shown.piece = into;
           shown.scale = between(0.4, 1, Math.abs(2 * t - 1));
           shown.lift = RISE * Math.sin(Math.PI * t);
           shown.yaw = t < 1 ? first + 2 * Math.PI * smooth(t) : first;
@@ -242,7 +248,7 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
           shown.lift = TURN_LIFT * Math.sin(Math.PI * t);
         });
       } else if (event.type === 'noted') {
-        if (event.hops) add(at(pieces, event.at), end, HOP, (shown, t) => { shown.lift = 0.2 * Math.sin(Math.PI * t); });
+        if (event.hops) add(at(pieces, event.at), changed < 0 ? end : changed, HOP, (shown, t) => { shown.lift = 0.2 * Math.sin(Math.PI * t); });
       } else if (event.type === 'ended') {
         add(at(pieces, event.fallen), end, FALLING, (shown, t) => { shown.fall = t * t; });
       }

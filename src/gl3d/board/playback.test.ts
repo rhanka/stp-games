@@ -107,6 +107,20 @@ describe('playback', () => {
     expect(find(playback.pieces, -1)!.fall).toBe(0);
   });
 
+  it('changes a piece as soon as it lands, and lets the check answer from the middle of the change', () => {
+    const playback = start();
+    playback.push([
+      { type: 'captured', piece: -1, at: 3 }, { type: 'moved', piece: 1, from: 0, to: 3 },
+      { type: 'promoted', at: 3, piece: 1, into: 5 }, { type: 'noted', what: 'anything', at: 4, hops: true },
+    ]);
+    const { film, seconds } = run(playback);
+    expect(seconds).toBeLessThan(0.9);
+    const hop = film.findIndex((pieces) => find(pieces, 2)!.lift > 0);
+    expect(find(film[hop], 5)).toBeDefined(); // never before the new piece is seen
+    expect(places(playback.pieces)).toEqual(['2@4', '5@3']);
+    expect(find(playback.pieces, 5)).toMatchObject({ scale: 1, lift: 0, yaw: 0, column: 3 });
+  });
+
   it('turns discs over together, and shows the other side from the middle of the turn', () => {
     const playback = createPlayback([1, 1, 0, 0], 4);
     playback.push([{ type: 'turned', at: 0, piece: 1, into: -1 }, { type: 'turned', at: 1, piece: 1, into: -1 }]);
