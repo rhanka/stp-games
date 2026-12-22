@@ -38,11 +38,21 @@ export function prepareCover(module: GameModule): PreparedCover {
       for (let steps = Math.round(seconds / STEP); steps > 0 && !over(); steps--) game.update(STEP);
     },
   };
-  (cover.play ?? playAFew)(round);
-  if (!cover.play && over()) {
-    // The generic inputs ended the round: its start is a better picture.
-    game.dispose();
-    game = create();
+  if (cover.play) {
+    cover.play(round);
+  } else {
+    let usable = false;
+    try {
+      playAFew(round);
+      usable = !over();
+    } catch (error) {
+      console.error(error);
+    }
+    if (!usable) {
+      // The generic inputs do not suit this game: the start of its round is a better picture.
+      game.dispose();
+      game = create();
+    }
   }
 
   const { width, height } = meta.view;

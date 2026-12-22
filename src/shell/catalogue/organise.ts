@@ -14,13 +14,17 @@ const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, 
 export const FOR_TWO = 'À deux';
 const UNSORTED = 'Autres';
 
-/** French labels, in display order. "À deux" comes from the number of players, so it is never declared. */
+/**
+ * French labels, in display order, never empty: a game without any goes under "Autres".
+ * "À deux" comes from the number of players, so it is never declared.
+ */
 export function categoryLabels(meta: GameMeta): string[] {
   const declared = categoriesOf(meta);
-  return [
+  const own = [
     ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels.get(id)!),
     ...(meta.players === 1 ? [] : [FOR_TWO]),
   ];
+  return own.length > 0 ? own : [UNSORTED];
 }
 
 /** Lower case, without accents or punctuation. */
@@ -65,10 +69,7 @@ export function arrange(games: readonly GameModule[], query: string, { pinned, s
   if (sort === 'category') {
     const titles = [...CATEGORIES.map(({ label }) => label), FOR_TWO, UNSORTED];
     for (const title of titles) {
-      const members = others.filter(({ meta }) => {
-        const own = categoryLabels(meta);
-        return own.length === 0 ? title === UNSORTED : own.includes(title);
-      });
+      const members = others.filter(({ meta }) => categoryLabels(meta).includes(title));
       groups.push({ id: `category-${normalise(title)}`, title, games: members });
     }
   } else {

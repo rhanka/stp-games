@@ -25,7 +25,8 @@ const module: GameModule = {
 };
 ```
 
-Everything is optional. Without a `cover`, a few generic inputs are played and the largest centred square is shown.
+Everything is optional. Without a `cover`, a few generic inputs are played and the largest centred square is shown. If they end the
+round or make the game fail, the start of the round is shown instead.
 Advice: show the board rather than the score or the buttons, choose an area that reads at 104 CSS px, and keep `play` to a few seconds
 of game time. Avoid options where the computer thinks. `src/shell/games.test.ts` checks that the picture is always the same.
 
@@ -48,10 +49,16 @@ CI pictures would become the better choice if games were loaded only when opened
 ## Categories
 
 `src/core/categories.ts` holds the list. A game declares `meta.categories`; "À deux" comes from `meta.players` and is never declared.
-A game without a category is under "Autres" when the list is sorted by category. Otherwise it appears under each of its categories.
+A game without any category is labelled "Autres", on its card, in the search and when the list is sorted by category. Otherwise it
+appears under each of its categories.
 
 `existingGames.ts` holds the categories and the pictures of the games written before these fields. New games do not go there, and what a
-game declares wins over that file.
+game declares wins over that file. After a change of the layout of one of these games, check its picture there too.
+
+## Offline
+
+Nothing to add for the catalogue: pictures are drawn by the code of the games, and the service worker stores every file of the build,
+including the script of each game and the styles.
 
 ## Pins, sort and search
 

@@ -19,6 +19,12 @@ const SNAKE_ROUTE: readonly (readonly [Action, number])[] = [
   ['up', 135], ['left', 98], ['down', 105], ['right', 90], ['up', 30], ['left', 40],
 ];
 
+/** Opening moves, from one square to the next, in the usual numbering of 1 to 50. The first captures are included. */
+const DRAUGHTS_MOVES = [[32, 28], [19, 23], [28, 19], [14, 23], [37, 32], [10, 14], [41, 37], [14, 19], [35, 30], [20, 25]];
+
+/** A calm opening of chess, up to the castling of White. */
+const CHESS_MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1', 'g8f6', 'd2d3', 'd7d6'];
+
 /** Columns to move each piece by, negative to the left. */
 const CASCADE_SHIFTS = [-4, 3, 0, -2, 4, -4, 2];
 
@@ -60,13 +66,52 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
       },
     },
   },
+  dames: {
+    categories: ['reflexion'],
+    cover: {
+      options: { opponent: 'duo' },
+      area: { x: 0, y: 40, size: 336 },
+      play({ tap, wait }) {
+        const touch = (square: number) => {
+          const row = Math.floor((square - 1) / 5);
+          const column = ((square - 1) % 5) * 2 + (row % 2 === 0 ? 1 : 0);
+          tap(3 + (column + 0.5) * 33, 43 + (row + 0.5) * 33);
+        };
+        for (const [from, to] of DRAUGHTS_MOVES) {
+          touch(from);
+          touch(to);
+          wait(0.8);
+        }
+        touch(33); // shows where this piece can go
+      },
+    },
+  },
+  echecs: {
+    categories: ['reflexion'],
+    cover: {
+      options: { mode: 'duo' },
+      area: { x: 0, y: 46, size: 328 },
+      play({ tap, wait }) {
+        const touch = (square: string) => tap(('abcdefgh'.indexOf(square[0]) + 0.5) * 41, 46 + (8 - Number(square[1]) + 0.5) * 41);
+        for (const move of CHESS_MOVES) {
+          touch(move.slice(0, 2));
+          touch(move.slice(2));
+          wait(0.3);
+        }
+        touch('c4'); // shows where the bishop can go
+      },
+    },
+  },
   'jardin-des-nombres': {
     categories: ['calcul', 'reflexion'],
     cover: {
-      area: { x: 8, y: 100, size: 344 },
-      play({ tap, wait }) {
+      area: { x: 20, y: 64, size: 321 },
+      play({ press, wait }) {
         // 1 + 1 + 2 + 3 reaches the first target, 7: the four tiles are shown while they flower.
-        for (const [column, row] of [[2, 3], [2, 4], [1, 4], [0, 4]]) tap(16 + (column + 0.5) * 65.6, 108 + (row + 0.5) * 65.6);
+        for (const direction of ['down', 'down', 'left', 'left'] as const) {
+          press(direction);
+          press('primary');
+        }
         wait(0.3);
       },
     },

@@ -1,7 +1,10 @@
 import { signal } from '@preact/signals';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { GameContext, GameCover, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { createRecordingRenderer } from '../../core/testing';
 import { prepareCover } from './cover';
+
+const games = import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true });
 
 /** Counts what it receives; the round ends at the given number of inputs. */
 function setup(cover: GameCover | undefined, endsAt = Infinity) {
@@ -43,6 +46,33 @@ it('shows the start when the default inputs end the round', () => {
   const { module, rounds } = setup(undefined, 3);
   expect(prepareCover(module).game.outcome.value).toBeNull();
   expect(rounds.map(({ inputs, disposed }) => [inputs.length, disposed])).toEqual([[3, true], [0, false]]);
+});
+
+it('shows the start when the default inputs make the game fail', () => {
+  const { module, rounds } = setup(undefined);
+  const { create } = module;
+  module.create = (ctx) => ({ ...create(ctx), update: () => { throw new Error('Not ready'); } });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    prepareCover(module);
+    expect(log).toHaveBeenCalledOnce();
+  } finally {
+    log.mockRestore();
+  }
+  expect(rounds.map(({ inputs, disposed }) => [inputs.length, disposed])).toEqual([[2, true], [0, false]]);
+});
+
+it.each(Object.entries(games))('has a picture for %s even if it declared none', (_, { meta, create }) => {
+  const draw = () => {
+    const { game } = prepareCover({ meta: { ...meta, id: 'undeclared' }, create });
+    expect(game.outcome.value).toBeNull();
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    return r.calls;
+  };
+  const first = draw();
+  expect(first.length).toBeGreaterThan(0);
+  expect(draw()).toEqual(first);
 });
 
 it('follows the picture declared by the game, and stops with the round', () => {

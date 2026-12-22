@@ -45,6 +45,7 @@ it('searches without accents or case in title, summary, learning and categories'
     expect(look(query), query).toEqual([['Tous les jeux', 'e']]);
   }
   expect(look('dix')).toEqual([['Tous les jeux', 'a']]);
+  expect(look('autres')).toEqual([['Tous les jeux', 'a']]);
   expect(look('  ')).toEqual(look());
   expect(arrange(games, 'girafe', DEFAULTS)).toEqual({ groups: [], count: 0 });
 });
