@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { serviceWorker } from './src/pwa/plugin.ts';
 
 export default defineConfig({
   base: './',
+  plugins: [serviceWorker()],
   build: {
     target: 'es2022',
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
