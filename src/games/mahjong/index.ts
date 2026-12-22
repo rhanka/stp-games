@@ -123,7 +123,8 @@ function create(ctx: GameContext): GameInstance {
 
   /** Once tiles have moved, the cursor goes to the nearest free tile, or to the way out when no pair is left. */
   function placeCursor(asked: Request): void {
-    if (round.stuck) cursor = { type: 'button', button: 'shuffle' };
+    if (board.left === 0) cursor = null;
+    else if (round.stuck) cursor = { type: 'button', button: 'shuffle' };
     else if (cursor?.type === 'button' && asked.type !== 'shuffle') return;
     else if (cursor?.type !== 'tile' || !isFree(board, cursor.tile)) cursor = nearestCursor(board, frame, spot.x, spot.y);
   }
@@ -156,6 +157,7 @@ function create(ctx: GameContext): GameInstance {
       if (event.phase === 'down') {
         cursor = null;
         const first = targetAt(board, frame, event.x, event.y);
+        if (first.type !== 'button') motion.land();
         gesture = { x: event.x, y: event.y, first };
         pressed = first;
       } else if (gesture && event.phase === 'move') {

@@ -66,6 +66,11 @@ export class Motion {
     if (this.marked && this.time >= this.marked.start + MARK_TIME) this.marked = null;
   }
 
+  /** Puts every tile in its place at once, so that a finger plays what it sees. A pair that leaves still flies. */
+  land(): void {
+    this.glides.clear();
+  }
+
   follow(event: RoundEvent, at: { x: number; y: number } | null): void {
     const { slots } = this.board.layout;
     const { time } = this;

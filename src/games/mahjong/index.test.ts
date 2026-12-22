@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom } from '../../core/random';
 import { type Cursor, buttonRect, BUTTONS, faceAt, fitBoard, type Frame, MIN_TOUCH, moveCursor, targetAt, tileAt, VIEW } from './board';
 import module from './index';
@@ -217,6 +217,37 @@ describe('touch', () => {
     return target.type === 'tile' && target.tile === tile;
   };
 
+  it('plays what is seen under the finger, blocked or free, and helps only beside the tiles', () => {
+    for (const vue of VIEWS) {
+      for (const plateau of LAYOUT_IDS) {
+        const { board, frame } = twin({ plateau, vue });
+        for (let y = 5; y < buttonRect('undo').y - 5; y += 7) {
+          for (let x = 5; x < VIEW.width; x += 7) {
+            const tile = tileAt(board, frame, x, y);
+            const target = targetAt(board, frame, x, y);
+            if (tile >= 0) expect(target).toEqual({ type: 'tile', tile });
+            else if (target.type === 'tile') expect(isFree(board, target.tile)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('lands the flying tiles under a finger, so that the picture and the choice agree', () => {
+    const game = create({ vue: '2d' });
+    const { board, frame } = twin({ vue: '2d' });
+    advance(game, 0.1);
+    const { face } = paletteOf(testTheme);
+    const faces = () => JSON.stringify(drawn(game).flatMap((call) => (call.method === 'rect' && call.args[4] === face ? [call.args.slice(0, 4)] : [])).sort());
+    const flying = faces();
+    const at = pointOn(board, frame, freeTiles(board)[0]);
+    game.input({ type: 'pointer', phase: 'down', ...at });
+    const landed = faces();
+    expect(landed).not.toBe(flying);
+    advance(game, 2);
+    expect(faces()).toBe(landed);
+  });
+
   it('undoes, hints and shuffles with the buttons', () => {
     for (const vue of VIEWS) {
       const game = create({ vue });
@@ -294,6 +325,23 @@ describe('keyboard', () => {
     advance(game, 2);
     expect(game.outcome.value?.result).toBe('won');
     expect(most).toBeLessThan(12);
+  });
+
+  it('shows no cursor while the last pair flies away', () => {
+    const options = { vue: '2d' };
+    const game = create(options);
+    const { board, frame } = twin(options);
+    press(game, 'right');
+    while (board.left > 0) {
+      const pair = board.plan![0];
+      for (const tile of pair) {
+        for (const key of way(board, frame, cursorOf(game, board, frame), { type: 'tile', tile })) press(game, key);
+        press(game, 'primary');
+      }
+      removePair(board, ...pair);
+    }
+    expect(game.outcome.value).toBeNull();
+    expect(drawn(game).some((call) => call.method === 'rect' && call.args[4] === testTheme.text && (call.args[5]?.stroke ?? 0) >= 3)).toBe(false);
   });
 
   it('reaches every free tile and every button, from anywhere', () => {

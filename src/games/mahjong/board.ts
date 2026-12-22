@@ -5,7 +5,7 @@
  * and shows its left and front sides. Every face is then an upright rectangle, so one formula draws, picks and moves the cursor.
  */
 import type { Slot } from './layouts';
-import { type Board, freeTiles, isFree, remaining } from './rules';
+import { type Board, freeTiles, remaining } from './rules';
 
 /** One unit is one CSS px at 360 x 640. */
 export const VIEW = { width: 336, height: 494 };
@@ -20,7 +20,7 @@ const TABLE = { x: 4, y: 4, width: VIEW.width - 8, height: BAR.y - 10 };
 const MAX_TILE = 72;
 /** Smallest side of a tile that a finger can touch. */
 export const MIN_TOUCH = 44;
-/** A free tile this close to the finger is taken, rather than nothing or a blocked tile. */
+/** Beside the tiles, a free one this close to the finger is taken. On a blocked tile the finger gets the reason instead. */
 const NEAR = 8;
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -114,9 +114,9 @@ export function targetAt(board: Board, frame: Frame, x: number, y: number): Targ
     return { type: 'button', button: BUTTONS[Math.min(BUTTONS.length - 1, Math.max(0, index))] };
   }
   const seen = tileAt(board, frame, x, y);
-  if (seen >= 0 && isFree(board, seen)) return { type: 'tile', tile: seen };
+  if (seen >= 0) return { type: 'tile', tile: seen };
   let best = NEAR;
-  let tile = seen;
+  let tile = -1;
   for (const free of freeTiles(board)) {
     const gap = distance(faceOf(board, frame, free), x, y);
     if (gap >= best) continue;
