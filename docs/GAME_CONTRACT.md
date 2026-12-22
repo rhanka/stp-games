@@ -9,6 +9,7 @@ No game engine, no other runtime dependency, no Python.
 | --- | --- |
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
+| `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/games/<id>/` | exactly one game lane |
 
@@ -58,6 +59,7 @@ export interface GameInstance {
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   render(r: Renderer): void;                // draws only, no state change
+  render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   dispose(): void;
 }
 
@@ -96,7 +98,10 @@ Commit messages are in English and carry no attribution to an AI or an agent.
 
 ## 2D and 3D (v0.1)
 
-Games may be 2D or 3D. The 2D `Renderer` above is the base layer. A shared 3D layer comes next in `src/gl3d/`, owned by its own lane:
-instanced boxes and simple meshes, orthographic or perspective camera, one directional light, picking from screen to board.
+Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
+meshes, orthographic or perspective camera, one directional light, soft shadows, picking from screen to board.
+A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
+same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
+A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.
 Every game stays playable without a server and has no means of payment.
