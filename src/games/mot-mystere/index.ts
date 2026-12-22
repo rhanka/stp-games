@@ -38,6 +38,7 @@ const meta: GameMeta = {
     'À la fin, le mot, son indice et une phrase avec le mot s’affichent.',
   ],
   players: 1,
+  categories: ['reflexion'],
   view: VIEW,
   options: [
     {
@@ -312,5 +313,20 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = {
+  meta,
+  create,
+  // Seed 20 in ordering mode is « nez » with tray « nze»: place n, then e, leaving z in the tray.
+  // The crop holds the answer slots and the tray row, so the letters stay readable at card size.
+  cover: {
+    seed: 20,
+    options: { mode: 'ordonner' },
+    area: { x: 86, y: 252, size: 188 },
+    play({ tap, wait }) {
+      tap(110, 358);
+      tap(250, 358);
+      wait(0.4);
+    },
+  },
+};
 export default module;
