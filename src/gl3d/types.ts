@@ -1,0 +1,93 @@
+import type { Color, Theme } from '../gl/types';
+
+/**
+ * Space, as in WebXR: metres, right-handed, x to the right, y up, z towards the viewer. Forward is -z.
+ * Angles are in radians and turn counterclockwise when the axis points at the viewer.
+ */
+export type Vec3 = readonly [x: number, y: number, z: number];
+/** Reused by the functions that return a point, so that a frame allocates nothing. */
+export type MutableVec3 = [x: number, y: number, z: number];
+
+/** 4 x 4 matrix in column-major order, as in WebGL and WebXR. */
+export type Mat4 = Float32Array;
+
+/** Part of the view, in logical units with the origin at the top left, as for the 2D renderer. */
+export interface Area {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What one eye sees. An XRView gives the same data: `projectionMatrix` and `transform.inverse.matrix`. */
+export interface EyeView {
+  /** Eye space to WebGL clip space. */
+  readonly projection: Mat4;
+  /** World space to eye space; the eye looks along -z. */
+  readonly view: Mat4;
+  readonly area: Area;
+}
+
+/** One view on a screen. A headset would give two, and the same scene is then drawn once for each. */
+export interface Camera {
+  readonly views: readonly EyeView[];
+}
+
+/** Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. */
+export interface SceneLook {
+  /** Fills the canvas behind the scene. Default: `theme.background`. */
+  background?: Color;
+  /** Direction from the scene to the light, of any length. Default: high, on the left, in front. */
+  light?: Vec3;
+  /** Light left on the faces turned away from the light, from 0 to 1. Default: 0.55. */
+  ambient?: number;
+  /** Colour of the soft shadows; its alpha is their strength. Default: the darkest colour of the theme. */
+  shadow?: Color;
+  /**
+   * The scene fades into `color` (default: `background`) from `near` to `far`, in metres along the axis of the camera.
+   * Default: no fog.
+   */
+  fog?: { near: number; far: number; color?: Color };
+}
+
+/**
+ * Low-poly drawing in metres. Valid only during `GameInstance.render3d`.
+ *
+ * `x`, `y`, `z` is always the centre of the shape, in the space of the current group. The order of the calls does not
+ * matter: nearer shapes hide the others. A colour with an alpha below 1 gives a translucent shape, drawn after the opaque
+ * ones and the shadows; translucent shapes are not sorted.
+ * Shapes are kept in instance buffers: no call allocates, except when a scene is larger than any scene before it.
+ */
+export interface Renderer3D {
+  readonly theme: Theme;
+  /** Logical size, equal to `meta.view`. */
+  readonly width: number;
+  readonly height: number;
+  /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
+  readonly reducedMotion: boolean;
+
+  /** First call of a frame: chooses the camera and the look. Forgets everything drawn before. */
+  begin(camera: Camera, look?: SceneLook): void;
+
+  /** Opens a group: the moves that follow apply to its shapes only. At most 16 levels. */
+  push(): void;
+  /** Closes the group and goes back to the space of its parent. */
+  pop(): void;
+  /** Moves apply from the outside in: `translate` then `rotateY` turns the shapes around the translated origin. */
+  translate(x: number, y: number, z: number): void;
+  rotateX(angle: number): void;
+  rotateY(angle: number): void;
+  rotateZ(angle: number): void;
+  /** Positive factors only. One argument scales every axis. */
+  scale(x: number, y?: number, z?: number): void;
+
+  /** `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge. */
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number): void;
+  /** Axis along y. */
+  cylinder(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
+  /** Axis along y, the tip up. */
+  cone(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
+  sphere(x: number, y: number, z: number, radius: number, color: Color): void;
+  /** Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. */
+  shadow(x: number, y: number, z: number, width: number, depth: number): void;
+}
