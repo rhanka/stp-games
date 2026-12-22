@@ -29,6 +29,7 @@ import {
   stickBallToPaddle,
   type GameState,
 } from './rules';
+import { createView3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'briques',
@@ -55,6 +56,12 @@ const meta: GameMeta = {
       ],
       default: 'classique',
     },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+      default: '3d',
+    },
   ],
 };
 
@@ -62,6 +69,16 @@ const meta: GameMeta = {
 const POINTER_FOLLOW_SPEED = 2600;
 /** Launch button geometry: 220 x 52, so the target stays above 44 CSS px. */
 const LAUNCH_BUTTON = { x: 70, y: 584, w: 220, h: 52 };
+
+/** What the two views place or size differently among the texts. */
+interface TextLayout {
+  levelSize: number;
+  messageTop: number;
+  messageSize: number;
+}
+const FLAT: TextLayout = { levelSize: 14, messageTop: 384, messageSize: 15 };
+/** Over the scene, every text has at least 12 CSS px on a phone of 360 x 640, and the message stays on the lawn. */
+const SOLID: TextLayout = { levelSize: 16, messageTop: 336, messageSize: 16 };
 
 function drawBrick(r: Renderer, state: GameState, brick: GameState['bricks'][number]): void {
   const theme = r.theme;
@@ -109,10 +126,10 @@ function drawDecor(r: Renderer): void {
   drawFlower(r, PLAY_RIGHT - 44, HEIGHT - 20, theme.pieces[0], theme.pieces[5]);
 }
 
-function drawHud(r: Renderer, state: GameState): void {
+function drawHud(r: Renderer, state: GameState, { levelSize }: TextLayout): void {
   const theme = r.theme;
   r.text(`Score ${state.score}`, PLAY_LEFT, 25, 18, theme.text, { align: 'left', weight: 'bold' });
-  r.text(levelMessage(state.levelIndex), WIDTH / 2, 49, 14, theme.textSecondary);
+  r.text(levelMessage(state.levelIndex), WIDTH / 2, 49, levelSize, theme.textSecondary);
 
   const slotR = 6;
   const firstX = PLAY_RIGHT - (START_BALLS - 1) * 20;
@@ -174,22 +191,38 @@ function drawLaunchButton(r: Renderer): void {
   r.text('Lancer la balle', b.x + b.w / 2 + 12, midY + 1, 18, theme.accentText, { weight: 'bold' });
 }
 
-function drawOverlay(r: Renderer, title: string, subtitle: string): void {
+function drawOverlay(r: Renderer, title: string, subtitle: string, { messageTop: y, messageSize }: TextLayout): void {
   const theme = r.theme;
   const x = 40;
-  const y = 384;
   const w = WIDTH - 80;
   const h = 88;
   r.rect(x, y, w, h, withAlpha(theme.inverse, 0.9), { radius: 14 });
   r.text(title, WIDTH / 2, y + 32, 22, theme.textInverse, { weight: 'bold' });
-  r.text(subtitle, WIDTH / 2, y + 60, 15, theme.textInverse);
+  r.text(subtitle, WIDTH / 2, y + 60, messageSize, theme.textInverse);
+}
+
+function drawMessage(r: Renderer, state: GameState, layout: TextLayout): void {
+  if (state.phase === 'level-clear') {
+    drawOverlay(r, 'Motif terminé !', `Niveau ${state.levelIndex + 2} — ${LEVELS[state.levelIndex + 1].name}…`, layout);
+  } else if (state.phase === 'won-pending' || state.phase === 'won') {
+    drawOverlay(r, 'Bravo !', 'Vous avez terminé les six jardins.', layout);
+  } else if (state.phase === 'lost-pending' || state.phase === 'lost') {
+    drawOverlay(r, 'Plus de balles', 'La partie est terminée.', layout);
+  }
+}
+
+/** The texts and the button of the 2D view, over the scene. */
+function renderOver(r: Renderer, state: GameState): void {
+  drawHud(r, state, SOLID);
+  if (state.phase === 'ready') drawLaunchButton(r);
+  drawMessage(r, state, SOLID);
 }
 
 function renderGame(r: Renderer, state: GameState): void {
   const theme = r.theme;
   r.clear(theme.background);
 
-  drawHud(r, state);
+  drawHud(r, state, FLAT);
 
   // Playfield panel behind the bricks.
   r.rect(PLAY_LEFT - 6, PLAY_TOP - 6, PLAY_RIGHT - PLAY_LEFT + 12, HEIGHT - PLAY_TOP - 2, theme.surface, {
@@ -235,19 +268,14 @@ function renderGame(r: Renderer, state: GameState): void {
     ], colour);
   }
 
-  if (state.phase === 'level-clear') {
-    drawOverlay(r, 'Motif terminé !', `Niveau ${state.levelIndex + 2} — ${LEVELS[state.levelIndex + 1].name}…`);
-  } else if (state.phase === 'won-pending' || state.phase === 'won') {
-    drawOverlay(r, 'Bravo !', 'Vous avez terminé les six jardins.');
-  } else if (state.phase === 'lost-pending' || state.phase === 'lost') {
-    drawOverlay(r, 'Plus de balles', 'La partie est terminée.');
-  }
+  drawMessage(r, state, FLAT);
 }
 
 function createInstance(
   ctx: Parameters<GameModule['create']>[0],
 ): GameInstance {
   const state = createGame({ widePaddle: ctx.options.paddle === 'large' });
+  const solid = ctx.options.vue === '3d' ? createView3D(state) : null;
   const status = signal(state.message);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
@@ -267,7 +295,7 @@ function createInstance(
   };
 
   const tryLaunch = (): void => {
-    if (launchBall(state, ctx.random)) sync();
+    if (launchBall(state, ctx.random, solid?.tell)) sync();
   };
 
   return {
@@ -289,11 +317,12 @@ function createInstance(
           pointerTargetX = null;
           return;
         }
-        pointerTargetX = event.x;
+        const x = solid ? solid.paddleAt(event.x) : event.x;
+        pointerTargetX = x;
         // Pressing only places the paddle: the ball launches on release, from
         // the placed position, so a touch can aim before launching.
         if (event.phase === 'up' && state.phase === 'ready') {
-          state.paddleX = clampPaddleX(event.x - state.paddleWidth / 2, state.paddleWidth);
+          state.paddleX = clampPaddleX(x - state.paddleWidth / 2, state.paddleWidth);
           stickBallToPaddle(state);
           tryLaunch();
         }
@@ -313,12 +342,15 @@ function createInstance(
         const step = Math.max(-maxStep, Math.min(maxStep, delta));
         state.paddleX = clampPaddleX(centre + step - state.paddleWidth / 2, state.paddleWidth);
       }
-      stepGame(state, dt);
+      stepGame(state, dt, solid?.tell);
+      solid?.update(dt);
       sync();
     },
     render(r: Renderer): void {
-      renderGame(r, state);
+      if (solid) renderOver(r, state);
+      else renderGame(r, state);
     },
+    render3d: solid ? solid.draw : undefined,
     dispose(): void {
       // No timers, listeners or GPU resources belong to the instance.
     },
