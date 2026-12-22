@@ -57,8 +57,8 @@ The red square under each picture is 44 CSS px at the scale of the picture.
 | Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
 | Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
 
-Hidden, touching, cut and tiny texts belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same jobs. The sheet shows its
-defects, what it did not cover and its picture with each game; the section of a 3D view only has what it saw in the first inputs of that view.
+Hidden, touching, cut and tiny texts, targets, repeated texts and a board that shrinks at the end belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same jobs. The sheet shows its
+defects, new or known, what it did not cover and its picture, for each view of each game.
 
 ## Review grid
 
