@@ -78,7 +78,7 @@ export interface Stage {
   readonly mossClearedAt: readonly number[];
   /** Special kinds that fired in this stage (not merely created). */
   readonly fired: readonly SpecialKind[];
-  /** Cumulative counters once this stage has landed, for honest progress display. */
+  /** Cumulative counters after this step's harvest, for honest progress display. */
   readonly scoreAfter: number;
   readonly gatheredAfter: number;
   readonly cratesFreedAfter: number;
@@ -738,7 +738,7 @@ export function planSwap(state: RunState, swap: Swap, random: () => number, reco
   };
 }
 
-/** Shuffles the fruits gently: the same fruits, other cells, no line-up, at least one swap. Crates, moss and leaves stay with their fruit. */
+/** Shuffles the fruits gently: the same fruits, other cells, no line-up, at least one swap. Crates and moss stay with their cells; leaves stay with their fruit. */
 export function shuffleBoard(state: RunState, random: () => number): boolean {
   const cells = state.fruit.flatMap((f, at) => (f && state.playable[at] ? [at] : []));
   const fruits = cells.map((at) => state.fruit[at]) as Fruit[];

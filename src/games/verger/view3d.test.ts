@@ -292,7 +292,7 @@ describe('3D view', () => {
             s.position[1] > 0.03 &&
             s.position[1] < 0.7,
         );
-    advance(crateGame, 0.08); // the swap is running, the harvest has not landed
+    advance(crateGame, 0.08); // the swap is running, the harvest is not gathered yet
     expect(rimBoxes(crateGame).length, 'crate still standing during the swap').toBeGreaterThan(0);
     advance(crateGame, 0.35); // harvest gathered: the crate is gone
     expect(rimBoxes(crateGame).length, 'crate gone once the harvest lands').toBe(0);

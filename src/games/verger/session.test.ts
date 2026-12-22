@@ -11,6 +11,7 @@ import {
   cloneRun,
   colOf,
   goalDone,
+  hasPossibleMove,
   type Fruit,
   createRun,
   neighbours,
@@ -331,7 +332,7 @@ describe('a swipe kept during a chain', () => {
   it('plays the two fruits it started from, or nothing', { timeout: 300_000 }, () => {
     // Search, on the rules mirror, a first fall that ends on a board where a
     // seen swap makes sense, but whose two fruits are no longer a valid pair
-    // once the whole chain has landed, while the same two cells would be.
+    // once the whole chain has settled, while the same two cells would be.
     let found: { levelId: number; seed: number; first: Swap; seenSwap: Swap } | null = null;
     outer: for (const levelId of [1, 2, 3]) {
       for (let seed = 1; seed <= 40 && !found; seed++) {
@@ -375,6 +376,104 @@ describe('a swipe kept during a chain', () => {
     // retargeted on the fruits that fell into its cells.
     expect(game.status.value).toContain(fr.movesLeft(level.moves - 1));
     expect(game.outcome.value).toBeNull();
+  });
+});
+
+describe('gestures, dead boards and reduced motion', () => {
+  it('a cancelled drag plays nothing', () => {
+    const level = levelById(1);
+    const probe = createRun(level, createRandom(5));
+    const move = possibleMoves(probe)[0];
+    const geom = boardGeom(level.cols, level.rows);
+    const at = (cell: number) => [centreX(geom, colOf(level, cell)), centreY(geom, rowOf(level, cell))] as const;
+    const [ax, ay] = at(move.a);
+    const [bx, by] = at(move.b);
+    const game = createGame(5, { niveau: '1', vue: '2d' });
+    game.input({ type: 'pointer', phase: 'down', x: ax, y: ay });
+    game.input({ type: 'pointer', phase: 'move', x: bx, y: by });
+    game.input({ type: 'pointer', phase: 'cancel', x: bx, y: by });
+    game.input({ type: 'pointer', phase: 'up', x: bx, y: by });
+    advance(game, 1);
+    expect(game.status.value).toContain(fr.movesLeft(level.moves));
+    // A fresh tap pair still plays normally afterwards.
+    tap(game, ax, ay);
+    tap(game, bx, by);
+    advance(game, 3);
+    expect(game.status.value).toContain(fr.movesLeft(level.moves - 1));
+  });
+
+  it('shuffles the board itself when a swap leaves no move', { timeout: 300_000 }, () => {
+    // Play a whole mirrored game until a swap leaves a dead board, then
+    // replay the same swaps in the real game.
+    let found: { levelId: number; seed: number; steps: { swap: Swap; stages: number }[] } | null = null;
+    outer: for (const levelId of [26, 41, 13, 1]) {
+      for (let seed = 1; seed <= 15 && !found; seed++) {
+        const random = createRandom(seed);
+        const state = createRun(levelById(levelId), random);
+        const steps: { swap: Swap; stages: number }[] = [];
+        for (let i = 0; i < 60; i++) {
+          const moves = possibleMoves(state);
+          if (moves.length === 0) break;
+          // Steer towards a dead board: end each step with as few moves as possible.
+          let move = moves[0];
+          let bestCount = Infinity;
+          for (const candidate of moves) {
+            const clone = cloneRun(state);
+            if (!planSwap(clone, candidate, createRandom(777), true)) continue;
+            const count = possibleMoves(clone).length;
+            if (count < bestCount) {
+              bestCount = count;
+              move = candidate;
+            }
+          }
+          const plan = planSwap(state, move, random, true);
+          if (!plan) break;
+          steps.push({ swap: move, stages: plan.stages.length });
+          if (goalDone(state) || !Number.isFinite(state.movesLeft) || state.movesLeft <= 1) break;
+          if (!hasPossibleMove(state)) {
+            found = { levelId, seed, steps };
+            break outer;
+          }
+        }
+      }
+    }
+    expect(found, 'a game into a dead board should exist in the search range').not.toBeNull();
+    const { levelId, seed, steps } = found as NonNullable<typeof found>;
+    const level = levelById(levelId);
+    const geom = boardGeom(level.cols, level.rows);
+    const game = createGame(seed, { niveau: String(levelId), vue: '2d' });
+    for (const [index, step] of steps.entries()) {
+      tap(game, centreX(geom, colOf(level, step.swap.a)), centreY(geom, rowOf(level, step.swap.a)));
+      tap(game, centreX(geom, colOf(level, step.swap.b)), centreY(geom, rowOf(level, step.swap.b)));
+      const last = index === steps.length - 1;
+      advance(game, 0.16 + step.stages * 0.46 + (last ? 0.05 : 0.2));
+      if (last) expect(game.status.value).toBe(fr.msgShuffle);
+    }
+    advance(game, 2.5); // shuffle done, its notice expired
+    expect(game.status.value).toContain(fr.movesLeft(level.moves - steps.length));
+    expect(game.outcome.value).toBeNull();
+  });
+
+  it('shows the end state at once under reduced motion in 2D', () => {
+    const level = levelById(1);
+    const random = createRandom(11);
+    const probe = createRun(level, random);
+    const first = possibleMoves(probe)[0];
+    const plan = planSwap(probe, first, random, true) as NonNullable<ReturnType<typeof planSwap>>;
+    const lastFallStart = 0.16 + plan.stages.length * 0.2 + (plan.stages.length - 1) * 0.26;
+    const geom = boardGeom(level.cols, level.rows);
+    const game = createGame(11, { niveau: '1', vue: '2d' });
+    tap(game, centreX(geom, colOf(level, first.a)), centreY(geom, rowOf(level, first.a)));
+    tap(game, centreX(geom, colOf(level, first.b)), centreY(geom, rowOf(level, first.b)));
+    advance(game, lastFallStart + 0.05); // mid-fall: fruits are still moving normally
+    const renderJson = (reducedMotion: boolean) => {
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    const duringFall = renderJson(true);
+    advance(game, 0.3); // the fall has ended
+    expect(renderJson(false)).toEqual(duringFall);
   });
 });
 

@@ -76,6 +76,16 @@ describe('level data', () => {
     expect(shapes.size).toBeGreaterThan(8);
   });
 
+  it('makes levels 21, 35 and 39 need some thought', () => {
+    // Five fruit kinds and a tight budget: random swaps no longer drift home.
+    for (const id of [21, 35, 39]) {
+      const level = levelById(id);
+      expect(level.fruitTypes.length, `level ${id}`).toBe(5);
+      expect(level.moves, `level ${id}`).toBeLessThanOrEqual(38);
+      expect(level.goal.count, `level ${id}`).toBeGreaterThanOrEqual(24);
+    }
+  });
+
   it('names no fruit a gather level does not ask for', () => {
     const words: readonly (readonly string[])[] = [
       ['pomme', 'pommes'],
