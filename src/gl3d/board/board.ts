@@ -57,19 +57,12 @@ export function createBoardCamera(view: { width: number; height: number }, size:
 
 // Touch ------------------------------------------------------------------------------------------------------------
 
-/** Radius of the part of a piece that answers to a touch, in squares: its body, narrower than its foot. */
+/** Half of the width of a piece that answers to a touch, in squares: its body and its head, narrower than its foot. */
 const BODY = 0.2;
+/** Above its height, in squares: the back edge of its top, seen from above. */
+const BRIM = 0.04;
 const foot: MutableVec3 = [0, 0, 0];
 const head: MutableVec3 = [0, 0, 0];
-
-/** Distance from a point to the segment between two others. */
-function distanceTo(x: number, y: number, a: MutableVec3, b: MutableVec3): number {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const length = dx * dx + dy * dy;
-  const along = length > 0 ? Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / length)) : 0;
-  return Math.hypot(x - a[0] - dx * along, y - a[1] - dy * along);
-}
 
 export interface BoardTouch {
   /** Half of the smallest comfortable touch target, in logical units. */
@@ -93,17 +86,16 @@ export function pickSquare(camera: BoardCamera, size: BoardSize, x: number, y: n
   const ground = pickCell(camera, x, y, size);
   let seen = ground;
   if (heightAt) {
-    const radius = BODY * squareUnits(camera);
+    const units = squareUnits(camera);
     let nearest = Infinity;
     for (let square = 0; square < count; square++) {
       const height = heightAt(square);
-      if (height <= BODY) continue;
+      if (height <= 0) continue;
+      // Upright on the screen whatever the turn of the board, so a box from its foot to its top.
       centre(square, 0, foot);
-      const depth = foot[2];
-      // The body ends in a half disc, whose top is the top of the piece.
-      centre(square, height - BODY, head);
-      if (depth < nearest && distanceTo(x, y, foot, head) <= radius) {
-        nearest = depth;
+      centre(square, height, head);
+      if (foot[2] < nearest && Math.abs(x - foot[0]) <= BODY * units && y <= foot[1] && y >= head[1] - BRIM * units) {
+        nearest = foot[2];
         seen = square;
       }
     }
@@ -131,6 +123,28 @@ export function squareUnits(camera: BoardCamera): number {
   const { projection, area } = camera.views[0];
   return (projection[0] * area.width) / 2;
 }
+
+// Over the scene ---------------------------------------------------------------------------------------------------
+
+/** Badges sit in the far right corner of a square, clear of its piece. */
+const BADGE = 0.34;
+
+/**
+ * Writes in `out` the place of a badge such as "?" on a square, for the 2D renderer. It follows a board that turns, always in
+ * the corner that is far and on the right as seen now.
+ */
+export function projectBadge(camera: BoardCamera, size: BoardSize, square: number, out: MutableVec3): boolean {
+  const { view } = camera.views[0];
+  // First row of the view matrix: where the right of the screen is on the board. Away from the player is a quarter turn from it.
+  const rightX = view[0];
+  const rightZ = view[8];
+  const centreX = columnX(size, square % size.columns);
+  const centreZ = rowZ(size, Math.floor(square / size.columns));
+  return project(camera, centreX + (rightX + rightZ) * BADGE, 0.05, centreZ + (rightZ - rightX) * BADGE, out);
+}
+
+/** 1 when row 0 is the furthest as the board is seen now, -1 when it is the nearest. For the coordinates along the edges. */
+export const nearSide = (camera: BoardCamera): 1 | -1 => (camera.views[0].view[0] >= 0 ? 1 : -1);
 
 // Drawing ----------------------------------------------------------------------------------------------------------
 

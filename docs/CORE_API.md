@@ -13,7 +13,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
 | `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
-| `createBoardCamera`, `pickSquare`, `drawBoard`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `createBoardCamera`, `pickSquare`, `projectBadge`, `nearSide`, `drawBoard`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
@@ -145,7 +145,8 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Drawing**: `drawBoard` asks for the colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are
   the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
   draw the piece with its foot on the origin, inside a radius of 0.3, then call `pop`.
-- A badge such as "?" or "!" is drawn in `render`, over the place given by `project`.
+- A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
+  while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
 
 ## Browser check
 

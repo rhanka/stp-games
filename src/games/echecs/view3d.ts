@@ -5,7 +5,8 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  columnX, createBoardCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, pickSquare, pushPiece, rowZ,
+  columnX, createBoardCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, nearSide, pickSquare, projectBadge, pushPiece,
+  rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
@@ -23,10 +24,6 @@ const DRAG_ABOVE = 16;
 const DRAG_LIFT = 0.45;
 /** The chosen piece stands a little above the others. */
 const CHOSEN_LIFT = 0.1;
-/** Height above which a piece no longer answers to a touch: the cross of a king is narrower than a head. */
-const HEAD = 1.04;
-/** Badges sit in the far right corner of a square, clear of its piece. */
-const BADGE = 0.34;
 
 /** A colour for a light square, then for a dark one. */
 type Pair = readonly [light: Color, dark: Color];
@@ -121,7 +118,7 @@ export function createView3D(scene: Scene): View3D {
   const zOf = (square: number) => rowZ(SIZE, square >> 3);
   const heightAt = (square: number) => {
     const piece = match.position.board[square];
-    return piece ? Math.min(HEAD, HEIGHTS[kindOf(piece)]) : 0;
+    return piece ? HEIGHTS[kindOf(piece)] : 0;
   };
   const checkedSquare = () => (match.check && calm ? match.position.kingSquare(match.turn) : -1);
 
@@ -195,9 +192,9 @@ export function createView3D(scene: Scene): View3D {
     drawPose(r3, inHand);
   };
 
-  /** Coordinates: letters on the front of the board, numbers in the far left corner of the first squares. */
+  /** Coordinates: letters on the front of the board, numbers in the far left corner of the first squares, as it is seen now. */
   const drawLabels = (r: Renderer) => {
-    const side = scene.bottom;
+    const side = nearSide(camera);
     for (let i = 0; i < 8; i++) {
       const across = columnX(SIZE, i);
       project(camera, across, -0.22, side * 4.1, point);
@@ -208,8 +205,7 @@ export function createView3D(scene: Scene): View3D {
   };
 
   /** Writes in `point` the place of a badge on a square. */
-  const findBadge = (square: number) =>
-    project(camera, xOf(square) + scene.bottom * BADGE, 0.05, zOf(square) - scene.bottom * BADGE, point);
+  const findBadge = (square: number) => projectBadge(camera, SIZE, square, point);
 
   return {
     get busy() { return playback.busy; },
@@ -237,18 +233,16 @@ export function createView3D(scene: Scene): View3D {
     },
     drawOver(r) {
       useTheme(r.theme);
-      if (!camera.isTurning()) {
-        drawLabels(r);
-        const checked = checkedSquare();
-        if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
-        const { hint, targets } = scene;
-        for (let i = 0; i < targets.length; i++) {
-          const rook = castlingRookSquare(targets[i]);
-          if (rook >= 0 && findBadge(rook)) drawCastlingSign(r, point[0], point[1], SIGN_BADGE);
-        }
-        if (hint && findBadge(hint.square)) {
-          drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress, colors);
-        }
+      drawLabels(r);
+      const checked = checkedSquare();
+      if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
+      const { hint, targets } = scene;
+      for (let i = 0; i < targets.length; i++) {
+        const rook = castlingRookSquare(targets[i]);
+        if (rook >= 0 && findBadge(rook)) drawCastlingSign(r, point[0], point[1], SIGN_BADGE);
+      }
+      if (hint && findBadge(hint.square)) {
+        drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress, colors);
       }
       drawOver(r, scene, colors);
     },

@@ -3,8 +3,8 @@ import { project } from '../picking';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3 } from '../types';
 import {
-  type BoardCamera, type BoardSize, columnX, createBoardCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, pickSquare, pushPiece,
-  rowZ, squareUnits,
+  type BoardCamera, type BoardSize, columnX, createBoardCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, nearSide, pickSquare,
+  projectBadge, pushPiece, rowZ, squareUnits,
 } from './board';
 
 const VIEW = { width: 328, height: 428 };
@@ -63,6 +63,8 @@ describe('touch', () => {
       for (let square = 0; square < size.columns * size.rows; square++) {
         const [x, y] = centre(camera, size, square);
         expect(pickSquare(camera, size, x, y, any)).toBe(square);
+        // The tallest pieces everywhere: each one hides the edge of a square behind it, never its centre.
+        expect([turn, pickSquare(camera, size, x, y, { ...any, heightAt: () => 1.2 })]).toEqual([turn, square]);
       }
       camera.face(true, 1 / 60);
     }
@@ -76,6 +78,11 @@ describe('touch', () => {
     const [x, y] = centre(camera, CHESS, front, 1.1);
     expect(pickSquare(camera, CHESS, x, y, any)).toBe(behind); // the ground, seen through the piece
     expect(pickSquare(camera, CHESS, x, y, { ...any, heightAt })).toBe(front);
+    // Up to the top, over the whole width of a head.
+    const [topX, topY] = centre(camera, CHESS, front, 1.17);
+    for (const side of [-0.19, 0, 0.19]) {
+      expect(pickSquare(camera, CHESS, topX + squareUnits(camera) * side, topY, { ...any, heightAt })).toBe(front);
+    }
     expect(pickSquare(camera, CHESS, x + squareUnits(camera) * 0.3, y, { ...any, heightAt })).toBe(behind);
     // A piece of no use now does not get in the way of a square that has one.
     expect(pickSquare(camera, CHESS, x, y, { ...any, heightAt, isUseful: (square) => square === behind })).toBe(behind);
@@ -87,6 +94,26 @@ describe('touch', () => {
     const [x, y] = centre(camera, CHESS, 27);
     for (const [dx, dy] of [[21, 0], [-21, 0], [0, 21], [0, -21]]) expect(pickSquare(camera, CHESS, x + dx, y + dy, only)).toBe(27);
     expect(pickSquare(camera, CHESS, x, y - 24, only)).toBe(19);
+  });
+});
+
+describe('over the scene', () => {
+  it('keeps a badge over its square, far and on the right, at every moment of a turn', () => {
+    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const badge: MutableVec3 = [0, 0, 0];
+    const sides = new Set<number>();
+    for (let turn = 0; turn < 60; turn++) {
+      sides.add(nearSide(camera));
+      const units = squareUnits(camera);
+      for (const square of [0, 7, 27, 56, 63]) {
+        expect(projectBadge(camera, CHESS, square, badge)).toBe(true);
+        const [x, y] = centre(camera, CHESS, square, 0.05);
+        expect((badge[0] - x) / units).toBeCloseTo(0.34, 2);
+        expect((y - badge[1]) / units).toBeCloseTo(0.34 * Math.sin((55 * Math.PI) / 180), 2);
+      }
+      camera.face(true, 1 / 60);
+    }
+    expect([...sides]).toEqual([1, -1]);
   });
 });
 

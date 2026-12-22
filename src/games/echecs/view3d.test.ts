@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
 import { columnX, createBoardCamera, rowZ } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
 import { project } from '../../gl3d/picking';
+import { Scene as Scene3D } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -59,6 +60,15 @@ const record = (game: ChessGame) => {
   game.listeners.add((some) => events.push(...some));
   return events;
 };
+/** The square that the game finds under a touch, with its own idea of the useful ones. */
+const touched = (game: ChessGame, x: number, y: number): string => {
+  game.input({ type: 'pointer', phase: 'down', x, y });
+  const { hover } = game;
+  game.input({ type: 'pointer', phase: 'cancel', x, y });
+  press(game, 'secondary');
+  return hover < 0 ? '' : squareName(hover);
+};
+const names = Array.from({ length: 64 }, (_, square) => squareName(square));
 const types = (events: readonly BoardEvent[]) => events.map(({ type }) => type);
 
 describe('one game, two views', () => {
@@ -144,20 +154,61 @@ describe('one game, two views', () => {
 
 describe('touch at 360 x 640', () => {
   const all = () => true;
-  const START = undefined;
-  /** A tall piece in front of every square. The rules never see this board. */
-  const CROWD = 'kkkkkkkk/kkkkkkkk/kkkkkkkk/kkkkkkkk/KKKKKKKK/KKKKKKKK/KKKKKKKK/KKKKKKKK w - - 0 1';
+  const SIDES = [WHITE, BLACK].map((side) => ({ side, letter: side === WHITE ? 'w' : 'b' }));
+  /** Puts a king of the side to play on every square: the tallest piece in front of each. The rules never see this board. */
+  const crowd = (game: ChessGame) => game.match.position.board.fill(KING * game.match.turn);
 
-  it.each([['the first position', START], ['kings everywhere', CROWD]])('picks the 64 squares, for both sides, with %s', (_, fen) => {
-    for (const camp of ['blancs', 'noirs']) {
-      const game = start({ mode: 'ordinateur', camp });
-      if (fen) game.match.position.board.set(Array.from({ length: 64 }, (_unused, square) => (square < 32 ? -KING : KING)));
-      const view = createView3D(game);
-      for (let square = 0; square < 64; square++) {
-        const [x, y] = centre(squareName(square), game.bottom);
-        // Around the centre too: a finger is not exact. Lower in the middle, the head of the piece in front is what one sees.
-        for (const [dx, dy] of [[0, 0], [0, 4], [0, -12], [14, 0], [-14, 0], [14, 12], [-14, 12], [14, -12], [-14, -12]]) {
-          expect(view.squareAt(x + dx / PIXELS, y + dy / PIXELS, all, false), squareName(square)).toBe(square);
+  it.each(SIDES)('picks the 64 squares behind the tallest pieces: $letter', ({ letter, side }) => {
+    const game = start({ plateau: 'tourne' }, `4k3/p7/8/8/8/8/P7/4K3 ${letter} - - 0 1`);
+    crowd(game);
+    for (const name of names) {
+      const [x, y] = centre(name, side);
+      // Around the centre too: a finger is not exact. Lower in the middle, the head of the piece in front is what one sees.
+      for (const [dx, dy] of [[0, 0], [0, 4], [0, -12], [14, 0], [-14, 0], [14, 12], [-14, 12], [14, -12], [-14, -12]]) {
+        expect(touched(game, x + dx / PIXELS, y + dy / PIXELS)).toBe(name);
+      }
+    }
+  });
+
+  it.each(SIDES)('picks the 64 squares of the first position, useful or not: $letter', ({ letter, side }) => {
+    const game = start({ plateau: 'tourne' }, `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ${letter} KQkq - 0 1`);
+    for (const name of names) expect(touched(game, ...centre(name, side))).toBe(name);
+  });
+
+  it('picks the 64 squares at every moment of a turn, behind tall pieces', () => {
+    const game = start({ plateau: 'tourne' });
+    tapMove(game, 'e2e4', 0.25);
+    let turning = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      const eye = scene(game).camera!.views[0].view[0]; // the cosine of the turn
+      if (Math.abs(eye) < 0.999) {
+        turning++;
+        const board = game.match.position.board.slice();
+        crowd(game);
+        for (const name of names) expect([frame, touched(game, ...shownCentre(game, name))]).toEqual([frame, name]);
+        game.match.position.board.set(board);
+      }
+      game.update(STEP);
+    }
+    expect(turning).toBeGreaterThan(15);
+  });
+
+  it('means the king wherever its cross is touched, tips included', () => {
+    for (const { letter, side } of SIDES) {
+      // Behind the king, a square where the bishop can go: it would win if the cross did not hide it.
+      const fen = side === WHITE ? '4k3/7p/8/8/8/3B4/8/4K3 w - - 0 1' : '4k3/8/3b4/8/8/8/7P/4K3 b - - 0 1';
+      const game = start({ plateau: 'tourne' }, fen);
+      const [king, bishop] = side === WHITE ? ['e1', 'd3'] : ['e8', 'd6'];
+      const { camera } = scene(game);
+      const square = squareFrom(king);
+      const out: MutableVec3 = [0, 0, 0];
+      // The corners of the two bars of the cross. The back edge is seen too, from above.
+      for (const [across, height] of [[0.15, 1.08], [0.15, 0.98], [0.05, 1.18], [0, 1.18], [0, 1.03]]) {
+        for (const [way, depth] of [[-1, 0.04], [1, 0.04], [-1, -0.04], [1, -0.04]]) {
+          project(camera!, columnX(SIZE, square & 7) + way * across, height, rowZ(SIZE, square >> 3) + side * depth, out);
+          tapSquare(game, bishop);
+          expect(squareName(game.selected)).toBe(bishop);
+          expect([letter, across, height, touched(game, out[0], out[1])]).toEqual([letter, across, height, king]);
         }
       }
     }
@@ -576,6 +627,67 @@ describe('scene', () => {
     expect(red).toHaveLength(16);
     const badge = (call: { method: string }) => call.method === 'circle';
     expect(overlay(check).calls.filter(badge).length).toBeGreaterThan(overlay(start({}, '4k3/8/8/8/8/8/4b3/N3K3 w - - 0 1')).calls.filter(badge).length);
+  });
+
+  it('keeps the coordinates and the badges in view while the board turns', () => {
+    // Black is in check, and the castling of White is marked: a badge that moves with each board.
+    const check = start({ plateau: 'tourne' }, '6k1/8/8/8/8/8/8/R5K1 w - - 0 1');
+    const castling = start({ plateau: 'tourne' }, 'r3k2r/p7/8/8/8/8/P7/R3K2R w KQkq - 0 1');
+    tapMove(check, 'a1a8', 0.8);
+    tapMove(castling, 'a2a3', 0.5);
+    tap(castling, ...shownCentre(castling, 'e8'));
+    const hint = start({ plateau: 'tourne' });
+    tapMove(hint, 'e2e4', 0.4);
+    tap(hint, ...shownCentre(hint, 'e4'));
+    const badges = (game: ChessGame) => overlay(game).calls.flatMap((call) => (call.method === 'circle' && call.args[1] < 378 && call.args[1] > 46 ? [call.args] : []));
+    for (const [game, squares] of [[check, ['g8']], [castling, ['a8', 'h8']], [hint, ['e4']]] as const) {
+      let turning = 0;
+      let last: number[] = [];
+      for (let frame = 0; frame < 90; frame++) {
+        game.update(STEP);
+        const cos = scene(game).camera!.views[0].view[0];
+        if (Math.abs(cos) < 0.999) turning++;
+        const r = overlay(game);
+        for (const label of [...'abcdefgh12345678']) {
+          const at = r.calls.flatMap((call) => (call.method === 'text' && call.args[0] === label ? [call.args] : []));
+          expect([frame, label, at.length]).toEqual([frame, label, 1]);
+          const [, x, y] = at[0];
+          expect(x > 0 && x < meta.view.width && y > 40 && y < TAKE_BACK_BUTTON.y).toBe(true);
+        }
+        const shown = badges(game);
+        expect(shown.length).toBeGreaterThanOrEqual(2 * squares.length);
+        // Each one stays over its square, and glides.
+        const near = squares.map((name) => {
+          const [x, y] = shownCentre(game, name);
+          return Math.min(...shown.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
+        });
+        for (const distance of near) expect(distance).toBeLessThan(21);
+        const [cx, cy] = shown[0];
+        if (last.length) expect(Math.hypot(cx - last[0], cy - last[1])).toBeLessThan(60);
+        last = [cx, cy];
+      }
+      expect(turning).toBeGreaterThan(15);
+    }
+  });
+
+  it('allocates no pair or list at each frame', () => {
+    const game = start({ plateau: 'tourne' }, 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const r3 = new Scene3D({ view: meta.view, theme: testTheme, reducedMotion: false }); // the real one: the recorder allocates
+    tapSquare(game, 'e1');
+    game.render3d!(r3);
+    // Taking a list apart reads its iterator: that is how a short-lived pair shows.
+    const { [Symbol.iterator]: iterator } = Array.prototype;
+    let read = 0;
+    Array.prototype[Symbol.iterator] = function count(this: unknown[]) {
+      read++;
+      return iterator.call(this);
+    };
+    try {
+      game.render3d!(r3);
+    } finally {
+      Array.prototype[Symbol.iterator] = iterator;
+    }
+    expect([game.targets.length > 5, read]).toEqual([true, 0]);
   });
 
   it('writes the coordinates, the players and the button over the scene', () => {
