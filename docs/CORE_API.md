@@ -24,12 +24,15 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 
 ## Loop
 
-- `update` stops while the game is paused and as soon as `outcome` is not null; `render` goes on.
-  Set `outcome` after the last animation, not before it.
+- `update` stops while the game is paused and as soon as `outcome` is not null. The last frame stays on screen and is
+  drawn again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
+- `text` uses one flat colour, so colour emoji show as silhouettes: draw shapes instead.
 - `r.reducedMotion` tells `render` to draw the end state of an animation.
 
 ## Tests
+
+`src/shell/games.test.ts` checks every game against the contract: metadata, each option, no `Math.random`, a stable `render`.
 
 ```ts
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
