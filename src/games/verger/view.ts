@@ -175,9 +175,12 @@ export function drawFruit2D(
       r.circle(dx, dy, 0.09 * s, ink);
       break;
     }
-    case 3: { // strawberry: a pointed teardrop under a jagged calyx, with seeds
+    case 3: { // strawberry: a pointed teardrop under a convex calyx, with seeds
       poly(r, [at(-0.88, -0.5), at(0.88, -0.5), at(0.6, 0.4), at(0, 1.08), at(-0.6, 0.4)], body);
-      poly(r, [at(-0.9, -0.52), at(-0.45, -0.95), at(-0.15, -0.55), at(0.15, -0.95), at(0.45, -0.55), at(0.9, -0.95), at(0.9, -0.45), at(-0.9, -0.45)], leaf);
+      poly(r, [at(-0.42, -0.04), at(-0.95, -0.28), at(-0.42, -0.68), at(0.42, -0.68), at(0.95, -0.28), at(0.42, -0.04)], leaf);
+      const [stemX1, stemY1] = at(0, -0.66);
+      const [stemX2, stemY2] = at(0.06, -1.0);
+      r.line(stemX1, stemY1, stemX2, stemY2, 0.12 * s, leaf);
       for (const [dx, dy] of [[-0.4, -0.05], [0.4, -0.05], [0, 0.35], [-0.25, 0.55], [0.25, 0.55]] as const) {
         const [x, y] = at(dx, dy);
         r.circle(x, y, 0.09 * s, light);
@@ -241,11 +244,13 @@ function drawMoss(r: Renderer, p: Palette, cx: number, cy: number, cell: number,
 }
 
 function drawLeafToken(r: Renderer, p: Palette, cx: number, cy: number, cell: number): void {
-  const x = cx + cell * 0.3;
-  const y = cy - cell * 0.34;
-  const s = cell * 0.16;
-  poly(r, [[x, y + s], [x + s * 1.5, y - s * 0.4], [x + s * 2.4, y + s * 0.2], [x + s * 0.9, y + s * 1.1]], p.gold);
-  r.line(x, y + s, x + s * 2.1, y + s * 0.35, s * 0.4, p.leafDark);
+  // Wholly inside the carrier's cell, up in its top-right corner, so the
+  // fruit carrying the leaf is never in doubt.
+  const at = (dx: number, dy: number): [number, number] => [cx + dx * cell, cy + dy * cell];
+  poly(r, [at(0.04, -0.06), at(0.1, -0.28), at(0.36, -0.36), at(0.32, -0.12)], p.gold);
+  const [x1, y1] = at(0.04, -0.06);
+  const [x2, y2] = at(0.3, -0.3);
+  r.line(x1, y1, x2, y2, cell * 0.055, p.leafDark);
 }
 
 export function drawBoard(r: Renderer, p: Palette, state: RunState, display: readonly DisplayFruit[], geom: BoardGeom, opts: BoardViewOpts): void {
