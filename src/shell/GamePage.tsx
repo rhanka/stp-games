@@ -4,8 +4,10 @@ import { gameLanguage, language, localize, textIn } from '../core/i18n';
 import { optionApplies, resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
 import { Button, Choice } from './components';
+import { LanguageSwitch } from './LanguageSwitch';
 import { PlayScreen } from './PlayScreen';
 import { catalogueHref } from './router';
+import { t } from './texts';
 
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module }: { module: GameModule }) {
@@ -18,16 +20,20 @@ export function GamePage({ module }: { module: GameModule }) {
 
   const state = session.state.value;
   if (state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended') {
-    return <PlayScreen meta={meta} session={session} state={state} />;
+    return <PlayScreen meta={meta} lang={lang} session={session} state={state} />;
   }
 
   return (
     <main class="page">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
-      <h1>{meta.title}</h1>
-      <p class="lead">{meta.summary}</p>
+      <div class="page-top">
+        <a class="back" href={catalogueHref}>{t().allGames}</a>
+        <LanguageSwitch />
+      </div>
+      <h1 lang={lang}>{meta.title}</h1>
+      <p class="lead" lang={lang}>{meta.summary}</p>
+      {lang !== language.value && <p class="notice">{t().onlyFrench}</p>}
       {state.phase === 'refused' && <p class="notice" role="alert">{textIn(state.message, language.value)}</p>}
-      {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}
+      {state.phase === 'failed' && <p class="notice" role="alert">{t().failed}</p>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -37,6 +43,7 @@ export function GamePage({ module }: { module: GameModule }) {
         {meta.options?.filter((option) => optionApplies(option, options)).map((option) => (
           <Choice
             key={option.id}
+            lang={lang}
             name={option.id}
             label={option.label}
             choices={option.choices}
@@ -44,12 +51,12 @@ export function GamePage({ module }: { module: GameModule }) {
             onChange={(value) => setOptions({ ...options, [option.id]: value })}
           />
         ))}
-        <Button type="submit" tone="primary">Jouer</Button>
+        <Button type="submit" tone="primary">{t().play}</Button>
       </form>
-      <h2>Règles</h2>
-      <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-      <h2>Ce que l’on apprend</h2>
-      <p>{meta.learning}</p>
+      <h2>{t().rules}</h2>
+      <ul class="rules" lang={lang}>{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+      <h2>{t().learning}</h2>
+      <p lang={lang}>{meta.learning}</p>
     </main>
   );
 }

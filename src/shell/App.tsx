@@ -2,23 +2,32 @@ import type { GameModule } from '../core/contract';
 import { gameLanguage, language, localize } from '../core/i18n';
 import { Tag } from './components';
 import { GamePage } from './GamePage';
+import { LanguageSwitch } from './LanguageSwitch';
 import { catalogueHref, gameHref, route } from './router';
-
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
+import { t } from './texts';
 
 function Catalogue({ games }: { games: GameModule[] }) {
+  const cards = games
+    .map(({ meta }) => {
+      const lang = gameLanguage(meta, language.value);
+      return { lang, meta: localize(meta, lang) };
+    })
+    .sort((a, b) => a.meta.title.localeCompare(b.meta.title, language.value));
   return (
     <main class="page">
-      <h1>Jeux en famille</h1>
-      <p class="lead">Des jeux libres et gratuits, sans publicité ni compte.</p>
-      {games.length === 0 && <p>Aucun jeu n’est disponible pour le moment.</p>}
+      <div class="page-top">
+        <h1>{t().appTitle}</h1>
+        <LanguageSwitch />
+      </div>
+      <p class="lead">{t().lead}</p>
+      {games.length === 0 && <p>{t().noGame}</p>}
       <ul class="cards">
-        {games.map(({ meta }) => localize(meta, gameLanguage(meta, language.value))).map((meta) => (
+        {cards.map(({ meta, lang }) => (
           <li key={meta.id}>
             <a class="card" href={gameHref(meta.id)}>
-              <h2>{meta.title}</h2>
-              <p>{meta.summary}</p>
-              <Tag>{players[meta.players]}</Tag>
+              <h2 lang={lang}>{meta.title}</h2>
+              <p lang={lang}>{meta.summary}</p>
+              <Tag>{t().players[meta.players]}</Tag>
             </a>
           </li>
         ))}
@@ -34,8 +43,8 @@ export function App({ games }: { games: GameModule[] }) {
   if (module) return <GamePage key={module.meta.id} module={module} />;
   return (
     <main class="page">
-      <h1>Jeu introuvable</h1>
-      <p><a href={catalogueHref}>Voir tous les jeux</a></p>
+      <h1>{t().notFound}</h1>
+      <p><a href={catalogueHref}>{t().seeAll}</a></p>
     </main>
   );
 }

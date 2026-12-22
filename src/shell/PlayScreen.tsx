@@ -1,14 +1,26 @@
 import { useEffect, useRef } from 'preact/hooks';
-import type { GameInstance, GameMeta, Outcome } from '../core/contract';
-import { language, textIn } from '../core/i18n';
+import type { GameInstance, GameMeta, Language, Outcome } from '../core/contract';
+import { formats, language, textIn } from '../core/i18n';
 import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink } from './components';
 import { GameCanvas } from './GameCanvas';
+import { LanguageSwitch } from './LanguageSwitch';
 import { catalogueHref } from './router';
+import { t } from './texts';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
-export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: Session; state: RoundState }) {
+const scoreText = (score: number) => t().score(formats[language.value].number(score));
+
+interface PlayScreenProps {
+  meta: GameMeta;
+  /** Language in which the game speaks. */
+  lang: Language;
+  session: Session;
+  state: RoundState;
+}
+
+export function PlayScreen({ meta, lang, session, state }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -37,20 +49,20 @@ export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: 
     <main class="play">
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
-          <h1>{meta.title}</h1>
-          {score !== null && <p class="score">Score : {score}</p>}
-          {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
+          <h1 lang={lang}>{meta.title}</h1>
+          {score !== null && <p class="score">{scoreText(score)}</p>}
+          {phase !== 'ended' && <Button onClick={session.pause}>{t().pause}</Button>}
         </header>
-        <p class="status" role="status">{game.status}</p>
+        <p class="status" role="status" lang={lang}>{game.status}</p>
         <GameCanvas meta={meta} session={session} />
-        {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} />}
+        {state.phase === 'ended' && <EndPanel lang={lang} outcome={state.outcome} session={session} />}
       </div>
-      {phase === 'paused' && <PausePanel meta={meta} session={session} />}
+      {phase === 'paused' && <PausePanel meta={meta} lang={lang} session={session} />}
     </main>
   );
 }
 
-function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
+function PausePanel({ meta, lang, session }: Omit<PlayScreenProps, 'state'>) {
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -58,41 +70,38 @@ function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
   return (
     <div class="overlay">
       <section class="panel" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <h2 id="pause-title">Pause</h2>
+        <h2 id="pause-title">{t().pause}</h2>
         {blocked === null
-          ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
+          ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>{t().resume}</button>
           : <p class="notice" role="alert">{textIn(blocked, language.value)}</p>}
-        <Button onClick={session.restart}>Recommencer</Button>
-        <Button onClick={session.stop}>Quitter la partie</Button>
+        <Button onClick={session.restart}>{t().restart}</Button>
+        <Button onClick={session.stop}>{t().leave}</Button>
         <details>
-          <summary>Règles</summary>
-          <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <summary>{t().rules}</summary>
+          <ul class="rules" lang={lang}>{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
         </details>
+        <LanguageSwitch />
       </section>
     </div>
   );
 }
 
-const titles: Record<Outcome['result'], string> = {
-  won: 'Gagné',
-  lost: 'Perdu',
-  draw: 'Égalité',
-  finished: 'Partie terminée',
-};
-
 /** Sits under the canvas, so that the final position stays visible. */
-function EndPanel({ outcome, session }: { outcome: Outcome; session: Session }) {
+function EndPanel({ lang, outcome, session }: Pick<PlayScreenProps, 'lang' | 'session'> & { outcome: Outcome }) {
   // The panel takes the focus, not its first button: a key still pressed must not start a new round.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => panel.current?.focus(), []);
   return (
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby="end-title end-message">
-      <h2 id="end-title">{titles[outcome.result]}</h2>
-      <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
+      <h2 id="end-title">{t().results[outcome.result]}</h2>
+      <p id="end-message">
+        <span lang={lang}>{outcome.message}</span>
+        {outcome.score !== undefined && ` ${scoreText(outcome.score)}.`}
+      </p>
       <div class="end-actions">
-        <Button tone="primary" onClick={session.restart}>Rejouer</Button>
-        <Button onClick={session.stop}>Options</Button>
-        <ButtonLink href={catalogueHref}>Autres jeux</ButtonLink>
+        <Button tone="primary" onClick={session.restart}>{t().again}</Button>
+        <Button onClick={session.stop}>{t().options}</Button>
+        <ButtonLink href={catalogueHref}>{t().otherGames}</ButtonLink>
       </div>
     </section>
   );

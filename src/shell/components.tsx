@@ -15,6 +15,8 @@ export function Tag({ children }: { children: ComponentChildren }) {
 }
 
 interface ChoiceProps {
+  /** Language of the labels. */
+  lang: string;
   name: string;
   label: string;
   choices: { value: string; label: string }[];
@@ -23,9 +25,9 @@ interface ChoiceProps {
 }
 
 /** One option of a game: native radio buttons shown side by side. */
-export function Choice({ name, label, choices, value, onChange }: ChoiceProps) {
+export function Choice({ lang, name, label, choices, value, onChange }: ChoiceProps) {
   return (
-    <fieldset class="choice">
+    <fieldset class="choice" lang={lang}>
       <legend>{label}</legend>
       <div class="choice-items">
         {choices.map((choice) => (

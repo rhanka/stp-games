@@ -63,6 +63,40 @@ a {
   color: var(--st-semantic-text-secondary);
 }
 
+/* First row of a page, with the language switch at its end. */
+.page-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-foundation-spacing-3);
+}
+
+.languages {
+  display: flex;
+  flex: none;
+  gap: var(--st-foundation-spacing-2);
+}
+
+.language {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--st-semantic-border-strong);
+  border-radius: var(--st-component-button-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The chosen language has a thicker frame and bold letters, not only another colour. */
+.language[aria-pressed='true'] {
+  border-color: var(--st-semantic-border-interactive);
+  box-shadow: inset 0 0 0 1px var(--st-semantic-border-interactive);
+  font-weight: 700;
+}
+
 .back {
   display: inline-flex;
   align-items: center;

@@ -8,6 +8,7 @@ import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
+import { inEveryLanguage, t } from './texts';
 
 /** Connects the canvas, the input and the frame loop to a session. */
 export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session }) {
@@ -28,7 +29,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
         view,
         theme: readTheme(dark.peek()),
         reducedMotion: motion.matches,
-        onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
+        onLost: () => session.block(inEveryLanguage((texts) => texts.displayLost)),
         onRestore: () => {
           session.block(null);
           draw();
@@ -36,7 +37,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
       });
     } catch (error) {
       console.error(error);
-      session.block('Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.');
+      session.block(inEveryLanguage((texts) => texts.noDisplay));
       return () => session.block(null);
     }
 
@@ -99,7 +100,7 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
 
   return (
     <div class="stage" ref={stage}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} />
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={t().board(meta.title)} />
     </div>
   );
 }
