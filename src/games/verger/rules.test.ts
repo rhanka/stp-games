@@ -18,6 +18,7 @@ import {
   type Swap,
 } from './rules';
 import { en, fr } from './texts';
+import verger from './index';
 
 /** A run on a hand-laid board: `types` is one fruit kind per cell, row by row. */
 function crafted(shape: string[], types: readonly number[], goal: LevelDef['goal'], moves = 20): RunState {
@@ -73,6 +74,14 @@ describe('level data', () => {
     }
     expect(kinds).toEqual(new Set(['gather', 'free', 'down', 'moss']));
     expect(shapes.size).toBeGreaterThan(8);
+  });
+
+  it('explains every goal kind in the rules', () => {
+    const rules = verger.meta.rules.join('\n').toLowerCase();
+    expect(rules).toContain('caisses');
+    expect(rules).toContain('mousse');
+    expect(rules).toContain('feuille dorée');
+    expect(rules).toContain('tout en bas');
   });
 
   it('keeps fr and en messages in step and statuses on one line', () => {
