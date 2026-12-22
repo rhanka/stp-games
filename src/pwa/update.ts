@@ -8,12 +8,16 @@ export const LOOK_EVERY = 60_000;
 /** The version of the last automatic reload of this tab, kept by the tab only. */
 export const RELOADED_KEY = 'stp-games.reloaded';
 const ANSWER_TIME = 5000;
+/** Time before the files of the older versions can go, in milliseconds: a tab that is only starting is not counted as open yet. */
+export const CLEAN_AFTER = 10_000;
 
 export interface UpdateHooks {
   /** Whether the page can be loaded again by itself without disturbing the player. */
   mayReload(): boolean;
   /** Called just before this page is loaded again, by itself or by the player. */
   beforeReload?(): void;
+  /** Address of the main script of this page: it tells the worker which version the page is. */
+  script?: string;
 }
 
 let hooks: UpdateHooks = { mayReload: () => false };
@@ -23,7 +27,7 @@ let own: ServiceWorker | null = null;
 let lastLook = -Infinity;
 let reloading = false;
 
-/** Registers the service worker (src/pwa/sw.js), which makes every game available offline from the second visit. */
+/** Registers the service worker (src/pwa/sw.js), which keeps the page and the small games offline. */
 export async function followUpdates(given: UpdateHooks = hooks) {
   hooks = given;
   if (!('serviceWorker' in navigator)) return;
@@ -35,6 +39,7 @@ export async function followUpdates(given: UpdateHooks = hooks) {
     watch();
     current.addEventListener('updatefound', watch);
     lookForUpdate();
+    if (hooks.script) setTimeout(() => current.active?.postMessage({ clean: hooks.script }), CLEAN_AFTER);
   } catch (error) {
     // Private browsing or storage turned off: the games still work online.
     console.error(error);

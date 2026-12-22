@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../shell/build/*'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../shell/build/*'], { query: '?raw', import: 'default', eager: true });
 
 // Applying a version deletes the files of the previous one, also for a tab in the middle of a round (src/pwa/update.ts).
 // The pictures are asked for before the first page, and nothing depends on them.

@@ -47,6 +47,24 @@ it('registers the worker relative to the page and stays silent on the first inst
   expect(updateReady.value).toBe(false);
 });
 
+it('asks once for the older files to be deleted, a moment after the start, and only when it knows its version', async () => {
+  vi.useFakeTimers();
+  try {
+    const registration = new FakeRegistration();
+    const { CLEAN_AFTER, followUpdates } = await follow(registration);
+    registration.active = new FakeWorker(); // the first install ends meanwhile
+    await vi.advanceTimersByTimeAsync(2 * CLEAN_AFTER);
+    expect(registration.active.postMessage).not.toHaveBeenCalled();
+    await followUpdates({ mayReload: () => false, script: 'https://games.example/assets/index-1.js' });
+    await vi.advanceTimersByTimeAsync(CLEAN_AFTER - 1);
+    expect(registration.active.postMessage).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2 * CLEAN_AFTER);
+    expect(registration.active.postMessage.mock.calls).toEqual([[{ clean: 'https://games.example/assets/index-1.js' }]]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('announces an update and reloads only once it is accepted and active', async () => {
   const registration = new FakeRegistration();
   registration.active = new FakeWorker();

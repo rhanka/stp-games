@@ -19,4 +19,4 @@ const scrollBack = takePlace();
 render(<App games={await loadGames()} version={version} />, document.getElementById('app')!);
 scrollBack();
 // The service worker exists only in a build.
-if (import.meta.env.PROD) keepUpToDate();
+if (import.meta.env.PROD) keepUpToDate(import.meta.url);

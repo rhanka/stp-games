@@ -23,8 +23,8 @@ export function catalogueIsIdle(): boolean {
 }
 
 /** Follows new versions: when the page starts, when it is visible again, and at each return to the catalogue. */
-export function keepUpToDate() {
-  void followUpdates({ mayReload: catalogueIsIdle, beforeReload: keepPlace });
+export function keepUpToDate(script?: string) {
+  void followUpdates({ mayReload: catalogueIsIdle, beforeReload: keepPlace, script });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) lookForUpdate();
   });

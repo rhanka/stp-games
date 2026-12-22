@@ -1,5 +1,7 @@
-import type { Plugin } from 'vite';
+import type { Logger, Plugin } from 'vite';
 import { readMovedTo } from './moved.ts';
+import type { Pack } from './pack.ts';
+import { type Bundle, checkBudgets, findCore, findPacks, type GameWeight, packsMeta, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -11,6 +13,8 @@ export interface FileSystem {
 async function sha256(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(data)));
 }
+
+const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCode(...(await sha256(data))))}`;
 
 /** Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
@@ -24,46 +28,76 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
   return nested.flat().sort();
 }
 
+/** Reads the files of each game in `directory`, and writes their list in the page. */
+export async function writePacks(fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>): Promise<Pack[]> {
+  const packs = await Promise.all(games.map(async ({ id, weight }): Promise<Pack> => ({
+    id,
+    ...(weight === 'large' && { large: true }),
+    files: await Promise.all(files.get(id)!.map(async (path) => {
+      const data = await fs.readFile(`${directory}/${path}`);
+      return [`./${encodeURI(path)}`, await integrityOf(data), data.length] as const;
+    })),
+  })));
+  packs.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const page = new TextDecoder().decode(await fs.readFile(`${directory}/index.html`));
+  if (page.split('</head>').length !== 2) throw new Error('index.html must contain </head> exactly once');
+  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs)}\n  </head>`));
+  return packs;
+}
+
 /**
  * Writes `sw.js` for the files found in `directory`. The list comes from the disk, not from the bundler, so it also
  * holds the files copied from `public/`. The version is a hash of the worker and of every file: same build, same version.
+ * The files that only large games need are listed apart: the worker keeps them only for a game that the player has downloaded.
  */
-export async function writeServiceWorker(fs: FileSystem, template: string, directory: string): Promise<void> {
-  const paths = (await listFiles(fs, directory)).filter(isPublished);
+export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = []): Promise<void> {
+  const small = new Set(packs.flatMap(({ large, files }) => (large ? [] : files.map(([path]) => path))));
+  const large = packs.filter((pack) => pack.large).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
+  const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
+  const paths = (await listFiles(fs, directory)).filter((path) => isPublished(path) && !apart.has(`./${encodeURI(path)}`));
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
   const files = await Promise.all(paths.map(async (path) => {
-    const digest = await sha256(await fs.readFile(`${directory}/${path}`));
-    return [path === 'index.html' ? './' : `./${encodeURI(path)}`, `sha256-${btoa(String.fromCharCode(...digest))}`];
+    return [path === 'index.html' ? './' : `./${encodeURI(path)}`, await integrityOf(await fs.readFile(`${directory}/${path}`))];
   }));
   const list = JSON.stringify(files, null, 2);
-  const digest = await sha256(new TextEncoder().encode(template + list));
+  const games = JSON.stringify(Object.fromEntries(large), null, 2);
+  const digest = await sha256(new TextEncoder().encode(template + list + games));
   const version = [...digest.slice(0, 6)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
   let worker = template;
-  for (const [placeholder, value] of [["'__VERSION__'", `'${version}'`], ["'__FILES__'", list]]) {
+  for (const [placeholder, value] of [["'__VERSION__'", `'${version}'`], ["'__FILES__'", list], ["'__GAMES__'", games]]) {
     if (worker.split(placeholder).length !== 2) throw new Error(`sw.js must contain ${placeholder} exactly once`);
     worker = worker.replace(placeholder, () => value);
   }
   await fs.writeFile(`${directory}/sw.js`, worker);
 }
 
-/** Publishes src/pwa/sw.js once the build has written everything else. */
-export function serviceWorker(): Plugin {
+/** Lists the files of the games and publishes src/pwa/sw.js, once the build has written everything else. `cards` gives the games. */
+export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = async () => []): Plugin {
   let root = '';
+  let logger: Logger;
   return {
     name: 'stp-games:service-worker',
     apply: 'build',
     configResolved(config) {
-      root = config.root;
+      ({ root, logger } = config);
       readMovedTo(config.env.VITE_MOVED_TO); // a wrong address must stop the build, not break the page
     },
     writeBundle: {
       order: 'post',
       sequential: true,
-      async handler({ dir }) {
+      async handler({ dir }, bundle) {
         if (!dir) throw new Error('The service worker needs an output directory');
+        const games = (await cards()).map(({ meta }) => meta);
+        const files = findPacks(bundle as unknown as Bundle, games);
+        const packs = await writePacks(this.fs, dir, games, files);
+        const sizes = new Map(await Promise.all(Object.keys(bundle).map(async (path) =>
+          [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
+        const core = [...findCore(bundle as unknown as Bundle), 'index.html'];
+        const coreSize = [...new Set(core)].reduce((sum, path) => sum + (sizes.get(path) ?? 0), 0);
+        logger.info(`Sizes as transferred\n${checkBudgets(coreSize, games, files, sizes)}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
-        await writeServiceWorker(this.fs, template, dir);
+        await writeServiceWorker(this.fs, template, dir, packs);
       },
     },
   };

@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { writeServiceWorker, type FileSystem } from './plugin';
-import template from './sw.js?raw';
-
-type Files = Record<string, string>;
-const bytes = (text: string) => new TextEncoder().encode(text);
+import { FakeCaches, publish, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
 const build: Files = {
   'index.html': '<script src="./assets/index-1.js">',
@@ -14,76 +10,8 @@ const build: Files = {
   'icons/deep/a b.svg': 'svg',
 };
 
-/** A build directory in memory. */
-function memory(files: Files): FileSystem {
-  const read = (path: string) => path.replace(/^dist\//, '');
-  return {
-    readdir: async (path) => {
-      const prefix = read(path);
-      const names = new Set(Object.keys(files).filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length).split('/')[0]));
-      return [...names].map((name) => ({ name, isDirectory: () => !(prefix + name in files) }));
-    },
-    readFile: async (path) => bytes(files[read(path)]),
-    writeFile: async (path, data) => void (files[read(path)] = data),
-  };
-}
-
-async function publish(source: Files, code = template): Promise<Files> {
-  const files = { ...source };
-  await writeServiceWorker(memory(files), code, 'dist');
-  return files;
-}
-
 const listOf = (site: Files): [string, string][] => JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(site['sw.js'])![1]);
 const versionOf = (site: Files) => /const VERSION = '(.*?)';/.exec(site['sw.js'])![1];
-
-class FakeCaches {
-  stores = new Map<string, Map<string, Response>>();
-  open = async (name: string) => {
-    const store = this.stores.get(name) ?? new Map<string, Response>();
-    this.stores.set(name, store);
-    return {
-      match: async (url: string) => store.get(url)?.clone(),
-      put: async (url: string, response: Response) => void store.set(url, response),
-    };
-  };
-  keys = async () => [...this.stores.keys()];
-  delete = async (name: string) => this.stores.delete(name);
-}
-
-/** Runs the published worker as a browser would, for the site found at `base`. */
-function start(site: Files, base: string, caches = new FakeCaches()) {
-  const listeners: Record<string, (event: unknown) => void> = {};
-  const fetch = vi.fn(async (input: string | { url: string }, options?: { integrity?: string }) => {
-    const path = decodeURI((typeof input === 'string' ? input : input.url).slice(base.length)) || 'index.html';
-    if (!(path in site)) return new Response('', { status: 404 });
-    if (options?.integrity) {
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(site[path])));
-      if (options.integrity !== `sha256-${btoa(String.fromCharCode(...digest))}`) throw new TypeError('Failed integrity check');
-    }
-    return new Response(site[path]);
-  });
-  const self = {
-    location: new URL('sw.js', base),
-    registration: { unregister: vi.fn(async () => true) },
-    skipWaiting: vi.fn(async () => {}),
-    addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener),
-  };
-  new Function('self', 'caches', 'fetch', site['sw.js'])(self, caches, fetch);
-
-  const run = async (type: string, event: object = {}) => {
-    let work: unknown;
-    listeners[type]({ ...event, waitUntil: (promise: unknown) => (work = promise) });
-    await work;
-  };
-  /** The text of the answer, or null when the worker leaves the request to the browser. */
-  const request = async (url: string, { mode = 'no-cors', method = 'GET' } = {}) => {
-    let answer: Promise<Response> | null = null;
-    listeners.fetch({ request: { url, mode, method }, respondWith: (promise: Promise<Response>) => (answer = promise) });
-    return answer && (await (answer as Promise<Response>)).text();
-  };
-  return { self, caches, fetch, run, request };
-}
 
 describe('file list', () => {
   it('holds every published file, at any depth', async () => {
@@ -134,25 +62,26 @@ describe.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])
     expect(await worker.request(`${new URL(base).origin}/other-site/`, { mode: 'navigate' })).toBeNull();
   });
 
-  it('keeps the old version until activation, then deletes only its own old caches', async () => {
+  it('takes over only when the browser says so, and touches no cache of another site', async () => {
     const first = start(await publish(build), base);
     await first.run('install');
     await first.run('activate');
     const others = [`stp-games ${base}preview/ 123`, 'another-site'];
     for (const name of others) await first.caches.open(name);
-    const [old] = await first.caches.keys();
 
-    const next = start(await publish({ ...build, 'assets/index-1.js': 'two' }), base, first.caches);
+    const windows: FakeWindow[] = [{ id: 'new', url: base }];
+    const { 'assets/index-1.js': _, ...rest } = build;
+    const next = start(await publish({ ...rest, 'index.html': '<script src="./assets/index-2.js">', 'assets/index-2.js': 'two' }), base, first.caches, windows);
     await next.run('install');
-    expect(await first.request(`${base}assets/index-1.js`)).toBe('one');
+    expect(await first.request(base, { mode: 'navigate' })).toBe(build['index.html']);
     expect(next.self.skipWaiting).not.toHaveBeenCalled();
-
     await next.run('activate');
+    expect(next.self.clients.claim).toHaveBeenCalledOnce();
+    expect(await next.request(base, { mode: 'navigate' })).toContain('index-2');
+    await next.run('message', { data: { clean: `${base}assets/index-2.js` }, source: windows[0] });
     const names = await next.caches.keys();
-    expect(names).not.toContain(old);
     expect(names).toEqual(expect.arrayContaining(others));
     expect(names).toHaveLength(others.length + 1);
-    expect(await next.request(`${base}assets/index-1.js`)).toBe('two');
   });
 });
 
@@ -227,5 +156,169 @@ describe('deployments', () => {
     expect(await worker.caches.keys()).toEqual([]);
     expect(worker.self.registration.unregister).toHaveBeenCalledOnce();
     expect(await worker.request(base, { mode: 'navigate' })).toBeNull();
+  });
+});
+
+describe('games', () => {
+  const base = 'https://rhanka.github.io/stp-games/';
+  const kept = (id: string) => `${base}kept/${id}`;
+  const page = (version: string) => ({ 'index.html': `<head></head>${version}`, 'icons/icon.svg': 'svg' });
+  const one: Files = {
+    ...page('1'), 'assets/index-aaaaaaa1.js': 'page 1', 'assets/small-aaaaaaa1.js': 'small 1',
+    'assets/big-aaaaaaa1.js': 'big 1', 'assets/model-aaaaaaaa.bin': 'model', 'assets/shared-aaaaaaaa.js': 'shared', 'assets/huge-aaaaaaa1.js': 'huge',
+  };
+  const two: Files = {
+    ...page('2'), 'assets/index-bbbbbbb2.js': 'page 2', 'assets/small-bbbbbbb2.js': 'small 2',
+    'assets/big-bbbbbbb2.js': 'big 2', 'assets/model-aaaaaaaa.bin': 'model', 'assets/shared-aaaaaaaa.js': 'shared', 'assets/huge-aaaaaaa1.js': 'huge',
+  };
+  const games = (end: string): Games => ({
+    small: { files: [`assets/small-${end}.js`, 'assets/shared-aaaaaaaa.js'] },
+    big: { weight: 'large', files: [`assets/big-${end}.js`, 'assets/model-aaaaaaaa.bin', 'assets/shared-aaaaaaaa.js'] },
+    huge: { weight: 'large', files: ['assets/huge-aaaaaaa1.js'] },
+  });
+  const script = (path: string) => ({ data: { clean: base + path } });
+
+  /** The first version, installed, with the game `big` kept as src/pwa/library.ts does. */
+  async function playing(windows: FakeWindow[] = []) {
+    const first = start(await publish(one, template, games('aaaaaaa1')), base, new FakeCaches(), windows);
+    await first.run('install');
+    await first.run('activate');
+    const cache = await first.caches.open(`stp-games ${base} games`);
+    for (const path of ['assets/big-aaaaaaa1.js', 'assets/model-aaaaaaaa.bin']) await cache.put(base + path, new Response(one[path]));
+    await cache.put(kept('big'), new Response(''));
+    return first;
+  }
+  const deploy = async (first: { caches: FakeCaches }, windows: FakeWindow[] = [], site = two) =>
+    start(await publish(site, template, games('bbbbbbb2')), base, first.caches, windows);
+
+  it('installs the page and the small games, and no large one', async () => {
+    const site = await publish(one, template, games('aaaaaaa1'));
+    const worker = start(site, base);
+    await worker.run('install');
+    expect(worker.caches.paths(base)).toEqual(['', 'assets/index-aaaaaaa1.js', 'assets/shared-aaaaaaaa.js', 'assets/small-aaaaaaa1.js', 'icons/icon.svg']);
+    // A large game comes from the network, through the worker.
+    expect(await worker.request(`${base}assets/huge-aaaaaaa1.js`)).toBe('huge');
+  });
+
+  it('writes in the page the files of every game, with their size, the same for the same build', async () => {
+    const site = await publish(one, template, games('aaaaaaa1'));
+    const packs = JSON.parse(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1]);
+    expect(packs.map(({ id, large }: { id: string; large?: true }) => [id, large])).toEqual([['big', true], ['huge', true], ['small', undefined]]);
+    expect(packs[2].files[0]).toEqual(['./assets/small-aaaaaaa1.js', expect.stringMatching(/^sha256-.{44}$/), 7]);
+    expect(await publish(one, template, games('aaaaaaa1'))).toEqual(site);
+  });
+
+  it('updates a kept game with the version, asks only for the changed files, and leaves the other games', async () => {
+    const first = await playing();
+    const next = await deploy(first);
+    await next.run('install');
+    expect(next.fetch.mock.calls.map(([url]) => (url as string).slice(base.length)).sort()).toEqual([
+      '', 'assets/big-bbbbbbb2.js', 'assets/index-bbbbbbb2.js', 'assets/small-bbbbbbb2.js',
+    ]);
+    next.fetch.mockClear();
+    for (const path of games('bbbbbbb2').big.files) expect(await next.request(base + path)).toBe(two[path]);
+    expect(next.fetch).not.toHaveBeenCalled();
+    expect(next.caches.paths(base)).not.toContain('assets/huge-aaaaaaa1.js');
+  });
+
+  it('keeps the previous version when a file of a kept game is missing, then asks for that file only', async () => {
+    const first = await playing();
+    const { 'assets/big-bbbbbbb2.js': late, ...partial } = await publish(two, template, games('bbbbbbb2'));
+    await expect(start(partial, base, first.caches).run('install')).rejects.toThrow('404');
+    expect(await first.request(`${base}assets/big-aaaaaaa1.js`)).toBe('big 1');
+    const next = start({ ...partial, 'assets/big-bbbbbbb2.js': late }, base, first.caches);
+    await next.run('install');
+    expect(next.fetch.mock.calls.map(([url]) => url)).toEqual([`${base}assets/big-bbbbbbb2.js`]);
+  });
+
+  it('downloads again a stored file that is damaged, instead of copying it', async () => {
+    const first = await playing();
+    for (const [name, store] of first.caches.stores) if (!name.endsWith('games')) store.set(`${base}assets/shared-aaaaaaaa.js`, new Response('damaged'));
+    const next = await deploy(first);
+    await next.run('install');
+    expect(await next.request(`${base}assets/shared-aaaaaaaa.js`)).toBe('shared');
+  });
+
+  it('is not ready when a file was removed during the install', async () => {
+    const first = await playing();
+    const next = await deploy(first);
+    const { open } = first.caches;
+    first.caches.open = async (name) => {
+      const cache = await open(name);
+      return { ...cache, put: async (url, response) => {
+        await cache.put(url, response);
+        if (url.endsWith('big-bbbbbbb2.js')) await cache.delete(url);
+      } };
+    };
+    await expect(next.run('install')).rejects.toThrow('Lost during the install');
+  });
+
+  it('gives every file of its version to an old page, without the network, for as long as it is open', async () => {
+    const old = { id: 'old', url: `${base}#/jeu/big` };
+    const fresh = { id: 'new', url: base };
+    const windows = [old];
+    const first = await playing(windows);
+    const next = await deploy(first, windows);
+    await next.run('install');
+    await next.run('activate');
+    windows.push(fresh);
+    await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: fresh });
+    // From now on, the new worker answers the old page too.
+    next.fetch.mockClear();
+    for (const { files } of [games('aaaaaaa1').small, games('aaaaaaa1').big]) {
+      for (const path of files) expect(await next.request(base + path)).toBe(one[path]);
+    }
+    expect(next.fetch).not.toHaveBeenCalled();
+    // A file that no cache has is never replaced with one of another version.
+    expect((await next.respond(`${base}assets/other-aaaaaaa1.js`))!.status).toBe(404);
+
+    // The new page is alone: the older files go, the kept game and its unchanged files stay.
+    windows.shift();
+    await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: fresh });
+    expect(next.caches.paths(base, 'games')).toEqual(['assets/big-bbbbbbb2.js', 'assets/model-aaaaaaaa.bin', 'kept/big']);
+    expect((await next.caches.keys()).filter((name) => name.includes(base))).toHaveLength(2);
+  });
+
+  it('never cleans for an old page, beside another window, or while a newer version is on its way', async () => {
+    const windows: FakeWindow[] = [{ id: 'only', url: base }];
+    const first = await playing(windows);
+    const next = await deploy(first, windows);
+    await next.run('install');
+    await next.run('activate');
+    const before = next.caches.paths(base);
+    const nothing = async (message: object) => {
+      await next.run('message', message);
+      expect(next.caches.paths(base)).toEqual(before);
+    };
+    await nothing({ ...script('assets/index-aaaaaaa1.js'), source: windows[0] });
+    windows.push({ id: 'other', url: `${base}#/jeu/small` });
+    await nothing({ ...script('assets/index-bbbbbbb2.js'), source: windows[0] });
+    windows.pop();
+    for (const state of ['installing', 'waiting'] as const) {
+      next.self.registration[state] = {};
+      await nothing({ ...script('assets/index-bbbbbbb2.js'), source: windows[0] });
+      next.self.registration[state] = null;
+    }
+    // A page of another site of the same origin does not count.
+    windows.push({ id: 'elsewhere', url: 'https://rhanka.github.io/other/' });
+    await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: windows[0] });
+    expect(next.caches.paths(base)).not.toContain('assets/small-aaaaaaa1.js');
+  });
+
+  it('keeps an interrupted download for later', async () => {
+    const windows = [{ id: 'only', url: base }];
+    const first = await playing(windows);
+    await (await first.caches.open(`stp-games ${base} games`)).delete(kept('big'));
+    await first.run('message', { ...script('assets/index-aaaaaaa1.js'), source: windows[0] });
+    expect(first.caches.paths(base, 'games')).toEqual(['assets/big-aaaaaaa1.js', 'assets/model-aaaaaaaa.bin']);
+  });
+
+  it('deletes the large games too when it is retired', async () => {
+    const first = await playing();
+    const retired = start(await publish(one, template.replace('const RETIRED = false;', 'const RETIRED = true;'), games('aaaaaaa1')), base, first.caches);
+    await retired.run('install');
+    await retired.run('activate');
+    expect(await retired.caches.keys()).toEqual([]);
+    expect(retired.self.clients.claim).not.toHaveBeenCalled();
   });
 });

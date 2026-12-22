@@ -16,12 +16,15 @@ function gitVersion() {
   }
 }
 
+const catalogue = gameCatalogue();
+
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), gameCatalogue(), serviceWorker()],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), catalogue, serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
+    assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
