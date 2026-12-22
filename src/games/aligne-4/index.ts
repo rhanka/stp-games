@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
-import { chooseColumn, type Level } from './computer';
+import { createThinker, type Level, type Thinker } from './computer';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, ROWS, winningCells, type Player } from './rules';
 import { replay, tutorial } from './tutorial';
 
@@ -12,7 +12,6 @@ const VIEW = { width: COLUMNS * CELL, height: TOP + ROWS * CELL };
 const RADIUS = 19;
 
 const GRAVITY = 2600; // logical units per second squared
-const THINKING = 0.45; // seconds, so that the move of the computer can be followed
 const CELEBRATION = 0.9; // seconds between the last move and the end of the round
 
 const NAMES: Record<Player, string> = { 1: 'Ronds', 2: 'Croix' };
@@ -29,7 +28,7 @@ function create(ctx: GameContext): GameInstance {
   let player: Player = prepared.length % 2 === 0 ? 1 : 2;
   let column = 3;
   let falling: { cell: number; player: Player; y: number; speed: number } | null = null;
-  let thinking = 0;
+  let thinker: Thinker | null = null; // only during the turn of the computer
   let pressed = false;
   let blocks = false; // the falling piece takes the cell that would make the other side win
   let winners: number[] = [];
@@ -83,7 +82,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     player = opponent(player);
-    thinking = THINKING;
+    thinker = player === computer ? createThinker(board, player, level, ctx.random) : null;
     status.value = turnText();
   };
 
@@ -119,9 +118,11 @@ function create(ctx: GameContext): GameInstance {
     } else if (ending) {
       ending.delay -= dt;
       if (ending.delay <= 0) outcome.value = ending.outcome;
-    } else if (player === computer) {
-      thinking -= dt;
-      if (thinking <= 0) play(chooseColumn(board, player, level, ctx.random));
+    } else if (thinker) {
+      const target = thinker.think();
+      if (target === null) return;
+      thinker = null;
+      play(target);
     }
   };
 
@@ -193,7 +194,11 @@ const module: GameModule = {
       {
         id: 'niveau',
         label: 'Niveau de l’ordinateur',
-        choices: [{ value: 'facile', label: 'Facile' }, { value: 'difficile', label: 'Difficile' }],
+        choices: [
+          { value: 'facile', label: 'Facile' },
+          { value: 'moyen', label: 'Moyen' },
+          { value: 'difficile', label: 'Difficile' },
+        ],
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
       },

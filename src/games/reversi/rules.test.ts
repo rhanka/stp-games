@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { NODES_PER_SLICE, evaluate, planExpertMove, planMove } from './ai';
+import type { AiLevel } from './ai';
 import {
   applyMove,
   countDiscs,
@@ -10,9 +11,10 @@ import {
   initialBoard,
   isTerminal,
   legalMoves,
+  opponent,
   resolveTurn,
 } from './rules';
-import type { Board, Cell } from './rules';
+import type { Board, Cell, Player } from './rules';
 
 function boardWith(setup: (put: (row: number, column: number, player: 0 | 1) => void) => void): Cell[] {
   const board: Cell[] = Array.from({ length: 64 }, () => null);
@@ -171,9 +173,9 @@ describe('pass and end of game', () => {
 });
 
 describe('computer opponent', () => {
-  it('always returns a legal move at both levels', () => {
+  it('always returns a legal move at the three levels', () => {
     const board = initialBoard();
-    for (const level of ['facile', 'confirme'] as const) {
+    for (const level of ['facile', 'moyen', 'difficile'] as const) {
       const move = drain(planMove(board, 0, level, createRandom(11)));
       expect(move).not.toBeNull();
       expect(legalMoves(board, 0).map((candidate) => candidate.index)).toContain(move!.index);
@@ -218,9 +220,86 @@ describe('computer opponent', () => {
     expect(evaluate(withCorner, 0)).toBeGreaterThan(evaluate(plain, 0));
   });
 
+  it('scores a board from each side as exact opposites', () => {
+    // Evaluation is a zero-sum score: swapping the perspective player must only
+    // flip the sign, including where a rival disc sits beside a taken corner.
+    const boards: Board[] = [
+      initialBoard(),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(1, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+        put(1, 0, 0);
+        put(1, 1, 1);
+        put(3, 3, 0);
+        put(3, 4, 1);
+      }),
+      boardWith((put) => {
+        put(7, 7, 1);
+        put(7, 6, 0);
+        put(6, 7, 0);
+      }),
+      boardWith((put) => {
+        put(0, 7, 1);
+        put(0, 6, 0);
+        put(1, 6, 1);
+      }),
+      boardWith((put) => {
+        put(7, 0, 0);
+        put(6, 1, 1);
+        put(6, 0, 0);
+        put(7, 1, 1);
+      }),
+      boardWith((put) => {
+        put(0, 0, 0);
+        put(0, 1, 1);
+        put(7, 7, 1);
+        put(6, 6, 0);
+        put(6, 7, 1);
+      }),
+    ];
+    for (const board of boards) {
+      expect(evaluate(board, 0) === -evaluate(board, 1)).toBe(true);
+    }
+  });
+
   it('keeps the search slice small enough to yield during a usual search', () => {
     // At 1024 nodes no tested position ever reached a yield; keep the slice well under a search.
     expect(NODES_PER_SLICE).toBeLessThanOrEqual(128);
+  });
+
+  it('answers moyen and difficile within 300 ms on a crowded middle-game board', () => {
+    // Seeded random play down to 24 empty squares (40 discs on the board), then
+    // time each searched level's full answer on the side to move.
+    const rand = createRandom(77);
+    let board: Board = initialBoard();
+    let current: Player = 0;
+    while (board.filter((cell) => cell === null).length > 24) {
+      const moves = legalMoves(board, current);
+      if (moves.length === 0) {
+        current = opponent(current);
+        continue;
+      }
+      board = applyMove(board, current, moves[Math.floor(rand() * moves.length)].index)!.board;
+      current = opponent(current);
+    }
+    if (legalMoves(board, current).length === 0) current = opponent(current);
+    expect(board.filter((cell) => cell === null)).toHaveLength(24);
+    for (const level of ['moyen', 'difficile'] as const) {
+      const started = performance.now();
+      const move = drain(planMove(board, current, level, createRandom(5)));
+      const answerMs = performance.now() - started;
+      expect(move).not.toBeNull();
+      expect(legalMoves(board, current).map((candidate) => candidate.index)).toContain(move!.index);
+      expect(answerMs).toBeLessThan(300);
+    }
   });
 
   it('repeats the same move for the same seed', () => {
@@ -228,5 +307,76 @@ describe('computer opponent', () => {
     const first = drain(planMove(board, 0, 'facile', createRandom(42)));
     const second = drain(planMove(board, 0, 'facile', createRandom(42)));
     expect(second!.index).toBe(first!.index);
+  });
+});
+
+/**
+ * Seeded level series: every game alternates which colour the first named
+ * strategy plays, and each side draws its randomness from its own stream.
+ * `greedy` stands in for a child who watches corners and mobility on each
+ * move (one-ply evaluation, no lookahead); `random` plays any legal move.
+ */
+type Strategy = AiLevel | 'greedy' | 'random';
+
+function chooseMove(board: Board, player: 0 | 1, strategy: Strategy, rand: () => number): number | null {
+  const moves = legalMoves(board, player);
+  if (moves.length === 0) return null;
+  if (strategy === 'random') return moves[Math.floor(rand() * moves.length)].index;
+  if (strategy === 'greedy') {
+    let best = moves[0].index;
+    let bestScore = -Infinity;
+    for (const move of moves) {
+      const score = evaluate(applyMove(board, player, move.index)!.board, player) + rand() * 0.01;
+      if (score > bestScore) {
+        bestScore = score;
+        best = move.index;
+      }
+    }
+    return best;
+  }
+  const planned = drain(planMove(board, player, strategy, rand));
+  return planned ? planned.index : null;
+}
+
+/** Wins for strategy `a` over `games` seeded games against `b`, colours alternated. Draws count for neither. */
+function seriesWins(a: Strategy, b: Strategy, games: number, seedBase: number): number {
+  let wins = 0;
+  for (let i = 0; i < games; i++) {
+    const aPlayer: 0 | 1 = i % 2 === 0 ? 0 : 1;
+    const randA = createRandom((seedBase + i) * 2 + 1);
+    const randB = createRandom((seedBase + i) * 2 + 2);
+    let board: Board = initialBoard();
+    let current: 0 | 1 = 0;
+    for (let turn = 0; turn < 300; turn++) {
+      const index = chooseMove(board, current, current === aPlayer ? a : b, current === aPlayer ? randA : randB);
+      if (index === null) {
+        if (legalMoves(board, current === 0 ? 1 : 0).length === 0) break;
+        current = current === 0 ? 1 : 0;
+        continue;
+      }
+      board = applyMove(board, current, index)!.board;
+      current = current === 0 ? 1 : 0;
+    }
+    const counts = countDiscs(board);
+    const winner = counts[0] === counts[1] ? null : counts[0] > counts[1] ? 0 : 1;
+    if (winner === aPlayer) wins++;
+  }
+  return wins;
+}
+
+describe('level series', () => {
+  it('moyen beats facile in a clear majority of 12 seeded games, colours alternated', () => {
+    expect(seriesWins('moyen', 'facile', 12, 3000)).toBeGreaterThanOrEqual(8);
+  });
+
+  it('difficile beats moyen in a clear majority of 12 seeded games, colours alternated', () => {
+    expect(seriesWins('difficile', 'moyen', 12, 4000)).toBeGreaterThanOrEqual(8);
+  }, 30000);
+
+  it('facile is beatable by a greedy child yet not absurd against random play', () => {
+    // A child playing one-ply corner/mobility moves wins most of 40 games...
+    expect(seriesWins('greedy', 'facile', 40, 2000)).toBeGreaterThanOrEqual(24);
+    // ...while facile still wins most games against a purely random opponent.
+    expect(seriesWins('facile', 'random', 40, 1000)).toBeGreaterThanOrEqual(24);
   });
 });
