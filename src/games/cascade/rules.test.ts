@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import type { Color, Theme } from '../../gl/types';
+import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme, type DrawCall } from '../../core/testing';
 import game from './index';
 import { BUTTONS, CELL, VIEW, WELL, buttonAt, type ButtonId } from './layout';
 import {
@@ -7,6 +8,7 @@ import {
   fits, landPiece, levelFor, lockPiece, movePiece, placedCells, removeAndSettle, rotatePiece, type Grid, type Kind,
   type Piece,
 } from './rules';
+import { DROP_TIME } from './state';
 import { LOCK_DELAY, createSession, describeClears, type CascadeInstance } from './session';
 
 const [PAIR, STICK, CORNER, SQUARE, FORK] = SHAPES;
@@ -508,27 +510,6 @@ describe('contract', () => {
     }
   });
 
-  it('draws the landing shadow as an empty outline with readable symbols', () => {
-    const luminance = (color: readonly number[]) => {
-      const [red, green, blue] = color.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    for (const kind of KINDS) {
-      const instance = session();
-      give(instance, createPiece(PAIR, kind));
-      const r = createRecordingRenderer(VIEW);
-      instance.render(r);
-      const start = r.calls.findIndex((call) => call.method === 'rect' && call.args[0] < WELL.x + WELL.width
-        && call.args[1] > WELL.y + (ROWS - 1) * CELL && call.args[1] < WELL.y + WELL.height);
-      const [box, symbol] = r.calls.slice(start);
-      expect(box.method === 'rect' && box.args[5]?.stroke).toBeGreaterThan(0);
-      const color = symbol.method === 'poly' ? symbol.args[1] : symbol.method === 'circle' ? symbol.args[3] : null;
-      const surface = r.theme.surface;
-      const seen = color!.slice(0, 3).map((c, i) => c * color![3] + surface[i] * (1 - color![3]));
-      expect((luminance(surface) + 0.05) / (luminance(seen) + 0.05), kind).toBeGreaterThanOrEqual(3);
-    }
-  });
-
   it('shows the tiles to be cleared at first, with reduced motion too', () => {
     const instance = session(well('ldsold..'));
     give(instance, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
@@ -554,4 +535,188 @@ describe('contract', () => {
     });
     expect(new Set(outlines).size).toBe(KINDS.length);
   });
+});
+
+const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
+
+/** Fixed copy of the dark default theme, converted from oklch() to sRGB, for the colours used in the well. */
+const darkTheme: Theme = {
+  ...testTheme,
+  dark: true,
+  background: hex(0x080c10), surface: hex(0x0f141a), raised: hex(0x13191f), inverse: hex(0xeff2f5),
+  text: hex(0xeff2f5), textMuted: hex(0x8a939d), textInverse: hex(0x080c10), borderStrong: hex(0x474e56),
+  pieces: [hex(0x5386ac), hex(0xe89b3e), ...testTheme.pieces.slice(2, 4), hex(0x53af65), ...testTheme.pieces.slice(5)] as unknown as Theme['pieces'],
+};
+
+const luminance = (color: Color): number => {
+  const [red, green, blue] = color.slice(0, 3).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+const contrast = (a: Color, b: Color): number => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+/** What the player sees of `color` drawn over an opaque `under`. */
+const over = (color: Color, under: Color): Color => {
+  const at = (i: 0 | 1 | 2) => color[i] * color[3] + under[i] * (1 - color[3]);
+  return [at(0), at(1), at(2), 1];
+};
+
+describe.each([['light', testTheme], ['dark', darkTheme]] as const)('landing shadow, %s theme', (_name, theme) => {
+  const colorOf = (call: DrawCall): Color => (
+    call.method === 'rect' || call.method === 'text' ? call.args[4]
+      : call.method === 'circle' ? call.args[3]
+        : call.method === 'line' ? call.args[5]
+          : call.method === 'poly' ? call.args[1] : theme.background
+  );
+  const centreOf = (call: DrawCall): readonly [number, number] => {
+    if (call.method === 'rect') return [call.args[0] + call.args[2] / 2, call.args[1] + call.args[3] / 2];
+    if (call.method === 'line') return [(call.args[0] + call.args[2]) / 2, (call.args[1] + call.args[3]) / 2];
+    if (call.method === 'circle') return [call.args[0], call.args[1]];
+    if (call.method === 'poly') {
+      const mean = (odd: number) => call.args[0].filter((_, i) => i % 2 === odd).reduce((a, b) => a + b, 0) / (call.args[0].length / 2);
+      return [mean(0), mean(1)];
+    }
+    return [-1, -1];
+  };
+  /** Everything drawn on the inside of the well, in order, without the well itself. */
+  const frame = (instance: CascadeInstance, reducedMotion = false) => {
+    const r = Object.assign(createRecordingRenderer({ ...VIEW, reducedMotion }), { theme });
+    instance.render(r);
+    return r.calls.filter((call) => {
+      if (call.method === 'rect' && call.args[3] >= WELL.height) return false;
+      const [x, y] = centreOf(call);
+      return x > WELL.x && x < WELL.x + WELL.width && y > WELL.y && y < WELL.y + WELL.height;
+    });
+  };
+  const inRows = (calls: DrawCall[], from: number, to: number) => calls.filter((call) => {
+    const row = (centreOf(call)[1] - WELL.y) / CELL;
+    return row >= from && row < to;
+  });
+  /** The dashes are the only lines in a frame whose symbols are drops. */
+  const isDash = (call: DrawCall) => call.method === 'line';
+  const falling = (kind: Kind, grid?: Grid) => {
+    const instance = session(grid);
+    give(instance, createPiece(PAIR, kind));
+    return instance;
+  };
+
+  it('has no symbol, no solid fill and no relief, only faint light and dashes', () => {
+    for (const kind of KINDS) {
+      const shadow = inRows(frame(falling(kind)), 1, ROWS);
+      expect(shadow.some(isDash)).toBe(true);
+      for (const call of shadow) {
+        expect(['rect', 'line']).toContain(call.method);
+        expect(colorOf(call)[3]).toBeLessThanOrEqual(call.method === 'rect' ? 0.1 : 0.4);
+        // Neutral: the same ink whatever the piece.
+        expect(colorOf(call).slice(0, 3)).toEqual(theme.text.slice(0, 3));
+      }
+      // One light per column, with nothing stacked on it: no relief.
+      expect(shadow.filter((call) => call.method === 'rect')).toHaveLength(2);
+    }
+  });
+
+  it('goes around the whole piece and fills its landing cells', () => {
+    const calls = inRows(frame(falling('drop')), 1, ROWS);
+    // A pair has six outer sides of three dashes, all inside the last row.
+    const dashes = calls.filter(isDash);
+    expect(dashes).toHaveLength(18);
+    expect(inRows(dashes, ROWS - 1, ROWS)).toHaveLength(18);
+    for (const call of calls) {
+      if (call.method !== 'rect') continue;
+      expect(call.args[1]).toBe(WELL.y + CELL);
+      expect(call.args[1] + call.args[3]).toBe(WELL.y + WELL.height);
+    }
+  });
+
+  it('is drawn behind the locked pieces and the falling piece', () => {
+    const calls = frame(falling('drop', well('d.......')));
+    const lastDash = calls.findLastIndex(isDash);
+    const symbols = calls.flatMap((call, i) => (call.method === 'poly' ? [i] : []));
+    // One locked drop, then the two of the falling piece.
+    expect(symbols).toHaveLength(3);
+    expect(lastDash).toBeGreaterThan(-1);
+    expect(lastDash).toBeLessThan(symbols[0]);
+    expect(centreOf(calls[symbols[0]])[1]).toBeGreaterThan(WELL.y + (ROWS - 1) * CELL);
+    expect(centreOf(calls[symbols[2]])[1]).toBeLessThan(WELL.y + CELL);
+  });
+
+  it('is visible but much weaker than the falling piece, itself stronger than a locked one', () => {
+    for (const kind of KINDS) {
+      const calls = frame(falling(kind, well(`${kind === 'stone' ? 'o' : kind[0]}.......`)));
+      const fills = (from: number, to: number) => inRows(calls, from, to)
+        .flatMap((call) => (call.method === 'rect' && !call.args[5]?.stroke && call.args[5]?.radius === CELL * 0.2 ? [call.args[4]] : []));
+      const [shade, face] = fills(0, 1);
+      const [locked] = fills(ROWS - 1, ROWS);
+      const lights = calls.filter((call) => call.method === 'rect' && call.args[3] > CELL * 2);
+      const light = over(colorOf(lights[0]), theme.surface);
+      const dash = over(colorOf(inRows(calls, ROWS - 1, ROWS).find(isDash)!), light);
+
+      expect(face[3]).toBe(1);
+      expect(contrast(shade, face), 'relief').toBeGreaterThan(1.5);
+      const piece = contrast(face, theme.surface);
+      expect(piece, 'piece').toBeGreaterThanOrEqual(3);
+      expect(piece, 'piece against a locked one').toBeGreaterThan(2 * contrast(over(locked, theme.surface), theme.surface));
+      const outline = contrast(dash, theme.surface);
+      expect(outline, 'outline').toBeGreaterThan(1.8);
+      expect(outline, 'outline').toBeLessThan(piece / 1.4);
+      expect(contrast(light, theme.surface), 'light').toBeGreaterThan(1.1);
+      expect(contrast(light, theme.surface), 'light').toBeLessThan(1.3);
+      // The empty shadow keeps its outline readable next to the pale fill of a locked piece.
+      expect(contrast(dash, over(locked, theme.surface)), 'outline against a locked fill').toBeGreaterThan(1.5);
+    }
+  });
+
+  it('disappears when the piece touches or overlaps its landing place', () => {
+    const upright = rotatePiece(emptyGrid(), { ...createPiece(STICK, 'drop'), y: 3 })!;
+    for (const [piece, height] of [[createPiece(PAIR, 'drop'), 1], [upright, 3]] as const) {
+      const landed = landPiece(emptyGrid(), piece);
+      for (let rows = 0; rows <= height + 1; rows++) {
+        const instance = session();
+        give(instance, { ...landed, y: landed.y - rows });
+        const calls = frame(instance);
+        const faint = calls.filter((call) => call.method === 'rect' && !call.args[5]);
+        expect(calls.some(isDash), `${rows} rows above`).toBe(rows > height);
+        expect(faint.length > 0, `${rows} rows above`).toBe(rows > height);
+      }
+    }
+  });
+
+  it('links an instant drop to its landing place, without changing the timing', () => {
+    const instance = falling('drop');
+    press(instance, 'primary');
+    expect(instance.state).toMatchObject({ phase: 'fall', time: 0 });
+    // Only the trail reaches the landed cells: the next piece stays above them.
+    const trail = (reducedMotion: boolean) => frame(instance, reducedMotion).flatMap((call) => (
+      call.method === 'rect' && !call.args[5] && call.args[1] + call.args[3] === WELL.y + WELL.height ? [call] : []
+    ));
+    const [first, second] = trail(false);
+    expect(trail(false)).toHaveLength(2);
+    expect([first.args[0], second.args[0]]).toEqual([WELL.x + 3 * CELL, WELL.x + 4 * CELL]);
+    expect(first.args[1]).toBe(WELL.y + CELL);
+    expect(contrast(over(first.args[4], theme.surface), theme.surface)).toBeGreaterThan(1.5);
+    const calls = frame(instance);
+    expect(calls.indexOf(calls.find((call) => call.method === 'poly')!)).toBeGreaterThan(calls.findLastIndex((call) => call.method === 'rect' && !call.args[5]));
+
+    const still = trail(true);
+    advance(instance, DROP_TIME / 2);
+    expect(trail(false)[0].args[4][3]).toBeLessThan(first.args[4][3]);
+    // Reduced motion: visible, and the same until it goes.
+    expect(still[0].args[4][3]).toBeGreaterThan(0.1);
+    expect(trail(true)).toEqual(still);
+    advance(instance, DROP_TIME / 2 + 0.05);
+    expect(instance.state.drop).toBeNull();
+    expect([...trail(false), ...trail(true)]).toEqual([]);
+  });
+
+  it('leaves no trail when the piece was already down', () => {
+    const instance = session();
+    give(instance, landPiece(emptyGrid(), createPiece(PAIR, 'drop')));
+    press(instance, 'primary');
+    expect(instance.state.drop).toBeNull();
+  });
+});
+
+it('explains the shadow in the rules', () => {
+  expect(game.meta.rules).toContain('Le contour en pointillé montre où la pièce va se poser.');
 });

@@ -4,6 +4,7 @@ import { optionApplies, resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
 import { GameIntro } from './catalogue/GameIntro';
 import { Button, Choice } from './components';
+import { HowToPlay } from './HowToPlay';
 import { shortage } from './learning/minutes';
 import { MinutesLeft } from './learning/MinutesText';
 import { learning } from './learning/store';
@@ -29,12 +30,36 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
     form.current.querySelector<HTMLElement>('button[type="submit"]')?.focus();
   });
 
+  const [help, setHelp] = useState(false);
+  const helpButton = useRef<HTMLButtonElement>(null);
+  const helpShown = useRef(false);
+  useEffect(() => {
+    // The focus comes back to the button that opened the help. The pause panel places its own.
+    if (!help && helpShown.current) helpButton.current?.focus();
+    helpShown.current = help;
+  }, [help]);
+
   const state = session.state.value;
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
   // Not read during a round: the minutes change every second.
   const reason = !inRound && rules.minutes.limited.value ? shortage(learning.state.value, Date.now()) : null;
   useClock(reason ? 30_000 : null); // midnight opens the games again
-  if (inRound) return <PlayScreen meta={meta} session={session} state={state} minutes={rules.minutes} />;
+  if (help) {
+    // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
+    return (
+      <HowToPlay
+        module={module}
+        playLabel={inRound ? 'Reprendre' : 'Jouer'}
+        onPlay={() => {
+          setHelp(false);
+          if (inRound) session.resume();
+          else session.start(options);
+        }}
+        onLeave={() => setHelp(false)}
+      />
+    );
+  }
+  if (inRound) return <PlayScreen meta={meta} session={session} state={state} minutes={rules.minutes} onHelp={() => setHelp(true)} />;
   if (reason) {
     return (
       <TimeUp
@@ -77,7 +102,10 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
             onChange={(value) => setOptions({ ...options, [option.id]: value })}
           />
         ))}
-        <Button type="submit" tone="primary">Jouer</Button>
+        <div class="actions">
+          <Button type="submit" tone="primary">Jouer</Button>
+          <button ref={helpButton} type="button" class="button button-secondary" onClick={() => setHelp(true)}>Comment jouer</button>
+        </div>
       </form>
       <h2>Règles</h2>
       <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>

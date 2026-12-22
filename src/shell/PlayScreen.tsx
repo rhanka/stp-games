@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { Button, ButtonLink } from './components';
+import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
 import type { RoundRules } from './roundPolicy';
@@ -14,9 +14,10 @@ interface PlayScreenProps {
   session: Session;
   state: RoundState;
   minutes: RoundRules['minutes'];
+  onHelp(): void;
 }
 
-export function PlayScreen({ meta, session, state, minutes }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -49,17 +50,20 @@ export function PlayScreen({ meta, session, state, minutes }: PlayScreenProps) {
           {score !== null && <p class="score">Score : {score}</p>}
           {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
         </header>
-        <p class="status" role="status">{game.status}</p>
+        <Message>
+          <p class="status" role="status">{game.status}</p>
+          {game.hint && <p class="hint">{game.hint}</p>}
+        </Message>
         <RoundNotice minutes={minutes} />
         <GameCanvas meta={meta} session={session} />
         {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} />}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
     </main>
   );
 }
 
-function PausePanel({ meta, session, minutes }: Omit<PlayScreenProps, 'state'>) {
+function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -72,6 +76,7 @@ function PausePanel({ meta, session, minutes }: Omit<PlayScreenProps, 'state'>) 
           ? <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
           : <p class="notice" role="alert">{blocked}</p>}
         {minutes.limited.value && <MinutesLeft />}
+        <Button onClick={onHelp}>Comment jouer</Button>
         <Button onClick={session.restart}>Recommencer</Button>
         <Button onClick={session.stop}>Quitter la partie</Button>
         <details>

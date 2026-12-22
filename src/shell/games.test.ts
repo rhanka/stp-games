@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
 import type { GameModule } from '../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press } from '../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
@@ -51,6 +51,7 @@ for (const [path, module] of Object.entries(modules)) {
     it('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
+        expect(game.render3d, 'the pictures are drawn in 2D').toBeUndefined();
         const r = createRecordingRenderer(meta.view);
         game.render(r);
         expect(Math.min(area.x, area.y)).toBeGreaterThanOrEqual(0);
@@ -62,6 +63,10 @@ for (const [path, module] of Object.entries(modules)) {
       const first = draw();
       expect(first.calls.length).toBeGreaterThan(0);
       expect(draw()).toEqual(first);
+    });
+
+    it.runIf(meta.tutorial)('has a tutorial that the real game completes', () => {
+      expect(checkTutorial(module)).toEqual([]);
     });
 
     const variants = [{}, ...(meta.options ?? []).flatMap((option) => option.choices.map((choice) => ({ [option.id]: choice.value })))];
@@ -93,6 +98,7 @@ for (const [path, module] of Object.entries(modules)) {
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);
           advance(game, 1 / 3);
+          expect((game.hint?.value ?? '').length).toBeLessThanOrEqual(HELP_LIMIT);
         }
         game.render(createRecordingRenderer(meta.view));
         if (game.render3d) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());

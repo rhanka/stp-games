@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { GameMeta, GameModule, Rect } from '../core/contract';
+import { createTutorial, type Tutorial } from '../core/tutorial';
+import { Button, Message } from './components';
+import { GameCanvas } from './GameCanvas';
+
+interface HelpActions {
+  playLabel: string;
+  onPlay(): void;
+  onLeave(): void;
+}
+
+/** Explains a game: its tutorial, or its rules when it has none. Escape or one button leaves it. */
+export function HowToPlay({ module, ...actions }: HelpActions & { module: GameModule }) {
+  const { meta } = module;
+  const { onLeave } = actions;
+  const [tutorial] = useState(() => createTutorial(module));
+  useEffect(() => () => tutorial?.stop(), [tutorial]);
+
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== 'Escape' || event.repeat) return;
+      event.preventDefault();
+      leave.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (!tutorial || tutorial.session.state.value.phase === 'failed') return <RulesScreen meta={meta} {...actions} />;
+  return <TutorialScreen meta={meta} tutorial={tutorial} {...actions} />;
+}
+
+function RulesScreen({ meta, playLabel, onPlay, onLeave }: HelpActions & { meta: GameMeta }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  return (
+    <main class="page">
+      <h1 ref={title} tabIndex={-1}>{meta.title} : comment jouer</h1>
+      <ol class="rules rules-only">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ol>
+      <div class="actions">
+        <Button tone="primary" onClick={onPlay}>{playLabel}</Button>
+        <Button onClick={onLeave}>Fermer</Button>
+      </div>
+    </main>
+  );
+}
+
+function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActions & { meta: GameMeta; tutorial: Tutorial }) {
+  const { session, steps } = tutorial;
+  const index = tutorial.index.value;
+  const completed = tutorial.completed.value;
+  const state = session.state.value;
+  const blocked = session.blocked.value;
+  const step = steps[index]; // undefined once finished
+  const waiting = state.phase === 'playing' && !completed;
+
+  const body = useRef<HTMLDivElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const byButton = useRef(false);
+  useEffect(() => {
+    // Whoever reads with the button keeps it; a step to play, or the end, puts the focus on the game.
+    if (byButton.current && step && !step.action) nextButton.current?.focus();
+    else body.current?.querySelector('canvas')?.focus({ preventScroll: true });
+    byButton.current = false;
+  }, [index]);
+
+  let text: string;
+  if (!step) text = 'C’est tout. Place au jeu !';
+  else if (blocked !== null) text = blocked;
+  else if (completed) text = 'C’est bien ça !';
+  else if (state.phase === 'ended') text = 'La partie est finie : refaire l’étape, ou continuer ?';
+  else text = step.text;
+
+  const position = `Étape ${index + 1} sur ${steps.length}`;
+  return (
+    <main class="play">
+      <div class="play-body" ref={body}>
+        <header class="play-bar">
+          <h1>{meta.title}</h1>
+          {step && <p class="score">{position}</p>}
+          <Button onClick={onLeave}>Fermer</Button>
+        </header>
+        <Message>
+          <p class="step" role="status">
+            {step && <span class="visually-hidden">{position}. </span>}
+            {text}
+          </p>
+          {waiting && step?.keys && <p class="keys">{step.keys}</p>}
+        </Message>
+        {/* The sentence of the step takes the place of the status, which stays available to screen readers. */}
+        {'game' in state && <p class="visually-hidden" role="status">{state.game.status}</p>}
+        <GameCanvas meta={meta} session={session}>
+          {waiting && step?.target && <Target target={step.target} view={meta.view} />}
+        </GameCanvas>
+        <div class="end-actions">
+          {step ? (
+            <>
+              <button
+                key="next"
+                ref={nextButton}
+                type="button"
+                class="button button-primary"
+                onClick={() => {
+                  byButton.current = true;
+                  tutorial.next();
+                }}
+              >
+                {index === steps.length - 1 ? 'Terminer' : 'Suivant'}
+              </button>
+              <Button key="retry" onClick={tutorial.retry}>Refaire</Button>
+            </>
+          ) : (
+            <Button key="play" tone="primary" onClick={onPlay}>{playLabel}</Button>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Target({ target, view }: { target: Rect; view: GameMeta['view'] }) {
+  const share = (value: number, total: number) => `${(value / total) * 100}%`;
+  return (
+    <div
+      class="target"
+      aria-hidden="true"
+      style={{
+        left: share(target.x, view.width),
+        top: share(target.y, view.height),
+        width: share(target.width, view.width),
+        height: share(target.height, view.height),
+      }}
+    />
+  );
+}

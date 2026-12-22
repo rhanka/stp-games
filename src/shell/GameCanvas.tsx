@@ -1,4 +1,5 @@
 import { effect, untracked } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import { followSession } from '../core/frames';
@@ -7,9 +8,17 @@ import type { Session } from '../core/session';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
+import { MESSAGE_ID } from './components';
 
-/** Connects the canvas, the input and the frame loop to a session. */
-export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session }) {
+interface GameCanvasProps {
+  meta: GameMeta;
+  session: Session;
+  /** Drawn over the canvas, in a box of the same size. */
+  children?: ComponentChildren;
+}
+
+/** Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. */
+export function GameCanvas({ meta, session, children }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -100,7 +109,10 @@ export function GameCanvas({ meta, session }: { meta: GameMeta; session: Session
 
   return (
     <div class="stage" ref={stage}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} />
+      <div class="board">
+        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} />
+        {children}
+      </div>
     </div>
   );
 }

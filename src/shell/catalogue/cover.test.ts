@@ -100,6 +100,13 @@ it('follows the picture declared by the game, and stops with the round', () => {
   ]);
 });
 
+it('shows the 2D view of a game that has both, even when 3D is its default', () => {
+  const { module, rounds } = setup({ options: { vue: '3d' } });
+  module.meta.options = [{ id: 'vue', label: 'Vue', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' }];
+  prepareCover(module);
+  expect(rounds[0].ctx.options).toEqual({ vue: '2d' });
+});
+
 it('gives the same numbers to the game for the same seed', () => {
   const numbers = (seed?: number) => {
     const { module, rounds } = setup({ seed });

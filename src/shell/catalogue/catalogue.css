@@ -1,14 +1,5 @@
 /* Catalogue: search, sort, cards, pins. Loaded after shell.css; colours and sizes come from the default theme. */
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Labels above their fields, on two columns filled one after the other. */
 .tools {
   display: grid;

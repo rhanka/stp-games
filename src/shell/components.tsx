@@ -14,6 +14,13 @@ export function Tag({ children }: { children: ComponentChildren }) {
   return <span class="tag">{children}</span>;
 }
 
+export const MESSAGE_ID = 'message';
+
+/** The one place for the texts of the moment, above the canvas. Its height never changes. */
+export function Message({ children }: { children: ComponentChildren }) {
+  return <div class="message" id={MESSAGE_ID}>{children}</div>;
+}
+
 interface ChoiceProps {
   name: string;
   label: string;

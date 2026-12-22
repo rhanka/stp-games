@@ -111,6 +111,7 @@ export class GLRenderer implements Renderer {
     this.width = view.width;
     this.height = view.height;
     this.scale = this.canvas.width / view.width;
+    this.scene?.setView(view);
   }
 
   /** Fits the drawing buffer to a CSS size. */

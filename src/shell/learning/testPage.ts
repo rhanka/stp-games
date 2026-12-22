@@ -73,10 +73,10 @@ export class FakeElement extends FakeNode {
   }
   getAttribute(name: string) { return this.attributes.find((attribute) => attribute.name === name)?.value ?? null; }
   focus() { page.focused = this; }
-  /** Only `tag[name="value"]`, which is all the components use. */
+  /** Only `tag` and `tag[name="value"]`, which is all the components use. */
   querySelector(selector: string) {
-    const [, tag, name, value] = /^(\w+)\[(\w+)="(\w+)"\]$/.exec(selector)!;
-    return all(tag, this).find((element) => element.getAttribute(name) === value) ?? null;
+    const [, tag, name, value] = /^(\w+)(?:\[(\w+)="(\w+)"\])?$/.exec(selector)!;
+    return all(tag, this).find((element) => name === undefined || element.getAttribute(name) === value) ?? null;
   }
 }
 

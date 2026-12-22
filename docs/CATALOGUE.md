@@ -29,8 +29,9 @@ Everything is optional. Without a `cover`, a few generic inputs are played and t
 round or make the game fail, the start of the round is shown instead.
 Advice: show the board rather than the score or the buttons, choose an area that reads at 104 CSS px, and keep `play` to a few seconds
 of game time. Avoid options where the computer thinks. `src/shell/games.test.ts` checks that the picture is always the same.
+A game with both views is always shown in 2D, whatever its default: `cover.ts` sets the option `vue` to `2d`.
 
-One WebGL context, outside the page, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
+One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
 other picture once 8 ms are spent. It is drawn again when the theme changes. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
 
 ### Why not pictures produced in CI
