@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameInstance } from '../../core/contract';
+import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import module from './index';
@@ -271,13 +271,97 @@ describe('game instance', () => {
     }
   });
 
+  const draw = (game: GameInstance, reducedMotion: boolean) => {
+    const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
+    game.render(r);
+    return r.calls;
+  };
+  const shown = (game: GameInstance) => JSON.stringify(draw(game, true));
+
+  const ENDINGS = ['Le hérisson se met en boule.', 'Plouf ! Le hérisson flotte en boule.'];
+  /** Hops forward until the hedgehog rolls up, and stops on that very step. */
+  const playToRollUp = (seed: number) => {
+    const game = create(seed);
+    for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
+      if (i % 25 === 0) press(game, i % 125 === 100 ? 'right' : 'up');
+      game.update(STEP);
+    }
+    expect(ENDINGS).toContain(game.status.value);
+    return game;
+  };
+
+  it('keeps every status on one line at 360 px', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = create(seed);
+      const stop = game.status.subscribe((status) => seen.add(status));
+      for (let i = 0; i < 6000 && !game.outcome.value; i++) {
+        if (i % 25 === 0) press(game, (['up', 'right', 'up', 'left', 'up', 'down', 'up'] as const)[(i / 25) % 7]);
+        game.update(STEP);
+      }
+      stop();
+    }
+    // Meadow, path, stream, closed way, and the two endings.
+    expect(seen.size).toBe(6);
+    for (const status of seen) expect(status.length, status).toBeLessThanOrEqual(38);
+  });
+
+  it('shows the closed way for a moment, then what lies ahead again', () => {
+    const game = create(2);
+    const ahead = game.status.value;
+    press(game, 'down');
+    const closed = game.status.value;
+    expect(closed).not.toBe(ahead);
+    advance(game, 1);
+    expect(game.status.value).toBe(closed);
+    advance(game, 2);
+    expect(game.status.value).toBe(ahead);
+  });
+
+  it('sets the outcome only after the last animation', () => {
+    const causes = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = playToRollUp(seed);
+      causes.add(game.status.value);
+      const still = shown(game);
+      expect(game.outcome.value).toBeNull();
+      advance(game, END_TIME - 2 * STEP);
+      expect(game.outcome.value).toBeNull();
+      advance(game, 4 * STEP);
+      expect(game.outcome.value).not.toBeNull();
+      // Reduced motion shows the end state at once, and the animation finishes on that same picture.
+      expect(shown(game)).toBe(still);
+      const numbers = (value: unknown): number[] =>
+        typeof value === 'number' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(numbers) : [];
+      const [moving, reduced] = [draw(game, false), draw(game, true)];
+      expect(moving.map((call) => call.method)).toEqual(reduced.map((call) => call.method));
+      const target = numbers(reduced);
+      expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(0.5);
+    }
+    expect([...causes].sort()).toEqual([...ENDINGS].sort());
+  });
+
+  it('ignores a hovering mouse, a cancelled pointer and a drag without a clear direction', () => {
+    const after = (...events: InputEvent[]) => {
+      const game = create(2);
+      for (const event of events) game.input(event);
+      advance(game, 0.5);
+      return shown(game);
+    };
+    const pointer = (phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): InputEvent => ({ type: 'pointer', phase, x, y });
+    const nothing = after();
+    expect(after(pointer('move', 100, 100), pointer('move', 180, 510))).toBe(nothing);
+    expect(after(pointer('down', 180, 200), pointer('cancel', 180, 200))).toBe(nothing);
+    expect(after(pointer('down', 180, 200), pointer('move', 180, 120), pointer('cancel', 180, 120))).toBe(nothing);
+    expect(after(pointer('down', 180, 200), pointer('up', 230, 155))).toBe(nothing);
+    // A slow straight drag, for which the core reports no swipe, still counts.
+    const left = after({ type: 'action', action: 'left', phase: 'down' });
+    expect(left).not.toBe(nothing);
+    expect(after(pointer('down', 180, 200), pointer('up', 120, 205))).toBe(left);
+  });
+
   it('accepts one hop per tap, swipe, button or key', () => {
     const { hog: start } = createWorld(createRandom(2), 'calme');
-    const shown = (game: GameInstance) => {
-      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
-      game.render(r);
-      return JSON.stringify(r.calls);
-    };
     /** The same request made with a key, as the reference picture. */
     const byKey = (direction: Direction) => {
       const game = create(2);
@@ -330,7 +414,7 @@ describe('game instance', () => {
       const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
       game.render(r);
       expect(r.calls[0].method).toBe('clear');
-      expect(r.texts()).toContain('Touche le décor pour sauter');
+      expect(r.texts()).toContain('Touche le décor ou presse Entrée');
       const first = JSON.stringify(r.calls);
       r.reset();
       game.render(r);

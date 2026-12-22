@@ -333,11 +333,11 @@ export function drawScene(r: Renderer, world: World, camera: number, pressed: Di
     if (index === heroRow) drawHero(r, p, world, frontY);
   }
   if (world.best === 0 && !world.end) {
-    const hint = 'Touche le décor pour sauter';
-    const width = r.measureText(hint, 17, { weight: 'bold' }) + 32;
+    const hint = 'Touche le décor ou presse Entrée';
+    const width = r.measureText(hint, 15, { weight: 'bold' }) + 32;
     r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.raised, { radius: 18 });
     r.rect((VIEW.width - width) / 2, 14, width, 36, r.theme.borderStrong, { radius: 18, stroke: 1.5 });
-    r.text(hint, VIEW.width / 2, 32, 17, r.theme.text, { weight: 'bold' });
+    r.text(hint, VIEW.width / 2, 32, 15, r.theme.text, { weight: 'bold' });
   }
   drawPad(r, pressed);
 }

@@ -7,11 +7,11 @@ import { drawScene } from './view';
 const meta: GameMeta = {
   id: 'petit-saut',
   title: 'Petit Saut',
-  summary: 'Aide un petit hérisson à traverser prés, chemins et ruisseaux, un saut à la fois.',
+  summary: 'Aide un petit hérisson à traverser des prés, des chemins et des ruisseaux, un saut à la fois.',
   learning: 'Observer un rythme, anticiper un déplacement et choisir le bon moment pour agir.',
   rules: [
-    'Touche le décor pour sauter en avant.',
-    'Glisse le doigt, ou utilise les boutons fléchés, pour choisir la direction.',
+    'Touche le décor, ou presse Entrée, pour sauter en avant.',
+    'Glisse le doigt, ou utilise les flèches, pour choisir la direction.',
     'Sur un chemin, passe entre les charrettes.',
     'Sur un ruisseau, saute de tronc en tronc : ils te portent.',
     'Dans la prairie, rien ne presse : prends le temps de regarder.',
@@ -31,14 +31,20 @@ const meta: GameMeta = {
 
 /** A shorter drag counts as a tap. */
 const TAP_SLOP = 16;
+/** A longer drag needs one side this many times the other, as for the swipes of the core. */
+const STRAIGHT = 1.5;
+/** Seconds during which the status says that the way is closed. */
+const NOTICE_TIME = 2.5;
+
+// Every status fits on one line at 360 px: 38 characters at most.
 
 const AHEAD = {
-  meadow: 'Devant : la prairie. Prends ton temps.',
-  path: 'Devant : un chemin. Laisse passer la charrette, puis saute.',
-  stream: 'Devant : un ruisseau. Saute sur un tronc.',
+  meadow: 'Prairie devant : un endroit sûr.',
+  path: 'Chemin devant : évite les charrettes.',
+  stream: 'Ruisseau devant : saute sur un tronc.',
 } as const;
 
-const BLOCKED = 'Le passage est fermé de ce côté. Essaie une autre direction.';
+const BLOCKED = 'Passage fermé : essaie un autre côté.';
 
 function describe(world: World): string {
   if (world.end) return world.end.cause === 'cart' ? 'Le hérisson se met en boule.' : 'Plouf ! Le hérisson flotte en boule.';
@@ -64,9 +70,13 @@ function create(ctx: GameContext): GameInstance {
   let gesture: { x: number; y: number; pad: Direction | null } | null = null;
   /** The shell reports a swipe right after the pointer events that were already handled here. */
   let swipeHandled = false;
+  /** Seconds left for the message about a closed way. */
+  let notice = 0;
 
   function hop(direction: Direction): void {
-    if (requestHop(world, direction) === 'blocked') status.value = BLOCKED;
+    if (requestHop(world, direction) !== 'blocked') return;
+    notice = NOTICE_TIME;
+    status.value = BLOCKED;
   }
 
   function input(event: InputEvent): void {
@@ -91,19 +101,23 @@ function create(ctx: GameContext): GameInstance {
       const dx = event.x - x;
       const dy = event.y - y;
       if (Math.hypot(dx, dy) < TAP_SLOP) hop('up');
-      else if (Math.abs(dx) > Math.abs(dy)) hop(dx < 0 ? 'left' : 'right');
-      else hop(dy < 0 ? 'up' : 'down');
+      else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
+      else if (Math.abs(dy) >= Math.abs(dx) * STRAIGHT) hop(dy < 0 ? 'up' : 'down');
     }
   }
 
   function update(dt: number): void {
     if (outcome.value) return;
     swipeHandled = false;
-    const wasHopping = world.hog.hop !== null;
-    const wasEnding = world.end !== null;
+    const { hop: before } = world.hog;
     stepWorld(world, dt);
+    const landed = before !== null && world.hog.hop !== before;
+    // A hop kept for the landing can itself meet a closed way.
+    if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
+    else notice = Math.max(0, notice - dt);
     camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
-    if (!wasEnding && (world.end || wasHopping)) status.value = world.hog.bump === null ? describe(world) : BLOCKED;
+    if (!world.end && notice > 0) status.value = BLOCKED;
+    else if (world.end || landed || !world.hog.hop) status.value = describe(world);
     best.value = world.best;
     if (isOver(world)) outcome.value = conclude(world);
   }
