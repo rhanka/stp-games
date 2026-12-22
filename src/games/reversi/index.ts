@@ -17,7 +17,6 @@ import {
 } from './rules';
 import type { Board, Cell, Player } from './rules';
 
-type Mode = AiLevel | 'duo';
 type Phase = 'play' | 'animating' | 'passing' | 'ai-wait' | 'ai-search' | 'ended';
 
 export const VIEW_WIDTH = 360;
@@ -27,6 +26,10 @@ export const VIEW_HEIGHT = 500;
 const PASS_SECONDS = 1.8;
 /** Seconds a flip message stays up under reduced motion, where the animation itself is instant. */
 const REDUCED_FLIP_HOLD_SECONDS = 1.2;
+/** Search slices per update: a few yields of work per frame, never a whole search at once. */
+export const AI_SLICES_PER_UPDATE = 8;
+/** Brief beat before the computer search starts; the search itself is sliced and lands well inside 300 ms. */
+const AI_WAIT_SECONDS = 0.06;
 
 /**
  * Board geometry in logical units: 45-unit cells spanning the whole width.
@@ -61,13 +64,23 @@ const meta = {
   options: [
     {
       id: 'mode',
-      label: 'Mode de jeu',
+      label: 'Adversaire',
       choices: [
-        { value: 'facile', label: 'Solo · facile' },
-        { value: 'confirme', label: 'Solo · confirmé' },
-        { value: 'duo', label: 'Duo · 2 joueurs' },
+        { value: 'ordinateur', label: 'L’ordinateur' },
+        { value: 'duo', label: 'À deux sur cet appareil' },
+      ],
+      default: 'ordinateur',
+    },
+    {
+      id: 'niveau',
+      label: 'Niveau de l’ordinateur',
+      choices: [
+        { value: 'facile', label: 'Facile' },
+        { value: 'moyen', label: 'Moyen' },
+        { value: 'difficile', label: 'Difficile' },
       ],
       default: 'facile',
+      when: { option: 'mode', value: 'ordinateur' },
     },
   ],
 };
@@ -145,7 +158,8 @@ class ReversiGame implements GameInstance {
   readonly outcome = signal<Outcome | null>(null);
 
   private readonly ctx: GameContext;
-  private readonly mode: Mode;
+  private readonly versusComputer: boolean;
+  private readonly level: AiLevel;
   private board: Board = initialBoard();
   private current: Player = 0;
   private cursor = 0;
@@ -170,13 +184,14 @@ class ReversiGame implements GameInstance {
 
   constructor(ctx: GameContext) {
     this.ctx = ctx;
-    const raw = ctx.options.mode;
-    this.mode = raw === 'confirme' || raw === 'duo' ? raw : 'facile';
+    this.versusComputer = ctx.options.mode !== 'duo';
+    const rawLevel = ctx.options.niveau;
+    this.level = rawLevel === 'moyen' || rawLevel === 'difficile' ? rawLevel : 'facile';
     this.restartRound();
   }
 
   private get isAiTurn(): boolean {
-    return this.mode !== 'duo' && this.current === 1;
+    return this.versusComputer && this.current === 1;
   }
 
   private get isHumanTurn(): boolean {
@@ -184,7 +199,7 @@ class ReversiGame implements GameInstance {
   }
 
   private playerLabel(player: Player): string {
-    if (this.mode === 'duo') return `Joueur ${player + 1}`;
+    if (!this.versusComputer) return `Joueur ${player + 1}`;
     return player === 0 ? 'Vous' : 'Ordinateur';
   }
 
@@ -194,20 +209,20 @@ class ReversiGame implements GameInstance {
   }
 
   private turnStatus(player: Player): string {
-    if (this.mode === 'duo') {
+    if (!this.versusComputer) {
       return `Au tour du Joueur ${player + 1} · ${this.discLabel(player).toLowerCase()}.`;
     }
     return player === 0 ? 'À vous de jouer.' : "L'ordinateur réfléchit...";
   }
 
   private passStatus(passer: Player): string {
-    if (this.mode === 'duo') return `Joueur ${passer + 1} passe : aucun coup.`;
+    if (!this.versusComputer) return `Joueur ${passer + 1} passe : aucun coup.`;
     return passer === 0 ? 'Vous passez : aucun coup.' : 'Ordinateur passe : aucun coup.';
   }
 
   private flipStatus(mover: Player, count: number): string {
     const noun = count === 1 ? 'disque' : 'disques';
-    if (this.mode !== 'duo' && mover === 1) return `L'ordinateur retourne ${count} ${noun}.`;
+    if (this.versusComputer && mover === 1) return `L'ordinateur retourne ${count} ${noun}.`;
     return count === 1 ? '1 disque retourné.' : `${count} disques retournés.`;
   }
 
@@ -266,7 +281,7 @@ class ReversiGame implements GameInstance {
       let message: string;
       // No single score in duo: the message already gives both counts, winner first or not.
       let outcomeScore: number | undefined = first;
-      if (this.mode === 'duo') {
+      if (!this.versusComputer) {
         result = 'finished';
         outcomeScore = undefined;
         message =
@@ -306,7 +321,7 @@ class ReversiGame implements GameInstance {
     if (this.isAiTurn) {
       this.phase = 'ai-wait';
       this.phaseTime = 0;
-      this.aiWaitDuration = this.reducedMotion ? 0.12 : 0.35;
+      this.aiWaitDuration = AI_WAIT_SECONDS;
       this.aiGenerator = null;
       this.status.value = this.turnStatus(1);
       return;
@@ -319,19 +334,25 @@ class ReversiGame implements GameInstance {
     this.status.value = this.turnStatus(this.current);
   }
 
-  /** One slice of the computer search per call; the planned move is applied as soon as the plan completes. */
+  /**
+   * A few slices of the computer search per update, so no frame stalls on the
+   * search while the hardest level still answers inside its time budget.
+   * The planned move is applied as soon as the plan completes.
+   */
   private stepAi(): void {
     if (!this.aiGenerator) {
-      const level: AiLevel = this.mode === 'duo' ? 'facile' : this.mode;
-      this.aiGenerator = planMove(this.board, 1, level, this.ctx.random);
+      this.aiGenerator = planMove(this.board, 1, this.level, this.ctx.random);
     }
-    const step = this.aiGenerator.next();
-    if (!step.done) return;
-    const move = step.value;
-    this.aiGenerator = null;
-    if (move && this.commitMove(1, move.index)) return;
-    // No move could be planned: fall back to the ordinary turn resolution.
-    this.finishAnimationFallback();
+    for (let slice = 0; slice < AI_SLICES_PER_UPDATE; slice++) {
+      const step = this.aiGenerator.next();
+      if (!step.done) continue;
+      const move = step.value;
+      this.aiGenerator = null;
+      if (move && this.commitMove(1, move.index)) return;
+      // No move could be planned: fall back to the ordinary turn resolution.
+      this.finishAnimationFallback();
+      return;
+    }
   }
 
   private finishAnimationFallback(): void {

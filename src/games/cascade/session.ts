@@ -7,7 +7,7 @@ import {
   clearScore, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
   removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
 } from './rules';
-import { CLEAR_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
+import { CLEAR_TIME, DROP_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
 
 /** Durations in seconds. */
 export const LOCK_DELAY = 0.5;
@@ -73,7 +73,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   const outcome = signal<Outcome | null>(null);
   const state: CascadeState = {
     phase: 'fall', time: 0, grid, piece: null, next: supply(), calm: ctx.options.pace === 'calm',
-    level: 1, chain: 0, bestChain: 0, gained: 0, clears: null, falls: [],
+    level: 1, chain: 0, bestChain: 0, gained: 0, clears: null, drop: null, falls: [],
   };
 
   let clearedCells = 0;
@@ -190,7 +190,10 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
 
   function dropPiece(): void {
     if (!state.piece) return;
-    state.piece = landPiece(state.grid, state.piece);
+    const from = state.piece;
+    state.piece = landPiece(state.grid, from);
+    const rows = state.piece.y - from.y;
+    state.drop = rows > 0 ? { from, rows, age: 0 } : null;
     lock();
   }
 
@@ -322,6 +325,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     update(dt: number): void {
       if (outcome.value) return;
       state.time += dt;
+      if (state.drop && (state.drop.age += dt) >= DROP_TIME) state.drop = null;
       if (gesture) gesture.time += dt;
       if (state.phase === 'fall') updateFall(dt);
       else if (state.phase === 'clear') {
