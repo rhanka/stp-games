@@ -107,7 +107,7 @@ function create(ctx: GameContext): GameInstance {
       }
       if (race.phase !== 'countdown') hint.value = '';
       if (race.phase === 'race' && notice === 0) {
-        status.value = texts.state(lapOf(race, player), LAPS, texts.rank(player.rank), race.karts.length);
+        status.value = texts.state(lapOf(player), LAPS, texts.rank(player.rank), race.karts.length);
       }
       if (race.phase === 'over') outcome.value = conclude(race);
     },

@@ -3,7 +3,7 @@ import { createRandom } from '../../core/random';
 import { STEP } from '../../core/testing';
 import { decide } from './rivals';
 import {
-  type Bonus, BONUSES, type Controls, COUNTDOWN, createRace, EFFECT, type Kart, LAPS, LEVELS, type Level, PILOTS, type Race, type RaceEvent,
+  type Bonus, BONUSES, type Controls, COUNTDOWN, createRace, EFFECT, type Kart, lapOf, LAPS, LEVELS, type Level, PILOTS, type Race, type RaceEvent,
   stepRace, TIME_LIMIT,
 } from './rules';
 import { VERGE, wrap } from './track';
@@ -100,21 +100,57 @@ describe('a whole round', () => {
     expect(race.karts[0].progress).toBeGreaterThan(LAPS * race.track.length);
   });
 
+  /** Puts a kart `back` metres before the line, at the end of a lap. */
+  const beforeLine = ({ track, karts }: Race, index: number, lap: number, back: number, side = 0) => {
+    const at = track.count - 1;
+    const heading = track.heading[at];
+    const along = track.spacing - back;
+    Object.assign(karts[index], {
+      at, heading, side, speed: 17, hop: 0, kite: 0, laps: lap - 1, progress: lap * track.length - back,
+      x: track.x[at] - Math.sin(heading) * along + Math.cos(heading) * side,
+      z: track.z[at] - Math.cos(heading) * along - Math.sin(heading) * side,
+    });
+  };
+
+  it('announces a lap at the line, once, even for a kart pushed back over it', () => {
+    const race = alone();
+    const [player] = race.karts;
+    const { length } = race.track;
+    beforeLine(race, 0, 2, 0.1);
+    expect(run(race, STEP)).toContainEqual({ type: 'lap', kart: 0, lap: 3 });
+    expect(player.progress).toBeGreaterThanOrEqual(2 * length);
+    expect(player.progress).toBeLessThan(2 * length + 0.5);
+    // Pushed back by two metres.
+    player.x += Math.sin(player.heading) * 2;
+    player.z += Math.cos(player.heading) * 2;
+    const again = run(race, STEP);
+    expect(player.progress).toBeLessThan(2 * length);
+    expect(lapOf(player)).toBe(3);
+    again.push(...run(race, 1));
+    expect(player.progress).toBeGreaterThan(2 * length);
+    expect(again.filter(({ type }) => type === 'lap')).toEqual([]);
+  });
+
+  it('announces the arrival of a kart pushed over the line, behind those who arrived before', () => {
+    const race = create();
+    run(race, COUNTDOWN + 1);
+    beforeLine(race, 1, LAPS, 0.05, 2);
+    expect(run(race, STEP)).toContainEqual({ type: 'finish', kart: 1, rank: 1 });
+    // Another kart lies just behind: it pushes the player further than the speed does.
+    beforeLine(race, 0, LAPS, 0.3, -2);
+    beforeLine(race, 2, LAPS, 0.9, -2);
+    Object.assign(race.karts[0], { speed: 1 });
+    expect(run(race, STEP)).toContainEqual({ type: 'finish', kart: 0, rank: 2 });
+    expect(race.karts[0].finish).toBeGreaterThanOrEqual(race.karts[1].finish!);
+    const later = run(race, 10).filter((event) => event.type === 'finish');
+    expect(later.map((event) => 'kart' in event && event.kart).sort()).toEqual([2, 3, 4].filter((index) => race.karts[index].finish !== null));
+  });
+
   it('tells apart two karts that cross the line during the same step', () => {
     const race = create();
     run(race, COUNTDOWN + 1);
-    const { track, karts } = race;
-    for (const [index, back] of [[0, 0.2], [1, 0.05]]) {
-      const at = track.count - 1;
-      const heading = track.heading[at];
-      const along = track.spacing - back;
-      Object.assign(karts[index], {
-        at, heading, speed: 17, hop: 0, kite: 0,
-        x: track.x[at] - Math.sin(heading) * along + Math.cos(heading) * (index * 4 - 2),
-        z: track.z[at] - Math.cos(heading) * along - Math.sin(heading) * (index * 4 - 2),
-        progress: LAPS * track.length - back,
-      });
-    }
+    beforeLine(race, 0, LAPS, 0.2, -2);
+    beforeLine(race, 1, LAPS, 0.05, 2);
     const finishes = run(race, STEP).filter(({ type }) => type === 'finish');
     expect(finishes).toEqual([{ type: 'finish', kart: 1, rank: 1 }, { type: 'finish', kart: 0, rank: 2 }]);
   });
@@ -268,6 +304,21 @@ describe('bonuses', () => {
     expect(player.bonus).toBe(bonus);
   });
 
+  it('stay in the lanterns for a kart that flies over them', () => {
+    for (const effect of ['kite', 'hop'] as const) {
+      const race = alone();
+      const [player] = race.karts;
+      const [lantern] = race.lanterns;
+      const at = Math.round(lantern.at / race.track.spacing);
+      const over = { x: lantern.x, z: lantern.z, at, bonus: null };
+      Object.assign(player, over, { [effect]: 0.5 });
+      expect(run(race, STEP).filter(({ type }) => type === 'found')).toEqual([]);
+      expect(lantern.dark).toBe(0);
+      Object.assign(player, over, { [effect]: 0 });
+      expect(run(race, STEP).filter(({ type }) => type === 'found').length).toBe(1);
+    }
+  });
+
   it('answer to empty hands', () => {
     const race = alone();
     expect(run(race, STEP, { bonus: true })).toContainEqual({ type: 'empty', kart: 0 });
@@ -290,6 +341,9 @@ describe('bonuses', () => {
     run(race, 1);
     give(race, 'trampoline');
     expect(race.springs.length).toBe(1);
+    // Behind the kart, as the text says.
+    const [left, { x, z, heading }] = [race.springs[0], race.karts[0]];
+    expect(-(left.x - x) * Math.sin(heading) - (left.z - z) * Math.cos(heading)).toBeLessThan(-2);
     run(race, 0.6);
     const [spring] = race.springs;
     const other = race.karts[1];

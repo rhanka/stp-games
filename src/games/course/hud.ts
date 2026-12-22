@@ -48,7 +48,7 @@ export function createHud(race: Race, texts: Texts): Hud {
     const rank = texts.rank(kart.rank);
     r.text(rank, 18, 29, 26, theme.text, { align: 'left', weight: 'bold' });
     r.text(texts.of(karts.length), 22 + r.measureText(rank, 26, { weight: 'bold' }), 32, 13, theme.textSecondary, { align: 'left' });
-    r.text(texts.lap(lapOf(race, kart), LAPS), 18, 56, 14, theme.text, { align: 'left', weight: 'bold' });
+    r.text(texts.lap(lapOf(kart), LAPS), 18, 56, 14, theme.text, { align: 'left', weight: 'bold' });
   }
 
   function drawCountdown(r: Renderer): void {
