@@ -13,6 +13,7 @@ import {
   generateMines,
   isWon,
   layoutFor,
+  neighbourStats,
   neighboursOf,
   nearestCellAt,
   placeMines,
@@ -24,7 +25,7 @@ import {
 import type { BoardState, LevelConfig } from './rules';
 
 /** Small hand-checked board: 4 cols x 3 rows, hedgehogs at 5 and 10. */
-const small = (mines: number): LevelConfig => ({ id: 'facile', label: 'Test', cols: 4, rows: 3, mines });
+const small = (mines: number): LevelConfig => ({ id: 'facile', cols: 4, rows: 3, mines });
 
 function smallBoard(): BoardState {
   const board = createBoard(small(2));
@@ -114,32 +115,56 @@ describe('neighbour opening (chord)', () => {
 });
 
 describe('first-move safety and solvability', () => {
-  it('keeps the first cell and its neighbours free in every level', () => {
+  it('keeps the first cell and its neighbours free in every level, at corners, edges and centre, for several seeds', () => {
     for (const id of ['facile', 'moyen', 'difficile'] as const) {
       const config = LEVELS[id];
-      const safe = Math.floor(config.rows / 2) * config.cols + Math.floor(config.cols / 2);
-      const mines = generateMines(config, safe, createRandom(42), 3000);
-      expect(mines).not.toBeNull();
-      expect(mines).toHaveLength(config.mines);
-      const forbidden = new Set([safe, ...neighboursOf(config.cols, config.rows, safe)]);
-      for (const mine of mines ?? []) expect(forbidden.has(mine)).toBe(false);
-      expect(solvesByLogic(config, mines ?? [], safe)).toBe(true);
+      const midRow = Math.floor(config.rows / 2);
+      const midCol = Math.floor(config.cols / 2);
+      const safes = [
+        0, // top-left corner
+        config.cols - 1, // top-right corner
+        config.cols * config.rows - 1, // bottom-right corner
+        midRow * config.cols, // left edge
+        midRow * config.cols + midCol, // centre
+      ];
+      for (const safe of safes) {
+        for (const seed of [42, 7]) {
+          const mines = generateMines(config, safe, createRandom(seed), 3000);
+          expect(mines, `${id} safe=${safe} seed=${seed}`).not.toBeNull();
+          expect(mines).toHaveLength(config.mines);
+          const forbidden = new Set([safe, ...neighboursOf(config.cols, config.rows, safe)]);
+          for (const mine of mines ?? []) expect(forbidden.has(mine)).toBe(false);
+          expect(solvesByLogic(config, mines ?? [], safe)).toBe(true);
 
-      const board = createBoard(config);
-      placeMines(board, mines ?? []);
-      const result = uncover(board, safe);
-      expect(result.woke).toBeNull();
-      for (const index of forbidden) expect(result.revealed).toContain(index);
-      expect(board.count[safe]).toBe(0);
+          const board = createBoard(config);
+          placeMines(board, mines ?? []);
+          const result = uncover(board, safe);
+          expect(result.woke).toBeNull();
+          for (const index of forbidden) expect(result.revealed).toContain(index);
+          expect(board.count[safe]).toBe(0);
+        }
+      }
     }
   });
 
   it('rejects a board that needs a guess and accepts a fully deduced one', () => {
-    const guessy: LevelConfig = { id: 'facile', label: 'Test', cols: 3, rows: 2, mines: 1 };
+    const guessy: LevelConfig = { id: 'facile', cols: 3, rows: 2, mines: 1 };
     expect(solvesByLogic(guessy, [4], 0)).toBe(false);
-    const trivial: LevelConfig = { id: 'facile', label: 'Test', cols: 3, rows: 3, mines: 1 };
+    const trivial: LevelConfig = { id: 'facile', cols: 3, rows: 3, mines: 1 };
     expect(solvesByLogic(trivial, [8], 0)).toBe(true);
     expect(solvesByLogic(trivial, [0], 0)).toBe(false);
+  });
+
+  it('solves the 1-2-1 edge pattern, which basic single-number rules cannot', () => {
+    // 3x3, hedgehogs at the top corners (0 and 2). Opening the bottom
+    // left corner floods the whole bottom row and reveals the numbers
+    // 1-2-1 in the middle row. No single number then has an actionable
+    // constraint ({0,1}=1, {0,1,2}=2, {1,2}=1 over the hidden top row):
+    // only the subset differences ({0,1,2}-{0,1}={2}=1, and mirrored)
+    // prove the corners are hedgehogs and the middle top cell is safe.
+    // Without subset reasoning this board stalls and returns false.
+    const pattern: LevelConfig = { id: 'facile', cols: 3, rows: 3, mines: 2 };
+    expect(solvesByLogic(pattern, [0, 2], 6)).toBe(true);
   });
 
   it('returns null when the attempt budget is spent', () => {
@@ -150,7 +175,7 @@ describe('first-move safety and solvability', () => {
 
 describe('both ends of a round', () => {
   it('wins when every safe cell is uncovered', () => {
-    const tiny: LevelConfig = { id: 'facile', label: 'Test', cols: 2, rows: 2, mines: 1 };
+    const tiny: LevelConfig = { id: 'facile', cols: 2, rows: 2, mines: 1 };
     const board = createBoard(tiny);
     placeMines(board, [3]);
     expect(uncover(board, 0).won).toBe(false);
@@ -169,18 +194,26 @@ describe('both ends of a round', () => {
 });
 
 describe('layout', () => {
-  it('keeps every level inside the portrait board area with finger-sized cells', () => {
+  it('keeps every level inside the portrait board area with the largest cells the view holds', () => {
     for (const id of ['facile', 'moyen', 'difficile'] as const) {
       const config = LEVELS[id];
       const layout = layoutFor(config);
       expect(layout.width).toBeLessThanOrEqual(VIEW_WIDTH - TOOLBAR_X * 2 + 16);
       expect(layout.top).toBeGreaterThanOrEqual(BOARD_TOP);
       expect(layout.top + layout.height).toBeLessThanOrEqual(BOARD_BOTTOM);
-      expect(layout.cell).toBeGreaterThanOrEqual(28);
       const centre = cellCenter(layout, config.cols, 0);
       expect(cellAt(layout, config, centre.x, centre.y)).toBe(0);
     }
-    expect(layoutFor(LEVELS.facile).cell).toBeGreaterThanOrEqual(40);
+    // Logical units, then CSS px at a 336 px usable width (336/360).
+    expect(layoutFor(LEVELS.facile).cell).toBe(42);
+    expect(layoutFor(LEVELS.moyen).cell).toBe(35);
+    expect(layoutFor(LEVELS.difficile).cell).toBe(30);
+    expect(layoutFor(LEVELS.facile).cell * (336 / 360)).toBeGreaterThanOrEqual(39);
+    expect(layoutFor(LEVELS.moyen).cell * (336 / 360)).toBeGreaterThanOrEqual(32);
+    expect(layoutFor(LEVELS.difficile).cell * (336 / 360)).toBeGreaterThanOrEqual(28);
+    // Difficile trades columns for rows so its cells stay aimable.
+    expect(LEVELS.difficile.cols).toBeLessThan(10);
+    expect(LEVELS.difficile.rows).toBeGreaterThan(14);
   });
 
   it('snaps releases near the edge to the nearest cell, and nowhere far away', () => {
@@ -191,5 +224,19 @@ describe('layout', () => {
     expect(nearestCellAt(layout, config, centre.x + layout.cell * 0.4, centre.y)).toBe(last);
     expect(nearestCellAt(layout, config, centre.x + layout.cell * 2, centre.y)).toBeNull();
     expect(nearestCellAt(layout, config, 0, 0)).toBeNull();
+    // A point just outside the first cell still aims at it.
+    const first = cellCenter(layout, config.cols, 0);
+    expect(nearestCellAt(layout, config, layout.left - 2, first.y)).toBe(0);
+  });
+
+  it('counts hidden and flagged neighbours', () => {
+    const board = smallBoard();
+    uncover(board, 3);
+    expect(neighbourStats(board, 6)).toEqual({ hidden: 5, flagged: 0 });
+    toggleFlag(board, 5);
+    expect(neighbourStats(board, 6)).toEqual({ hidden: 4, flagged: 1 });
+    toggleFlag(board, 10);
+    uncover(board, 6);
+    expect(neighbourStats(board, 6)).toEqual({ hidden: 0, flagged: 2 });
   });
 });

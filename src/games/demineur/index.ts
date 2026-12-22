@@ -9,13 +9,13 @@ import {
   TOOLBAR_Y,
   VIEW_HEIGHT,
   VIEW_WIDTH,
-  cellAt,
   cellRect,
   colOf,
   createBoard,
   generateMines,
   layoutFor,
   nearestCellAt,
+  neighbourStats,
   parseLevel,
   placeMines,
   remainingMarks,
@@ -25,42 +25,44 @@ import {
   uncover,
   uncoveredSafeCount,
 } from './rules';
-import type { BoardLayout, BoardState, LevelConfig } from './rules';
+import type { BoardLayout, BoardState, LevelConfig, LevelId } from './rules';
+import { texts } from './texts';
 
 /**
  * Démineur doux: the mines are hedgehogs asleep in the grass. Uncovering
  * one only wakes it; the round then ends kindly, after a short animation.
  *
  * Input follows the real event order of the core: actions happen on
- * pointer release, a long press marks, and a swipe reported after the
- * pointer up never triggers a second action because the gesture already
- * travelled too far to count as a tap.
+ * pointer release. On the board the finger can slide to correct its aim
+ * before releasing — the highlighted cell and the enlarged bubble above
+ * the finger always show the cell release would play, and sliding out
+ * of the board cancels. A long press marks only while the finger rests
+ * on a cell, never mid-slide. A swipe reported after the pointer up
+ * never triggers a second action.
  */
+
+function levelName(id: LevelId): string {
+  if (id === 'moyen') return texts.levelMoyen;
+  if (id === 'difficile') return texts.levelDifficile;
+  return texts.levelFacile;
+}
 
 const meta: GameMeta = {
   id: 'demineur',
-  title: 'Démineur',
-  summary: 'Découvre le champ sans réveiller les hérissons endormis, en lisant les nombres.',
-  learning: 'Logique et déduction : lire les nombres, marquer les cases certaines, avancer sans deviner.',
-  rules: [
-    'Des hérissons dorment dans le champ : découvre les cases sans les réveiller.',
-    'La première case découverte est toujours sûre et ouvre une zone entière.',
-    'Un nombre dit combien de hérissons dorment dans les cases voisines.',
-    'Marque les hérissons endormis avec le bouton Marquer, un appui long, ou la touche X au clavier.',
-    'Découvrir un nombre dont toutes les marques voisines sont posées ouvre ses autres voisines.',
-    'Chaque grille est vérifiée par un solveur : elle se déduit logiquement, sans deviner.',
-    'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: [...texts.rules],
   players: 1,
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
       id: 'niveau',
-      label: 'Niveau',
+      label: texts.optionLevel,
       choices: [
-        { value: 'facile', label: 'Facile' },
-        { value: 'moyen', label: 'Moyen' },
-        { value: 'difficile', label: 'Difficile' },
+        { value: 'facile', label: texts.levelFacile },
+        { value: 'moyen', label: texts.levelMoyen },
+        { value: 'difficile', label: texts.levelDifficile },
       ],
       default: 'facile',
     },
@@ -71,14 +73,18 @@ type Tool = 'uncover' | 'mark';
 type Phase = 'playing' | 'preparing' | 'ending' | 'ended';
 
 /** Toolbar geometry: two segments of 104 units, then the remaining-marks counter. */
-const SEGMENT_WIDTH = 104;
+export const SEGMENT_WIDTH = 104;
 const SEGMENT_GAP = 8;
 const COUNTER_X = TOOLBAR_X + SEGMENT_WIDTH * 2 + SEGMENT_GAP;
 const COUNTER_WIDTH = TOOLBAR_WIDTH - SEGMENT_WIDTH * 2 - SEGMENT_GAP;
 
-/** Pointer travel (logical units) beyond which a gesture is a drag, not a tap. */
-const TAP_SLOP = 18;
-/** Hold time (seconds) after which a press on a cell marks it. */
+/**
+ * Finger travel (logical units) past the anchor where the current aim
+ * became stable: moving that far restarts the long-press timer, so a
+ * sliding finger is never marked by surprise.
+ */
+const STILL_SLOP = 10;
+/** Resting time (seconds) on a cell after which a press on it marks it. */
 const LONG_PRESS_SECONDS = 0.45;
 /** Seconds the final position stays visible before the outcome is set. */
 const WIN_HOLD_SECONDS = 0.8;
@@ -131,6 +137,16 @@ export function revealedBackground(theme: Theme): Color {
 }
 
 /**
+ * Background of a covered cell: the raised surface tinted toward the
+ * theme success green, so a covered cell reads clearly apart from the
+ * pale revealed background in light and dark themes alike (the grass
+ * blades on top carry the same distinction by shape).
+ */
+export function coveredBackground(theme: Theme): Color {
+  return mix(theme.raised, theme.success, 0.32);
+}
+
+/**
  * Colour for a revealed number: the theme piece colour for that number,
  * darkened or lightened until it reaches 4.5:1 on the revealed-cell
  * background in the current theme. The digit glyph itself carries the
@@ -150,8 +166,8 @@ export function numberColour(r: Renderer, count: number): Color {
 
 /** Magnifying glass: the uncover tool icon (circle outline plus handle). */
 function drawUncoverIcon(r: Renderer, cx: number, cy: number, color: Color): void {
-  r.circle(cx - 2, cy - 2, 7, color, { stroke: 3 });
-  r.line(cx + 3, cy + 3, cx + 9, cy + 9, 3.5, color);
+  r.circle(cx - 1.5, cy - 2, 6, color, { stroke: 3 });
+  r.line(cx + 2.5, cy + 2.5, cx + 8, cy + 8, 3.5, color);
 }
 
 /** Flag on a pole: the mark tool icon, also used on marked cells. */
@@ -256,16 +272,19 @@ function drawCursorFrame(r: Renderer, x: number, y: number, size: number): void 
 }
 
 interface PointerTrack {
-  downX: number;
-  downY: number;
   x: number;
   y: number;
-  /** Game clock at press time, for the long-press mark. */
-  time: number;
-  /** Tool segment under the pointer at press time, or null when the press began on the board. */
+  /** Tool segment under the pointer at press time, 'board' for a press on the field, or null elsewhere. */
   downSegment: Tool | 'board' | null;
+  /** Cell the finger currently aims at (board presses only); null when it aims outside the field. */
+  aim: number | null;
+  /** Long-press mark already fired for this press: the release then does nothing. */
   longFired: boolean;
-  dragged: boolean;
+  /** Game clock when the current aim became stable, for the long-press mark. */
+  aimSince: number;
+  /** Finger position where the current aim became stable. */
+  anchorX: number;
+  anchorY: number;
 }
 
 class DemineurGame implements GameInstance {
@@ -297,7 +316,7 @@ class DemineurGame implements GameInstance {
     this.board = createBoard(this.config);
     this.revealedAt = Array.from({ length: this.config.cols * this.config.rows }, () => -1000);
     this.cursor = Math.floor(this.config.rows / 2) * this.config.cols + Math.floor(this.config.cols / 2);
-    this.status.value = `${this.config.label} : découvre une case.`;
+    this.status.value = texts.initialStatus(levelName(this.config.id));
   }
 
   private get interactive(): boolean {
@@ -319,19 +338,19 @@ class DemineurGame implements GameInstance {
   private toggleFlagAt(index: number): void {
     if (!this.interactive || this.phase === 'preparing') return;
     if (this.board.revealed[index]) {
-      this.status.value = 'Case déjà ouverte.';
+      this.status.value = texts.alreadyOpen;
       return;
     }
     const result = toggleFlag(this.board, index);
     if (!result.changed) return;
-    this.status.value = result.flagged ? 'Marque posée sur le champ.' : 'Marque retirée.';
+    this.status.value = result.flagged ? texts.flagPlaced : texts.flagRemoved;
   }
 
   private applyUncover(index: number): void {
     if (!this.interactive || this.phase === 'preparing') return;
     if (!this.board.placed) {
       if (this.board.flagged[index]) {
-        this.status.value = 'Case marquée : retire la marque.';
+        this.status.value = texts.flaggedCell;
         return;
       }
       if (this.board.revealed[index]) return;
@@ -339,7 +358,7 @@ class DemineurGame implements GameInstance {
       // that keeps this cell and its neighbours free of hedgehogs.
       this.pendingSafe = index;
       this.phase = 'preparing';
-      this.status.value = 'Le champ se prépare…';
+      this.status.value = texts.preparing;
       return;
     }
 
@@ -355,9 +374,9 @@ class DemineurGame implements GameInstance {
       this.pendingOutcome = {
         result: 'lost',
         score: uncoveredSafeCount(this.board),
-        message: 'Un hérisson endormi s’est réveillé. Merci d’avoir joué en douceur.',
+        message: texts.lostMessage,
       };
-      this.status.value = 'Un hérisson se réveille en douceur.';
+      this.status.value = texts.wokeStatus;
       return;
     }
     if (result.won) {
@@ -370,39 +389,69 @@ class DemineurGame implements GameInstance {
       this.pendingOutcome = {
         result: 'won',
         score: uncoveredSafeCount(this.board),
-        message: 'Bravo ! Tu as découvert tout le champ sans réveiller les hérissons.',
+        message: texts.wonMessage,
       };
-      this.status.value = 'Bravo ! Champ entièrement découvert.';
+      this.status.value = texts.wonStatus;
       return;
     }
     if (!result.changed) {
       if (this.board.flagged[index] && !this.board.revealed[index]) {
-        this.status.value = 'Case marquée : retire la marque.';
-      } else if (result.chord || this.board.count[index] > 0) {
-        this.status.value = 'Ce nombre garde des voisins cachés.';
+        this.status.value = texts.flaggedCell;
+      } else if (this.board.revealed[index] && this.board.count[index] > 0) {
+        // Say what is actually missing: a satisfied number with nothing
+        // hidden left is simply open; an unsatisfied one still waits
+        // for its neighbouring marks.
+        const stats = neighbourStats(this.board, index);
+        if (stats.hidden === 0) this.status.value = texts.alreadyOpen;
+        else if (stats.flagged < this.board.count[index]) this.status.value = texts.missingMarks;
+        else this.status.value = texts.stillHidden;
       } else {
-        this.status.value = 'Case déjà ouverte.';
+        this.status.value = texts.alreadyOpen;
       }
       return;
     }
     const remaining = totalSafeCells(this.board) - uncoveredSafeCount(this.board);
-    this.status.value =
-      remaining === 1 ? 'Encore 1 case à découvrir.' : `Encore ${remaining} cases à découvrir.`;
+    this.status.value = remaining === 1 ? texts.remainingOne : texts.remainingMany(remaining);
   }
 
-  /** Applies the current touch tool at a cell: uncover, or mark when the Marquer segment is active. */
+  /** Applies the current touch tool at a cell: uncover, or mark when the mark segment is active. */
   private applyToolAt(index: number): void {
     if (this.tool === 'mark') this.toggleFlagAt(index);
     else this.applyUncover(index);
+  }
+
+  /**
+   * Cell aimed at from a board position: the nearest cell centre, so a
+   * press starting just outside the field still aims at the edge cell.
+   * The toolbar strip never aims at the board, which keeps highlight,
+   * bubble and release in agreement everywhere.
+   */
+  private aimAt(x: number, y: number): number | null {
+    if (x >= TOOLBAR_X && x <= TOOLBAR_X + TOOLBAR_WIDTH && y >= TOOLBAR_Y && y <= TOOLBAR_Y + TOOLBAR_HEIGHT) {
+      return null;
+    }
+    return nearestCellAt(this.layout, this.config, x, y);
+  }
+
+  /** Action a release on the aimed cell would play right now, for the aim bubble. */
+  private bubbleLabel(aim: number): string {
+    if (this.board.revealed[aim]) {
+      if (this.board.count[aim] > 0) {
+        const stats = neighbourStats(this.board, aim);
+        if (stats.hidden > 0 && stats.flagged === this.board.count[aim]) return texts.bubbleChord;
+      }
+      return texts.alreadyOpen;
+    }
+    if (this.board.flagged[aim]) return this.tool === 'mark' ? texts.bubbleUnmark : texts.bubbleFlagged;
+    return this.tool === 'mark' ? texts.toolbarMark : texts.toolbarUncover;
   }
 
   input(event: InputEvent): void {
     if (this.disposed || this.outcome.value) return;
 
     if (event.type === 'swipe') {
-      // Reported after the pointer up. A gesture long enough to be a swipe
-      // already travelled past the tap slop on its up event, so there is
-      // never a second action to take here.
+      // Reported after the pointer up, when the press itself has already
+      // acted (or cancelled): there is never a second action to take here.
       return;
     }
 
@@ -435,53 +484,67 @@ class DemineurGame implements GameInstance {
     // Pointer events. A hovering mouse sends moves with no preceding down:
     // those only move the cursor, never act.
     if (event.phase === 'down') {
-      const segment = this.interactive ? segmentAt(event.x, event.y) : null;
-      const cell = cellAt(this.layout, this.config, event.x, event.y);
+      const segment = segmentAt(event.x, event.y);
+      const aim = segment === null ? this.aimAt(event.x, event.y) : null;
+      const downSegment: Tool | 'board' | null = segment ?? (aim !== null ? 'board' : null);
       this.pointer = {
-        downX: event.x,
-        downY: event.y,
         x: event.x,
         y: event.y,
-        time: this.time,
-        downSegment: segment ?? (cell !== null ? 'board' : null),
+        downSegment,
+        aim: downSegment === 'board' ? aim : null,
         longFired: false,
-        dragged: false,
+        aimSince: this.time,
+        anchorX: event.x,
+        anchorY: event.y,
       };
-      if (cell !== null) this.cursor = cell;
+      if (downSegment === 'board' && aim !== null) this.cursor = aim;
       return;
     }
     if (event.phase === 'move') {
       if (this.pointer) {
-        this.pointer.x = event.x;
-        this.pointer.y = event.y;
-        if (Math.hypot(event.x - this.pointer.downX, event.y - this.pointer.downY) > TAP_SLOP) {
-          this.pointer.dragged = true;
+        const track = this.pointer;
+        track.x = event.x;
+        track.y = event.y;
+        if (track.downSegment === 'board') {
+          const aim = this.aimAt(event.x, event.y);
+          // The aim (or a clear slide within the cell) restarts the
+          // long-press timer: only a resting finger marks.
+          if (aim !== track.aim || Math.hypot(event.x - track.anchorX, event.y - track.anchorY) > STILL_SLOP) {
+            track.aim = aim;
+            track.aimSince = this.time;
+            track.anchorX = event.x;
+            track.anchorY = event.y;
+          }
+          if (aim !== null && this.phase !== 'ending') this.cursor = aim;
         }
+      } else {
+        const cell = this.aimAt(event.x, event.y);
+        if (cell !== null && this.phase !== 'ending') this.cursor = cell;
       }
-      const cell = cellAt(this.layout, this.config, event.x, event.y);
-      if (cell !== null && this.phase !== 'ending') this.cursor = cell;
       return;
     }
     if (event.phase === 'cancel') {
       this.pointer = null;
       return;
     }
-    // Release: the only moment a tap acts, so a misplaced finger can slide
-    // to its real target before anything happens.
+    // Release: the only moment a press acts, so a misplaced finger can
+    // slide to its real target first. A tool button activates whenever
+    // the finger stayed within it, however slow or far the travel.
     const track = this.pointer;
     this.pointer = null;
-    if (!track || track.longFired || track.dragged) return;
-    if (Math.hypot(event.x - track.downX, event.y - track.downY) > TAP_SLOP) return;
+    if (!track || track.longFired) return;
     if (!this.interactive || this.phase === 'preparing') return;
 
-    const segment = segmentAt(event.x, event.y);
-    if (segment !== null) {
-      if (track.downSegment === segment) this.tool = segment;
+    if (track.downSegment === 'uncover' || track.downSegment === 'mark') {
+      if (segmentAt(event.x, event.y) === track.downSegment) this.tool = track.downSegment;
       return;
     }
     if (track.downSegment !== 'board') return;
-    const cell = nearestCellAt(this.layout, this.config, event.x, event.y);
-    if (cell === null) return;
+    const cell = this.aimAt(event.x, event.y);
+    if (cell === null) {
+      this.status.value = texts.slideCancelled;
+      return;
+    }
     this.cursor = cell;
     this.applyToolAt(cell);
   }
@@ -516,15 +579,22 @@ class DemineurGame implements GameInstance {
       return;
     }
 
-    // Long press: holding a finger on a cell marks it, whatever the tool.
+    // Long press: a finger resting on a cell marks that cell, whatever
+    // the tool. Sliding restarts the timer (see the move handler), and
+    // a press that began on a tool button never marks nor eats the
+    // release: the button simply activates when the finger lifts.
     const track = this.pointer;
-    if (track && !track.longFired && !track.dragged && this.time - track.time >= LONG_PRESS_SECONDS) {
+    if (
+      track &&
+      !track.longFired &&
+      track.downSegment === 'board' &&
+      track.aim !== null &&
+      this.phase === 'playing' &&
+      this.time - track.aimSince >= LONG_PRESS_SECONDS
+    ) {
       track.longFired = true;
-      const cell = cellAt(this.layout, this.config, track.x, track.y);
-      if (cell !== null) {
-        this.cursor = cell;
-        this.toggleFlagAt(cell);
-      }
+      this.cursor = track.aim;
+      this.toggleFlagAt(track.aim);
     }
   }
 
@@ -536,8 +606,8 @@ class DemineurGame implements GameInstance {
   private drawToolbar(r: Renderer): void {
     const theme = r.theme;
     const segments: readonly { tool: Tool; label: string }[] = [
-      { tool: 'uncover', label: 'Découvrir' },
-      { tool: 'mark', label: 'Marquer' },
+      { tool: 'uncover', label: texts.toolbarUncover },
+      { tool: 'mark', label: texts.toolbarMark },
     ];
     segments.forEach(({ tool, label }, index) => {
       const x = TOOLBAR_X + index * (SEGMENT_WIDTH + SEGMENT_GAP);
@@ -548,8 +618,24 @@ class DemineurGame implements GameInstance {
         radius: 12,
         stroke: active ? 3 : 2,
       });
+      // Pressed look only while the finger is inside this very segment:
+      // lifting anywhere else cancels, and the highlight says so.
+      const pressed =
+        this.pointer !== null &&
+        this.pointer.downSegment === tool &&
+        segmentAt(this.pointer.x, this.pointer.y) === tool;
+      if (pressed) {
+        r.rect(
+          x,
+          TOOLBAR_Y,
+          SEGMENT_WIDTH,
+          TOOLBAR_HEIGHT,
+          withAlpha(active ? theme.accentText : theme.accent, 0.25),
+          { radius: 12 },
+        );
+      }
       const iconX = x + SEGMENT_WIDTH / 2;
-      const iconY = TOOLBAR_Y + 14;
+      const iconY = TOOLBAR_Y + 16;
       if (tool === 'uncover') drawUncoverIcon(r, iconX, iconY, ink);
       else drawFlagIcon(r, iconX, iconY, ink, ink, 11);
       const labelSize = fitTextSize(r, label, SEGMENT_WIDTH - 16, 15, 13);
@@ -559,7 +645,7 @@ class DemineurGame implements GameInstance {
       });
     });
 
-    const counterText = `Reste : ${remainingMarks(this.board)}`;
+    const counterText = texts.counter(remainingMarks(this.board));
     r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.raised, { radius: 12 });
     r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.borderStrong, { radius: 12, stroke: 2 });
     drawFlagIcon(r, COUNTER_X + 19, TOOLBAR_Y + TOOLBAR_HEIGHT / 2, theme.text, theme.accent, 11);
@@ -573,16 +659,89 @@ class DemineurGame implements GameInstance {
     );
   }
 
+  /**
+   * Enlarged aim bubble while a finger is down: a magnified copy of the
+   * aimed cell with the action release would play, floating above the
+   * finger (below it near the toolbar) so the finger never hides it.
+   * Drawn last, frame first, so nothing covers its label.
+   */
+  private drawAimBubble(r: Renderer, aim: number): void {
+    const theme = r.theme;
+    const track = this.pointer;
+    if (!track) return;
+    const label = this.bubbleLabel(aim);
+    const mini = Math.max(36, Math.min(64, this.layout.cell * 1.9));
+    const labelSize = fitTextSize(r, label, 180, 15, 13);
+    const labelWidth = r.measureText(label, labelSize, { weight: 'bold' });
+    const bubbleW = Math.ceil(Math.max(mini + 16, labelWidth + 16));
+    const bubbleH = mini + 44;
+    const fingerX = track.x;
+    const fingerY = track.y;
+    const bx = Math.min(Math.max(fingerX - bubbleW / 2, 4), VIEW_WIDTH - 4 - bubbleW);
+    let by = fingerY - 16 - bubbleH;
+    let above = true;
+    if (by < TOOLBAR_Y + TOOLBAR_HEIGHT + 4) {
+      by = fingerY + 16;
+      above = false;
+    }
+    if (by + bubbleH > VIEW_HEIGHT - 4) {
+      by = fingerY - 16 - bubbleH;
+      above = true;
+    }
+
+    r.rect(bx, by, bubbleW, bubbleH, theme.raised, { radius: 14 });
+    r.rect(bx, by, bubbleW, bubbleH, theme.accent, { radius: 14, stroke: 3 });
+    const tipX = Math.min(Math.max(fingerX, bx + 10), bx + bubbleW - 10);
+    if (above) r.poly([tipX - 7, by + bubbleH - 2, tipX + 7, by + bubbleH - 2, tipX, by + bubbleH + 10], theme.accent);
+    else r.poly([tipX - 7, by + 2, tipX + 7, by + 2, tipX, by - 10], theme.accent);
+
+    const cellX = bx + (bubbleW - mini) / 2;
+    const cellY = by + 8;
+    const revealed = this.board.revealed[aim];
+    r.rect(cellX, cellY, mini, mini, revealed ? revealedBackground(theme) : coveredBackground(theme), { radius: 10 });
+    r.rect(cellX, cellY, mini, mini, theme.borderStrong, { radius: 10, stroke: 2 });
+    const cx = cellX + mini / 2;
+    const cy = cellY + mini / 2;
+    if (revealed) {
+      const count = this.board.count[aim];
+      if (count === 0) {
+        const reach = mini * 0.16;
+        r.poly([cx, cy - reach, cx + reach, cy, cx, cy + reach, cx - reach, cy], withAlpha(theme.success, 0.8));
+      } else {
+        r.text(String(count), cx, cy + 1, NUMBER_TEXT_SIZE * (mini / this.layout.cell), numberColour(r, count), {
+          baseline: 'middle',
+          weight: 'bold',
+        });
+      }
+    } else if (this.board.flagged[aim]) {
+      drawFlagIcon(r, cx, cy, theme.text, theme.accent, mini * 0.32);
+    } else {
+      drawGrass(r, cx, cy, mini);
+    }
+    r.text(label, bx + bubbleW / 2, cellY + mini + 17, labelSize, theme.text, {
+      baseline: 'middle',
+      weight: 'bold',
+    });
+  }
+
   render(r: Renderer): void {
     const theme = r.theme;
     const { cols, rows } = this.config;
     const layout = this.layout;
     const lost = this.woke !== null;
     const showCursor = this.phase === 'playing' || this.phase === 'preparing';
-    const pressedCell =
-      this.pointer && !this.pointer.longFired && this.pointer.downSegment === 'board'
-        ? cellAt(layout, this.config, this.pointer.x, this.pointer.y)
+    // What release would play right now — and only that — is highlighted.
+    // A board press sliding outside the field aims at nothing: no
+    // highlight, no bubble, and the cursor frame steps aside too.
+    const aiming =
+      this.pointer && !this.pointer.longFired && this.pointer.downSegment === 'board' && this.phase === 'playing'
+        ? this.pointer.aim
         : null;
+    const aimlessBoardPress =
+      this.pointer !== null &&
+      this.pointer.downSegment === 'board' &&
+      !this.pointer.longFired &&
+      this.pointer.aim === null;
 
     r.clear(theme.background);
     this.drawToolbar(r);
@@ -597,17 +756,18 @@ class DemineurGame implements GameInstance {
     });
 
     const revealedBg = revealedBackground(theme);
+    const coveredBg = coveredBackground(theme);
     for (let index = 0; index < cols * rows; index++) {
       const rect = cellRect(layout, cols, index);
       const cx = rect.x + rect.size / 2;
       const cy = rect.y + rect.size / 2;
 
-      if (showCursor && index === this.cursor) drawCursorFrame(r, rect.x, rect.y, rect.size);
+      if (showCursor && index === this.cursor && !aimlessBoardPress) drawCursorFrame(r, rect.x, rect.y, rect.size);
 
       const revealed = this.board.revealed[index];
-      r.rect(rect.x, rect.y, rect.size, rect.size, revealed ? revealedBg : theme.raised, { radius: 9 });
+      r.rect(rect.x, rect.y, rect.size, rect.size, revealed ? revealedBg : coveredBg, { radius: 9 });
       r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.borderStrong, 0.55), { radius: 9, stroke: 1.5 });
-      if (pressedCell === index) {
+      if (aiming === index) {
         r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.accent, 0.25), { radius: 9 });
       }
 
@@ -641,6 +801,8 @@ class DemineurGame implements GameInstance {
         drawGrass(r, cx, cy, rect.size);
       }
     }
+
+    if (aiming !== null) this.drawAimBubble(r, aiming);
   }
 }
 

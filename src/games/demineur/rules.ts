@@ -20,17 +20,17 @@ export type LevelId = 'facile' | 'moyen' | 'difficile';
 
 export interface LevelConfig {
   id: LevelId;
-  /** French level name shown to the player. */
-  label: string;
   cols: number;
   rows: number;
   mines: number;
 }
 
 export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = {
-  facile: { id: 'facile', label: 'Facile', cols: 8, rows: 10, mines: 10 },
-  moyen: { id: 'moyen', label: 'Moyen', cols: 9, rows: 13, mines: 20 },
-  difficile: { id: 'difficile', label: 'Difficile', cols: 10, rows: 14, mines: 30 },
+  facile: { id: 'facile', cols: 8, rows: 10, mines: 10 },
+  moyen: { id: 'moyen', cols: 9, rows: 13, mines: 20 },
+  // Fewer columns and more rows than a plain larger grid, so the cells
+  // stay as large as the portrait view allows (see layoutFor).
+  difficile: { id: 'difficile', cols: 9, rows: 15, mines: 28 },
 };
 
 export function parseLevel(value: string | undefined): LevelConfig {
@@ -63,6 +63,20 @@ export function neighboursOf(cols: number, rows: number, index: number): number[
     }
   }
   return result;
+}
+
+/** Hidden (covered, unflagged) and flagged neighbour counts of a cell. */
+export function neighbourStats(
+  board: BoardState,
+  index: number,
+): { hidden: number; flagged: number } {
+  let hidden = 0;
+  let flagged = 0;
+  for (const neighbour of neighboursOf(board.config.cols, board.config.rows, index)) {
+    if (board.flagged[neighbour] && !board.revealed[neighbour]) flagged++;
+    else if (!board.revealed[neighbour]) hidden++;
+  }
+  return { hidden, flagged };
 }
 
 /** Neighbouring mine count for every cell (mine cells count their neighbours too, unused). */
@@ -343,7 +357,7 @@ export function generateMines(
 
 /** Logical view size. At 360 CSS px wide the shell scales by about 336/360, so sizes below stay legible there. */
 export const VIEW_WIDTH = 360;
-export const VIEW_HEIGHT = 520;
+export const VIEW_HEIGHT = 560;
 
 /** Toolbar holding the uncover/mark switch and the remaining-marks count. */
 export const TOOLBAR_X = 8;
@@ -351,10 +365,10 @@ export const TOOLBAR_Y = 8;
 export const TOOLBAR_WIDTH = VIEW_WIDTH - 16;
 export const TOOLBAR_HEIGHT = 52;
 
-export const BOARD_TOP = TOOLBAR_Y + TOOLBAR_HEIGHT + 8;
-export const BOARD_BOTTOM = VIEW_HEIGHT - 8;
-export const BOARD_SIDE = 8;
-export const CELL_GAP = 3;
+export const BOARD_TOP = TOOLBAR_Y + TOOLBAR_HEIGHT + 6;
+export const BOARD_BOTTOM = VIEW_HEIGHT - 4;
+export const BOARD_SIDE = 4;
+export const CELL_GAP = 2;
 
 export interface BoardLayout {
   cell: number;
@@ -369,7 +383,10 @@ export interface BoardLayout {
  * Square cells fitting both the usable width and the height under the
  * toolbar, centred in the free rectangle. Every level fits the portrait
  * view without scrolling, so the whole field stays visible for deduction:
- * Facile cells reach about 40 logical units, Difficile about 28.
+ * Facile cells reach 42 logical units, Moyen 35 and Difficile 30 — the
+ * largest squares this view holds for each grid. Together with the aim
+ * bubble shown while a finger is down (see index.ts), that is the aiming
+ * aid for cells smaller than a fingertip.
  */
 export function layoutFor(config: LevelConfig): BoardLayout {
   const availableWidth = VIEW_WIDTH - BOARD_SIDE * 2;
