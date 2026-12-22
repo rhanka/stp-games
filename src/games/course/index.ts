@@ -24,7 +24,7 @@ const meta: GameMeta = {
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
     { id: 'pilote', label: texts.options.pilot, choices: choices(PILOTS, texts.pilots), default: 'loir' },
-    { id: 'vue', label: texts.options.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '2d' },
+    { id: 'vue', label: texts.options.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
 };
 

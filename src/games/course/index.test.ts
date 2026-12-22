@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { FIELD_HEIGHT, type Pad, padBox, VIEW } from './layout';
 import { BONUSES } from './rules';
@@ -65,9 +66,14 @@ describe('full rounds', () => {
         const game = create({ vue, circuit, niveau: 'moyen' });
         const inputs = byTouch(game);
         const r = createRecordingRenderer(meta.view);
+        const r3 = createRecordingRenderer3D(meta.view);
         const statuses = play(game, (step) => {
           inputs(step);
-          if (vue === '2d' && step % 200 === 0) game.render(r);
+          if (step % 200 !== 0) return;
+          if (vue === '3d') expect(r3.record(game).stats().instances).toBeGreaterThan(0);
+          r.reset();
+          game.render(r);
+          expect(r.calls.some(({ method }) => method === 'clear')).toBe(vue === '2d');
         });
         return [statuses, game.outcome.value];
       });
@@ -84,7 +90,13 @@ describe('full rounds', () => {
   });
 });
 
-describe('answers', () => {
+it('opens in 3D, and in 2D for those who choose it', () => {
+  expect(create().render3d).toBeDefined();
+  expect(create({ vue: '2d' }).render3d).toBeUndefined();
+});
+
+describe.each(['2d', '3d'])('answers in %s', (vue) => {
+  const open = (options: Record<string, string> = {}) => create({ vue, ...options });
   const drawn = (game: GameInstance, reducedMotion = false) => {
     const r = createRecordingRenderer({ ...meta.view, reducedMotion });
     game.render(r);
@@ -92,7 +104,7 @@ describe('answers', () => {
   };
 
   it('shows the countdown, the hint, then the place and the lap', () => {
-    const game = create();
+    const game = open();
     expect(drawn(game).texts()).toEqual(expect.arrayContaining(['3', ...fr.hint, '3e', 'sur 5', 'Tour 1/3', fr.drift, fr.noBonus]));
     advance(game, 5);
     expect(drawn(game).texts()).not.toContain(fr.hint[0]);
@@ -100,7 +112,7 @@ describe('answers', () => {
 
   it('changes the picture as soon as something is touched, even before the start', () => {
     for (const pad of ['left', 'drift', 'bonus', 'right'] as const) {
-      const game = create();
+      const game = open();
       const before = JSON.stringify(drawn(game).calls);
       pointer(game, 'down', ...centre(pad));
       expect(JSON.stringify(drawn(game).calls)).not.toBe(before);
@@ -108,7 +120,7 @@ describe('answers', () => {
   });
 
   it('says where to find a bonus when there is none', () => {
-    const game = create();
+    const game = open();
     advance(game, 3.5);
     tap(game, ...centre('bonus'));
     advance(game, STEP);
@@ -116,7 +128,7 @@ describe('answers', () => {
   });
 
   it('cheers for a tap on the podium', () => {
-    const game = create();
+    const game = open();
     while (game.status.value !== fr.podium) game.update(STEP);
     const before = JSON.stringify(drawn(game).calls);
     tap(game, 180, 200);
@@ -128,7 +140,7 @@ describe('answers', () => {
 
   it('writes nothing under 12 CSS px, and keeps the labels inside their buttons', () => {
     const scale = Math.min(336 / VIEW.width, 494 / VIEW.height);
-    const game = create({ niveau: 'moyen' });
+    const game = open({ niveau: 'moyen' });
     for (let i = 0; i < 100 && !game.outcome.value; i++) {
       for (const call of drawn(game).calls) if (call.method === 'text') expect(call.args[3] * scale).toBeGreaterThanOrEqual(12);
       advance(game, 1);
@@ -141,7 +153,7 @@ describe('answers', () => {
   });
 
   it('stops the decoration under reduced motion', () => {
-    const game = create();
+    const game = open();
     while (game.status.value !== fr.podium) game.update(STEP);
     const still = JSON.stringify(drawn(game, true).calls);
     advance(game, 0.5);
