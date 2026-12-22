@@ -2,6 +2,7 @@ import type { GameModule } from '../core/contract';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { readMovedTo } from '../pwa/moved';
 import { applyUpdate, updateReady } from '../pwa/update';
+import { versionLine } from '../pwa/version';
 import { Shelf } from './catalogue/Shelf';
 import { Button } from './components';
 import { GamePage } from './GamePage';
@@ -15,7 +16,7 @@ function UpdateNotice() {
   if (!updateReady.value) return null;
   return (
     <div class="notice update" role="status">
-      <p>Une nouvelle version est prête. Elle s’appliquera au prochain démarrage.</p>
+      <p>Une nouvelle version est prête. Elle s’appliquera au plus tard au prochain démarrage.</p>
       <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>Mettre à jour maintenant</Button>
     </div>
   );
@@ -46,7 +47,13 @@ function Install() {
   );
 }
 
-function Catalogue({ games }: { games: GameModule[] }) {
+interface AppProps {
+  games: GameModule[];
+  /** Commit and time of the build, as src/pwa/version.ts writes them in the page. */
+  version?: string;
+}
+
+function Catalogue({ games, version }: AppProps) {
   const movedTo = readMovedTo(import.meta.env.VITE_MOVED_TO);
   return (
     <main class="page">
@@ -58,13 +65,14 @@ function Catalogue({ games }: { games: GameModule[] }) {
       <MinutesLeft />
       {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
       <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
+      <p class="version">{versionLine(version)}</p>
     </main>
   );
 }
 
-export function App({ games }: { games: GameModule[] }) {
+export function App({ games, version }: AppProps) {
   const current = route.value;
-  if (current.page === 'catalogue') return <Catalogue games={games} />;
+  if (current.page === 'catalogue') return <Catalogue games={games} version={version} />;
   if (current.page === 'parents') return <ParentsPage />;
   const module = games.find((game) => game.meta.id === current.id);
   if (module) return <GamePage key={module.meta.id} module={module} games={games} />;
