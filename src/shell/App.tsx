@@ -1,27 +1,14 @@
 import type { GameModule } from '../core/contract';
-import { Tag } from './components';
+import { Shelf } from './catalogue/Shelf';
 import { GamePage } from './GamePage';
-import { catalogueHref, gameHref, route } from './router';
-
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
+import { catalogueHref, route } from './router';
 
 function Catalogue({ games }: { games: GameModule[] }) {
   return (
     <main class="page">
       <h1>Jeux en famille</h1>
       <p class="lead">Des jeux libres et gratuits, sans publicité ni compte.</p>
-      {games.length === 0 && <p>Aucun jeu n’est disponible pour le moment.</p>}
-      <ul class="cards">
-        {games.map(({ meta }) => (
-          <li key={meta.id}>
-            <a class="card" href={gameHref(meta.id)}>
-              <h2>{meta.title}</h2>
-              <p>{meta.summary}</p>
-              <Tag>{players[meta.players]}</Tag>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {games.length === 0 ? <p>Aucun jeu n’est disponible pour le moment.</p> : <Shelf games={games} />}
     </main>
   );
 }

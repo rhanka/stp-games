@@ -1,7 +1,10 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
+import { CATEGORIES } from '../core/categories';
 import type { GameModule } from '../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press } from '../core/testing';
+import { prepareCover } from './catalogue/cover';
+import { categoriesOf } from './catalogue/organise';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
@@ -29,6 +32,28 @@ for (const [path, module] of Object.entries(modules)) {
           expect(other!.when, `${option.id}: chained when`).toBeUndefined();
         }
       }
+    });
+
+    it('has known categories, each one once', () => {
+      const own = categoriesOf(meta);
+      expect(CATEGORIES.map(({ id }) => id)).toEqual(expect.arrayContaining([...own]));
+      expect(new Set(own).size).toBe(own.length);
+    });
+
+    it('has a picture that is always the same, inside its view', () => {
+      const draw = () => {
+        const { game, area } = prepareCover(module);
+        const r = createRecordingRenderer(meta.view);
+        game.render(r);
+        expect(Math.min(area.x, area.y)).toBeGreaterThanOrEqual(0);
+        expect(area.size).toBeGreaterThan(0);
+        expect(area.x + area.size).toBeLessThanOrEqual(meta.view.width);
+        expect(area.y + area.size).toBeLessThanOrEqual(meta.view.height);
+        return { status: game.status.value, calls: r.calls };
+      };
+      const first = draw();
+      expect(first.calls.length).toBeGreaterThan(0);
+      expect(draw()).toEqual(first);
     });
 
     const variants = [{}, ...(meta.options ?? []).flatMap((option) => option.choices.map((choice) => ({ [option.id]: choice.value })))];

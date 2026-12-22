@@ -1,0 +1,80 @@
+// Order, groups and search of the catalogue: no DOM here.
+import { CATEGORIES, type Category } from '../../core/categories';
+import type { GameMeta, GameModule } from '../../core/contract';
+import { existingGames } from './existingGames';
+import type { Preferences } from './preferences';
+
+/** The declared categories, or those of the shared file for a game that declares none. */
+export function categoriesOf(meta: GameMeta): readonly Category[] {
+  return meta.categories ?? existingGames[meta.id]?.categories ?? [];
+}
+
+const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
+
+export const FOR_TWO = 'À deux';
+const UNSORTED = 'Autres';
+
+/** French labels, in display order. "À deux" comes from the number of players, so it is never declared. */
+export function categoryLabels(meta: GameMeta): string[] {
+  const declared = categoriesOf(meta);
+  return [
+    ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels.get(id)!),
+    ...(meta.players === 1 ? [] : [FOR_TWO]),
+  ];
+}
+
+/** Lower case, without accents or punctuation. */
+export function normalise(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replaceAll('œ', 'oe')
+    .replaceAll('æ', 'ae')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** True when every word of the query is in the title, the summary, the learning or the categories. */
+export function matches(meta: GameMeta, query: string): boolean {
+  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta)].join(' '));
+  return normalise(query).split(' ').every((word) => text.includes(word));
+}
+
+export interface Group {
+  id: 'pinned' | 'all' | `category-${string}`;
+  title: string;
+  games: GameModule[];
+}
+
+export interface Arrangement {
+  /** Never empty groups. A pinned game is only in the first one; any other game is in each of its categories. */
+  groups: Group[];
+  /** Number of different games. */
+  count: number;
+}
+
+export function arrange(games: readonly GameModule[], query: string, { pinned, sort, played }: Preferences): Arrangement {
+  const found = games
+    .filter(({ meta }) => matches(meta, query))
+    .sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
+  const first = pinned.flatMap((id) => found.find(({ meta }) => meta.id === id) ?? []);
+  const others = found.filter((game) => !first.includes(game));
+
+  const groups: Group[] = [{ id: 'pinned', title: 'Épinglés', games: first }];
+  if (sort === 'category') {
+    const titles = [...CATEGORIES.map(({ label }) => label), FOR_TWO, UNSORTED];
+    for (const title of titles) {
+      const members = others.filter(({ meta }) => {
+        const own = categoryLabels(meta);
+        return own.length === 0 ? title === UNSORTED : own.includes(title);
+      });
+      groups.push({ id: `category-${normalise(title)}`, title, games: members });
+    }
+  } else {
+    // The sort is stable: games never played stay in alphabetical order, after the others.
+    if (sort === 'recent') others.sort((a, b) => (played[b.meta.id] ?? 0) - (played[a.meta.id] ?? 0));
+    groups.push({ id: 'all', title: first.length > 0 ? 'Autres jeux' : 'Tous les jeux', games: others });
+  }
+  return { groups: groups.filter((group) => group.games.length > 0), count: found.length };
+}
