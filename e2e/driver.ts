@@ -20,6 +20,10 @@ const END_BUTTONS = 124;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
+/** Milliseconds for one generic input and the look at its effect. Slow CI runners were measured at 2 to 3 seconds. */
+const INPUT_LIMIT = 4000;
+/** Milliseconds for one DevTools command, as for the actions of Playwright. */
+const DEVTOOLS_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -29,11 +33,27 @@ interface Look {
   pixels: Pixels;
 }
 
+/** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
+async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message())), milliseconds);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class Driver {
+  /** The longest time that expectInputHasEffect can take, in milliseconds. */
+  readonly effectLimit: number;
   readonly page: Page;
   readonly status: Locator;
   private readonly device: Device;
   private readonly id: string;
+  private readonly view: string | null;
   private readonly canvas: Locator;
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
@@ -41,10 +61,12 @@ export class Driver {
   private readonly inputs: (() => Promise<void>)[];
   private turn = 0;
 
-  constructor(page: Page, device: Device, id: string) {
+  /** `view` is the label of the view to choose before the round, for a game that offers several. */
+  constructor(page: Page, device: Device, id: string, view: string | null = null) {
     this.page = page;
     this.device = device;
     this.id = id;
+    this.view = view;
     this.status = page.locator('.status');
     this.canvas = page.locator('.stage canvas');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
@@ -53,6 +75,7 @@ export class Driver {
     this.inputs = device === 'phone'
       ? TAPS.flatMap(([x, y], i) => [() => this.probe(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
+    this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
@@ -64,6 +87,23 @@ export class Driver {
     await this.activate(card);
     await expect(this.button('Jouer')).toBeVisible();
     await this.expectNoOverflow('game page');
+    if (this.view) await this.choose(this.view);
+  }
+
+  /** Selects a choice of the game by its label. */
+  async choose(label: string) {
+    const choice = this.page.getByRole('radio', { name: label, exact: true });
+    await expect(choice).toBeVisible();
+    if (this.device === 'phone') {
+      await choice.tap();
+    } else {
+      // Tab reaches the selected radio of the group, then the arrows go from one to the next.
+      const group = await choice.getAttribute('name');
+      await this.tabTo(() => this.page.evaluate((name) => document.activeElement?.getAttribute('name') === name, group), label);
+      const count = await this.page.locator(`input[name="${group}"]`).count();
+      for (let i = 0; i < count && !(await choice.isChecked()); i++) await this.page.keyboard.press('ArrowRight');
+    }
+    await expect(choice).toBeChecked();
   }
 
   async start() {
@@ -85,16 +125,29 @@ export class Driver {
     await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
   }
 
-  /** One full cycle of the generic inputs at most: a limit in seconds would try fewer of them on a slow runner. */
+  /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
   async expectInputHasEffect() {
-    const before = await this.look();
-    for (let i = 0; i <= this.inputs.length; i++) {
-      if (i < this.inputs.length) await this.nextInput();
-      else await this.page.waitForTimeout(1000); // a late answer to the last inputs
-      const after = await this.look();
+    const start = Date.now();
+    const cycle = this.inputs.length;
+    let tried = 0;
+    const failure = () => {
+      const seconds = Math.round((Date.now() - start) / 1000);
+      return `No change seen on the canvas or in the status after ${tried} of the ${cycle} different inputs, in ${seconds} s`;
+    };
+    const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
+
+    const before = await step(this.look());
+    for (let i = 0; i <= cycle; i++) {
+      if (i < cycle) {
+        await step(this.nextInput());
+        tried++;
+      } else {
+        await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+      }
+      const after = await step(this.look());
       if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
     }
-    throw new Error(`Neither the canvas nor the status changed after ${this.inputs.length} different inputs`);
+    throw new Error(failure());
   }
 
   async pause() {
@@ -155,7 +208,7 @@ export class Driver {
   }
 
   async screenshot(name: string) {
-    await this.page.screenshot({ path: `${SCREENSHOTS}/${this.id}-${this.device}-${name}.png` });
+    await this.page.screenshot({ path: `${SCREENSHOTS}/${[this.id, this.view, this.device, name].filter(Boolean).join('-')}.png` });
   }
 
   async tap(x: number, y: number) {
@@ -180,7 +233,8 @@ export class Driver {
     const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[], after: number) => {
       time += after;
       await this.page.waitForTimeout(Math.max(0, time - Date.now())); // never a time in the future
-      await devtools.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: time / 1000 });
+      const sent = devtools.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: time / 1000 });
+      await within(DEVTOOLS_LIMIT, sent, () => `The page did not take the ${type} of a swipe within ${DEVTOOLS_LIMIT / 1000} s`);
     };
     await send('touchStart', at(-1), 0);
     for (const t of [-0.5, 0, 0.5, 1]) await send('touchMove', at(t), SWIPE_STEP);
@@ -245,14 +299,16 @@ export class Driver {
       return;
     }
     await expect(target).toBeVisible();
+    await this.tabTo(() => target.evaluate((element) => element === document.activeElement), String(target));
+    await this.page.keyboard.press('Enter');
+  }
+
+  private async tabTo(reached: () => Promise<boolean>, what: string) {
     for (let i = 0; i < 100; i++) {
-      if (await target.evaluate((element) => element === document.activeElement)) {
-        await this.page.keyboard.press('Enter');
-        return;
-      }
+      if (await reached()) return;
       await this.page.keyboard.press('Tab');
     }
-    throw new Error(`Not reachable with the Tab key: ${target}`);
+    throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
   private async canvasBox() {

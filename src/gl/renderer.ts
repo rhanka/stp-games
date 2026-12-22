@@ -1,4 +1,7 @@
+import { SceneRenderer } from '../gl3d/renderer';
+import type { Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
+import { link } from './program';
 import type { CircleOptions, Color, RectOptions, Renderer, TextOptions, Theme } from './types';
 
 // Every shape but the polygon is a rounded box evaluated as a signed distance, so one program and
@@ -53,26 +56,12 @@ const LAYOUT = [2, 2, 4, 4, 1];
 const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
 const MAX_VERTICES = 6 * 2048;
 
-function link(gl: WebGL2RenderingContext): WebGLProgram {
-  const program = gl.createProgram()!;
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-    throw new Error(`WebGL program: ${gl.getProgramInfoLog(program)}`);
-  }
-  return program;
-}
-
 export interface GLRendererInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
+  /** Adds the depth buffer and the 3D renderer that `frame` needs to draw a scene. */
+  scene?: boolean;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
   /** Called when a new frame is needed after a restored context. */
@@ -93,11 +82,15 @@ export class GLRenderer implements Renderer {
   private count = 0;
   private scale = 1;
   private atlas!: GlyphAtlas;
+  private readonly scene: SceneRenderer | null;
+  private program!: WebGLProgram;
+  private vertexArray!: WebGLVertexArrayObject;
+  private buffer!: WebGLBuffer;
   private uniforms!: { view: WebGLUniformLocation | null; scale: WebGLUniformLocation | null };
 
   /** Throws when WebGL2 is not available. */
   constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false });
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene === true });
     if (!gl) throw new Error('WebGL2 is not available');
     this.canvas = canvas;
     this.gl = gl;
@@ -108,6 +101,7 @@ export class GLRenderer implements Renderer {
     this.onLost = init.onLost;
     this.onRestore = init.onRestore;
     this.setup();
+    this.scene = init.scene ? new SceneRenderer(gl, init) : null;
     canvas.addEventListener('webglcontextlost', this.handleLost);
     canvas.addEventListener('webglcontextrestored', this.handleRestored);
   }
@@ -123,16 +117,22 @@ export class GLRenderer implements Renderer {
     if (!this.gl.isContextLost()) this.atlas.clear();
   }
 
-  /** Draws one frame. Does nothing while the context is lost. */
-  frame(draw: (renderer: Renderer) => void) {
-    const { gl } = this;
+  /**
+   * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it.
+   * Does nothing while the context is lost.
+   */
+  frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void) {
+    const { gl, scene } = this;
     if (gl.isContextLost()) return;
+    const solid = scene !== null && drawScene !== undefined;
+    if (solid) scene.frame(drawScene, this.theme, this.reducedMotion, this.canvas.width, this.canvas.height);
+    if (scene) this.bind();
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.uniforms.view, this.width, this.height);
     gl.uniform1f(this.uniforms.scale, this.scale);
     this.atlas.setFamily(this.theme.fontFamily);
     this.count = 0;
-    this.clear();
+    if (!solid) this.clear();
     draw(this);
     this.flush();
   }
@@ -266,14 +266,23 @@ export class GLRenderer implements Renderer {
     this.count = 0;
   }
 
-  /** Creates every GL object; the bindings then never change. */
+  /** Without a scene, these bindings never change. */
+  private bind() {
+    const { gl } = this;
+    gl.useProgram(this.program);
+    gl.bindVertexArray(this.vertexArray);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+  }
+
+  /** Creates every GL object. */
   private setup() {
     const { gl } = this;
-    const program = link(gl);
-    gl.useProgram(program);
+    const program = link(gl, VERTEX, FRAGMENT);
+    this.program = program;
+    this.vertexArray = gl.createVertexArray();
+    this.buffer = gl.createBuffer();
+    this.bind();
     this.uniforms = { view: gl.getUniformLocation(program, 'view'), scale: gl.getUniformLocation(program, 'scale') };
-    gl.bindVertexArray(gl.createVertexArray());
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, this.vertices.byteLength, gl.DYNAMIC_DRAW);
     let offset = 0;
     LAYOUT.forEach((size, location) => {
@@ -293,6 +302,7 @@ export class GLRenderer implements Renderer {
 
   private readonly handleRestored = () => {
     this.setup();
+    this.scene?.setup();
     this.onRestore();
   };
 }
