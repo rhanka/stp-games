@@ -69,8 +69,8 @@ export interface GLRendererInit {
 }
 
 export class GLRenderer implements Renderer {
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   theme: Theme;
   reducedMotion: boolean;
 
@@ -106,6 +106,14 @@ export class GLRenderer implements Renderer {
     canvas.addEventListener('webglcontextrestored', this.handleRestored);
   }
 
+  /** Changes the logical size, so that one context can draw several games. Call `resize` next. */
+  setView(view: { width: number; height: number }) {
+    this.width = view.width;
+    this.height = view.height;
+    this.scale = this.canvas.width / view.width;
+    this.scene?.setView(view);
+  }
+
   /** Fits the drawing buffer to a CSS size. */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
     const width = Math.max(1, Math.round(cssWidth * pixelRatio));
@@ -119,11 +127,11 @@ export class GLRenderer implements Renderer {
 
   /**
    * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it.
-   * Does nothing while the context is lost.
+   * Does nothing and returns false while the context is lost.
    */
-  frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void) {
+  frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): boolean {
     const { gl, scene } = this;
-    if (gl.isContextLost()) return;
+    if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
     if (solid) scene.frame(drawScene, this.theme, this.reducedMotion, this.canvas.width, this.canvas.height);
     if (scene) this.bind();
@@ -135,6 +143,7 @@ export class GLRenderer implements Renderer {
     if (!solid) this.clear();
     draw(this);
     this.flush();
+    return true;
   }
 
   /** Releases the context at once: browsers keep only a few alive. */

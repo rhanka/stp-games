@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { createSession, type RoundEvent } from '../core/session';
+import { createTutorial } from '../core/tutorial';
 import { openView } from './openView';
 
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -34,7 +35,7 @@ function setup(views: string[], options: Record<string, string> = {}) {
     const state = session.state.value;
     return 'game' in state && state.game.render3d !== undefined;
   };
-  return { session, events, randoms, in3D };
+  return { module, session, events, randoms, in3D };
 }
 
 /** A device where 3D cannot start. */
@@ -62,6 +63,29 @@ it('goes on in 2D, in the same round, when 3D cannot start', () => {
   expect(randoms[1]).toBe(randoms[0]);
   session.restart();
   expect(in3D()).toBe(false);
+});
+
+it.each([
+  ['3D', (scene: boolean) => String(scene), true],
+  ['2D when 3D cannot start', only2D, false],
+])('keeps one view for all the steps of a tutorial: %s', (_, create, expected) => {
+  const { module } = setup(['2d', '3d']);
+  const steps = [{ text: 'Un.' }, { text: 'Deux.', start: { seed: 2 } }, { text: 'Trois.', start: { options: { vue: expected ? '2d' : '3d' } } }];
+  const tutorial = createTutorial({ ...module, meta: { ...module.meta, tutorial: steps } })!;
+  const { session } = tutorial;
+  const in3D = () => {
+    const state = session.state.value;
+    return 'game' in state && state.game.render3d !== undefined;
+  };
+  expect(openView(session, create).scene).toBe(expected);
+  for (const _step of steps) {
+    expect(in3D()).toBe(expected);
+    tutorial.retry();
+    expect(in3D()).toBe(expected);
+    expect(session.state.value.phase).toBe('playing');
+    tutorial.next();
+  }
+  tutorial.stop();
 });
 
 it('throws when no view can start', () => {

@@ -33,8 +33,8 @@ function stage() {
   const [top, right, bottom, left] = lengths(shellValue('.play-body', 'padding'));
   const [gap] = lengths(shellValue('.play-body', 'gap'));
   const [bar] = lengths(shellValue('.play-bar', 'min-height'));
-  const [status] = lengths(shellValue('.status', 'height'));
-  return { width: 360 - left - right, height: 640 - top - bottom - bar - status - 2 * gap };
+  const [message] = lengths(shellValue('.message', 'height'));
+  return { width: 360 - left - right, height: 640 - top - bottom - bar - message - 2 * gap };
 }
 
 const scale = Math.min(stage().width / VIEW.width, stage().height / VIEW.height);
