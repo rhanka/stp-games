@@ -67,9 +67,12 @@ including the script of each game and the styles.
   by "Changer l’ordre": the same gesture by touch, mouse, keyboard and screen reader. There is no drag and drop.
 - The search ignores accents, case and punctuation. Every word must be found in the title, summary, learning or categories.
   The search is never stored.
+- The sort "Mes notes" puts the games with the most stars of the player first, then the games not rated, by name. The stars come from
+  the [ratings](RATINGS.md), which the catalogue only reads.
 
 ## What is kept on the device
 
 One `localStorage` entry, `stp-games.catalogue`: `{ version: 1, pinned, sort, played }`. `played` holds the start of the last round of each
 game, no score. A damaged field falls back to its default, and an entry of another version is ignored. Without storage, choices last for the
-visit. "Effacer mes choix", at the end of the catalogue, removes the entry.
+visit. "Effacer mes choix", at the end of the catalogue, removes the entry. The [ratings](RATINGS.md) have an entry of
+their own, which it leaves.
