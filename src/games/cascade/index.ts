@@ -10,6 +10,7 @@ const game: GameModule = {
     learning: 'Se repérer dans l’espace, imaginer une rotation et prévoir les effets d’une action.',
     rules: [
       'Placez chaque pièce qui descend dans le puits.',
+      'Le contour en pointillé montre où la pièce va se poser.',
       'Une ligne pleine disparaît.',
       'Cinq symboles pareils ou plus qui se touchent par un côté disparaissent aussi.',
       'Ensuite, tout ce qui est en l’air tombe : une chaîne peut commencer et rapporte plus de points.',
