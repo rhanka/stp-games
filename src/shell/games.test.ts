@@ -21,6 +21,13 @@ for (const [path, module] of Object.entries(modules)) {
         const values = option.choices.map((choice) => choice.value);
         expect(values).toContain(option.default);
         expect(new Set(values).size).toBe(values.length);
+        if (option.when) {
+          const { when } = option;
+          const other = meta.options!.find((candidate) => candidate.id === when.option);
+          expect(other, `${option.id}: unknown option in when`).toBeDefined();
+          expect(other!.choices.map((choice) => choice.value)).toContain(when.value);
+          expect(other!.when, `${option.id}: chained when`).toBeUndefined();
+        }
       }
     });
 

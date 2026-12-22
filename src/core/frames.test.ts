@@ -1,0 +1,69 @@
+import { signal } from '@preact/signals';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { GameModule, Outcome } from './contract';
+import { followSession } from './frames';
+import { createSession } from './session';
+
+afterEach(() => vi.unstubAllGlobals());
+
+function setup({ endOn }: { endOn: 'input' | 'update' }) {
+  let pending: FrameRequestCallback | null = null;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    pending = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => { pending = null; });
+  let now = 0;
+  const frame = () => {
+    const callback = pending;
+    pending = null;
+    callback?.(now += 20);
+  };
+
+  const outcome = signal<Outcome | null>(null);
+  const end = () => { outcome.value = { result: 'finished', message: 'Fini' }; };
+  const module: GameModule = {
+    meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 } },
+    create: () => ({
+      status: signal(''), score: signal(null), outcome,
+      input: () => { if (endOn === 'input') end(); },
+      update: () => { if (endOn === 'update') end(); },
+      render: () => {},
+      dispose: () => {},
+    }),
+  };
+  const session = createSession(module);
+  const drawn: (string | undefined)[] = [];
+  const stop = followSession(session, () => drawn.push(outcome.peek()?.result));
+  session.start({});
+  return { session, drawn, frame, stop, waiting: () => pending !== null };
+}
+
+it('draws the final state once when an input ends the round', () => {
+  const { session, drawn, frame, waiting } = setup({ endOn: 'input' });
+  frame();
+  expect(drawn).toEqual([undefined]);
+  session.input({ type: 'action', action: 'primary', phase: 'down' });
+  expect(drawn).toEqual([undefined, 'finished']);
+  expect(waiting()).toBe(false);
+});
+
+it('draws the final state once when an update ends the round', () => {
+  const { drawn, frame, waiting } = setup({ endOn: 'update' });
+  frame();
+  frame();
+  expect(drawn).toEqual([undefined, 'finished']);
+  expect(waiting()).toBe(false);
+});
+
+it('stops the frames during a pause', () => {
+  const { session, drawn, frame, stop, waiting } = setup({ endOn: 'input' });
+  frame();
+  session.pause();
+  expect(waiting()).toBe(false);
+  session.resume();
+  frame();
+  expect(drawn).toHaveLength(2);
+  stop();
+  expect(waiting()).toBe(false);
+});

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { GameModule } from '../core/contract';
-import { resolveOptions } from '../core/options';
+import { optionApplies, resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
 import { Button, Choice } from './components';
 import { PlayScreen } from './PlayScreen';
@@ -31,7 +31,7 @@ export function GamePage({ module }: { module: GameModule }) {
           session.start(options);
         }}
       >
-        {meta.options?.map((option) => (
+        {meta.options?.filter((option) => optionApplies(option, options)).map((option) => (
           <Choice
             key={option.id}
             name={option.id}

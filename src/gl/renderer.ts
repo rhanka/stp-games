@@ -73,6 +73,8 @@ export interface GLRendererInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
+  /** Called when the context is lost: nothing is drawn until `onRestore`. */
+  onLost(): void;
   /** Called when a new frame is needed after a restored context. */
   onRestore(): void;
 }
@@ -85,6 +87,7 @@ export class GLRenderer implements Renderer {
 
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
+  private readonly onLost: () => void;
   private readonly onRestore: () => void;
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
@@ -102,6 +105,7 @@ export class GLRenderer implements Renderer {
     this.height = init.view.height;
     this.theme = init.theme;
     this.reducedMotion = init.reducedMotion;
+    this.onLost = init.onLost;
     this.onRestore = init.onRestore;
     this.setup();
     canvas.addEventListener('webglcontextlost', this.handleLost);
@@ -282,7 +286,10 @@ export class GLRenderer implements Renderer {
     this.atlas = new GlyphAtlas(gl, this.theme.fontFamily);
   }
 
-  private readonly handleLost = (event: Event) => event.preventDefault();
+  private readonly handleLost = (event: Event) => {
+    event.preventDefault(); // asks the browser to restore the context
+    this.onLost();
+  };
 
   private readonly handleRestored = () => {
     this.setup();
