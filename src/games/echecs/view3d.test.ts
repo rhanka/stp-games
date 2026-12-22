@@ -84,6 +84,12 @@ const names = Array.from({ length: 64 }, (_, square) => squareName(square));
 const types = (events: readonly BoardEvent[]) => events.map((event) => (event.type === 'noted' ? event.what : event.type));
 
 describe('one game, two views', () => {
+  it('opens in 3D, and gives way to the choice of the player', () => {
+    const opened = (options: Record<string, string>) => module.create(createTestContext({ meta, options })).render3d !== undefined;
+    expect(opened({})).toBe(true);
+    expect(opened({ vue: '2d' })).toBe(false);
+  });
+
   it('gives the same events, sentences and outcome for the same touches', () => {
     const seen = new Set<string>();
     const opponents: Record<string, string>[] = [{ mode: 'duo' }, { mode: 'duo', plateau: 'tourne' }, { mode: 'ordinateur', camp: 'hasard' }];

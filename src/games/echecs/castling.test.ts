@@ -12,8 +12,9 @@ import {
 import { MAX_STATUS, describeCastling, describeRefusal } from './texts';
 
 const { meta } = module;
+// The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
 const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
-  new ChessGame(createTestContext({ seed, meta, options }), fen);
+  new ChessGame(createTestContext({ seed, meta, options: { vue: '2d', ...options } }), fen);
 
 const centre = (game: ChessGame, name: string) => {
   const { x, y } = squarePosition(squareFrom(name), game.bottom);
