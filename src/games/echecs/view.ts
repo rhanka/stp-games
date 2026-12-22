@@ -1,13 +1,14 @@
 /** Draws a game of chess. Reads the scene, never changes it. */
 import { mix, withAlpha } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
 import {
   BOARD, BOARD_BOTTOM, BOARD_TOP, PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON,
   promotionTile, squarePosition, type Box,
 } from './layout';
+import { castlingRook } from './events';
 import { drawPiece, tones } from './pieces';
 import {
-  PROMOTIONS, isCastle, isEnPassant, moveFrom, moveTo,
+  PROMOTIONS, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
 import { promotionNames, sideName } from './texts';
@@ -35,32 +36,37 @@ export interface Scene {
   readonly canTakeBack: boolean;
 }
 
-interface Palette {
+export interface Palette {
   light: Color;
   dark: Color;
   lightSquare: Color;
   darkSquare: Color;
 }
 
-function palette(r: Renderer): Palette {
-  const { light, dark } = tones(r.theme);
-  const base = r.theme.dark ? mix(light, dark, 0.22) : light;
-  return { light, dark, lightSquare: mix(base, r.theme.accent, 0.1), darkSquare: mix(base, r.theme.accent, 0.42) };
+export function palette(theme: Theme): Palette {
+  const { light, dark } = tones(theme);
+  const base = theme.dark ? mix(light, dark, 0.22) : light;
+  return { light, dark, lightSquare: mix(base, theme.accent, 0.1), darkSquare: mix(base, theme.accent, 0.42) };
 }
 
 export function drawScene(r: Renderer, scene: Scene): void {
-  const colors = palette(r);
+  const colors = palette(r.theme);
   r.clear();
   drawBoard(r, scene, colors);
   drawPieces(r, scene);
   drawFocus(r, scene, colors);
   drawHint(r, scene, colors);
+  drawOver(r, scene, colors);
+  drawDrag(r, scene);
+}
+
+/** Players, button and promotion choice: the same over the 2D board and over the 3D one. */
+export function drawOver(r: Renderer, scene: Scene, colors: Palette): void {
   const top = -scene.bottom as Side;
   drawPlayer(r, scene, top, 13, 32, BOARD);
   drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8);
   drawTakeBack(r, scene, colors);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
-  drawDrag(r, scene);
 }
 
 function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
@@ -108,13 +114,6 @@ function drawCorners(r: Renderer, x: number, y: number, color: Color): void {
     r.line(x + cx, y + cy, x + cx + dx * length, y + cy, 2, color);
     r.line(x + cx, y + cy, x + cx, y + cy + dy * length, 2, color);
   }
-}
-
-/** The rook moves with the king when castling. */
-function castlingRook(move: Move): { from: number; to: number } | null {
-  if (!isCastle(move)) return null;
-  const to = moveTo(move);
-  return to > moveFrom(move) ? { from: to + 1, to: to - 1 } : { from: to - 2, to: to + 1 };
 }
 
 function drawPieces(r: Renderer, scene: Scene): void {
@@ -167,9 +166,12 @@ function drawTarget(r: Renderer, scene: Scene, square: number, captures: boolean
 
 function drawCheckBadge(r: Renderer, scene: Scene): void {
   const { x, y } = squarePosition(scene.match.position.kingSquare(scene.match.turn), scene.bottom);
+  drawExclamation(r, x + SQUARE - 8, y + 8);
+}
+
+/** The badge of a king in check. */
+export function drawExclamation(r: Renderer, cx: number, cy: number): void {
   const { light } = tones(r.theme);
-  const cx = x + SQUARE - 8;
-  const cy = y + 8;
   r.circle(cx, cy, 8.5, light);
   r.circle(cx, cy, 7, mix(r.theme.error, tones(r.theme).dark, 0.2));
   // An exclamation mark.
@@ -183,8 +185,11 @@ function drawHint(r: Renderer, { hint, bottom }: Scene, colors: Palette): void {
   const { x, y } = squarePosition(hint.square, bottom);
   r.rect(x, y, SQUARE, SQUARE, withAlpha(colors.dark, 0.15));
   const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * hint.progress;
-  const cx = x + SQUARE - 10;
-  const cy = y + 10;
+  drawQuestion(r, x + SQUARE - 10, y + 10, scale, colors);
+}
+
+/** The badge of a touch that starts nothing. */
+export function drawQuestion(r: Renderer, cx: number, cy: number, scale: number, colors: Palette): void {
   r.circle(cx, cy, 9.5 * scale, colors.light);
   r.circle(cx, cy, 8 * scale, colors.dark);
   r.text('?', cx, cy, 12 * scale, colors.light, { weight: 'bold' });
