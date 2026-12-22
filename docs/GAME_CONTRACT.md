@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
+| `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
@@ -78,7 +79,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`. The policy can refuse a new
   round. Tonight it allows everything; round count and time limits will plug in there.
-- Nothing leaves the device: no network call at runtime, advert, tracker, account, chat or external font.
+- Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
 
 ## Quality bar
 

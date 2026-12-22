@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Original artwork: a family of three pawns. Source of every PNG here: run `npm run icons` after a change. -->
+  <!-- Everything but the background stays within 200 units of the centre, the safe zone of maskable icons. -->
+  <rect width="512" height="512" rx="112" fill="#0069a8"/>
+  <circle cx="256" cy="150" r="54" fill="#ffffff"/>
+  <polygon points="236,180 276,180 310,372 202,372" fill="#ffffff"/>
+  <rect x="190" y="352" width="132" height="44" rx="22" fill="#ffffff"/>
+  <circle cx="143" cy="236" r="37" fill="#edc948"/>
+  <polygon points="129,256 157,256 175,362 111,362" fill="#edc948"/>
+  <rect x="103" y="346" width="80" height="32" rx="16" fill="#edc948"/>
+  <circle cx="367" cy="278" r="30" fill="#ff9da7"/>
+  <polygon points="356,294 378,294 393,366 341,366" fill="#ff9da7"/>
+  <rect x="333" y="352" width="68" height="26" rx="13" fill="#ff9da7"/>
+</svg>

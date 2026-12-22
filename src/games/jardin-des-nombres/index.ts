@@ -7,9 +7,14 @@
  * move the cursor, primary to add a tile, secondary to undo, or to get
  * the hint when the path is empty).
  *
- * The board is drawn in logical units on a 360 x 640 view. At a 360 px
- * wide screen one logical unit is about 0.91 CSS px, so tiles of 57.6
- * units and buttons of 54 units stay above the 44 CSS px minimum.
+ * The board is drawn in logical units on a 360 x 520 view. The view is
+ * short enough that the shell scales it by width at 360 px across: the
+ * usable width there is about 336 CSS px, so one logical unit is about
+ * 0.933 CSS px. Every text is at least 13 units (about 12 CSS px), the
+ * 55-unit tiles render at about 51 CSS px and the 50-unit buttons at
+ * about 47 CSS px, above the 44 CSS px minimum. The shell already shows
+ * the score and the target wording (in the status line), so the canvas
+ * draws only the target number, as its largest text.
  */
 import { signal } from '@preact/signals';
 import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
@@ -33,14 +38,23 @@ import {
 import type { Coord, LevelId } from './rules';
 
 export const VIEW_WIDTH = 360;
-export const VIEW_HEIGHT = 640;
+export const VIEW_HEIGHT = 520;
+
+/** Smallest text size anywhere: 13 units is about 12 CSS px at 360 px across. */
+export const MIN_TEXT_SIZE = 13;
 
 /** Top-left corner of the 5x5 board, in logical units. */
-export const BOARD_X = 16;
-export const BOARD_Y = 108;
+export const BOARD_X = 28;
+export const BOARD_Y = 72;
 /** Distance between the centres of two neighbouring cells. */
-export const CELL_PITCH = 65.6;
-export const TILE_SIZE = 57.6;
+export const CELL_PITCH = 61;
+export const TILE_SIZE = 55;
+
+/** Board panel hugging the tiles with 8 units of padding on every side. */
+export const BOARD_PANEL_X = BOARD_X - 8;
+export const BOARD_PANEL_Y = 64;
+export const BOARD_PANEL_WIDTH = COLS * CELL_PITCH + 16;
+export const BOARD_PANEL_HEIGHT = ROWS * CELL_PITCH + 16;
 
 export interface ButtonRect {
   x: number;
@@ -49,9 +63,13 @@ export interface ButtonRect {
   height: number;
 }
 
-export const BUTTON_HINT: ButtonRect = { x: 16, y: 486, width: 104, height: 54 };
-export const BUTTON_UNDO: ButtonRect = { x: 128, y: 486, width: 104, height: 54 };
-export const BUTTON_CLEAR: ButtonRect = { x: 240, y: 486, width: 104, height: 54 };
+export const BUTTON_HINT: ButtonRect = { x: 8, y: 426, width: 110, height: 50 };
+export const BUTTON_UNDO: ButtonRect = { x: 125, y: 426, width: 110, height: 50 };
+export const BUTTON_CLEAR: ButtonRect = { x: 242, y: 426, width: 110, height: 50 };
+
+const EQUATION_Y = 404;
+const HELP_Y = 490;
+const HELP_LINE_GAP = 18;
 
 const FLOWER_TIME = 0.55;
 const FALL_TIME = 0.38;
@@ -91,6 +109,93 @@ function formatEquation(board: readonly number[], path: readonly Coord[], level:
   const separator = operationOf(level) === 'mult' ? ' × ' : ' + ';
   const terms = pathTerms(board, path);
   return `${terms.join(separator)} = ${pathValue(board, path, level)}`;
+}
+
+/** Largest size, at most `preferred` and at least MIN_TEXT_SIZE, whose measured width fits `maxWidth`. */
+function fitSize(r: Renderer, value: string, preferred: number, maxWidth: number, weight?: 'bold'): number {
+  const width = r.measureText(value, preferred, weight ? { weight } : undefined);
+  if (width <= maxWidth) return preferred;
+  return Math.max(MIN_TEXT_SIZE, Math.floor((preferred * maxWidth) / width));
+}
+
+export interface EquationLayout {
+  text: string;
+  size: number;
+}
+
+/**
+ * Equation text and size for a path: shrink to fit the view width, never
+ * below MIN_TEXT_SIZE; a path too long even at that size is abbreviated
+ * to its first and last terms around an ellipsis.
+ */
+export function layoutEquation(
+  r: Renderer,
+  board: readonly number[],
+  path: readonly Coord[],
+  level: LevelId,
+  target: number,
+): EquationLayout {
+  const maxWidth = VIEW_WIDTH - 24;
+  const overshoot = path.length > 0 && pathValue(board, path, level) > target;
+  const full = formatEquation(board, path, level);
+  const shown = overshoot ? `${full} — trop grand` : full;
+  if (r.measureText(shown, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth) {
+    return { text: shown, size: fitSize(r, shown, 23, maxWidth, 'bold') };
+  }
+  const separator = operationOf(level) === 'mult' ? '×' : '+';
+  const terms = pathTerms(board, path);
+  const abbreviated = `${terms[0]} ${separator} … ${separator} ${terms[terms.length - 1]} = ${pathValue(board, path, level)}`;
+  const text =
+    overshoot && r.measureText(`${abbreviated} — trop grand`, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth
+      ? `${abbreviated} — trop grand`
+      : abbreviated;
+  return { text, size: fitSize(r, text, 23, maxWidth, 'bold') };
+}
+
+export type ButtonIcon = 'hint' | 'undo' | 'clear';
+
+/** Icon extents and the gap kept between icon and label, in logical units. */
+const ICON_WIDTH: Record<ButtonIcon, number> = { hint: 14, undo: 17, clear: 12 };
+const ICON_GAP = 8;
+/** Padding kept between the centred icon+label group and every button edge. */
+export const BUTTON_MIN_PADDING = 8;
+const BUTTON_FONT_SIZE = 16;
+
+export interface ButtonLayout {
+  /** Left edge of the label text. */
+  labelX: number;
+  labelSize: number;
+  /** Centre of the icon, or null when the icon was dropped to make the label fit. */
+  iconCenterX: number | null;
+}
+
+/**
+ * Centre icon, gap and label as one group inside the button, measured
+ * with the renderer. The icon is dropped when the group would not fit
+ * with BUTTON_MIN_PADDING on both sides; the label then shrinks, never
+ * below MIN_TEXT_SIZE.
+ */
+export function layoutButton(r: Renderer, rect: ButtonRect, label: string, icon: ButtonIcon): ButtonLayout {
+  const available = rect.width - 2 * BUTTON_MIN_PADDING;
+  let size = BUTTON_FONT_SIZE;
+  let labelWidth = r.measureText(label, size, { weight: 'bold' });
+  let iconWidth = ICON_WIDTH[icon];
+  let groupWidth = iconWidth + ICON_GAP + labelWidth;
+  if (groupWidth > available) {
+    iconWidth = 0;
+    groupWidth = labelWidth;
+  }
+  while (groupWidth > available && size > MIN_TEXT_SIZE) {
+    size -= 1;
+    labelWidth = r.measureText(label, size, { weight: 'bold' });
+    groupWidth = iconWidth + (iconWidth > 0 ? ICON_GAP : 0) + labelWidth;
+  }
+  const startX = rect.x + (rect.width - groupWidth) / 2;
+  return {
+    labelX: startX + iconWidth + (iconWidth > 0 ? ICON_GAP : 0),
+    labelSize: size,
+    iconCenterX: iconWidth > 0 ? startX + iconWidth / 2 : null,
+  };
 }
 
 const meta: GameModule['meta'] = {
@@ -342,26 +447,28 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
   }
 
-  function drawButton(r: Renderer, rect: ButtonRect, label: string, icon: 'hint' | 'undo' | 'clear'): void {
+  function drawButton(r: Renderer, rect: ButtonRect, label: string, icon: ButtonIcon): void {
     const theme = r.theme;
-    const cx = rect.x + rect.width / 2;
     const cy = rect.y + rect.height / 2;
     r.rect(rect.x, rect.y, rect.width, rect.height, theme.raised, { radius: 14 });
     r.rect(rect.x, rect.y, rect.width, rect.height, theme.borderStrong, { radius: 14, stroke: 2 });
-    const iconX = rect.x + 20;
-    if (icon === 'hint') {
-      r.poly(
-        [iconX, cy - 10, iconX + 9, cy, iconX, cy + 10, iconX - 9, cy],
-        theme.warning,
-      );
-    } else if (icon === 'undo') {
-      r.line(iconX + 10, cy, iconX - 6, cy, 3.5, theme.accent);
-      r.poly([iconX - 12, cy, iconX - 2, cy - 7, iconX - 2, cy + 7], theme.accent);
-    } else {
-      r.line(iconX - 7, cy - 7, iconX + 7, cy + 7, 3.5, theme.error);
-      r.line(iconX - 7, cy + 7, iconX + 7, cy - 7, 3.5, theme.error);
+    const layout = layoutButton(r, rect, label, icon);
+    if (layout.iconCenterX !== null) {
+      const iconX = layout.iconCenterX;
+      if (icon === 'hint') {
+        r.poly(
+          [iconX, cy - 8, iconX + 7, cy, iconX, cy + 8, iconX - 7, cy],
+          theme.warning,
+        );
+      } else if (icon === 'undo') {
+        r.line(iconX + 8, cy, iconX - 3, cy, 3.5, theme.accent);
+        r.poly([iconX - 9, cy, iconX - 1, cy - 6, iconX - 1, cy + 6], theme.accent);
+      } else {
+        r.line(iconX - 6, cy - 6, iconX + 6, cy + 6, 3.5, theme.error);
+        r.line(iconX - 6, cy + 6, iconX + 6, cy - 6, 3.5, theme.error);
+      }
     }
-    r.text(label, cx + 12, cy + 1, 17, theme.text, { weight: 'bold' });
+    r.text(label, layout.labelX, cy + 1, layout.labelSize, theme.text, { weight: 'bold', align: 'left' });
   }
 
   function drawTile(
@@ -404,20 +511,8 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       }
       r.circle(cx, cy, 8 + 3 * t, theme.warning);
     }
-    const numberColor: Color = selected
-      ? theme.accentText
-      : options.flowering
-        ? withAlpha(theme.text, 1 - 0.45 * options.flowerT)
-        : theme.text;
-    r.text(String(value), cx, cy + 1, 27, numberColor, { weight: 'bold' });
-    if (selected) {
-      const badgeX = x + TILE_SIZE - 3;
-      const badgeY = y + 3;
-      r.circle(badgeX, badgeY, 10, theme.warning);
-      r.text(String(options.selectedIndex + 1), badgeX, badgeY + 1, 12, ON_WARNING, {
-        weight: 'bold',
-      });
-    }
+    // Frames first, then the number, then the order badge: a frame stroke
+    // must never paint over the badge it surrounds.
     if (options.hinted) {
       const pulse = r.reducedMotion ? 4 : 4 + 2 * Math.sin(time * 4);
       r.rect(x + pulse, y + pulse, TILE_SIZE - 2 * pulse, TILE_SIZE - 2 * pulse, theme.warning, {
@@ -432,6 +527,20 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       const cursorColor = options.selectedIndex >= 0 ? theme.warning : theme.accent;
       r.rect(x - 3, y - 3, TILE_SIZE + 6, TILE_SIZE + 6, cursorColor, { radius: 14, stroke: 3.5 });
     }
+    const numberColor: Color = selected
+      ? theme.accentText
+      : options.flowering
+        ? withAlpha(theme.text, 1 - 0.45 * options.flowerT)
+        : theme.text;
+    r.text(String(value), cx, cy + 1, 28, numberColor, { weight: 'bold' });
+    if (selected) {
+      const badgeX = x + TILE_SIZE - 5;
+      const badgeY = y + 5;
+      r.circle(badgeX, badgeY, 10, theme.warning);
+      r.text(String(options.selectedIndex + 1), badgeX, badgeY + 1, MIN_TEXT_SIZE, ON_WARNING, {
+        weight: 'bold',
+      });
+    }
   }
 
   function handleRender(r: Renderer): void {
@@ -442,8 +551,8 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     const fallRemaining = (1 - fallProgress) ** 3;
 
     // board panel
-    r.rect(8, 100, VIEW_WIDTH - 16, ROWS * CELL_PITCH + 16, theme.surface, { radius: 16 });
-    r.rect(8, 100, VIEW_WIDTH - 16, ROWS * CELL_PITCH + 16, theme.border, { radius: 16, stroke: 1.5 });
+    r.rect(BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, theme.surface, { radius: 16 });
+    r.rect(BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, theme.border, { radius: 16, stroke: 1.5 });
 
     // path links, under the tiles
     for (let i = 1; i < pathTiles.length; i++) {
@@ -479,50 +588,41 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       }
     }
 
-    // opaque header band: falling tiles slide in behind it, never under the text
-    r.rect(0, 0, VIEW_WIDTH, 100, theme.background);
-    r.text(LEVEL_LABELS[level], 16, 28, 13, theme.textSecondary, { align: 'left' });
-    r.text(`Score : ${scoreSignal.value}`, VIEW_WIDTH - 16, 28, 14, theme.text, {
-      align: 'right',
-      weight: 'bold',
-    });
-    r.text(`Cible : ${target}`, 16, 62, 30, theme.text, { align: 'left', weight: 'bold' });
-    r.text(`${completed} sur ${ROUND_TARGETS} fleurs`, VIEW_WIDTH - 16, 62, 14, theme.textSecondary, {
-      align: 'right',
-    });
+    // Opaque header band: falling tiles slide in behind it, never under the
+    // text. The shell shows the score and spells out the target in its
+    // status line, so here only the target number itself is drawn, as the
+    // largest text on screen, with the level and the flower progress.
+    r.rect(0, 0, VIEW_WIDTH, BOARD_PANEL_Y, theme.background);
+    r.text(LEVEL_LABELS[level], 16, 16, MIN_TEXT_SIZE, theme.textSecondary, { align: 'left' });
+    r.text(String(target), VIEW_WIDTH / 2, 41, 34, theme.text, { weight: 'bold' });
     for (let i = 0; i < ROUND_TARGETS; i++) {
-      const cx = VIEW_WIDTH / 2 - 81 + i * 18;
+      const cx = VIEW_WIDTH - 16 - (ROUND_TARGETS - 1 - i) * 15;
       if (i < completed) {
         for (let petal = 0; petal < 5; petal++) {
           const angle = (petal * Math.PI * 2) / 5 - Math.PI / 2;
-          r.circle(cx + Math.cos(angle) * 4.5, 88 + Math.sin(angle) * 4.5, 3.2, theme.success);
+          r.circle(cx + Math.cos(angle) * 4.5, 16 + Math.sin(angle) * 4.5, 3.2, theme.success);
         }
-        r.circle(cx, 88, 2.6, theme.warning);
+        r.circle(cx, 16, 2.6, theme.warning);
       } else {
-        r.circle(cx, 88, 6, theme.borderStrong, { stroke: 2 });
+        r.circle(cx, 16, 6, theme.borderStrong, { stroke: 2 });
       }
     }
 
-    // current equation, shrunk when a long path would overflow the view
-    const equationY = 468;
-    const fitSize = (value: string, size: number): number => {
-      const width = r.measureText(value, size, { weight: 'bold' });
-      const maxWidth = VIEW_WIDTH - 24;
-      return width > maxWidth ? Math.max(11, (size * maxWidth) / width) : size;
-    };
+    // current equation, shrunk (then abbreviated) when a long path would
+    // overflow the view, never below MIN_TEXT_SIZE
     if (phase === 'flower' || phase === 'done') {
-      r.text(flowerEquation, VIEW_WIDTH / 2, equationY, fitSize(flowerEquation, 24), theme.success, {
+      const layout = layoutEquation(r, board, floweredTiles, level, target);
+      r.text(layout.text, VIEW_WIDTH / 2, EQUATION_Y, layout.size, theme.success, {
         weight: 'bold',
       });
     } else if (phase === 'fall') {
-      r.text('De nouvelles tuiles tombent.', VIEW_WIDTH / 2, equationY, 16, theme.textSecondary);
+      r.text('De nouvelles tuiles tombent.', VIEW_WIDTH / 2, EQUATION_Y, 16, theme.textSecondary);
     } else if (pathTiles.length === 0) {
-      r.text('Touche des tuiles voisines', VIEW_WIDTH / 2, equationY, 16, theme.textSecondary);
+      r.text('Touche des tuiles voisines', VIEW_WIDTH / 2, EQUATION_Y, 16, theme.textSecondary);
     } else {
-      const value = currentValue();
-      const equation = formatEquation(board, pathTiles, level);
-      const shown = value > target ? `${equation} — trop grand` : equation;
-      r.text(shown, VIEW_WIDTH / 2, equationY, fitSize(shown, 23), value > target ? theme.error : theme.text, {
+      const layout = layoutEquation(r, board, pathTiles, level, target);
+      const overshoot = currentValue() > target;
+      r.text(layout.text, VIEW_WIDTH / 2, EQUATION_Y, layout.size, overshoot ? theme.error : theme.text, {
         weight: 'bold',
       });
     }
@@ -530,8 +630,10 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     drawButton(r, BUTTON_HINT, 'Indice', 'hint');
     drawButton(r, BUTTON_UNDO, 'Annuler', 'undo');
     drawButton(r, BUTTON_CLEAR, 'Effacer', 'clear');
-    r.text('Flèches ou glisser pour tracer un chemin.', VIEW_WIDTH / 2, 568, 12.5, theme.textSecondary);
-    r.text('Entrée : choisir. Retour arrière : annuler/aide.', VIEW_WIDTH / 2, 590, 12.5, theme.textSecondary);
+    const helpLines = ['Flèches ou glisser : tracer un chemin.', 'Entrée : choisir · Retour arrière : annuler.'];
+    for (const [index, line] of helpLines.entries()) {
+      r.text(line, VIEW_WIDTH / 2, HELP_Y + index * HELP_LINE_GAP, fitSize(r, line, 14, VIEW_WIDTH - 24), theme.textSecondary);
+    }
   }
 
   setupTarget();

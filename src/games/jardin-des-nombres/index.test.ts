@@ -1,36 +1,86 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
+import type { Theme } from '../../gl/types';
 import {
   advance,
   createRecordingRenderer,
   createTestContext,
   press,
   tap,
+  testTheme,
 } from '../../core/testing';
+import type { RecordingRenderer } from '../../core/testing';
 import gameModule, {
+  BOARD_PANEL_WIDTH,
+  BOARD_X,
+  BOARD_Y,
   BUTTON_CLEAR,
   BUTTON_HINT,
   BUTTON_UNDO,
+  CELL_PITCH,
+  MIN_TEXT_SIZE,
   TILE_SIZE,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
+  layoutButton,
+  layoutEquation,
   tileCenter,
 } from './index';
 import { ROUND_TARGETS, coordOf, findPath, isValidPath, maxPathLength, neighbours } from './rules';
 import type { Coord, LevelId } from './rules';
 
+type TextCall = Parameters<RecordingRenderer['text']>;
+
+/** Every recorded text call, in drawing order. */
+function textCalls(r: RecordingRenderer): TextCall[] {
+  return r.calls.flatMap((call) => (call.method === 'text' ? [call.args] : []));
+}
+
+/** Horizontal extent [left, right] of a recorded text call. */
+function textExtent(r: RecordingRenderer, call: TextCall): { left: number; right: number } {
+  const [value, x, , size, , options] = call;
+  const width = r.measureText(value, size, options?.weight ? { weight: options.weight } : undefined);
+  const align = options?.align ?? 'center';
+  if (align === 'left') return { left: x, right: x + width };
+  if (align === 'right') return { left: x - width, right: x };
+  return { left: x - width / 2, right: x + width / 2 };
+}
+
+/** CSS px per logical unit at 360 px across, where the usable width is about 336 px. */
+const CSS_PER_UNIT = 336 / VIEW_WIDTH;
+
 /**
  * Read the board and the target back from what render() draws: tile
- * numbers are single-digit strings drawn in row-major order, and the
- * target is drawn as "Cible : N". At the start of a target the path is
- * empty, so no step badges add extra single-digit strings.
+ * numbers are single-digit strings of tile size drawn in row-major
+ * order, and the target number alone is the largest text on screen.
+ * At the start of a target the path is empty, so no step badges add
+ * extra single-digit strings.
  */
 function readBoardAndTarget(game: GameInstance): { board: number[]; target: number } {
   const r = createRecordingRenderer(gameModule.meta.view);
   game.render(r);
-  const texts = r.texts();
-  const board = texts.filter((text) => /^[1-9]$/.test(text)).slice(0, 25).map(Number);
-  const targetText = texts.find((text) => text.startsWith('Cible :'));
-  const target = Number(targetText?.replace('Cible :', '').trim());
-  return { board, target };
+  const calls = textCalls(r);
+  const board = calls
+    .filter(([text, , , size]) => /^[1-9]$/.test(text) && size === 28)
+    .slice(0, 25)
+    .map(([text]) => Number(text));
+  const targetCall = calls
+    .filter(([text]) => /^\d+$/.test(text))
+    .reduce((largest, call) => (call[3] > largest[3] ? call : largest));
+  return { board, target: Number(targetCall[0]) };
+}
+
+/** Every recorded text fits the view and renders at at least 12 CSS px at 360x640. */
+function expectAllTextsFit(r: RecordingRenderer): void {
+  for (const call of textCalls(r)) {
+    const [value, , y, size] = call;
+    expect(size * CSS_PER_UNIT, `${value} at ${size}`).toBeGreaterThanOrEqual(12);
+    const { left, right } = textExtent(r, call);
+    expect(left, `${value} left`).toBeGreaterThanOrEqual(0);
+    expect(right, `${value} right`).toBeLessThanOrEqual(VIEW_WIDTH);
+    expect(y - size / 2, `${value} top`).toBeGreaterThanOrEqual(0);
+    expect(y + size / 2, `${value} bottom`).toBeLessThanOrEqual(VIEW_HEIGHT);
+  }
 }
 
 function buttonCenter(rect: { x: number; y: number; width: number; height: number }): { x: number; y: number } {
@@ -128,28 +178,29 @@ describe('full round through input and update', () => {
 });
 
 describe('render', () => {
-  it('draws the target, the level, the buttons and 25 tiles', () => {
+  it('draws the target number, the level, the buttons and 25 tiles', () => {
     const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
-    expect(texts.some((text) => text.startsWith('Cible :'))).toBe(true);
     expect(texts).toContain("Addition jusqu'à 10");
     expect(texts).toContain('Indice');
     expect(texts).toContain('Annuler');
     expect(texts).toContain('Effacer');
-    expect(texts.filter((text) => /^[1-9]$/.test(text))).toHaveLength(25);
+    expect(textCalls(r).filter(([text, , , size]) => /^[1-9]$/.test(text) && size === 28)).toHaveLength(25);
     expect(r.calls[0]?.method).toBe('clear');
   });
 
   it('keeps touch targets at least 44 CSS px at 360 px wide', () => {
-    // one logical unit is about 328 / view.width CSS px at 360 px wide
-    const cssPerUnit = 328 / gameModule.meta.view.width;
+    // one logical unit is about 336 / view.width CSS px at 360 px wide
+    const cssPerUnit = 336 / gameModule.meta.view.width;
     for (const rect of [BUTTON_HINT, BUTTON_UNDO, BUTTON_CLEAR]) {
       expect(rect.height * cssPerUnit).toBeGreaterThanOrEqual(44);
       expect(rect.width * cssPerUnit).toBeGreaterThanOrEqual(44);
     }
     expect(TILE_SIZE * cssPerUnit).toBeGreaterThanOrEqual(44);
+    // the board panel spans most of the usable width, not half of it
+    expect(BOARD_PANEL_WIDTH * cssPerUnit).toBeGreaterThanOrEqual(0.85 * 336);
   });
 });
 
@@ -432,5 +483,238 @@ describe('path limits and refill', () => {
       return game.score.value ?? 0;
     };
     expect(complete(false) - complete(true)).toBe(30);
+  });
+});
+
+describe('recorded layout', () => {
+  const BUTTONS = [
+    { rect: BUTTON_HINT, label: 'Indice' },
+    { rect: BUTTON_UNDO, label: 'Annuler' },
+    { rect: BUTTON_CLEAR, label: 'Effacer' },
+  ];
+
+  it('keeps every button label inside its button, clear of its icon, as a centred group', () => {
+    const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    game.render(r);
+    for (const { rect, label } of BUTTONS) {
+      const labelIndex = r.calls.findIndex(
+        (call) => call.method === 'text' && call.args[0] === label,
+      );
+      expect(labelIndex, label).toBeGreaterThanOrEqual(0);
+      const labelArgs = (r.calls[labelIndex] as { args: TextCall }).args;
+      const { left, right } = textExtent(r, labelArgs);
+      // at least 6 units from every button edge (the layout keeps 8)
+      expect(left - rect.x, `${label} left padding`).toBeGreaterThanOrEqual(6);
+      expect(rect.x + rect.width - right, `${label} right padding`).toBeGreaterThanOrEqual(6);
+      // icon calls sit between the button background and its label
+      let buttonStart = -1;
+      for (let i = labelIndex - 1; i >= 0; i--) {
+        const call = r.calls[i];
+        if (
+          call.method === 'rect' &&
+          call.args[0] === rect.x &&
+          call.args[1] === rect.y &&
+          call.args[2] === rect.width &&
+          call.args[3] === rect.height
+        ) {
+          buttonStart = i;
+          break;
+        }
+      }
+      expect(buttonStart, `${label} background`).toBeGreaterThanOrEqual(0);
+      const iconXs: number[] = [];
+      for (const call of r.calls.slice(buttonStart + 1, labelIndex)) {
+        if (call.method === 'poly') {
+          call.args[0].forEach((point, index) => {
+            if (index % 2 === 0) iconXs.push(point);
+          });
+        } else if (call.method === 'line') {
+          iconXs.push(call.args[0], call.args[2]);
+        }
+      }
+      expect(iconXs.length, `${label} icon`).toBeGreaterThan(0);
+      const iconLeft = Math.min(...iconXs);
+      const iconRight = Math.max(...iconXs);
+      // no icon over the label: a real gap separates them
+      expect(left - iconRight, `${label} icon gap`).toBeGreaterThanOrEqual(6);
+      // icon, gap and label form one centred group
+      const leftPad = iconLeft - rect.x;
+      const rightPad = rect.x + rect.width - right;
+      expect(Math.abs(leftPad - rightPad), `${label} centring`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('drops the button icon when the group does not fit, never the label', () => {
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const narrow = { x: 0, y: 0, width: 72, height: 50 };
+    const layout = layoutButton(r, narrow, 'Annuler', 'undo');
+    expect(layout.iconCenterX).toBeNull();
+    expect(layout.labelSize).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
+    const width = r.measureText('Annuler', layout.labelSize, { weight: 'bold' });
+    expect(layout.labelX).toBeGreaterThanOrEqual(6);
+    expect(layout.labelX + width).toBeLessThanOrEqual(narrow.width - 6);
+    // a roomy button keeps icon and label, centred as one group
+    const wide = layoutButton(r, { x: 0, y: 0, width: 110, height: 50 }, 'Annuler', 'undo');
+    expect(wide.iconCenterX).not.toBeNull();
+    expect(wide.labelSize).toBe(16);
+  });
+
+  it('draws the order badge after the cursor frame that surrounds it', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 5, meta: gameModule.meta, options: { level: 'add10' } }),
+    );
+    const centre = tileCenter({ row: 0, col: 0 });
+    tap(game, centre.x, centre.y);
+    const r = createRecordingRenderer(gameModule.meta.view);
+    game.render(r);
+    const x = BOARD_X + (CELL_PITCH - TILE_SIZE) / 2;
+    const y = BOARD_Y + (CELL_PITCH - TILE_SIZE) / 2;
+    const frameIndex = r.calls.findIndex(
+      (call) =>
+        call.method === 'rect' &&
+        call.args[0] === x - 3 &&
+        call.args[1] === y - 3 &&
+        call.args[2] === TILE_SIZE + 6 &&
+        call.args[3] === TILE_SIZE + 6 &&
+        call.args[5]?.stroke === 3.5,
+    );
+    const badgeIndex = r.calls.findIndex(
+      (call) =>
+        call.method === 'circle' &&
+        call.args[0] === x + TILE_SIZE - 5 &&
+        call.args[1] === y + 5 &&
+        call.args[2] === 10,
+    );
+    const badgeTextIndex = r.calls.findIndex(
+      (call, index) =>
+        index > badgeIndex &&
+        call.method === 'text' &&
+        call.args[0] === '1' &&
+        call.args[3] === MIN_TEXT_SIZE,
+    );
+    expect(frameIndex).toBeGreaterThanOrEqual(0);
+    expect(badgeIndex).toBeGreaterThan(frameIndex);
+    expect(badgeTextIndex).toBeGreaterThan(badgeIndex);
+  });
+
+  it('draws no score or target wording the shell already shows, target number largest', () => {
+    for (const level of ['add10', 'add20', 'mult'] as LevelId[]) {
+      const game = gameModule.create(
+        createTestContext({ seed: 5, meta: gameModule.meta, options: { level } }),
+      );
+      const r = createRecordingRenderer(gameModule.meta.view);
+      game.render(r);
+      const texts = r.texts();
+      expect(texts.some((text) => text.includes('Score')), level).toBe(false);
+      expect(texts.some((text) => text.includes('Cible')), level).toBe(false);
+      const statusTarget = /Cible : (\d+)/.exec(game.status.value)?.[1];
+      expect(statusTarget, level).toBeTruthy();
+      const calls = textCalls(r);
+      const largest = calls.reduce((a, b) => (b[3] > a[3] ? b : a));
+      expect(largest[0], level).toBe(statusTarget);
+      expect(largest[3], level).toBeGreaterThan(28);
+    }
+  });
+
+  it('abbreviates a long equation instead of shrinking it under the minimum size', () => {
+    const r = createRecordingRenderer(gameModule.meta.view);
+    const board = Array.from({ length: 25 }, () => 9);
+    const snake: Coord[] = [
+      { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 }, { row: 0, col: 4 },
+      { row: 1, col: 4 }, { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+      { row: 2, col: 0 }, { row: 2, col: 1 },
+    ];
+    for (const level of ['add20', 'mult'] as LevelId[]) {
+      const layout = layoutEquation(r, board, snake, level, level === 'mult' ? 81 : 20);
+      expect(layout.text, level).toContain('…');
+      expect(layout.size, level).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
+      expect(r.measureText(layout.text, layout.size, { weight: 'bold' }), level).toBeLessThanOrEqual(
+        VIEW_WIDTH - 24,
+      );
+    }
+    const short = layoutEquation(r, board, snake.slice(0, 2), 'add10', 10);
+    expect(short.text).toBe('9 + 9 = 18 — trop grand');
+    expect(short.size).toBe(23);
+  });
+
+  it('keeps every text inside the view at 12 CSS px or more, in every state', () => {
+    for (const level of ['add10', 'add20', 'mult'] as LevelId[]) {
+      const game = gameModule.create(
+        createTestContext({ seed: 11, meta: gameModule.meta, options: { level } }),
+      );
+      const r = createRecordingRenderer(gameModule.meta.view);
+      game.render(r);
+      expectAllTextsFit(r);
+      // mid-path: first tile of the solution selected
+      const { board, target } = readBoardAndTarget(game);
+      const solution = findPath(board, target, level) as Coord[];
+      const first = tileCenter(solution[0]);
+      tap(game, first.x, first.y);
+      const mid = createRecordingRenderer(gameModule.meta.view);
+      game.render(mid);
+      expectAllTextsFit(mid);
+      // completing the path: flower, then fall
+      for (const coord of solution.slice(1)) {
+        const centre = tileCenter(coord);
+        tap(game, centre.x, centre.y);
+      }
+      expect(game.score.value).toBeGreaterThan(0);
+      const flowering = createRecordingRenderer(gameModule.meta.view);
+      game.render(flowering);
+      expectAllTextsFit(flowering);
+      advance(game, 0.6);
+      const falling = createRecordingRenderer(gameModule.meta.view);
+      game.render(falling);
+      expect(falling.texts()).toContain('De nouvelles tuiles tombent.');
+      expectAllTextsFit(falling);
+    }
+    // end of a round
+    const done = playFullRound('add10', 7);
+    const end = createRecordingRenderer(gameModule.meta.view);
+    done.render(end);
+    expectAllTextsFit(end);
+  });
+
+  it('keeps a long traced path inside the view in Multiplication and addition', () => {
+    const snake: Coord[] = [
+      { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 }, { row: 0, col: 4 },
+      { row: 1, col: 4 }, { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+      { row: 2, col: 0 }, { row: 2, col: 1 },
+    ];
+    for (const level of ['add20', 'mult'] as LevelId[]) {
+      let checked = false;
+      for (let seed = 1; seed <= 80 && !checked; seed++) {
+        const game = gameModule.create(
+          createTestContext({ seed, meta: gameModule.meta, options: { level } }),
+        );
+        for (const coord of snake) {
+          const centre = tileCenter(coord);
+          tap(game, centre.x, centre.y);
+        }
+        if ((game.score.value ?? 0) > 0) continue; // flowered on the way: try another seed
+        const r = createRecordingRenderer(gameModule.meta.view);
+        game.render(r);
+        expect(r.texts().some((text) => text.includes('…')), level).toBe(true);
+        expectAllTextsFit(r);
+        checked = true;
+      }
+      expect(checked, level).toBe(true);
+    }
+  });
+
+  it('still lays out every text with the dark theme', () => {
+    const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta }));
+    const centre = tileCenter({ row: 2, col: 2 });
+    tap(game, centre.x, centre.y);
+    const r = createRecordingRenderer(gameModule.meta.view);
+    (r as unknown as { theme: Theme }).theme = {
+      ...testTheme,
+      dark: true,
+      background: [0.05, 0.05, 0.08, 1],
+      text: [0.95, 0.95, 0.95, 1],
+    };
+    expect(() => game.render(r)).not.toThrow();
+    expectAllTextsFit(r);
   });
 });
