@@ -23,19 +23,25 @@ a person with write access from editing a release by hand or from tagging anothe
 Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such as 2.46 of Ubuntu, lack this command.
 
 ```sh
-VERSION=0.2.0
-gh release download "v$VERSION" --repo rhanka/stp-games --dir "stp-games-$VERSION"
-cd "stp-games-$VERSION"
-sha256sum --check SHA256SUMS || exit 1
-COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha) || exit 1
-for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
-  gh attestation verify "$FILE" --repo rhanka/stp-games \
-    --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
-    --source-digest "$COMMIT" --deny-self-hosted-runners || exit 1
-done
+(
+  set -e
+  VERSION=0.2.0
+  mkdir "stp-games-$VERSION"
+  cd "stp-games-$VERSION"
+  gh release download "v$VERSION" --repo rhanka/stp-games
+  sha256sum --check SHA256SUMS
+  COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha)
+  for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
+    gh attestation verify "$FILE" --repo rhanka/stp-games \
+      --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+      --source-digest "$COMMIT" --deny-self-hosted-runners
+  done
+  echo "Verified: $PWD"
+)
 ```
 
-Stop on any failure. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
+The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
+one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
 
 ## Serve it
 
