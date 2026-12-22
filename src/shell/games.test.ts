@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
 import type { GameModule } from '../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press } from '../core/testing';
+import type { SceneStats } from '../gl3d/scene';
+import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { categoriesOf } from './catalogue/organise';
 
@@ -11,6 +13,12 @@ const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'd
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
 });
+
+const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
+  expect(instances).toBeGreaterThan(0);
+  expect(drawCalls).toBeLessThan(200);
+  expect(triangles).toBeLessThanOrEqual(50_000);
+};
 
 for (const [path, module] of Object.entries(modules)) {
   const { meta } = module;
@@ -43,6 +51,7 @@ for (const [path, module] of Object.entries(modules)) {
     it('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
+        expect(game.render3d, 'the pictures are drawn in 2D').toBeUndefined();
         const r = createRecordingRenderer(meta.view);
         game.render(r);
         expect(Math.min(area.x, area.y)).toBeGreaterThanOrEqual(0);
@@ -71,13 +80,23 @@ for (const [path, module] of Object.entries(modules)) {
           game.render(r);
           expect(JSON.stringify(r.calls)).toBe(first);
           expect(r.calls.length).toBeGreaterThan(0);
+          if (game.render3d) {
+            // The 2D calls lie over the scene: a clear would erase it.
+            expect(r.calls.some((call) => call.method === 'clear')).toBe(false);
+            const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion });
+            const scene = JSON.stringify(r3.record(game).shapes());
+            expect(JSON.stringify(r3.record(game).shapes())).toBe(scene);
+            expectBudget(r3.stats());
+          }
         }
+        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(options.vue === '3d');
         expect(game.status.value.trim()).not.toBe('');
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);
           advance(game, 1 / 3);
         }
         game.render(createRecordingRenderer(meta.view));
+        if (game.render3d) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());
         game.dispose();
       } finally {
         forbidden.mockRestore();

@@ -130,6 +130,13 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 
+  // With `touch-action: none` alone, Chromium still starts a fling when a finger leaves in movement. It moves nothing, but the
+  // next tap only stops it, and the button under that tap gets no click. A consumed move starts no fling. Whatever the phase:
+  // a round can end under the finger. Only moves: a consumed `touchstart` would also cost the canvas its focus.
+  canvas.addEventListener('touchmove', (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { signal, passive: false });
+
   return {
     release,
     dispose() {

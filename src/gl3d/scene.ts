@@ -1,0 +1,217 @@
+import type { Color, Theme } from '../gl/types';
+import { buildGeometry, type Geometry, type Shape, SHAPES, triangles } from './geometry';
+import type { Camera, Renderer3D, SceneLook } from './types';
+
+/**
+ * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour.
+ * The matrix places the shape without its size, so that the shader can keep corners round and normals right.
+ */
+export const INSTANCE_FLOATS = 20;
+const FIRST_CAPACITY = 64;
+const MAX_DEPTH = 16;
+const SHADOW_STRENGTH = 0.26;
+const ROWS = 12; // floats of a 3 x 4 matrix, row by row
+
+/** Instances of one shape, drawn by one call for each eye. */
+export interface Batch {
+  readonly shape: Shape;
+  readonly translucent: boolean;
+  data: Float32Array;
+  count: number;
+}
+
+export interface SceneInit {
+  view: { width: number; height: number };
+  theme: Theme;
+  reducedMotion: boolean;
+}
+
+/** What one frame costs. The budget is 200 draw calls and 50,000 triangles. */
+export interface SceneStats {
+  drawCalls: number;
+  triangles: number;
+  instances: number;
+}
+
+let shared: Geometry | null = null;
+/** Built on first use: 2D games never pay for it. */
+export const sharedGeometry = (): Geometry => (shared ??= buildGeometry());
+
+const createBatches = (shapes: readonly Shape[], translucent: boolean) =>
+  Object.fromEntries(shapes.map((shape): [Shape, Batch] => [
+    shape, { shape, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 },
+  ])) as Record<Shape, Batch>;
+
+const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
+
+/** Turns the calls of a game into instance data, with no WebGL: the renderer uploads it, the tests read it. */
+export class Scene implements Renderer3D {
+  width: number;
+  height: number;
+  theme: Theme;
+  reducedMotion: boolean;
+
+  /** Null until `begin`. */
+  camera: Camera | null = null;
+  look: SceneLook | undefined;
+  /** In drawing order: opaque shapes, shadows, translucent shapes. */
+  readonly batches: readonly Batch[];
+  /** Open groups. */
+  depth = 0;
+
+  private readonly solids = createBatches(SOLIDS, false);
+  private readonly glass = createBatches(SOLIDS, true);
+  private readonly shadows = createBatches(['shadow'], true).shadow;
+  private readonly shadowColor: [number, number, number, number] = [0, 0, 0, 0];
+  private readonly stack = new Float64Array((MAX_DEPTH + 1) * ROWS);
+
+  constructor({ view, theme, reducedMotion }: SceneInit) {
+    this.width = view.width;
+    this.height = view.height;
+    this.theme = theme;
+    this.reducedMotion = reducedMotion;
+    this.batches = [...Object.values(this.solids), this.shadows, ...Object.values(this.glass)];
+    this.reset();
+  }
+
+  /** Forgets the last frame. */
+  reset() {
+    this.camera = null;
+    this.look = undefined;
+    this.depth = 0;
+    this.stack.fill(0, 0, ROWS);
+    this.stack[0] = this.stack[5] = this.stack[10] = 1;
+    for (let i = 0; i < this.batches.length; i++) this.batches[i].count = 0;
+  }
+
+  begin(camera: Camera, look?: SceneLook) {
+    this.reset();
+    this.camera = camera;
+    this.look = look;
+    const { theme, shadowColor } = this;
+    const color = look?.shadow ?? (theme.dark ? theme.background : theme.inverse);
+    for (let i = 0; i < 4; i++) shadowColor[i] = color[i];
+    if (!look?.shadow) shadowColor[3] = SHADOW_STRENGTH;
+  }
+
+  push() {
+    if (this.depth === MAX_DEPTH) throw new Error('push: too many groups inside each other');
+    const from = this.depth++ * ROWS;
+    this.stack.copyWithin(from + ROWS, from, from + ROWS);
+  }
+
+  pop() {
+    if (this.depth === 0) throw new Error('pop: no open group');
+    this.depth--;
+  }
+
+  translate(x: number, y: number, z: number) {
+    const m = this.stack;
+    const end = (this.depth + 1) * ROWS;
+    for (let i = end - ROWS; i < end; i += 4) m[i + 3] += m[i] * x + m[i + 1] * y + m[i + 2] * z;
+  }
+
+  rotateX(angle: number) {
+    this.rotate(1, 2, angle);
+  }
+
+  rotateY(angle: number) {
+    this.rotate(2, 0, angle);
+  }
+
+  rotateZ(angle: number) {
+    this.rotate(0, 1, angle);
+  }
+
+  scale(x: number, y = x, z = x) {
+    const m = this.stack;
+    const end = (this.depth + 1) * ROWS;
+    for (let i = end - ROWS; i < end; i += 4) {
+      m[i] *= x;
+      m[i + 1] *= y;
+      m[i + 2] *= z;
+    }
+  }
+
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius = 0) {
+    if (radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
+    else this.add('box', x, y, z, width, height, depth, 0, color);
+  }
+
+  cylinder(x: number, y: number, z: number, radius: number, height: number, color: Color) {
+    this.add('cylinder', x, y, z, radius * 2, height, radius * 2, 0, color);
+  }
+
+  cone(x: number, y: number, z: number, radius: number, height: number, color: Color) {
+    this.add('cone', x, y, z, radius * 2, height, radius * 2, 0, color);
+  }
+
+  sphere(x: number, y: number, z: number, radius: number, color: Color) {
+    this.add('sphere', x, y, z, radius * 2, radius * 2, radius * 2, 0, color);
+  }
+
+  shadow(x: number, y: number, z: number, width: number, depth: number) {
+    this.write(this.shadows, x, y, z, width, 1, depth, 0, this.shadowColor);
+  }
+
+  /** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
+  stats(): SceneStats {
+    const views = this.camera?.views.length ?? 0;
+    const geometry = sharedGeometry();
+    const total = { drawCalls: 0, triangles: 0, instances: 0 };
+    for (const { shape, count } of this.batches) {
+      if (count === 0) continue;
+      total.drawCalls += views;
+      total.triangles += views * count * triangles(geometry, shape);
+      total.instances += count;
+    }
+    return total;
+  }
+
+  /** Turns the axis `a` towards the axis `b`. */
+  private rotate(a: number, b: number, angle: number) {
+    const m = this.stack;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const end = (this.depth + 1) * ROWS;
+    for (let i = end - ROWS; i < end; i += 4) {
+      const first = m[i + a];
+      const second = m[i + b];
+      m[i + a] = first * cos + second * sin;
+      m[i + b] = second * cos - first * sin;
+    }
+  }
+
+  private add(shape: Shape, x: number, y: number, z: number, width: number, height: number, depth: number, radius: number, color: Color) {
+    this.write((color[3] < 1 ? this.glass : this.solids)[shape], x, y, z, width, height, depth, radius, color);
+  }
+
+  protected write(batch: Batch, x: number, y: number, z: number, width: number, height: number, depth: number, radius: number, color: Color) {
+    if (!this.camera) throw new Error('Call begin before drawing');
+    if (width <= 0 || height <= 0 || depth <= 0 || color[3] <= 0) return;
+    let to = batch.count * INSTANCE_FLOATS;
+    if (to === batch.data.length) {
+      const larger = new Float32Array(batch.data.length * 2);
+      larger.set(batch.data);
+      batch.data = larger;
+    }
+    const { data } = batch;
+    const m = this.stack;
+    const end = (this.depth + 1) * ROWS;
+    for (let i = end - ROWS; i < end; i += 4) {
+      data[to++] = m[i];
+      data[to++] = m[i + 1];
+      data[to++] = m[i + 2];
+      data[to++] = m[i] * x + m[i + 1] * y + m[i + 2] * z + m[i + 3];
+    }
+    data[to++] = width;
+    data[to++] = height;
+    data[to++] = depth;
+    data[to++] = radius;
+    data[to++] = color[0];
+    data[to++] = color[1];
+    data[to++] = color[2];
+    data[to] = color[3];
+    batch.count++;
+  }
+}

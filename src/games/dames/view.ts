@@ -37,6 +37,8 @@ export interface Scene {
   taken: readonly number[];
   lastMove: { from: number; to: number } | null;
   cursor: number | null;
+  /** Touched square where nothing can be done; its mark grows while `progress` goes from 0 to 1. */
+  mark: { square: number; progress: number } | null;
   /** The piece standing on `to` is drawn between `from` and `to`. */
   moving: { from: number; to: number; progress: number } | null;
   /** The piece standing on `square` follows the pointer. */
@@ -139,6 +141,17 @@ function drawBrackets(r: Renderer, x: number, y: number, color: Color): void {
   }
 }
 
+/** A question mark in the corner of the square, clear of the finger and of the piece. */
+function drawMark(r: Renderer, palette: Palette, x: number, y: number, progress: number): void {
+  r.rect(x - CELL / 2, y - CELL / 2, CELL, CELL, withAlpha(palette.ink, 0.15));
+  const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * progress;
+  const cx = x + CELL / 2 - 7;
+  const cy = y - CELL / 2 + 7;
+  r.circle(cx, cy, 9 * scale, palette.paper);
+  r.circle(cx, cy, 7.5 * scale, palette.ink);
+  r.text('?', cx, cy, 11 * scale, palette.paper, { weight: 'bold' });
+}
+
 function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, twoLines: boolean): void {
   const { theme } = r;
   if (bar.active) r.poly([4, y - 7, 4, y + 7, 12, y], theme.accent);
@@ -228,6 +241,11 @@ export function drawScene(r: Renderer, scene: Scene): void {
     const half = CELL / 2;
     r.rect(x - half - 2, y - half - 2, CELL + 4, CELL + 4, palette.paper, { radius: 6, stroke: 5 });
     r.rect(x - half - 1, y - half - 1, CELL + 2, CELL + 2, theme.accent, { radius: 5, stroke: 3 });
+  }
+
+  if (scene.mark) {
+    const { x, y } = at(scene.mark.square);
+    drawMark(r, palette, x, y, scene.mark.progress);
   }
 
   if (moving) {

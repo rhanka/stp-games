@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { seedOf } from './seed';
 import { test as base, expect } from '@playwright/test';
 
 declare global {
@@ -9,7 +10,27 @@ declare global {
 }
 
 /** Every test fails on a console error or on a request to another origin, and records its longest main-thread task. */
-export const test = base.extend<{ watch: void }>({
+export const test = base.extend<{ seed: void; watch: void }>({
+  /** The rounds of a test always get the same seeds: `seed`, then `seed + 1` after a restart, and so on. */
+  seed: [
+    async ({ page }, use, testInfo) => {
+      const seed = seedOf(testInfo.titlePath.slice(1).join(' › '), process.env.E2E_SEED);
+      testInfo.annotations.push({ type: 'seed', description: String(seed) });
+      await page.addInitScript((first) => {
+        const original = crypto.getRandomValues.bind(crypto);
+        let rounds = 0;
+        // The shell draws the seed of a round as one 32-bit number (src/core/session.ts); other uses stay random.
+        crypto.getRandomValues = (array) => {
+          if (!(array instanceof Uint32Array) || array.length !== 1) return original(array);
+          array[0] = first + rounds++;
+          return array;
+        };
+      }, seed);
+      await use();
+    },
+    { auto: true },
+  ],
+
   watch: [
     async ({ page, context, baseURL }, use, testInfo) => {
       const errors: string[] = [];
