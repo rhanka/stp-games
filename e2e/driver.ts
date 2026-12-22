@@ -34,6 +34,7 @@ export class Driver {
   readonly status: Locator;
   private readonly device: Device;
   private readonly id: string;
+  private readonly view: string | null;
   private readonly canvas: Locator;
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
@@ -41,10 +42,12 @@ export class Driver {
   private readonly inputs: (() => Promise<void>)[];
   private turn = 0;
 
-  constructor(page: Page, device: Device, id: string) {
+  /** `view` is the label of the view to choose before the round, for a game that offers several. */
+  constructor(page: Page, device: Device, id: string, view: string | null = null) {
     this.page = page;
     this.device = device;
     this.id = id;
+    this.view = view;
     this.status = page.locator('.status');
     this.canvas = page.locator('.stage canvas');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
@@ -64,6 +67,23 @@ export class Driver {
     await this.activate(card);
     await expect(this.button('Jouer')).toBeVisible();
     await this.expectNoOverflow('game page');
+    if (this.view) await this.choose(this.view);
+  }
+
+  /** Selects a choice of the game by its label. */
+  async choose(label: string) {
+    const choice = this.page.getByRole('radio', { name: label, exact: true });
+    await expect(choice).toBeVisible();
+    if (this.device === 'phone') {
+      await choice.tap();
+    } else {
+      // Tab reaches the selected radio of the group, then the arrows go from one to the next.
+      const group = await choice.getAttribute('name');
+      await this.tabTo(() => this.page.evaluate((name) => document.activeElement?.getAttribute('name') === name, group), label);
+      const count = await this.page.locator(`input[name="${group}"]`).count();
+      for (let i = 0; i < count && !(await choice.isChecked()); i++) await this.page.keyboard.press('ArrowRight');
+    }
+    await expect(choice).toBeChecked();
   }
 
   async start() {
@@ -155,7 +175,7 @@ export class Driver {
   }
 
   async screenshot(name: string) {
-    await this.page.screenshot({ path: `${SCREENSHOTS}/${this.id}-${this.device}-${name}.png` });
+    await this.page.screenshot({ path: `${SCREENSHOTS}/${[this.id, this.view, this.device, name].filter(Boolean).join('-')}.png` });
   }
 
   async tap(x: number, y: number) {
@@ -245,14 +265,16 @@ export class Driver {
       return;
     }
     await expect(target).toBeVisible();
+    await this.tabTo(() => target.evaluate((element) => element === document.activeElement), String(target));
+    await this.page.keyboard.press('Enter');
+  }
+
+  private async tabTo(reached: () => Promise<boolean>, what: string) {
     for (let i = 0; i < 100; i++) {
-      if (await target.evaluate((element) => element === document.activeElement)) {
-        await this.page.keyboard.press('Enter');
-        return;
-      }
+      if (await reached()) return;
       await this.page.keyboard.press('Tab');
     }
-    throw new Error(`Not reachable with the Tab key: ${target}`);
+    throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
   private async canvasBox() {

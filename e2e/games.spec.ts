@@ -9,6 +9,9 @@ import type { PlayFullRound } from './play';
 const directory = join(import.meta.dirname, '../src/games');
 const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
+/** Games that offer a 3D view beside the 2D one, which is their default. */
+const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
+
 const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
   const script = join(directory, id, 'play.e2e.ts');
@@ -73,6 +76,9 @@ for (const device of ['phone', 'desktop'] as const) {
     for (const id of ids) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
     }
+    for (const id of idsIn3D) {
+      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
+    }
   });
 }
 
@@ -85,11 +91,7 @@ test.describe('full round', () => {
       await play({
         page,
         status: driver.status,
-        choose: async (label) => {
-          const choice = page.getByRole('radio', { name: label, exact: true });
-          await choice.tap();
-          await expect(choice).toBeChecked();
-        },
+        choose: (label) => driver.choose(label),
         start: () => driver.start(),
         tap: (x, y) => driver.tap(x, y),
         swipe: (direction) => driver.swipe(direction),
