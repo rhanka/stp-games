@@ -38,6 +38,7 @@ export interface Palette {
   bright: Color;
   shadow: Color;
   glow: Color;
+  confetti: readonly Color[];
   pilots: Record<PilotId, PilotColors>;
 }
 
@@ -76,6 +77,7 @@ export function createPalette(theme: Theme, scenery: Scenery): Palette {
     bright,
     shadow: withAlpha(dark, 0.22),
     glow: withAlpha(light(yellow, 0.4), 0.5),
+    confetti: [yellow, pink, blue, orange],
     pilots: {
       loir: { body: red, trim: shade(red, 0.4), skin: light(grey, 0.15), mark: pink },
       oie: { body: blue, trim: light(blue, 0.7), skin: light(grey, 0.9), mark: orange },

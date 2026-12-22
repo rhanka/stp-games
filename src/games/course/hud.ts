@@ -1,10 +1,11 @@
 /** Texts, map and buttons, the same over both views. */
 import { withAlpha } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
 import { FIELD_HEIGHT, type Pad, padBox, PADS, VIEW } from './layout';
 import { type Bonus, lapOf, LAPS, type Race } from './rules';
 import type { Texts } from './texts';
 
+const BOXES = PADS.map(padBox);
 const MAP = { x: VIEW.width - 88, y: 8, size: 80 };
 
 export interface Hud {
@@ -25,9 +26,14 @@ export function createHud(race: Race, texts: Texts): Hud {
   const mapX = (x: number) => MAP.x + MAP.size / 2 + (x - (left + right) / 2) * zoom;
   const mapY = (z: number) => MAP.y + MAP.size / 2 + (z - (top + bottom) / 2) * zoom;
 
+  // Mixed once for each theme.
+  let theme: Theme | null = null;
+  let veil: Color;
+  let panel: Color;
+
   function drawMap(r: Renderer): void {
     const { theme } = r;
-    r.rect(MAP.x, MAP.y, MAP.size, MAP.size, withAlpha(theme.raised, 0.88), { radius: 14 });
+    r.rect(MAP.x, MAP.y, MAP.size, MAP.size, veil, { radius: 14 });
     const step = 5;
     for (let i = 0; i < track.count; i += step) {
       const j = Math.min(i + step, track.count) % track.count;
@@ -35,7 +41,8 @@ export function createHud(race: Race, texts: Texts): Hud {
     }
     for (let i = karts.length - 1; i > 0; i--) r.circle(mapX(karts[i].x), mapY(karts[i].z), 2.6, theme.text);
     // The player is larger, with a ring.
-    const [x, y] = [mapX(karts[0].x), mapY(karts[0].z)];
+    const x = mapX(karts[0].x);
+    const y = mapY(karts[0].z);
     r.circle(x, y, 6.5, theme.raised);
     r.circle(x, y, 6.5, theme.accent, { stroke: 2 });
     r.circle(x, y, 3, theme.accent);
@@ -44,7 +51,7 @@ export function createHud(race: Race, texts: Texts): Hud {
   function drawPlace(r: Renderer): void {
     const { theme } = r;
     const kart = karts[0];
-    r.rect(8, 8, 98, 62, withAlpha(theme.raised, 0.88), { radius: 14 });
+    r.rect(8, 8, 98, 62, veil, { radius: 14 });
     const rank = texts.rank(kart.rank);
     r.text(rank, 18, 29, 26, theme.text, { align: 'left', weight: 'bold' });
     r.text(texts.of(karts.length), 22 + r.measureText(rank, 26, { weight: 'bold' }), 32, 13, theme.textSecondary, { align: 'left' });
@@ -56,13 +63,18 @@ export function createHud(race: Race, texts: Texts): Hud {
     const go = race.phase === 'race';
     const value = go ? texts.go : String(Math.max(1, Math.ceil(-race.clock)));
     const width = go ? 150 : 84;
-    r.rect((VIEW.width - width) / 2, 92, width, 76, withAlpha(theme.raised, 0.94), { radius: 24 });
+    r.rect((VIEW.width - width) / 2, 92, width, 76, panel, { radius: 24 });
     r.rect((VIEW.width - width) / 2, 92, width, 76, theme.accent, { radius: 24, stroke: 3 });
     r.text(value, VIEW.width / 2, 130, go ? 28 : 46, theme.text, { weight: 'bold' });
   }
 
   return {
     draw(r, pressed, cheer) {
+      if (r.theme !== theme) {
+        theme = r.theme;
+        veil = withAlpha(theme.raised, 0.88);
+        panel = withAlpha(theme.raised, 0.94);
+      }
       if (race.phase !== 'podium' && race.phase !== 'over') {
         drawPlace(r);
         drawMap(r);
@@ -91,8 +103,9 @@ function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Reado
   const { theme } = r;
   r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
   r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
-  for (const pad of PADS) {
-    const { x, y, width, height } = padBox(pad);
+  for (let i = 0; i < PADS.length; i++) {
+    const pad = PADS[i];
+    const { x, y, width, height } = BOXES[i];
     const down = pressed[pad];
     const full = pad === 'bonus' && bonus !== null;
     const top = down ? y + 3 : y;
@@ -121,7 +134,7 @@ function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Reado
 
 /** Two curved tracks that leave a petal behind them. */
 function drawDrift(r: Renderer, x: number, y: number, ink: Color): void {
-  for (const shift of [0, 9]) {
+  for (let shift = 0; shift <= 9; shift += 9) {
     r.line(x - 15 + shift, y + 12, x - 11 + shift, y, 3.5, ink);
     r.line(x - 11 + shift, y, x + 1 + shift, y - 10, 3.5, ink);
   }

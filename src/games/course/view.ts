@@ -1,5 +1,5 @@
 /** The race seen from above. The road ahead always goes up, so that left and right are those of the hands. */
-import type { Color, Renderer } from '../../gl/types';
+import type { Color, Renderer, RectOptions } from '../../gl/types';
 import type { Eye } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Palette, paletteOf, petals } from './palette';
@@ -35,27 +35,51 @@ export function createView(race: Race, texts: Texts): View {
 }
 
 /** Drawing in metres around a point that is turned with the view. */
-interface Pen {
+class Pen {
+  rotation = 0;
+  scale = 1;
+  private left = 0;
+  private top = 0;
+  private cos = 1;
+  private sin = 0;
+  private square: RectOptions | null = null;
+
+  /** Goes to a point of the screen. */
+  set(x: number, y: number, rotation: number, scale: number): this {
+    this.left = x;
+    this.top = y;
+    this.rotation = rotation;
+    this.scale = scale;
+    this.cos = Math.cos(rotation);
+    this.sin = Math.sin(rotation);
+    this.square = null;
+    return this;
+  }
   /** Screen position of a point given to the right and in front of the origin. */
-  x(right: number, front: number): number;
-  y(right: number, front: number): number;
-  rotation: number;
-  scale: number;
+  x(right: number, front: number): number {
+    return this.left + (right * this.cos + front * this.sin) * this.scale;
+  }
+  y(right: number, front: number): number {
+    return this.top + (right * this.sin - front * this.cos) * this.scale;
+  }
+  /** Shared by the boxes without round corners, such as all the tiles of the ground. */
+  get squareCorners(): RectOptions {
+    return (this.square ??= { rotation: this.rotation, radius: 0 });
+  }
 }
 
-function createPen(x: number, y: number, rotation: number, scale: number): Pen {
-  const cos = Math.cos(rotation);
-  const sin = Math.sin(rotation);
-  return {
-    x: (right, front) => x + (right * cos + front * sin) * scale,
-    y: (right, front) => y + (right * sin - front * cos) * scale,
-    rotation, scale,
-  };
-}
+/** Used again on each frame: the one of the ground, then the one of the thing being drawn. */
+const world = new Pen();
+const local = new Pen();
+/** Points of the polygon being drawn. The renderer reads them at once. */
+const quad = [0, 0, 0, 0, 0, 0, 0, 0];
+const triangle = [0, 0, 0, 0, 0, 0];
 
 const box = (r: Renderer, pen: Pen, right: number, front: number, width: number, length: number, color: Color, radius = 0) => {
-  const [w, h] = [width * pen.scale, length * pen.scale];
-  r.rect(pen.x(right, front) - w / 2, pen.y(right, front) - h / 2, w, h, color, { rotation: pen.rotation, radius: radius * pen.scale });
+  const w = width * pen.scale;
+  const h = length * pen.scale;
+  const options = radius === 0 ? pen.squareCorners : { rotation: pen.rotation, radius: radius * pen.scale };
+  r.rect(pen.x(right, front) - w / 2, pen.y(right, front) - h / 2, w, h, color, options);
 };
 const disc = (r: Renderer, pen: Pen, right: number, front: number, radius: number, color: Color) =>
   r.circle(pen.x(right, front), pen.y(right, front), radius * pen.scale, color);
@@ -64,7 +88,7 @@ const stroke = (r: Renderer, pen: Pen, a: number, b: number, c: number, d: numbe
 
 function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
   const { track, karts } = race;
-  const world = createPen(CENTRE_X, CENTRE_Y, eye.yaw, SCALE);
+  world.set(CENTRE_X, CENTRE_Y, eye.yaw, SCALE);
   // In the world, "right" is x and "front" is -z.
   const sx = (x: number, z: number) => world.x(x - eye.x, eye.z - z);
   const sy = (x: number, z: number) => world.y(x - eye.x, eye.z - z);
@@ -72,7 +96,8 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
 
   r.clear(p.ground[0]);
   const reach = Math.ceil(CORNER / TILE);
-  const [column, row] = [Math.floor(eye.x / TILE), Math.floor(eye.z / TILE)];
+  const column = Math.floor(eye.x / TILE);
+  const row = Math.floor(eye.z / TILE);
   for (let i = column - reach; i <= column + reach; i++) {
     for (let j = row - reach; j <= row + reach; j++) {
       if ((i + j) % 2 === 0) continue;
@@ -84,48 +109,68 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
 
   const { half, count } = track;
   const player = karts[0];
-  /** Point `side` metres from the middle of the road at a sample. */
-  const edge = (i: number, side: number): [number, number] => {
+  /** Sets a corner of `quad`, `side` metres from the middle of the road at a sample. */
+  const corner = (k: number, i: number, side: number) => {
     const x = track.x[i] + Math.cos(track.heading[i]) * side;
     const z = track.z[i] - Math.sin(track.heading[i]) * side;
-    return [sx(x, z), sy(x, z)];
+    quad[k * 2] = sx(x, z);
+    quad[k * 2 + 1] = sy(x, z);
   };
   // Pairs of samples counted from the start line, so that the pattern does not slide with the player.
   const first = Math.floor((player.at - BEHIND / track.spacing) / 2) * 2;
   const last = player.at + AHEAD / track.spacing;
   const at = (i: number) => ((i % count) + count) % count;
   for (let i = first; i < last; i += 2) {
-    const [a, b] = [at(i), at(i + 2)];
-    r.poly([...edge(a, -half), ...edge(a, half), ...edge(b, half), ...edge(b, -half)], p.road);
+    const a = at(i);
+    const b = at(i + 2);
+    corner(0, a, -half);
+    corner(1, a, half);
+    corner(2, b, half);
+    corner(3, b, -half);
+    r.poly(quad, p.road);
   }
   for (let i = first; i < last; i += 2) {
-    const [a, b] = [at(i), at(i + 2)];
+    const a = at(i);
+    const b = at(i + 2);
     const kerb = p.kerb[(a >> 1) % 2];
-    for (const side of [-half, half]) r.line(...edge(a, side), ...edge(b, side), 5, kerb);
-    r.line(...edge(a, -half + 0.6), ...edge(a, half - 0.6), 1.5, p.seam);
-    if (a % 4 === 0) for (const side of [-half - POSTS, half + POSTS]) r.circle(...edge(a, side), 4, p.post);
+    for (let hand = -1; hand <= 1; hand += 2) {
+      corner(0, a, hand * half);
+      corner(1, b, hand * half);
+      r.line(quad[0], quad[1], quad[2], quad[3], 5, kerb);
+    }
+    corner(0, a, -half + 0.6);
+    corner(1, a, half - 0.6);
+    r.line(quad[0], quad[1], quad[2], quad[3], 1.5, p.seam);
+    if (a % 4 !== 0) continue;
+    for (let hand = -1; hand <= 1; hand += 2) {
+      corner(0, a, hand * (half + POSTS));
+      r.circle(quad[0], quad[1], 4, p.post);
+    }
   }
   if (first <= 0 || last >= count) {
+    const pen = local.set(sx(track.x[0], track.z[0]), sy(track.x[0], track.z[0]), eye.yaw - track.heading[0], SCALE);
     for (let i = 0; i < 16; i++) {
       const x = -half + ((i % 8) + 0.5) * (half / 4);
-      const pen = createPen(sx(track.x[0], track.z[0]), sy(track.x[0], track.z[0]), eye.yaw - track.heading[0], SCALE);
       box(r, pen, x, i < 8 ? 0.4 : -0.4, half / 4, 0.8, (i + (i >> 3)) % 2 === 0 ? p.bright : p.ink);
     }
   }
 
   for (const thing of track.decor) {
-    const [x, y] = [sx(thing.x, thing.z), sy(thing.x, thing.z)];
-    if (seen(x, y, 40)) drawDecor(r, p, race, thing, createPen(x, y, eye.yaw + thing.turn, SCALE * thing.size));
+    const x = sx(thing.x, thing.z);
+    const y = sy(thing.x, thing.z);
+    if (seen(x, y, 40)) drawDecor(r, p, race, thing, local.set(x, y, eye.yaw + thing.turn, SCALE * thing.size));
   }
   for (const spring of race.springs) {
-    const [x, y] = [sx(spring.x, spring.z), sy(spring.x, spring.z)];
+    const x = sx(spring.x, spring.z);
+    const y = sy(spring.x, spring.z);
     if (!seen(x, y, 20)) continue;
     r.circle(x, y, 12, p.sea);
     r.circle(x, y, 8.5, p.bright);
     r.circle(x, y, 5, p.sea, { stroke: 2 });
   }
   for (const lantern of race.lanterns) {
-    const [x, y] = [sx(lantern.x, lantern.z), sy(lantern.x, lantern.z)];
+    const x = sx(lantern.x, lantern.z);
+    const y = sy(lantern.x, lantern.z);
     if (lantern.dark > 0 || !seen(x, y, 20)) continue;
     r.circle(x + 2, y + 4, 9, p.shadow);
     r.circle(x, y, 11, p.woodDark);
@@ -138,7 +183,8 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
       const index = race.order[i];
       const kart = karts[index];
       if ((kart.kite > 0 || kart.hop > 0) !== (layer === 1)) continue;
-      const [x, y] = [sx(kart.x, kart.z), sy(kart.x, kart.z)];
+      const x = sx(kart.x, kart.z);
+      const y = sy(kart.x, kart.z);
       if (seen(x, y, 40)) drawKart(r, p, race, kart, x, y, eye.yaw - kart.heading, index === 0);
     }
   }
@@ -159,16 +205,17 @@ function drawKart(r: Renderer, p: Palette, race: Race, kart: Kart, x: number, y:
   const still = r.reducedMotion;
   const sway = kart.dance > 0 && !still ? Math.sin(race.clock * 14) * 0.3 : 0;
   const slip = kart.drift ? kart.drift.hand * 0.3 : 0;
-  const pen = createPen(x, y - lift * 9, rotation + slip + sway, 12.5 * (1 + lift * 0.18));
+  const pen = local.set(x, y - lift * 9, rotation + slip + sway, 12.5 * (1 + lift * 0.18));
   r.circle(x + 3, y + 5 + lift * 5, 12, p.shadow);
 
   if (kart.drift) {
     const number = petals(kart.drift.charge);
     for (let i = 0; i < number; i++) drawPetal(r, p, pen.x((i - (number - 1) / 2) * 0.75, -1.75), pen.y((i - (number - 1) / 2) * 0.75, -1.75));
   }
-  if (kart.dash > 0 || kart.wind > 0) for (const side of [-0.5, 0, 0.5]) stroke(r, pen, side, -1.5, side, -2.2 - Math.abs(side), 0.14, p.bright);
+  if (kart.dash > 0 || kart.wind > 0) for (let side = -0.5; side <= 0.5; side += 0.5) stroke(r, pen, side, -1.5, side, -2.2 - Math.abs(side), 0.14, p.bright);
   const square = kart.square > 0;
-  for (const side of [-0.78, 0.78]) {
+  for (let hand = -1; hand <= 1; hand += 2) {
+    const side = hand * 0.78;
     box(r, pen, side, 0.7, square ? 0.5 : 0.32, square ? 0.5 : 0.6, p.ink, square ? 0 : 0.14);
     box(r, pen, side, -0.7, square ? 0.5 : 0.32, square ? 0.5 : 0.6, p.ink, square ? 0 : 0.14);
   }
@@ -182,18 +229,28 @@ function drawKart(r: Renderer, p: Palette, race: Race, kart: Kart, x: number, y:
     r.poly([pen.x(0, 3.4), pen.y(0, 3.4), pen.x(0.9, 2.4), pen.y(0.9, 2.4), pen.x(0, 1.6), pen.y(0, 1.6), pen.x(-0.9, 2.4), pen.y(-0.9, 2.4)], p.pilots[kart.pilot].body);
   }
   if (kart.dance > 0) {
-    for (const side of [-1, 1]) {
-      const [nx, ny] = [x + side * 17, y - 14 + side * 4];
+    for (let side = -1; side <= 1; side += 2) {
+      const nx = x + side * 17;
+      const ny = y - 14 + side * 4;
       r.circle(nx, ny, 3, p.ink);
       r.line(nx + 2.2, ny, nx + 2.2, ny - 9, 1.6, p.ink);
       r.line(nx + 2.2, ny - 9, nx + 6, ny - 7, 1.6, p.ink);
     }
   }
-  if (player) r.poly([x, y - 24 - lift * 12, x - 7, y - 34 - lift * 12, x + 7, y - 34 - lift * 12], r.theme.accent);
+  if (!player) return;
+  triangle[0] = x;
+  triangle[1] = y - 24 - lift * 12;
+  triangle[2] = x - 7;
+  triangle[4] = x + 7;
+  triangle[3] = triangle[5] = y - 34 - lift * 12;
+  r.poly(triangle, r.theme.accent);
 }
 
 function drawPetal(r: Renderer, p: Palette, x: number, y: number): void {
-  for (const [dx, dy] of [[-2.2, 0], [2.2, 0], [0, -2.2], [0, 2.2]]) r.circle(x + dx, y + dy, 2, p.soft);
+  r.circle(x - 2.2, y, 2, p.soft);
+  r.circle(x + 2.2, y, 2, p.soft);
+  r.circle(x, y - 2.2, 2, p.soft);
+  r.circle(x, y + 2.2, 2, p.soft);
   r.circle(x, y, 1.6, p.sun);
 }
 
@@ -205,7 +262,7 @@ function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen): void {
     disc(r, pen, 0, 0.85, 0.5, c.body);
     box(r, pen, 0, -0.1, 1, 1.8, c.body, 0.4);
     box(r, pen, 0, -0.35, 0.7, 0.9, c.trim, 0.3);
-    for (const side of [-0.32, 0.32]) disc(r, pen, side, -0.25, 0.2, c.mark);
+    for (let hand = -1; hand <= 1; hand += 2) disc(r, pen, hand * 0.32, -0.25, 0.2, c.mark);
     disc(r, pen, 0, -0.4, 0.34, c.skin);
   } else if (pilot === 'oie') {
     stroke(r, pen, 0, 0.6, 0.1, 1.5, 0.3, c.trim);
@@ -225,8 +282,9 @@ function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen): void {
     box(r, pen, 0, -0.05, 0.84, 0.16, c.body);
   } else if (pilot === 'escargot') {
     box(r, pen, 0, 0, 1.45, 2, c.trim, 0.15);
-    for (const front of [-0.72, -0.24, 0.24, 0.72]) box(r, pen, 0, front, 1.3, 0.34, c.body);
-    for (const side of [-0.18, 0.18]) {
+    for (let i = -3; i <= 3; i += 2) box(r, pen, 0, i * 0.24, 1.3, 0.34, c.body);
+    for (let hand = -1; hand <= 1; hand += 2) {
+      const side = hand * 0.18;
       stroke(r, pen, side, 0.4, side * 1.6, 0.85, 0.1, c.skin);
       disc(r, pen, side * 1.6, 0.85, 0.1, p.ink);
     }
@@ -235,10 +293,11 @@ function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen): void {
     r.circle(pen.x(0, -0.25), pen.y(0, -0.25), 0.3 * pen.scale, c.skin, { stroke: 0.1 * pen.scale });
   } else {
     disc(r, pen, 0, 0, 0.95, c.body);
-    for (const side of [-0.55, 0, 0.55]) stroke(r, pen, side, 0.65 - Math.abs(side) * 0.4, side, -0.65 + Math.abs(side) * 0.4, 0.1, c.trim);
+    for (let side = -0.55; side <= 0.55; side += 0.55) stroke(r, pen, side, 0.65 - Math.abs(side) * 0.4, side, -0.65 + Math.abs(side) * 0.4, 0.1, c.trim);
     stroke(r, pen, 0, -0.8, 0.15, -1.15, 0.2, c.trim);
     disc(r, pen, 0, 0, 0.45, c.skin);
-    for (const side of [-0.27, 0.27]) {
+    for (let hand = -1; hand <= 1; hand += 2) {
+      const side = hand * 0.27;
       disc(r, pen, side, 0.28, 0.17, c.mark);
       disc(r, pen, side, 0.33, 0.08, p.ink);
     }
@@ -281,7 +340,7 @@ function drawDecor(r: Renderer, p: Palette, race: Race, { kind }: Decor, pen: Pe
     } else if (kind === 1) {
       // Sand castle
       box(r, pen, 0, 0, 2, 2, p.post, 0.1);
-      for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) disc(r, pen, a, b, 0.45, p.wood);
+      for (let i = 0; i < 4; i++) disc(r, pen, i % 2 ? 0.8 : -0.8, i < 2 ? -0.8 : 0.8, 0.45, p.wood);
     } else if (kind === 2) {
       // Palm
       for (let i = 0; i < 6; i++) stroke(r, pen, 0, 0, Math.cos(i * 1.047) * 1.8, Math.sin(i * 1.047) * 1.8, 0.45, i % 2 ? p.leaf : p.leafDark);
@@ -324,7 +383,7 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
   for (let i = 0; i < 26; i++) {
     const x = (i * 83 + 17) % VIEW.width;
     const y = (((i * 131) % 330) + time * (28 + (i % 5) * 8)) % 330;
-    const color = [p.sun, p.soft, p.sea, p.hot][i % 4];
+    const color = p.confetti[i % 4];
     if (i % 2) r.circle(x, y, 3.5, color);
     else r.rect(x - 3, y - 3, 7, 7, color, { rotation: i + time });
   }

@@ -1,5 +1,5 @@
 /** The race with real volumes, seen from behind the player. Metres and headings are those of the rules. */
-import type { Color, Renderer, Theme } from '../../gl/types';
+import type { Renderer, Theme } from '../../gl/types';
 import { type CameraRig, createPerspectiveCamera } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
@@ -71,7 +71,8 @@ export function createView3D(race: Race, texts: Texts): View3D {
       const rules = r3.reducedMotion ? RIGS.calm : RIGS.lively;
       aimCamera(camera, eye, rules);
       r3.begin(camera, look);
-      drawRace(r3, p, race, eye, rules, createSight(eye, rules));
+      setSight(eye, rules);
+      drawRace(r3, p, race, eye, rules);
     },
     drawOver(r) {
       if (race.phase !== 'podium' && race.phase !== 'over') return;
@@ -90,34 +91,42 @@ function aimCamera(camera: CameraRig, eye: Eye, { pitch, lead, height }: Rig): v
   camera.moveTo(eye.x - Math.sin(eye.yaw) * lead, height, eye.z - Math.cos(eye.yaw) * lead);
 }
 
-type Sight = (x: number, z: number, margin: number) => boolean;
+/** What the camera of the frame sees of the ground. Written again on each frame. */
+const sight = { x: 0, z: 0, sin: 0, cos: 1, /** Metres from the camera to the kart. */ back: 0, spread: 1, slope: 0 };
 
-/** Leaves out what lies behind the camera, outside its sides or in the fog. */
-function createSight(eye: Eye, { distance, pitch, fov, lead }: Rig): Sight {
-  const back = distance * Math.cos(pitch) - lead;
-  const [sin, cos] = [Math.sin(eye.yaw), Math.cos(eye.yaw)];
-  const spread = ((Math.tan(fov / 2) * AREA.width) / AREA.height) * 1.12;
-  return (x, z, margin) => {
-    const dx = x - eye.x;
-    const dz = z - eye.z;
-    const front = -dx * sin - dz * cos + back;
-    if (front < -margin || front > FAR + back + margin) return false;
-    // The slope of the view brings a little more of the ground on the sides.
-    return Math.abs(dx * cos - dz * sin) < (front + distance * Math.sin(pitch) * 0.6) * spread + margin;
-  };
+function setSight(eye: Eye, { distance, pitch, fov, lead }: Rig): void {
+  sight.x = eye.x;
+  sight.z = eye.z;
+  sight.sin = Math.sin(eye.yaw);
+  sight.cos = Math.cos(eye.yaw);
+  sight.back = distance * Math.cos(pitch) - lead;
+  sight.spread = ((Math.tan(fov / 2) * AREA.width) / AREA.height) * 1.12;
+  // The slope of the view brings a little more of the ground on the sides.
+  sight.slope = distance * Math.sin(pitch) * 0.6;
 }
 
-function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, seen: Sight): void {
+/** Leaves out what lies behind the camera, outside its sides or in the fog. */
+function seen(x: number, z: number, margin: number): boolean {
+  const dx = x - sight.x;
+  const dz = z - sight.z;
+  const front = -dx * sight.sin - dz * sight.cos + sight.back;
+  if (front < -margin || front > FAR + sight.back + margin) return false;
+  return Math.abs(dx * sight.cos - dz * sight.sin) < (front + sight.slope) * sight.spread + margin;
+}
+
+function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig): void {
   const { track, karts, clock } = race;
   const still = r3.reducedMotion;
   const time = still ? 0 : clock;
 
   // Small tiles, because the fog is measured at the corners of each shape.
   const reach = Math.ceil(FAR / TILE);
-  const [column, row] = [Math.floor(eye.x / TILE), Math.floor(eye.z / TILE)];
+  const column = Math.floor(eye.x / TILE);
+  const row = Math.floor(eye.z / TILE);
   for (let i = column - reach; i <= column + reach; i++) {
     for (let j = row - reach; j <= row + reach; j++) {
-      const [x, z] = [(i + 0.5) * TILE, (j + 0.5) * TILE];
+      const x = (i + 0.5) * TILE;
+      const z = (j + 0.5) * TILE;
       if (seen(x, z, TILE * 0.75)) r3.box(x, -0.25, z, TILE, 0.5, TILE, p.ground[(((i + j) % 2) + 2) % 2]);
     }
   }
@@ -125,11 +134,11 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, se
   const { half, count, spacing } = track;
   const length = spacing * 2;
   for (let i = 0; i < count; i += 2) {
-    const [x, z, heading, bend] = [track.x[i], track.z[i], track.heading[i], track.bend[i]];
-    if (!seen(x, z, half + POSTS + 2)) continue;
+    if (!seen(track.x[i], track.z[i], half + POSTS + 2)) continue;
+    const bend = track.bend[i];
     r3.push();
-    r3.translate(x, 0, z);
-    r3.rotateY(heading);
+    r3.translate(track.x[i], 0, track.z[i]);
+    r3.rotateY(track.heading[i]);
     // Long enough to close the outside of the tightest bend. Every plank has the same height and colour, so they join.
     r3.box(0, 0.02, 0, half * 2, 0.06, length * 1.4, p.road);
     r3.box(0, 0.045, 0, half * 2 - 1, 0.02, 0.4, p.seam);
@@ -142,9 +151,8 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, se
   }
   if (seen(track.x[0], track.z[0], half + POSTS + 3)) drawStart(r3, p, race);
 
-  const back = rig.distance * Math.cos(rig.pitch) - rig.lead;
-  const cameraX = eye.x + Math.sin(eye.yaw) * back;
-  const cameraZ = eye.z + Math.cos(eye.yaw) * back;
+  const cameraX = eye.x + sight.sin * sight.back;
+  const cameraZ = eye.z + sight.cos * sight.back;
   for (const thing of track.decor) {
     if (!seen(thing.x, thing.z, 2.5)) continue;
     const gap = Math.hypot(thing.x - cameraX, thing.z - cameraZ);
@@ -155,12 +163,13 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, se
     r3.translate(thing.x, 0, thing.z);
     r3.rotateY(thing.turn);
     r3.scale(size);
-    drawDecor(r3, p, race, thing);
+    drawDecor(r3, p, race, thing.kind);
     r3.pop();
   }
 
-  race.lanterns.forEach((lantern, i) => {
-    if (lantern.dark > 0 || !seen(lantern.x, lantern.z, 1)) return;
+  for (let i = 0; i < race.lanterns.length; i++) {
+    const lantern = race.lanterns[i];
+    if (lantern.dark > 0 || !seen(lantern.x, lantern.z, 1)) continue;
     const y = 1.15 + Math.sin(time * 2.4 + i) * 0.1;
     r3.shadow(lantern.x, 0.06, lantern.z, 0.9, 0.9);
     r3.cylinder(lantern.x, y, lantern.z, 0.46, 0.62, p.sun);
@@ -169,7 +178,7 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig, se
     r3.cylinder(lantern.x, y - 0.36, lantern.z, 0.3, 0.12, p.woodDark);
     r3.box(lantern.x, y + 0.52, lantern.z, 0.07, 0.24, 0.07, p.woodDark);
     r3.sphere(lantern.x, y, lantern.z, 0.74, p.glow);
-  });
+  }
   for (const spring of race.springs) {
     if (!seen(spring.x, spring.z, 1.5)) continue;
     r3.cylinder(spring.x, 0.2, spring.z, 1.15, 0.24, p.sea);
@@ -213,7 +222,7 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
   r3.push();
   r3.translate(kart.x, 0.05 + lift, kart.z);
   r3.rotateY(kart.heading - (kart.drift ? kart.drift.hand * 0.3 : 0) + sway * 0.28);
-  drawKart(r3, p, kart, still ? 0 : kart.progress / WHEEL, kart.steer);
+  drawKart(r3, p, kart, still ? 0 : kart.progress / WHEEL, kart.steer, kart.square > 0);
 
   const time = still ? 0 : race.clock;
   if (kart.drift) {
@@ -261,8 +270,7 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
 }
 
 /** Stands on the origin of the group and drives along -z. */
-function drawKart(r3: Renderer3D, p: Palette, kart: Kart, roll: number, steer: number): void {
-  const square = kart.square > 0;
+function drawKart(r3: Renderer3D, p: Palette, kart: Kart, roll: number, steer: number, square: boolean): void {
   for (let end = -1; end <= 1; end += 2) {
     for (let hand = -1; hand <= 1; hand += 2) {
       r3.push();
@@ -359,7 +367,7 @@ function drawVehicle(r3: Renderer3D, p: Palette, pilot: PilotId): void {
   } else if (pilot === 'escargot') {
     // A wicker basket and its handle
     r3.box(0, 0.6, 0, 1.3, 0.62, 1.8, c.body, 0.1);
-    for (const y of [0.42, 0.62, 0.82]) r3.box(0, y, 0, 1.36, 0.07, 1.86, c.trim);
+    for (let i = 0; i < 3; i++) r3.box(0, 0.42 + i * 0.2, 0, 1.36, 0.07, 1.86, c.trim);
     r3.box(0, 0.93, 0, 1.42, 0.12, 1.92, c.trim, 0.05);
     for (let hand = -1; hand <= 1; hand += 2) r3.box(hand * 0.66, 1.3, -0.55, 0.1, 0.8, 0.12, c.trim);
     r3.box(0, 1.7, -0.55, 1.42, 0.12, 0.14, c.trim, 0.05);
@@ -406,7 +414,7 @@ function drawVehicle(r3: Renderer3D, p: Palette, pilot: PilotId): void {
   }
 }
 
-function drawDecor(r3: Renderer3D, p: Palette, race: Race, { kind }: Decor): void {
+function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']): void {
   const { scenery } = race.track;
   if (scenery === 'garden') {
     if (kind === 0) {
@@ -470,7 +478,8 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, { kind }: Decor): voi
       // A sand castle
       r3.box(0, 0.45, 0, 1.9, 0.9, 1.9, p.post);
       for (let i = 0; i < 4; i++) {
-        const [x, z] = [i % 2 ? 0.95 : -0.95, i < 2 ? 0.95 : -0.95];
+        const x = i % 2 ? 0.95 : -0.95;
+        const z = i < 2 ? 0.95 : -0.95;
         r3.cylinder(x, 0.75, z, 0.42, 1.5, p.post);
         r3.cone(x, 1.8, z, 0.5, 0.6, p.wood);
       }
@@ -529,7 +538,7 @@ function drawPodium(r3: Renderer3D, p: Palette, race: Race, cheer: number): void
     r3.push();
     r3.translate((i - 2.5) * 3.4, 0, -6 - (i % 2) * 2);
     r3.rotateY(i * 1.3);
-    drawDecor(r3, p, race, { x: 0, z: 0, kind: i % 4, size: 1, turn: 0 });
+    drawDecor(r3, p, race, i % 4);
     r3.pop();
   }
   for (let place = 0; place < race.order.length; place++) {
@@ -544,7 +553,7 @@ function drawPodium(r3: Renderer3D, p: Palette, race: Race, cheer: number): void
     r3.push();
     r3.translate(x, ground + jump, z);
     r3.rotateY(Math.PI - PODIUM_X[place] * 0.35);
-    drawKart(r3, p, onRoundWheels(kart), 0, 0);
+    drawKart(r3, p, kart, 0, 0, false); // every wheel is round again
     r3.pop();
     if (race.order[place] === 0) {
       r3.push();
@@ -555,15 +564,11 @@ function drawPodium(r3: Renderer3D, p: Palette, race: Race, cheer: number): void
     }
   }
   for (let i = 0; i < 40; i++) {
-    const color: Color = [p.sun, p.soft, p.sea, p.hot][i % 4];
     const y = 7 - ((((i * 37) % 70) / 10 + time * (0.8 + (i % 5) * 0.15)) % 7);
     r3.push();
     r3.translate(((i * 53) % 90) / 10 - 4.5, y, ((i * 29) % 50) / 10 - 2.5);
     r3.rotateX(i + time * 2);
-    r3.box(0, 0, 0, 0.16, 0.03, 0.16, color);
+    r3.box(0, 0, 0, 0.16, 0.03, 0.16, p.confetti[i % 4]);
     r3.pop();
   }
 }
-
-/** On the podium, every wheel is round again. */
-const onRoundWheels = (kart: Kart): Kart => (kart.square > 0 ? { ...kart, square: 0 } : kart);

@@ -258,6 +258,9 @@ function assisted(race: Race, kart: Kart, wanted: number): number {
   return clamp(wanted * (1 - outward * help) + road * help * (0.35 + 0.65 * outward), -1, 1);
 }
 
+/** What counts down to 0 on a kart. */
+const TIMERS = ['dash', 'wind', 'kite', 'hop', 'square', 'dance', 'truce', 'contact'] as const;
+
 function steerAndRoll(race: Race, index: number, controls: Controls, dt: number): void {
   const { track, events } = race;
   const kart = race.karts[index];
@@ -321,7 +324,7 @@ function steerAndRoll(race: Race, index: number, controls: Controls, dt: number)
   kart.x -= Math.sin(kart.heading) * kart.speed * dt;
   kart.z -= Math.cos(kart.heading) * kart.speed * dt;
 
-  for (const effect of ['dash', 'wind', 'kite', 'hop', 'square', 'dance', 'truce', 'contact'] as const) {
+  for (const effect of TIMERS) {
     if (kart[effect] > 0) kart[effect] = Math.max(0, kart[effect] - dt);
   }
 }
@@ -331,7 +334,8 @@ function separate(race: Race): void {
   const { karts, events } = race;
   for (let i = 0; i < karts.length; i++) {
     for (let j = i + 1; j < karts.length; j++) {
-      const [a, b] = [karts[i], karts[j]];
+      const a = karts[i];
+      const b = karts[j];
       if (a.kite > 0 || b.kite > 0 || a.hop > 0 || b.hop > 0) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
@@ -390,14 +394,15 @@ function locate(race: Race, index: number, before: number): void {
   else events.push({ type: 'lap', kart: index, lap: lap + 1 });
 }
 
+const near = (kart: Kart, thing: { x: number; z: number }) => (thing.x - kart.x) ** 2 + (thing.z - kart.z) ** 2 < REACH ** 2;
+
 function meet(race: Race, index: number): void {
   const { lanterns, springs, events } = race;
   const kart = race.karts[index];
   // Those who fly pass over everything.
   if (kart.finish !== null || kart.kite > 0 || kart.hop > 0) return;
-  const near = (thing: { x: number; z: number }) => (thing.x - kart.x) ** 2 + (thing.z - kart.z) ** 2 < REACH ** 2;
   for (const lantern of lanterns) {
-    if (lantern.dark > 0 || !near(lantern)) continue;
+    if (lantern.dark > 0 || !near(kart, lantern)) continue;
     lantern.dark = RELIGHT;
     if (kart.bonus) {
       // Full hands: the lantern still gives a little breeze.
@@ -410,11 +415,13 @@ function meet(race: Race, index: number): void {
     events.push({ type: 'found', kart: index, bonus: kart.bonus });
   }
   if (!canBeTricked(kart)) return;
-  const caught = springs.findIndex((spring) => spring.age > SPRING_READY && near(spring));
-  if (caught < 0) return;
-  springs.splice(caught, 1);
-  kart.drift = null;
-  trick(race, index, 'trampoline');
+  for (let i = 0; i < springs.length; i++) {
+    if (springs[i].age <= SPRING_READY || !near(kart, springs[i])) continue;
+    springs.splice(i, 1);
+    kart.drift = null;
+    trick(race, index, 'trampoline');
+    return;
+  }
 }
 
 /** Those who arrived, in their order, then the others from the furthest to the nearest to the start. */
@@ -435,6 +442,7 @@ function enter(race: Race, phase: Phase): void {
   race.elapsed = 0;
 }
 
+/** Written again for each rival. */
 const rival: Controls = { steer: 0, drift: false, brake: false, bonus: false };
 
 /** One fixed step. `player` holds what the player asks for. */
@@ -473,7 +481,8 @@ export function stepRace(race: Race, player: Readonly<Controls>, dt: number): vo
     steerAndRoll(race, index, controls, dt);
   }
   separate(race);
-  let [arrived, arriving] = [0, 0];
+  let arrived = 0;
+  let arriving = 0;
   for (let index = 0; index < karts.length; index++) {
     const racing = karts[index].finish === null;
     locate(race, index, before);
