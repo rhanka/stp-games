@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from './contract';
+import type { GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -67,6 +67,8 @@ export interface Session {
   /** Advances the game by a real duration in seconds. */
   tick(elapsed: number): void;
   render(renderer: Renderer): void;
+  /** Draws the scene of a 3D game, before `render`. */
+  render3d(renderer: Renderer3D): void;
   /** Leaves the round. */
   stop(): void;
 }
@@ -186,6 +188,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     render(renderer) {
       guard(() => current?.render(renderer));
+    },
+    render3d(renderer) {
+      guard(() => current?.render3d?.(renderer));
     },
     stop() {
       interrupt();
