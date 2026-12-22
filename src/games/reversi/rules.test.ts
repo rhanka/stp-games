@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { evaluate, planExpertMove, planMove } from './ai';
+import { NODES_PER_SLICE, evaluate, planExpertMove, planMove } from './ai';
 import {
   applyMove,
   countDiscs,
@@ -216,6 +216,11 @@ describe('computer opponent', () => {
       put(2, 2, 0);
     });
     expect(evaluate(withCorner, 0)).toBeGreaterThan(evaluate(plain, 0));
+  });
+
+  it('keeps the search slice small enough to yield during a usual search', () => {
+    // At 1024 nodes no tested position ever reached a yield; keep the slice well under a search.
+    expect(NODES_PER_SLICE).toBeLessThanOrEqual(128);
   });
 
   it('repeats the same move for the same seed', () => {

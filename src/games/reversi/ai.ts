@@ -17,7 +17,7 @@ export const POSITION_WEIGHTS: readonly number[] = [
 ];
 
 /** Nodes between two yields: one slice of work the game loop can run inside a single update. */
-export const NODES_PER_SLICE = 1024;
+export const NODES_PER_SLICE = 128;
 
 function empties(board: Board): number {
   let count = 0;
@@ -128,16 +128,16 @@ export function* planExpertMove(
   const counter: NodeCounter = { nodes: 0 };
   let best: LegalMove | null = null;
   let bestScore = -Infinity;
-  let alpha = -Infinity;
   for (const move of moves) {
     const applied = applyMove(board, player, move.index);
     if (!applied) continue;
-    const score = yield* search(applied.board, opponent(player), player, depth, alpha, Infinity, counter);
+    // No alpha window at the root: a pruned bound could tie with the best true
+    // score and the tie-break below would then pick the worse move.
+    const score = yield* search(applied.board, opponent(player), player, depth, -Infinity, Infinity, counter);
     if (score > bestScore || (score === bestScore && best !== null && random() < 0.5)) {
       bestScore = score;
       best = move;
     }
-    if (score > alpha) alpha = score;
   }
   return best;
 }
