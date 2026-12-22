@@ -96,14 +96,15 @@ A unit test computes the sums below from them, and fails when this page does not
 | Seconds of tests | Usual | Slowest seen, used for the sums |
 | --- | --- | --- |
 | Game check, per view: phone, desktop | 18 + 11 | 28 + 19 |
+| The same for a 3D view, on top | | 18 + 6 |
 | Full round, for a game with a script | 8 | 14 |
-| Ergonomics checker, per game | 45 | 60 |
+| Ergonomics checker, per view | 45 | 60 |
 | Film, per view: phone, desktop, smallest | 45 + 25 + 17 | 60 + 41 + 22 |
 | Longer film on the phone, for a game with a script | | 30, estimated |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
-Measured in the CI runs 51182217416, 51186868947 (ten games: check and ergonomics), 51186119215 (four games: check and film) and 51179885993 (installation).
+Measured in the CI runs 51192043675 (all 13 games: check), 51182217416, 51186868947 (ten games: check and ergonomics), 51186119215 (four games: check and film) and 51179885993 (installation).
 Only five views have been filmed so far, one of them in 3D. A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
@@ -114,7 +115,7 @@ check, ergonomics and film take 131.5 + 180 + 337.5 = 649 s.
 | Pull request, one game | 4 | 2 | 304 s | 486 s | 6.9 min |
 | Pull request, shared files | 16 | 6 | 419 s | 670 s | 8.8 min |
 | Every game, one view each | 200 | 40 | 649 s | 1038 s | 24.3 min |
-| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 593 s | 949 s | 31.7 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 607 s | 971 s | 33.4 min |
 
 The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
 At the usual costs, 200 games with one view take about 17 minutes.
@@ -125,6 +126,13 @@ installation. A pull request does, on a usual runner. Without the films, the ful
 Each part of a job has its own limit, in minutes: installation, game check, ergonomics, film and upload have 3 + 10 + 10 + 15 + 2 = 40 minutes, which is the limit of the job.
 The jobs are small enough for each step to end before its limit on a slow runner. If one is slower still, the report steps give up by themselves:
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
+
+The release workflow runs `npm run e2e` on the unpacked archive in one job of 15 minutes, without `E2E_GAMES`. It plays everything while that fits in 12 minutes
+at the slowest costs. A larger catalogue is played by touch first, then in its other views, then by keyboard: what is left out is listed as skipped, on a commit
+that CI has already checked. The 13 games of today took 4.9 minutes (run 51192043675).
+
+The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
+A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.
 
 Above `QUICK_SECONDS` per job and 20 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about a thousand games: past that, the job `plan` fails
 and says so. The summary of each run compares its slowest job with its plan. The time to load a catalogue of two hundred games is unknown.

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import base from '../playwright.config';
 import visual from '../playwright.visual.config';
-import { COST, FILM, fits, type GameShape, LAST_FILM_MS, MINUTES, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
+import { checkName, COST, FILM, fits, type GameShape, LAST_FILM_MS, MINUTES, ONE_JOB_MINUTES, oneJob, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
+import { ids, shapeOf } from './catalogue';
 import { FIXED, SAMPLE, split } from './selection';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
@@ -21,12 +22,30 @@ test('a game with two views and a script fits alone in a job', () => {
 });
 
 test('the limits of the steps hold within the limit of the job', () => {
-  const [, minutes] = /\n {2}browser:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/ci.yml'))!;
+  const [, minutes] = /\n {2}play:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/ci.yml'))!;
   expect(sum(Object.values(MINUTES))).toBeLessThanOrEqual(Number(minutes));
-  expect(base.globalTimeout).toBe(MINUTES.check * 60_000);
-  expect(base.globalTimeout).toBe(MINUTES.ergonomics * 60_000); // the same configuration
+  expect(MINUTES.ergonomics).toBe(MINUTES.check); // the same configuration
   expect(visual.globalTimeout).toBe(MINUTES.film * 60_000);
   expect(SETUP_SECONDS * SLOW).toBeLessThan(MINUTES.setup * 60);
+});
+
+// .github/workflows/release.yml runs `npm run e2e` on the content of the archive, without E2E_GAMES.
+test('one job plays the whole catalogue of a release within its limit', () => {
+  const [, minutes] = /\n {2}browser:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/release.yml'))!;
+  expect(Number(minutes)).toBeLessThanOrEqual(15);
+  expect(ONE_JOB_MINUTES + MINUTES.setup).toBeLessThanOrEqual(Number(minutes));
+  if (!process.env.E2E_GAMES) expect(base.globalTimeout).toBe(ONE_JOB_MINUTES * 60_000);
+  const held = oneJob(ids.map(shapeOf));
+  expect(ids.filter((id) => !held.has(checkName('phone', id)))).toEqual([]);
+});
+
+test('when a single job cannot hold everything, touch and the two views come before the keyboard', () => {
+  const small = [...plain(5), solid];
+  expect(oneJob(small).size).toBe(2 * 5 + 4);
+  const held = [...oneJob([...plain(25), solid])];
+  expect(held.filter((name) => name.startsWith('phone'))).toHaveLength(27);
+  expect(held.length).toBeLessThan(2 * 25 + 4);
+  expect(oneJob(plain(500)).size).toBeLessThan(500);
 });
 
 test('a slow film ends by itself, before any limit of Playwright', () => {

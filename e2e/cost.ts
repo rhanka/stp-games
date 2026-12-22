@@ -11,13 +11,15 @@ export interface GameShape {
 }
 
 /**
- * Seconds of each test: the slowest one seen in the CI runs 51182217416, 51186119215 and 51186868947, rounded up. The summary of
+ * Seconds of each test: the slowest one seen in the CI runs 51182217416, 51186119215, 51186868947 and 51192043675, rounded up. The summary of
  * each run compares its jobs with their plan: raise a value when a job goes past it.
  */
 export const COST = {
   /** For each view, then the full round of a script. */
   check: { phone: 28, desktop: 19, script: 14 },
-  /** Once for each game: the 3D view is one of its options. */
+  /** What the 3D view of a game adds to its two checks. */
+  solid: { phone: 18, desktop: 6 },
+  /** For each view. */
   ergonomics: 60,
   /** For each view. A script was cut after 30 s on the phone, and can last 60 s: hence the 30 s more. */
   film: { phone: 60, desktop: 41, small: 22, script: 30 },
@@ -36,6 +38,9 @@ export const PARALLEL = 20;
 
 /** Limits of the parts of a browser job, in minutes. Together they stay within `timeout-minutes` in .github/workflows/ci.yml. */
 export const MINUTES = { setup: 3, check: 10, ergonomics: 10, film: 15, upload: 2 };
+
+/** Limit of `npm run e2e` on every game in a single job, as the release workflow does. Its job has 15 minutes, installation included. */
+export const ONE_JOB_MINUTES = 12;
 
 /** Milliseconds. A film ends by itself, and says what it leaves out: no limit of Playwright is ever reached because it is slow. */
 export const FILM = {
@@ -57,10 +62,12 @@ const repeat = (times: number, seconds: number[]) => Array.from({ length: times 
 
 /** Seconds of each test of a game, in each step. */
 export function testsOf({ views, script }: GameShape): Record<Step, number[]> {
-  const { check, ergonomics, film } = COST;
+  const { check, solid, ergonomics, film } = COST;
   return {
-    check: [...repeat(views, [check.phone, check.desktop]), ...(script ? [check.script] : [])],
-    ergonomics: [ergonomics],
+    check: [
+      check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [check.script] : []),
+    ],
+    ergonomics: repeat(views, [ergonomics]),
     film: repeat(views, [film.phone + (script ? film.script : 0), film.desktop, film.small]),
   };
 }
@@ -93,6 +100,32 @@ export function fits(games: readonly GameShape[]): boolean {
   return check * SLOW <= MINUTES.check * 60 - SPARE_SECONDS
     && ergonomics * SLOW <= MINUTES.ergonomics * 60 - SPARE_SECONDS
     && film * SLOW <= LAST_FILM_MS / 1000;
+}
+
+/** Name of one game check: `other` is for the views that are not the default one, which is in 3D when there are two. */
+export const checkName = (device: 'phone' | 'desktop', id: string, other = false) => `${device} ${id}${other ? ' other' : ''}`;
+
+/**
+ * The game checks that one job can hold within ONE_JOB_MINUTES, at the slowest costs seen: every game by touch first, then the other
+ * views, then the keyboard. The rest is shown as skipped. The full rounds always count.
+ */
+export function oneJob(games: readonly GameShape[]): Set<string> {
+  const { check, solid } = COST;
+  const orders = [
+    games.map(({ id, views }) => ({ name: checkName('phone', id), seconds: check.phone + (views > 1 ? solid.phone : 0) })),
+    games.filter(({ views }) => views > 1).map(({ id }) => ({ name: checkName('phone', id, true), seconds: check.phone })),
+    games.map(({ id, views }) => ({ name: checkName('desktop', id), seconds: check.desktop + (views > 1 ? solid.desktop : 0) })),
+    games.filter(({ views }) => views > 1).map(({ id }) => ({ name: checkName('desktop', id, true), seconds: check.desktop })),
+  ];
+  const longest = check.phone + solid.phone;
+  let left = (ONE_JOB_MINUTES * 60 - SPARE_SECONDS - longest) * WORKERS - games.filter(({ script }) => script).length * check.script;
+  const held = new Set<string>();
+  for (const { name, seconds } of orders.flat()) {
+    left -= seconds;
+    if (left < 0) break;
+    held.add(name);
+  }
+  return held;
 }
 
 /** Time of a whole run: each job goes to the first free place, after the installation. `pace` is 1 at the cost of the table. */

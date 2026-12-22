@@ -1,7 +1,12 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
 import type { Page } from '@playwright/test';
+import { ids } from './catalogue';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
+import { FIXED, requested } from './selection';
+
+const played = requested(process.env.E2E_GAMES, ids) ?? ids;
+test.skip(!played.includes(FIXED[0]), 'Needed once: the job that plays this game runs it.');
 
 const titles = (page: Page) => page.locator('a.card h3');
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });

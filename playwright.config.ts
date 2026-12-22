@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { MINUTES, WORKERS } from './e2e/cost';
+import { MINUTES, ONE_JOB_MINUTES, WORKERS } from './e2e/cost';
 
 // The build only uses relative paths. Serving it under a sub-path, as GitHub Pages does, proves it.
 const site = 'http://127.0.0.1:4173/stp-games/';
@@ -14,7 +14,8 @@ export default defineConfig({
   retries: 0,
   timeout: 90_000,
   // Shorter than the limit of the CI job, so that the screenshots are still uploaded.
-  globalTimeout: MINUTES.check * 60_000,
+  // Without E2E_GAMES, one job plays every game: the release workflow does it on the content of its archive.
+  globalTimeout: (process.env.E2E_GAMES ? MINUTES.check : ONE_JOB_MINUTES) * 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts']],
   use: {
