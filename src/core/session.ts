@@ -18,24 +18,46 @@ export interface RoundEnd {
   endedAt: number;
   /** Seconds actually played, pauses excluded. */
   activeSeconds: number;
+  /** Number of different active seconds in which the player did something: a round left to run has few. */
+  actedSeconds: number;
   /** Null when the round was abandoned. */
   outcome: Outcome | null;
 }
 
 export type RoundEvent = RoundStart | RoundEnd;
 
-/** Decides whether a new round may start. Round count and time limits plug in here. */
+/**
+ * Decides whether a round may start, and go on. Round count and time limits plug in here. The answers are immediate: a policy
+ * that depends on a server answers from what it already knows.
+ */
 export interface SessionPolicy {
   /** Null to allow the round, or a French message that explains the refusal. */
   refusal(gameId: string, now: number): string | null;
   record(event: RoundEvent): void;
+  /**
+   * Told about the time played: about once per active second, and what is left just before `round-end`. Never during a pause.
+   * Null to go on, or a French message that explains why the round stops here. Without effect on a round that has just ended.
+   */
+  spend?(gameId: string, seconds: number, now: number): string | null;
 }
 
 export const allowAll: SessionPolicy = { refusal: () => null, record: () => {} };
 
+/** Every policy is told everything. The first one that refuses gives the message. */
+export function combinePolicies(...policies: readonly SessionPolicy[]): SessionPolicy {
+  const first = (answers: readonly (string | null | undefined)[]) => answers.find((answer) => typeof answer === 'string') ?? null;
+  return {
+    refusal: (gameId, now) => first(policies.map((policy) => policy.refusal(gameId, now))),
+    record: (event) => policies.forEach((policy) => policy.record(event)),
+    spend: (gameId, seconds, now) => first(policies.map((policy) => policy.spend?.(gameId, seconds, now))),
+  };
+}
+
 export type SessionState =
   | { phase: 'idle' }
   | { phase: 'refused'; message: string }
+  /** The policy stopped the round before its end. */
+  | { phase: 'stopped'; message: string; score: number | null }
   | { phase: 'playing' | 'paused'; game: GameInstance }
   | { phase: 'ended'; game: GameInstance; outcome: Outcome }
   | { phase: 'failed' };
@@ -73,6 +95,11 @@ export interface Session {
   stop(): void;
 }
 
+/** The policy is told about the time played each time this many active seconds have passed. */
+const SPEND_EVERY = 1;
+/** Longest animation, in fixed steps, that can separate a winning move from the outcome of the round: 5 seconds. */
+const LATE_WIN_STEPS = Math.round(5 / STEP);
+
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
@@ -82,13 +109,23 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let current: GameInstance | null = null;
   let startedAt = 0;
   let activeSeconds = 0;
+  let unspent = 0; // active seconds that the policy does not know yet
+  let actedSeconds = 0;
+  let lastActed = -1; // latest active second with an input
   let open = false; // a round-start waits for its round-end
   let interrupt = () => {};
+
+  const spend = (): string | null => {
+    const seconds = unspent;
+    unspent = 0;
+    return seconds > 0 ? policy.spend?.(module.meta.id, seconds, now()) ?? null : null;
+  };
 
   const closeRound = (outcome: Outcome | null) => {
     if (!open) return;
     open = false;
-    policy.record({ type: 'round-end', gameId: module.meta.id, startedAt, endedAt: now(), activeSeconds, outcome });
+    spend();
+    policy.record({ type: 'round-end', gameId: module.meta.id, startedAt, endedAt: now(), activeSeconds, actedSeconds, outcome });
   };
 
   const disposeGame = () => {
@@ -126,6 +163,25 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     settle();
   });
 
+  /**
+   * Stops the round for the policy. A game sets its outcome after its last animation, so a round already won may not say so yet:
+   * the next seconds run unseen, and a win among them counts.
+   */
+  const cut = (message: string) => {
+    interrupt();
+    const game = current;
+    if (!game || state.peek().phase !== 'playing') return;
+    const score = game.score.peek();
+    for (let left = LATE_WIN_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    if (game.outcome.peek()?.result === 'won') {
+      settle();
+      return;
+    }
+    closeRound(null);
+    disposeGame();
+    state.value = { phase: 'stopped', message, score };
+  };
+
   const start = (chosen: Readonly<Record<string, string>>) => {
     interrupt();
     closeRound(null);
@@ -138,6 +194,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       return;
     }
     activeSeconds = 0;
+    unspent = 0;
+    actedSeconds = 0;
+    lastActed = -1;
     steps.reset();
     guard(() => {
       const game = module.create({ random: createRandom(seed()), options });
@@ -170,6 +229,11 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     input(event) {
       if (state.peek().phase !== 'playing') return;
+      if (event.type === 'swipe' || event.phase === 'down') {
+        const second = Math.floor(activeSeconds);
+        if (second !== lastActed) actedSeconds++;
+        lastActed = second;
+      }
       guard(() => {
         current?.input(event);
         settle();
@@ -183,8 +247,15 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     tick(elapsed) {
       if (state.peek().phase !== 'playing') return;
-      activeSeconds += Math.min(Math.max(elapsed, 0), 1);
-      guard(() => steps.advance(elapsed));
+      const played = Math.min(Math.max(elapsed, 0), 1);
+      activeSeconds += played;
+      unspent += played;
+      guard(() => {
+        steps.advance(elapsed);
+        if (state.peek().phase !== 'playing' || unspent < SPEND_EVERY) return;
+        const message = spend();
+        if (message !== null) cut(message);
+      });
     },
     render(renderer) {
       guard(() => current?.render(renderer));
