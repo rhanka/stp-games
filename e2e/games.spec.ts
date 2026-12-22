@@ -45,10 +45,10 @@ test('the catalogue lists every game', async ({ page }) => {
   expect(links.sort()).toEqual(ids.map((id) => `#/jeu/${id}`));
 });
 
-// Guards the tool, not a game. When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
-test.describe('test driver', () => {
+// When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
+test.describe('after a swipe', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  test('a button answers right after a swipe', async ({ page }, testInfo) => {
+  test('a button answers to the first tap', async ({ page }) => {
     const driver = new Driver(page, 'phone', ids[0]);
     await driver.openFromCatalogue();
     await driver.start();
@@ -56,12 +56,9 @@ test.describe('test driver', () => {
     expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe that ends at rest').toBe(true);
     await driver.resume();
 
-    // Recorded, not checked: what a player gets after a fast swipe depends on Chromium and on the shell.
+    // What a player does. Without the `touchmove` listener of src/core/input.ts, Chromium starts a fling that takes this tap.
     await driver.swipe('right', 'in movement');
-    const answered = await driver.pauseAnswersOneTap();
-    const description = answered ? 'the next tap counted' : 'the next tap only stopped the fling';
-    testInfo.annotations.push({ type: 'after a swipe lifted in movement', description });
-    console.log(`after a swipe lifted in movement: ${description}`);
+    expect(await driver.pauseAnswersOneTap(), 'the Pause button after a swipe lifted in movement').toBe(true);
   });
 });
 

@@ -164,10 +164,9 @@ export class Driver {
   /**
    * Playwright only offers taps, so the gesture goes through the DevTools protocol.
    *
-   * The finger rests before it leaves the screen. A finger lifted in movement starts a fling in Chromium, even over an element
-   * with `touch-action: none`, and the next touch only stops that fling: the page gets its pointer events but no click, so a
-   * button touched in the following second does not answer. Chromium takes a finger as stopped after 80 ms. The events carry
-   * their own times: a slow runner cannot turn the gesture into a longer one.
+   * By default the finger rests before it leaves the screen: Chromium takes it as stopped after 80 ms, and starts no fling.
+   * Lifted in movement, it would start one that takes the next tap, if src/core/input.ts did not consume the moves: a test of
+   * e2e/games.spec.ts checks that. The events carry their own times: a slow runner cannot turn the gesture into a longer one.
    */
   async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
     const box = await this.canvasBox();
