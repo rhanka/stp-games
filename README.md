@@ -5,6 +5,7 @@ Small games for the whole family, in one web page. Free and open source. The int
 - **Zero ads, zero payment.** Nothing to buy, nothing to unlock.
 - **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.
 - **Optional [educational mode](docs/LEARNING_MODE.md).** An adult can ask for some learning before the other games. Off by default.
+- **Optional [time limits](docs/TIME_LIMITS.md).** An adult can limit the lively games: time in one go, a day, in the evening. Off by default.
 - **Installable, and playable offline.** Every game works without a connection from the second visit.
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
