@@ -18,7 +18,8 @@ npm run dev
 ```
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
-CI also plays every game in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+It films them for a [visual review](docs/VISUAL_QA.md) too.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
 ## Add a game

@@ -58,11 +58,14 @@ r.calls;   // every drawing call
 
 ## Browser check
 
-On each pull request, `e2e/games.spec.ts` plays every game of the built site in Chromium, by touch at 360 x 640 and by keyboard
-on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
+On each pull request, `e2e/games.spec.ts` plays the changed games and a small fixed set in Chromium, by touch at 360 x 640 and by keyboard
+on desktop: generic inputs, pause, resume, exit, light and dark. Every game is played once a day. A game needs nothing for that. CI keeps the screenshots, and
 the longest main-thread task of each test is in the summary of the run.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
 rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:
 a slow runner gives fewer inputs to a moving game.
+
+The same run films a round of each game and measures how it plays: see [VISUAL_QA.md](VISUAL_QA.md). Export `byKeyboard` from `play.e2e.ts`, next to the
+default export, to show that a round can also be finished with the keyboard.
