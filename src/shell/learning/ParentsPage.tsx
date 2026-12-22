@@ -1,0 +1,151 @@
+import './learning.css';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { Button } from '../components';
+import { catalogueHref, parentsHref } from '../router';
+import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
+import { learning } from './store';
+import { t } from './texts';
+import { GiveMinutes, Unlock } from './Unlock';
+
+/** Set when an adult has just answered elsewhere, for the next opening of the page only. */
+let answered = false;
+
+export function openSettings() {
+  answered = true;
+  location.hash = parentsHref;
+}
+
+/** The settings, behind the question for adults. Leaving the page closes them. */
+export function ParentsPage() {
+  const [open, setOpen] = useState(() => answered);
+  useEffect(() => {
+    answered = false;
+  }, []);
+  const texts = t().settings;
+  return (
+    <main class="page parents">
+      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
+      <h1>{texts.title}</h1>
+      <p class="lead">{texts.intro}</p>
+      {open ? <SettingsPanel /> : (
+        <>
+          <h2>{texts.question}</h2>
+          <Unlock onUnlock={() => setOpen(true)} />
+          {learning.state.value.settings.code !== null && <p class="help">{texts.forgotten}</p>}
+        </>
+      )}
+      <h2>{texts.limits}</h2>
+      <ul class="rules">{texts.limitsText.map((text) => <li key={text}>{text}</li>)}</ul>
+    </main>
+  );
+}
+
+function SettingsPanel() {
+  const state = onDay(learning.state.value, Date.now());
+  const { settings } = state;
+  const texts = t().settings;
+  const [news, setNews] = useState('');
+  const id = useId();
+  const first = useRef<HTMLInputElement>(null);
+  // The question that had the focus is gone.
+  useEffect(() => first.current?.focus(), []);
+
+  const save = (part: Partial<Settings>) => {
+    learning.set(part);
+    setNews(texts.saved);
+  };
+
+  return (
+    <>
+      {!learning.kept.value && <p class="notice" role="alert">{texts.notKept}</p>}
+      <label class="switch">
+        <input ref={first} type="checkbox" checked={settings.on} onChange={(event) => save({ on: event.currentTarget.checked })} />
+        {texts.on}
+      </label>
+      <div class="amounts">
+        {(Object.keys(CHOICES) as Amount[]).map((name) => (
+          <div key={name}>
+            <label for={`${id}-${name}`}>{texts.amounts[name]}</label>
+            <select id={`${id}-${name}`} value={settings[name]} onChange={(event) => save({ [name]: Number(event.currentTarget.value) })}>
+              {CHOICES[name].map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      <p>{texts.earning(REAL_ROUND.active, REAL_ROUND.acted)}</p>
+      <p>{texts.unchecked}</p>
+      <p class="saved" role="status">{news}</p>
+
+      <h2>{texts.now}</h2>
+      <ul class="rules">
+        <li>{texts.balance(inMinutes(state.balance))}</li>
+        <li>{texts.gift(inMinutes(state.gift))}</li>
+        <li>{texts.used(inMinutes(state.used), settings.perDay)}</li>
+      </ul>
+      <GiveMinutes />
+
+      <h2>{texts.unlock}</h2>
+      <CodeChoice code={settings.code} />
+
+      <p class="erase help">{texts.eraseHelp}</p>
+      <p>
+        <Button
+          onClick={() => {
+            learning.erase();
+            setNews(texts.erased);
+            first.current?.focus();
+          }}
+        >
+          {texts.erase}
+        </Button>
+      </p>
+    </>
+  );
+}
+
+function CodeChoice({ code }: { code: string | null }) {
+  const texts = t().settings;
+  const [typed, setTyped] = useState('');
+  const [news, setNews] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const choose = (next: string | null) => {
+    learning.set({ code: next });
+    setTyped('');
+    setNews(texts.saved);
+    field.current?.focus();
+  };
+  return (
+    <form
+      class="unlock"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isCode(typed)) {
+          choose(typed);
+        } else {
+          setNews(texts.badCode);
+          field.current?.focus();
+        }
+      }}
+    >
+      <p>{code === null ? texts.usesProblem : texts.usesCode}</p>
+      <label for={`${id}-code`}>{texts.newCode}</label>
+      <input
+        ref={field}
+        id={`${id}-code`}
+        inputMode="numeric"
+        autocomplete="off"
+        maxLength={4}
+        aria-describedby={`${id}-help`}
+        value={typed}
+        onInput={(event) => setTyped(event.currentTarget.value)}
+      />
+      <p id={`${id}-help`} class="help">{texts.codeHelp}</p>
+      <div class="give-items">
+        <Button type="submit">{texts.setCode}</Button>
+        {code !== null && <Button onClick={() => choose(null)}>{texts.dropCode}</Button>}
+      </div>
+      <p role="status" class="unlock-status">{news}</p>
+    </form>
+  );
+}
