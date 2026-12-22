@@ -1,8 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "allowJs": true
   },
-  "include": ["e2e", "src/games/*/play.e2e.ts", "playwright.config.ts"],
+  "include": ["e2e", "scripts", "src/games/*/play.e2e.ts", "playwright.config.ts"],
   "exclude": []
 }

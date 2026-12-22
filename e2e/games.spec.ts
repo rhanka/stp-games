@@ -4,13 +4,19 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
+import type { GameModule } from '../src/core/contract';
 import type { PlayFullRound } from './play';
 
 const directory = join(import.meta.dirname, '../src/games');
 const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
-/** Games that offer a 3D view beside the 2D one, which is their default. */
-const idsIn3D = ids.filter((id) => existsSync(join(directory, id, 'view3d.ts')));
+/** For each game with an option `vue`, the labels of the views that are not its default. */
+const otherViews = new Map<string, string[]>();
+for (const id of ids) {
+  const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
+  const views = meta.options?.find((option) => option.id === 'vue');
+  if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
+}
 
 const fullRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
@@ -79,8 +85,10 @@ for (const device of ['phone', 'desktop'] as const) {
     for (const id of ids) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
     }
-    for (const id of idsIn3D) {
-      test(`${id} in 3D`, async ({ page }) => playable(new Driver(page, device, id, '3D')));
+    for (const [id, labels] of otherViews) {
+      for (const label of labels) {
+        test(`${id} in ${label}`, async ({ page }) => playable(new Driver(page, device, id, label)));
+      }
     }
   });
 }

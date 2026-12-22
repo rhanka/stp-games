@@ -1,0 +1,86 @@
+# Releases
+
+One version is one GitHub release, built by [`release.yml`](../.github/workflows/release.yml) from a commit of `main`:
+
+| File | Content |
+| --- | --- |
+| `stp-games-<version>.tar.gz` | The site: the content of `dist/`, with `index.html` at the top level |
+| `stp-games-<version>.manifest.json` | Version, commit, and the path, size, SHA-256 and cache class of each file |
+| `SHA256SUMS` | SHA-256 of the two files above |
+
+## Publish a version
+
+1. In a pull request, run `npm version 0.2.0 --no-git-tag-version`. Merge it into `main`.
+2. In Actions, run **Release** on `main`: it creates the tag. Pushing the tag `v0.2.0` on that commit does the same.
+
+The checks of CI run first, and the browser check plays the content of the archive itself. An existing release is never changed.
+There is no secret to manage: GitHub issues short-lived tokens to each job.
+In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop
+a person with write access from editing a release by hand or from tagging another commit.
+
+## Verify a version (host)
+
+Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such as 2.46 of Ubuntu, lack this command.
+
+```sh
+(
+  set -e
+  VERSION=0.2.0
+  mkdir "stp-games-$VERSION"
+  cd "stp-games-$VERSION"
+  gh release download "v$VERSION" --repo rhanka/stp-games
+  sha256sum --check SHA256SUMS
+  COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha)
+  for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
+    gh attestation verify "$FILE" --repo rhanka/stp-games \
+      --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+      --source-digest "$COMMIT" --deny-self-hosted-runners
+  done
+  echo "Verified: $PWD"
+)
+```
+
+The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
+one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
+
+## Serve it
+
+Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
+file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
+
+| Cache class | Files | `Cache-Control` |
+| --- | --- | --- |
+| `immutable` | `assets/*`, whose names hold a hash | `public, max-age=31536000, immutable` |
+| `no-cache` | All others, including `index.html`, `sw.js` and `manifest.webmanifest` | `no-cache` |
+
+If the server derives its ETag from the date and size of a file, keep the dates of the archive: they change with the version.
+Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Permissions-Policy: camera=(), geolocation=(), microphone=()
+```
+
+The app needs its own scripts, styles, icons, manifest and service worker, and `connect-src` for the downloads of that worker.
+It needs no inline code, `eval`, `data:` or `blob:` URL, web font or other origin. The browser check runs under these headers.
+Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
+your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.
+
+## Roll back
+
+- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update.
+- **Repository**: revert on `main` and publish a higher version. Never move a tag or replace a file of a release.
+- If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
+
+## The day the address changes
+
+1. Once the new site is up, set the repository variable `MOVED_TO` (Settings, Actions, Variables) to its `https://` address.
+2. Run the **Pages** workflow on `main`. Only the old site gets the setting (`VITE_MOVED_TO` in the build), never a release.
+
+The old site then updates as usual. Its catalogue shows the new address in French and English, and still plays offline.
+Nothing redirects, and a round is never interrupted. Keep the old site online: installed players learn the address from it.
+To undo, delete the variable and run **Pages** again.
