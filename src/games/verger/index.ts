@@ -369,6 +369,7 @@ function create(ctx: GameContext): GameInstance {
     selected: () => selected,
     cursor: () => cursor,
     hint: () => hintCells,
+    pressed: () => pressedCell,
   };
 
   const finishPlan = () => {

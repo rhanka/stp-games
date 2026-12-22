@@ -150,6 +150,27 @@ describe('3D view', () => {
     expect(game.score.value).toBe(mirrorState.score);
   });
 
+  it('marks the cell a drag is aiming at, before release', () => {
+    const levelId = 1;
+    const level = levelById(levelId);
+    const game = create3d(levelId, 11);
+    const a = 1 * level.cols + 1;
+    const b = a + 1;
+    const [ax, ay] = shownPoint(game, levelId, a);
+    const [bx, by] = shownPoint(game, levelId, b);
+    game.input({ type: 'pointer', phase: 'down', x: ax, y: ay });
+    game.input({ type: 'pointer', phase: 'move', x: bx, y: by });
+    const wx = colOf(level, b) - (level.cols - 1) / 2;
+    const wz = rowOf(level, b) - (level.rows - 1) / 2;
+    const marks = scene(game, true)
+      .shapes('roundedBox')
+      .filter(
+        (s) =>
+          Math.abs(s.position[0] - wx) < 0.02 && Math.abs(s.position[1] - 0.21) < 0.02 && Math.abs(s.position[2] - wz) < 0.02,
+      );
+    expect(marks.length, `wx=${wx} wz=${wz}`).toBeGreaterThan(0);
+  });
+
   it('shows the end of an animation at once under reduced motion', () => {
     const levelId = 6;
     const random = createRandom(11);

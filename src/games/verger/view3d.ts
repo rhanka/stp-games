@@ -23,6 +23,8 @@ export interface View3dHost {
   selected(): ReadonlySet<number>;
   cursor(): number;
   hint(): ReadonlySet<number>;
+  /** Cell under the finger right now, or -1. */
+  pressed(): number;
 }
 
 export interface View3D {
@@ -127,6 +129,8 @@ export function createView3d(host: View3dHost): View3D {
       for (const cell of host.selected()) mark(cell, withAlpha(r3.theme.accent, 0.55), 0.16, 1.0);
       for (const cell of host.hint()) mark(cell, withAlpha(r3.theme.warning, 0.5), 0.11, 1.04);
       mark(host.cursor(), withAlpha(r3.theme.text, 0.28), 0.06, 1.06);
+      // The cell the finger is dragging towards, as in 2D.
+      mark(host.pressed(), withAlpha(r3.theme.accent, 0.85), 0.21, 1.02);
     },
   };
 }
