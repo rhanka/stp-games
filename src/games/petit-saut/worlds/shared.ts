@@ -6,32 +6,34 @@ import type { Prop } from './world';
 /** Colours known in every world: K lantern caps, L its paper, M its light. */
 export const COMMON_PAINT = { K: 0x5b3a4a, L: 0xffd35c, M: 0xfff3c4 };
 
+/** Seen from above most of the time, so its light is on the top as well. */
 export const LANTERN: Prop = {
-  shade: [0.36, 0.36, 0.3],
+  shade: [0.45, 0.45, 0.4],
   soft: [
-    ['ball', 'L', 0, 0.3, 0, 0.19, 0.2, 0.19],
-    ['can', 'K', 0, 0.48, 0, 0.1, 0.05], ['can', 'K', 0, 0.12, 0, 0.1, 0.05],
-    ['ball', 'M', 0.03, 0.31, 0.03, 0.17, 0.12, 0.17],
-    ['can', 'K', 0, 0.54, 0, 0.02, 0.1],
+    ['can', 'K', 0, 0.05, 0, 0.14, 0.1],
+    ['ball', 'L', 0, 0.32, 0, 0.26, 0.25, 0.26],
+    ['ball', 'M', 0.02, 0.35, 0.05, 0.215, 0.235, 0.225],
+    ['can', 'K', 0, 0.58, 0, 0.09, 0.07],
+    ['can', 'K', 0, 0.65, 0, 0.025, 0.1],
   ],
   cubes: [
     [0, 1, `
-      .LLL.
-      .LMM.
-      .LLL.
+      .LML.
+      LMMML
+      LMMML
+      LMMML
+      .KKK.`],
+    [2, 2, `
+      .LML.
+      .MMM.
+      .LML.
       .....`],
     [0, 0, `
       ..K..
-      ..K..
-      LLLLL
-      LMMML
-      LLLLL
-      ..K..`],
-    [2, 2, `
+      .MMM.
       .....
-      ..L..
-      ..M..
-      ..L..
+      .....
+      .....
       .....`],
   ],
 };

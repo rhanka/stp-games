@@ -626,7 +626,8 @@ describe('full round of the browser test', () => {
     }
     // The hero, the meadow of row 1, then both kinds of lanes.
     expect(lanes.size).toBe(4);
-  });
+    // A thousand whole rounds: more than the usual five seconds on a busy machine.
+  }, 60_000);
 
   it('would never end on a meadow', () => {
     for (let seed = 1; seed <= 20; seed++) {

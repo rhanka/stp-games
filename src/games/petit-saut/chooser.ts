@@ -59,7 +59,7 @@ export function createChooser({ data, look, texts, progress, portraits }: Choose
   let clock = 0;
   let refused = REFUSAL;
   const area = { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT };
-  const camera = createPerspectiveCamera(VIEW, { area, target: [0, 0.42, 0], distance: 8.6, pitch: 0.42, fov: 0.5 });
+  const camera = createPerspectiveCamera(VIEW, { area, target: [0, 0.5, 0], distance: 9, pitch: 0.42, fov: 0.5 });
   const rigs = new Map<HeroId, BuiltRig>();
   let decor: Model[] = [];
   const pose = createPose();

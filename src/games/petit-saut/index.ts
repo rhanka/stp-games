@@ -23,6 +23,13 @@ const meta: GameMeta = {
   options: [
     { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: texts.worlds[id] })), default: 'jardin' },
     {
+      id: 'aspect',
+      label: texts.options.look,
+      choices: [{ value: 'pixels', label: texts.looks.pixels }, { value: 'doux', label: texts.looks.doux }],
+      default: 'pixels',
+      when: { option: 'vue', value: '3d' }, // the flat view has one look
+    },
+    {
       id: 'rythme',
       label: texts.options.pace,
       choices: [{ value: 'calme', label: texts.paces.calme }, { value: 'vif', label: texts.paces.vif }],
@@ -52,7 +59,7 @@ function create(ctx: GameContext): GameInstance {
   const record = progress.current.best[data.id];
   const stage = createStage(world, () => hero);
   const init = { data, stage, texts, record };
-  const look: Look = 'doux';
+  const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero }) : null;
   const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, portraits });

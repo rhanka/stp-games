@@ -303,12 +303,12 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     if (meadow.lantern >= 0 && !world.gathered.has(index)) {
       const sway = still ? 0 : Math.sin(stage.clock * 2.2 + index);
-      cast(r3, meadow.lantern, y, z, 0.34, 0.34, 0.2);
+      cast(r3, meadow.lantern, y, z, 0.4, 0.4, 0.4);
       r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
       r3.push();
       r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
-      r3.rotateY(0.35 * sway);
-      r3.scale(1.3);
+      // The cubes stay on their grid.
+      if (!cubes) r3.rotateY(0.35 * sway);
       drawModel(r3, models.lantern.model);
       r3.pop();
     }

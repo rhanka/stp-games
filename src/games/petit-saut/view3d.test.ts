@@ -84,11 +84,11 @@ describe('3D view', () => {
     }
   });
 
-  it('stays within the budget during whole rounds, at both paces', () => {
+  it.each(['pixels', 'doux'])('stays within the budget during whole rounds, at both paces: %s', (aspect) => {
     let most = 0;
     for (const monde of WORLDS.map(({ id }) => id)) {
       for (let seed = 1; seed <= 6; seed++) {
-        const game = create(seed, '3d', { monde, rythme: seed % 2 ? 'calme' : 'vif' });
+        const game = create(seed, '3d', { monde, aspect, rythme: seed % 2 ? 'calme' : 'vif' });
         const r3 = createRecordingRenderer3D(meta.view);
         let frame = 0;
         play(game, 60, () => {
@@ -99,7 +99,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(48_000);
+    expect(most).toBeLessThan(aspect === 'doux' ? 48_000 : 30_000);
     expect(most).toBeGreaterThan(5_000);
   });
 
@@ -118,6 +118,31 @@ describe('3D view', () => {
       expect(JSON.stringify(scene(game, true).shapes())).toBe(still);
     }
     expect([...causes].sort()).toEqual([...ENDINGS].sort());
+  });
+
+  it('shares rules and places between both looks: only the shapes differ', () => {
+    for (const monde of WORLDS.map(({ id }) => id)) {
+      const [cubes, soft] = ['pixels', 'doux'].map((aspect) => {
+        reset();
+        const game = create(5, '3d', { monde, aspect });
+        const story: unknown[] = [];
+        play(game, 30, () => story.push(game.status.value, game.score.value));
+        const r3 = scene(create(5, '3d', { monde, aspect }), true);
+        return { story, shapes: r3.shapes(), camera: r3.camera!.views[0].view.join() };
+      });
+      expect(cubes.story).toEqual(soft.story);
+      expect(cubes.camera).toBe(soft.camera);
+      expect(cubes.shapes.some(({ shape }) => shape === 'roundedBox' || shape === 'sphere' || shape === 'cone')).toBe(false);
+      expect(soft.shapes.some(({ shape }) => shape === 'sphere')).toBe(true);
+    }
+  });
+
+  it('starts a new round far under a second, models included', () => {
+    for (const aspect of ['pixels', 'doux']) {
+      const start = performance.now();
+      for (let round = 0; round < 3; round++) scene(create(round, '3d', { aspect }));
+      expect((performance.now() - start) / 3).toBeLessThan(700);
+    }
   });
 
   it('glides the camera, except with reduced motion', () => {
