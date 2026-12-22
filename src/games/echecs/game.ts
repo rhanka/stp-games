@@ -3,14 +3,14 @@ import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, InputEvent, Outcome, Renderer } from '../../core/contract';
 import {
   PROMOTION_PANEL, TAKE_BACK_BUTTON,
-  inside, promotionTile, squareAt,
+  inside, promotionAt, squareAt,
 } from './layout';
 import {
   BLACK, PROMOTIONS, WHITE, Match, moveTo, squareFrom,
   type Move, type PlayedMove, type Side,
 } from './rules';
 import { Search, type Level } from './search';
-import { describeEnding, describeMove, describeSelection, promotionNames, sideName } from './texts';
+import { describeEnding, describeSelection, describeTurn, pieceName, sideName } from './texts';
 import { drawScene, type Scene } from './view';
 
 /** Seconds. */
@@ -45,6 +45,7 @@ export class ChessGame implements GameInstance, Scene {
   hover = -1;
   drag: { square: number; x: number; y: number } | null = null;
   animation: { played: PlayedMove; progress: number } | null = null;
+  /** `index` is the marked choice, or -1 when neither the keyboard nor a finger is on one. */
   promotion: { moves: Move[]; index: number } | null = null;
 
   /** Side of the only human player, or null when two players share the device. */
@@ -117,6 +118,7 @@ export class ChessGame implements GameInstance, Scene {
     if (phase === 'down') {
       this.focus = null;
       this.press = { x, y, piece: -1, wasSelected: false };
+      this.markPromotion(x, y);
       if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
       this.animation = null;
       const square = this.squareUnder(x, y);
@@ -131,6 +133,7 @@ export class ChessGame implements GameInstance, Scene {
     const { press } = this;
     if (!press) return; // hovering mouse
     if (phase === 'move') {
+      this.markPromotion(x, y);
       if (this.promotion || !this.canPlay) return;
       if (press.piece >= 0 && press.piece === this.selected) {
         const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
@@ -143,21 +146,28 @@ export class ChessGame implements GameInstance, Scene {
     this.press = null;
     this.drag = null;
     this.hover = -1;
+    if (this.promotion) this.promotion.index = -1;
     if (phase === 'up') this.release(press, x, y, dragged);
   }
 
+  /** Marks the promotion choice under the finger: the choice is made on release. */
+  private markPromotion(x: number, y: number): void {
+    if (this.promotion) this.promotion.index = promotionAt(x, y);
+  }
+
   private release(press: Press, x: number, y: number, dragged: boolean): void {
+    if (inside(TAKE_BACK_BUTTON, press.x, press.y)) {
+      // Sliding off the button gives up, as with any button.
+      if (inside(TAKE_BACK_BUTTON, x, y)) this.takeBack();
+      return;
+    }
     if (this.promotion) {
-      const index = PROMOTIONS.findIndex((_, i) => inside(promotionTile(i), x, y) && inside(promotionTile(i), press.x, press.y));
+      const index = promotionAt(x, y);
       if (index >= 0) this.choosePromotion(index);
       else if (!inside(PROMOTION_PANEL, x, y) && !inside(PROMOTION_PANEL, press.x, press.y)) this.deselect();
       return;
     }
-    if (!dragged && inside(TAKE_BACK_BUTTON, x, y) && inside(TAKE_BACK_BUTTON, press.x, press.y)) {
-      this.takeBack();
-      return;
-    }
-    if (!this.canPlay || inside(TAKE_BACK_BUTTON, press.x, press.y)) return;
+    if (!this.canPlay) return;
     const square = this.squareUnder(x, y);
     if (this.isTarget(square)) this.playTo(square, dragged);
     else if (dragged) return; // the piece goes back and stays selected
@@ -169,9 +179,15 @@ export class ChessGame implements GameInstance, Scene {
 
   private handleAction(action: Action): void {
     if (this.drag) return;
-    if (!this.focus) {
+    if (action === 'secondary') {
+      // Also the right mouse button, which needs no cursor.
+      this.deselect();
+      return;
+    }
+    if (!this.focus || this.promotion?.index === -1) {
       // The first key only shows the cursor, so that nothing is played from an unseen place.
-      this.focus = { square: this.lastFocus, onButton: false };
+      this.focus ??= { square: this.lastFocus, onButton: false };
+      if (this.promotion) this.promotion.index = 0;
       return;
     }
     if (this.promotion) {
@@ -182,8 +198,6 @@ export class ChessGame implements GameInstance, Scene {
     if (action === 'primary') {
       if (focus.onButton) this.takeBack();
       else this.activate(focus.square);
-    } else if (action === 'secondary') {
-      this.deselect();
     } else if (focus.onButton) {
       if (action === 'up') focus.onButton = false;
     } else {
@@ -200,11 +214,9 @@ export class ChessGame implements GameInstance, Scene {
     const count = PROMOTIONS.length;
     if (action === 'primary') {
       this.choosePromotion(promotion.index);
-    } else if (action === 'secondary') {
-      this.deselect();
     } else {
       promotion.index = (promotion.index + (action === 'right' || action === 'down' ? 1 : count - 1)) % count;
-      this.status.value = `Promotion : ${promotionNames[promotion.index]}.`;
+      this.status.value = `Promotion : ${pieceName(PROMOTIONS[promotion.index])}.`;
     }
   }
 
@@ -243,8 +255,8 @@ export class ChessGame implements GameInstance, Scene {
   private playTo(square: number, dragged: boolean): void {
     const moves = this.targets.filter((move) => moveTo(move) === square);
     if (moves.length > 1) {
-      this.promotion = { moves, index: 0 };
-      this.status.value = 'Promotion : choisis Dame, Tour, Fou ou Cavalier.';
+      this.promotion = { moves, index: this.focus ? 0 : -1 };
+      this.status.value = 'Choisis la nouvelle pièce.';
       return;
     }
     this.play(moves[0], !dragged);
@@ -265,14 +277,17 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   private takeBack(): void {
-    if (!this.canTakeBack) return;
+    if (!this.canTakeBack) {
+      this.status.value = 'Rien à reprendre pour l’instant.';
+      return;
+    }
     this.search = null;
     this.animation = null;
     this.clearSelection();
     do this.match.takeBack();
     while (this.human !== null && this.match.turn !== this.human);
     this.turnBoard();
-    this.announce('Coup repris. ');
+    this.announce(true);
   }
 
   private turnBoard(): void {
@@ -290,24 +305,9 @@ export class ChessGame implements GameInstance, Scene {
     this.thinkingSteps = 0;
   }
 
-  private announce(prefix = ''): void {
+  private announce(tookBack = false): void {
     const { match, human } = this;
-    if (match.ending) {
-      this.status.value = describeEnding(match.ending, match.turn, human);
-      return;
-    }
-    let text = prefix;
-    const { last } = match;
-    if (last && !prefix) {
-      const mover = Math.sign(last.piece) as Side;
-      const who = human === null ? sideName(mover) : mover === human ? 'Toi' : 'Ordinateur';
-      text = `${who} : ${describeMove(last)}. `;
-    }
-    if (match.check) text += 'Échec ! ';
-    if (human === null) text += `Aux ${sideName(match.turn)} de jouer.`;
-    else if (match.turn === human) text += last ? 'À toi de jouer.' : `À toi de jouer avec les ${sideName(human)}.`;
-    else text += 'L’ordinateur réfléchit.';
-    this.status.value = text;
+    this.status.value = match.ending ? describeEnding(match.ending, match.turn, human) : describeTurn(match, human, tookBack);
   }
 
   // Loop -------------------------------------------------------------------------------------------------------------

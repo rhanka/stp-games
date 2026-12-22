@@ -7,7 +7,7 @@ import {
 } from './layout';
 import { drawPiece, tones } from './pieces';
 import {
-  PROMOTIONS, isCastle, moveFrom, moveTo,
+  PROMOTIONS, isCastle, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
 import { promotionNames, sideName } from './texts';
@@ -26,6 +26,7 @@ export interface Scene {
   readonly drag: { readonly square: number; readonly x: number; readonly y: number } | null;
   /** Move being shown, from 0 to 1. */
   readonly animation: { readonly played: PlayedMove; readonly progress: number } | null;
+  /** Promotion being chosen; `index` is the marked choice, or -1. */
   readonly promotion: { readonly index: number } | null;
   /** Name of the player of each side. */
   playerName(side: Side): string;
@@ -132,7 +133,7 @@ function drawPieces(r: Renderer, scene: Scene): void {
     drawPiece(r, piece, x + middle, y + middle, SQUARE);
   }
 
-  for (const move of scene.targets) drawTarget(r, scene, moveTo(move), board[moveTo(move)] !== 0);
+  for (const move of scene.targets) drawTarget(r, scene, moveTo(move), board[moveTo(move)] !== 0 || isEnPassant(move));
   if (match.check && !scene.animation) drawCheckBadge(r, scene);
 
   if (animation) {
@@ -145,14 +146,14 @@ function drawPieces(r: Renderer, scene: Scene): void {
   }
 }
 
-/** A dot on a free square, a ring around a piece that can be taken. */
-function drawTarget(r: Renderer, scene: Scene, square: number, occupied: boolean): void {
+/** A dot for a plain move, a ring for a capture, including en passant where the square is empty. */
+function drawTarget(r: Renderer, scene: Scene, square: number, captures: boolean): void {
   const { x, y } = squarePosition(square, scene.bottom);
   const cx = x + SQUARE / 2;
   const cy = y + SQUARE / 2;
   const { light } = tones(r.theme);
   if (scene.hover === square) r.rect(x + 1, y + 1, SQUARE - 2, SQUARE - 2, r.theme.accent, { stroke: 3, radius: 6 });
-  if (occupied) {
+  if (captures) {
     r.circle(cx, cy, 20.5, light, { stroke: 4.5 });
     r.circle(cx, cy, 19.8, r.theme.accent, { stroke: 3 });
   } else {
@@ -214,19 +215,20 @@ function drawPlayer(r: Renderer, scene: Scene, side: Side, nameY: number, takenY
   }
 }
 
+/** Without a move to take back, only the label is left: neither frame nor arrow. */
 function drawTakeBack(r: Renderer, scene: Scene, colors: Palette): void {
   const { theme } = r;
   const box = TAKE_BACK_BUTTON;
-  const enabled = scene.canTakeBack;
-  const color = enabled ? theme.text : theme.textMuted;
-  r.rect(box.x, box.y, box.width, box.height, enabled ? theme.raised : theme.surface, { radius: 8 });
-  r.rect(box.x, box.y, box.width, box.height, enabled ? theme.borderStrong : theme.border, { radius: 8, stroke: 1.5 });
   const y = box.y + box.height / 2;
   const x = box.x + 12;
-  r.line(x, y, x + 12, y, 2, color);
-  r.line(x, y, x + 5, y - 5, 2, color);
-  r.line(x, y, x + 5, y + 5, 2, color);
-  r.text('Reprendre', x + 19, y, 14, color, { align: 'left' });
+  if (scene.canTakeBack) {
+    r.rect(box.x, box.y, box.width, box.height, theme.raised, { radius: 8 });
+    r.rect(box.x, box.y, box.width, box.height, theme.borderStrong, { radius: 8, stroke: 1.5 });
+    r.line(x, y, x + 12, y, 2, theme.text);
+    r.line(x, y, x + 5, y - 5, 2, theme.text);
+    r.line(x, y, x + 5, y + 5, 2, theme.text);
+  }
+  r.text('Reprendre', x + 19, y, 14, scene.canTakeBack ? theme.text : theme.textMuted, { align: 'left' });
   if (scene.focus?.onButton) drawFocusBox(r, box, colors);
 }
 
@@ -243,7 +245,7 @@ function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette
     r.rect(tile.x, tile.y, tile.width, tile.height, colors.darkSquare, { radius: 8 });
     drawPiece(r, kind * scene.match.turn, cx, tile.y + 38, 62);
     r.text(promotionNames[i], cx, tile.y + 81, 13, colors.dark, { weight: 'bold' });
-    if (scene.focus && i === index) drawFocusBox(r, tile, colors);
+    if (i === index) drawFocusBox(r, tile, colors);
   });
 }
 

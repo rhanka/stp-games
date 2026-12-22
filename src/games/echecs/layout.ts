@@ -31,6 +31,9 @@ export const promotionTile = (index: number): Box => ({
 export const inside = (box: Box, x: number, y: number): boolean =>
   x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
 
+/** Index of the promotion choice at a point, or -1. */
+export const promotionAt = (x: number, y: number): number => [0, 1, 2, 3].findIndex((index) => inside(promotionTile(index), x, y));
+
 /** Top left corner of a square, for a board whose nearest side is `bottom`. */
 export function squarePosition(square: number, bottom: Side): { x: number; y: number } {
   const shown = bottom === WHITE ? square : 63 - square;

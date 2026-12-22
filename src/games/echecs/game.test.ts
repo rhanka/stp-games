@@ -1,10 +1,13 @@
+import { effect } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { optionApplies, resolveOptions } from '../../core/options';
 import { createRandom, randomInt } from '../../core/random';
 import { ChessGame, MAX_THINKING_STEPS } from './game';
 import module from './index';
-import { SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
-import { BLACK, KNIGHT, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
+import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
+import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
+import { MAX_STATUS, describeEnding } from './texts';
 
 const { meta } = module;
 const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
@@ -21,6 +24,16 @@ const tapMove = (game: ChessGame, move: string) => {
   advance(game, 0.25);
 };
 const tapBox = (game: ChessGame, box: Box) => tap(game, box.x + box.width / 2, box.y + box.height / 2);
+const middle = (box: Box) => [box.x + box.width / 2, box.y + box.height / 2] as const;
+type Point = readonly [number, number];
+const point = (game: ChessGame, phase: 'down' | 'move' | 'up' | 'cancel', [x, y]: Point) =>
+  game.input({ type: 'pointer', phase, x, y });
+/** Presses at one point and releases at another, as a finger that slides. */
+const slide = (game: ChessGame, from: Point, to: Point) => {
+  point(game, 'down', from);
+  point(game, 'move', to);
+  point(game, 'up', to);
+};
 const pieceAt = (game: ChessGame, name: string) => game.match.position.board[squareFrom(name)];
 
 describe('full rounds', () => {
@@ -35,7 +48,7 @@ describe('full rounds', () => {
     expect(game.status.value).toContain('Échec et mat');
     expect(game.outcome.value).toBeNull(); // the final position stays visible for a moment
     advance(game, 2);
-    expect(game.outcome.value).toEqual({ result: 'finished', message: 'Échec et mat : les Noirs gagnent la partie.' });
+    expect(game.outcome.value).toEqual({ result: 'finished', message: 'Échec et mat : les Noirs gagnent.' });
     game.dispose();
   });
 
@@ -58,7 +71,7 @@ describe('full rounds', () => {
       advance(game, 0.25);
     }
     advance(game, 2);
-    expect(game.outcome.value?.message).toBe('Échec et mat : les Blancs gagnent la partie.');
+    expect(game.outcome.value?.message).toBe('Échec et mat : les Blancs gagnent.');
   });
 
   it('loses against the computer when moving at random', () => {
@@ -77,7 +90,7 @@ describe('full rounds', () => {
       tapSquare(game, squareName(moveTo(move)));
       if (game.promotion) tapBox(game, promotionTile(0));
     }
-    expect(game.outcome.value).toEqual({ result: 'lost', message: 'Échec et mat : l’ordinateur gagne cette partie.' });
+    expect(game.outcome.value).toEqual({ result: 'lost', message: 'Échec et mat : l’ordinateur gagne.' });
   });
 
   it('wins against the computer', () => {
@@ -153,7 +166,120 @@ describe('touch', () => {
     expect(game.match.history).toHaveLength(1);
     advance(game, MAX_THINKING_STEPS / 60);
     expect(game.match.history).toHaveLength(2);
-    expect(game.status.value).toMatch(/^Ordinateur : .+ À toi de jouer\.$/);
+    expect(game.status.value).toMatch(/^.+ en [a-h][1-8]\. À toi !$/);
+  });
+});
+
+describe('events in the order of the real input', () => {
+  it('ignores a hovering mouse, before a press and after a cancelled one', () => {
+    const game = start({ mode: 'duo' });
+    point(game, 'move', centre('e2'));
+    point(game, 'move', centre('e4'));
+    expect([game.hover, game.selected, game.drag]).toEqual([-1, -1, null]);
+    point(game, 'down', centre('e2'));
+    point(game, 'move', centre('e3'));
+    expect(game.drag).not.toBeNull();
+    point(game, 'cancel', centre('e3')); // sent by the core before a pause
+    point(game, 'move', centre('e4'));
+    expect([game.hover, game.drag, game.match.history.length]).toEqual([-1, null, 0]);
+  });
+
+  it('plays a dragged piece once when a swipe follows the release', () => {
+    const game = start({ mode: 'duo' });
+    slide(game, centre('e2'), centre('e4'));
+    game.input({ type: 'swipe', direction: 'up' });
+    expect(game.match.history).toHaveLength(1);
+    expect([game.selected, game.focus]).toEqual([-1, null]);
+  });
+
+  it('cancels a touch selection with the first secondary action', () => {
+    const game = start({ mode: 'duo' });
+    tapSquare(game, 'e2');
+    press(game, 'secondary');
+    expect([game.selected, game.focus]).toEqual([-1, null]);
+  });
+
+  it('gives up taking back when the finger slides off the button', () => {
+    const game = start({ mode: 'duo' });
+    tapMove(game, 'e2e4');
+    slide(game, middle(TAKE_BACK_BUTTON), centre('e7'));
+    slide(game, centre('e7'), middle(TAKE_BACK_BUTTON));
+    expect(game.match.history).toHaveLength(1);
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect(game.match.history).toHaveLength(0);
+    expect(game.status.value).toBe('Coup repris. Aux Blancs !');
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect(game.status.value).toBe('Rien à reprendre pour l’instant.');
+  });
+});
+
+describe('status', () => {
+  /** Every sentence shown while `play` runs. */
+  const collect = (game: ChessGame, seen: Set<string>, play: () => void) => {
+    const stop = effect(() => void seen.add(game.status.value));
+    play();
+    stop();
+  };
+  const tooLong = (texts: Iterable<string>) => [...texts].filter((text) => text.length > MAX_STATUS);
+
+  it('stays on one line at 360 px during whole rounds', () => {
+    expect(MAX_STATUS).toBe(38);
+    const seen = new Set<string>();
+    for (const mode of ['duo', 'ordinateur']) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const game = start({ mode, camp: 'hasard' }, undefined, seed);
+        const random = createRandom(seed);
+        collect(game, seen, () => {
+          for (let turn = 0; turn < 120 && !game.match.ending; turn++) {
+            advance(game, 0.3);
+            if (game.match.ending) break;
+            for (let square = 0; square < 64; square++) {
+              if (game.match.position.board[square] * game.match.turn <= 0) continue;
+              tapSquare(game, squareName(square));
+              press(game, 'secondary');
+            }
+            const { legal } = game.match;
+            const move = legal[randomInt(random, legal.length)];
+            tapSquare(game, squareName(moveFrom(move)));
+            tapSquare(game, squareName(moveTo(move)));
+            if (game.promotion) tapBox(game, promotionTile(randomInt(random, 4)));
+          }
+        });
+      }
+    }
+    expect(seen.size).toBeGreaterThan(100);
+    expect(tooLong(seen)).toEqual([]);
+  });
+
+  it('stays on one line for the longest events', () => {
+    const seen = new Set<string>();
+    // A knight promotion that captures a knight and gives check.
+    const promotion = start({ mode: 'duo' }, '3n4/2P2k2/8/8/8/8/P7/K7 w - - 0 1');
+    collect(promotion, seen, () => {
+      tapMove(promotion, 'c7d8');
+      for (let i = 0; i < 5; i++) press(promotion, 'right');
+      tapBox(promotion, promotionTile(3));
+    });
+    expect(promotion.status.value).toBe('Nouveau cavalier en d8. Échec !');
+    const enPassant = start({ mode: 'duo' }, '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+    collect(enPassant, seen, () => tapMove(enPassant, 'e5d6'));
+    expect(enPassant.status.value).toBe('Pion pris en passant. Aux Noirs !');
+    // A knight that cannot answer a check.
+    const pinned = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
+    collect(pinned, seen, () => tapSquare(pinned, 'a1'));
+    expect(pinned.status.value).toBe('Cavalier en a1 : le roi est en échec.');
+    // Check given to the computer, then its answer.
+    const computer = start({}, '7k/8/8/8/8/8/6P1/R5K1 w - - 0 1');
+    collect(computer, seen, () => {
+      tapSquare(computer, 'a1');
+      tapSquare(computer, 'a8');
+      expect(computer.status.value).toBe('Échec ! L’ordinateur réfléchit.');
+      advance(computer, 1);
+    });
+    for (const ending of ['checkmate', 'stalemate', 'material', 'repetition', 'fifty'] as const) {
+      for (const loser of [WHITE, BLACK]) for (const human of [WHITE, BLACK, null]) seen.add(describeEnding(ending, loser, human));
+    }
+    expect(tooLong(seen)).toEqual([]);
   });
 });
 
@@ -171,18 +297,58 @@ describe('promotion', () => {
     expect(pieceAt(game, 'a8')).toBe(KNIGHT);
   });
 
+  it('chooses the piece under the finger on release', () => {
+    const game = start({ mode: 'duo' }, fen);
+    tapMove(game, 'a7a8');
+    point(game, 'down', middle(promotionTile(0)));
+    expect(game.promotion?.index).toBe(0);
+    point(game, 'move', middle(promotionTile(1)));
+    expect(game.promotion?.index).toBe(1);
+    point(game, 'up', middle(promotionTile(1)));
+    expect(pieceAt(game, 'a8')).toBe(ROOK);
+  });
+
+  it('takes back the previous move from the button, and cancels with one secondary action', () => {
+    const game = start({ mode: 'duo' }, '8/P6k/8/8/8/8/8/K7 b - - 0 1');
+    tapMove(game, 'h7h6');
+    tapMove(game, 'a7a8');
+    press(game, 'secondary');
+    expect([game.promotion, game.selected, game.match.history.length]).toEqual([null, -1, 1]);
+    tapMove(game, 'a7a8');
+    tapBox(game, TAKE_BACK_BUTTON);
+    expect([game.promotion, game.match.history.length]).toEqual([null, 0]);
+  });
+
   it('asks for the piece with the keyboard', () => {
     const game = start({ mode: 'duo' }, fen);
     tapMove(game, 'a7a8');
     press(game, 'left'); // shows the cursor
     press(game, 'left');
-    expect(game.status.value).toBe('Promotion : Cavalier.');
+    expect(game.status.value).toBe('Promotion : cavalier.');
     press(game, 'primary');
     expect(pieceAt(game, 'a8')).toBe(KNIGHT);
   });
 });
 
 describe('options', () => {
+  it('shows only the options that apply to the opponent', () => {
+    const shown = (mode: string) => {
+      const values = resolveOptions(meta, { mode });
+      return meta.options!.filter((option) => optionApplies(option, values)).map(({ id }) => id);
+    };
+    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp']);
+    expect(shown('duo')).toEqual(['mode', 'plateau']);
+    expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(['Facile', 'Moyen', 'Difficile']);
+  });
+
+  it('ignores the values of hidden options', () => {
+    expect(start({ mode: 'duo', camp: 'noirs' }).bottom).toBe(WHITE);
+    const game = start({ plateau: 'tourne' });
+    tapMove(game, 'e2e4');
+    advance(game, 1);
+    expect(game.bottom).toBe(WHITE);
+  });
+
   it('takes back the last move of the player and the answer', () => {
     const game = start();
     expect(game.canTakeBack).toBe(false);
@@ -272,6 +438,24 @@ describe('render', () => {
     render(promotion);
   });
 
+  it('marks an en passant capture with a ring', () => {
+    const game = start({ mode: 'duo' }, '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+    tapSquare(game, 'e5');
+    const [x, y] = centre('d6');
+    const marks = render(game).calls.filter((call) => call.method === 'circle' && call.args[0] === x && call.args[1] === y);
+    expect(marks).toHaveLength(2);
+    for (const mark of marks) expect(mark.args).toHaveLength(5); // the options hold the stroke
+  });
+
+  it('shows the frame and the arrow of the button only when a move can be taken back', () => {
+    const game = start({ mode: 'duo' });
+    const shapes = () => render(game).calls.filter(({ method, args }) =>
+      (method === 'rect' || method === 'line') && Number(args[0]) >= TAKE_BACK_BUTTON.x && Number(args[1]) >= TAKE_BACK_BUTTON.y).length;
+    expect(shapes()).toBe(0);
+    tapMove(game, 'e2e4');
+    expect(shapes()).toBe(5);
+  });
+
   it('uses only convex polygons, as the renderer requires', () => {
     for (const call of render(start({ mode: 'duo' })).calls) {
       if (call.method !== 'poly') continue;
@@ -285,12 +469,22 @@ describe('render', () => {
     }
   });
 
-  it('keeps every text inside the view', () => {
-    const game = start({ niveau: 'difficile' });
-    for (const call of render(game).calls) {
-      if (call.method !== 'text') continue;
-      const [value, x, , size, , options] = call.args;
-      if (options?.align === 'left') expect(x + value.length * size * 0.6).toBeLessThanOrEqual(meta.view.width);
+  it('keeps every text inside the view, and the promotion labels inside their tile', () => {
+    const promotion = start({ mode: 'duo' }, '8/P6k/8/8/8/8/8/K7 w - - 0 1');
+    tapMove(promotion, 'a7a8');
+    for (const game of [start({ niveau: 'difficile' }), start({ niveau: 'difficile', camp: 'noirs' }), promotion]) {
+      const r = render(game);
+      for (const call of r.calls) {
+        if (call.method !== 'text') continue;
+        const [value, x, y, size, , options] = call.args;
+        const width = r.measureText(value, size, options);
+        const align = options?.align ?? 'center';
+        const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
+        const inPanel = game === promotion && align === 'center' && y > PROMOTION_PANEL.y + 38;
+        const tile = inPanel ? promotionTile(['Dame', 'Tour', 'Fou', 'Cavalier'].indexOf(value)) : { x: 0, width: meta.view.width };
+        expect(left, value).toBeGreaterThanOrEqual(tile.x);
+        expect(left + width, value).toBeLessThanOrEqual(tile.x + tile.width);
+      }
     }
   });
 });
