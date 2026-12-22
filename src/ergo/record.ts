@@ -1,0 +1,66 @@
+import type { DrawCall } from '../core/testing';
+import type { Renderer, Theme } from '../gl/types';
+
+export interface Recording {
+  view: { width: number; height: number };
+  theme: Theme;
+  calls: DrawCall[];
+}
+
+/** The part of the `GLRenderer` class that the recorder needs. */
+export interface FrameSource {
+  prototype: { frame(draw: (renderer: Renderer) => void): void };
+}
+
+/** Passes every call on to the real renderer, unchanged, and keeps a copy. */
+export function recorder(target: Renderer): { renderer: Renderer; recording: Recording } {
+  const calls: DrawCall[] = [];
+  const renderer: Renderer = {
+    get theme() { return target.theme; },
+    get width() { return target.width; },
+    get height() { return target.height; },
+    get reducedMotion() { return target.reducedMotion; },
+    clear(...args) {
+      calls.push({ method: 'clear', args });
+      target.clear(...args);
+    },
+    rect(...args) {
+      calls.push({ method: 'rect', args });
+      target.rect(...args);
+    },
+    circle(...args) {
+      calls.push({ method: 'circle', args });
+      target.circle(...args);
+    },
+    line(...args) {
+      calls.push({ method: 'line', args });
+      target.line(...args);
+    },
+    poly(...args) {
+      calls.push({ method: 'poly', args: [[...args[0]], args[1]] });
+      target.poly(...args);
+    },
+    text(...args) {
+      calls.push({ method: 'text', args });
+      target.text(...args);
+    },
+    measureText: (...args) => target.measureText(...args),
+  };
+  return { renderer, recording: { view: { width: target.width, height: target.height }, theme: target.theme, calls } };
+}
+
+/** Records every frame that a renderer class draws from now on. Returns the way to undo it. */
+export function recordFrames(source: FrameSource, onFrame: (recording: Recording) => void): () => void {
+  const { prototype } = source;
+  const original = prototype.frame;
+  prototype.frame = function (draw) {
+    original.call(this, (target) => {
+      const { renderer, recording } = recorder(target);
+      draw(renderer);
+      onFrame(recording);
+    });
+  };
+  return () => {
+    prototype.frame = original;
+  };
+}

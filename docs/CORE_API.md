@@ -62,6 +62,9 @@ On each pull request, `e2e/games.spec.ts` plays every game of the built site in 
 on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
 the longest main-thread task of each test is in the summary of the run.
 
+The same job reports texts that are hidden, cramped, too small, too pale or already shown by the shell. To see them over your game, add
+`?debug=ergo` to the address, before the `#`: see [ERGONOMICS.md](ERGONOMICS.md).
+
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. Rounds are seeded at random, so the script reads the status or
 picks moves that work for any seed.
