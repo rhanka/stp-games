@@ -48,12 +48,16 @@ export interface SessionInit {
 
 export interface Session {
   readonly state: ReadonlySignal<SessionState>;
+  /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
+  readonly blocked: ReadonlySignal<string | null>;
   /** Starts a round, and ends the current one if needed. */
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
   restart(): void;
   pause(): void;
   resume(): void;
+  /** Pauses the round until `block(null)`, which leaves it paused. */
+  block(reason: string | null): void;
   input(event: InputEvent): void;
   /**
    * Registers the release of held keys and pointers. It runs before the round is paused, left or replaced,
@@ -71,6 +75,7 @@ const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
+  const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
   let current: GameInstance | null = null;
   let startedAt = 0;
@@ -137,22 +142,29 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       current = game;
       open = true;
       policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });
-      state.value = { phase: 'playing', game };
+      state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
     });
+  };
+
+  const pause = () => {
+    if (state.peek().phase !== 'playing') return;
+    interrupt();
+    // The release itself can end the round.
+    if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
   };
 
   return {
     state,
+    blocked,
     start,
     restart: () => start(options),
-    pause() {
-      if (state.peek().phase !== 'playing') return;
-      interrupt();
-      // The release itself can end the round.
-      if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
+    pause,
+    block(reason) {
+      blocked.value = reason;
+      if (reason !== null) pause();
     },
     resume() {
-      if (current && state.peek().phase === 'paused') state.value = { phase: 'playing', game: current };
+      if (current && blocked.peek() === null && state.peek().phase === 'paused') state.value = { phase: 'playing', game: current };
     },
     input(event) {
       if (state.peek().phase !== 'playing') return;

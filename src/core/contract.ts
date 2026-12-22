@@ -17,7 +17,15 @@ export interface GameMeta {
   rules: string[];                  // short French rules
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
-  options?: { id: string; label: string; choices: { value: string; label: string }[]; default: string }[];
+  options?: GameOption[];
+}
+
+export interface GameOption {
+  id: string;
+  label: string;
+  choices: { value: string; label: string }[];
+  default: string;
+  when?: { option: string; value: string }; // shown only while another option has this value
 }
 
 export interface GameContext {
