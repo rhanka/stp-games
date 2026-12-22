@@ -10,6 +10,7 @@ installPage();
 const { learning } = await import('./store');
 const { ParentsPage, openSettings } = await import('./ParentsPage');
 const { GamePage } = await import('../GamePage');
+const { failed3D } = await import('../openView');
 const { RoundNotice, RoundReward } = await import('./MinutesText');
 const { REAL_ROUND } = await import('./minutes');
 const { texts } = await import('./texts');
@@ -45,6 +46,7 @@ const answer = async (value: string | number) => {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOON });
   learning.erase();
+  failed3D.value = false;
 });
 afterEach(async () => {
   await show(null);
@@ -211,6 +213,19 @@ it('proposes three educational games and a break without minutes, then opens the
   await act(() => { click(one('button', fr.minutes(10))); });
   expect(text()).toContain(fr.left(10));
   expect(page.focused).toBe(one('button', 'Jouer'));
+});
+
+it('shows the page without minutes after a failure of 3D, then the minutes and the note about 2D together', async () => {
+  const module = game('vite', false);
+  module.meta.options = [{ id: 'vue', label: 'Vue', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' }];
+  learning.set({ on: true });
+  failed3D.value = true;
+  await show(h(GamePage, { module, games }));
+  expect(one('h1').textContent).toBe(fr.timeUp.title.stock);
+  await act(() => { learning.give(10); });
+  expect(text()).toContain(fr.left(10));
+  expect(text()).toContain('choisissez 3D pour réessayer');
+  expect(field('2D').checked).toBe(true);
 });
 
 it('opens again at midnight without a click', async () => {

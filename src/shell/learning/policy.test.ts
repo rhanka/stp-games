@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../../core/contract';
-import { createSession } from '../../core/session';
+import { createSession, type RoundEvent } from '../../core/session';
+import { failed3D, openView, type ViewEvents } from '../openView';
 import { DEFAULTS, dayOf, serialize, type Settings } from './minutes';
 import { createLearningPolicy, GRACE } from './policy';
 import { createLearningStore } from './store';
@@ -18,12 +19,15 @@ function openTab(storage: Storage, educational: boolean) {
   const clock = { now: NOON };
   let ending: Outcome['result'] | null = null;
   const module: GameModule = {
-    meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 } },
-    create() {
+    meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 },
+      options: [{ id: 'vue', label: 'Vue', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' }],
+    },
+    create({ options }) {
       const outcome = signal<Outcome | null>(null);
       ending = null;
       return {
         status: signal(''), score: signal(7), outcome, input: () => {}, render: () => {}, dispose: () => {},
+        render3d: options.vue === '3d' ? () => {} : undefined,
         update: () => { if (ending) outcome.value = { result: ending, message: '' }; },
       };
     },
@@ -199,4 +203,64 @@ it('lets the round go on when the mode is turned off in another tab', () => {
   expect(phase()).toBe('playing');
   // This tab reads the change at the latest when it next counts time.
   expect(policy.notice.value).toBeNull();
+});
+
+/** Plays 20 seconds in 3D, loses the scene for good, and goes on in 2D. */
+function relaunchIn2D({ session, policy, play }: ReturnType<typeof setup>) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const events: RoundEvent[] = [];
+  const { record } = policy;
+  policy.record = (event) => {
+    events.push(event);
+    record(event);
+  };
+  const in3D = () => {
+    const state = session.state.value;
+    return 'game' in state && state.game.render3d !== undefined;
+  };
+  session.start({});
+  let view!: ViewEvents;
+  openView(session, (_, given) => { view = given; }, () => {});
+  play(20.5); // half a second is not told to the policy yet
+  expect(in3D()).toBe(true);
+  view.onLost();
+  play(60); // the display is blocked: nothing counts
+  view.onRestore(new Error('no scene'));
+  expect([in3D(), session.state.value.phase]).toEqual([false, 'paused']);
+  session.resume();
+  failed3D.value = false;
+  warn.mockRestore();
+  return events;
+}
+
+it('uses the minutes of a round started again in 2D once, with the time played before', () => {
+  const tab = setup(10);
+  const events = relaunchIn2D(tab);
+  tab.play(20);
+  tab.session.stop();
+  expect(tab.balance()).toBeCloseTo(600 - 40.5, 1);
+  expect(tab.store.state.value.used).toBeCloseTo(40.5, 1);
+  expect(events.map(({ type }) => type)).toEqual(['round-start', 'round-end']);
+  expect((events[1] as { activeSeconds: number }).activeSeconds).toBeCloseTo(40.5, 1);
+});
+
+it('earns the minutes of a round started again in 2D once, with the time played before', () => {
+  const tab = setup(0, true);
+  const events = relaunchIn2D(tab);
+  expect(tab.balance()).toBe(0);
+  tab.play(11); // too short without the 20 seconds in 3D
+  tab.end('won');
+  expect(tab.policy.reward.value).toEqual({ kind: 'earned', minutes: 5 });
+  tab.session.stop();
+  expect(tab.balance()).toBe(300);
+  expect(events.map(({ type }) => type)).toEqual(['round-start', 'round-end']);
+});
+
+it('does not give the last moments again to a round started again in 2D', () => {
+  const tab = setup(1);
+  relaunchIn2D(tab);
+  tab.play(40 + GRACE - 5);
+  expect(tab.phase()).toBe('playing');
+  tab.play(6);
+  expect(tab.phase()).toBe('stopped');
 });

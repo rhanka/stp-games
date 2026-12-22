@@ -20,6 +20,8 @@ starts again with the mode off. Real parental control (sign-in, guardian, age ch
 - **A nearly full stock** takes what fits, and the end of the round says that it is now full.
 - **Using.** Only active seconds count, as measured by the session: never a pause or a hidden page. The clock of the device gives the
   day, not the time played.
+- **A round started again in 2D**, when its 3D view fails or is lost, is still the same round: the time already played stays counted, and
+  its minutes are used or earned once.
 - **The tutorial** ("Comment jouer") is not a round: it neither uses nor earns minutes. Its steps can be played for as long as one wants,
   but the page without minutes does not offer it.
 - **Starting** needs one minute. A line in the round warns when two minutes are left.

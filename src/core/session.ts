@@ -76,6 +76,12 @@ export interface Session {
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
   restart(): void;
+  /**
+   * Creates the game of the round again with other options and the same seed. It is still the same round for the policy:
+   * the time already played stays counted, once.
+   * After the end of a round, the options wait for the next one. Returns all the options.
+   */
+  change(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
   pause(): void;
   resume(): void;
   /** Pauses the round until `block(null)`, which leaves it paused. */
@@ -106,6 +112,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
+  let roundSeed = 0;
   let current: GameInstance | null = null;
   let startedAt = 0;
   let activeSeconds = 0;
@@ -182,6 +189,15 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     state.value = { phase: 'stopped', message, score };
   };
 
+  const createGame = () => {
+    const game = module.create({ random: createRandom(roundSeed), options });
+    current = game;
+    return game;
+  };
+  const show = (game: GameInstance) => {
+    state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
+  };
+
   const start = (chosen: Readonly<Record<string, string>>) => {
     interrupt();
     closeRound(null);
@@ -199,11 +215,11 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     lastActed = -1;
     steps.reset();
     guard(() => {
-      const game = module.create({ random: createRandom(seed()), options });
-      current = game;
+      roundSeed = seed();
+      const game = createGame();
       open = true;
       policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });
-      state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
+      show(game);
     });
   };
 
@@ -219,6 +235,16 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     blocked,
     start,
     restart: () => start(options),
+    change(changes) {
+      interrupt();
+      options = resolveOptions(module.meta, { ...options, ...changes });
+      if (open) { // the release itself can end the round
+        steps.reset();
+        disposeGame();
+        guard(() => show(createGame()));
+      }
+      return options;
+    },
     pause,
     block(reason) {
       blocked.value = reason;

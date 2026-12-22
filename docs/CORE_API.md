@@ -13,6 +13,9 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
 | `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
+| `createBoardCamera`, `pickSquare`, `projectBadge`, `nearSide`, `drawBoard`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
+| `createPlayback` | `../../gl3d/board/playback` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
 ## Input
@@ -73,7 +76,7 @@ The game receives two optional members in its context, only during a tutorial:
 
 The next step comes 0.9 s after the action. "Suivant" is always available, "Refaire" sets the latest scene again, and
 "Fermer" or Escape leaves. The tutorial has its own session without a `SessionPolicy`; a round paused behind it does not move.
-One canvas serves all the steps: in a game with both views, they all use the same `vue`.
+One canvas serves all the steps: in a game with both views, they all keep the `vue` chosen by the player, or 2D when 3D cannot start.
 
 Checklist for a game:
 
@@ -147,8 +150,8 @@ input(event) {
 - Budget: under 200 draw calls and 50,000 triangles. A scene uses at most 11 draw calls whatever its size, so count triangles
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
-- A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D, and puts its scene in
-  `view3d.ts`: the browser check then plays both.
+- A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
+  and puts its scene in `view3d.ts`. The browser check plays both. When 3D cannot start, the shell creates the game again in 2D.
 
 ```ts
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -158,11 +161,47 @@ r3.shapes('sphere'); // position, size, colour in the world
 r3.stats();          // { drawCalls, triangles, instances }
 ```
 
+## Board games in 3D
+
+`src/gl3d/board/` holds what board games share; `src/games/echecs/` is the full example. One square is one metre, and squares are
+numbered `row * columns + column`.
+
+```text
+rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
+                              \-> sound, 2D view, headset
+```
+
+- **Events** (`events.ts`) are plain data, made once by the game after its rules have accepted an action: `moved`, `captured`,
+  `placed`, `promoted`, `turned`, `noted`, `undone`, `refused`, `ended`. They hold no time and no drawing. The game sends those of
+  one action together to its `BoardListener`s, in both views: the same round gives the same events in 2D and in 3D.
+- **Words of one game** go in `noted`: `{ type: 'noted', what: 'checked', at, hops: true }` in Échecs. The shared layer never reads `what`.
+- **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
+  keeps its `yaw` when it moves; the third argument of `createPlayback` gives the first one, for instance half a turn for one side.
+- **Order matters**: put a `captured` before the `moved` that takes it, so that it leaves while the other piece arrives. A
+  `captured` after the last `moved` leaves at the end. Two `moved` of one piece follow each other; those of two pieces overlap.
+- **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
+  every animation: draw that one with reduced motion. Actions wait for each other, faster when several wait.
+  Call `settle()` when the player touches the board: an animation never blocks an input. Keep `outcome` null while `busy`.
+  With reduced motion, call `settle()` in `update` too, so that the clock of the game does not wait for movements nobody sees.
+- **Camera**: `createBoardCamera(view, size, area, back)` fits the board in the width. The lines of its projection are parallel, so
+  the far squares are as large as the near ones: 41 x 34 CSS px for 8 columns at 360 px. `face(back, dt)` turns the board to
+  the other player; the touch stays right while it turns. Do not call it between the `down` and the `up` of a pointer: the
+  finger would end on another square.
+- **Touch**: `pickSquare` means what is seen under the finger. A piece up to 1.2 squares tall never covers the centre of the square
+  behind it, only its near edge; there, the touch means the piece, never a move to the square behind. If the piece is of no
+  use now, the square behind is meant. A useful square answers up to `reach`. Leave out `heightAt` while a piece is dragged.
+- **Drawing**: `drawBoard` asks for the colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are
+  the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
+  draw the piece with its foot on the origin, inside a radius of 0.3, then call `pop`. A piece that lies down stays on its square.
+- A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
+  while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
+
 ## Browser check
 
 On each pull request, `e2e/games.spec.ts` plays every game of the built site in Chromium, by touch at 360 x 640 and by keyboard
 on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
-the longest main-thread task of each test is in the summary of the run. A game with a `view3d.ts` is also played in 3D.
+the longest main-thread task of each test is in the summary of the run. A game with an option `vue` is played in its default view,
+then in the other one.
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same

@@ -10,8 +10,9 @@ import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, t
 import { MAX_STATUS, describeEnding, describeHint } from './texts';
 
 const { meta } = module;
+// The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
 const start = (options: Record<string, string> = {}, fen?: string, seed = 1) =>
-  new ChessGame(createTestContext({ seed, meta, options }), fen);
+  new ChessGame(createTestContext({ seed, meta, options: { vue: '2d', ...options } }), fen);
 
 const centre = (name: string, bottom: Side = WHITE) => {
   const { x, y } = squarePosition(squareFrom(name), bottom);
@@ -38,7 +39,7 @@ const pieceAt = (game: ChessGame, name: string) => game.match.position.board[squ
 
 describe('full rounds', () => {
   it('plays a two-player round by touch until the outcome', () => {
-    const game = module.create(createTestContext({ meta, options: { mode: 'duo' } }));
+    const game = module.create(createTestContext({ meta, options: { mode: 'duo', vue: '2d' } }));
     for (const move of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) {
       expect(game.outcome.value).toBeNull();
       tap(game, ...centre(move.slice(0, 2)));
@@ -410,8 +411,8 @@ describe('options', () => {
       const values = resolveOptions(meta, { mode });
       return meta.options!.filter((option) => optionApplies(option, values)).map(({ id }) => id);
     };
-    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp']);
-    expect(shown('duo')).toEqual(['mode', 'plateau']);
+    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp', 'vue']);
+    expect(shown('duo')).toEqual(['mode', 'plateau', 'vue']);
     expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(['Facile', 'Moyen', 'Difficile']);
   });
 

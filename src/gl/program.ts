@@ -10,7 +10,9 @@ export function link(gl: WebGL2RenderingContext, vertex: string, fragment: strin
   }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-    throw new Error(`WebGL program: ${gl.getProgramInfoLog(program)}`);
+    const log = gl.getProgramInfoLog(program);
+    gl.deleteProgram(program);
+    throw new Error(`WebGL program: ${log}`);
   }
   return program;
 }
