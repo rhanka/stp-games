@@ -426,31 +426,53 @@ describe('a key kept during the last chain', () => {
 });
 
 describe('after a win', () => {
-  it('opens the next level from the next arrow, and from Enter', () => {
+  it('the session ends the round: in-canvas input does nothing, restart replays the same level', { timeout: 300_000 }, () => {
     const { swaps, won } = mirror(1, 11);
     expect(won).toBe(true);
-    const byArrow = createGame(11, { niveau: '1', vue: '2d' });
-    playByTouch(byArrow, 1, swaps);
-    advance(byArrow, 1);
-    expect(byArrow.outcome.value?.result).toBe('won');
+    const level = levelById(1);
+    const geom = boardGeom(level.cols, level.rows);
+    const session = createSession(module, { seed: () => 11 });
+    session.start({ niveau: '1', vue: '2d' });
+    const tickFor = (seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) session.tick(STEP);
+    };
+    const tapCell = (cell: number) => {
+      const x = centreX(geom, colOf(level, cell));
+      const y = centreY(geom, rowOf(level, cell));
+      session.input({ type: 'pointer', phase: 'down', x, y });
+      session.input({ type: 'pointer', phase: 'up', x, y });
+    };
+    for (const swap of swaps) {
+      tapCell(swap.a);
+      tapCell(swap.b);
+      tickFor(6);
+      if (session.state.value.phase === 'ended') break;
+    }
+    tickFor(2);
+    expect(session.state.value.phase).toBe('ended');
+    // Enter and the in-canvas next arrow reach nothing: the session has
+    // stopped forwarding input, so no phantom next level opens.
+    session.input({ type: 'action', action: 'primary', phase: 'down' });
     const next = buttonRects('aventure').next;
-    tap(byArrow, next.x + next.width / 2, next.y + next.height / 2);
-    advance(byArrow, 0.1);
-    expect(byArrow.outcome.value).toBeNull();
-    const r = createRecordingRenderer(meta.view);
-    byArrow.render(r);
-    expect(r.texts()).toContain(fr.levelShort(2));
-
-    const byEnter = createGame(11, { niveau: '1', vue: '2d' });
-    playByTouch(byEnter, 1, swaps);
-    advance(byEnter, 1);
-    expect(byEnter.outcome.value?.result).toBe('won');
-    press(byEnter, 'primary');
-    advance(byEnter, 0.1);
-    expect(byEnter.outcome.value).toBeNull();
-    const r2 = createRecordingRenderer(meta.view);
-    byEnter.render(r2);
-    expect(r2.texts()).toContain(fr.levelShort(2));
+    const nx = next.x + next.width / 2;
+    const ny = next.y + next.height / 2;
+    session.input({ type: 'pointer', phase: 'down', x: nx, y: ny });
+    session.input({ type: 'pointer', phase: 'up', x: nx, y: ny });
+    tickFor(1);
+    const ended = session.state.value;
+    expect(ended.phase).toBe('ended');
+    if (ended.phase === 'ended') expect(ended.outcome.result).toBe('won');
+    // The shell's replay restarts the same level with the same options; the
+    // next level is chosen from the options, or with the in-canvas arrow
+    // during play.
+    session.restart();
+    expect(session.state.value.phase).toBe('playing');
+    const playing = session.state.value;
+    if (playing.phase === 'playing') {
+      const r = createRecordingRenderer(meta.view);
+      playing.game.render(r);
+      expect(r.texts()).toContain(fr.levelShort(1));
+    }
   });
 });
 

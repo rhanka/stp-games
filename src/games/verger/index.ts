@@ -678,23 +678,9 @@ function create(ctx: GameContext): GameInstance {
         : levelId - 1;
 
   const input = (event: InputEvent) => {
-    if (outcome.value) {
-      // The round is over but the orchard is not: the level arrows, and after
-      // a win also Enter, open the neighbouring level instead of replaying.
-      if (mode !== 'aventure') return;
-      if (event.type === 'pointer' && event.phase === 'up') {
-        const id = buttonAt(event.x, event.y);
-        if (id === 'next' || id === 'prev') setLevel(levelNeighbour(id));
-      } else if (
-        outcome.value.result === 'won' &&
-        event.type === 'action' &&
-        event.phase === 'down' &&
-        (event.action === 'primary' || event.action === 'right')
-      ) {
-        setLevel(levelNeighbour('next'));
-      }
-      return;
-    }
+    // The session ends the round at the outcome and forwards no more input:
+    // replaying (the same level) and choosing the next one are its business.
+    if (outcome.value) return;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
       idleT = 0;
