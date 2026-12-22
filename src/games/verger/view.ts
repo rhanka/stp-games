@@ -92,13 +92,13 @@ function specialMark(r: Renderer, p: Palette, cx: number, cy: number, s: number,
   const band = withAlpha(p.light, alpha * 0.9);
   const ink = withAlpha(p.dark, alpha);
   if (kind === 'row') {
-    r.rect(cx - 0.92 * s, cy - 0.16 * s, 1.84 * s, 0.32 * s, band, { radius: 0.1 * s });
-    poly(r, [[cx - 1.0 * s, cy - 0.3 * s], [cx - 1.0 * s, cy + 0.3 * s], [cx - 1.38 * s, cy]], ink);
-    poly(r, [[cx + 1.0 * s, cy - 0.3 * s], [cx + 1.0 * s, cy + 0.3 * s], [cx + 1.38 * s, cy]], ink);
+    r.rect(cx - 1.0 * s, cy - 0.16 * s, 2.0 * s, 0.32 * s, band, { radius: 0.1 * s });
+    poly(r, [[cx - 0.95 * s, cy - 0.4 * s], [cx - 0.95 * s, cy + 0.4 * s], [cx - 1.45 * s, cy]], ink);
+    poly(r, [[cx + 0.95 * s, cy - 0.4 * s], [cx + 0.95 * s, cy + 0.4 * s], [cx + 1.45 * s, cy]], ink);
   } else if (kind === 'col') {
-    r.rect(cx - 0.16 * s, cy - 0.92 * s, 0.32 * s, 1.84 * s, band, { radius: 0.1 * s });
-    poly(r, [[cx - 0.3 * s, cy - 1.0 * s], [cx + 0.3 * s, cy - 1.0 * s], [cx, cy - 1.38 * s]], ink);
-    poly(r, [[cx - 0.3 * s, cy + 1.0 * s], [cx + 0.3 * s, cy + 1.0 * s], [cx, cy + 1.38 * s]], ink);
+    r.rect(cx - 0.16 * s, cy - 1.0 * s, 0.32 * s, 2.0 * s, band, { radius: 0.1 * s });
+    poly(r, [[cx - 0.4 * s, cy - 0.95 * s], [cx + 0.4 * s, cy - 0.95 * s], [cx, cy - 1.45 * s]], ink);
+    poly(r, [[cx - 0.4 * s, cy + 0.95 * s], [cx + 0.4 * s, cy + 0.95 * s], [cx, cy + 1.45 * s]], ink);
   }
 }
 

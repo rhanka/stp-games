@@ -232,28 +232,28 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
     r3.sphere(0.3, 0.86, 0.14, 0.05, withAlpha(c.gold, f.alpha));
   }
   if (f.special === 'row') {
-    r3.box(0, 0.84, 0, 0.92, 0.1, 0.16, light);
+    r3.box(0, 0.84, 0, 1.04, 0.1, 0.16, light);
     r3.push();
-    r3.translate(-0.58, 0.84, 0);
+    r3.translate(-0.66, 0.84, 0);
     r3.rotateZ(Math.PI / 2);
-    r3.cone(0, 0, 0, 0.1, 0.2, light);
+    r3.cone(0, 0, 0, 0.13, 0.26, light);
     r3.pop();
     r3.push();
-    r3.translate(0.58, 0.84, 0);
+    r3.translate(0.66, 0.84, 0);
     r3.rotateZ(-Math.PI / 2);
-    r3.cone(0, 0, 0, 0.1, 0.2, light);
+    r3.cone(0, 0, 0, 0.13, 0.26, light);
     r3.pop();
   } else if (f.special === 'col') {
-    r3.box(0, 0.84, 0, 0.16, 0.1, 0.92, light);
+    r3.box(0, 0.84, 0, 0.16, 0.1, 1.04, light);
     r3.push();
-    r3.translate(0, 0.84, -0.58);
+    r3.translate(0, 0.84, -0.66);
     r3.rotateX(-Math.PI / 2);
-    r3.cone(0, 0, 0, 0.1, 0.2, light);
+    r3.cone(0, 0, 0, 0.13, 0.26, light);
     r3.pop();
     r3.push();
-    r3.translate(0, 0.84, 0.58);
+    r3.translate(0, 0.84, 0.66);
     r3.rotateX(Math.PI / 2);
-    r3.cone(0, 0, 0, 0.1, 0.2, light);
+    r3.cone(0, 0, 0, 0.13, 0.26, light);
     r3.pop();
   }
   r3.pop();

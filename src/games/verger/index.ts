@@ -46,7 +46,7 @@ const meta: GameMeta = {
   rules: [
     'Touche un fruit, puis un voisin pour les échanger, ou glisse depuis un fruit vers son voisin.',
     'Aligne trois fruits pareils ou plus : ils sont récoltés, les autres tombent.',
-    'Quatre en ligne laissent un fruit rayé qui emporte sa ligne ou sa colonne.',
+    'Quatre en ligne laissent un fruit fléché qui emporte sa ligne ou sa colonne.',
     'Cinq en ligne laissent une corbeille qui récolte tout un genre de fruit.',
     'Échanger deux fruits spéciaux les combine : à découvrir !',
     'Les caisses se brisent quand le fruit dedans est récolté : libère-les toutes pour finir le niveau.',

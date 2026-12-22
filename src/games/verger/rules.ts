@@ -3,7 +3,7 @@
  *
  * Swap two neighbouring fruits to line up three or more of a kind. The lined-up
  * fruits are gathered, the ones above fall, and new chains can follow. A line
- * of four leaves a striped fruit (row or column clearer); a line of five
+ * of four leaves an arrow fruit (row or column clearer); a line of five
  * leaves a basket that harvests a whole kind of fruit. Swapping two special
  * fruits together combines them instead of lining anything up.
  */

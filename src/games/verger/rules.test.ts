@@ -241,7 +241,7 @@ describe('special fruits', () => {
     expect(plan?.created).toContainEqual(expect.objectContaining({ kind: 'col' }));
   });
 
-  it('fires a striped fruit caught in a line along its row', () => {
+  it('fires an arrow fruit caught in a line along its row', () => {
     const state = crafted(
       rect(5, 5),
       [
@@ -256,7 +256,7 @@ describe('special fruits', () => {
     const specialCell = 2 * 5 + 2;
     const fruit = state.fruit[specialCell];
     if (fruit) fruit.special = 'row';
-    // Swap (2,1) with (3,1): column 2 becomes four 0s including the striped fruit, which fires its row.
+    // Swap (2,1) with (3,1): column 2 becomes four 0s including the arrow fruit, which fires its row.
     const plan = planSwap(state, swap(state, 2, 1, 3, 1), createRandom(7));
     expect(plan).not.toBeNull();
     expect(plan?.clearedCells).toContain(2 * 5 + 0);
@@ -318,21 +318,21 @@ describe('special fruits', () => {
     expect(plan?.clearedCells).toContain(4 * 5 + 1);
   });
 
-  it('combines a basket with a striped fruit: its kind and its line', () => {
+  it('combines a basket with an arrow fruit: its kind and its line', () => {
     const state = crafted(rect(5, 4), base.slice(0, 20), { kind: 'gather', fruit: 0, count: 9 });
     const basket = state.fruit[1 * 5 + 1];
-    const striped = state.fruit[1 * 5 + 2];
+    const arrow = state.fruit[1 * 5 + 2];
     if (basket) {
       basket.type = -1;
       basket.special = 'basket';
     }
-    if (striped) {
-      striped.type = 2;
-      striped.special = 'row';
+    if (arrow) {
+      arrow.type = 2;
+      arrow.special = 'row';
     }
     const plan = planSwap(state, swap(state, 1, 1, 2, 1), createRandom(7));
     expect(plan?.kind).toBe('basketCombo');
-    // The striped fruit lands in column 1: its kind (2) everywhere, plus row 1.
+    // The arrow fruit lands in column 1: its kind (2) everywhere, plus row 1.
     expect(plan?.clearedCells).toContain(1);
     expect(plan?.clearedCells).toContain(1 * 5 + 4);
   });
