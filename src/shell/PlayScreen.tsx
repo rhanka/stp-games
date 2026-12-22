@@ -1,0 +1,94 @@
+import { useEffect, useRef } from 'preact/hooks';
+import type { GameInstance, GameMeta, Outcome } from '../core/contract';
+import type { Session, SessionState } from '../core/session';
+import { Button, ButtonLink } from './components';
+import { GameCanvas } from './GameCanvas';
+import { catalogueHref } from './router';
+
+type RoundState = Extract<SessionState, { game: GameInstance }>;
+
+export function PlayScreen({ meta, session, state }: { meta: GameMeta; session: Session; state: RoundState }) {
+  const { game, phase } = state;
+  const score = game.score.value;
+
+  useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (document.hidden) session.pause();
+    };
+    const toggle = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code !== 'Escape' && event.code !== 'KeyP') return;
+      const { phase } = session.state.peek();
+      if (phase !== 'playing' && phase !== 'paused') return;
+      event.preventDefault();
+      if (phase === 'playing') session.pause();
+      else session.resume();
+    };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    window.addEventListener('keydown', toggle);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
+      window.removeEventListener('keydown', toggle);
+    };
+  }, [session]);
+
+  return (
+    <main class="play">
+      <div class="play-body" inert={phase === 'paused'}>
+        <header class="play-bar">
+          <h1>{meta.title}</h1>
+          {score !== null && <p class="score">Score : {score}</p>}
+          {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
+        </header>
+        <p class="status" role="status">{game.status}</p>
+        <GameCanvas meta={meta} session={session} />
+        {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} />}
+      </div>
+      {phase === 'paused' && <PausePanel meta={meta} session={session} />}
+    </main>
+  );
+}
+
+function PausePanel({ meta, session }: { meta: GameMeta; session: Session }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  return (
+    <div class="overlay">
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">Pause</h2>
+        <button ref={first} type="button" class="button button-primary" onClick={session.resume}>Reprendre</button>
+        <Button onClick={session.restart}>Recommencer</Button>
+        <Button onClick={session.stop}>Quitter la partie</Button>
+        <details>
+          <summary>Règles</summary>
+          <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        </details>
+      </section>
+    </div>
+  );
+}
+
+const titles: Record<Outcome['result'], string> = {
+  won: 'Gagné',
+  lost: 'Perdu',
+  draw: 'Égalité',
+  finished: 'Partie terminée',
+};
+
+/** Sits under the canvas, so that the final position stays visible. */
+function EndPanel({ outcome, session }: { outcome: Outcome; session: Session }) {
+  // The panel takes the focus, not its first button: a key still pressed must not start a new round.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => panel.current?.focus(), []);
+  return (
+    <section class="end" ref={panel} tabIndex={-1} aria-labelledby="end-title end-message">
+      <h2 id="end-title">{titles[outcome.result]}</h2>
+      <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
+      <div class="end-actions">
+        <Button tone="primary" onClick={session.restart}>Rejouer</Button>
+        <Button onClick={session.stop}>Options</Button>
+        <ButtonLink href={catalogueHref}>Autres jeux</ButtonLink>
+      </div>
+    </section>
+  );
+}
