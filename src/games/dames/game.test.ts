@@ -1,10 +1,11 @@
+import { effect } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import { randomInt } from '../../core/random';
 import { STEP, advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
-import { LEVELS, NODES_PER_STEP, Search } from './ai';
+import { type Level, NODES_PER_STEP, Search } from './ai';
 import { DamesGame } from './game';
 import module from './index';
-import { type Move, type Side, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
+import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
 
 const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
@@ -42,7 +43,17 @@ function moveCursor(game: DamesGame, from: number, to: number, flipped: boolean)
 }
 
 /** The status is the only cursor feedback a screen reader gets, so the test reads it too. */
-const cursorOf = (game: DamesGame) => Number(/Case (\d+)/.exec(game.status.value)?.[1]) - 1;
+const cursorOf = (game: DamesGame) => Number(/[Cc]ase (\d+)/.exec(game.status.value)?.[1]) - 1;
+
+/** Collects every status shown, even for a single frame. */
+function recordStatus(game: DamesGame): Set<string> {
+  const shown = new Set<string>();
+  effect(() => { shown.add(game.status.value); });
+  return shown;
+}
+
+/** One line at 360 px wide. */
+const tooLong = (shown: Set<string>) => [...shown].filter((text) => text.length === 0 || text.length > 38);
 
 describe('layout', () => {
   it('finds each square at its centre, in both orientations', () => {
@@ -70,16 +81,23 @@ describe('two players', () => {
   it('plays a full round by touch', () => {
     const ctx = context(DUO, 5);
     const game = module.create(ctx) as DamesGame;
+    const shown = recordStatus(game);
     let moves = 0;
     while (!game.outcome.value && moves < 1000) {
       const legal = legalMoves(game.state);
       const before = game.state;
       const move = legal[randomInt(ctx.random, legal.length)];
+      tapSquare(game, randomInt(ctx.random, 50)); // often a mistake, which has its own message
+      press(game, 'secondary');
       playByTouch(game, move);
       expect(game.state).toEqual(applyMove(before, move));
       moves++;
-      if (resultOf(game.state)) advance(game, 2);
+      if (resultOf(game.state)) {
+        expect(game.outcome.value).toBeNull(); // the last position stays visible for a moment
+        advance(game, 1);
+      }
     }
+    expect(tooLong(shown)).toEqual([]);
     expect(game.outcome.value).not.toBeNull();
     expect(['finished', 'draw']).toContain(game.outcome.value!.result);
     expect(game.outcome.value!.message).not.toBe('');
@@ -88,7 +106,7 @@ describe('two players', () => {
   it('guides a capture square by square and allows going back', () => {
     const state = createState(board([32, MAN], [28, -MAN], [19, -MAN], [40, MAN], [1, -MAN]), WHITE);
     const game = new DamesGame(context(DUO), state);
-    expect(game.status.value).toBe('Aux blancs de jouer. Prise obligatoire : 2 pièces.');
+    expect(game.status.value).toBe('Aux blancs : prenez 2 pièces.');
     expect(game.sources()).toEqual([31]);
 
     tapSquare(game, 39);
@@ -133,6 +151,41 @@ describe('two players', () => {
     expect(game.state.turn).toBe(BLACK);
   });
 
+  it('counts a tap that drifts, and a slide that ends on a marked square', () => {
+    const slide = (game: DamesGame, from: { x: number; y: number }, to: { x: number; y: number }) => {
+      game.input({ type: 'pointer', phase: 'down', ...from });
+      game.input({ type: 'pointer', phase: 'move', ...to });
+      game.input({ type: 'pointer', phase: 'up', ...to });
+      game.input({ type: 'swipe', direction: 'right' }); // the core reports it after the release
+      advance(game, 0.5);
+    };
+    const target = centreOf(27, false);
+    const drifted = new DamesGame(context(DUO));
+    tapSquare(drifted, 31);
+    slide(drifted, { x: target.x - 6, y: target.y }, { x: target.x + 7, y: target.y });
+    expect(drifted.state.board[27]).toBe(MAN);
+    expect(drifted.state.turn).toBe(BLACK);
+
+    const corrected = new DamesGame(context(DUO));
+    tapSquare(corrected, 31);
+    slide(corrected, centreOf(22, false), centreOf(21, false)); // neither square is marked
+    expect(corrected.state.turn).toBe(WHITE);
+    slide(corrected, centreOf(22, false), target);
+    expect(corrected.state.board[27]).toBe(MAN);
+  });
+
+  it('does nothing for a hovering mouse or a swipe alone', () => {
+    const game = new DamesGame(context(DUO));
+    tapSquare(game, 31);
+    const targets = game.targets();
+    game.input({ type: 'pointer', phase: 'move', ...centreOf(31, false) });
+    game.input({ type: 'pointer', phase: 'move', ...centreOf(27, false) });
+    game.input({ type: 'swipe', direction: 'up' });
+    advance(game, 0.5);
+    expect(game.targets()).toEqual(targets);
+    expect(game.state.turn).toBe(WHITE);
+  });
+
   it('selects and deselects with a tap, and ignores a cancelled gesture', () => {
     const game = new DamesGame(context(DUO));
     tapSquare(game, 31);
@@ -149,10 +202,51 @@ describe('two players', () => {
   });
 });
 
+describe('end of a round', () => {
+  // White takes the last black man, in one jump.
+  const last = () => createState(board([32, MAN], [28, -MAN]), WHITE);
+
+  it.each([
+    [DUO, 'finished', 'Les blancs gagnent.', 'Les blancs gagnent : les noirs n’ont plus de pièce.'],
+    [{}, 'won', 'Vous gagnez.', 'Vous gagnez : l’ordinateur n’a plus de pièce.'],
+    [{ side: 'noirs' }, 'lost', 'L’ordinateur gagne.', 'L’ordinateur gagne : vous n’avez plus de pièce.'],
+  ])('sets the outcome after the slide, the capture and a pause: %o', (options, result, status, message) => {
+    const game = new DamesGame(context(options), last());
+    if (game.ready()) {
+      tapSquare(game, 31);
+      tapSquare(game, 22);
+    }
+    while (!resultOf(game.state)) {
+      expect(game.outcome.value).toBeNull();
+      game.update(STEP);
+    }
+    expect(game.status.value).toBe(status);
+    advance(game, 0.7);
+    expect(game.outcome.value).toBeNull();
+    advance(game, 0.2);
+    expect(game.outcome.value).toEqual({ result, message });
+  });
+
+  it('says why the round is drawn, the status staying short', () => {
+    const game = new DamesGame(context(DUO), { ...createState(board([48, KING], [47, KING], [46, KING], [5, -KING], [4, -KING]), WHITE), kingRun: 50 });
+    expect(game.status.value).toBe('Partie nulle.');
+    advance(game, 1);
+    expect(game.outcome.value).toEqual({ result: 'draw', message: 'Partie nulle : 25 coups chacun sans prise ni pion avancé.' });
+  });
+});
+
 describe('against the computer', () => {
+  it('asks for a level and a colour only against the computer', () => {
+    const [opponent, level, side] = module.meta.options!;
+    expect(opponent.choices.map((choice) => choice.value)).toEqual(['ordinateur', 'duo']);
+    expect(level.choices.map((choice) => choice.label)).toEqual(['Facile', 'Moyen', 'Difficile']);
+    for (const option of [level, side]) expect(option.when).toEqual({ option: 'opponent', value: 'ordinateur' });
+  });
+
   it.each(['blancs', 'noirs'])('plays a full round with the keyboard only (%s)', (side) => {
-    const ctx = context({ opponent: 'facile', side }, 11);
+    const ctx = context({ level: 'facile', side }, 11);
     const game = module.create(ctx) as DamesGame;
+    const shown = recordStatus(game);
     const flipped = side === 'noirs';
     untilReady(game);
     press(game, 'primary'); // shows the cursor
@@ -160,6 +254,7 @@ describe('against the computer', () => {
       const legal = legalMoves(game.state);
       const move = legal[randomInt(ctx.random, legal.length)];
       for (const square of [move.from, ...move.path]) {
+        press(game, 'left'); // any arrow makes the status name the square
         moveCursor(game, cursorOf(game), square, flipped);
         expect(cursorOf(game)).toBe(square);
         press(game, 'primary');
@@ -167,19 +262,41 @@ describe('against the computer', () => {
       }
     }
     expect(['won', 'lost', 'draw']).toContain(game.outcome.value?.result);
+    expect(tooLong(shown)).toEqual([]);
+    expect([...shown].some((text) => /^Ordinateur : \d+×\d+\. /.test(text))).toBe(true);
   });
 
-  it('starts within 300 ms and says what it played', () => {
-    const game = module.create(context({ opponent: 'confirme' })) as DamesGame;
-    playByTouch(game, legalMoves(game.state)[0]);
+  it.each(['facile', 'moyen', 'difficile'])('starts within 300 ms and says what it played (%s)', (level) => {
+    const game = module.create(context({ level })) as DamesGame;
+    const [move] = legalMoves(game.state);
+    tapSquare(game, move.from);
+    tapSquare(game, move.path[0]);
+    while (game.state.turn === WHITE) game.update(STEP);
+    const draw = () => {
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    const still = draw();
+    let steps = 0;
+    while (draw() === still) {
+      game.update(STEP);
+      steps++;
+    }
+    expect(steps * STEP).toBeLessThan(0.3);
     untilReady(game);
-    expect(game.state.turn).toBe(WHITE);
-    expect(game.status.value).toMatch(/^L’ordinateur a joué \d+-\d+\. À vous de jouer\.$/);
-    for (const { maxNodes } of Object.values(LEVELS)) expect((maxNodes / NODES_PER_STEP) * STEP).toBeLessThan(0.3);
+    expect(game.status.value).toMatch(/^Ordinateur : \d+-\d+\. À vous de jouer\.$/);
+  });
+
+  it('spreads the longest search over many steps', () => {
+    const search = new Search(initialState(), 'difficile', createTestContext().random);
+    let steps = 1;
+    while (!search.run(NODES_PER_STEP)) steps++;
+    expect(steps).toBeGreaterThan(10);
   });
 
   it('ignores the player while it thinks', () => {
-    const game = module.create(context({ opponent: 'confirme', side: 'noirs' })) as DamesGame;
+    const game = module.create(context({ level: 'difficile', side: 'noirs' })) as DamesGame;
     expect(game.status.value).toContain('réfléchit');
     tapSquare(game, 31);
     press(game, 'primary');
@@ -188,38 +305,54 @@ describe('against the computer', () => {
     expect(game.state.turn).toBe(BLACK);
   });
 
-  const choose = (state: ReturnType<typeof createState>, level: 'facile' | 'confirme', seed = 1) => {
-    const search = new Search(state, level, createTestContext({ seed }).random);
+  type Player = (state: State, random: () => number) => Move;
+
+  const computer = (level: Level): Player => (state, random) => {
+    const search = new Search(state, level, random);
     while (!search.run(NODES_PER_STEP));
     return search.choice;
   };
+  const choose = (state: State, level: Level, seed = 1) => computer(level)(state, createTestContext({ seed }).random);
 
   it('gives one man to take two', () => {
     // After 28-23, whichever man takes, 32 or 34 takes two in return.
     const state = createState(board(
       [28, MAN], [32, MAN], [34, MAN], [37, MAN], [40, MAN], [18, -MAN], [19, -MAN], [1, -MAN], [2, -MAN], [6, -MAN],
     ), WHITE);
-    for (const seed of [1, 2, 3]) expect(notation(choose(state, 'confirme', seed))).toBe('28-23');
+    for (const seed of [1, 2, 3]) expect(notation(choose(state, 'difficile', seed))).toBe('28-23');
   });
 
   it('gives the same choice for the same seed', () => {
     expect(choose(initialState(), 'facile', 4)).toEqual(choose(initialState(), 'facile', 4));
-    expect(choose(initialState(), 'confirme', 4)).toEqual(choose(initialState(), 'confirme', 4));
+    expect(choose(initialState(), 'difficile', 4)).toEqual(choose(initialState(), 'difficile', 4));
   });
 
-  it('is stronger at the higher level', () => {
-    let points = 0;
-    for (let round = 0; round < 4; round++) {
-      const strong: Side = round % 2 === 0 ? WHITE : BLACK;
+  /** A beginner who only checks that the move does not offer a piece at once, and otherwise plays at random. */
+  const beginner: Player = (state, random) => {
+    const moves = legalMoves(state);
+    const risks = moves.map((move) => legalMoves(applyMove(state, move))[0]?.captured.length ?? 0);
+    const safe = moves.filter((_, i) => risks[i] === Math.min(...risks));
+    return safe[randomInt(random, safe.length)];
+  };
+
+  it.each([
+    ['moyen beats facile', computer('moyen'), computer('facile')],
+    ['difficile beats moyen', computer('difficile'), computer('moyen')],
+    ['a careful beginner beats facile', beginner, computer('facile')],
+  ])('%s in a series of 12 games', (_, first, second) => {
+    let wins = 0;
+    for (let round = 0; round < 12; round++) {
+      const { random } = createTestContext({ seed: round + 1 });
+      const colour = round % 2 === 0 ? WHITE : BLACK;
       let state = initialState();
       let result = resultOf(state);
-      for (let ply = 0; !result; ply++) {
-        state = applyMove(state, choose(state, state.turn === strong ? 'confirme' : 'facile', round * 1000 + ply));
+      while (!result) {
+        state = applyMove(state, (state.turn === colour ? first : second)(state, random));
         result = resultOf(state);
       }
-      points += result.winner === null ? 0.5 : result.winner === strong ? 1 : 0;
+      if (result.winner === colour) wins++;
     }
-    expect(points).toBeGreaterThanOrEqual(3);
+    expect(wins).toBeGreaterThanOrEqual(8);
   }, 60_000);
 });
 

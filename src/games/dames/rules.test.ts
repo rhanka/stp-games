@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Move, type Side, type State,
-  BLACK, KING, MAN, WHITE, applyMove, columnOf, createState, destination, distinctMoves, endgameLimit, initialState, legalMoves,
+  BLACK, KING, MAN, WHITE, applyMove, columnOf, createState, destination, distinctMoves, endgameLimit, initialState, isCapture, isKing, legalMoves,
   notation, resultOf, rowOf, squareAtCell,
 } from './rules';
 
@@ -201,6 +201,14 @@ describe('end of the game', () => {
     expect(resultOf(state)).toBeNull();
     expect(resultOf(shuffle(state, ['47-41']))).toEqual({ winner: null, reason: 'kings' });
     expect(shuffle(position(WHITE, 'K46 40', 'K5'), ['40-34']).kingRun).toBe(0);
+
+    // Played through: two king moves count, then a capture by a king starts again from zero.
+    const quiet = shuffle(position(WHITE, 'K46 K47 K48', 'K5 K4 45'), ['47-41', '4-10']);
+    expect(quiet.kingRun).toBe(2);
+    const taking = { ...position(WHITE, 'K46 K47 K48', '28 6'), kingRun: 30 };
+    const [capture] = legalMoves(taking);
+    expect(isCapture(capture) && isKing(taking.board[capture.from])).toBe(true);
+    expect(applyMove(taking, capture).kingRun).toBe(0);
   });
 
   it('limits endgames against a lone king', () => {
@@ -213,5 +221,13 @@ describe('end of the game', () => {
     const state = { ...position(WHITE, 'K47 K48', 'K4'), endgameRun: 9 };
     expect(resultOf(state)).toBeNull();
     expect(resultOf(shuffle(state, ['47-41']))).toEqual({ winner: null, reason: 'endgame' });
+
+    // Played through: the capture that leaves the king alone opens the count, and the next moves add to it.
+    const before = position(WHITE, 'K46 K47 K48', '28 K1');
+    expect(endgameLimit(before.board)).toBeNull();
+    const entered = shuffle(before, ['46×10']);
+    expect(endgameLimit(entered.board)).toBe(32);
+    expect(entered.endgameRun).toBe(0);
+    expect(shuffle(entered, ['1-7']).endgameRun).toBe(1);
   });
 });

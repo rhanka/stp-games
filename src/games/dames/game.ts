@@ -1,7 +1,7 @@
 /** One round: input, turn flow, computer player and messages. */
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, InputEvent, Outcome, Renderer } from '../../core/contract';
-import { type Level, NODES_PER_STEP, Search } from './ai';
+import { LEVELS, type Level, NODES_PER_STEP, Search } from './ai';
 import {
   type Move, type Result, type Side, type State,
   BLACK, EMPTY, WHITE, applyMove, countPieces, destination, initialState, isCapture, isKing, legalMoves, notation,
@@ -21,8 +21,8 @@ const MIN_THINKING = 0.2;
 const DRAG_THRESHOLD = 10;
 
 const DRAW_REASONS: Record<Extract<Result, { winner: null }>['reason'], string> = {
-  repetition: 'la même position est revenue trois fois',
-  kings: '25 coups de dames chacun sans prise',
+  repetition: 'la même position est apparue trois fois',
+  kings: '25 coups chacun sans prise ni pion avancé',
   endgame: 'il reste trop peu de pièces pour gagner',
 };
 
@@ -66,13 +66,15 @@ export class DamesGame implements GameInstance {
   private cursor: number;
   private cursorShown = false;
   private pressed: Press | null = null;
-  /** One-off remark shown before the usual status, until the next choice. */
+  /** One-off remark shown instead of the usual status, until the next choice. */
   private notice = '';
+  /** Move that the computer has just played, recalled during the turn of the player. */
+  private answer = '';
 
   constructor(ctx: GameContext, state: State = initialState()) {
     this.random = ctx.random;
-    const opponent = ctx.options.opponent;
-    this.level = opponent === 'confirme' ? 'confirme' : 'facile';
+    const { level, opponent } = ctx.options;
+    this.level = level in LEVELS ? (level as Level) : 'facile';
     const human: Side = ctx.options.side === 'noirs' ? BLACK : WHITE;
     this.computer = opponent === 'duo' ? null : human === WHITE ? BLACK : WHITE;
     this.flipped = this.computer === WHITE;
@@ -187,9 +189,12 @@ export class DamesGame implements GameInstance {
     }
     if (action === 'primary') {
       if (!this.ready()) return;
-      if (this.cursorShown) this.activate(this.cursor);
+      if (this.cursorShown) {
+        this.activate(this.cursor);
+        return;
+      }
       this.cursorShown = true;
-      this.refresh();
+      this.describeCursor();
       return;
     }
     const turnRound = this.flipped ? -1 : 1;
@@ -202,7 +207,7 @@ export class DamesGame implements GameInstance {
     }
     if (next >= 0 && next < 50) this.cursor = next;
     this.cursorShown = true;
-    this.refresh();
+    this.describeCursor();
   }
 
   private onPointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
@@ -242,23 +247,29 @@ export class DamesGame implements GameInstance {
       return;
     }
     if (!this.ready()) return;
-    const square = squareAt(x, y, this.flipped);
     const far = Math.hypot(x - pressed.startX, y - pressed.startY) > DRAG_THRESHOLD;
-    if (pressed.square === this.position() && far) {
-      if (square === null || square === pressed.square) return;
+    const square = far ? squareAt(x, y, this.flipped) : pressed.square;
+    if (square === null) return;
+    if (far && pressed.square === this.position()) {
+      if (square === pressed.square) return;
       this.notice = '';
-      if (this.targets().some((target) => target.square === square)) this.step(square, true);
+      if (this.isTarget(square)) this.step(square, true);
       else this.explain(square);
       this.refresh();
-    } else if (!far && !pressed.fresh) {
-      this.activate(pressed.square);
+    } else if (!pressed.fresh && (square === pressed.square || this.isTarget(square))) {
+      // A finger that slips inside a square is still a tap, and one that slides to a marked square chooses it.
+      this.activate(square);
     }
+  }
+
+  private isTarget(square: number): boolean {
+    return this.targets().some((target) => target.square === square);
   }
 
   /** Tap on a square, or main key on the cursor. */
   private activate(square: number): void {
     this.notice = '';
-    if (this.targets().some((target) => target.square === square)) {
+    if (this.isTarget(square)) {
       this.step(square, false);
     } else if (this.trail.length === 0 && this.sources().includes(square)) {
       this.selected = square === this.selected ? null : square;
@@ -314,7 +325,8 @@ export class DamesGame implements GameInstance {
 
   private commit(): void {
     const [move] = this.candidates();
-    this.notice = this.plan ? `L’ordinateur a joué ${notation(move)}.` : '';
+    this.notice = '';
+    this.answer = this.plan ? notation(move) : '';
     this.state = applyMove(this.state, move);
     this.lastMove = { from: move.from, to: destination(move) };
     this.selected = null;
@@ -356,47 +368,61 @@ export class DamesGame implements GameInstance {
     if (choices.length === 1) this.cursor = choices[0];
   }
 
+  /** The status holds one message at a time, of 38 characters at most: one line at 360 px wide. */
   private refresh(): void {
-    const parts = [this.notice, this.describeTurn()];
-    if (this.cursorShown && this.ready()) parts.push(this.describeCursor());
-    this.status.value = parts.filter(Boolean).join(' ');
+    this.status.value = this.notice || this.describeTurn();
   }
 
   private describeTurn(): string {
     const { turn } = this.state;
-    if (this.result) return this.describeOutcome(this.result).message;
+    if (this.result) return `${this.verdict(this.result)}.`;
     if (turn === this.computer) return 'L’ordinateur réfléchit…';
     const required = this.required();
     if (this.selected !== null) {
-      if (required === 0) return 'Choisissez une case marquée.';
-      return `Prise ${Math.min(this.trail.length + 1, required)} sur ${required} : choisissez une case marquée.`;
+      const targets = this.targets();
+      // The keyboard cursor has just moved to the only choice: say where.
+      const choose = this.cursorShown && targets.length === 1 ? `validez la case ${targets[0].square + 1}.` : 'choisissez la case.';
+      if (required === 0) return choose[0].toUpperCase() + choose.slice(1);
+      return `Prise ${Math.min(this.trail.length + 1, required)} sur ${required} : ${choose}`;
     }
-    const who = this.computer === null ? `Aux ${sideName(turn)} de jouer.` : 'À vous de jouer.';
-    return required > 0 ? `${who} Prise obligatoire : ${pieces(required)}.` : who;
+    if (this.answer) return `Ordinateur : ${this.answer}. ${required > 0 ? `Prenez ${pieces(required)}.` : 'À vous de jouer.'}`;
+    const who = this.computer === null ? `Aux ${sideName(turn)}` : 'À vous';
+    return required > 0 ? `${who} : prenez ${pieces(required)}.` : `${who} de jouer.`;
   }
 
-  private describeCursor(): string {
+  /** Replaces the status with the square under the keyboard cursor. */
+  private describeCursor(): void {
+    if (!this.ready()) return;
+    this.notice = '';
     const cell = this.position() === this.cursor && this.selected !== null
       ? this.state.board[this.selected]
       : this.cursor === this.selected ? EMPTY : this.state.board[this.cursor];
     const colour = cell > 0 ? 'blanc' : 'noir';
     const content = cell === EMPTY ? 'vide' : isKing(cell) ? `dame ${cell > 0 ? 'blanche' : 'noire'}` : `pion ${colour}`;
-    return `Case ${this.cursor + 1} : ${content}.`;
+    const playable = this.isTarget(this.cursor) || (this.selected === null && this.sources().includes(this.cursor));
+    this.status.value = `Case ${this.cursor + 1} : ${content}${playable ? ', jouable' : ''}.`;
+  }
+
+  private verdict({ winner }: Result): string {
+    if (winner === null) return 'Partie nulle';
+    if (this.computer === null) return `Les ${sideName(winner)} gagnent`;
+    return winner === this.computer ? 'L’ordinateur gagne' : 'Vous gagnez';
   }
 
   private describeOutcome(result: Result): Outcome {
-    if (result.winner === null) return { result: 'draw', message: `Partie nulle : ${DRAW_REASONS[result.reason]}.` };
+    const verdict = this.verdict(result);
+    if (result.winner === null) return { result: 'draw', message: `${verdict} : ${DRAW_REASONS[result.reason]}.` };
     const loser: Side = result.winner === WHITE ? BLACK : WHITE;
     if (this.computer === null) {
       const why = result.reason === 'captured' ? 'n’ont plus de pièce' : 'ne peuvent plus jouer';
-      return { result: 'finished', message: `Les ${sideName(result.winner)} gagnent : les ${sideName(loser)} ${why}.` };
+      return { result: 'finished', message: `${verdict} : les ${sideName(loser)} ${why}.` };
     }
     if (loser === this.computer) {
       const why = result.reason === 'captured' ? 'n’a plus de pièce' : 'ne peut plus jouer';
-      return { result: 'won', message: `Vous gagnez : l’ordinateur ${why}.` };
+      return { result: 'won', message: `${verdict} : l’ordinateur ${why}.` };
     }
     const why = result.reason === 'captured' ? 'vous n’avez plus de pièce' : 'vous ne pouvez plus jouer';
-    return { result: 'lost', message: `L’ordinateur gagne : ${why}.` };
+    return { result: 'lost', message: `${verdict} : ${why}.` };
   }
 
   private bar(side: Side): PlayerBar {

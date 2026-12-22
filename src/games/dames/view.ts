@@ -182,7 +182,8 @@ export function drawScene(r: Renderer, scene: Scene): void {
     fillSquare(square, palette.dark);
     if (scene.board[square] === 0) {
       const { x, y } = at(square);
-      r.text(String(square + 1), x - CELL / 2 + 2.5, y - CELL / 2 + 6.5, 8, withAlpha(palette.paper, 0.85), { align: 'left' });
+      // As large as the dot of a possible move allows, in the colour that contrasts most with the square.
+      r.text(String(square + 1), x - CELL / 2 + 2, y - CELL / 2 + 6, 10, palette.ink, { align: 'left' });
     }
   }
 

@@ -10,7 +10,7 @@ import {
   columnOf,
 } from './rules';
 
-export type Level = 'facile' | 'confirme';
+export type Level = 'facile' | 'moyen' | 'difficile';
 
 interface Settings {
   maxDepth: number;
@@ -26,8 +26,9 @@ interface Settings {
 export const NODES_PER_STEP = 500;
 
 export const LEVELS: Readonly<Record<Level, Settings>> = {
-  facile: { maxDepth: 2, maxNodes: 4000, tolerance: 40, distraction: 0.25 },
-  confirme: { maxDepth: 12, maxNodes: 8000, tolerance: 0, distraction: 0 },
+  facile: { maxDepth: 1, maxNodes: 4000, tolerance: 40, distraction: 0.35 },
+  moyen: { maxDepth: 3, maxNodes: 4000, tolerance: 10, distraction: 0.05 },
+  difficile: { maxDepth: 12, maxNodes: 8000, tolerance: 0, distraction: 0 },
 };
 
 const WIN = 100_000;
