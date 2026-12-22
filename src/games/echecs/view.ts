@@ -7,7 +7,7 @@ import {
 } from './layout';
 import { drawPiece, tones } from './pieces';
 import {
-  PROMOTIONS, isCastle, isEnPassant, moveFrom, moveTo,
+  PROMOTIONS, castlingRook, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
 import { promotionNames, sideName } from './texts';
@@ -110,13 +110,6 @@ function drawCorners(r: Renderer, x: number, y: number, color: Color): void {
   }
 }
 
-/** The rook moves with the king when castling. */
-function castlingRook(move: Move): { from: number; to: number } | null {
-  if (!isCastle(move)) return null;
-  const to = moveTo(move);
-  return to > moveFrom(move) ? { from: to + 1, to: to - 1 } : { from: to - 2, to: to + 1 };
-}
-
 function drawPieces(r: Renderer, scene: Scene): void {
   const { match, bottom } = scene;
   const { board } = match.position;
@@ -136,7 +129,11 @@ function drawPieces(r: Renderer, scene: Scene): void {
     drawPiece(r, piece, x + middle, y + middle, SQUARE);
   }
 
-  for (const move of scene.targets) drawTarget(r, scene, moveTo(move), board[moveTo(move)] !== 0 || isEnPassant(move));
+  for (const move of scene.targets) {
+    const rook = castlingRook(move);
+    if (rook) drawCastling(r, scene, moveTo(move), rook.from);
+    else drawTarget(r, scene, moveTo(move), board[moveTo(move)] !== 0 || isEnPassant(move));
+  }
   if (match.check && !scene.animation) drawCheckBadge(r, scene);
 
   if (animation) {
@@ -149,19 +146,46 @@ function drawPieces(r: Renderer, scene: Scene): void {
   }
 }
 
+const drawHover = (r: Renderer, x: number, y: number) =>
+  r.rect(x + 1, y + 1, SQUARE - 2, SQUARE - 2, r.theme.accent, { stroke: 3, radius: 6 });
+
 /** A dot for a plain move, a ring for a capture, including en passant where the square is empty. */
 function drawTarget(r: Renderer, scene: Scene, square: number, captures: boolean): void {
   const { x, y } = squarePosition(square, scene.bottom);
   const cx = x + SQUARE / 2;
   const cy = y + SQUARE / 2;
   const { light } = tones(r.theme);
-  if (scene.hover === square) r.rect(x + 1, y + 1, SQUARE - 2, SQUARE - 2, r.theme.accent, { stroke: 3, radius: 6 });
+  if (scene.hover === square) drawHover(r, x, y);
   if (captures) {
     r.circle(cx, cy, 20.5, light, { stroke: 4.5 });
     r.circle(cx, cy, 19.8, r.theme.accent, { stroke: 3 });
   } else {
     r.circle(cx, cy, 7.5, light);
     r.circle(cx, cy, 6, r.theme.accent);
+  }
+}
+
+/** The same sign on both squares that castle: in the middle of the empty one, in the corner of the rook. */
+function drawCastling(r: Renderer, scene: Scene, arrival: number, rook: number): void {
+  for (const square of [arrival, rook]) {
+    const { x, y } = squarePosition(square, scene.bottom);
+    if (scene.hover === square) drawHover(r, x, y);
+    if (square === arrival) drawCastlingSign(r, x + SQUARE / 2, y + SQUARE / 2, 14);
+    else drawCastlingSign(r, x + SQUARE - 11, y + 11, 11);
+  }
+}
+
+/** Two opposite arrows, one above the other: the king and the rook pass each other. */
+function drawCastlingSign(r: Renderer, cx: number, cy: number, radius: number): void {
+  const { light, dark } = tones(r.theme);
+  r.circle(cx, cy, radius, light);
+  r.circle(cx, cy, radius - 1.5, dark);
+  const tip = radius * 0.6;
+  const head = radius * 0.26;
+  for (const way of [1, -1]) {
+    const y = cy - way * radius * 0.3;
+    r.line(cx - way * tip, y, cx + way * (tip - head), y, radius * 0.17, light);
+    r.poly([cx + way * tip, y, cx + way * (tip - head * 1.5), y - head, cx + way * (tip - head * 1.5), y + head], light);
   }
 }
 
