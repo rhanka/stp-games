@@ -56,6 +56,12 @@ const module: GameModule = {
         default: 'fixe',
         when: { option: 'mode', value: 'duo' },
       },
+      {
+        id: 'vue',
+        label: 'Vue',
+        choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+        default: '2d',
+      },
     ],
   },
   create: (ctx) => new ChessGame(ctx),
