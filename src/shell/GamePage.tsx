@@ -7,6 +7,7 @@ import { rememberRounds } from './catalogue/preferences';
 import { Button, Choice } from './components';
 import { HowToPlay } from './HowToPlay';
 import { PlayScreen } from './PlayScreen';
+import { GameRating } from './ratings/GameRating';
 import { catalogueHref } from './router';
 
 /** Presentation and options of a game, then the round itself. */
@@ -76,6 +77,7 @@ export function GamePage({ module }: { module: GameModule }) {
       <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
       <h2>Ce que l’on apprend</h2>
       <p>{meta.learning}</p>
+      <GameRating meta={meta} />
     </main>
   );
 }

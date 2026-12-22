@@ -3,6 +3,7 @@ import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
+import { RatingInvitation } from './ratings/RatingInvitation';
 import { catalogueHref } from './router';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
@@ -52,7 +53,7 @@ export function PlayScreen({ meta, session, state, onHelp }: PlayScreenProps) {
           {game.hint && <p class="hint">{game.hint}</p>}
         </Message>
         <GameCanvas meta={meta} session={session} />
-        {state.phase === 'ended' && <EndPanel outcome={state.outcome} session={session} />}
+        {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} />}
       </div>
       {phase === 'paused' && <PausePanel meta={meta} session={session} onHelp={onHelp} />}
     </main>
@@ -91,7 +92,7 @@ const titles: Record<Outcome['result'], string> = {
 };
 
 /** Sits under the canvas, so that the final position stays visible. */
-function EndPanel({ outcome, session }: { outcome: Outcome; session: Session }) {
+function EndPanel({ meta, outcome, session }: { meta: GameMeta; outcome: Outcome; session: Session }) {
   // The panel takes the focus, not its first button: a key still pressed must not start a new round.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => panel.current?.focus(), []);
@@ -99,6 +100,7 @@ function EndPanel({ outcome, session }: { outcome: Outcome; session: Session }) 
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby="end-title end-message">
       <h2 id="end-title">{titles[outcome.result]}</h2>
       <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
+      <RatingInvitation meta={meta} />
       <div class="end-actions">
         <Button tone="primary" onClick={session.restart}>Rejouer</Button>
         <Button onClick={session.stop}>Options</Button>
