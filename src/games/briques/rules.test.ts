@@ -398,7 +398,7 @@ describe('events', () => {
   });
 });
 
-describe('game instance', () => {
+describe('game instance, 2D view', () => {
   it('exposes a portrait meta with the wide-paddle option', () => {
     expect(gameModule.meta.id).toBe('briques');
     expect(gameModule.meta.view.height).toBeGreaterThan(gameModule.meta.view.width);
@@ -409,7 +409,7 @@ describe('game instance', () => {
   });
 
   it('renders the HUD, the bricks, the paddle and the ball', () => {
-    const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta }));
+    const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, options: { vue: '2d' } }));
     press(game, 'primary');
     advance(game, 0.5);
     const r = createRecordingRenderer(gameModule.meta.view);
@@ -423,7 +423,7 @@ describe('game instance', () => {
   });
 
   it('is playable by keyboard alone', () => {
-    const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta }));
+    const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, options: { vue: '2d' } }));
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const start = findPaddle(r);
@@ -451,7 +451,7 @@ describe('game instance', () => {
 
   it('follows the pointer and widens the paddle with the large option', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 9, meta: gameModule.meta, options: { paddle: 'large' } }),
+      createTestContext({ seed: 9, meta: gameModule.meta, options: { paddle: 'large', vue: '2d' } }),
     );
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
@@ -467,7 +467,7 @@ describe('game instance', () => {
   });
 
   it('places the paddle on pointer down without launching, then launches on release', () => {
-    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta }));
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { vue: '2d' } }));
     const r = createRecordingRenderer(gameModule.meta.view);
     const waitingY = PADDLE_TOP - BALL_RADIUS - 1;
 
@@ -496,7 +496,7 @@ describe('game instance', () => {
     expect(findBall(r)!.y).toBeLessThan(waitingY - 20);
 
     // A quick tap (down + up with no update between) launches from the tap position.
-    const tapped = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta }));
+    const tapped = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, options: { vue: '2d' } }));
     tap(tapped, 90, 300);
     advance(tapped, 0.1);
     const tr = createRecordingRenderer(gameModule.meta.view);
@@ -509,7 +509,7 @@ describe('game instance', () => {
   });
 
   it('drives a full round to a lost outcome through input and update', () => {
-    const game = gameModule.create(createTestContext({ seed: 11, meta: gameModule.meta }));
+    const game = gameModule.create(createTestContext({ seed: 11, meta: gameModule.meta, options: { vue: '2d' } }));
     const r = createRecordingRenderer(gameModule.meta.view);
     const minX = PLAY_LEFT + BALL_RADIUS;
     const maxX = PLAY_RIGHT - BALL_RADIUS;
