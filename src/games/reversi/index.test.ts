@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
-import gameModule, { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, VIEW_HEIGHT, cellCenter } from './index';
+import { optionApplies } from '../../core/options';
+import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import gameModule, {
+  AI_SLICES_PER_UPDATE,
+  BOARD_LEFT,
+  BOARD_SIZE,
+  BOARD_TOP,
+  CELL_SIZE,
+  VIEW_HEIGHT,
+  cellCenter,
+} from './index';
 import { applyMove, countDiscs, indexOf, initialBoard, legalMoves, opponent, resolveTurn } from './rules';
 import type { Board, Player } from './rules';
 
@@ -23,6 +32,36 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
   return null;
 }
 
+/** Runs the game until the human turn comes back, so the next scripted tap lands on a live turn. */
+function awaitHumanTurn(game: ReturnType<typeof gameModule.create>): void {
+  for (let chunk = 0; chunk < 60 && game.status.value !== 'À vous de jouer.' && !game.outcome.value; chunk++) {
+    advance(game, 0.5);
+  }
+  expect(game.status.value).toBe('À vous de jouer.');
+}
+
+/** The settled board as drawn: one character per square, read back from the rendered discs. */
+function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
+  const r = createRecordingRenderer(gameModule.meta.view);
+  game.render(r);
+  let signature = '';
+  for (let index = 0; index < 64; index++) {
+    const centre = cellCenter(index);
+    const owner = ([0, 1] as const).find((player) =>
+      r.calls.some(
+        (call) =>
+          call.method === 'circle' &&
+          call.args[0] === centre.x &&
+          call.args[1] === centre.y &&
+          call.args[2] === 18 &&
+          call.args[3].join(',') === testTheme.pieces[player].join(','),
+      ),
+    );
+    signature += owner === undefined ? '.' : String(owner);
+  }
+  return signature;
+}
+
 function luminance(color: readonly number[]): number {
   const linear = (channel: number): number =>
     channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -30,15 +69,23 @@ function luminance(color: readonly number[]): number {
 }
 
 describe('meta', () => {
-  it('describes a 1-2 player game on a portrait view with level choices', () => {
+  it('describes a 1-2 player game on a portrait view with opponent and level choices', () => {
     expect(gameModule.meta.id).toBe('reversi');
     expect(gameModule.meta.players).toBe('1-2');
     expect(gameModule.meta.view.width).toBeGreaterThan(0);
-    expect(gameModule.meta.options?.[0].choices.map((choice) => choice.value)).toEqual([
-      'facile',
-      'confirme',
-      'duo',
+    const [mode, niveau] = gameModule.meta.options ?? [];
+    expect(mode.id).toBe('mode');
+    expect(mode.choices.map((choice) => choice.value)).toEqual(['ordinateur', 'duo']);
+    expect(niveau.id).toBe('niveau');
+    expect(niveau.choices).toEqual([
+      { value: 'facile', label: 'Facile' },
+      { value: 'moyen', label: 'Moyen' },
+      { value: 'difficile', label: 'Difficile' },
     ]);
+    // The level only shows against the computer, never in a two-player game.
+    expect(niveau.when).toEqual({ option: 'mode', value: 'ordinateur' });
+    expect(optionApplies(niveau, { mode: 'ordinateur' })).toBe(true);
+    expect(optionApplies(niveau, { mode: 'duo' })).toBe(false);
   });
 });
 
@@ -180,9 +227,11 @@ describe('playing moves', () => {
 });
 
 describe('computer opponent', () => {
-  it('answers inside update at both levels and hands the turn back', () => {
-    for (const mode of ['facile', 'confirme'] as const) {
-      const game = gameModule.create(createTestContext({ seed: 9, meta: gameModule.meta, options: { mode } }));
+  it('answers inside update at the three levels and hands the turn back', () => {
+    for (const niveau of ['facile', 'moyen', 'difficile'] as const) {
+      const game = gameModule.create(
+        createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau } }),
+      );
       tapCell(game, indexOf(2, 4));
       expect(game.score.value).toBe(4);
       advance(game, 8);
@@ -192,6 +241,54 @@ describe('computer opponent', () => {
       expect(game.status.value).toContain('À vous de jouer');
       expect(game.outcome.value).toBeNull();
     }
+  });
+
+  it('reaches the computer through the niveau option: stronger levels part from facile', () => {
+    // One scripted human move under the same seed at every level: under seed 4 the
+    // computer answers 21 at facile, 19 at moyen and 37 at difficile, so the settled
+    // boards part. If the option never reached the computer, all three identical.
+    const script = [indexOf(2, 4)];
+    const boards = (['facile', 'moyen', 'difficile'] as const).map((niveau) => {
+      const game = gameModule.create(
+        createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'ordinateur', niveau } }),
+      );
+      for (const index of script) {
+        tapCell(game, index);
+        awaitHumanTurn(game);
+      }
+      return renderedBoard(game);
+    });
+    expect(boards[1]).not.toBe(boards[0]);
+    expect(boards[2]).not.toBe(boards[0]);
+  });
+
+  it('answers within 300 ms at the hardest level, in slices that never stall a frame', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'difficile' } }),
+    );
+    tapCell(game, indexOf(2, 4));
+    // Step update by update: from the first "thinking" status to the computer's
+    // flip message must stay inside 300 ms of simulated time.
+    let thinkingSteps = -1;
+    let maxUpdateMs = 0;
+    for (let step = 0; step < 600 && thinkingSteps < 0.3 / STEP; step++) {
+      const started = Date.now();
+      game.update(STEP);
+      maxUpdateMs = Math.max(maxUpdateMs, Date.now() - started);
+      if (game.status.value.includes('réfléchit')) {
+        if (thinkingSteps < 0) thinkingSteps = 0;
+        else thinkingSteps++;
+      } else if (thinkingSteps >= 0) {
+        thinkingSteps++;
+        break;
+      }
+    }
+    expect(thinkingSteps).toBeGreaterThanOrEqual(0);
+    expect(thinkingSteps * STEP).toBeLessThanOrEqual(0.3);
+    expect(game.status.value).toContain('retourne');
+    // A handful of search slices per update at most: no single update runs the search.
+    expect(AI_SLICES_PER_UPDATE).toBeLessThanOrEqual(8);
+    expect(maxUpdateMs).toBeLessThan(50);
   });
 });
 
@@ -280,7 +377,9 @@ describe('full rounds', () => {
   });
 
   it('drives a solo round against the computer to a non-null outcome', () => {
-    const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, options: { mode: 'facile' } }));
+    const game = gameModule.create(
+      createTestContext({ seed: 3, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'facile' } }),
+    );
     // Aim assist (secondary) plus primary plays a legal move whenever it is the human turn;
     // advance() lets the computer search, flip animation and any automatic pass run their course.
     for (let turn = 0; turn < 300 && !game.outcome.value; turn++) {
@@ -293,4 +392,28 @@ describe('full rounds', () => {
     expect(game.outcome.value).not.toBeNull();
     expect(['won', 'lost', 'draw']).toContain(game.outcome.value!.result);
   });
+
+  it('keeps every status on one line at 360 px (at most 38 characters)', () => {
+    const game = gameModule.create(
+      createTestContext({ seed: 5, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'difficile' } }),
+    );
+    const seen = new Set<string>([game.status.value]);
+    // Short steps so transient statuses (thinking, flips, passes) are all recorded.
+    for (let chunk = 0; chunk < 1200 && !game.outcome.value; chunk++) {
+      advance(game, 0.25);
+      seen.add(game.status.value);
+      if (game.status.value === 'À vous de jouer.') {
+        press(game, 'secondary');
+        press(game, 'primary');
+        seen.add(game.status.value);
+      }
+    }
+    advance(game, 2);
+    seen.add(game.status.value);
+    expect(game.outcome.value).not.toBeNull();
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+    for (const status of seen) {
+      expect(status.length).toBeLessThanOrEqual(38);
+    }
+  }, 30000);
 });
