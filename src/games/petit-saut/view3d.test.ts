@@ -11,7 +11,12 @@ import { fr } from './texts';
 import { sightAt } from './view3d';
 import { WORLDS, worldOf } from './worlds';
 
-beforeEach(() => progress.erase());
+/** Every test plays the second round of a visit: the heroes were shown already. */
+const reset = () => {
+  progress.erase();
+  progress.introduced = true;
+};
+beforeEach(reset);
 
 const { meta } = module;
 const create = (seed: number, vue = '3d', more: Record<string, string> = {}) => module.create(createTestContext({ seed, meta, options: { vue, ...more } }));
@@ -44,7 +49,7 @@ describe('3D view', () => {
   it('keeps the rules: the same requests give the same round in both views', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const rounds = ['2d', '3d'].map((vue) => {
-        progress.erase();
+        reset();
         const game = create(seed, vue);
         const story: unknown[] = [];
         play(game, 60, () => story.push(game.status.value, game.score.value));

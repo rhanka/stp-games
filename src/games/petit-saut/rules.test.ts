@@ -592,6 +592,7 @@ describe('full round of the browser test', () => {
   it('ends on the first lane, whatever the seed, with slow and irregular frames', () => {
     const lanes = new Set<string>();
     for (let seed = 1; seed <= 1000; seed++) {
+      progress.erase(); // a new visit
       const runner = createRandom(seed + 1_000_000);
       const session = createSession(module, { seed: () => seed });
       session.start(options);
@@ -623,8 +624,8 @@ describe('full round of the browser test', () => {
       expect([1, 2]).toContain(game.score.value);
       session.stop();
     }
-    // The meadow of row 1, then both kinds of lanes.
-    expect(lanes.size).toBe(3);
+    // The hero, the meadow of row 1, then both kinds of lanes.
+    expect(lanes.size).toBe(4);
   });
 
   it('would never end on a meadow', () => {

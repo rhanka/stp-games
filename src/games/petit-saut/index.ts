@@ -1,7 +1,10 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
-import { padAt, VIEW } from './layout';
-import { progress, TRACE_TIME } from './progress';
+import type { Look } from './art/twin';
+import { type Answer, createChooser, drawChooseButton } from './chooser';
+import { CHOOSE, inside, padAt, VIEW } from './layout';
+import type { HeroId } from './heroes';
+import { isOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, requestHop, rowAt, stepWorld } from './rules';
 import { createStage } from './stage';
 import { fr as texts } from './texts';
@@ -45,21 +48,30 @@ function create(ctx: GameContext): GameInstance {
   const data = worldOf(ctx.options.monde);
   const words = data.texts.fr;
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course);
-  const { hero } = progress.current;
+  let { hero } = progress.current;
   const record = progress.current.best[data.id];
   const stage = createStage(world, () => hero);
   const init = { data, stage, texts, record };
-  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look: 'doux', hero }) : null;
-  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, portraits: createPortraits() });
+  const look: Look = 'doux';
+  const portraits = createPortraits();
+  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero }) : null;
+  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, portraits });
+  const openChooser = () => createChooser({ data, look, texts, progress: progress.current, portraits });
+  // In 3D, the first round of a visit starts with the heroes. The next ones start at once, with the same hero.
+  let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
+  if (chooser) progress.introduced = true;
+  /** A hero can be chosen until the first hop. */
+  const canChoose = () => !chooser && world.tally.hops === 0 && !world.end;
 
   const describe = (): string => {
+    if (chooser) return texts.showing(texts.heroes[chooser.shown].name, isOpen(progress.current, chooser.shown));
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind === 'path' && (ahead.ice || ahead.belt) ? 'special' : ahead.kind];
   };
 
   const status = signal(describe());
-  const hint = signal(texts.hint);
+  const hint = signal(chooser ? texts.chooseHint : texts.hint);
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -96,7 +108,29 @@ function create(ctx: GameContext): GameInstance {
     };
   }
 
+  /** Shows the heroes, or goes back to the start with the one that was taken. */
+  function choose(open: boolean, taken: HeroId = hero): void {
+    chooser = open ? openChooser() : null;
+    if (taken !== hero) {
+      hero = taken;
+      progress.choose(hero);
+      solid?.setHero(hero);
+    }
+    hint.value = open ? texts.chooseHint : texts.hint;
+    status.value = describe();
+  }
+
+  /** What the player answers while the heroes are shown. */
+  function answer(result: Answer): void {
+    if (result) choose(false, result.take);
+    else status.value = describe();
+  }
+
   function hop(direction: Direction): void {
+    if (chooser) {
+      answer(chooser.press(direction));
+      return;
+    }
     if (world.end) {
       hurry(world);
       return;
@@ -109,10 +143,19 @@ function create(ctx: GameContext): GameInstance {
   function input(event: InputEvent): void {
     if (outcome.value) return;
     if (event.type === 'action') {
-      if (event.phase === 'up' || event.action === 'secondary') return;
+      if (event.phase === 'up') return;
+      if (event.action === 'secondary') {
+        if (chooser) choose(false);
+        else if (canChoose()) choose(true);
+        return;
+      }
       hop(event.action === 'primary' ? 'up' : event.action);
     } else if (event.type === 'swipe') {
-      if (!swipeHandled) hop(event.direction);
+      if (!swipeHandled && chooser) {
+        if (event.direction === 'left' || event.direction === 'right') hop(event.direction === 'left' ? 'right' : 'left');
+      } else if (!swipeHandled) {
+        hop(event.direction);
+      }
       swipeHandled = false;
     } else if (event.phase === 'down') {
       const pad = padAt(event.x, event.y);
@@ -127,8 +170,14 @@ function create(ctx: GameContext): GameInstance {
       if (pad) return;
       const dx = event.x - x;
       const dy = event.y - y;
-      if (Math.hypot(dx, dy) < TAP_SLOP) hop('up');
-      else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
+      if (Math.hypot(dx, dy) < TAP_SLOP) {
+        if (chooser) answer(chooser.tap(x, y));
+        else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
+        else hop('up');
+      } else if (chooser) {
+        // The heroes follow the finger: a slide to the left brings the next one.
+        if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'right' : 'left');
+      } else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
       else if (Math.abs(dy) >= Math.abs(dx) * STRAIGHT) hop(dy < 0 ? 'up' : 'down');
     }
   }
@@ -136,6 +185,11 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     swipeHandled = false;
+    // The world waits while the heroes are shown.
+    if (chooser) {
+      chooser.update(dt);
+      return;
+    }
     const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
     stage.update(dt);
@@ -163,10 +217,15 @@ function create(ctx: GameContext): GameInstance {
     update,
     render(r) {
       const pressed = gesture?.pad ?? null;
+      if (chooser) {
+        chooser.draw(r, pressed, solid === null);
+        return;
+      }
       if (solid) solid.drawOver(r, pressed);
       else flat!.draw(r, r.reducedMotion ? world.hog.row : camera, pressed);
+      if (canChoose()) drawChooseButton(r, texts);
     },
-    render3d: solid ? (r3) => solid.draw(r3) : undefined,
+    render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,
     dispose() {
       gesture = null;
       if (!outcome.peek()) keep();

@@ -82,7 +82,7 @@ export const fr: Texts = {
   given: 'Toujours prêt',
   opened: 'Ouvert',
   advance: (done, goal) => `${done} sur ${goal}`,
-  showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore ouvert.`),
+  showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore prêt.`),
   record: (row) => `Record ${row}`,
   outcome: ({ splash, rows, lanterns, record, opened }) => [
     splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',

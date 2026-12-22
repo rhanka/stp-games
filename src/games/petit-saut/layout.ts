@@ -23,9 +23,8 @@ export function padAt(x: number, y: number): Direction | null {
 
 /** Opens the choice of the hero, before the first hop only. */
 export const CHOOSE: Rect = { x: VIEW.width - 134, y: 8, width: 126, height: 50 };
-/** The arrows of the choice, on both sides of the hero. */
-export const PREVIOUS: Rect = { x: 6, y: 190, width: 54, height: 72 };
-export const NEXT: Rect = { x: VIEW.width - 60, y: 190, width: 54, height: 72 };
+/** A tap closer than this to one side of the scene shows the hero that stands there. */
+export const BESIDE = 96;
 /** Takes the hero that is shown. */
 export const TAKE: Rect = { x: 80, y: 412, width: 200, height: 52 };
 
