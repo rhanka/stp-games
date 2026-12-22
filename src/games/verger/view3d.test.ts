@@ -50,6 +50,14 @@ describe('3D view', () => {
     expect(r.calls.length).toBeGreaterThan(0);
   });
 
+  it('stays within the triangle budget on every level, whatever the deal', () => {
+    for (const level of LEVELS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        expect(scene(create3d(level.id, seed)).stats().triangles, `level ${level.id} seed ${seed}`).toBeLessThanOrEqual(50_000);
+      }
+    }
+  });
+
   it('picks back every cell it projects', () => {
     const level = levelById(27);
     const game = create3d(27, 4);
@@ -134,6 +142,46 @@ describe('3D view', () => {
     }
     expect(minRatio, `far/near smallest ${minRatio}`).toBeGreaterThanOrEqual(0.72);
     expect(maxRatio, `far/near largest ${maxRatio}`).toBeLessThanOrEqual(0.88);
+  });
+
+  it('keeps the seeds on the strawberry and the groove on the plum', () => {
+    const level = levelById(1);
+    const run = createRun(level, createRandom(4));
+    const parts = (type: number) => {
+      const view = createView3d({
+        state: () => run,
+        display: () => [{ id: 1, type, special: 'none', x: level.cols / 2, y: level.rows / 2, scale: 1, alpha: 1, leaf: false }],
+        geom: () => boardGeom(level.cols, level.rows),
+        selected: () => new Set(),
+        cursor: () => -1,
+        hint: () => new Set(),
+        pressed: () => -1,
+        crates: () => run.crate.map(() => 0),
+        moss: () => run.moss.map(() => false),
+      });
+      const recorded = createRecordingRenderer3D(meta.view).record({ render3d: (r3) => view.draw(r3) });
+      return (['sphere', 'cone', 'box', 'roundedBox', 'cylinder'] as const)
+        .flatMap((kind) => recorded.shapes(kind))
+        .filter((s) => s.position[1] > 0.1 && Math.hypot(s.position[0], s.position[2]) < 0.6);
+    };
+    const berry = parts(3);
+    const body = berry.find((s) => s.shape === 'cone')!;
+    const seeds = berry.filter((s) => s.shape === 'box' && s.size[0] < 0.1);
+    expect(seeds.length).toBeGreaterThanOrEqual(3);
+    for (const seed of seeds) {
+      const offset = seed.position.map((v, i) => v - body.position[i]);
+      const along = offset.reduce((sum, v, i) => sum + v * body.up[i], 0);
+      const fromAxis = Math.hypot(...offset.map((v, i) => v - along * body.up[i]));
+      const skin = (body.size[0] / 2) * (0.5 - along / body.size[1]);
+      expect(Math.abs(fromAxis - skin), 'the seed sits on the skin').toBeLessThan(0.01);
+    }
+    // The groove is the plum's own oval, a hair larger and much thinner: no straight stick.
+    const plum = parts(2);
+    expect(plum.every((s) => s.shape === 'sphere')).toBe(true);
+    const [skin, groove] = plum.filter((s) => Math.hypot(s.position[0], s.position[2]) < 0.01);
+    expect(groove.position).toEqual(skin.position);
+    expect(groove.up[1] / skin.up[1]).toBeGreaterThan(1);
+    expect(groove.up[1] / skin.up[1]).toBeLessThan(1.1);
   });
 
   it('plays a round by tapping the projected fruits', { timeout: 120_000 }, () => {

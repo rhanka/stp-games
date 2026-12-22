@@ -224,6 +224,12 @@ function drawGarden(r3: Renderer3D, c: Colors, cols: number, rows: number): void
   }
 }
 
+const BERRY_RADIUS = 0.31;
+const BERRY_LENGTH = 0.72;
+const BERRY_TILT = Math.PI * 0.6;
+/** Seeds of the strawberry: distance along its axis from the middle, and turn around it from the top. */
+const BERRY_SEEDS = [[-0.2, -0.5], [-0.2, 0.5], [-0.06, 0], [0.06, -0.6], [0.06, 0.6]] as const;
+
 function fruitColors(c: Colors, type: number): Color {
   return c.fruits[Math.max(0, type) % 6];
 }
@@ -251,47 +257,58 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
   switch (f.type) {
     case 0: // apple: wide and squashed, with a dimple on top
       r3.push();
-      r3.scale(1.04, 0.86, 1.04);
-      r3.sphere(0, 0.38, 0, 0.34, color);
+      r3.scale(1.14, 0.84, 1);
+      r3.sphere(0, 0.38, 0, 0.35, color);
       r3.pop();
-      r3.cylinder(0, 0.68, 0, 0.1, 0.05, withAlpha(c.dark, f.alpha));
-      r3.sphere(-0.15, 0.5, 0.27, 0.09, light);
-      r3.cylinder(0.03, 0.74, 0, 0.035, 0.2, wood);
+      r3.cylinder(0, 0.6, 0, 0.11, 0.05, withAlpha(c.dark, f.alpha));
+      r3.sphere(-0.19, 0.48, 0.2, 0.09, light);
+      r3.cylinder(0.03, 0.68, 0, 0.035, 0.2, wood);
       r3.push();
-      r3.translate(0.14, 0.8, 0);
+      r3.translate(0.14, 0.76, 0);
       r3.rotateY(0.5);
-      r3.box(0.1, 0, 0, 0.3, 0.05, 0.17, leaf, 0.02);
+      r3.box(0.1, 0, 0, 0.3, 0.05, 0.17, leaf);
       r3.pop();
       break;
-    case 1: // pear: tall, narrow top over a round base
-      r3.sphere(0, 0.3, 0, 0.3, color);
-      r3.sphere(0, 0.62, 0, 0.19, color);
-      r3.sphere(-0.13, 0.42, 0.24, 0.08, light);
-      r3.cylinder(0.02, 0.86, 0, 0.032, 0.16, wood);
+    case 1: // pear: leaning back, so its slim neck shows above the round base
+      r3.sphere(0, 0.27, 0.13, 0.27, color);
+      r3.sphere(0, 0.5, -0.14, 0.16, color);
+      r3.sphere(-0.11, 0.42, 0.28, 0.07, light);
       r3.push();
-      r3.translate(0.12, 0.9, 0);
-      r3.rotateY(-0.4);
-      r3.box(0.09, 0, 0, 0.26, 0.05, 0.15, leaf, 0.02);
+      r3.translate(0, 0.64, -0.27);
+      r3.rotateX(-0.75);
+      r3.cylinder(0, 0, 0, 0.03, 0.18, wood);
       r3.pop();
       break;
-    case 2: // plum: tall oval with a deep groove facing the camera
+    case 2: // plum: tall oval; the groove is a thin oval of the same centre, so it hugs the skin
+      r3.push();
+      r3.translate(0, 0.42, 0);
       r3.push();
       r3.scale(0.82, 1.12, 0.82);
-      r3.sphere(0, 0.38, 0, 0.34, color);
+      r3.sphere(0, 0, 0, 0.34, color);
       r3.pop();
-      r3.box(0, 0.4, 0.27, 0.1, 0.58, 0.06, withAlpha(c.dark, f.alpha));
-      r3.box(0.13, 0.4, 0.25, 0.05, 0.5, 0.05, light);
-      r3.sphere(-0.14, 0.52, 0.2, 0.07, light);
+      r3.scale(0.35, 1.18, 0.87);
+      r3.sphere(0, 0, 0, 0.34, withAlpha(c.dark, f.alpha));
+      r3.pop();
+      r3.sphere(-0.14, 0.52, 0.16, 0.07, light);
       break;
-    case 3: // strawberry: a long narrow cone pointing down, calyx on top
+    case 3: // strawberry: lying on its side, tip towards the player, leaves at the back
       r3.push();
-      r3.translate(0, 0.4, 0);
-      r3.rotateX(Math.PI);
-      r3.cone(0, 0, 0, 0.3, 0.8, color);
+      r3.translate(0, 0.34, 0.03);
+      r3.rotateX(BERRY_TILT);
+      r3.cone(0, 0, 0, BERRY_RADIUS, BERRY_LENGTH, color);
+      for (const [along, turn] of BERRY_SEEDS) {
+        // Half sunk in the skin: at this height the cone is just this wide.
+        const skin = BERRY_RADIUS * (0.5 - along / BERRY_LENGTH);
+        r3.box(Math.sin(turn) * skin, along, -Math.cos(turn) * skin, 0.055, 0.08, 0.055, wood);
+      }
+      r3.translate(0, -BERRY_LENGTH / 2, 0);
+      // The leaves cap the shoulder: a ring just wider than the fruit, and eight points.
+      r3.cylinder(0, 0.04, 0, BERRY_RADIUS + 0.02, 0.12, leaf);
+      r3.box(0, 0.03, 0, 0.47, 0.08, 0.47, leaf);
+      r3.rotateY(Math.PI / 4);
+      r3.box(0, 0.03, 0, 0.47, 0.08, 0.47, leaf);
+      r3.cylinder(0, -0.08, 0, 0.035, 0.12, wood);
       r3.pop();
-      r3.cone(0, 0.8, 0, 0.2, 0.2, leaf);
-      r3.box(-0.12, 0.42, 0.27, 0.07, 0.07, 0.04, light);
-      r3.box(0.13, 0.3, 0.24, 0.07, 0.07, 0.04, light);
       break;
     case 4: // cherries: a pair of small balls on joining stems, unmistakable
       r3.sphere(-0.18, 0.24, 0.06, 0.22, color);
@@ -309,10 +326,9 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
       r3.push();
       r3.translate(0.17, 0.74, 0);
       r3.rotateY(0.4);
-      r3.box(0.1, 0, 0, 0.3, 0.05, 0.16, leaf, 0.02);
+      r3.box(0.1, 0, 0, 0.3, 0.05, 0.16, leaf);
       r3.pop();
       r3.sphere(-0.26, 0.32, 0.2, 0.07, light);
-      r3.sphere(0.12, 0.32, 0.14, 0.07, light);
       break;
     default: // grapes
       r3.sphere(-0.19, 0.24, 0.08, 0.2, color);
@@ -320,12 +336,11 @@ function drawFruit3D(r3: Renderer3D, c: Colors, f: DisplayFruit, wx: number, wz:
       r3.sphere(0, 0.24, -0.14, 0.2, color);
       r3.sphere(0, 0.5, -0.02, 0.2, color);
       r3.sphere(-0.26, 0.32, 0.18, 0.07, light);
-      r3.sphere(0.12, 0.56, 0.12, 0.06, light);
       r3.cylinder(0.02, 0.72, -0.02, 0.032, 0.18, wood);
       r3.push();
       r3.translate(0.13, 0.8, -0.02);
       r3.rotateY(0.6);
-      r3.box(0.09, 0, 0, 0.28, 0.05, 0.16, leaf, 0.02);
+      r3.box(0.09, 0, 0, 0.28, 0.05, 0.16, leaf);
       r3.pop();
       break;
   }
