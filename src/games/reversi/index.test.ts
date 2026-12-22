@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest';
+import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import gameModule, { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, VIEW_HEIGHT, cellCenter } from './index';
+import { applyMove, countDiscs, indexOf, initialBoard, legalMoves, opponent, resolveTurn } from './rules';
+import type { Board, Player } from './rules';
+
+function tapCell(game: ReturnType<typeof gameModule.create>, index: number): void {
+  const centre = cellCenter(index);
+  tap(game, centre.x, centre.y);
+}
+
+/** Centre of the cursor square as drawn (its stroked accent rect), or null when no cursor is drawn. */
+function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; y: number } | null {
+  const r = createRecordingRenderer(gameModule.meta.view);
+  game.render(r);
+  for (const call of r.calls) {
+    if (call.method !== 'rect') continue;
+    const [x, y, width, height, , options] = call.args;
+    if (width === CELL_SIZE - 6 && height === CELL_SIZE - 6 && options?.stroke === 3) {
+      return { x: x + width / 2, y: y + height / 2 };
+    }
+  }
+  return null;
+}
+
+function luminance(color: readonly number[]): number {
+  const linear = (channel: number): number =>
+    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2]);
+}
+
+describe('meta', () => {
+  it('describes a 1-2 player game on a portrait view with level choices', () => {
+    expect(gameModule.meta.id).toBe('reversi');
+    expect(gameModule.meta.players).toBe('1-2');
+    expect(gameModule.meta.view.width).toBeGreaterThan(0);
+    expect(gameModule.meta.options?.[0].choices.map((choice) => choice.value)).toEqual([
+      'facile',
+      'confirme',
+      'duo',
+    ]);
+  });
+});
+
+describe('render', () => {
+  it('draws both disc symbols by name, live counts and hints, with no restart button', () => {
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    game.render(r);
+    const texts = r.texts();
+    expect(texts).toContain('Disque point');
+    expect(texts).toContain('Disque losange');
+    expect(texts.filter((text) => text === '2')).toHaveLength(2);
+    expect(texts).not.toContain('Nouvelle partie');
+    expect(texts.some((text) => text.includes('coup légal suivant'))).toBe(true);
+    // Four discs on the board plus two miniature discs on the cards.
+    expect(r.calls.filter((call) => call.method === 'circle').length).toBeGreaterThanOrEqual(6);
+    expect(r.calls.some((call) => call.method === 'poly')).toBe(true);
+  });
+
+  it('keeps the board wide and the view short enough to scale by width at 360 px', () => {
+    expect(BOARD_LEFT + BOARD_SIZE).toBeGreaterThanOrEqual(gameModule.meta.view.width - 4);
+    expect(VIEW_HEIGHT).toBeLessThanOrEqual(560);
+    expect(BOARD_TOP + BOARD_SIZE).toBeLessThan(VIEW_HEIGHT);
+  });
+
+  it('draws the settled position under reduced motion, even mid-animation', () => {
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    tapCell(game, indexOf(2, 4));
+    advance(game, 0.05);
+    const settled = createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true });
+    game.render(settled);
+    expect(settled.calls.length).toBeGreaterThan(0);
+    expect(game.status.value).toBe('1 disque retourné.');
+    // Placed disc (2,4) and flipped disc (3,4) drawn at full size in their final state.
+    for (const index of [indexOf(2, 4), indexOf(3, 4)]) {
+      const centre = cellCenter(index);
+      const drawn = settled.calls.some(
+        (call) =>
+          call.method === 'circle' &&
+          call.args[0] === centre.x &&
+          call.args[1] === centre.y &&
+          call.args[2] === 18 &&
+          call.args[3].join(',') === testTheme.pieces[0].join(','),
+      );
+      expect(drawn).toBe(true);
+    }
+  });
+
+  it('draws a readable checkerboard and grid in the light theme', () => {
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const r = createRecordingRenderer(gameModule.meta.view);
+    game.render(r);
+    const squares = r.calls.filter(
+      (call) => call.method === 'rect' && call.args[2] === CELL_SIZE && call.args[3] === CELL_SIZE && !call.args[5]?.radius,
+    );
+    expect(squares).toHaveLength(64);
+    const fills = [...new Set(squares.map((call) => (call.method === 'rect' ? call.args[4].join(',') : '')))];
+    expect(fills).toHaveLength(2);
+    const tones = fills.map((fill) => fill.split(',').map(Number));
+    const [hi, lo] = tones.map(luminance).sort((a, b) => b - a);
+    expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(1.4);
+    const lines = r.calls.filter((call) => call.method === 'line');
+    expect(lines.length).toBe(14);
+    expect(lines.every((call) => call.method === 'line' && call.args[5].join(',') === testTheme.borderStrong.join(','))).toBe(true);
+  });
+});
+
+describe('playing moves', () => {
+  it('places and flips by touch, and refuses an illegal square', () => {
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    tapCell(game, indexOf(0, 0));
+    expect(game.status.value).toContain('Coup illégal');
+    expect(game.score.value).toBe(2);
+
+    tapCell(game, indexOf(2, 4));
+    expect(game.score.value).toBe(4);
+    expect(game.status.value).toBe('1 disque retourné.');
+    advance(game, 1);
+    expect(game.status.value).toContain('Joueur 2');
+  });
+
+  it('plays on release, not on touch down, and aims at the nearest legal square', () => {
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const centre = cellCenter(indexOf(2, 4));
+    game.input({ type: 'pointer', phase: 'down', x: centre.x, y: centre.y });
+    expect(game.score.value).toBe(2);
+    game.input({ type: 'pointer', phase: 'up', x: centre.x, y: centre.y });
+    expect(game.score.value).toBe(4);
+
+    // A release just left of the border with (2,4) is half a cell from its centre: aim assist plays it.
+    const assisted = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    tap(assisted, BOARD_LEFT + 4 * CELL_SIZE - 1, centre.y);
+    expect(assisted.score.value).toBe(4);
+    expect(assisted.status.value).toBe('1 disque retourné.');
+  });
+
+  it('plays by keyboard: arrows wrap, primary plays, secondary cycles legal moves', () => {
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    // The cursor starts on a legal move; step right onto an illegal square and try.
+    press(game, 'right');
+    press(game, 'primary');
+    expect(game.score.value).toBe(2);
+    // Secondary cycles on to the next legal move instead of always the first.
+    press(game, 'secondary');
+    expect(cursorCentre(game)).toEqual(cellCenter(indexOf(3, 5)));
+    press(game, 'secondary');
+    expect(cursorCentre(game)).toEqual(cellCenter(indexOf(4, 2)));
+    press(game, 'primary');
+    expect(game.score.value).toBe(4);
+    advance(game, 1);
+    // Wrap-around verified on the drawn cursor: top row up lands on the bottom row.
+    const wrapped = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    press(wrapped, 'up');
+    press(wrapped, 'up');
+    expect(cursorCentre(wrapped)).toEqual(cellCenter(indexOf(0, 4)));
+    press(wrapped, 'up');
+    expect(cursorCentre(wrapped)).toEqual(cellCenter(indexOf(7, 4)));
+  });
+
+  it('holds the flip message under reduced motion instead of flashing it for one frame', () => {
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    game.render(createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true }));
+    tapCell(game, indexOf(2, 4));
+    advance(game, 0.5);
+    expect(game.status.value).toBe('1 disque retourné.');
+    advance(game, 1);
+    expect(game.status.value).toContain('Au tour du Joueur 2');
+  });
+
+  it('does not restart when the old button area is tapped: the shell owns restarting', () => {
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    tapCell(game, indexOf(2, 4));
+    expect(game.score.value).toBe(4);
+    tap(game, 180, 572);
+    expect(game.score.value).toBe(4);
+    expect(game.outcome.value).toBeNull();
+    expect(game.status.value).toBe('1 disque retourné.');
+  });
+});
+
+describe('computer opponent', () => {
+  it('answers inside update at both levels and hands the turn back', () => {
+    for (const mode of ['facile', 'confirme'] as const) {
+      const game = gameModule.create(createTestContext({ seed: 9, meta: gameModule.meta, options: { mode } }));
+      tapCell(game, indexOf(2, 4));
+      expect(game.score.value).toBe(4);
+      advance(game, 8);
+      // The computer placed a disc and flipped at least one: six discs on the board in total.
+      const yours = game.score.value ?? -1;
+      expect(yours).toBeLessThan(4);
+      expect(game.status.value).toContain('À vous de jouer');
+      expect(game.outcome.value).toBeNull();
+    }
+  });
+});
+
+describe('full rounds', () => {
+  it('drives a two-player round through input/update to a non-null outcome', () => {
+    const game = gameModule.create(createTestContext({ seed: 7, meta: gameModule.meta, options: { mode: 'duo' } }));
+    let board: Board = initialBoard();
+    let player: Player = 0;
+    for (let turn = 0; turn < 80 && !game.outcome.value; turn++) {
+      advance(game, 2.5);
+      if (game.outcome.value) break;
+      const resolution = resolveTurn(board, player);
+      expect(resolution.kind).not.toBe('end');
+      if (resolution.kind === 'pass') {
+        player = resolution.player;
+      }
+      const moves = legalMoves(board, player);
+      expect(moves.length).toBeGreaterThan(0);
+      const move = moves[0];
+      tapCell(game, move.index);
+      // The outcome is set only after the last flip animation, never at commit time.
+      expect(game.outcome.value).toBeNull();
+      const applied = applyMove(board, player, move.index);
+      expect(applied).not.toBeNull();
+      board = applied!.board;
+      player = opponent(player);
+      expect(game.score.value).toBe(countDiscs(board)[0]);
+    }
+    advance(game, 2);
+    expect(game.outcome.value).not.toBeNull();
+    const counts = countDiscs(board);
+    expect(game.outcome.value!.result).toBe('finished');
+    // Duo carries no single score: the shell would append the first player's count as "the" score.
+    expect(game.outcome.value!.score).toBeUndefined();
+    expect(game.outcome.value!.message).toContain(`${counts[0]}`);
+    expect(game.outcome.value!.message).toContain(`${counts[1]}`);
+    expect(game.outcome.value!.message.length).toBeLessThanOrEqual(38);
+    expect(game.status.value.length).toBeLessThanOrEqual(38);
+  });
+
+  it('holds a forced-pass message long enough to read, even under reduced motion', () => {
+    let found: string | null = null;
+    let foundGame: ReturnType<typeof gameModule.create> | null = null;
+    for (let seed = 1; seed <= 16 && !found; seed++) {
+      const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta, options: { mode: 'duo' } }));
+      // Cache the reduced-motion preference so the pass runs under it.
+      game.render(createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true }));
+      let board: Board = initialBoard();
+      let player: Player = 0;
+      let state = seed * 2654435761 % 2147483648;
+      const rand = (): number => {
+        state = (state * 1103515245 + 12345) % 2147483648;
+        return state / 2147483648;
+      };
+      for (let turn = 0; turn < 70 && !found && !game.outcome.value; turn++) {
+        for (let chunk = 0; chunk < 12; chunk++) {
+          advance(game, 0.6);
+          if (game.outcome.value) break;
+          if (game.status.value.includes('passe')) {
+            found = game.status.value;
+            foundGame = game;
+            break;
+          }
+          if (game.status.value.startsWith(`Au tour du Joueur ${player + 1}`)) break;
+        }
+        if (found || game.outcome.value) break;
+        const resolution = resolveTurn(board, player);
+        if (resolution.kind === 'pass') player = resolution.player;
+        const moves = legalMoves(board, player);
+        if (moves.length === 0) break;
+        const move = moves[Math.floor(rand() * moves.length)];
+        tapCell(game, move.index);
+        const applied = applyMove(board, player, move.index);
+        if (!applied) break;
+        board = applied.board;
+        player = opponent(player);
+      }
+    }
+    expect(found).not.toBeNull();
+    expect(found!.length).toBeLessThanOrEqual(38);
+    // Half a second later the old reduced-motion hold (0.3 s) would already be gone.
+    advance(foundGame!, 0.5);
+    expect(foundGame!.status.value).toBe(found);
+    advance(foundGame!, 3);
+    expect(foundGame!.status.value).toContain('Au tour du Joueur');
+  });
+
+  it('drives a solo round against the computer to a non-null outcome', () => {
+    const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, options: { mode: 'facile' } }));
+    // Aim assist (secondary) plus primary plays a legal move whenever it is the human turn;
+    // advance() lets the computer search, flip animation and any automatic pass run their course.
+    for (let turn = 0; turn < 300 && !game.outcome.value; turn++) {
+      advance(game, 6);
+      if (game.outcome.value) break;
+      press(game, 'secondary');
+      press(game, 'primary');
+    }
+    advance(game, 2);
+    expect(game.outcome.value).not.toBeNull();
+    expect(['won', 'lost', 'draw']).toContain(game.outcome.value!.result);
+  });
+});
