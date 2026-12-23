@@ -55,7 +55,9 @@ export interface Shown {
   bodies: Body[];
   /** The text of the page, in words. */
   sentences: readonly string[];
-  /** Grows when the text, or what is underlined in it, changes: the page is laid out again. */
+  /** What to do, over the text, or ''. */
+  task: string;
+  /** Grows when the text, what is over it or what is underlined in it changes: the page is laid out again. */
   edition: number;
   under: readonly Range[];
   /** Sentences that are lit: for the thing that is chosen, or because the story is there. */

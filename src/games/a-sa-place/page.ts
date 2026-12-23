@@ -4,6 +4,9 @@ import { tied } from '../../core/words';
 import type { Renderer } from '../../gl/types';
 
 export const PAPER: Rect = { x: 6, y: 2, width: 324, height: 112 };
+/** Over the text, when the page has a line that says what to do: then the text has the rest of the paper. */
+export const TASK: Rect = { x: 6, y: 4, width: 324, height: 23 };
+export const UNDER_TASK: Rect = { x: 6, y: 25, width: 324, height: 89 };
 /** What the room shows after a mistake, and what to do: on the tray, which is empty then. */
 export const STRIP: Rect = { x: 8, y: 373, width: 320, height: 68 };
 /** The same when things wait there: in the place of the button, which has nothing to do until something moves. */
@@ -82,6 +85,20 @@ export function layOut(r: Measure, sentences: readonly string[], ranges: readonl
     run.y = top + run.y * line;
   }
   return { size, line, runs: found.runs, under: ranges.flatMap((range) => underline(r, found.runs, size, range)) };
+}
+
+/** Whether each sentence begins its own line. */
+const isApart = ({ runs }: Layout) => runs.every((run, i) => i === 0 || run.sentence === runs[i - 1].sentence || run.y > runs[i - 1].y);
+
+/** The text of a page and the line over it. Under this line, closer lines come before sentences that follow one another. A text that needs the whole paper has it: this line is then for the status only. */
+export function layOutPage(r: Measure, task: string, sentences: readonly string[], ranges: readonly Range[]): { task: Layout | null; text: Layout } {
+  if (task !== '') {
+    const wide = layOut(r, sentences, ranges, UNDER_TASK);
+    const close = isApart(wide) ? wide : layOut(r, sentences, ranges, UNDER_TASK, 22, TICK, CLOSE);
+    const text = isApart(close) ? close : wide;
+    if (text.runs[text.runs.length - 1].y + text.line / 2 <= UNDER_TASK.y + UNDER_TASK.height - 2) return { task: layOut(r, [task], [], TASK, SMALLEST, 0, CLOSE), text };
+  }
+  return { task: null, text: layOut(r, sentences, ranges) };
 }
 
 function underline(r: Measure, runs: readonly Run[], size: number, { sentence, from, to }: Range): { x: number; y: number; width: number }[] {
