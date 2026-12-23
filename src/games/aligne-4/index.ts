@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameView, InputEvent, Outcome, Renderer } from '../../core/contract';
+import { isSettled } from '../../gl3d/board/seat';
 import type { Renderer3D } from '../../gl3d/types';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createThinker, type Level, type Thinker } from './computer';
@@ -41,6 +42,9 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(turnText());
   const outcome = signal<Outcome | null>(null);
   const turn = signal<0 | 1>(player === 1 ? 0 : 1);
+
+  /** An arrow goes to the next column on that side of the screen. */
+  const move = (across: 1 | -1) => select(Math.min(COLUMNS - 1, Math.max(0, column + solid.step(across))));
 
   const canPlay = () => !falling && !ending && player !== computer;
 
@@ -117,8 +121,8 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     if (event.type === 'action' && event.phase === 'down') {
-      if (event.action === 'left') select(Math.max(0, column - 1));
-      else if (event.action === 'right') select(Math.min(COLUMNS - 1, column + 1));
+      if (event.action === 'left') move(-1);
+      else if (event.action === 'right') move(1);
       else if ((event.action === 'primary' || event.action === 'down') && canPlay()) play(column);
     } else if (event.type === 'pointer') {
       if (event.phase === 'down') pressed = canPlay(); // a press during another turn does not count later
@@ -144,7 +148,7 @@ function create(ctx: GameContext): GameInstance {
       if (falling.y >= centreY(Math.floor(falling.cell / COLUMNS))) land(falling.cell);
     } else if (ending) {
       ending.delay -= dt;
-      if (ending.delay <= 0) outcome.value = ending.outcome;
+      if (ending.delay <= 0 && isSettled(camera, -ending.delay)) outcome.value = ending.outcome;
     } else if (thinker) {
       const target = thinker.think();
       if (target !== null) {

@@ -77,8 +77,9 @@ describe.each(named(inRoom))('%s, in its room', (_, module) => {
         const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      // The grid of Aligne 4 has no number: only the help. Reversi has it too, and three texts on each of its two plates.
-      expect(written).toBeGreaterThan(module.meta.id === 'aligne-4' ? 0 : module.meta.id === 'reversi' ? 6 : 10);
+      // The grid of Aligne 4 has no number: only the help, all of it. Reversi has it too, and three texts on each of its two plates.
+      if (module.meta.id === 'aligne-4') expect(r.texts()).toEqual(['Glisse la table pour tourner autour de la grille.']);
+      else expect(written).toBeGreaterThan(module.meta.id === 'reversi' ? 6 : 10);
     });
   });
 });

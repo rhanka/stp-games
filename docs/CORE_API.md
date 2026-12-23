@@ -14,7 +14,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
 | `pickRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
 | `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `createOpenSpots`, `projectBadge`, `projectLabel`, `firstSides`, `followSides`, `drawBoard`, `drawTable`, `drawArc`, `pushPiece`, marks | `../../gl3d/board/board` |
-| `seatColors`, `createArc`, `drawHelp` | `../../gl3d/board/seat` |
+| `seatColors`, `createArc`, `createHelp`, `drawGround`, `isSettled` | `../../gl3d/board/seat` |
+| `seenStep` | `../../gl3d/board/keys` |
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
@@ -273,8 +274,11 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **View**: `shown` and `moved` are the signals of `GameView`; `turn` takes two fingers and keys; `reset` comes back; `show` changes the view.
 - **Change of view**: with `flat`, the place of the 2D board, the camera rises and flattens until its squares lie exactly on it, in half a second.
   `depth` goes from 1 to 0: give `1 - depth` and `home` to `pushPiece`, and tall pieces lie down; a disc needs neither. `ink` is the opacity of the 2D drawing over the scene.
-  The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. Call `endChange` before
-  the `outcome`, because `update` stops there.
+  The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. `update` stops at
+  the `outcome`: set it once `isSettled` (`seat.ts`) is true, so that the camera has reached its end. Call `endChange` when a game cannot wait.
+- **Clock**: wait for the discs that turn in the scene as long as it was shown since the move, also when the player goes to 2D meanwhile.
+- **Arrow keys**: `seenStep(size, yaw, across, down)` gives the step on the board for an arrow of the screen, with the yaw of the camera as it is shown now:
+  the nearest of the four sides decides. On one row, left and right change sides behind the board, and exactly from the side they are those of the front.
 - **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
 - **Marks**: `createOpenSpots` gives `findOpenSpot` for each square and lets a mark glide while the board turns.
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
