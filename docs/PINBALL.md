@@ -48,7 +48,7 @@ is allowed and never blocks the flippers.
 | Option | Choices | Note |
 | --- | --- | --- |
 | `table` | the ten stories, default `ile-au-tresor` | big pictures, one per story |
-| `niveau` | `tranquille` Calm, `classique` Classic (default), `vif` Quick | see 4.4 |
+| `niveau` | `facile` Easy, `moyen` Medium (default), `difficile` Hard: the levels calm, classic and quick of this page | see 4.4 |
 | `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
 | `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
 
@@ -197,7 +197,7 @@ ways. With `swap`, the ramp changes for another one after each ride. With `lands
 | Times a target must be hit | first number of `count` | second | third |
 
 The help never changes the speed and never helps a shot that misses by more than its angle: the player keeps the merit. It is written in the rules of the game, in
-one sentence: "At the calm level, a good shot bends a little towards its goal."
+one sentence, in both languages: "Easy and Medium: a good shot bends a little towards its goal. Hard: never."
 
 ## 5. A table is data
 

@@ -15,9 +15,10 @@ export const COMMON = {
       'La flèche ambre montre le but du moment.',
       'Une balle ne se perd qu’entre les deux flippers.',
       'Quatre étapes, et l’histoire est racontée.',
+      'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
     ],
     options: {
-      table: 'Histoire', niveau: 'Niveau', tranquille: 'Tranquille', classique: 'Classique', vif: 'Vif',
+      table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
       doigts: 'Flippers', cotes: 'Un par côté', ensemble: 'Les deux ensemble', vue: 'Vue',
     },
     tutorial: [
@@ -41,9 +42,10 @@ export const COMMON = {
       'The amber arrow shows the goal of the moment.',
       'A ball is lost only between the two flippers.',
       'Four steps, and the story is told.',
+      'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
     ],
     options: {
-      table: 'Story', niveau: 'Level', tranquille: 'Calm', classique: 'Classic', vif: 'Quick',
+      table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',
       doigts: 'Flippers', cotes: 'One on each side', ensemble: 'Both together', vue: 'View',
     },
     tutorial: [

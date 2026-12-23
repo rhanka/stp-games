@@ -12,7 +12,7 @@ export interface Common {
   readonly learning: string;
   readonly rules: readonly string[];
   /** Labels of the options `table`, `niveau`, `doigts` and `vue`, and of their choices. */
-  readonly options: Readonly<Record<'table' | 'niveau' | 'tranquille' | 'classique' | 'vif' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
+  readonly options: Readonly<Record<'table' | 'niveau' | 'facile' | 'moyen' | 'difficile' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
   /** Launcher, left, right, goal, push. `keys`: the same gesture with the keyboard. */
   readonly tutorial: readonly { readonly text: string; readonly keys?: string }[];
   readonly status: {
@@ -46,9 +46,10 @@ export const COMMON: Readonly<Record<Lang, Common>> = {
       'La flèche ambre montre le but du moment.',
       'Une balle ne se perd qu’entre les deux flippers.',
       'Quatre étapes, et l’histoire est racontée.',
+      'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
     ],
     options: {
-      table: 'Histoire', niveau: 'Niveau', tranquille: 'Tranquille', classique: 'Classique', vif: 'Vif',
+      table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
       doigts: 'Flippers', cotes: 'Un par côté', ensemble: 'Les deux ensemble', vue: 'Vue',
     },
     tutorial: [
@@ -77,9 +78,10 @@ export const COMMON: Readonly<Record<Lang, Common>> = {
       'The amber arrow shows the goal of the moment.',
       'A ball is lost only between the two flippers.',
       'Four steps, and the story is told.',
+      'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
     ],
     options: {
-      table: 'Story', niveau: 'Level', tranquille: 'Calm', classique: 'Classic', vif: 'Quick',
+      table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',
       doigts: 'Flippers', cotes: 'One on each side', ensemble: 'Both together', vue: 'View',
     },
     tutorial: [

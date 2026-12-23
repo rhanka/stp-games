@@ -29,7 +29,7 @@ const drop = (x: number): PartDef => ({ kind: 'drop', p: [[x - 0.5, 7], [x + 0.5
 
 it('starts with a ball on the launcher and the first goals lit', () => {
   const round = createRound(compile(TABLES['treasure-island']), 1);
-  expect(round).toMatchObject({ step: 0, score: 0, balls: 3, save: 10, told: false, over: false, left: [{ id: 'chest', count: 3 }] });
+  expect(round).toMatchObject({ step: 0, score: 0, balls: 3, save: 10, told: false, over: false, total: 3, left: [{ id: 'chest', count: 3 }] });
   expect(round.events).toEqual([{ type: 'served' }]);
   expect(round.sim.goals).toEqual([{ x: -3.8, z: 11.7 }]);
   expect([round.wants('chest'), round.wants('plank')]).toEqual([true, false]);
@@ -40,11 +40,12 @@ it('tells a story: goals, steps, points, then the end', () => {
     { id: 'one', goals: [{ id: 'a', count: 2 }, { id: 'b' }] }, { id: 'two', goals: [{ id: 'c' }] },
   ]);
   expect(shoot(round, 'a')).toEqual([{ type: 'goal', id: 'a', left: 1 }]);
+  expect(round.total).toBe(3); // it does not go down with what is left
   expect(shoot(round, 'a')).toEqual([{ type: 'goal', id: 'a', left: 0 }]);
   expect(shoot(round, 'a')).toEqual([]);
   expect([round.wants('a'), round.wants('b'), round.wants('c')]).toEqual([false, true, false]);
   expect(shoot(round, 'b')).toEqual([{ type: 'goal', id: 'b', left: 0 }, { type: 'step', step: 0 }]);
-  expect([round.step, round.wants('c')]).toEqual([1, true]);
+  expect([round.step, round.total, round.wants('c')]).toEqual([1, 1, true]);
   expect(shoot(round, 'c')).toEqual([{ type: 'goal', id: 'c', left: 0 }, { type: 'step', step: 1 }, { type: 'told' }]);
   expect(round.told).toBe(true);
   expect(round.score).toBe(5 * POINTS.target + 4 * POINTS.goal + 2 * POINTS.step + POINTS.story + 2 * POINTS.spare);

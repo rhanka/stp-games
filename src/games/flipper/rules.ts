@@ -42,6 +42,8 @@ export interface Round {
   balls: number;
   /** Goals of the step. */
   left: Goal[];
+  /** How many times the goals of the step had to be reached when it began: the "3" of "1 sur 3". */
+  total: number;
   /** Seconds during which a lost ball still comes back. */
   save: number;
   told: boolean;
@@ -65,6 +67,7 @@ export function createRound(world: World, seed = 1): Round {
   const round: Round = {
     sim, step: 0, score: 0, balls: level.balls,
     left: [],
+    total: 0,
     save: 0,
     told: false, over: false,
     events: [],
@@ -88,6 +91,7 @@ export function createRound(world: World, seed = 1): Round {
     const s = table.story[n];
     round.step = n;
     round.left = s.goals.map((g) => ({ ...g, count: (typeof g.count === 'object' ? g.count[LEVEL[levelName]] : g.count) ?? 1 }));
+    round.total = round.left.reduce((sum, { count }) => sum + count, 0);
     sim.feel = { pull: 1, drag: 0, ...s.feel };
     if (s.size) sim.size = s.size;
     for (const id of gust?.ids ?? []) sim.set(id, false);
