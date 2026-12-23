@@ -1,5 +1,7 @@
 # Brinquebale!
 
+**Superseded by [KART_DIRECTION.md](KART_DIRECTION.md)**, which keeps this world and turns the loop into a descent. Kept for its measures and its ideas for later versions.
+
 Design of the racing game that replaces `src/games/course/`. The three key frames are in [kart-frames.html](kart-frames.html).
 
 How to read the numbers. **(m)** is measured by a simulation written for this document: 510 lines of physics, fixed step of 1/60 s, computer thumbs that make one gesture at a
