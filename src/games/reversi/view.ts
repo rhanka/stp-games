@@ -169,5 +169,5 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     const centre = cellCenter(cursor);
     drawMarkBox(r, centre.x - CELL_SIZE / 2 + 2, centre.y - CELL_SIZE / 2 + 2, CELL_SIZE - 4, CELL_SIZE - 4);
   }
-  r.text(worded(HELP), VIEW_WIDTH / 2, BOARD_TOP + BOARD_SIZE + 19, 13, woods.ink);
+  r.text(worded(HELP), VIEW_WIDTH / 2, BOARD_TOP + BOARD_SIZE + 19.5, 12, woods.ink);
 }
