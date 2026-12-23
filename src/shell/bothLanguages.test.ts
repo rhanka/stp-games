@@ -16,7 +16,7 @@ const FOREIGN = { fr: ENGLISH, en: FRENCH };
 /** Names, a word that English has kept with its accent, a move of chess, and the accents that a rule speaks of. */
 const ANYWHERE = /Barnabé|Léo|Pépin|Zélie|Yaël|Délia|[Cc]afé|[Ee]n passant|such as ç with C or ê with E|^(?:fr|en)$|\{\w+\}/g;
 /** The same word in both languages. */
-const SAME = [...SAME_TITLES, 'Nox', 'Vesper', 'Bison', 'Moka', 'Suie', 'Croc', 'Bulldog', 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 12'];
+const SAME = [...SAME_TITLES, 'Nox', 'Vesper', 'Bison', 'Moka', 'Suie', 'Croc', 'Bulldog', 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 7'];
 /** Games whose words to read or to write have their own option. The words of the other language are then meant to be there. */
 const WORDS = 'langue';
 

@@ -67,7 +67,9 @@ interface Coming {
 export function createLibrary() {
   let device: Device;
   const entries = signal<ReadonlyMap<string, Entry>>(new Map());
-  let scene: readonly PackFile[] = [];
+  let early: readonly PackFile[] = [];
+  /** Paths of the rest of the shell. */
+  let shell: ReadonlySet<string> = new Set();
   /** By path. Two games, or a game and the page, can need the same file at the same time: it is asked for once. */
   const coming = new Map<string, Coming>();
 
@@ -249,10 +251,11 @@ export function createLibrary() {
   }
 
   const library = {
-    /** Takes the list of the files that the page holds, with those of the 3D part, and looks at what is stored. */
-    async open(packs: readonly Pack[], given: Device, sceneFiles: readonly PackFile[] = []) {
+    /** Takes the list of the files that the page holds, with those that it wants early and those of the rest of the shell, and looks at what is stored. */
+    async open(packs: readonly Pack[], given: Device, earlyFiles: readonly PackFile[] = [], shellFiles: readonly PackFile[] = []) {
       device = given;
-      scene = sceneFiles;
+      early = earlyFiles;
+      shell = new Set(shellFiles.map(([path]) => path));
       entries.value = new Map(packs.map((pack) => {
         const total = sum(pack.files);
         return [pack.id, { pack, total, state: signal<PackState>({ phase: 'absent', missing: total }), work: null }];
@@ -277,10 +280,10 @@ export function createLibrary() {
     isLarge: (id: string): boolean => entries.value.get(id)?.pack.large ?? false,
     /** Ids of the games of this size, without their parts. */
     ids: (large: boolean): string[] => [...entries.value.values()].filter(({ pack }) => !pack.part && (pack.large ?? false) === large).map(({ pack }) => pack.id),
-    /** Bytes of all the small games. A file that several of them share counts once. */
+    /** Bytes of all the small games. A file that several of them share counts once. The rest of the shell is in their lists, and belongs to the app: it does not count. */
     smallTotal: computed(() => {
       const files = new Map([...entries.value.values()].flatMap(({ pack }) => (pack.large || pack.part ? [] : pack.files.map((file) => [file[0], file[2]] as const))));
-      return [...files.values()].reduce((total, size) => total + size, 0);
+      return [...files].reduce((total, [path, size]) => (shell.has(path) ? total : total + size), 0);
     }),
     /** A download is under way: loading the page again would cut it. */
     busy: computed(() => [...entries.value.values()].some(({ state }) => state.value.phase === 'loading')),
@@ -322,16 +325,16 @@ export function createLibrary() {
     },
 
     /**
-     * Downloads the 3D part before any game needs it, unless it is there. Resolves with the addresses of its files, or with none when they
-     * are not all on the device: nobody waits for it, and a 3D game, which has the same files in its list, will ask again and say what is
+     * Downloads the rest of the shell and the 3D part before any game needs them, unless they are there. Resolves with the addresses of its files, or with none when they
+     * are not all on the device: nobody waits for it, and a game, which has the same files in its list, will ask again and say what is
      * wrong. It does not count as `busy`: a new version does not wait for it.
      */
-    async ensureScene(): Promise<string[]> {
+    async ensureEarly(): Promise<string[]> {
       const { signal: never } = new AbortController();
-      await Promise.allSettled(scene.map(async (file) => {
+      await Promise.allSettled(early.map(async (file) => {
         if (!(await isStored(file))) await obtain(file, never, () => {});
       }));
-      return (await Promise.all(scene.map(isStored))).every(Boolean) ? scene.map(([path]) => address(path)) : [];
+      return (await Promise.all(early.map(isStored))).every(Boolean) ? early.map(([path]) => address(path)) : [];
     },
 
     /** Stops a download. What is already stored stays, for the next time. */

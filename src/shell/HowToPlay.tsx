@@ -4,10 +4,10 @@ import { createTutorial, type Tutorial } from '../core/tutorial';
 import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
+import { placeOf } from './look';
 import { texts } from './pageTexts';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
-import { placeOf } from './theme/places';
 
 interface HelpActions {
   playLabel: string;
@@ -82,7 +82,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
   const position = texts.stepOf(index + 1, steps.length);
   return (
     <main class="g-theme play">
-      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
+      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta)}`) }} />
       <div class="play-body play-lesson" ref={body}>
         <header class="play-bar">
           <button type="button" class="g-round" onClick={onLeave}><Icon name="close" /><span class="visually-hidden">{texts.close}</span></button>

@@ -6,6 +6,7 @@ import { Capsule } from './Capsule';
 import { MESSAGE_ID } from './components';
 import { EndPanel } from './EndPanel';
 import { GameCanvas } from './GameCanvas';
+import { placeOf } from './look';
 import { RoundNotice } from './learning/MinutesText';
 import { createRoundMessage, type RoundMessage, toldBy } from './message';
 import { expireNews, viewNews } from './openView';
@@ -15,7 +16,6 @@ import { texts } from './roundTexts';
 import type { Rank } from './startPlan';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
-import { placeOf } from './theme/places';
 import { ViewControls } from './ViewControls';
 import { ListenButton, VoicePaper } from './voice/VoiceControls';
 
@@ -72,7 +72,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
 
   return (
     <main class={`g-theme play${phase === 'ended' ? ' play-ended' : ''}${Panel ? ' play-told' : ''}`}>
-      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
+      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta)}`) }} />
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
           <h1 class="visually-hidden">{meta.title}</h1>

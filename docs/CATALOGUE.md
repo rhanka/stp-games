@@ -20,9 +20,9 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
 - A game closed by the [time limits](TIME_LIMITS.md) or by the [educational mode](LEARNING_MODE.md) says so on its box, with the time when it
   opens again. Its page gives the reason, and other games to play.
-- The game of the week is the number of the week modulo the number of games that have a large picture (`FEATURED` in `theme/places.ts`): no server is
+- The game of the week is the number of the week modulo the number of games that have a large picture (`theme/pictures/hero-<id>-light.webp` and `-dark`): no server is
   asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
-- The colour of a box is in `bands.ts`. A game that is not there gets one of the same colours, always the same.
+- The colour of a box is in the folder of the game, `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game that names none gets one of the house, always the same.
 
 ## Start of a game
 
@@ -33,7 +33,7 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
   on two columns above four.
 - A ladder (`rungs: true`) is a level with a number for each rung, five on a line. Its end panel says "Échelon 4 sur 10", without stars, and proposes the
   rung under after a loss.
-- `theme/places.ts` says which games are in the garden. Every other one is at the table of the living room.
+- A game played in the garden says so in its `look.ts`. Every other one is at the table of the living room.
 - The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away, with "Image" for a game in 3D.
 - When two people play (the levels wait for the value `ordinateur`), the level keeps its place and says "Chacun son tour". A size of grid that has
   one level only shows none: there is nothing to choose.

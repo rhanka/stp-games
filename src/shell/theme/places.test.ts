@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import cards from 'virtual:cards';
 import pictures from 'virtual:pictures';
 import { modules } from '../build/modules';
-import { charactersOf, FEATURED, placeOf } from './places';
+import { charactersOf, placeOf } from '../look';
 
 const names = Object.keys(import.meta.glob('./pictures/*')).map((path) => path.slice('./pictures/'.length));
 const games = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/').at(-2)!);
@@ -51,13 +51,14 @@ it('has a picture for each part of a game, the same in both lights, and no other
 });
 
 it('has, by day and in the evening, everything that a screen can ask for', () => {
-  const asked = new Set(['shelf', ...FEATURED.map((id) => `hero-${id}`)]);
-  for (const id of games) {
-    asked.add(`place-${placeOf(id)}`).add(`shade-${placeOf(id)}-${charactersOf(id)}`);
-    for (const level of [1, 2, 3]) asked.add(`level-${charactersOf(id)}-${level}`);
+  const featured = cards.filter(({ meta }) => meta.featured).map(({ meta }) => meta.id);
+  expect(featured.length).toBeGreaterThan(0);
+  const asked = new Set(['shelf', ...featured.map((id) => `hero-${id}`)]);
+  for (const { meta } of Object.values(modules)) {
+    asked.add(`place-${placeOf(meta)}`).add(`shade-${placeOf(meta)}-${charactersOf(meta)}`);
+    for (const level of [1, 2, 3]) asked.add(`level-${charactersOf(meta)}-${level}`);
   }
   expect([...asked].filter((name) => !inBothLights(name))).toEqual([]);
-  expect(FEATURED.filter((id) => !games.includes(id))).toEqual([]);
   // The stars of a round are the same in both lights.
   const stars = ['star-full', 'star-empty'];
   expect(stars.filter((name) => !has(name))).toEqual([]);

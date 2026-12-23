@@ -1,14 +1,11 @@
 import './loading.css';
 import { useEffect, useState } from 'preact/hooks';
-import { useConnection } from './connection';
+import { LATE, useConnection } from './connection';
 import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
 
 const words = { loading: texts.loadingPart, notHere: texts.partNotHere };
-
-/** Milliseconds: a part is small, and most often there before anybody could read that it is on its way. */
-export const LATE = 600;
 
 /** Asks for a part as soon as it is chosen; the round waits for it. Shown only when it takes its time, or does not come. */
 export function ChosenPart({ id, value }: { id: string; value: string }) {
