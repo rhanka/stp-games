@@ -1134,7 +1134,8 @@ a.g-slab:active,
   }
 }
 
-/* The parts of a game, over the levels: a picture, a name, what was done there. Two side by side; more go on to the right, under the finger. */
+/* The parts of a game, over the levels: a picture, a name, what was done there. A row that slides under the finger: two whole ones on a phone and
+   the edge of the next, so that one sees that there are more; three on a wide screen. */
 .g-parts {
   display: grid;
   grid-auto-columns: minmax(9.25rem, 13rem);
@@ -1143,18 +1144,33 @@ a.g-slab:active,
   gap: .625rem;
   box-sizing: border-box;
   width: calc(100% + 2rem);
-  max-width: 30rem;
+  max-width: 34rem;
   min-width: 0;
   margin: -.375rem -1rem -.75rem;
   padding: .375rem 1rem 1.25rem; /* inside, or the scroll would cut the shadows */
   border: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
+  scrollbar-width: none; /* it would take the room of a line; the next one, seen in part, says that the row goes on */
   text-shadow: none;
 }
 
 .g-parts > .g-choice {
   scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .g-parts {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Where the row ends before the screen does, the next one goes away little by little. */
+@media (min-width: 34rem) {
+  .g-parts {
+    mask-image: linear-gradient(90deg, transparent, #000 1rem calc(100% - 1rem), transparent);
+  }
 }
 
 .g-part {

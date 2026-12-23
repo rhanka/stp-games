@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
 import { useConnection } from './loading/connection';
 import { openings } from './loading/opening';
@@ -22,8 +22,18 @@ interface PartChoiceProps {
 /** The parts of a game, each with its picture, its name and what the player has done there. */
 export function PartChoice({ id, option, value, onChange, level, chosen }: PartChoiceProps) {
   const online = useConnection(() => {});
+  // The chosen one comes to the middle of the row, with its neighbours seen on both sides: at once when the page opens, then as the row slides.
+  const row = useRef<HTMLFieldSetElement>(null);
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    const [box, card] = [row.current, row.current?.querySelector(':checked')?.parentElement];
+    if (!box || !card) return;
+    const [all, one] = [box.getBoundingClientRect(), card.getBoundingClientRect()];
+    box.scrollBy({ left: one.left + one.width / 2 - all.left - all.width / 2, behavior: opened.current ? 'auto' : 'instant' });
+    opened.current = true;
+  }, [value]);
   return (
-    <fieldset class="g-parts">
+    <fieldset ref={row} class="g-parts">
       <legend class="visually-hidden">{option.label}</legend>
       {option.choices.map(({ value: part, label }) => {
         const phase = library.state(`${id}/${part}`).value.phase;

@@ -34,6 +34,44 @@ test.describe('without a worker', () => {
     expect(loaded()).toEqual([...files(packs.filter(({ id }) => id === 'serpent'))].sort());
   });
 
+  test('the parts of a game are a row that slides: all is in the screen, the next one shows its edge, the chosen one comes whole, by touch and by keys', async ({ page }) => {
+    await page.goto('./#/jeu/flipper');
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await settled(page);
+    const cards = page.locator('.g-parts label');
+    const radios = page.getByRole('group', { name: 'Histoire' }).getByRole('radio');
+    const count = await cards.count();
+    expect(count).toBeGreaterThan(2);
+    await expect(radios).toHaveCount(count);
+    /** Of each part, how much of its width the player sees. */
+    const seen = () => cards.evaluateAll((all) => all.map((card) => {
+      const { left, right, width } = card.getBoundingClientRect();
+      return Math.max(0, Math.min(right, innerWidth) - Math.max(left, 0)) / width;
+    }));
+    const first = await seen();
+    expect(first[0]).toBe(1);
+    expect(first[1]).toBe(1);
+    expect(first[2]).toBeGreaterThan(0.1);
+    expect(first[2]).toBeLessThan(1);
+    const play = await button(page, 'Jouer').boundingBox();
+    expect(play!.y + play!.height).toBeLessThanOrEqual(640);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    for (const card of await cards.all()) {
+      const box = await card.boundingBox();
+      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+      expect(await card.evaluate((label) => Math.min(...[...label.querySelectorAll('.g-part > span:not(.g-view, .g-tick), small')].map((text) => parseFloat(getComputedStyle(text).fontSize))))).toBeGreaterThanOrEqual(12);
+    }
+    // The edge of the third one is enough to choose it.
+    await cards.nth(2).tap({ position: { x: 8, y: 40 } });
+    await expect(radios.nth(2)).toBeChecked();
+    await expect.poll(async () => (await seen())[2]).toBe(1);
+    await radios.nth(2).focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(radios.nth(0)).toBeChecked();
+    await expect.poll(async () => (await seen())[0]).toBe(1);
+  });
+
   test('the 3D part comes early, and a 2D game does not wait for it', async ({ page }) => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => (arrive = resolve));
