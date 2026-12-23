@@ -54,6 +54,11 @@ export function createView3D(shown: Shown): View3D {
   /** Nests of the trays of each size, laid once. */
   const nests: Laid[][] = Array.from({ length: 10 }, (_, count) => Array.from({ length: count }, (_, i) => layOn(camera, trayRect(i, count), TABLE)));
   const point: MutableVec3 = [0, 0, 0];
+  /** Metres, to the right or towards the player, of what is seen there at this height. */
+  const at = (x: number, y: number, height: number, axis: 0 | 2): number => {
+    pickGround(camera, x, y, point, height);
+    return point[axis];
+  };
 
   const drawTile = (r3: Renderer3D, index: number, lit: boolean) => {
     const { paints } = tones.room;
@@ -61,14 +66,10 @@ export function createView3D(shown: Shown): View3D {
     const down = shown.pressed?.kind === 'piece' && shown.pressed.index === index ? 0.08 : 0;
     // Pieces rise from the table to the rail. Their top is what must be under the letters.
     const top = TABLE + TILE + (TILE_TOP - TABLE - TILE) * set - down;
-    pickGround(camera, x - width / 2, y, point, top);
-    const left = point[0];
-    pickGround(camera, x + width / 2, y, point, top);
-    const right = point[0];
-    pickGround(camera, x, y - height / 2, point, top);
-    const back = point[2];
-    pickGround(camera, x, y + height / 2, point, top);
-    const front = point[2];
+    const left = at(x - width / 2, y, top, 0);
+    const right = at(x + width / 2, y, top, 0);
+    const back = at(x, y - height / 2, top, 2);
+    const front = at(x, y + height / 2, top, 2);
     const cx = (left + right) / 2;
     const cz = (back + front) / 2;
     if (set < 0.5) drawToyShadow(r3, cx, TABLE, cz, right - left, front - back);

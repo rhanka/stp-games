@@ -3,7 +3,7 @@
  * wrong word shows what was really written; nothing is lost, and every thing that was drawn is in the garden of the end.
  */
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Rect, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { boxRects, BUTTONS, FRAME, HINT, rowsOf, SAID, same, type Target, targetAt, textWidth, thoughtRect, trayRect, VIEW } from './layout';
 import { openBook, storyOf } from './book';
@@ -21,6 +21,8 @@ import { accentOf, type Lang, partsOf, trayOf } from './words';
 /** Seconds: the snail and its obstacle come in; the garden before the end. */
 const ENTER = 0.55;
 const LAST = 2;
+/** What changes of a tile on its way. */
+const SIDES = ['x', 'y', 'width', 'height', 'set'] as const;
 /** A word goes back to the tray after this long, when it made something. */
 const WORD = 0.3;
 
@@ -108,18 +110,15 @@ function create(ctx: GameContext): GameInstance {
 
   // The tiles ------------------------------------------------------------------------------------------------------
 
+  const lay = (goal: number, { x, y, width, height }: Rect, set: number) => Object.assign(goals[goal], {
+    x: x + width / 2, y: y + height / 2, width: width - 2 * FRAME * set, height: height - 2 * FRAME * set, set,
+  });
   const aim = () => {
     const { state, pieces, used, echo } = shown;
     const word = onRail(shown);
     shown.boxes = isDone(state) || (used && !echo) ? 0 : Math.max(boxesOf(state), word.length);
-    pieces.forEach((_, i) => {
-      const { x, y, width, height } = trayRect(i, pieces.length);
-      Object.assign(goals[i], { x: x + width / 2, y: y + height / 2, width, height, set: 0 });
-    });
-    word.forEach((piece, k) => {
-      const { x, y, width, height } = boxRects(shown.boxes)[k];
-      Object.assign(goals[piece], { x: x + width / 2, y: y + height / 2, width: width - 2 * FRAME, height: height - 2 * FRAME, set: 1 });
-    });
+    pieces.forEach((_, i) => lay(i, trayRect(i, pieces.length), 0));
+    word.forEach((piece, k) => lay(piece, boxRects(shown.boxes)[k], 1));
   };
   const land = () => shown.tiles.forEach((tile, i) => Object.assign(tile, goals[i]));
   const say = (text: string, drawn = false) => {
@@ -387,12 +386,7 @@ function create(ctx: GameContext): GameInstance {
     const { tiles, label, echo, standing } = shown;
     const near = 1 - Math.exp(-dt * 22);
     for (let i = 0; i < shown.pieces.length; i++) {
-      const [tile, goal] = [tiles[i], goals[i]];
-      tile.x += (goal.x - tile.x) * near;
-      tile.y += (goal.y - tile.y) * near;
-      tile.width += (goal.width - tile.width) * near;
-      tile.height += (goal.height - tile.height) * near;
-      tile.set += (goal.set - tile.set) * near;
+      for (const key of SIDES) tiles[i][key] += (goals[i][key] - tiles[i][key]) * near;
     }
     if (shown.entering < 1) shown.entering = Math.min(1, shown.entering + dt / ENTER);
     // A step of the tutorial waits for the player, however long.

@@ -9,7 +9,7 @@ import { storyOf } from './book';
 import { gardenSpot, growsAt, GUESTS, rowsFor, SHELF_Z, stepFor } from './garden';
 import type { Target } from './layout';
 import { isFollowed, type State, type Thought } from './rules';
-import type { FirstId, ObstacleId, Thing, ToyName } from './words';
+import type { ObstacleId, Thing, ToyName } from './words';
 
 export interface Actor { toy: Toy; x: number; z: number; lift: number; scale: number; turn: number; wide: number; tall: number }
 
@@ -370,6 +370,6 @@ export function labelPlace({ label, obstacle }: Shown): typeof under {
   return under;
 }
 
-const SKIES: Readonly<Record<FirstId, Paint>> = { riviere: 'blue', mur: 'blue', nuit: 'ink', pluie: 'grey', ours: 'blue', route: 'blue' };
+const SKIES: Partial<Record<ObstacleId, Paint>> = { nuit: 'ink', pluie: 'grey' };
 /** Its colour: day, night or rain. */
-export const skyFor = (obstacle: ObstacleId | null): Paint => (obstacle ? (storyOf(obstacle) ? (storyOf(obstacle)!.sky ?? 'blue') : SKIES[obstacle as FirstId]) : 'blue');
+export const skyFor = (obstacle: ObstacleId | null): Paint => (obstacle && (storyOf(obstacle)?.sky ?? SKIES[obstacle])) || 'blue';
