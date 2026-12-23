@@ -114,7 +114,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let calm = false;
 
   const view: TableView = {
-    time: 0, step: 0, since: ENDED, told: -1,
+    time: 0, pace: world.level.pace, ball: () => sim.balls[0], step: 0, since: ENDED, told: -1,
     on: (id) => sim.on[byId[id].index],
     age: (id) => (calm ? ENDED : hit[byId[id].index]),
     reached: (id) => (calm ? ENDED : reached[byId[id].index]),

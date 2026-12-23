@@ -52,7 +52,7 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its three tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its four tables.
 `vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
 
 | | First part, the default choice | The others |
@@ -208,7 +208,7 @@ The games below are without the 3D part.
 | echecs | 36.3 | 18.7 |
 | ecris-et-hop | 34.9 | 23.6 |
 | envahisseurs | 26.1 | 23.4 |
-| flipper | 39.0; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 14.8, `tour-du-monde` 15.0; each with its texts in one language | 32.7 |
+| flipper | 39.1; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 14.8, `tour-du-monde` 15.0, `odyssee` 15.0; each with its texts in one language | 32.7 |
 | jardin-des-nombres | 8.3 | 5.3 |
 | labyrinthe | 16.3 | 13.8 |
 | mahjong | 17.1 | 15.3 |

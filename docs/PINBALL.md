@@ -17,6 +17,7 @@ The game ports it to TypeScript and does not invent it again.
 | `rules.mjs` | steps, goals, points, balls |
 | `tables/*.mjs` | the ten tables as data; `plans/*.svg` shows them, drawn from this data by `plan.mjs` |
 | `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
+| `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey |
 | `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
 | `check.mjs`, `robot.mjs` | the validator and its three players |
 | `pictures/*.mjs` | the two pictures: shapes, colours and lights of the two complete tables, and the shapes that all tables share (`kit.mjs`) |
@@ -289,7 +290,7 @@ stopped; median scores from 448 to 826.
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
 | Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
 | Eighty Days, as built, 300 rounds | 100 %, 123 s | 100 %, 97 s | 69 %, 162 s | 95 %, 136 s | 34 %, 186 s | 77 %, 175 s | 150, 67 ms |
-| The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
+| The Odyssey, as built, 300 rounds | 100 %, 92 s | 100 %, 66 s | 68 %, 113 s | 94 %, 83 s | 34 %, 89 s | 60 %, 78 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
 | The Nine Worlds | 100 %, 91 s | 100 %, 82 s | 75 %, 135 s | 96 %, 94 s | 67 %, 106 s | 96 %, 99 s | 167, 67 ms |
@@ -454,7 +455,8 @@ and the theme change nothing in these counts. The worst pictures:
 | --- | --- | --- | --- |
 | Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
 | Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
-| Eighty Days: high, low, plain | 88,363, 41,556, 24,792 | 9,930, 5,158, 3,586 | 37 |
+| Eighty Days: high, low, plain | 85,819, 41,361, 24,911 | 9,930, 5,158, 3,586 | 37 |
+| The Odyssey: high, low, plain | 76,323, 37,977, 23,494 | 9,804, 5,032, 3,460 | 36, 36, 37 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -748,7 +750,8 @@ only between two steps.
 
 <img src="design/pinball/plans/odyssey.svg" width="270" align="right" alt="Plan of the table The Odyssey">
 
-White stone at noon, a mosaic sea on the floor, a real blue sea behind. The wind pushes the ball, and one sees it come.
+A painted Greek vase that has become a stage: black figures on clay, a sea of rolling blue bands, a great cup behind. The wind pushes the ball, and one sees it come. **Built**: "As built"
+at the end of this section. Shapes: `src/games/flipper/scenes/odyssey.ts`. The tables below are the plan that came before, of white stone at noon.
 
 **The toy: a wind that can be seen.** Once the bag is open, two winds take turns every 5 s: 4 units/s² to the right, then to the left, over the middle of the table.
 24 white strokes fly in the direction of the wind at 6 units/s, 0.1 above the floor; the cypresses, the sail of the raft and the ribbons of the bag lean by 8° the
@@ -758,8 +761,8 @@ enough to miss, never enough to lose.
 | Step | Français | English |
 | --- | --- | --- |
 | 1 `winds` | **Le sac des vents.** Ouvre le sac où dorment les vents. *Les vents sont lâchés ! Ils poussent la balle.* | **The bag of winds.** Open the bag where the winds sleep. *The winds are loose! They push the ball.* |
-| 2 `cyclops` | **La grotte du Cyclope.** Pousse le rocher, puis entre et ressors vite. *Libre ! Ne lui dis pas ton nom.* | **The Cyclops’ cave.** Push the rock away, go in, and out again fast. *Free! Do not tell him your name.* |
-| 3 `strait` | **Le détroit.** Prends le radeau, puis passe entre les rochers. *Voici Ithaque. Personne ne te reconnaît…* | **The strait.** Take the raft, then pass between the rocks. *Here is Ithaca. Nobody knows you…* |
+| 2 `cyclops` | **La grotte du Cyclope.** Pousse le rocher, entre, et sors sous le bélier. *Libre ! Ne lui dis pas ton nom.* | **The Cyclops’ cave.** Push the rock, go in, and leave under the ram. *Free! Do not tell him your name.* |
+| 3 `strait` | **Le détroit.** Monte à bord, puis passe entre les rochers. *Voici Ithaque. Personne ne te reconnaît…* | **The strait.** Go aboard, then pass between the rocks. *Here is Ithaca. Nobody knows you…* |
 | 4 `axes` | **Les douze haches.** Une flèche, à travers les douze haches. *Ulysse est chez lui, et son chien l’a reconnu.* | **The twelve axes.** One arrow, through the twelve axes. *Odysseus is home, and his dog knew him.* |
 
 | When | What moves |
@@ -786,6 +789,30 @@ enough to miss, never enough to lose.
 
 **Light.** Noon from the right, white stone sends light back under everything; one lamp, the fire of the cave. **Sounds, for later.** `wind` two breaths that differ,
 `lyre` three notes, `stone-roll`, `axe` twelve small bells that rise, waves behind.
+
+**As built**, against the lines above. Everything is a painted vase, so that no one takes the table for the three others. The floor is its side, with a ship, dolphins, tongues and rays in
+black on clay. Around it rolls a sea of blue bands, each wave the curl of the Greek key, and behind it stands a black cup, of radius 4.9, with its two handles. The inside of the cup turns over as a
+coin at each step, in 2.4 s, and with it the sky and the light: the sun of the first day; the eye of the Cyclops, that follows the ball, by the light of a fire; the whirl of the strait in
+green water; the olive tree of Ithaca in a gold evening; then the dawn with fingers of rose, once the story is told. What stands on the sea changes behind the edge of the coin: the island
+of Aeolus, the rams that go home, the two cliffs, the house of Ithaca with the archer and Penelope at her loom.
+
+| Step | What carries the story |
+| --- | --- |
+| 1 | The bag is behind the target on the left: it swells at each hit, then the winds fly out of it in 24 strokes and it lies flat |
+| 2 | Two heads with round cheeks blow in turn, 4 units/s² for 5 s. The strokes lie down 0.4 s before the wind turns. The rock rolls up its hill, the ball rests 1.2 s in the cave, then goes out under a ram, that walks 2.8 s with it and comes home on its feet |
+| 3 | The ramp leads aboard a ship that crosses behind the arch in 3.4 s, its sail swollen, then comes back to the plank. Six necks with heads of puppies sway on the left, a whirl turns in the lane |
+| 4 | Twelve double axes come up two by two on the walls of their row, and ring one after the other |
+
+The loom painted between the slings weaves a band at each step: the key, two rams, the ship, the axes. When the story is told the cloth is whole, and Argos stands up and wags his tail. The
+sirens are three round rocks that sing with their eyes closed. The bag is asked twice, twice and three times, everything else once. The end of the arc on the left has a short wall at
+(-2.57, 1.94), as on Eighty Days. A story that ends inside the last turn makes it five times faster: the evening is there in half a second, and the dawn comes after it.
+
+Both views ask `odyssey.journey.ts` for the hour, the face of the cup, the wind, the ship, the ram, the rock and the rows of the cloth; `odyssey.paint.ts` holds what both paint. The
+readable outlines of the figures are in `docs/design/pinball/figures.mjs`; the game keeps them as letters, and a test compares the two. The wind that is drawn is computed from the clock of
+the physics, in its own updates (`TableView.pace`). A test follows a whole story: ship, ram and rock are at the same place in both views, the wind has the same force, the same axes are up.
+One sound of its own, `gust`, when the bag is hit. 15.0 kB of the 15 of a table; a flat picture that stands up, eyes, a curl and the brush that puts a picture somewhere
+are in the files of this table, that alone uses them. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
+turns over and for two seconds after, and during the third step, where its face is a whirl. The sea rests there, and twelve strokes of foam go by on it.
 
 **Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The wind changes its *drawing* first, its force 400 ms later. The row of axes hides the
 ball under rings: they are open at the top.
