@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, worldOf } from '../look';
-import { lookOf } from './looks';
+import { lookOf, unsaid } from './looks';
 import { modules } from './modules';
 
 const written = Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true })).map(([path, look]) => [path.split('/').at(-2)!, look] as const);
@@ -32,6 +32,25 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+/** A game can be silent, but none of these loses its music by accident. A new game has nothing to write here. */
+const SOUNDING = [
+  'a-sa-place', 'aligne-4', 'asteroides', 'bloc-qui-roule', 'bond-par-bond', 'briques', 'bulles', 'caisses-au-quai', 'cascade', 'course', 'cube',
+  'dames', 'degringolade', 'demineur', 'dernier-pion', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'envahisseurs', 'flipper', 'jardin-des-nombres',
+  'labyrinthe', 'mahjong', 'mot-mystere', 'paires', 'petit-saut', 'poudre-d-escampette', 'reversi', 'serpent', 'solitaire', 'sudoku', 'sur-la-glace',
+  'un-chat-par-jardin', 'verger',
+];
+const SILENT = ['bac-endormi', 'gare-en-retard'];
+
+it('keeps the look and the music of the games that have one', () => {
+  const looks = Object.fromEntries(written);
+  expect(SOUNDING).toHaveLength(34);
+  expect(Object.keys(looks)).toEqual(expect.arrayContaining([...SOUNDING, ...SILENT]));
+  expect(SOUNDING.filter((id) => !looks[id].music)).toEqual([]);
+  expect(SILENT.filter((id) => looks[id].music)).toEqual([]);
+  expect(looks['petit-saut'].musicAt).toEqual({ marche: 'fanfare' });
+  expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
+});
+
 it('gives a place its own music when it has one, and the music of the game when it has none', () => {
   const look: GameLook = { music: 'ruisseau', musicAt: { marche: 'fanfare' } };
   expect(worldOf({ look }, 'marche')).toBe('fanfare');
@@ -42,4 +61,9 @@ it('gives a place its own music when it has one, and the music of the game when 
 it('plays at the table with the pawns of the house, unless the game says otherwise', () => {
   expect([placeOf({}), charactersOf({})]).toEqual(['table', 'pawns']);
   expect([placeOf({ look: { place: 'garden' } }), charactersOf({ look: { characters: 'men' } })]).toEqual(['garden', 'men']);
+});
+
+it('names in the log of the build a game that says nothing of its look, or not its colour', () => {
+  const looks = { '../../games/whole/look.ts': { band: '#1c4a40' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
+  expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/silent\/look\.ts is missing/)]);
 });

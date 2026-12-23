@@ -27,7 +27,7 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters | 360 x 840 | 3.9 to 6.0 | 12.5, 14.3 |
 | `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.5 to 7.9 | 34.4, 36.0 |
 | `star-full`, `star-empty` | 108 x 108 | 2.8, 3.6 | 6.4 |
-| `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.7 | 8.2 |
+| `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.3, 4.7 | 12.5 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
 The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 28 to 42 kB.

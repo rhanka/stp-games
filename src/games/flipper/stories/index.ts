@@ -1,4 +1,4 @@
-/** The ten stories in both languages, for the tests: a part of the game imports the French of one file. The name is that of the table. */
+/** The ten stories in both languages, for the tests: a part of the game imports one file, and says the language of the page. The name is that of the table. */
 import type { TableName } from '../tables';
 import type { Lang, Story } from '../texts';
 import * as alice from './alice';
@@ -12,7 +12,7 @@ import * as tales from './tales';
 import * as treasureIsland from './treasure-island';
 import * as twentyThousandLeagues from './twenty-thousand-leagues';
 
-const both = ({ FR, EN }: { FR: Story; EN: Story }) => ({ fr: FR, en: EN });
+const both = ({ fr, en }: { fr: Story; en: Story }) => ({ fr, en });
 
 /** For each table: title, source, then for each step of the data its name, its goal and what is said when it is done. */
 export const STORIES: Readonly<Record<TableName, Readonly<Record<Lang, Story>>>> = {

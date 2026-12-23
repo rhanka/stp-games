@@ -1,6 +1,6 @@
 import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
-  band: '#6d2a41',
+  band: '#1c4a6b',
   music: 'ruisseau',
 };

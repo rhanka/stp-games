@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
 import { useConnection } from './loading/connection';
 import { openings } from './loading/opening';
@@ -22,8 +22,30 @@ interface PartChoiceProps {
 /** The parts of a game, each with its picture, its name and what the player has done there. */
 export function PartChoice({ id, option, value, onChange, level, chosen }: PartChoiceProps) {
   const online = useConnection(() => {});
+  // The chosen one comes to the middle of the row, with its neighbours seen on both sides: at once when the page opens or changes its size, as a
+  // phone that turns does, and as the row slides when the player chooses.
+  const row = useRef<HTMLFieldSetElement>(null);
+  const place = useRef(0);
+  place.current = option.choices.findIndex((choice) => choice.value === value);
+  const opened = useRef(false);
+  const show = (behavior: ScrollBehavior) => {
+    const box = row.current;
+    const card = box?.querySelectorAll('label')[place.current];
+    if (!box || !card) return;
+    const [all, one] = [box.getBoundingClientRect(), card.getBoundingClientRect()];
+    box.scrollBy({ left: one.left + one.width / 2 - all.left - all.width / 2, behavior });
+  };
+  useLayoutEffect(() => {
+    show(opened.current ? 'auto' : 'instant');
+    opened.current = true;
+  }, [value]);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => show('instant'));
+    observer.observe(row.current!);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <fieldset class="g-parts">
+    <fieldset ref={row} class="g-parts">
       <legend class="visually-hidden">{option.label}</legend>
       {option.choices.map(({ value: part, label }) => {
         const phase = library.state(`${id}/${part}`).value.phase;

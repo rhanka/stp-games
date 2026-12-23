@@ -21,12 +21,15 @@ export function openSettings() {
   location.hash = parentsHref;
 }
 
-/** The settings, behind the question for adults. Leaving the page closes them. */
-export function ParentsPage({ games }: { games: readonly GameCard[] }) {
+/** The settings, behind the question for adults. Leaving the page closes them. `waited`: this page replaces the one that waits for its script. */
+export function ParentsPage({ games, waited = false }: { games: readonly GameCard[]; waited?: boolean }) {
   useHold();
   const [open, setOpen] = useState(() => answered);
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     answered = false;
+    // The link that could have the focus is gone. The settings, once open, place their own.
+    if (waited && !open) title.current?.focus();
   }, []);
   /** The page to adjust the limits takes the place of the settings: the question is not asked again on the way back. */
   const [view, setView] = useState<'settings' | 'adjust' | 'back'>('settings');
@@ -35,7 +38,7 @@ export function ParentsPage({ games }: { games: readonly GameCard[] }) {
   return (
     <main class="page parents">
       <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>
-      <h1>{texts.title}</h1>
+      <h1 ref={title} tabIndex={-1}>{texts.title}</h1>
       <LanguageChoice />
       <p class="lead">{texts.intro}</p>
       {open ? <SettingsPanel back={view === 'back'} onAdjust={() => setView('adjust')} /> : (

@@ -53,6 +53,14 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+it('takes the focus on its title when it replaces the page that waited for its script, and only then', async () => {
+  await show(h(ParentsPage, { games }));
+  expect(page.focused).not.toBe(one('h1'));
+  await show(null);
+  await show(h(ParentsPage, { games, waited: true }));
+  expect(page.focused).toBe(one('h1'));
+});
+
 it('opens the settings with the calculation only, and turns the mode on', async () => {
   await show(h(ParentsPage, { games }));
   expect(text()).toContain(fr.settings.limits);

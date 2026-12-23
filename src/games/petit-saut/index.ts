@@ -49,7 +49,7 @@ const meta: GameMeta = {
       id: 'rythme',
       label: texts.options.pace,
       choices: [{ value: 'calme', label: texts.paces.calme }, { value: 'vif', label: texts.paces.vif }],
-      default: 'calme',
+      default: 'vif',
     },
     {
       id: 'vue',
@@ -109,6 +109,7 @@ function create(ctx: GameContext): GameInstance {
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
+    if (ahead.kind !== 'meadow' && ahead.trap) return words.traps[ahead.trap.kind]!;
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 

@@ -1,6 +1,6 @@
 /** A night market in the rain: warm paper lamps over dark wet stones, stalls that push their way back and forth, boats on the canal. */
 import type { Part } from '../art/model';
-import { lift, long, spread, wheels } from './shared';
+import { ball, cubed, lift, long, spread, wheels } from './shared';
 import type { Prop, WorldData } from './world';
 
 /** Stalls on wheels. Both ends are the same: they go back without turning round. */
@@ -195,97 +195,66 @@ const umbrella = (main: string, other: string): Prop => ({
 });
 
 /** A closed stall with its awning, one metre wide. */
-const stall = (main: string): Prop => ({
-  shade: [0.98, 0.86, 1.1],
-  glow: 1,
-  soft: [
-    ['box', 'b', 0, 0.32, 0, 0.92, 0.64, 0.74], ['box', 'e', 0, 0.62, 0.05, 0.98, 0.07, 0.84],
-    ...[-0.36, -0.12, 0.12, 0.36].map((x, i): Part => ['box', i % 2 ? 'w' : main, x, 1.02, 0.02, 0.24, 0.12, 0.92, 0.03]),
-    ['box', 'd', -0.42, 0.82, 0.3, 0.06, 0.36, 0.06], ['box', 'd', 0.42, 0.82, 0.3, 0.06, 0.36, 0.06], ['box', 'd', 0, 0.82, -0.3, 0.9, 0.36, 0.06],
-    ['ball', 'l', 0, 0.82, 0.3, 0.11, 0.13, 0.11],
-    ['ball', 'o', -0.24, 0.7, 0.24, 0.1, 0.09, 0.1], ['ball', 'g', 0.25, 0.7, 0.22, 0.1, 0.09, 0.1],
-  ],
-  cubes: [
-    [0, 3, `
-      eeeeeeee
-      bbbbbbbb
-      bbbbbbbb
-      bbbbbbbb
-      bbbbbbbb`],
-    [2, 2, `
-      d......d
-      d......d
-      d......d
-      ........
-      ........
-      ........
-      ........
-      ........`],
-    [0, 3, lift(`${main}${main}ww${main}${main}ww`, 8)],
-    [1, 2, lift('.o.ll.g.', 5)],
-  ],
-});
+const stall = (main: string): Prop => ({ ...cubed([0.98, 0.86, 1.1], [
+  [0, 3, `
+    eeeeeeee
+    bbbbbbbb
+    bbbbbbbb
+    bbbbbbbb
+    bbbbbbbb`],
+  [2, 2, `
+    d......d
+    d......d
+    d......d
+    ........
+    ........
+    ........
+    ........
+    ........`],
+  [0, 3, lift(`${main}${main}ww${main}${main}ww`, 8)],
+  [1, 2, lift('.o.ll.g.', 5)],
+], 0), glow: 1 });
 
 /** The same awning seen from behind the start, where only its top shows: many of them, so few shapes. */
-const awning = (main: string): Prop => ({
-  shade: [0.98, 0.9, 1],
-  soft: [['box', 'b', 0, 0.44, 0, 0.94, 0.88, 0.8], ['box', 'w', 0, 0.96, 0, 0.98, 0.12, 0.94], ['box', main, -0.24, 0.965, 0, 0.25, 0.13, 0.96], ['box', main, 0.24, 0.965, 0, 0.25, 0.13, 0.96]],
-  cubes: [[0, 3, `
-    w${main}${main}ww${main}${main}w
-    bbbbbbbb
-    bbbbbbbb
-    bbbbbbbb
-    bbbbbbbb
-    bbbbbbbb
-    bbbbbbbb
-    bbbbbbbb`]],
-});
+const awning = (main: string): Prop => cubed([0.98, 0.9, 1], [[0, 3, `
+  w${main}${main}ww${main}${main}w
+  bbbbbbbb
+  bbbbbbbb
+  bbbbbbbb
+  bbbbbbbb
+  bbbbbbbb
+  bbbbbbbb
+  bbbbbbbb`]], 0);
 
-const crates: Prop = {
-  shade: [0.9, 0.8, 0.7],
-  soft: [
-    ['box', 'c', -0.1, 0.22, 0, 0.7, 0.44, 0.74], ['box', 'e', -0.1, 0.4, 0, 0.73, 0.07, 0.77], ['box', 'c', -0.04, 0.6, -0.04, 0.5, 0.32, 0.5],
-    ['box', 'e', -0.04, 0.73, -0.04, 0.53, 0.06, 0.53], ['ball', 't', 0.36, 0.17, 0.16, 0.16, 0.17, 0.16],
-  ],
-  cubes: [
-    [0, 3, `
-      eeeeee..
-      cbcbcb..
-      cbcbcb..
-      cccccc..`],
-    [0, 1, lift('.eeee...\n.cccc...\n.cccc...', 4)],
-    [1, 2, '......tt\n......tt'],
-  ],
-};
+const crates = cubed([0.9, 0.8, 0.7], [
+  [0, 3, `
+    eeeeee..
+    cbcbcb..
+    cbcbcb..
+    cccccc..`],
+  [0, 1, lift('.eeee...\n.cccc...\n.cccc...', 4)],
+  [1, 2, '......tt\n......tt'],
+], 0);
 
 /** A tall house with lit windows. */
-const house = (wall: string, roof: string): Prop => ({
-  shade: [1.9, 1.2, 2.4],
-  soft: [
-    ['box', wall, 0, 0.95, 0, 1.7, 1.9, 1], ['box', roof, 0, 1.98, 0, 2, 0.18, 1.3, 0.04], ['box', roof, 0, 2.18, 0, 1.4, 0.24, 0.9, 0.06],
-    ...[-0.5, 0, 0.5].flatMap((x): Part[] => [['box', 'l', x, 1.4, 0.5, 0.28, 0.4, 0.06], ['box', 'd', x, 1.4, 0.53, 0.03, 0.4, 0.05]]),
-    ['box', 'l', -0.45, 0.5, 0.5, 0.42, 0.5, 0.06], ['box', 'd', 0.42, 0.42, 0.5, 0.42, 0.8, 0.06],
-    ['ball', 'r', 0, 0.98, 0.68, 0.14, 0.15, 0.14],
-  ],
-  cubes: [
-    [0, 4, `
-      ................
-      .${wall.repeat(14)}.
-      .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
-      .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
-      .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
-      .${wall.repeat(14)}.
-      .${wall.repeat(14)}.
-      .${wall.repeat(14)}.
-      .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
-      .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
-      .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
-      .${wall.repeat(8)}dddd${wall}${wall}.
-      .${wall.repeat(8)}dddd${wall}${wall}.`],
-    [0, 5, lift(roof.repeat(16), 12)],
-    [0, 3, lift(`..${roof.repeat(12)}..`, 13)],
-  ],
-});
+const house = (wall: string, roof: string): Prop => cubed([1.9, 1.2, 2.4], [
+  [0, 4, `
+    ................
+    .${wall.repeat(14)}.
+    .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
+    .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
+    .${wall}ll${wall}${wall}ll${wall}${wall}ll${wall}${wall}${wall}.
+    .${wall.repeat(14)}.
+    .${wall.repeat(14)}.
+    .${wall.repeat(14)}.
+    .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
+    .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
+    .${wall}llll${wall}${wall}${wall}dddd${wall}${wall}.
+    .${wall.repeat(8)}dddd${wall}${wall}.
+    .${wall.repeat(8)}dddd${wall}${wall}.`],
+  [0, 5, lift(roof.repeat(16), 12)],
+  [0, 3, lift(`..${roof.repeat(12)}..`, 13)],
+], 0);
 
 /** Two posts and a garland: the door of the market. */
 const garland: Prop = {
@@ -314,7 +283,7 @@ const garland: Prop = {
 
 export const marche: WorldData = {
   id: 'marche',
-  course: { turns: 0.4 },
+  course: { turns: 0.4, traps: ['bridges', 'slants'] },
   texts: {
     fr: {
       name: 'Marché sous la pluie',
@@ -325,6 +294,7 @@ export const marche: WorldData = {
         stream: 'Canal devant : saute sur une barque.',
         special: 'Étals qui font demi-tour devant !',
       },
+      traps: { bridges: 'Pont-levis : attends qu’il descende.', slants: 'Rue en pente : les pastèques roulent.' },
       chapters: { twist: 'Demi-tours', veil: 'Grosse averse' },
       giant: 'Escargot géant',
       splash: 'Plouf ! De toute façon, il pleuvait.',
@@ -339,6 +309,7 @@ export const marche: WorldData = {
         stream: 'Canal ahead: hop onto a boat.',
         special: 'Stalls that turn back ahead!',
       },
+      traps: { bridges: 'Drawbridge: wait until it comes down.', slants: 'Sloping street: melons roll down.' },
       chapters: { twist: 'There and back', veil: 'Heavy shower' },
       giant: 'Giant snail',
       splash: 'Splash! It was raining anyway.',
@@ -362,11 +333,23 @@ export const marche: WorldData = {
   paint: {
     // Wood b, c, d, e; paper r and w, its light l; metal s; pots t and v; fruits o, g, y.
     b: 0x8a5344, c: 0xb87650, d: 0x3f2a42, e: 0xe0aa68, r: 0xe8503f, w: 0xffeed2, l: 0xffd06a, s: 0x9aa0c4, t: 0x2fa39a, v: 0xc65b86,
-    o: 0xff8f3a, g: 0x8fc84f, y: 0xffcf45, p: 0x6a4f8c, q: 0x4c5f98, h: 0xb58a74, k: 0x241a38,
+    o: 0xff8f3a, g: 0x8fc84f, y: 0xffcf45, p: 0x6a4f8c, q: 0x4c5f98, h: 0xb58a74, k: 0x241a38, G: 0x3f8a4a,
   },
   blocks: { 1: lamp, 2: baskets, 3: umbrella('v', 'w') },
   cart,
   float: boat,
+  traps: {
+    // One leaf out of two.
+    bridges: cubed([1.5, 0.8, 0.1], [
+      [0, 3, `
+        cbccbccbccbc
+        dddddddddddd`],
+      [3, 3, `
+        eeeeeeeeeeee
+        dddddddddddd`],
+    ]),
+    slants: ball('gGgGgGg', '.GgGgG.'),
+  },
   decor: [
     // A puddle that keeps the light of a lamp.
     { shade: [0, 0, 0], soft: [['can', 'q', 0, 0.008, 0, 0.33, 0.016], ['box', 'h', 0.05, 0.012, 0.04, 0.09, 0.012, 0.34], ['box', 'l', 0.05, 0.016, 0.02, 0.04, 0.012, 0.16]], cubes: [[0, 1, 'qqqq'], [1, 1, '.h..']] },
