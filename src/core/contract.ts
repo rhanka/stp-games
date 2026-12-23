@@ -26,7 +26,7 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'dive' | 'splash';
 
 export interface GameMeta {
   id: string;                       // equals the directory name
@@ -110,7 +110,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
-  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
+  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is now, seen in 3D or for another part; null: as it is
   chapter?: ReadonlySignal<Chapter>;        // a round told in steps: shown by the shell in the place of the name of the game
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell

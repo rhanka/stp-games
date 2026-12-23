@@ -1,0 +1,72 @@
+import { useState } from 'preact/hooks';
+import type { GameOption } from '../core/contract';
+import { useConnection } from './loading/connection';
+import { openings } from './loading/opening';
+import { library } from './library';
+import { results } from './results/store';
+import { texts } from './startTexts';
+import { Icon, StarIcon } from './theme/Icon';
+import { painted, useCutPicture } from './theme/painted';
+
+interface PartChoiceProps {
+  /** The game, and its option that names the part. */
+  id: string;
+  option: GameOption;
+  value: string;
+  onChange(value: string): void;
+  /** The levels, and the one chosen now: the results are those of the player at that level. */
+  level: GameOption | null;
+  chosen: string;
+}
+
+/** The parts of a game, each with its picture, its name and what the player has done there. */
+export function PartChoice({ id, option, value, onChange, level, chosen }: PartChoiceProps) {
+  const online = useConnection(() => {});
+  return (
+    <fieldset class="g-parts">
+      <legend class="visually-hidden">{option.label}</legend>
+      {option.choices.map(({ value: part, label }) => {
+        const phase = library.state(`${id}/${part}`).value.phase;
+        const isHere = phase === 'ready' || openings.part(id, part).value === 'open';
+        return (
+          <label key={part} class="g-choice">
+            <input type="radio" name={option.id} value={part} checked={part === value} onChange={() => onChange(part)} />
+            <span class={isHere || online ? 'g-plate g-part' : 'g-plate g-part g-away'}>
+              <Picture name={`part-${id}-${part}`} />
+              <span>{label}</span>
+              <small>{isHere || online ? <Done id={id} part={part} level={level} chosen={chosen} /> : texts.needsConnection}</small>
+              <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** One to three stars for the hardest level won, as on the levels themselves, then the best score at the level chosen now. */
+function Done({ id, part, level, chosen }: { id: string; part: string } & Pick<PartChoiceProps, 'level' | 'chosen'>) {
+  const levels = level?.choices ?? [];
+  const won = levels.map(({ value }) => results.of(id, part, value)?.won).lastIndexOf(true);
+  const best = results.of(id, part, chosen)?.best;
+  if (won < 0 && best === undefined) return <>{texts.untold}</>;
+  return (
+    <>
+      {won >= 0 && (
+        <>
+          <span class="g-rank" aria-hidden="true">{levels.slice(0, won + 1).map(({ value }) => <StarIcon key={value} />)}</span>
+          <span class="visually-hidden"> {texts.wonAt(levels[won].label)} </span>
+        </>
+      )}
+      {best !== undefined && <span>{texts.best(best)}</span>}
+    </>
+  );
+}
+
+/** Its place is kept while it comes, and when it does not. */
+function Picture({ name }: { name: string }) {
+  const [failed, setFailed] = useState(false);
+  const [asked, wasCut] = useCutPicture();
+  const address = painted.value?.[name];
+  return <span class="g-view">{address && !failed && <img key={asked} alt="" src={address} onError={() => wasCut() || setFailed(true)} />}</span>;
+}

@@ -25,7 +25,7 @@ sound. The game itself declares nothing. Two optional members make the sound fol
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut. Without it, the music varies by itself.
-- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`. A second argument
+- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `dive`, `splash`. A second argument
   gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
@@ -41,7 +41,7 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
+| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
 | Aligne 4, Reversi | Jardin d’hiver | Not yet |
 | Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe, Dix par boîte | La petite horloge | Not yet |
 | Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |

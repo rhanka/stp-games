@@ -5,6 +5,8 @@ import { charactersOf, FEATURED, placeOf } from './places';
 
 const names = Object.keys(import.meta.glob('./pictures/*')).map((path) => path.slice('./pictures/'.length));
 const games = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/').at(-2)!);
+/** Of the games made of parts: `<game>-<part>`. */
+const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((path) => !path.includes('.test.')).map((path) => path.split('/')).map((path) => `${path.at(-3)}-${path.at(-1)!.slice(0, -'.ts'.length)}`);
 const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
@@ -19,6 +21,11 @@ it('has a painted box for each game, except for the drafts and for those of the 
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual([]);
 });
 
+it('has a picture for each part of a game, the same in both lights, and no other', () => {
+  expect(parts.length).toBeGreaterThan(1);
+  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(parts.map((part) => `part-${part}.webp`).sort());
+});
+
 it('has, by day and in the evening, everything that a screen can ask for', () => {
   const asked = new Set(['shelf', ...FEATURED.map((id) => `hero-${id}`)]);
   for (const id of games) {
@@ -31,5 +38,5 @@ it('has, by day and in the evening, everything that a screen can ask for', () =>
   const stars = ['star-full', 'star-empty'];
   expect(stars.filter((name) => !has(name))).toEqual([]);
   // And nothing that no screen asks for: it would be stored on every device.
-  expect(names.filter((name) => !name.startsWith('box-') && !stars.includes(name.slice(0, -'.webp'.length)) && !asked.has(name.replace(/-(light|dark)\.webp$/, '')))).toEqual([]);
+  expect(names.filter((name) => !/^(box|part)-/.test(name) && !stars.includes(name.slice(0, -'.webp'.length)) && !asked.has(name.replace(/-(light|dark)\.webp$/, '')))).toEqual([]);
 });
