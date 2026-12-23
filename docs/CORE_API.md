@@ -155,6 +155,13 @@ input(event) {
   `lathe(profile, sides)` turns a profile of `[radius, height]` around the y axis, up one side: a stem, a cup, a lamp. `plate(outline, depth, bevel)`
   gives a thickness to a flat outline, as for the horse of Échecs. Make each mesh once, never in `render3d`: all its copies in a frame then cost
   one draw call. `createSolid` knows their exact volume, for the touch.
+- Curved shapes: `tube(points, radius, sides)`, `lump(seed, detail, amount)` for rocks and bushes, and `sheet(at, columns, rows)` for sails and
+  leaves, in `../../gl3d/surfaces`. They are meshes too.
+- Scenery and models: `r3.still(name, bake, draw, state)` calls `draw(r)` once, with the same calls as a frame on the renderer `r` that it gives, then
+  shows the result by one call, wherever the group is. `bake` comes from `../../gl3d/bake`. This is the way to 100,000 triangles that do not move, and
+  to a cart of forty shapes that does. Another `state` draws it again: never for a move. **In a frame with a model, only models throw real shadows, and
+  those shadows stay where they are** until a model, `look.stage` or the number `look.shadows` changes: give a `stage`, and call `shadow()` under
+  what moves, which then draws everywhere. `createRecordingRenderer3D` sees every shape of a model.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
 - Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
@@ -166,10 +173,11 @@ input(event) {
   others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
   measure a contrast in a test. A look without a mood stays `NEUTRAL`.
 - A room: `look.follows` keeps the lights around the eye when the player turns the scene, as when a board turns on its table. `look.lamp` is
-  one lamp in the scene (`at`, `color`, `reach` in metres). A thing that glows by more than 0.5 throws no shadow.
+  one lamp in the scene (`at`, `color`, `reach` in metres), `look.lamps` two of them, whose numbers may change at each frame. A thing that glows by more than 0.5 throws no shadow.
 - Shadows: every opaque shape casts and receives them, and corners go dark by themselves, without a line in the game. They cover what the
   camera shows, up to 48 metres; `look.stage` chooses another box, and a smaller one gives sharper shadows. Glass casts nothing.
   `shadow()` then draws nothing where the real shadows are: keep calling it for far things and for the devices without them.
+- `halo(x, y, z, size, color, flat)` adds a soft disc of light, turned to the eye or lying flat: a spark, a flash, the light of a lamp in the air.
 - Behind the scene: the backdrop of the mood or `look.backdrop`, else a soft gradient around `look.background` on which `text` and
   `textSecondary` stay readable. `look.fog` melts the scene into it. A backdrop can hold a `window` and up to six `lights`, out of focus, placed
   in the units of the view. Over a backdrop that is not made from the theme, write each text on a ground of its own: `drawGround` of `board/seat.ts`.

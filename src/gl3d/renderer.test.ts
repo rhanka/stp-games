@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
+import { bake } from './bake';
 import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
 import { EVENING, GOLDEN } from './moods';
@@ -68,6 +69,7 @@ const draw = (look?: SceneLook) => (r3: Renderer3D) => {
   r3.sphere(0, 1, 0, 1, [1, 1, 1, 0.5]);
 };
 const solid = draw();
+const LAMP = { at: [1, 2, 3], color: [1, 0.5, 0.2], reach: 0.5 } as const;
 /** Part of the lit fragment shader only. */
 const LIGHTS = 'uniform vec3 keyColor';
 
@@ -196,7 +198,7 @@ it('builds its programs and buffers again after a lost context', () => {
 });
 
 it('sets every uniform that its shaders declare, with the right type, whatever the look', () => {
-  for (const look of [undefined, { mood: GOLDEN }, { light: [1, 1, 0], fog: { near: 5, far: 9 } }] satisfies (SceneLook | undefined)[]) {
+  for (const look of [undefined, { mood: GOLDEN }, { light: [1, 1, 0], fog: { near: 5, far: 9 } }, { lamps: [LAMP, LAMP] }] satisfies (SceneLook | undefined)[]) {
     for (const broken of [undefined, LIGHTS]) {
       const { calls, named, renderer, sources } = setup(true, broken);
       calls.length = 0;
@@ -210,7 +212,7 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
           if (!name.startsWith('uniform') || !at || at.program !== program) return [];
           expect(args.slice(1).flat().every((value) => typeof value !== 'number' || Number.isFinite(value))).toBe(true);
           const type = {
-            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4', uniform4fv: 'vec4',
+            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform3fv: 'vec3', uniform4f: 'vec4', uniform4fv: 'vec4',
           }[name];
           return [`${type} ${at.uniform}`];
         });
@@ -218,6 +220,78 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
       }
     }
   }
+});
+
+describe('a scene with models', () => {
+  const look = { shadows: 0, stage: { min: [-4, -1, -4] as const, max: [4, 3, 4] as const }, lamps: [{ at: [0, 0, 0] as [number, number, number], color: [1, 1, 1] as const, reach: 1 }] };
+  const scenery = vi.fn((r3: Renderer3D) => {
+    r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
+    r3.sphere(0, 1, 0, 1, testTheme.accent);
+  });
+  const scene = (at = 0, state = 0) => (r3: Renderer3D) => {
+    r3.begin(camera, look);
+    r3.still('scenery', bake, scenery, state);
+    r3.push();
+    r3.translate(at, 0, 0);
+    r3.still('cart', bake, (r) => r.box(0, 0, 0, 1, 1, 1, testTheme.accent));
+    r3.pop();
+    r3.sphere(at, 0, 0, 1, testTheme.accent);
+    r3.shadow(at, 0, 0, 1, 1);
+    r3.halo(at, 0, 0, 1, testTheme.accent);
+  };
+  const start = () => {
+    scenery.mockClear();
+    look.shadows = 0;
+    const test = setup(true);
+    /** The draw calls of a frame: how many triangles each. */
+    const frame = (at?: number, state?: number) => {
+      test.calls.length = 0;
+      test.renderer.frame(flat, scene(at, state));
+      return test.named('drawElementsInstanced').map(({ args }) => [args[2], args[1] as number / 3, args[4]]);
+    };
+    return { ...test, frame };
+  };
+  const MODELS = [['UNSIGNED_INT', 44 + 196, 1], ['UNSIGNED_INT', 44, 1]];
+  const OTHERS = [['UNSIGNED_SHORT', 196, 1], ['UNSIGNED_SHORT', 2, 2]];
+
+  it('draws each of them by one call, and their shadows alone, once', () => {
+    const { frame } = start();
+    expect(frame()).toEqual([...MODELS, ...MODELS, ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    expect(frame(1)).toEqual([...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    look.shadows = 1;
+    expect(frame(1)).toHaveLength(4 + 4);
+    expect(frame(2)).toHaveLength(4);
+    expect(scenery).toHaveBeenCalledOnce();
+  });
+
+  it('makes a model again for another state only, and frees the old one', () => {
+    const { frame, named } = start();
+    frame();
+    expect(frame(0, 1)).toHaveLength(4 + 4);
+    expect(scenery).toHaveBeenCalledTimes(2);
+    expect(named('deleteBuffer')).toHaveLength(3);
+    expect(named('deleteVertexArray')).toHaveLength(1);
+    expect(frame(1, 1)).toHaveLength(4);
+    expect(scenery).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the discs where the real shadows are, and draws again when a lamp changes', () => {
+    const { frame, named } = start();
+    frame();
+    expect(named('uniform1f').find(({ args }) => (args[0] as { uniform: string }).uniform === 'mapped')!.args[1]).toBe(0);
+    expect(frame()).toEqual([]);
+    look.lamps[0].at[1] = 2;
+    expect(frame()).toHaveLength(4);
+  });
+
+  it('shows them again after a lost context, without drawing them again', () => {
+    const { canvas, frame, named } = start();
+    frame();
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(named('bufferData').filter(({ args }) => args[2] === 'STATIC_DRAW').length).toBeGreaterThanOrEqual(6);
+    expect(frame(1)).toHaveLength(8);
+    expect(scenery).toHaveBeenCalledOnce();
+  });
 });
 
 it.each([

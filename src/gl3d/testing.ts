@@ -4,13 +4,13 @@ import { testTheme } from '../core/testing';
 import type { Color, Theme } from '../gl/types';
 import type { Shape } from './geometry';
 import { type Batch, INSTANCE_FLOATS, Scene } from './scene';
-import { type Material, MATERIALS } from './materials';
-import type { Vec3 } from './types';
+import { DEFAULT_MATERIAL, type Material, MATERIALS } from './materials';
+import type { Renderer3D, Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
 export interface RecordedShape {
   /** A box with cut edges is a `box` too. Two different meshes differ by their size. */
-  shape: Exclude<Shape, 'bevelBox'> | 'mesh';
+  shape: Exclude<Shape, 'bevelBox'> | 'mesh' | 'halo';
   /** Centre, in metres. */
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
@@ -53,12 +53,12 @@ export class RecordingRenderer3D extends Scene {
 
   /** The shapes of the last frame, or those of one kind. Not in the order of the calls. */
   shapes(kind?: RecordedShape['shape']): RecordedShape[] {
-    const named = this.batches.map((batch) => ({ ...batch, shape: batch.shape === 'bevelBox' ? 'box' as const : batch.shape }));
-    return named.filter(({ shape }) => !kind || shape === kind).flatMap(({ shape, data, count }) =>
+    const named = this.batches.map((batch) => ({ ...batch, shape: batch.shape === 'bevelBox' ? 'box' : batch.shape as Exclude<Shape, 'bevelBox'> | 'mesh' }));
+    return named.flatMap(({ shape, data, count }) =>
       Array.from({ length: count }, (_, index): RecordedShape => {
         const at = (i: number) => data[index * INSTANCE_FLOATS + i];
         return {
-          shape,
+          shape: at(23) > 0 ? 'halo' : shape,
           position: [at(3), at(7), at(11)],
           size: [at(12), at(13), at(14)],
           radius: at(15),
@@ -68,7 +68,15 @@ export class RecordingRenderer3D extends Scene {
           seed: at(21),
           glow: at(22),
         };
-      }));
+      })).filter(({ shape }) => !kind || shape === kind);
+  }
+
+  /** The shapes of a model, as if they were drawn at each frame: a test sees every one of them, whatever the state. */
+  override still(_name: string, _bake: unknown, draw: (renderer: Renderer3D) => void) {
+    this.push();
+    this.material(DEFAULT_MATERIAL);
+    draw(this);
+    this.pop();
   }
 
   protected override write(batch: Batch, ...values: [

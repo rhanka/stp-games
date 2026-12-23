@@ -162,6 +162,16 @@ with `halo(..., { flat: true })`. With reduced motion a game does not call them.
 **C6. Picture on a mesh.** When the cards lane has built `picture` (lot 8 of the direction), a mesh may carry it: the coordinates are the place of the vertex on the
 floor, `u = (x + 5) / 10`, `v = z / 21.4`, given as a rectangle in the call. Until then, lot D draws the floor as plain shapes.
 
+**As built.** Five things differ from the lines above, all of them seen while building:
+
+- `still(name, bake, draw, state)` gives the renderer to `draw`, and works inside a group too: a barrel, a ship or a goat of forty shapes then moves for one call.
+  `name` says which model, `state` its state. There is no limit of two: each name keeps one, and frees it when its state changes.
+- A vertex takes 40 bytes and not 28: the grain of the wood follows the place in the shape, and its normal. Without them, the planks lose their direction.
+- The moving models throw their shadows too, where they were when the maps were last drawn; `look.shadows` draws them again once a thing has settled.
+- `spark` is `halo` without `flat`: one function.
+- `bake` is in `bake.ts` and the shapes in `surfaces.ts`, outside of the shared 3D part, which has 0.2 kB left under its limit of 20 kB. The games that use
+  them pay: 0.8 and 0.9 kB.
+
 **Done when** the drawing tests pass, the games that exist look the same to the pixel in the browser check, and a scene with `still` gives the same picture as
 without it, except the shadows of what moves.
 

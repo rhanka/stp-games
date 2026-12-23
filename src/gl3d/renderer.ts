@@ -5,24 +5,27 @@ import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
 import { pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
-import { type Batch, INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
+import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
 import { createFit, emptyBox, findStage, Maps } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_LIGHTS, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
-import type { Area, EyeView, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
+import type { Area, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
 const DEFAULT_LIGHT: Vec3 = [-0.45, 0.8, 0.4];
 const DEFAULT_AMBIENT = 0.55;
 const NONE: Vec3 = [0, 0, 0];
 const NO_FIT = createFit();
-const INSTANCE_LAYOUT = [4, 4, 4, 4, 4, 4];
+/** What each part of a vertex of a model is for. The first one takes 12 bytes, those of bytes 4, those of halves 8. */
+const MODEL_LAYOUT = [[0, 3, 'FLOAT'], [1, 4, 'BYTE'], [9, 4, 'BYTE'], [6, 4, 'UNSIGNED_BYTE'], [7, 4, 'HALF_FLOAT'], [8, 4, 'HALF_FLOAT']] as const;
 const GRAIN_UNIT = 3;
 
 /** Two matrices and an area. */
 const EYE_FLOATS = 36;
-const AIR_FLOATS = 8;
+/** Three colours or places of 3 numbers, `shadows`, then two lamps of 7 numbers. */
+const AIR_FLOATS = 23;
+const NO_LAMPS: readonly Lamp[] = [];
 let noise: Uint8Array | null = null;
 /** No limit in a uniform. */
 const FAR_AWAY = 1e6;
@@ -135,13 +138,18 @@ export class SceneRenderer {
   private maps: Maps | null = null;
   private readonly surfaces = surfaceTable();
   private readonly halos = new Float32Array(BACKDROP_LIGHTS * 4);
+  /** Place and 1 / reach of two lamps, then their two colours. */
+  private readonly lampNumbers = new Float32Array(14);
   private readonly haloColors = new Float32Array(BACKDROP_LIGHTS * 4);
   private readonly stage = emptyBox();
   private solids: Batch[] = [];
   /** Made when a batch is first drawn: a mesh can come at any time. */
   private readonly buffers = new Map<Batch, Sent>();
   /** Of the meshes, and of all the unit shapes together under `null`. */
-  private readonly moulds = new Map<Mesh | null, Mould>();
+  private readonly moulds = new Map<Mesh | Model | null, Mould>();
+  /** The models that threw the shadows of the maps, and `look.shadows` at that time. */
+  private cast: Batch[] = [];
+  private moment = 0;
   /** Directions of the lights of the mood, as the eye sees them now. */
   private lights: Record<'key' | 'rim' | 'window', Vec3> = { key: [0, 1, 0], rim: [0, 1, 0], window: [0, 1, 0] };
   private heading = 0;
@@ -201,6 +209,7 @@ export class SceneRenderer {
     // Those of a lost context are gone with it.
     this.buffers.clear();
     this.moulds.clear();
+    this.cast = [];
     for (const batch of this.scene.batches) this.sentOf(batch);
   }
 
@@ -211,22 +220,21 @@ export class SceneRenderer {
     const { gl } = this;
     const vertexArray = gl.createVertexArray();
     gl.bindVertexArray(vertexArray);
-    const { vertices, elements } = this.mouldOf(batch.mesh ?? null);
+    const { mesh, model } = batch;
+    const { vertices, elements } = this.mouldOf(mesh ?? model ?? null);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
-    for (const location of [0, 1]) {
+    const attribute = (location: number, size: number, type: GLenum, stride: number, offset: number, divisor = 0) => {
       gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, VERTEX_FLOATS * 4, location * 12);
-    }
+      gl.vertexAttribPointer(location, size, type, type === gl.BYTE || type === gl.UNSIGNED_BYTE, stride * 4, offset);
+      gl.vertexAttribDivisor(location, divisor);
+    };
+    if (model) MODEL_LAYOUT.forEach(([location, size, type], i) => attribute(location, size, gl[type], MODEL_FLOATS, i && 8 + 4 * i + (i > 4 ? 4 : 0)));
+    else for (const location of [0, 1]) attribute(location, 3, gl.FLOAT, VERTEX_FLOATS, location * 12);
     const instances = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    let offset = 0;
-    INSTANCE_LAYOUT.forEach((size, index) => {
-      gl.enableVertexAttribArray(index + 2);
-      gl.vertexAttribPointer(index + 2, size, gl.FLOAT, false, INSTANCE_FLOATS * 4, offset * 4);
-      gl.vertexAttribDivisor(index + 2, 1);
-      offset += size;
-    });
+    // A model has its colours in its vertices, and what its group says goes to another place.
+    for (let i = 0; i < 6; i++) if (!model || i !== 4) attribute(model && i === 5 ? 10 : i + 2, 4, gl.FLOAT, INSTANCE_FLOATS, i * 16, 1);
     gl.bindVertexArray(null);
     const sent = { vertexArray, instances, data: new Float32Array(0), late: false };
     this.buffers.set(batch, sent);
@@ -234,7 +242,7 @@ export class SceneRenderer {
   }
 
   /** Sends the triangles of a mesh once. A vertex array is open: an index buffer is bound inside one only, so that the 2D one stays as it is. */
-  private mouldOf(mesh: Mesh | null): Mould {
+  private mouldOf(mesh: Mesh | Model | null): Mould {
     const known = this.moulds.get(mesh);
     if (known) return known;
     const { gl } = this;
@@ -293,14 +301,24 @@ export class SceneRenderer {
     this.clock.forget();
     this.releaseSolid();
     gl.deleteProgram(this.disc.program);
-    for (const { vertexArray, instances } of this.buffers.values()) {
-      gl.deleteVertexArray(vertexArray);
-      gl.deleteBuffer(instances);
-    }
-    for (const { vertices, elements } of this.moulds.values()) {
-      gl.deleteBuffer(vertices);
-      gl.deleteBuffer(elements);
-    }
+    for (const batch of [...this.buffers.keys()]) this.free(batch);
+    for (const mould of this.moulds.values()) this.freeMould(mould);
+  }
+
+  private free(batch: Batch) {
+    const { gl, buffers, moulds } = this;
+    const { vertexArray, instances } = buffers.get(batch)!;
+    gl.deleteVertexArray(vertexArray);
+    gl.deleteBuffer(instances);
+    buffers.delete(batch);
+    if (!batch.model) return;
+    this.freeMould(moulds.get(batch.model)!);
+    moulds.delete(batch.model);
+  }
+
+  private freeMould({ vertices, elements }: Mould) {
+    this.gl.deleteBuffer(vertices);
+    this.gl.deleteBuffer(elements);
   }
 
   /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
@@ -343,6 +361,7 @@ export class SceneRenderer {
     draw(scene);
 
     const { batches, look, camera } = scene;
+    for (const batch of scene.dropped.splice(0)) if (this.buffers.has(batch)) this.free(batch);
     const eyesMoved = this.eyesMoved(camera?.views ?? []);
     let changed = this.airChanged(look, scene.theme) || eyesMoved;
     for (let i = 0; i < batches.length; i++) {
@@ -360,9 +379,13 @@ export class SceneRenderer {
     const behind = look?.background ?? theme.background;
     const fog = look?.fog;
     const color = fog?.color ?? behind;
+    const lamps = look?.lamps ?? NO_LAMPS;
     let changed = false;
     for (let i = 0; i < AIR_FLOATS; i++) {
-      const value = i < 3 ? behind[i] : i < 6 ? color[i - 3] : i === 6 ? fog?.near ?? 0 : fog?.far ?? 0;
+      const lamp = i < 9 ? undefined : lamps[i < 16 ? 0 : 1];
+      const part = (i - 9) % 7;
+      const value = i < 3 ? behind[i] : i < 6 ? color[i - 3] : i === 6 ? fog?.near ?? 0 : i === 7 ? fog?.far ?? 0 : i === 8 ? look?.shadows ?? 0
+        : !lamp ? 0 : part < 3 ? lamp.at[part] : part < 6 ? lamp.color[part - 3] : lamp.reach;
       if (air[i] === value) continue;
       air[i] = value;
       changed = true;
@@ -406,8 +429,9 @@ export class SceneRenderer {
     if (camera) {
       this.chooseMood(look, theme, look?.follows ? headingOf(camera.views[0]) : 0);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
-      if (this.maps && (look?.stage || findStage(this.stage, this.solids, camera))) {
-        this.maps.update(look?.stage ?? this.stage, this.lights.key, moved, this.drawSolids);
+      moved = this.chooseCasters(moved, look?.shadows ?? 0);
+      if (this.maps && (look?.stage || findStage(this.stage, this.casters, camera))) {
+        this.maps.update(look?.stage ?? this.stage, this.lights.key, moved, this.drawCasters);
       }
       this.setLook(look, theme, width, height, place);
     }
@@ -444,9 +468,31 @@ export class SceneRenderer {
     return true;
   }
 
-  /** Every opaque instance, with the current program. */
-  private readonly drawSolids = () => {
-    for (let i = 0; i < this.solids.length; i++) this.drawBatch(this.solids[i]);
+  /** What throws shadows: the models alone, as soon as there is one. Says whether their shadows are to be drawn again. */
+  private chooseCasters(moved: boolean, moment: number): boolean {
+    const { cast, solids } = this;
+    let count = 0;
+    let same = this.moment === moment;
+    for (let i = 0; i < solids.length; i++) {
+      const batch = solids[i];
+      if (!batch.model || batch.count === 0) continue;
+      if (cast[count] !== batch) same = false;
+      cast[count++] = batch;
+    }
+    this.moment = moment;
+    if (cast.length !== count) same = false;
+    cast.length = count;
+    return count === 0 ? moved : !same;
+  }
+
+  private get casters() {
+    return this.cast.length > 0 ? this.cast : this.solids;
+  }
+
+  /** Every opaque instance that throws a shadow, with the current program. */
+  private readonly drawCasters = () => {
+    const { casters } = this;
+    for (let i = 0; i < casters.length; i++) this.drawBatch(casters[i]);
   };
 
   private drawBatch(batch: Batch) {
@@ -454,7 +500,7 @@ export class SceneRenderer {
     const { gl } = this;
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
-    gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, first * 2, batch.count);
+    gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 
   private drawView(eye: EyeView, width: number, height: number, place: Placement) {
@@ -535,7 +581,8 @@ export class SceneRenderer {
   private setLook(look: SceneLook | undefined, theme: Theme, width: number, height: number, place: Placement) {
     this.setFog(this.disc, look, theme);
     this.setShadowPlace(this.disc);
-    this.gl.uniform1f(this.disc.at.mapped, this.maps ? 1 : 0);
+    // Beside models, what moves has no other shadow than its disc.
+    this.gl.uniform1f(this.disc.at.mapped, this.maps && this.cast.length === 0 ? 1 : 0);
     // Without the maps, the discs at least say where the light comes from.
     const [x, y, z] = this.lights.key;
     const drift = this.backdrop && !this.maps ? -0.15 / Math.max(y, 0.4) : 0;
@@ -561,11 +608,17 @@ export class SceneRenderer {
 
   /** The lit program is the current one. */
   private setLamp(look: SceneLook | undefined) {
-    const { gl, heading, solid: { at } } = this;
-    const [x, y, z] = turned(look?.lamp?.at ?? NONE, heading);
-    const [r, g, b] = look?.lamp?.color ?? NONE;
-    gl.uniform4f(at.lamp, x, y, z, 1 / (look?.lamp?.reach ?? 1));
-    gl.uniform3f(at.lampColor, r, g, b);
+    const { gl, heading, lampNumbers: numbers, solid: { at } } = this;
+    const lamps = look?.lamps ?? (look?.lamp ? [look.lamp] : NO_LAMPS);
+    numbers.fill(0);
+    for (let i = 0; i < Math.min(2, lamps.length); i++) {
+      const { at: place, color, reach } = lamps[i];
+      numbers.set(turned(place, heading), i * 4);
+      numbers[i * 4 + 3] = 1 / reach;
+      numbers.set(color, 8 + i * 3);
+    }
+    gl.uniform4fv(at.lamp, numbers, 0, 8);
+    gl.uniform3fv(at.lampColor, numbers, 8, 6);
   }
 
   /** The window and the lights of the room. The program is the current one. */
