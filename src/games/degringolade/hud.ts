@@ -1,4 +1,5 @@
 /** Over the race: the place, the lap, the gadget. Nothing else, in the corners, on nothing: the road is what one looks at. */
+import { tied } from '../../core/words';
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Area } from '../../gl3d/types';
@@ -119,9 +120,9 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
 
 const CREDIT = { size: 12, line: 16 };
 /** Where the map comes from, at the bottom, while one waits for the start and on the podium: on as many lines as the screen asks. */
-export function drawCredit(r: Renderer, free: Area, credit: string): void {
+export function drawCredit(r: Renderer, free: Area, text: string): void {
   const lines = [''];
-  for (const word of credit.split(' ')) {
+  for (const word of tied(text).split(' ')) {
     const longer = `${lines.at(-1)} ${word}`.trim();
     if (r.measureText(longer, CREDIT.size) <= free.width - 24) lines[lines.length - 1] = longer;
     else lines.push(word);
