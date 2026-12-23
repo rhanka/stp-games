@@ -21,6 +21,7 @@
     "build": "vite build",
     "icons": "node scripts/icons.mjs",
     "boxes": "node scripts/boxes.mjs",
+    "levels": "node scripts/levels.mjs",
     "check": "npm run types && npm run test && npm run build"
   },
   "dependencies": {

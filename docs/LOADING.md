@@ -215,6 +215,7 @@ The games below are without the 3D part.
 | bond-par-bond | 24.4 | 12.8 |
 | briques | 11.7 | 9.0 |
 | bulles | 24.2 | 23.1 |
+| caisses-au-quai | 21.6 | 9.2 |
 | cascade | 10.2 | 7.2 |
 | course | 21.6 | 18.8 |
 | cube | 30.1 | 24.3 |
