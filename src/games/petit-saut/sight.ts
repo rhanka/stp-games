@@ -33,6 +33,10 @@ export function uprightSight(width: number, height: number, fov = FOV): Sight {
   return sightOf(pitch, fov, near + ((21.4 - near) * Math.tan(FOV / 2)) / Math.tan(fov / 2), lead, width / height, false);
 }
 
+/** Nearer, higher and a little from the right: each block shows two faces, and the world goes on to the edges of the screen. */
+export const TURNED = 17 * DEGREES;
+export const nearSight = (width: number, height: number): Sight => sightOf(58 * DEGREES, LONG_FOV, 28.5, 1.6, width / height, false);
+
 /** Rows ahead of the hero at the top edge of a box, and behind it at the bottom one. */
 export function rowsIn({ pitch, fov, distance, lead }: Sight): { ahead: number; behind: number } {
   const [high, away] = [distance * Math.sin(pitch), distance * Math.cos(pitch) - lead];

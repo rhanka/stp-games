@@ -2,7 +2,7 @@
  * The world with real volumes. One column or one row is one metre: x is the column, row n lies at z = -n.
  * The camera follows from behind, so the directions on the screen are those of the 2D view.
  */
-import { mix } from '../../gl/color';
+import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { drawFlood, drawGust, drawJet } from '../../gl3d/hazards';
@@ -18,7 +18,7 @@ import { drawSpeck, isTrail, weighShock } from './effects';
 import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, type Layout, SIDES, UPRIGHT, VIEW } from './layout';
-import { BANK, fogIn, halfWidth, LONG_FOV, MIDDLE, rowsIn, type Sight, uprightSight, wideSight } from './sight';
+import { BANK, fogIn, halfWidth, LONG_FOV, MIDDLE, nearSight, rowsIn, type Sight, TURNED, uprightSight, wideSight } from './sight';
 import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
@@ -46,12 +46,14 @@ const BASE = uprightSight(VIEW.width, FIELD_HEIGHT);
 const LONG = uprightSight(VIEW.width, FIELD_HEIGHT, LONG_FOV);
 const { lead: LEAD } = BASE;
 const RUSH = 0.7;
+/** The whole screen of a phone: rows ahead of the target and behind it, metres of ground on each side, part of the way to the side. */
+const NEAR = { sight: nearSight(VIEW.width, FIELD_HEIGHT), ahead: 13, behind: 9, side: 9, aside: 0.8 } as const;
 /** Part of the way to the side that the camera follows. */
 const ASIDE = 0.09;
 /** Under a kite the camera goes up with the hero, looks further ahead and more from above. */
 const HIGH = { y: 5, lead: 1.2, pitch: 0.12, rows: 2, fog: 6 } as const;
 /** Ground shown on each side of the columns. */
-const SIDE = 4;
+const EDGE = 4;
 /** Metres in view on each side of the middle, on a row that is `ahead` of the target. The margin covers its near edge. */
 export const sightAt = (ahead: number, { distance, pitch, spread }: Sight = LONG) => (distance + ahead * Math.cos(pitch)) * spread + 0.5 + ASIDE * MIDDLE;
 
@@ -210,8 +212,11 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let { hero, hat } = init;
   const cubes = look === 'pixels';
   /** Of an upright box. In a wide one, the path of the long lens hardly gets narrower far away: it leaves a little more room to the buttons. */
+  const near = cubes && world.pace === 'vif';
   const base = cubes ? LONG : BASE;
-  let sight = base;
+  let sight = near ? NEAR.sight : base;
+  const yaw = () => (near && !layout.wide ? TURNED : 0);
+  const SIDE = near ? NEAR.side : EDGE;
   let layout = UPRIGHT;
   /** On the ground, from the hero to the target: what this box takes from the upright one. */
   let nearer = 0;
@@ -220,9 +225,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     target: [MIDDLE, 0, -sight.lead],
     distance: sight.distance,
     pitch: sight.pitch,
+    yaw: yaw(),
     fov: sight.fov,
     near: sight.distance * 0.4,
-    far: sight.distance + 24,
+    far: sight.distance + 40,
     speed: 7,
   });
   let camera = cameraFor();
@@ -244,7 +250,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const fog = { near: 0, far: 0 };
   const point: MutableVec3 = [0, 0, 0];
 
-  const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * ASIDE;
+  const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * (yaw() ? NEAR.aside : ASIDE) - sight.lead * Math.sin(yaw());
   /** How high the camera stands, from 0 to 1. */
   const heightNow = () => Math.max(aloftIn(world), TALL * stage.grown);
   const goalY = () => HIGH.y * heightNow();
@@ -254,8 +260,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
   /** Row at the target of the camera of an upright box: how far things are drawn, and with which details, never depends on the box. */
   const middleRow = () => nearer - camera.target[2];
-  const firstRow = () => Math.floor(middleRow()) - ROWS_BEHIND;
-  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (cubes ? LONG_AHEAD : ROWS_AHEAD) + HIGH.rows * heightNow()));
+  const firstRow = () => Math.floor(middleRow()) - (yaw() ? NEAR.behind : ROWS_BEHIND);
+  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (yaw() ? NEAR.ahead : cubes ? LONG_AHEAD : ROWS_AHEAD) + HIGH.rows * heightNow()));
 
   const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
   const creature = GIANTS[data.id];
@@ -277,7 +283,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     tones = createTones(data, next, cubes);
     dark = mix(tones.bank, BLACK, 0.62);
     scene = {
-      background: sky, light: sun, ambient: data.light.ambient - (cubes ? DEEPER : 0), shadow: tones.shadow, fog, sharp: cubes, whole: layout.wide,
+      background: sky, light: sun, ambient: data.light.ambient - (cubes ? DEEPER : 0), shadow: tones.shadow, fog, sharp: cubes, whole: layout.wide || near,
     };
     const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer, traps, wall } = models;
     const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
@@ -299,8 +305,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const { near, far } = data.light.fog;
     // The eye of a flight is further from the ground.
     const further = HIGH.fog * heightNow();
-    fog.near = fogIn(sight, BASE, near + (VEIL.near - near) * veil + further);
-    fog.far = fogIn(sight, BASE, far + (VEIL.far - far) * veil + further);
+    // Nothing fades on a screen that the world fills, but in the mist of a chapter.
+    const clear = yaw() ? 40 * (1 - veil) : 0;
+    fog.near = fogIn(sight, BASE, near + (VEIL.near - near) * veil + further) + clear;
+    fog.far = fogIn(sight, BASE, far + (VEIL.far - far) * veil + further) + clear;
   };
 
   /** Last row with its small decor and details: further away they are a few pixels wide. */
@@ -314,7 +322,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
     const dx = castX * height * (cubes ? 0.6 : 1);
     const dz = castZ * height * (cubes ? 0.6 : 1);
-    r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
+    if (cubes) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
+    else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
   /** What lies under a thing: its shadow, and the light of a lamp. */
@@ -468,7 +477,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const width = COLUMNS + SIDE * 2;
     drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
     // The big pixels have broad bands in place of a chequered lawn.
-    if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, cubes && index % 2 !== 0 ? tone.other : tone.base, 0);
+    if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, cubes && index % 2 !== 0 ? mix(tone.base, tone.other, 1.8) : tone.base, 0);
     else r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base, 0);
     // Darker where no hop can go.
     for (let side = -1; side <= 1; side += 2) {
@@ -608,6 +617,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
     put(r3, sides[scatter(index, 34) % sides.length], COLUMNS, y, z);
     // Taller things stand further out, and only the far rows are wide enough to show them.
     const out = COLUMNS / 2 + 1.9;
+    if (yaw()) {
+      // The land on both sides, a thing here and there.
+      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) {
+        const seed = scatter(index * 2 + side, step + 40);
+        if (seed % 3 === 0) put(r3, sides[seed % sides.length], MIDDLE + side * (COLUMNS / 2 + step + 0.5), y, z);
+      }
+      return;
+    }
     if (sight > out + 0.1) {
       if (scatter(index, 55) % 3 !== 0) put(r3, far[scatter(index, 13) % far.length], MIDDLE - out - 0.2, y, z);
       if (scatter(index, 89) % 3 !== 0) put(r3, far[scatter(index, 8) % far.length], MIDDLE + out + 0.2, y, z);
@@ -887,7 +904,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** From 0, under the ground, to 1. */
   const risen = (index: number) => {
     project(camera, SIGN_X, SIGN_Y, -index - SIGN_BACK, point);
-    const { from, to } = layout.wide ? WIDE_RISE : SIGN_RISE;
+    const { from, to } = layout.wide ? WIDE_RISE : near ? { from: -240, to: -200 } : SIGN_RISE;
     return Math.max(0, Math.min(1, (point[1] - from) / (to - from)));
   };
 
@@ -1054,13 +1071,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const aloft = heightNow();
     if (aloft === turned) return;
     turned = aloft;
-    camera.turnTo(0, sight.pitch + HIGH.pitch * aloft);
+    camera.turnTo(yaw(), sight.pitch + HIGH.pitch * aloft);
   };
 
   return {
     fit(next) {
       layout = next;
-      sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : base;
+      sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : near ? NEAR.sight : base;
       nearer = LEAD - sight.lead;
       camera = cameraFor();
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
@@ -1108,7 +1125,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
         // What moves stops being drawn once it is all inside the land.
-        const seen = layout.wide ? BANK : sightAt(index - middleRow(), base);
+        const seen = layout.wide ? BANK : near ? COLUMNS / 2 + SIDE : sightAt(index - middleRow(), base);
         // From the near rows to the far ones, and in each of them what hides comes before what is hidden: a pixel is seldom painted twice.
         if (row.kind === 'meadow') drawMeadow(r3, row, index, seen, still);
         else drawLane(r3, row, index, seen, still);
@@ -1149,7 +1166,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         project(camera, flight.aim, HEIGHTS.meadow + 1.1 + (r.reducedMotion ? 0 : 0.08 * Math.sin(stage.clock * 6)), -flight.toRow, point);
         drawMark(r, point[0], point[1], cell / 16, cubes);
       }
-      drawControls(r, world, pressed, tones.foot, layout);
+      drawControls(r, world, pressed, near ? withAlpha(tones.foot, 0) : tones.foot, layout);
     },
   };
 }
