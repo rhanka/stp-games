@@ -26,8 +26,8 @@ export const boardFor = ({ columns, rows }: Pick<Picture, 'columns' | 'rows'>): 
 
 /** Every fifth line is counted at a glance: blocks of two tones. */
 export const blockOf = (columns: number, at: number): 0 | 1 => (((Math.floor((at % columns) / 5) + Math.floor(at / columns / 5)) % 2) as 0 | 1);
-/** Size and step of the numbers of a line, in logical units. */
-export const numbersOf = (columns: number) => (columns > 5 ? { size: 16, step: 16.4 } : { size: 21, step: 24 });
+/** Size and step of the numbers of a line, in logical units. Three of them are nearer to each other: they stay on their plate. */
+export const numbersOf = (columns: number, count: number) => (columns > 5 ? { size: 16, step: 16.4 } : { size: 21, step: count > 2 ? 18.5 : 24 });
 
 /** The sign of a brush: a tile, or a cross. */
 export function drawBrush(r: Renderer, value: number, x: number, y: number, size: number): void {
@@ -59,7 +59,6 @@ export function drawFlat(r: Renderer, sheet: Sheet<Picture>): void {
   const corner = Math.min(left - tray.x, top - tray.y) - 14;
   r.rect(tray.x + 7, tray.y + 7, corner + 4, corner + 4, woods.maple, roundOf(4));
   drawPicture(r, shownPicture(sheet), tray.x + 9, tray.y + 9, corner);
-  const { size, step } = numbersOf(columns);
   for (let line = 0; line < lines.length; line++) {
     const row = line < rows;
     const place = row ? line : line - rows;
@@ -74,6 +73,7 @@ export function drawFlat(r: Renderer, sheet: Sheet<Picture>): void {
     else if (hint?.parts?.includes(line) || lit) r.rect(x, y, wide, tall, woods.mark, roundOf(4, 2.5));
     const numbers = clues[line];
     const count = Math.max(1, numbers.length);
+    const { size, step } = numbersOf(columns, count);
     for (let i = 0; i < count; i++) {
       const back = (count - 1 - i) * step + step * 0.62;
       r.text(String(numbers[i] ?? 0), row ? x + wide - back : x + wide / 2, row ? y + tall / 2 : y + tall - back, size, INK, BOLD);

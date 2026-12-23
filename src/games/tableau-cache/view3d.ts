@@ -28,7 +28,7 @@ const pot = once(() => lathe([[0, 0], [0.5, 0], [0.54, 0.06], [0.62, 0.95], [0.7
 
 function look(theme: Theme, board: Board): SceneLook {
   const { halfWidth, halfDepth } = board;
-  return { mood: theme.dark ? EVENING : DAY, stage: { min: [-halfWidth - 4, BENCH, -halfDepth - 7], max: [halfWidth + 4, 3.2, halfDepth + 2] } };
+  return { mood: theme.dark ? EVENING : DAY, whole: true, stage: { min: [-halfWidth - 4, BENCH, -halfDepth - 1.7 * halfWidth], max: [halfWidth + 4, 3.2, halfDepth + 2] } };
 }
 
 /** Of a cell, whatever lies on it. */
@@ -192,6 +192,36 @@ function solidFrameUp(r3: Renderer3D, size: number, thick: number): void {
   }
 }
 
+/** The tiles of the workshop by colour, in a case that leans at the back of the bench: an upright phone sees it over the board. */
+const CASE = ['rrooyyegg', 'pprroyygd', 'vppeeccbb', 'nvvskwcbb', 'nnkkswwcb'];
+const [NICHE, LEAN] = [1.5, -0.95];
+function drawCase(r3: Renderer3D): void {
+  const [columns, rows] = [CASE[0].length, CASE.length];
+  const [wide, tall] = [columns * NICHE, rows * NICHE];
+  r3.push();
+  r3.translate(0, 0.1, -6.1);
+  r3.rotateX(LEAN);
+  r3.material('varnish', 2);
+  r3.box(0, tall / 2, -0.2, wide + 0.3, tall + 0.3, 0.2, WOODS.walnut, 0);
+  for (let i = 0; i <= columns; i++) r3.box((i - columns / 2) * NICHE, tall / 2, 0.05, 0.14, tall + 0.3, 0.5, WOODS.maple, 0);
+  for (let i = 0; i <= rows; i++) r3.box(0, i * NICHE, 0.05, wide + 0.3, 0.14, 0.46, WOODS.maple, 0);
+  r3.material('enamel');
+  for (let at = 0; at < columns * rows; at++) {
+    const [column, row] = [at % columns, Math.floor(at / columns)];
+    const color = TONES[CASE[row][column]];
+    for (let i = 0; i < 5; i++) {
+      // Never two heaps alike, and always the same ones.
+      const [x, y] = [0.3 * Math.cos(i * 2.4 + at) * (i ? 1 : 0), 0.3 * Math.sin(i * 2.4 + at) * (i ? 1 : 0)];
+      r3.push();
+      r3.translate((column + 0.5 - columns / 2) * NICHE + x, (rows - row - 0.5) * NICHE + y, 0.02 + 0.05 * i);
+      r3.rotateZ(i * 1.3 + at);
+      r3.box(0, 0, 0, 0.52, 0.52, 0.14, color, 0);
+      r3.pop();
+    }
+  }
+  r3.pop();
+}
+
 function drawBrushes(r3: Renderer3D): void {
   r3.material('ceramic');
   r3.mesh(pot(), 0, 0, 0, TONES.b);
@@ -260,12 +290,13 @@ function drawBench(r3: Renderer3D, sheet: Sheet<Picture>): void {
   r3.push();
   r3.translate(0, BENCH, -halfDepth);
   r3.scale(size);
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 26; i++) {
     r3.push();
     r3.material('wood', i * 3 + 1);
     r3.box(((i * 5) % 7) - 3, -0.2, 26 - i * 1.9, 60, 0.4, 1.88, PLANKS[(i * 3) % PLANKS.length]);
     r3.pop();
   }
+  drawCase(r3);
   // They empty as the tiles are laid.
   const heap = Math.ceil(HEAP * Math.max(0, 1 - laidIn(sheet) / tilesOf(puzzle)));
   const bowls = bowlsOf(puzzle);
@@ -308,13 +339,13 @@ export const solid: Solid<Picture> = {
   },
   over(r, { board, puzzle: { columns, rows, clues }, right, finish }, see) {
     if (finish >= 0) return;
-    const { size, step } = numbersOf(columns);
-    const [large, apart] = [size / board.pitch, step / board.pitch];
     for (let line = 0; line < clues.length; line++) {
       const row = line < rows;
       const place = row ? line : line - rows;
       const height = right[line] >= 0 ? 0.05 : 0.1;
       const count = Math.max(1, clues[line].length);
+      const { size, step } = numbersOf(columns, count);
+      const [large, apart] = [size / board.pitch, step / board.pitch];
       for (let i = 0; i < count; i++) {
         const back = 0.6 + (count - 1 - i) * apart + apart * 0.62;
         const { x, y, unit } = see(row ? board.x(0) - back : board.x(place), height, row ? board.z(place) : board.z(0) - back);

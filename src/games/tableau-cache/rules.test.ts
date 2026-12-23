@@ -6,7 +6,7 @@ import { LARGE, SMALL } from './pictures';
 import { faultIn, isRight, readPicture, RULES, runsOf, waysOf } from './rules';
 import { en, fr } from './texts';
 import { glazeOf, TONES } from './tones';
-import { blockOf, MORTAR } from './view';
+import { blockOf, boardFor, MORTAR, numbersOf, roomFor } from './view';
 
 const picture = readPicture('e\n.r.r\nrrrrr\nrrrrr\n.rrr\n..r', false);
 const values = (text: string) => [...text.replace(/\s/g, '')].map((sign) => (sign === '.' ? -1 : Number(sign)));
@@ -80,6 +80,16 @@ describe('the pictures', () => {
       }
     }
   });
+});
+
+it('keeps the numbers of a line on their plate, however many they are', () => {
+  for (const [columns, most] of [[5, 3], [10, 4]]) {
+    const { pitch } = boardFor({ columns, rows: columns });
+    for (let count = 1; count <= most; count++) {
+      const { size, step } = numbersOf(columns, count);
+      expect(step * (count - 0.38) + size * 0.3).toBeLessThan((roomFor(columns) - 0.34) * pitch);
+    }
+  }
 });
 
 it('lays tiles that stand out on the mortar, whatever their colour', () => {
