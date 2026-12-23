@@ -36,11 +36,11 @@ Expected core: 74.3 + 29.3 (fonts) + 5.7 (sheet) + 3.2 (icons) + about 4 (code) 
 
 ## Lot 2. End and pause
 
-`EndPanel` and `PausePanel` in `PlayScreen.tsx`. The panel takes the focus, not a button, as today: a key still pressed must not start a round. Titles: "Gagné !", "Partie nulle", "Partie terminée", and for a loss "Pas cette fois". Second line: the message of the game, then the score. `levelRank(options, plan)` gives the stars, with its test. `RoundReward` and `RatingInvitation` become slabs. Done when `.end` and the dialog "Pause" are found, the last position is visible behind the stars, and Escape and P still work.
+Done, in `EndPanel.tsx` and `PausePanel.tsx`. The panel takes the focus, not a button, as today: a key still pressed must not start a round. Titles: "Gagné !", "Égalité", "Partie terminée", and for a loss "Pas cette fois". After a loss, one chip proposes the level just under. Second line: the message of the game, then the score. `levelRank(options, plan)` gives the stars, with its test. `RoundReward` and `RatingInvitation` become slabs. Done when `.end` and the dialog "Pause" are found, the last position is visible behind the stars, and Escape and P still work.
 
 ## Lot 3. Play: bar, capsule, toast, view buttons
 
-After `premium-render` (scene on the whole screen) and `orbit` (`ViewControls`). `GameInstance` gets an optional signal `turn` with two values, 0 and 1; `echecs`, `dames`, `reversi`, `aligne-4` and `paires` give it. Without it the capsule shows the score, or nothing. `status` and `hint` become one toast; the hidden status stays for screen readers and for the tests (`.status`). Done when no text is written twice and the canvas is as large as the screen.
+Done, in `PlayScreen.tsx`, `Capsule.tsx` and `src/shell/theme/round.css`. After `premium-render` (scene on the whole screen) and `orbit` (`ViewControls`). `GameInstance` gets an optional signal `turn` with two values, 0 and 1; `echecs`, `dames`, `reversi`, `aligne-4` and `paires` give it. Without it the capsule shows the score, or nothing. `status` and `hint` become one toast; the hidden status stays for screen readers and for the tests (`.status`). Done when no text is written twice and the canvas is as large as the screen.
 
 ## Lot 4. Colours of the canvases and of the other pages
 

@@ -2,7 +2,6 @@
   "known": {
     "small": "level name at 10.8 px, message of the end at 11.6 px",
     "duplicate": "level name, which is also the first message, and end message, also shown by the page",
-    "shrink": "the board keeps 39 % of its surface at the end",
     "canvas-target": "“Lancer la balle” is 40 px high; the bricks are not to be touched"
   }
 }

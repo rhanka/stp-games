@@ -9,6 +9,20 @@ export const fr = {
   turnRight: 'Tourner la vue à droite',
   base: 'Vue de base',
   solid: 'Vue 3D',
+  resume: 'Reprendre',
+  restart: 'Recommencer',
+  quit: 'Quitter la partie',
+  ruleList: 'Règles',
+  won: 'Gagné !',
+  lost: 'Pas cette fois',
+  draw: 'Égalité',
+  finished: 'Partie terminée',
+  level: (label: string) => `Niveau ${label}`,
+  stars: (count: number) => `${count} ${count > 1 ? 'étoiles' : 'étoile'} sur 3`,
+  easier: (label: string) => `Essayer en ${label}`,
+  replay: 'Rejouer',
+  settings: 'Réglages',
+  home: 'Tous les jeux',
 };
 
 export const en: typeof fr = {
@@ -21,6 +35,20 @@ export const en: typeof fr = {
   turnRight: 'Turn the view to the right',
   base: 'First view',
   solid: '3D view',
+  resume: 'Resume',
+  restart: 'Start again',
+  quit: 'Leave the game',
+  ruleList: 'Rules',
+  won: 'You won!',
+  lost: 'Not this time',
+  draw: 'A draw',
+  finished: 'End of the round',
+  level: (label) => `Level: ${label}`,
+  stars: (count) => `${count} ${count > 1 ? 'stars' : 'star'} out of 3`,
+  easier: (label) => `Try it on ${label}`,
+  replay: 'Play again',
+  settings: 'Settings',
+  home: 'All games',
 };
 
 export const texts = fr;

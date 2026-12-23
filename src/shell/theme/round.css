@@ -341,66 +341,223 @@ button.g-capsule {
   max-width: 20rem;
 }
 
-/* 6. The pause and the end */
+/* 6. The pause: a sheet at the foot of the screen, with a pawn asleep on its edge */
 
-.overlay {
+/* What darkens the scene. */
+.g-veil {
   position: fixed;
   inset: 0;
-  z-index: var(--st-foundation-z-modal);
-  display: grid;
-  place-items: center;
-  padding: var(--st-foundation-spacing-4);
-  overflow: auto;
+  z-index: 3;
   background: var(--st-semantic-surface-overlay);
 }
 
-.panel {
-  display: grid;
-  gap: var(--st-foundation-spacing-3);
-  width: min(22rem, 100%);
-  padding: var(--st-foundation-spacing-6);
-  border-radius: var(--st-radius-lg);
-  background: var(--st-semantic-surface-raised);
-  box-shadow: var(--st-shadow-floating);
+.g-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  max-width: 40rem;
+  margin: 0 auto;
 }
 
-.end {
-  position: relative;
+.g-sheet > .g-panel {
+  gap: .75rem;
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  padding: 1.25rem 1.5rem max(1.125rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.75rem 1.75rem 0 0;
+  box-shadow: 0 -2px 0 var(--st-semantic-border-subtle), 0 -14px 34px rgb(0 0 0 / .4);
+}
+
+.g-sheet > .g-pawn {
+  position: absolute;
+  right: 1.625rem;
+  bottom: calc(100% - .375rem);
   z-index: 1;
-  display: grid;
-  justify-items: center;
-  gap: var(--st-foundation-spacing-2);
-  padding: var(--st-foundation-spacing-3);
-  border-radius: 1rem;
-  background: var(--st-semantic-surface-raised);
+  width: 3.625rem;
+  height: auto;
+}
+
+.g-sheet h2 {
+  margin: 0;
   text-align: center;
 }
 
-.panel:focus,
-.end:focus {
-  outline: none;
+.g-sheet .g-play {
+  width: 100%;
+  margin-bottom: .25rem;
 }
 
-.play .end:focus-visible {
+.g-sheet .notice,
+.g-sheet .minutes-left {
+  margin: 0;
+}
+
+.g-sheet .g-slab {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .25rem 1rem;
+  border: 0;
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.g-sheet summary::-webkit-details-marker {
+  display: none;
+}
+
+.g-sheet .g-slab svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.g-sheet .g-slab:active {
+  filter: brightness(.93);
+}
+
+.g-sheet .rules {
+  margin-top: .75rem;
+}
+
+/* 7. The end: over the last picture of the round, in sight between the result and the buttons */
+
+.end {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: auto;
+  color: var(--st-semantic-game-room-text);
+  text-align: center;
+}
+
+.g-sheet:focus,
+.end:focus {
+  outline: none;
   box-shadow: none;
 }
 
-.end h2 {
-  font-size: 1.25rem;
+/* The veil is flat behind the texts, whose contrast is then the same on any scene. It melts away under them. */
+.end-head {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: .25rem;
+  padding: max(.5rem, env(safe-area-inset-top)) 1.25rem 3rem;
+  background: linear-gradient(var(--st-semantic-game-room-veil) calc(100% - 3rem), transparent);
+}
+
+.end-plain {
+  padding-top: max(1.75rem, env(safe-area-inset-top));
+}
+
+.end-head > p {
+  max-width: 32rem;
+  margin: 0;
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+  text-wrap: balance;
+}
+
+.end .g-stars {
+  height: 7.75rem;
+}
+
+/* The longest one keeps to one line, at 320 px too. */
+.end .g-result {
+  font-size: min(2.5rem, 34rem / var(--g-letters, 14), 150vw / var(--g-letters, 14));
+}
+
+.end-score {
+  display: block;
+}
+
+.end-notes {
+  display: grid;
+  justify-items: center;
+  gap: .625rem;
+}
+
+/* What the round brought, and what has just been answered: short messages, on the ivory of a toast. */
+.end-notes > p,
+.end .rating-news:has(p:not(:empty)) {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: .5rem 0 0;
+  padding: .5625rem 1.125rem;
+  border-radius: 1.4375rem;
+  background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
+  color: var(--st-semantic-game-ivory-text);
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+.end-foot {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: .875rem;
+  padding: 2.5rem 1.5rem max(.875rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--st-semantic-game-room-foot));
+}
+
+.end-foot .g-pawn {
+  width: 1.375rem;
+  height: 1.8125rem;
+}
+
+.end-actions,
+.end-dock {
+  display: flex;
+  justify-content: center;
+  gap: .75rem;
 }
 
 .end-actions {
-  display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--st-foundation-spacing-2);
 }
 
-.end-actions .button {
-  padding-inline: var(--st-foundation-spacing-3);
+.end-dock {
+  width: 100%;
+  max-width: 30rem;
+  padding-bottom: .3125rem;
 }
 
-/* 7. Larger screens, then motion */
+.end-dock .g-play {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.4375rem;
+}
+
+/* The buttons of the view keep their room, so that the board does not move. */
+.play-ended .stage-controls {
+  visibility: hidden;
+}
+
+.g-star > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Without the pictures. */
+.g-star > svg {
+  color: var(--st-semantic-game-brass-dark);
+}
+
+.g-hollow > svg {
+  color: transparent;
+  stroke: var(--st-semantic-game-brass-dark);
+  stroke-width: 1.5;
+}
+
+/* 8. Larger screens, then motion */
 
 @media (min-width: 40rem) {
   .play-ground {
@@ -415,7 +572,21 @@ button.g-capsule {
   }
 }
 
+@media (max-width: 21.4375rem) {
+  .end-foot {
+    padding-inline: 1rem;
+  }
+
+  .end-dock {
+    gap: .5rem;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .g-sheet {
+    animation: g-come .45s var(--st-semantic-game-motion-easing) backwards;
+  }
+
   .target {
     animation: target 1s var(--st-motion-easing) infinite alternate;
   }

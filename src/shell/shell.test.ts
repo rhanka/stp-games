@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { contrast } from '../gl/color';
+import { contrast, mix } from '../gl/color';
 import type { Color } from '../gl/types';
 import game from './theme/games.css?raw';
 import css from './theme/round.css?raw';
@@ -50,6 +50,19 @@ it('has no text under 12 px and no button under 44 px', () => {
   expect(height('min-height', block('.view-switch'))).toBeGreaterThanOrEqual(44);
   expect(height('height', /\.g-round \{([^}]*)\}/.exec(game)![1])).toBeGreaterThanOrEqual(44);
   expect(height('min-height', /\.g-chip \{([^}]*)\}/.exec(game.slice(game.indexOf('.g-play svg')))![1])).toBeGreaterThanOrEqual(44);
+});
+
+it.each(['day', 'evening'])('keeps the texts of the end readable over any picture, by %s', (light) => {
+  // Flat behind the texts: it only melts in the room kept under them.
+  expect(block('.end-head')).toMatch(/padding: \S+ \S+ \S+ 1\.25rem 3rem;|padding: max\(.*\) 1\.25rem 3rem;/);
+  expect(block('.end-head')).toContain('background: linear-gradient(var(--st-semantic-game-room-veil) calc(100% - 3rem), transparent);');
+  const veils = [...game.matchAll(/--st-semantic-game-room-veil: rgb\((\d+) (\d+) (\d+) \/ ([.\d]+)\);/g)].map((match) => match.slice(1).map(Number));
+  const [red, green, blue, share] = light === 'day' ? veils[0] : veils.at(-1)!;
+  for (const behind of [[0, 0, 0, 1], [1, 1, 1, 1]] as const) {
+    const ground = mix(behind, [red / 255, green / 255, blue / 255, 1], share);
+    expect(contrast(value('room-text', light), ground)).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const line of ['--st-semantic-game-ivory-light', '--st-semantic-game-ivory-dark']) expect(css).toMatch(new RegExp(`\\.end-notes > p,[^}]*${line}`));
 });
 
 it('lets the touches through all that is not a button, to a canvas that covers the page', () => {

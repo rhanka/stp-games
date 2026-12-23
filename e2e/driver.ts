@@ -16,10 +16,10 @@ const VISIBLE_CHANGE = 50;
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
 /**
- * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. The canvas shrinks at
- * that moment, so a generic tap aimed at the canvas of a round in progress could press one of them: it stays above.
+ * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. They lie over the canvas, so a
+ * generic tap aimed at a round in progress could press one of them: it stays above.
  */
-const END_BUTTONS = 124;
+const END_BUTTONS = 140;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
@@ -241,7 +241,7 @@ export class Driver {
 
   /** Nothing moves during a pause, and inputs go nowhere. */
   async expectPaused() {
-    await this.page.waitForTimeout(300); // end of the button transitions
+    await this.page.waitForTimeout(600); // the sheet has come up
     const before = await this.look();
     if (this.device === 'desktop') await this.page.keyboard.press('ArrowRight');
     await this.page.waitForTimeout(700);

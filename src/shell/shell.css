@@ -223,7 +223,6 @@ form {
   color: var(--st-semantic-text-secondary);
 }
 
-.panel summary,
 .install summary {
   min-height: 2.75rem;
   line-height: 2.75rem;
