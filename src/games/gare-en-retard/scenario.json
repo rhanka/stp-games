@@ -85,10 +85,11 @@
     }
   ],
   "chapters": [
+    { "id": "course", "title": { "fr": "Juste à temps", "en": "Just in Time" } },
     { "id": "gare", "title": { "fr": "Le 23 h 12", "en": "The 11.12" }, "roam": true },
     { "id": "fin", "title": { "fr": "Terminus", "en": "End of the Line" } }
   ],
-  "start": "salle",
+  "start": "entree",
   "facts": {
     "laine": {
       "type": "thing",
@@ -445,6 +446,26 @@
   ],
   "scenes": [
     {
+      "id": "entree",
+      "chapter": "course",
+      "picture": "entree",
+      "alt": {
+        "fr": "Une petite salle d’attente aux volets clos. Une vieille dame tricote. À droite, la porte du quai.",
+        "en": "A small waiting room with closed shutters. An old lady is knitting. On the right, the platform door."
+      },
+      "text": [
+        {
+          "fr": "23 h 11 : tu entres en courant dans la gare. Là-haut, Lou fête ses seize ans à minuit, et tu as son gâteau.",
+          "en": "11.11: you come running into the station. Up the mountain, Lou turns sixteen at midnight, and you have her cake."
+        },
+        {
+          "fr": "23 h 12 : cinq notes, une secousse, un grondement. Le train s’en va.",
+          "en": "11.12: five notes, a jolt, a rumble. There goes the train."
+        }
+      ],
+      "steps": [{ "id": "courir", "label": { "fr": "Courir au quai", "en": "Run to the platform" }, "to": "salle" }]
+    },
+    {
       "id": "salle",
       "chapter": "gare",
       "name": { "fr": "La salle d’attente", "en": "The waiting room" },
@@ -456,13 +477,8 @@
       "text": [
         {
           "unless": ["parler-ozanne"],
-          "fr": "23 h 11 : tu entres en courant dans la gare. 23 h 12 : cinq notes, une secousse, un grondement. Le train s’en va, et tu n’as même pas vu le quai.",
-          "en": "11.11: you come running into the station. 11.12: five notes, a jolt, a rumble. There goes the train, and you never even saw the platform."
-        },
-        {
-          "unless": ["parler-ozanne"],
-          "fr": "23 h 19. La porte de la rue est verrouillée, celle du quai aussi. Là-haut, Lou fête ses seize ans à minuit. Tu as son gâteau.",
-          "en": "11.19. The street door has locked behind you, and so has the platform door. Up the mountain, Lou turns sixteen at midnight. You have her cake."
+          "fr": "23 h 19. La porte de la rue est verrouillée, celle du quai aussi. Tu ne l’as même pas vu, ce quai.",
+          "en": "11.19. The street door has locked behind you, and so has the platform door. You never even saw that platform."
         },
         {
           "when": ["parler-ozanne"],

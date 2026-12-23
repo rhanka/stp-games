@@ -86,6 +86,7 @@ it('starts with the texts of the first part alone, and never shows a hole', () =
       look(play);
     };
     look(play);
+    run({ type: 'touch', step: 'courir' });
     for (let turns = 0; turns < 20; turns++) {
       for (const { id, uses } of first.bag!) if (!truths(play).has(id) && uses!.every((one) => truths(play).has(one))) run({ type: 'join', things: uses! });
       for (const { id } of places(play)) {

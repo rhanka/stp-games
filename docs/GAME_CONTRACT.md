@@ -264,7 +264,7 @@ export const texts = spoken({ fr, en });
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
 - Original names, art, sounds and layouts. No third-party brand in code or UI.
 - Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
-- `npm run check` passes (types, unit tests, build).
+- `npm run check` passes (types, unit tests, build). Between two of them, `npm run test:game -- <id>` is enough: the types, the unit tests of the game and of what it uses.
 
 ## Workstation rule
 

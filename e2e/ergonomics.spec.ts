@@ -1,18 +1,13 @@
 // Checks what every game really draws, in several states, with the fonts of the browser. See docs/ERGONOMICS.md.
 import type { Page } from '@playwright/test';
-import type { FrameReport } from '../src/ergo/ergo';
 import { boardShrink, type Size } from '../src/ergo/page';
 import { isNew, type Observation, summarise } from '../src/ergo/summary';
-import { ids, KNOWN, type View, viewsOf } from './catalogue';
+import { KNOWN, played, type View } from './catalogue';
 import { FILM } from './cost';
-import { Driver, settled, within } from './driver';
+import { Driver, frameReport, settled, within } from './driver';
 import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { drafts, fullRounds, phone, roundOf } from './games';
-import { requested, runsOnce, WITNESS } from './selection';
-
-/** The same games as the game check: see selection.ts. */
-const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
 /** Set it to true once the known list is complete: a new defect, or a state that could not be checked, then fails the build. */
 const BLOCKING = false;
@@ -25,12 +20,6 @@ const SECONDS_FOR_OPTIONS = 25;
 
 // Reduced motion draws the end state of the animations: a tile halfway behind a panel is not a defect.
 test.use({ ...phone, contextOptions: { reducedMotion: 'reduce' } });
-
-async function frameReport(page: Page): Promise<FrameReport> {
-  const report = await page.evaluate(() => window.stpErgo?.report() ?? null);
-  if (!report) throw new Error('the ergonomics debugger recorded no frame');
-  return report;
-}
 
 async function observe(page: Page, driver: Driver, id: string, view: View | null, observations: Observation[], notCovered: string[]) {
   /** The board during a round, to compare it with the one of the end. */
@@ -154,7 +143,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
 
 test.describe('ergonomics report', () => {
   test.setTimeout(FILM.testMs);
-  for (const { id, view } of played.flatMap((game) => viewsOf(game).map((own) => ({ id: game, view: own })))) {
+  for (const { id, view } of played.ergonomics) {
     test(titleOf(id, view), async ({ page }, testInfo) => {
       const observations: Observation[] = [];
       const notCovered: string[] = [];
@@ -170,54 +159,4 @@ test.describe('ergonomics report', () => {
       expect(found.map(({ kind, text, detail, states }) => `${kind}: ${text} (${detail}) in ${states.join(', ')}`)).toEqual([]);
     });
   }
-});
-
-// The tool itself. These tests always count: a broken tool would report nothing.
-test.describe('ergonomics debugger', () => {
-  const id = WITNESS;
-  test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
-  const debuggerChunk = /\/ergo-[^/]*\.js$/;
-
-  test('is not loaded without the address parameter', async ({ page }) => {
-    const scripts: string[] = [];
-    page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
-    const driver = new Driver(page, 'phone', id);
-    await driver.openFromCatalogue();
-    await driver.start();
-    expect(scripts.filter((path) => debuggerChunk.test(path))).toEqual([]);
-    expect(await page.evaluate(() => 'stpErgo' in window)).toBe(false);
-    // Nor does the service worker download it for offline play.
-    const stored = await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-      const files = await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()));
-      return files.flat().map((request) => new URL(request.url).pathname);
-    });
-    expect(stored.some((path) => path.endsWith('.js'))).toBe(true);
-    expect(stored.filter((path) => debuggerChunk.test(path))).toEqual([]);
-  });
-
-  test('shows the overlay, copies the report and knows the size of the phone stage', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const chunk = page.waitForRequest(debuggerChunk);
-    const driver = new Driver(page, 'phone', id);
-    await driver.openFromCatalogue('./?debug=ergo');
-    await chunk; // the same pattern proves nothing in the first test unless it matches here
-    await driver.start();
-    await expect(page.locator('.ergo-marks')).toBeVisible();
-    const report = await frameReport(page);
-    expect(report.game).toBe(id);
-    // PHONE_STAGE in src/ergo/check.ts must follow the layout of the shell.
-    expect(Math.abs(report.scale / report.phoneScale - 1), 'scale on the page against PHONE_STAGE').toBeLessThan(0.02);
-
-    const panel = page.locator('.ergo-panel');
-    await expect(panel.locator('summary')).toContainText(/^Ergo : \d+ défaut/);
-    await panel.locator('summary').tap();
-    await panel.getByRole('button', { name: 'Copier le rapport' }).tap();
-    await expect(panel.getByRole('button')).toHaveText('Rapport copié');
-    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as FrameReport;
-    expect(copied.game).toBe(id);
-    await driver.screenshot('overlay');
-    // The panel leaves the focus to the game.
-    await expect(page.locator('.stage canvas')).toBeFocused();
-  });
 });

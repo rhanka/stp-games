@@ -17,13 +17,58 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: a release can use it as a proof, as it uses the run of the pull request.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: without a proof, it is the only one that plays every game after a merge.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# With pipefail.
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  proof:
+    # After a merge, looks for the green run of the pull request on this very tree (e2e/proof.ts), which must have checked what the merge changes. With it,
+    # the jobs below are skipped and the last one says so; without it, or on any doubt, everything is played. Skipped for the other events.
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.proof.outputs.run }}
+    steps:
+      # The whole history: the pull request can have been tested on an older commit of main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: changed
+        run: node e2e/plan.ts
+        env:
+          BASE: HEAD^1
+          STEPS: check
+      - id: proof
+        run: node e2e/proof.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          GAMES: ${{ steps.changed.outputs.games }}
+          SHORT: ${{ steps.changed.outputs.short }}
+          BASE: HEAD^1
+          SITE: unbuilt
+
+  # With `units`, the same as `npm run check` on a computer: the types and the build here, the unit tests there.
   check:
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,15 +80,53 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run types
+      - run: npm run build
 
-  # Chooses the games to play: all of them, except on a pull request that only changes some games (e2e/selection.ts).
+  # The unit tests, dealt by Vitest file by file. main does not require these jobs by name: the last one, `browser`, waits for them.
+  units:
+    # e2e/proof.ts reads the name: every part must be there.
+    name: units (${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # HEAD and the commits that it merges.
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # On a pull request, the unit tests of a game run when a file that they use changes; all the others always run.
+      - id: units
+        run: node e2e/units.ts
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+      - run: npm run test -- --shard="$PART/$PARTS"
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+          TEST_GAMES: ${{ steps.units.outputs.games }}
+
+  # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
   plan:
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
-      games: ${{ steps.plan.outputs.games }}
+      films: ${{ steps.plan.outputs.films }}
+      played: ${{ steps.plan.outputs.played }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,8 +146,11 @@ jobs:
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
   play:
-    name: play (${{ matrix.shard }}, ${{ matrix.games }})
+    # The number of the job, and its games: e2e/proof.ts reads them.
+    name: ${{ matrix.name }}
     needs: plan
+    # Written here: by default, GitHub skips every job that comes after a skipped one, here `proof`.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
     timeout-minutes: 40
@@ -74,6 +160,10 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       E2E_GAMES: ${{ matrix.games }}
+      E2E_SHORT: ${{ matrix.short }}
+      E2E_ERGONOMICS: ${{ matrix.ergonomics }}
+      E2E_FILMS: ${{ matrix.films }}
+      E2E_RUN: ${{ needs.plan.outputs.played }}
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,12 +179,13 @@ jobs:
       - run: node scripts/site.mjs
       - run: bash scripts/chromium.sh
       - run: echo "PLAY_START=$(date +%s)" >> "$GITHUB_ENV"
-      - run: npm run e2e
+      - if: matrix.games || matrix.short
+        run: npm run e2e
       # Report only: see BLOCKING in e2e/ergonomics.spec.ts. The table is in the summary of each job.
-      - if: success() || failure()
+      - if: (success() || failure()) && matrix.ergonomics
         run: npm run ergonomics
       # Report only, see docs/VISUAL_QA.md: a slow or cut film says what it does not cover, and never fails the job.
-      - if: success() || failure()
+      - if: (success() || failure()) && matrix.films
         run: npm run visual
       - if: always() && env.PLAY_START
         run: >-
@@ -134,7 +225,7 @@ jobs:
           path: results
       - run: node e2e/visual/make-sheet.ts results sheet
         env:
-          EXPECTED: ${{ needs.plan.outputs.games }}
+          EXPECTED: ${{ needs.plan.outputs.films }}
       # The full list of the ergonomics checker, for the games of every job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -151,16 +242,19 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [plan, play, contact-sheet]
+    needs: [proof, units, plan, play, contact-sheet]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      # One result per job above; that of `play` is a success only when each of its parallel jobs succeeded.
+      # Every job above succeeded, and those of `units` and `play` only do when each of their parallel jobs did; or all are skipped, after a merge, for a run that is named.
       - run: |
-          echo "$RESULTS"
-          jq --exit-status 'length == 3 and all(. == "success")' <<< "$RESULTS"
+          jq --exit-status --raw-output '
+            ([.units, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
+            if $run == "" then $here == ["success", "success", "success", "success"]
+            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
+            else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}

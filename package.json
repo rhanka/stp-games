@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
+    "test:game": "node scripts/test-game.mjs",
     "test:archive": "vitest run scripts src/pwa src/shell/build",
     "e2e": "playwright test --project=games",
     "e2e:archive": "playwright test --project=games --grep @archive games.spec.ts",
