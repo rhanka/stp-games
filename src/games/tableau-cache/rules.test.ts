@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { createRecordingRenderer } from '../../core/testing';
+import { VIEW } from '../../grids/layout';
 import { LEVELS, masksOf } from '../../grids/logic';
 import { testFamily } from '../../grids/family';
+import { openGrid } from '../../grids/testing';
 import module, { DAYS, game, PATH } from './index';
 import { LARGE, SMALL } from './pictures';
 import { faultIn, isRight, readPicture, RULES, runsOf, waysOf } from './rules';
@@ -90,6 +94,18 @@ it('keeps the numbers of a line on their plate, however many they are', () => {
       expect(step * (count - 0.38) + size * 0.3).toBeLessThan((roomFor(columns) - 0.34) * pitch);
     }
   }
+});
+
+it('tells a line that follows its numbers by a mark too, not by its colour alone', () => {
+  // The third row of the house is whole; without its last tile, nothing is right.
+  const drawn = (tiles: string) => openGrid(module, {}, { prepared: `s1|${'.'.repeat(10)}${tiles}${'.'.repeat(10)}` });
+  const [right, open] = [drawn('11111'), drawn('1111.')];
+  const strokes = (round: GameInstance) => {
+    const r = createRecordingRenderer(VIEW);
+    round.render(r);
+    return r.calls.filter(({ method }) => method === 'line').length;
+  };
+  expect(strokes(right) - strokes(open)).toBe(2);
 });
 
 it('lays tiles that stand out on the mortar, whatever their colour', () => {
