@@ -10,7 +10,7 @@
  * primary on a digit confirms it. Secondary erases, and does nothing else.
  */
 import { signal } from '@preact/signals';
-import type { Action, GameInstance, InputEvent, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, InputEvent, Outcome } from '../../core/contract';
 import type { Puzzle } from './grids';
 import { findHint, type Hint } from './hints';
 import { PANEL_KEYS, PLAY_KEYS, cellAt, cellBox, keyAt, nearestKey, type Key, type KeyId } from './layout';
@@ -61,13 +61,14 @@ export interface SudokuInit {
   mode: SymbolMode;
   markConflicts: boolean;
   texts: Texts;
+  sound?: GameContext['sound'];
 }
 
 export interface SudokuGame extends GameInstance {
   readonly state: Readonly<State>;
 }
 
-export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit): SudokuGame {
+export function createSudoku({ puzzle, mode, markConflicts, texts, sound }: SudokuInit): SudokuGame {
   const { size, givens, solution } = puzzle;
   const { peers, cellCount } = geometryOf(size);
   const say = texts.status;
@@ -135,21 +136,30 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
     state.notes[cell] = 0;
     for (const peer of peers[cell]) state.notes[peer] &= ~(1 << value);
     afterChange(cell, say.placed(symbol(value)));
+    // A mistake is heard only when it is shown, and never more than a touch that changes nothing.
+    sound?.(state.win !== null ? 'pickup' : state.conflicts.has(cell) || !state.grid.includes(0) ? 'tap' : 'move');
+  }
+
+  /** The touch changes nothing: only the message says why. */
+  function refuse(why: string) {
+    status.value = why;
+    sound?.('tap');
   }
 
   function write(cell: number, value: number) {
     if (state.given[cell]) {
-      status.value = say.given;
+      refuse(say.given);
     } else if (state.notesOn) {
       if (state.grid[cell]) {
-        status.value = say.filled;
+        refuse(say.filled);
         return;
       }
       remember(cell);
       state.notes[cell] ^= 1 << value;
       status.value = (state.notes[cell] & (1 << value) ? say.noteAdded : say.noteRemoved)(symbol(value));
+      sound?.('card'); // the pencil on the paper
     } else if (state.grid[cell] === value) {
-      status.value = say.already(symbol(value));
+      refuse(say.already(symbol(value)));
     } else {
       place(cell, value);
     }
@@ -157,21 +167,22 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
 
   function erase(cell: number) {
     if (state.given[cell]) {
-      status.value = say.given;
+      refuse(say.given);
     } else if (!state.grid[cell] && !state.notes[cell]) {
-      status.value = say.nothingToErase;
+      refuse(say.nothingToErase);
     } else {
       remember(cell);
       state.grid[cell] = 0;
       state.notes[cell] = 0;
       afterChange(cell, say.erased);
+      sound?.('card');
     }
   }
 
   function undo() {
     const previous = past.pop();
     if (!previous) {
-      status.value = say.nothingToUndo;
+      refuse(say.nothingToUndo);
       return;
     }
     ({ grid: state.grid, notes: state.notes, excluded } = previous);
@@ -179,6 +190,7 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
     if (previous.cell !== null) state.selected = previous.cell;
     state.canUndo = past.length > 0;
     afterChange(null, say.undone);
+    sound?.('card');
   }
 
   // Hints
@@ -232,6 +244,7 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
         state.notes[cell] = (state.notes[cell] & ~excluded[cell]) || (mask & ~excluded[cell]);
       }
       status.value = say.notesUpdated;
+      sound?.('card');
     }
   }
 
@@ -266,7 +279,7 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
       state.tool = state.tool === tool ? null : tool;
       status.value = idleStatus();
     } else if (state.selected === null) {
-      status.value = say.cellFirst;
+      refuse(say.cellFirst);
     } else if (tool === 'erase') {
       erase(state.selected);
     } else {
@@ -371,7 +384,7 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
     const focused = keys().find((key) => key.id === state.focus);
     if (action === 'secondary') {
       if (state.hint) return;
-      if (state.selected === null) status.value = say.cellFirst;
+      if (state.selected === null) refuse(say.cellFirst);
       else erase(state.selected);
     } else if (action !== 'primary') {
       if (focused) moveOnKeys(action, focused);
@@ -386,7 +399,7 @@ export function createSudoku({ puzzle, mode, markConflicts, texts }: SudokuInit)
     } else if (state.digitFirst && state.tool !== null) {
       useTool(state.selected);
     } else if (state.given[state.selected] && !state.digitFirst) {
-      status.value = say.given;
+      refuse(say.given);
     } else {
       state.focus = state.grid[state.selected] || lastDigit;
       status.value = idleStatus();

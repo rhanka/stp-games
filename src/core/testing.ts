@@ -1,7 +1,7 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
 import { vividOf } from '../gl/vivid';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent } from './contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, SoundEffect } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -23,6 +23,20 @@ export interface TestContextInit {
 
 export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
   return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
+}
+
+/** Hears what a game plays: give `sound` to its context, then ask what an action has brought. */
+export function createEar() {
+  let heard: SoundEffect[] = [];
+  return {
+    sound: ((effect) => { heard.push(effect); }) as NonNullable<GameContext['sound']>,
+    /** The effects of this action, in order. */
+    of(action: () => void): SoundEffect[] {
+      heard = [];
+      action();
+      return heard;
+    },
+  };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];

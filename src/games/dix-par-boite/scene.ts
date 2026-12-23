@@ -17,7 +17,10 @@ export interface Slot {
   delay: number;
 }
 
-const FLIGHT = 0.34;
+/** Seconds: the way of one thing, the wait between two marbles that go to a box, and the ten of them. */
+export const FLIGHT = 0.34;
+const NEXT = 0.035;
+export const PACKING = FLIGHT + (BOX - 1) * NEXT;
 const slots = (count: number): Slot[] => Array.from({ length: count }, () => ({ fromX: 0, fromY: 0, fromScale: 1, t: 1, delay: 0 }));
 
 export interface Scene {
@@ -62,7 +65,7 @@ export const flights = {
   },
   pack(scene: Scene, before: Stock) {
     scene.packed = before.boxes;
-    scene.packing.forEach((slot, i) => send(slot, TRAY_PLACES[i], i * 0.035));
+    scene.packing.forEach((slot, i) => send(slot, TRAY_PLACES[i], i * NEXT));
     for (let i = BOX; i < before.loose; i++) send(scene.tray[i - BOX], TRAY_PLACES[i], 0.3 + (i - BOX) * 0.03);
   },
   open(scene: Scene, before: Stock) {
