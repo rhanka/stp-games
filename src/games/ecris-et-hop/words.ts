@@ -63,20 +63,20 @@ export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
 
 export const TRAYS: Readonly<Record<Lang, readonly Tray[]>> = {
   fr: [
-    tray('riviere', 'ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau ça *cacha *bâcha *rabâcha', 'mai', 'mai'),
-    tray('mur', 'é chelle cor de sa pin la', 'é-chelle cor-de', 'sa-pin la-pin sa-la-de', 'cor décor décoré de delà sa la pin', 'mo', 'mode démo *modela'),
-    tray('nuit', 'lam pe lu ne é toi le', 'lam-pe lu-ne é-toi-le', '', 'lu ne le élu toi toile pelé épelé', 'son', 'son sonne *toison'),
-    tray('pluie', 'cha peau pa ra pluie mai son sol', 'cha-peau pa-ra-pluie mai-son', 'pa-ra-sol', 'peau pacha *râpa pluie mai son sol', 'to', '*topa'),
-    tray('ours', 'pom me poi re rai sin cou de', 'pom-me poi-re rai-sin', '', 'me mère de cou coude cousin raide remède', 'lo', '*mélo'),
+    tray('riviere', 'ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau ça *cacha *bâcha *rabâcha', 'mai', 'mai *ramai'),
+    tray('mur', 'é chelle cor de sa pin la', 'é-chelle cor-de', 'sa-pin la-pin sa-la-de', 'cor décor décoré de delà sa la pin *corsa *cordela *sala', 'mo', 'mode démo *modela'),
+    tray('nuit', 'lam pe lu ne é toi le', 'lam-pe lu-ne é-toi-le', '', 'lu ne le élu toi toile pelé épelé *lamé *pêne', 'son', 'son sonne *toison *peson'),
+    tray('pluie', 'cha peau pa ra pluie mai son sol', 'cha-peau pa-ra-pluie mai-son', 'pa-ra-sol', 'peau pacha *râpa pluie mai son sol *para *pâmai *ramai', 'to', '*topa *tomaison'),
+    tray('ours', 'pom me poi re rai sin cou de', 'pom-me poi-re rai-sin', '', 'me mère de cou coude cousin raide remède *coure *couderai *pommerai *rai *raire', 'lo', '*mélo'),
     tray('route', 'vé lo mo to ca mion au ra', 'vé-lo mo-to ca-mion au-to', '', 'véto loto *lové au aura ça', 'sin'),
   ],
   en: [
-    tray('riviere', 'b c g r br oat aft idge', 'b-oat r-aft br-idge', 'c-oat g-oat', 'craft *graft ridge oat', 'ish'),
+    tray('riviere', 'b c g r br oat aft idge', 'b-oat r-aft br-idge', 'c-oat g-oat', 'craft *graft ridge oat *aft', 'ish'),
     tray('mur', 'r st ch l ope amp air', 'r-ope r-amp st-air ch-air', 'l-amp', 'stamp champ *lope lair *amp air', 'ish'),
-    tray('nuit', 'm l st j oon amp ar ight', 'm-oon l-amp st-ar l-ight', 'j-ar l-oon', 'might stamp arm maroon *lampoon *aright *amp', 'ent', 'lent *stent'),
-    tray('pluie', 'h m c t at ouse oat ent', 'h-at h-ouse c-oat t-ent', 'c-at m-ouse', 'mat moat cent that math chat oat *oath at tenth', 'ike', 'hike'),
-    tray('ours', 'c p f l ake ear ish ie', 'c-ake p-ear f-ish p-ie', 'l-ake', 'fake fear lie ear flake clear pearl', 'an', 'can pan fan an clan plan *flan'),
-    tray('route', 'b v c tr ike an ar ain', 'b-ike v-an c-ar tr-ain tr-ike', '', 'can bar ban vain an arc', 'ight', '*aright'),
+    tray('nuit', 'm l st j oon amp ar ight', 'm-oon l-amp st-ar l-ight', 'j-ar l-oon', 'might stamp arm maroon *lampoon *aright *amp *mar', 'ent', 'lent *stent'),
+    tray('pluie', 'h m c t at ouse oat ent', 'h-at h-ouse c-oat t-ent', 'c-at m-ouse', 'mat moat cent that math chat oat *oath at tenth *tat', 'ike', 'hike *tike'),
+    tray('ours', 'c p f l ake ear ish ie', 'c-ake p-ear f-ish p-ie', 'l-ake', 'fake fear lie ear flake clear pearl *earl *fie *lief', 'an', 'can pan fan an clan plan *flan'),
+    tray('route', 'b v c tr ike an ar ain', 'b-ike v-an c-ar tr-ain tr-ike', '', 'can bar ban vain an arc', 'ight', '*aright *bight'),
   ],
 };
 

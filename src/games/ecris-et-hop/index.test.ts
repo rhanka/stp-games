@@ -214,6 +214,26 @@ describe('mistakes', () => {
   });
 });
 
+it('says what the arrows of the keyboard point at, without what it could make, and nothing of it to a finger', () => {
+  const game = at('riviere'); // ba teau ra deau, then ca not cha peau
+  const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+  expect((['right', 'right', 'left', 'left', 'down', 'down', 'left', 'down', 'up'] as const).map(after)).toEqual([
+    'Morceau « ba ».', 'Morceau « teau ».', 'Morceau « ba ».', 'Morceau « deau ».', 'Morceau « peau ».', 'Bouton Hop !', 'Bouton Effacer.', 'Bouton Effacer.', 'Morceau « ca ».',
+  ]);
+  after('up');
+  expect(after('primary')).toBe(fr.obstacles.riviere);
+  after('right');
+  expect(after('left')).toBe('Morceau « ba », déjà dans le mot.');
+  for (const first of ['left', 'right', 'up', 'down'] as const) {
+    const fresh = at('riviere');
+    press(fresh, first);
+    expect(fresh.status.value).toBe('Morceau « ba ».');
+  }
+  const touched = at('riviere');
+  touchPieces(touched, 'teau', trayOf('fr', 'riviere').pieces);
+  expect(touched.status.value).toBe(fr.obstacles.riviere);
+});
+
 it('completes the tutorial by touch and by keyboard', () => {
   expect(checkTutorial(module)).toEqual([]);
   const done: string[] = [];
@@ -222,12 +242,22 @@ it('completes the tutorial by touch and by keyboard', () => {
     return module.create({ ...createTestContext({ meta, options }), prepared, did: (action) => done.push(action) });
   };
   const first = step(0);
-  for (const key of ['down', 'right', 'primary', 'down', 'left', 'primary'] as const) press(first, key);
+  for (const key of ['down', 'right', 'primary'] as const) press(first, key);
   const second = step(1);
-  for (const key of ['down', 'down', 'down', 'right', 'primary'] as const) press(second, key);
+  for (const key of ['down', 'down', 'primary'] as const) press(second, key);
   const third = step(2);
-  for (const key of ['down', 'right', 'primary', 'down', 'primary'] as const) press(third, key);
-  expect(done).toEqual(['word', 'hop', 'again']);
+  for (const key of ['down', 'down', 'down', 'right', 'primary'] as const) press(third, key);
+  const fourth = step(3);
+  for (const key of ['down', 'down', 'primary'] as const) press(fourth, key);
+  expect(done).toEqual(['start', 'word', 'hop', 'word']);
+  // Another piece is no beginning of a word that helps, and "bapeau" is no word: the step waits, however long.
+  const wrong = step(0);
+  tap(wrong, ...middle(trayRect(0, 8)));
+  advance(wrong, 3);
+  const other = step(1);
+  tap(other, ...middle(trayRect(6, 8)));
+  advance(other, 3);
+  expect(done).toHaveLength(4);
 });
 
 describe('layout', () => {
@@ -352,6 +382,7 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const statuses = [
       ...Object.values(t.obstacles), t.real, t.rare, t.nothing, t.backwards, t.again, t.accent('château'), t.empty, t.full, t.second, t.arrived,
+      ...LANGS.flatMap((lang) => TRAYS[lang].flatMap(({ pieces, extra }) => [...pieces, extra].map((piece) => t.atPiece(piece, true)))), t.atButton(t.clear), t.atButton(t.go),
       ...LANGS.flatMap((lang) => THINGS[lang].map((thing) => t.helps(thing, lang))),
       ...LANGS.flatMap((lang) => THINGS[lang].filter(({ word }) => TRAYS[lang].some(({ appears }) => appears.some((one) => write(lang, trayOf(lang, 'riviere'), partsOf(one)).word === word))).map((thing) => t.appears(thing, lang))),
     ];

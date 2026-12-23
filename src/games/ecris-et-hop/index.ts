@@ -19,8 +19,6 @@ const ENTER = 0.55;
 const LAST = 2;
 /** A word goes back to the tray after this long, when it made something. */
 const WORD = 0.3;
-/** After the first piece of the tutorial, the next step does not wait for ever. */
-const SECOND_PIECE = 2;
 
 const parseLevel = (value: string | undefined): Level => (value === 'images' || value === 'deux' ? value : 'libre');
 
@@ -42,9 +40,10 @@ const meta: GameMeta = {
     { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
   tutorial: [
-    { ...texts.tutorial[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'word' },
-    { ...texts.tutorial[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
-    { ...texts.tutorial[2], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|0' }, target: trayRect(1, 7), action: 'again' },
+    { ...texts.tutorial[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'start' },
+    { ...texts.tutorial[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' }, target: trayRect(4, 8), action: 'word' },
+    { ...texts.tutorial[2], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
+    { ...texts.tutorial[3], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|1' }, target: trayRect(4, 7), action: 'word' },
   ],
 };
 
@@ -76,7 +75,6 @@ function create(ctx: GameContext): GameInstance {
   /** Said after the accent. */
   let later = '';
   let laterIn = 0;
-  let second = -1;
 
   // The tiles ------------------------------------------------------------------------------------------------------
 
@@ -203,9 +201,10 @@ function create(ctx: GameContext): GameInstance {
       const { obstacle } = shown;
       if (obstacle) status.value = texts.obstacles[obstacle];
       if (slot < 0) {
-        const action = obstacle === 'mur' ? 'again' : 'word';
-        if (after.picked.length > 1) ctx.did?.(action);
-        else second = SECOND_PIECE;
+        // For the tutorial: a word that helps is there, or its beginning.
+        const word = after.picked.map((i) => shown.pieces[i]);
+        const ways = state.round.trays[state.at].helps.map(partsOf).filter((parts) => word.every((piece, i) => piece === parts[i]));
+        if (ways.length > 0) ctx.did?.(ways.some((parts) => parts.length === word.length) ? 'word' : 'start');
       }
     }
     refresh();
@@ -256,6 +255,13 @@ function create(ctx: GameContext): GameInstance {
     if (other) shown.focus = other[Math.round((column * (other.length - 1)) / Math.max(1, rows[row].length - 1))];
   };
 
+  /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = () => {
+    const { focus, pieces, state } = shown;
+    if (focus?.kind === 'piece') status.value = texts.atPiece(pieces[focus.index], state.picked.includes(focus.index));
+    else if (focus?.kind === 'go' || focus?.kind === 'clear') status.value = texts.atButton(texts[focus.kind]);
+  };
+
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action') {
@@ -265,7 +271,10 @@ function create(ctx: GameContext): GameInstance {
         const { length } = shown.state.picked;
         if (length > 0) act({ kind: 'slot', index: length - 1 });
         else status.value = texts.empty;
-      } else move(event.action);
+      } else {
+        move(event.action);
+        tellFocus();
+      }
       return;
     }
     if (event.phase === 'down') {
@@ -318,7 +327,6 @@ function create(ctx: GameContext): GameInstance {
       status.value = later;
       later = '';
     }
-    if (second > 0 && (second -= dt) <= 0) ctx.did?.(shown.obstacle === 'mur' ? 'again' : 'word');
     if (shown.used) {
       shown.passing += dt;
       if (shown.passing >= PASS) proceed();

@@ -29,6 +29,9 @@ export interface Texts {
   hint: string;
   clear: string;
   go: string;
+  /** What the arrows of the keyboard point at: a piece by its letters, as they are seen, never what it could make. */
+  atPiece: (piece: string, placed: boolean) => string;
+  atButton: (name: string) => string;
   won: (words: readonly string[]) => string;
   tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
@@ -49,7 +52,7 @@ export const fr: Texts = {
     ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
   ],
   optionLevel: 'Niveau',
-  levels: { images: 'Avec des images', libre: 'Sans image', deux: 'Deux mots par obstacle' },
+  levels: { images: 'Avec des images', libre: 'Sans image', deux: 'Avec plus de morceaux' },
   optionLang: 'Langue des mots',
   langs: { fr: 'Français', en: 'Anglais' },
   optionView: 'Vue',
@@ -67,7 +70,7 @@ export const fr: Texts = {
   rare: 'Ce mot existe, mais il est rare.',
   nothing: 'Rien n’apparaît. Lis-le tout haut.',
   backwards: 'À l’envers ! On lit vers la droite.',
-  again: 'Il est déjà là. Essaie autre chose.',
+  again: 'C’est déjà là. Essaie autre chose.',
   accent: (word) => `${capital(word)} : il lui fallait son accent.`,
   empty: 'Choisis d’abord des morceaux.',
   full: 'Trois morceaux, pas plus.',
@@ -76,11 +79,14 @@ export const fr: Texts = {
   hint: 'Lis les morceaux tout haut, puis colle-les.',
   clear: 'Effacer',
   go: 'Hop !',
+  atPiece: (piece, placed) => `Morceau « ${piece} »${placed ? ', déjà dans le mot' : ''}.`,
+  atButton: (name) => `Bouton ${name}${name.endsWith('!') ? '' : '.'}`,
   won: (words) => `L’escargot est arrivé ! Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
-    { text: 'Une rivière : touche « ba », puis « teau ».', keys: 'Au clavier : flèches jusqu’au morceau, puis Entrée.' },
+    { text: 'Une rivière : pour un bateau, touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.' },
+    { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.' },
     { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.' },
-    { text: 'Et voici un mur : touche « é », puis « chelle ».', keys: 'Au clavier : flèches jusqu’au morceau, puis Entrée.' },
+    { text: 'Un mur : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.' },
   ],
 };
 
@@ -95,7 +101,7 @@ export const en: Texts = {
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
   optionLevel: 'Level',
-  levels: { images: 'With pictures', libre: 'Without pictures', deux: 'Two words for each obstacle' },
+  levels: { images: 'With pictures', libre: 'Without pictures', deux: 'With more pieces' },
   optionLang: 'Language of the words',
   langs: { fr: 'French', en: 'English' },
   optionView: 'View',
@@ -122,11 +128,14 @@ export const en: Texts = {
   hint: 'Read the pieces aloud, then join them.',
   clear: 'Clear',
   go: 'Poof!',
+  atPiece: (piece, placed) => `Piece “${piece}”${placed ? ', already in the word' : ''}.`,
+  atButton: (name) => `${name} button.`,
   won: (words) => `The snail made it! You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
-    { text: 'A river: tap “b”, then “oat”.', keys: 'Keyboard: arrows to the piece, then Enter.' },
+    { text: 'A river: for a boat, tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.' },
+    { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.' },
     { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.' },
-    { text: 'Here is a wall: tap “r”, then “ope”.', keys: 'Keyboard: arrows to the piece, then Enter.' },
+    { text: 'A wall: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.' },
   ],
 };
 

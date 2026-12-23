@@ -99,7 +99,7 @@ describe('write', () => {
     // Read backwards, it is not worth an arrow.
     expect(write('fr', river, ['cha', 'ca']).kind).toBe('nothing');
     const rare = LANGS.flatMap((lang) => TRAYS[lang].flatMap((tray) => tray.rare));
-    for (const word of ['bâcha', 'rabâcha', 'râpa', 'topa', 'cacha', 'modela']) expect(rare).toContain(word);
+    for (const word of ['bâcha', 'rabâcha', 'râpa', 'topa', 'cacha', 'modela', 'corsa', 'pêne', 'para', 'coure']) expect(rare).toContain(word);
     for (const lang of LANGS) for (const { real, more, rare: apart } of TRAYS[lang]) for (const word of apart) expect([...real, ...more]).not.toContain(word);
   });
 });
