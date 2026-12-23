@@ -83,7 +83,7 @@ const pageOf = ({ meta }: GameModule) => [
   ...(meta.options ?? []).flatMap(({ label, choices }) => [label, ...choices.map((choice) => choice.label)]),
 ];
 const left = (texts: readonly string[], language: Language) =>
-  [...new Set(texts)].filter((text) => FOREIGN[language].test(text.replace(ANYWHERE, 'N')));
+  [...new Set(texts)].filter((text) => FOREIGN[language].test(text.replace(ANYWHERE, 'Zed')));
 
 /** Calls every function with likely values, and leaves out what it refuses. */
 function written(value: unknown): string[] {
