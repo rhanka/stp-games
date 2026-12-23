@@ -269,8 +269,12 @@ describe('the wagon', () => {
     const scene = openScene();
     scene.reducedMotion = reducedMotion;
     sim.balls.length = 0;
+    // Drawn first where it waits, high over the table; then the ball falls in the station.
+    const waits = placed(view, scene).wagon[0].slice();
+    expect(waits[7]).toBeGreaterThan(0.95);
     const ball = sim.add({ x: -2.35, z: 5.8 })!;
-    let [rides, last]: [number, Float32Array | null] = [0, null];
+    let [rides, held]: [number, number] = [0, 0];
+    let last: Float32Array = waits;
     for (let i = 0; i < 700; i++) {
       step();
       const { wagon: [wagon] } = placed(view, scene);
@@ -281,13 +285,19 @@ describe('the wagon', () => {
         expect(wagon[5]).toBeGreaterThan(0.8); // it leans, and never turns over
       }
       // It comes down for the ball, takes it and goes back: it is never at another place all at once.
-      if (last && !reducedMotion) expect(Math.hypot(wagon[3] - last[3], wagon[7] - last[7], wagon[11] - last[11]), `${i}`).toBeLessThan(0.25);
+      if (!ball.rail && rides === 0) {
+        // From the first picture after the catch, from its waiting place, down to the station: it never goes back up.
+        if (held++ === 0 && !reducedMotion) expect(Math.hypot(wagon[3] - waits[3], wagon[7] - waits[7], wagon[11] - waits[11])).toBeLessThan(0.02);
+        if (!reducedMotion) expect(wagon[7]).toBeLessThanOrEqual(last[7] + 1e-6);
+      }
+      if (!reducedMotion) expect(Math.hypot(wagon[3] - last[3], wagon[7] - last[7], wagon[11] - last[11]), `${i}`).toBeLessThan(0.25);
       last = wagon;
     }
+    expect(held, 'the 1.2 s in the station').toBeGreaterThan(70);
     expect(rides).toBeGreaterThan(230);
     expect(ball.rail).toBeNull();
     // Then it waits over the head of a ball that would pass.
-    expect(last![7]).toBeGreaterThan(0.95);
+    expect(last[7]).toBeGreaterThan(0.95);
   });
 });
 
