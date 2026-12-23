@@ -5,7 +5,7 @@ import { drawButton, drawUndo, faceOf, IVORY } from '../gl/ivory';
 import { roundOf } from '../gl/options';
 import type { Color, Renderer } from '../gl/types';
 import type { Mark } from './progress';
-import { CLOSE, type Layout, stoneRect, VIEW } from './layout';
+import { type Layout, type PathPage, stoneOf } from './layout';
 import { texts } from './texts';
 
 const BOLD = { weight: 'bold' } as const;
@@ -45,24 +45,24 @@ export function linesOfText(r: Pick<Renderer, 'measureText'>, text: string, size
 /** The width that a line of a hint may have: tests count with it. */
 export const hintWidth = ({ panel, wide }: Layout): number => panel.width - (wide ? 16 : 28);
 
-export function drawHint(r: Renderer, { panel, panelButtons, hintSize, wide }: Layout, text: string, width: number, focus: number, pressed: number): void {
+export function drawHint(r: Renderer, { panel, panelButtons, hintSize, wide, letter }: Layout, text: string, width: number, focus: number, pressed: number): void {
   drawSheet(r, panel);
   const lines = linesOfText(r, text, hintSize, width);
   const { ink } = faceOf(r.theme, 'ready');
   const pitch = hintSize * 1.27;
-  const middle = wide ? (panel.y + panelButtons[0].y) / 2 : panel.y + 30;
+  const middle = letter ? panel.y + panel.height / 2 : wide ? (panel.y + panelButtons[0].y) / 2 : panel.y + 30;
   for (let i = 0; i < lines.length; i++) r.text(lines[i], panel.x + (panel.width - width) / 2, middle + (i - (lines.length - 1) / 2) * pitch, hintSize, ink, LEFT);
   for (let i = 0; i < 2; i++) {
     const look = i === 0 ? 'strong' : 'ready';
     const box = panelButtons[i];
     const y = drawButton(r, box, look, pressed === i, focus === i);
-    r.text(i === 0 ? texts.doIt : texts.close, box.x + box.width / 2, y, 16, faceOf(r.theme, look).ink, BOLD);
+    r.text(i === 0 ? texts.doIt : texts.close, box.x + box.width / 2, y, letter || 16, faceOf(r.theme, look).ink, BOLD);
   }
 }
 
 /** Undo, hint, path. */
-export function drawButtons(r: Renderer, boxes: readonly Rect[], canUndo: boolean, days: boolean, focus: number, pressed: number): void {
-  const size = boxes[0].width < 100 ? 13 : 15;
+export function drawButtons(r: Renderer, { buttons: boxes, letter }: Layout, canUndo: boolean, days: boolean, focus: number, pressed: number): void {
+  const size = letter || (boxes[0].width < 100 ? 13 : 15);
   drawUndo(r, boxes[0], canUndo ? 'ready' : 'flat', pressed === 0, focus === 0, size);
   for (let i = 1; i < 3; i++) {
     const y = drawButton(r, boxes[i], 'ready', pressed === i, focus === i);
@@ -100,26 +100,28 @@ export interface Stone {
 export const drawShade = (r: Renderer): void => r.rect(0, 0, r.width, r.height, SHADE);
 
 /** `picture` draws what a finished grid has shown, in the middle of its stone. */
-export function drawPath(r: Renderer, title: string, line: string, stones: readonly Stone[], focus: number, pressed: number, picture?: (index: number, x: number, y: number, size: number) => void): void {
-  drawSheet(r, { x: 4, y: 2, width: 352, height: 456 });
+export function drawPath(r: Renderer, title: string, line: string, stones: readonly Stone[], focus: number, pressed: number, page: PathPage, picture?: (index: number, x: number, y: number, size: number) => void): void {
+  const { sheet, close, title: [titleSize, titleY], line: [lineSize, lineY] } = page;
+  const scale = page.pitch / 55;
+  drawSheet(r, sheet);
   const ink = faceOf(r.theme, 'ready').ink;
-  r.text(title, VIEW.width / 2, 24, 19, ink, BOLD);
-  r.text(line, VIEW.width / 2, 46, 14, ink);
+  r.text(title, sheet.x + sheet.width / 2, titleY, titleSize, ink, BOLD);
+  r.text(line, sheet.x + sheet.width / 2, lineY, lineSize, ink);
   stones.forEach(({ name, mark, open, here }, i) => {
-    const { x, y, width } = stoneRect(i);
+    const { x, y, width } = stoneOf(page, i);
     const box = { x: x + 3, y: y + 2, width: width - 6, height: width - 5 };
     const look = here ? 'strong' : open ? 'ready' : 'flat';
     const middle = drawButton(r, box, look, pressed === i, focus === i, 12);
     const centre = x + width / 2;
     const own = faceOf(r.theme, look).ink;
     if (mark && picture) {
-      picture(i, centre - 18, middle - 18, 36);
+      picture(i, centre - 18 * scale, middle - 18 * scale, 36 * scale);
     } else if (!open) {
       // A padlock: closed is not told by the tone alone.
       r.rect(centre - 7, middle - 2, 14, 11, own, roundOf(3));
       r.rect(centre - 4.6, middle - 10, 9.2, 13, own, roundOf(4.6, 2.2));
     } else {
-      r.text(name, centre, mark ? middle - 7 : middle, 15, own, BOLD);
+      r.text(name, centre, mark ? middle - 7 : middle, 15 * scale, own, BOLD);
       if (mark) {
         r.line(centre - 7, middle + 9, centre - 2, middle + 14, 3, GREEN);
         r.line(centre - 2, middle + 14, centre + 8, middle + 4, 3, GREEN);
@@ -127,8 +129,8 @@ export function drawPath(r: Renderer, title: string, line: string, stones: reado
     }
     if (mark === 2) drawStar(r, x + width - 9, y + 9);
   });
-  const y = drawButton(r, CLOSE, 'ready', pressed === stones.length, focus === stones.length);
-  r.text(texts.close, CLOSE.x + CLOSE.width / 2, y, 16, ink, BOLD);
+  const y = drawButton(r, close, 'ready', pressed === stones.length, focus === stones.length);
+  r.text(texts.close, close.x + close.width / 2, y, Math.max(16, lineSize), ink, BOLD);
 }
 
 /** Done without a hint. */
@@ -158,7 +160,7 @@ export interface BrushState { readonly chosen: number; readonly excludes: boolea
 /**
  * Two brushes have their words. With more of them, the last one is a cross: a touch then rules the value out instead of writing it.
  */
-export function drawBrushes(r: Renderer, boxes: readonly Rect[], words: readonly string[] | null, valueAt: (index: number) => number, state: BrushState, sign: (value: number, x: number, y: number, size: number) => void): void {
+export function drawBrushes(r: Renderer, boxes: readonly Rect[], letter: number, words: readonly string[] | null, valueAt: (index: number) => number, state: BrushState, sign: (value: number, x: number, y: number, size: number) => void): void {
   boxes.forEach((box, i) => {
     const cross = !words && i === boxes.length - 1;
     const look = i === state.chosen || (cross && state.excludes) ? 'strong' : 'ready';
@@ -173,7 +175,7 @@ export function drawBrushes(r: Renderer, boxes: readonly Rect[], words: readonly
       return;
     }
     const value = valueAt(i);
-    const size = box.width < 120 ? 13 : 16;
+    const size = letter || (box.width < 120 ? 13 : 16);
     const gap = size * 2.5;
     const wide = r.measureText(words[value], size, BOLD);
     const left = box.x + (box.width - wide - gap) / 2;

@@ -4,7 +4,7 @@ import type { GameModule } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, freshObjects, press, tap } from '../core/testing';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import type { GridGame } from './game';
-import { boardOf, cellRect, layoutFor, UPRIGHT, VIEW } from './layout';
+import { boardOf, cellRect, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { LEVELS, type Puzzle } from './logic';
 import { hintWidth, linesOfText } from './panel';
 import { choicesOf, followHints, measure, middleOf, openGrid } from './testing';
@@ -59,6 +59,24 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
           const lines = linesOfText(measured, text, layout.hintSize, hintWidth(layout)).length;
           expect(lines * layout.hintSize * 1.27 + 12, `${text} on ${width}`).toBeLessThan(layout.panelButtons[0].y - layout.panel.y);
         }
+      }
+    });
+
+    it('has buttons of 44 px and letters of 12 px on a phone held flat, clear of the pieces of the page', () => {
+      // Pixels: the stage, how far down the page goes at the left and at the right (src/shell/placeBoard.ts), in a round and in a lesson.
+      for (const [across, tall, left, right] of [[568, 290, 162, 180], [640, 330, 162, 180], [844, 360, 162, 180], [568, 233, 0, 126]]) {
+        const px = tall / VIEW.height;
+        const layout = layoutFor({ width: across / px, height: VIEW.height, wide: true, over: { left: left / px, right: right / px } });
+        const { buttons, panel, panelButtons, path } = layout;
+        const brushes = layout.brushes(2);
+        const stones = Array.from({ length: Math.max(...LEVELS.map((level) => game.grids[level].length)) }, (_, i) => stoneOf(path, i));
+        for (const { width, height } of [...buttons, ...panelButtons, ...brushes, ...(left ? stones : []), path.close]) expect(Math.min(width, height) * px, `${across} x ${tall}`).toBeGreaterThanOrEqual(43.9);
+        for (const size of [layout.letter, layout.hintSize, ...(left ? [path.title[0], path.line[0]] : [])]) expect(size * px).toBeGreaterThanOrEqual(11.9);
+        for (const { y } of [...brushes, panel]) expect(y * px).toBeGreaterThan(left);
+        for (const { y } of [...buttons, ...panelButtons]) expect(y * px).toBeGreaterThan(right);
+        for (const { x, y, width, height } of [...buttons, ...stones, ...brushes]) expect(x >= 0 && x + width <= layout.width && y + height <= layout.height).toBe(true);
+        const measured = { measureText: (value: string, size: number) => [...value].length * size * LETTER };
+        for (const text of hints) expect(linesOfText(measured, text, layout.hintSize, hintWidth(layout)).length * layout.hintSize * 1.27 + 12, text).toBeLessThan(panel.height);
       }
     });
 
