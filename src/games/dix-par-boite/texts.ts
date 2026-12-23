@@ -40,6 +40,9 @@ export interface Texts {
   pack: string;
   open: string;
   give: string;
+  /** What the arrows of the keyboard point at. Never how many: this is what the player counts. */
+  at: Readonly<Record<'pile' | 'boxes' | 'loose', string>>;
+  atButton: (name: string) => string;
   won: (firstTry: number, left: Stock) => string;
   tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
@@ -105,6 +108,8 @@ export const fr: Texts = {
   pack: 'Ranger 10',
   open: 'Ouvrir',
   give: 'Donner',
+  at: { pile: 'La pile de boîtes.', boxes: 'Les boîtes du comptoir.', loose: 'Les billes du comptoir.' },
+  atButton: (name) => `Bouton ${name}.`,
   won: (firstTry, { boxes, loose }) => {
     const left = boxes * 10 + loose;
     const how = firstTry === 0 ? 'Tout le monde est servi.' : `Tout le monde est servi, ${firstTry} fois du premier coup.`;
@@ -113,7 +118,7 @@ export const fr: Texts = {
   },
   tutorial: [
     { text: 'On veut 12 billes : touche la pile de boîtes.', keys: 'Au clavier : flèches jusqu’à la pile, puis Entrée.' },
-    { text: 'Ajoute deux billes, une par une.', keys: 'Au clavier : flèches jusqu’à « 1 bille », deux fois Entrée.' },
+    { text: 'Il y a 11 billes : ajoute celle qui manque.', keys: 'Au clavier : flèches jusqu’à « 1 bille », puis Entrée.' },
     { text: 'Le compte y est : touche « Donner ».', keys: 'Au clavier : flèches jusqu’à « Donner », puis Entrée.' },
     { text: 'Il faut 5 billes seules : ouvre une boîte.', keys: 'Au clavier : flèches jusqu’à « Ouvrir », puis Entrée.' },
   ],
@@ -160,6 +165,8 @@ export const en: Texts = {
   pack: 'Pack 10',
   open: 'Open',
   give: 'Give',
+  at: { pile: 'The pile of boxes.', boxes: 'The boxes on the counter.', loose: 'The marbles on the counter.' },
+  atButton: (name) => `${name} button.`,
   won: (firstTry, { boxes, loose }) => {
     const left = boxes * 10 + loose;
     const how = firstTry === 0 ? 'Everyone is served.' : `Everyone is served, ${firstTry} ${firstTry === 1 ? 'time' : 'times'} on the first try.`;
@@ -168,7 +175,7 @@ export const en: Texts = {
   },
   tutorial: [
     { text: 'We want 12 marbles: tap the pile of boxes.', keys: 'Keyboard: arrows to the pile, then Enter.' },
-    { text: 'Add two marbles, one at a time.', keys: 'Keyboard: arrows to “1 marble”, then Enter twice.' },
+    { text: 'There are 11 marbles: add the missing one.', keys: 'Keyboard: arrows to “1 marble”, then Enter.' },
     { text: 'That makes it: tap “Give”.', keys: 'Keyboard: arrows to “Give”, then Enter.' },
     { text: 'We need 5 loose marbles: open a box.', keys: 'Keyboard: arrows to “Open”, then Enter.' },
   ],

@@ -22,8 +22,6 @@ export const THANKS = 1.7;
 const GHOST = 1.1;
 export const DELIVERY = 1.3;
 const ARRIVAL = 0.5;
-/** After the first marble of the tutorial, the next step does not wait for ever. */
-const SECOND_MARBLE = 2;
 
 const meta: GameMeta = {
   id: 'dix-par-boite',
@@ -49,7 +47,7 @@ const meta: GameMeta = {
   ],
   tutorial: [
     { ...texts.tutorial[0], start: { prepared: '35,12,0,0' }, target: AREAS.pile, action: 'box' },
-    { ...texts.tutorial[1], start: { prepared: '35,12,1,0' }, target: BUTTONS.one, action: 'two' },
+    { ...texts.tutorial[1], start: { prepared: '35,12,1,1' }, target: BUTTONS.one, action: 'count' },
     { ...texts.tutorial[2], start: { prepared: '35,12,1,2' }, target: BUTTONS.give, action: 'give' },
     { ...texts.tutorial[3], start: { prepared: '23,5,0,0' }, target: BUTTONS.open, action: 'open' },
   ],
@@ -88,7 +86,6 @@ function create(ctx: GameContext): GameInstance {
   let toTake: State['counter'] | null = null;
   /** Things put on the counter, for the key that takes back the last one. */
   const history: ('box' | 'loose')[] = [];
-  let second = -1;
 
   /** Writes the bubble again: the order of now, and those to come. */
   const tell = () => {
@@ -166,8 +163,7 @@ function create(ctx: GameContext): GameInstance {
       for (let i = 0; i < (count === 5 ? 5 : 1); i++) history.push(count === BOX ? 'box' : 'loose');
       status.value = texts.order;
       if (count === BOX) ctx.did?.('box');
-      else if (after.counter.loose >= 2) ctx.did?.('two');
-      else second = SECOND_MARBLE;
+      else if (total(after.counter) === shown.order) ctx.did?.('count');
     } else if (target === 'boxes' || target === 'loose') {
       const what = target === 'boxes' ? 'box' : 'loose';
       const after = takeBack(state, what);
@@ -289,6 +285,13 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
+  /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = () => {
+    const { focus } = shown;
+    if (!focus) return;
+    status.value = focus === 'pile' || focus === 'boxes' || focus === 'loose' ? texts.at[focus] : texts.atButton(texts[focus]);
+  };
+
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action') {
@@ -299,7 +302,10 @@ function create(ctx: GameContext): GameInstance {
         const last = history.at(-1);
         if (last) act(last === 'box' ? 'boxes' : 'loose');
         else status.value = phase === 'waiting' ? texts.waiting : texts.order;
-      } else moveFocus(event.action);
+      } else {
+        moveFocus(event.action);
+        tellFocus();
+      }
       return;
     }
     if (event.phase === 'down') {
@@ -321,7 +327,6 @@ function create(ctx: GameContext): GameInstance {
     if (shown.order !== null && shown.arrival < 1) shown.arrival = Math.min(1, shown.arrival + dt / ARRIVAL);
     if (shown.joy >= 0) shown.joy += dt;
     if (shown.doubt >= 0) shown.doubt += dt;
-    if (second > 0 && (second -= dt) <= 0) ctx.did?.('two');
     if (phase !== 'thanks' && phase !== 'delivery') return;
     timer -= dt;
     if (toTake && timer < THANKS - 0.4) takeAway();
