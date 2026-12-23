@@ -49,6 +49,16 @@ export function createCounter(): Counter {
     if (at.kind === 'stream' && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
   };
 
+  /** The lantern of the row where the hero stands: at once, also when a kite takes the hero there or puts it down. */
+  const gather = (world: World): boolean => {
+    const taken = world.tally.lanterns - world.tally.sky;
+    if (taken === lanterns) return false;
+    const on = rowAt(world, world.hog.row);
+    if (on.kind !== 'stream' && on.ice) feats.ice += taken - lanterns;
+    feats.lanterns = lanterns = taken;
+    return true;
+  };
+
   return {
     feats,
     observe(world, dt) {
@@ -61,7 +71,8 @@ export function createCounter(): Counter {
         best = feats.row = world.best;
         row = hog.row;
         landings = tally.landings;
-        if (feats.sky === tally.sky) return false;
+        const gathered = gather(world);
+        if (feats.sky === tally.sky) return gathered;
         feats.sky = tally.sky;
         return true;
       }
@@ -87,11 +98,7 @@ export function createCounter(): Counter {
       row = hog.row;
       feats.row = best;
       feats.nears = tally.nears;
-      if (tally.lanterns - tally.sky !== lanterns) {
-        const on = rowAt(world, hog.row);
-        if (on.kind !== 'stream' && on.ice) feats.ice += tally.lanterns - tally.sky - lanterns;
-        feats.lanterns = lanterns = tally.lanterns - tally.sky;
-      }
+      gather(world);
       const at = chapterAt(world.outline, hog.row);
       feats.efforts = Math.max(feats.efforts, at >> 1);
       return true;
