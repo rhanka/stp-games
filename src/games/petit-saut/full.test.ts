@@ -72,6 +72,20 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     }
   });
 
+  it('lets nothing come unseen from under the buttons, on the row of the hero nor on the one behind', () => {
+    for (const column of [0, 4, 8]) {
+      const { draw } = open(slant, WORLDS[0], 1, 40, column);
+      const { camera } = draw(PHONES[0].free);
+      const at: MutableVec3 = [0, 0, 0];
+      for (const row of [40, 39]) {
+        for (let x = column - 8; x <= column + 8; x += 0.25) {
+          project(camera!, x, 0, -row, at);
+          if (at[0] > 0 && at[0] < VIEW.width) expect(at[1], `${x}, ${row}`).toBeLessThan(FIELD_HEIGHT);
+        }
+      }
+    }
+  });
+
   it('stays inside the budget of the big pixels: what is off the screen is not drawn', () => {
     let [most, where] = [0, ''];
     for (const data of WORLDS) {
