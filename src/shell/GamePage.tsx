@@ -15,6 +15,7 @@ import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { useSettle } from './settle';
 import { createStartForm } from './startForm';
 
 /** Presentation and options of a game, then the round itself. */
@@ -53,6 +54,8 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
   useEffect(() => {
     if (closure) learning.followClock(Date.now());
   });
+  // A round can stop under the finger. The panels of a round have their own guard.
+  useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (

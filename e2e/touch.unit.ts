@@ -1,0 +1,179 @@
+// The shield runs in a browser. Here it meets a small stand-in for the page, where a test chooses what is under the finger.
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { pauseRound, playUntilEnd, RoundEnded, touchCanvas, touchOnly, unlessEnded } from './touch';
+
+const BOX = { x: 10, y: 20, width: 300, height: 400 };
+const canvas = { localName: 'canvas', textContent: '', getBoundingClientRect: () => BOX };
+const link = { localName: 'a', textContent: 'Autres jeux' };
+const pause = { localName: 'button', textContent: 'Pause', getBoundingClientRect: () => ({ x: 280, y: 8, width: 70, height: 48 }) };
+let present = true;
+let ended = false;
+/** The events that reach the page, after the shield. */
+let received: string[] = [];
+
+beforeEach(() => {
+  present = true;
+  ended = false;
+  received = [];
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+  vi.stubGlobal('document', {
+    querySelector: (selector: string) => (selector === '.end' ? (ended ? {} : null) : !present ? null : selector === '.play-bar button' ? pause : canvas),
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const page = { evaluate: async (run: (argument: unknown) => unknown, argument: unknown) => run(argument) } as unknown as Parameters<typeof touchCanvas>[0];
+
+function send(type: string, target: object) {
+  let stopped = false;
+  const event = Object.defineProperties(new Event(type, { cancelable: true }), {
+    target: { value: target },
+    stopImmediatePropagation: { value: () => { stopped = true; } },
+  });
+  window.dispatchEvent(event);
+  if (!stopped) received.push(`${type} ${(target as typeof link).localName}`);
+}
+const tapOn = (target: object, clicked = target) => {
+  for (const type of ['pointerdown', 'touchstart', 'pointerup', 'touchend']) send(type, target);
+  send('click', clicked);
+};
+
+test('gives a touch to the canvas, with its place, and leaves the page free afterwards', async () => {
+  const touch = vi.fn(async () => tapOn(canvas));
+  await touchCanvas(page, touch);
+  expect(touch).toHaveBeenCalledWith(BOX);
+  expect(received).toHaveLength(5);
+  received = [];
+  tapOn(link);
+  expect(received).toHaveLength(5);
+});
+
+test('does not touch at all when the round has ended or the canvas is gone', async () => {
+  const touch = vi.fn(async () => {});
+  ended = true;
+  await expect(touchCanvas(page, touch)).rejects.toThrow(RoundEnded);
+  ended = false;
+  present = false;
+  await expect(touchCanvas(page, touch)).rejects.toThrow('Not displayed: the canvas');
+  expect(touch).not.toHaveBeenCalled();
+});
+
+test('stops a touch when the end screen comes between the look and the finger', async () => {
+  await expect(touchCanvas(page, async () => {
+    ended = true;
+    tapOn(link);
+  })).rejects.toThrow(RoundEnded);
+  expect(received).toEqual([]);
+});
+
+test('stops a touch on anything else, and names it', async () => {
+  await expect(touchCanvas(page, async () => tapOn(link))).rejects.toThrow('it fell on a “Autres jeux”, not on the canvas');
+  expect(received).toEqual([]);
+});
+
+test('counts as given the touch that ends the round, and stops its late click', async () => {
+  await touchCanvas(page, async () => {
+    ended = true;
+    tapOn(canvas, link);
+  });
+  expect(received).not.toContain('click a');
+});
+
+test('removes the shield when the touch itself fails', async () => {
+  await expect(touchCanvas(page, async () => { throw new Error('frozen'); })).rejects.toThrow('frozen');
+  await vi.waitFor(() => {
+    received = [];
+    tapOn(link);
+    expect(received).toHaveLength(5);
+  });
+});
+
+test('forgives the end of the round only', async () => {
+  await unlessEnded(Promise.reject(new RoundEnded()));
+  await expect(unlessEnded(Promise.reject(new Error('other')))).rejects.toThrow('other');
+});
+
+test('plays until the end, also when it comes just before a touch', async () => {
+  const turns: number[] = [];
+  const times = { hasEnded: async () => ended, wait: async () => {}, timeout: 1000, interval: 0 };
+  await playUntilEnd(async (turn) => {
+    turns.push(turn);
+    if (turn < 2) return;
+    ended = true;
+    throw new RoundEnded();
+  }, times);
+  expect(turns).toEqual([0, 1, 2]);
+
+  ended = false;
+  await expect(playUntilEnd(async () => { throw new Error('The canvas is not displayed'); }, times)).rejects.toThrow('not displayed');
+  await expect(playUntilEnd(async () => {}, { ...times, timeout: 0 })).rejects.toThrow('The round did not end in 0 s, after 0 moves');
+});
+
+test('gives nothing of a swipe whose start was stopped, even when it moves over the canvas', async () => {
+  await expect(touchCanvas(page, async () => {
+    send('pointerdown', link);
+    send('touchstart', link);
+    for (const target of [link, canvas]) for (const type of ['pointermove', 'touchmove', 'mousemove']) send(type, target);
+    send('pointerup', canvas);
+  })).rejects.toThrow('it fell on a “Autres jeux”');
+  expect(received).toEqual([]);
+});
+
+test('gives the moves of a swipe to the canvas, and judges no touch by a move of the browser', async () => {
+  await touchCanvas(page, async () => {
+    send('mousemove', link);
+    send('pointerdown', canvas);
+    send('pointermove', canvas);
+    send('pointerup', canvas);
+  });
+  expect(received).toEqual(['pointerdown canvas', 'pointermove canvas', 'pointerup canvas']);
+  await expect(touchCanvas(page, async () => {
+    send('mousemove', canvas);
+    tapOn(link);
+  })).rejects.toThrow('it fell on a “Autres jeux”');
+});
+
+test('gives a touch to a button, and names what covers it', async () => {
+  const touch = vi.fn(async () => tapOn(pause));
+  await touchOnly(page, '.play-bar button', 'the Pause button', touch);
+  expect(touch).toHaveBeenCalledWith(pause.getBoundingClientRect());
+  expect(received).toContain('click button');
+  await expect(touchOnly(page, '.play-bar button', 'the Pause button', async () => tapOn(link))).rejects.toThrow('not on the Pause button');
+});
+
+/** A round to pause: `press` tells what happens to each press. */
+function pausing(press: (turn: number, round: { paused: boolean; ended: boolean }) => void, timeout = 1000) {
+  const round = { paused: false, ended: false };
+  const calls = { presses: 0, replays: 0 };
+  const done = pauseRound({
+    isPaused: async () => round.paused,
+    hasEnded: async () => round.ended,
+    replayIfEnded: async () => {
+      if (round.ended) calls.replays++;
+      round.ended = false;
+    },
+    press: async () => press(calls.presses++, round),
+    answer: async () => {},
+    wait: async () => {},
+    timeout,
+  });
+  return { done, calls };
+}
+
+test('presses Pause again when the press could not be given, or when the round ended first', async () => {
+  const { done, calls } = pausing((turn, round) => {
+    if (turn === 0) throw new Error('The touch was stopped');
+    if (turn === 1) round.ended = true;
+    else round.paused = true;
+  });
+  await done;
+  expect(calls).toEqual({ presses: 3, replays: 1 });
+});
+
+test('reports a dead Pause button at its first press, and a covered one at the end of the time', async () => {
+  const dead = pausing(() => {});
+  await expect(dead.done).rejects.toThrow('Pause was pressed, and the round was not paused');
+  expect(dead.calls.presses).toBe(1);
+  await expect(pausing(() => { throw new Error('it fell on div'); }, 0).done).rejects.toThrow('it fell on div');
+});
