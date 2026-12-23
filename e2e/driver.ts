@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
 import { SETTLE_MS } from '../src/shell/settle';
-import { type Box, playUntilEnd, touchCanvas, unlessEnded } from './touch';
+import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 export type Device = 'phone' | 'desktop';
 
@@ -26,6 +26,8 @@ const SWIPE_HOLD = 100;
 const INPUT_LIMIT = 4000;
 /** Milliseconds for one DevTools command, as for the actions of Playwright. */
 const DEVTOOLS_LIMIT = 10_000;
+/** Milliseconds for the pause to show after its press: many frames, even drawn in software. */
+const PAUSE_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
@@ -196,16 +198,30 @@ export class Driver {
     throw new Error(failure());
   }
 
+  /** Pauses the round, or a new one when it ends first. */
   async pause() {
-    // The round can end just before the pause: then a new one is started and paused.
-    await expect(async () => {
-      if (await this.pausePanel.isVisible()) return;
-      await this.replayIfEnded();
-      this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
-      if (this.device === 'phone') await this.pauseButton.tap({ timeout: 1000 });
-      else await this.page.keyboard.press('Escape');
-      await expect(this.pausePanel).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
+    await pauseRound({
+      isPaused: () => this.pausePanel.isVisible(),
+      hasEnded: () => this.hasEnded(),
+      replayIfEnded: () => this.replayIfEnded(),
+      press: () => this.pressPause(),
+      answer: () => this.pausePanel.or(this.endPanel).first().waitFor({ timeout: PAUSE_LIMIT }).catch(() => {}),
+      wait: (milliseconds) => this.page.waitForTimeout(milliseconds),
+      timeout: 15_000,
+    });
+  }
+
+  /**
+   * `Locator.tap` asks the page many questions before its touch, one of them over several frames, and starts again from the first
+   * one after its time limit. While a 3D game is drawn in software, each answer waits for a frame, and one second was not enough.
+   * Here the page is asked once, and the shield says whether something else was under the finger.
+   */
+  private async pressPause() {
+    this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
+    if (this.device === 'desktop') return this.page.keyboard.press('Escape');
+    await touchOnly(this.page, '.play-bar button', 'the Pause button', ({ x, y, width, height }) =>
+      within(DEVTOOLS_LIMIT, this.page.touchscreen.tap(x + width / 2, y + height / 2), () =>
+        `The page did not take the tap on Pause within ${DEVTOOLS_LIMIT / 1000} s`));
   }
 
   /** Nothing moves during a pause, and inputs go nowhere. */
