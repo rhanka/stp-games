@@ -17,7 +17,7 @@ import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
-import { CHOSEN_LIFT, createView3D } from './view3d';
+import { CHOSEN_LIFT, HELP_TIME, createView3D } from './view3d';
 
 const { meta } = module;
 const SIZE = { columns: 8, rows: 8 };
@@ -1373,6 +1373,20 @@ describe('turning around the board', () => {
     const played = start();
     tapMove(played, 'e2e4');
     expect(overlay(played).texts()).not.toContain(help);
+  });
+
+  it('says how to turn for a few seconds only, that the 2D view does not use up', () => {
+    const help = 'Fais glisser la table pour tourner autour du plateau.';
+    const flat = start({ vue: '2d' });
+    advance(flat, HELP_TIME + 1);
+    flat.view.turn({ key: 'switch', phase: 'down' });
+    advance(flat, 1);
+    expect(overlay(flat).texts()).toContain(help);
+    const game = start();
+    expect(overlay(game).texts()).toContain(help);
+    advance(game, HELP_TIME);
+    expect(overlay(game).texts()).not.toContain(help);
+    expect([game.view.moved.value, game.match.history.length]).toEqual([false, 0]);
   });
 
   it('keeps every coordinate in view, wherever the eye is', () => {

@@ -68,7 +68,7 @@ export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const top = -scene.bottom as Side;
   drawTaken(r, scene, top, 25, BOARD, room);
   drawTaken(r, scene, scene.bottom, TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height / 2, TAKE_BACK_BUTTON.x - 8, room);
-  drawTakeBack(r, scene, colors, room);
+  drawTakeBack(r, scene, colors);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
 }
 
@@ -229,15 +229,24 @@ export function drawQuestion(r: Renderer, cx: number, cy: number, scale: number,
   r.text('?', cx, cy, 12 * scale, colors.light, { weight: 'bold' });
 }
 
-function drawFocusBox(r: Renderer, box: Box, colors: Palette): void {
-  r.rect(box.x, box.y, box.width, box.height, colors.dark, { stroke: 5, radius: 7 });
-  r.rect(box.x + 1.5, box.y + 1.5, box.width - 3, box.height - 3, colors.light, { stroke: 2, radius: 5.5 });
+function drawFocusBox(r: Renderer, box: Box, colors: Palette, radius = 7): void {
+  r.rect(box.x, box.y, box.width, box.height, colors.dark, { stroke: 5, radius });
+  r.rect(box.x + 1.5, box.y + 1.5, box.width - 3, box.height - 3, colors.light, { stroke: 2, radius: radius - 1.5 });
 }
 
 function drawFocus(r: Renderer, scene: Scene, colors: Palette): void {
   if (!scene.focus || scene.focus.onButton || scene.promotion) return;
   drawFocusBox(r, { ...squarePosition(scene.focus.square, scene.bottom), width: SQUARE, height: SQUARE }, colors);
 }
+
+const hex = (value: string): Color => [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16) / 255).concat(1) as unknown as Color;
+/** The ivory of the buttons that the page lays around the board: the values of src/shell/theme/games.css, which a canvas does not read. */
+export const IVORY = {
+  day: { light: hex('#fffaf0'), dark: hex('#f0dcb6'), edge: hex('#b48748'), ring: hex('#a26f1f'), text: hex('#2c1a0f') },
+  evening: { light: hex('#f9ebce'), dark: hex('#dfc493'), edge: hex('#7a5628'), ring: hex('#8d6220'), text: hex('#2c1a0f') },
+} as const;
+/** How far a button stands above the table. */
+const EDGE = 3;
 
 const MATERIAL = [0, 1, 3, 3, 5, 9, 0];
 
@@ -261,22 +270,26 @@ function drawTaken(r: Renderer, scene: Scene, side: Side, y: number, width: numb
   }
 }
 
-/** Without a move to take back, only the label is left: neither frame nor arrow. */
-function drawTakeBack(r: Renderer, scene: Scene, colors: Palette, room: number): void {
-  const { theme } = r;
+/** Without a move to take back, the piece lies flat and its ink is pale: the same place, the same words. */
+function drawTakeBack(r: Renderer, scene: Scene, colors: Palette): void {
   const box = TAKE_BACK_BUTTON;
-  drawGround(r, box.x, box.y, box.width, box.height, room);
-  const y = box.y + box.height / 2;
-  const x = box.x + 12;
-  if (scene.canTakeBack) {
-    r.rect(box.x, box.y, box.width, box.height, theme.raised, { radius: 8 });
-    r.rect(box.x, box.y, box.width, box.height, theme.borderStrong, { radius: 8, stroke: 1.5 });
-    r.line(x, y, x + 12, y, 2, theme.text);
-    r.line(x, y, x + 5, y - 5, 2, theme.text);
-    r.line(x, y, x + 5, y + 5, 2, theme.text);
-  }
-  r.text('Annuler', x + 19, y, 14, scene.canTakeBack ? theme.text : theme.textMuted, { align: 'left' });
-  if (scene.focus?.onButton) drawFocusBox(r, box, colors);
+  const { light, dark, edge, ring, text } = r.theme.dark ? IVORY.evening : IVORY.day;
+  const ready = scene.canTakeBack;
+  const height = box.height - EDGE;
+  const radius = height / 2;
+  const top = ready ? box.y : box.y + EDGE;
+  const face = mix(light, dark, ready ? 0.3 : 0.6);
+  const ink = ready ? text : mix(text, face, 0.35);
+  if (ready) r.rect(box.x, box.y + EDGE, box.width, height, edge, { radius });
+  r.rect(box.x, top, box.width, height, face, { radius });
+  r.rect(box.x, top, box.width, height, ready ? ring : mix(ring, face, 0.35), { radius, stroke: 2 });
+  const y = top + height / 2;
+  const x = box.x + (box.width - 19 - r.measureText('Annuler', 14, { weight: 'bold' })) / 2;
+  r.line(x, y, x + 12, y, 2, ink);
+  r.line(x, y, x + 5, y - 5, 2, ink);
+  r.line(x, y, x + 5, y + 5, 2, ink);
+  r.text('Annuler', x + 19, y, 14, ink, { align: 'left', weight: 'bold' });
+  if (scene.focus?.onButton) drawFocusBox(r, box, colors, box.height / 2);
 }
 
 function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette): void {
