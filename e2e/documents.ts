@@ -50,8 +50,10 @@ export function followDocuments(page: Followed): Documents {
     running.add(work);
     try {
       const response = await work;
-      // Only the part after the # has changed: a document that came meanwhile was not the one of this call.
-      if (response === null && call.came !== null) tell(call.came);
+      // Only the part after the # has changed: a document that came meanwhile was not the one of this call. The empty page never has a response:
+      // the checks open it before the address of a draft.
+      const empty = args[0] === 'about:blank' && call.came === 'about:blank';
+      if (response === null && call.came !== null && !empty) tell(call.came);
       return response;
     } finally {
       // After an error too: the next document would otherwise pass for the one of this call, and a reload of the page would go unseen.
