@@ -59,6 +59,20 @@ it('says that everything is ready without a list, as in npm run dev', async () =
   expect(library.busy.value).toBe(false);
 });
 
+it('asks again for the files that the page itself has cut, a shared one too', async () => {
+  const library = createLibrary();
+  let stops = 0;
+  const fetch = vi.fn(async (url: string) => {
+    if (fetch.mock.calls.length === 3) stops++; // the three files are on their way
+    await Promise.resolve();
+    if (fetch.mock.calls.length <= 3) throw new TypeError('Failed to fetch');
+    return new Response(site[url.slice(base.length)]);
+  });
+  await library.open(packs, { base, fetch, caches: new FakeCaches() as unknown as CacheStorage, stops: () => stops });
+  expect(await library.ensure('big')).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(6);
+});
+
 it('downloads nothing before it is asked, then tells its progress up to the total and keeps the game', async () => {
   const { library, fetch, caches, state } = await setup();
   expect(fetch).not.toHaveBeenCalled();

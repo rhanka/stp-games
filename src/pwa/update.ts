@@ -3,6 +3,25 @@ import { signal } from '@preact/signals';
 /** A new version is downloaded, or already applied from another tab: this page is an old one until it is loaded again. */
 export const updateReady = signal(false);
 
+/**
+ * How many times this page has stopped its own downloads, to give a reload up. A browser does not ask again for what was cut: a file, a
+ * script and an <img> fail, a CSS picture stays empty. Whoever asked compares this number, then asks again. A font is not asked again:
+ * `font-display: optional` already lets a page do without it.
+ */
+export const stops = signal(0);
+
+/** Runs `load` again when this page has cut it itself. */
+export async function insist<T>(load: () => Promise<T>): Promise<T> {
+  for (;;) {
+    const before = stops.peek();
+    try {
+      return await load();
+    } catch (error) {
+      if (stops.peek() === before) throw error;
+    }
+  }
+}
+
 /** Time between two looks for a new version, in milliseconds. */
 export const LOOK_EVERY = 60_000;
 /** The version of the last automatic reload of this tab, kept by the tab only. */
@@ -25,8 +44,13 @@ let registration: ServiceWorkerRegistration | undefined;
 /** The active worker when the page started: another one means that another tab applied a new version. */
 let own: ServiceWorker | null = null;
 let lastLook = -Infinity;
-/** Set between the call that loads this page again and the moment when it goes, which a slow device or network can make long: gives the reload up. */
-let giveUp: (() => void) | null = null;
+interface Leaving {
+  /** Stops following it, without stopping it. */
+  forget(): void;
+  onGivenUp?: () => void;
+}
+/** Set between the call that loads this page again and the moment when it goes, which a slow device or network can make long. */
+let leaving: Leaving | null = null;
 /** The older files can go, and no worker has said yet that it is done. */
 let cleanDue = false;
 
@@ -97,10 +121,10 @@ const newest = () => registration?.waiting ?? registration?.active ?? null;
 /** At most one reload for each version: a version that does not take over, or a tab without storage, keeps the notice. */
 async function applyAlone() {
   const worker = newest();
-  if (!worker || !hooks.mayReload()) return;
+  if (!worker || leaving || !hooks.mayReload()) return;
   const version = await versionOf(worker);
   // A newer version may have replaced this one meanwhile: it makes its own attempt.
-  if (version === null || worker !== newest() || !hooks.mayReload() || !canReloadFor(version)) return;
+  if (version === null || worker !== newest() || leaving || !hooks.mayReload() || !canReloadFor(version)) return;
   applyUpdate(() => hooks.mayReload() && noteReload(version), forgetReload);
 }
 
@@ -155,9 +179,44 @@ function forgetReload() {
 /**
  * The player has gone on with this page: a reload that was asked for and has not taken place yet is given up, and would otherwise take
  * the round with it. The page stays an old one, as another tab can be, until the next return to the catalogue.
+ * Nothing is stopped without such a reload: `window.stop` also cuts every download of the page, which `stops` tells.
  */
 export function stayHere() {
-  giveUp?.();
+  if (!leaving) return;
+  const { onGivenUp } = leaving;
+  leaving.forget();
+  window.stop();
+  stops.value++;
+  onGivenUp?.();
+}
+
+/** Follows a reload that is about to be asked for, until this page goes or stays. */
+function follow(onGivenUp?: () => void): Leaving {
+  // Before the route changes: what the next page asks for is not cut.
+  window.addEventListener('hashchange', stayHere, true);
+  // Escape, for instance. The browser also says so when an address or another reload comes on top, and the first one can then still
+  // take the page: a `navigate` follows at once. An answer without a page, or an older browser, tells nothing.
+  const { navigation } = window as { navigation?: EventTarget };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onError = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      forget();
+      // Not at the next gesture: by itself, the page tries again only once the player has been elsewhere.
+      if (onGivenUp) window.addEventListener('hashchange', onGivenUp, { once: true });
+    });
+  };
+  const onNavigate = () => clearTimeout(timer);
+  navigation?.addEventListener('navigateerror', onError);
+  navigation?.addEventListener('navigate', onNavigate);
+  const forget = () => {
+    clearTimeout(timer);
+    window.removeEventListener('hashchange', stayHere, true);
+    navigation?.removeEventListener('navigateerror', onError);
+    navigation?.removeEventListener('navigate', onNavigate);
+    leaving = null;
+  };
+  return { forget, onGivenUp };
 }
 
 /**
@@ -167,17 +226,16 @@ export function stayHere() {
  * src/shell/loading/versions.test.ts and src/pwa/lazy.test.ts hold this.
  * `mayReload` is asked at the last moment, in case a game was opened in the meantime. The page still answers after that, until the new
  * one comes: any change of address gives the reload up. `onGivenUp` is then called.
+ * A reload that was already on its way is asked for again: the browser may have stopped it without a word.
  */
 export function applyUpdate(mayReload: () => boolean, onGivenUp?: () => void) {
+  const before = leaving;
   const reload = () => {
-    if (giveUp || !mayReload()) return;
-    giveUp = () => {
-      giveUp = null;
-      window.removeEventListener('hashchange', stayHere);
-      window.stop();
-      onGivenUp?.();
-    };
-    window.addEventListener('hashchange', stayHere);
+    // One that began since then is enough.
+    if ((leaving && leaving !== before) || !mayReload()) return;
+    const givenUp = onGivenUp ?? leaving?.onGivenUp;
+    leaving?.forget();
+    leaving = follow(givenUp);
     hooks.beforeReload?.();
     location.reload();
   };

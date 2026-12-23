@@ -23,6 +23,8 @@ export interface Device {
   caches?: Pick<CacheStorage, 'open' | 'match' | 'has'>;
   /** `navigator.storage`, missing in some browsers. */
   storage?: Partial<Pick<StorageManager, 'estimate' | 'persist'>>;
+  /** How many times the page has cut its own downloads: see `stops` in update.ts. */
+  stops?(): number;
 }
 
 /** Downloads at the same time. */
@@ -144,8 +146,10 @@ export function createLibrary() {
     stop.addEventListener('abort', onStop);
     const failures: unknown[] = [];
     const get = async (file: PackFile) => {
+      const stops = device.stops?.();
       const response = await read(file, halt.signal, onBytes).catch((error) => {
-        if (error instanceof Silence) return read(file, halt.signal, onBytes); // one new attempt
+        const cut = device.stops?.() !== stops && !halt.signal.aborted;
+        if (error instanceof Silence || cut) return read(file, halt.signal, onBytes); // one new attempt
         throw error;
       });
       try {

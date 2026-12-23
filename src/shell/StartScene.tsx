@@ -7,7 +7,7 @@ import { listHref } from './router';
 import { needsLines, type StartPlan } from './startPlan';
 import { texts } from './startTexts';
 import { Icon, Pawn, StarIcon } from './theme/Icon';
-import { groundOf, inThisLight, painted } from './theme/painted';
+import { groundOf, inThisLight, painted, useCutPicture } from './theme/painted';
 import { charactersOf, placeOf } from './theme/places';
 
 interface SceneProps {
@@ -65,9 +65,10 @@ const PAWNS = [['s', 'smile'], ['m', 'calm'], ['l', 'wink']] as const;
 /** One of the three characters: painted, or drawn when its picture could not be loaded. */
 function Character({ id, index }: { id: string; index: number }) {
   const [failed, setFailed] = useState<string>();
+  const [asked, wasCut] = useCutPicture();
   if (painted.value === null) return null;
   const address = inThisLight(`level-${charactersOf(id)}-${index + 1}`);
-  return address && address !== failed ? <img alt="" src={address} onError={() => setFailed(address)} /> : <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />;
+  return address && address !== failed ? <img key={asked} alt="" src={address} onError={() => wasCut() || setFailed(address)} /> : <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />;
 }
 
 /** The first choice of a game: three characters standing in its place, or slabs one under the other. */
