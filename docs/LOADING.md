@@ -102,7 +102,7 @@ The audio engine, with all its music, is one script that no game has in its list
 and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
-The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
+The [voice](VOICE.md) is a file of the games that speak, as the 3D renderer is of those in 3D: the page has only its button and its paper.
 
 ## Painted pictures
 
@@ -113,7 +113,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 350 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 355 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -175,14 +175,14 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 121.3 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 121.1 |
 | The 3D part | 19.8 |
 | The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
-| Painted pictures in the evening, with the same boxes and parts | 244.9 |
-| All of them once, with their addresses | 350.2 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 29.9 |
-| All the games, with these scripts and the 3D part once | 542.2 |
+| Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
+| Painted pictures in the evening, with the same boxes and parts | 249.8 |
+| All of them once, with their addresses | 355.1 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 29.4 |
+| All the games, with these scripts and the 3D part once | 564.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -199,11 +199,12 @@ The games below are without the 3D part.
 | bulles | 24.0 | 23.1 |
 | cascade | 10.1 | 7.2 |
 | course | 21.5 | 18.8 |
+| cube | 28.8 | 23.0 |
 | dames | 30.5 | 12.9 |
 | demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.0 | 13.5 |
 | echecs | 36.3 | 18.7 |
-| ecris-et-hop | 34.9 | 23.6 |
+| ecris-et-hop | 36.0 | 23.1 |
 | envahisseurs | 26.1 | 23.4 |
 | flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
 | jardin-des-nombres | 8.3 | 5.3 |
