@@ -7,8 +7,8 @@ import { clamp } from './maths';
 import type { Command } from './state';
 
 export const VIEW = { width: 336, height: 494 };
-/** Of the thumb: full pull, where a slide starts, and where it ends. */
-export const THUMB = { px: 58, notch: 50, leave: 14 };
+/** Of the thumb: full pull, where a slide starts, where it ends, and the quick push up that uses what one holds, without lifting it. */
+export const THUMB = { px: 58, notch: 50, leave: 14, up: 30 };
 export interface Button { x: number; y: number; r: number }
 const KEYS_RAMP = 9;
 /** Steps of a flick at most, and of the short slide that it gives. */
@@ -34,6 +34,9 @@ export function createWheel(): Wheel {
   let thumb = -1;
   let [anchor, x, y] = [0, 0, 0];
   let slider = -1;
+  /** The height where the thumb rests: it follows slowly, so that only a quick push counts. */
+  let rest = 0;
+  let pushed = 0;
   let long = 0;
   let down = 0;
   let flick = 0;
@@ -73,7 +76,8 @@ export function createWheel(): Wheel {
         else if (thumb < 0) {
           thumb = finger;
           [anchor, x, y] = [event.x, event.x, event.y];
-          long = down = flick = 0;
+          rest = event.y;
+          long = down = flick = pushed = 0;
           sliding = false;
         }
         return;
@@ -101,6 +105,12 @@ export function createWheel(): Wheel {
       }
       if (thumb >= 0) {
         down++;
+        rest += (y - rest) * 0.08;
+        if (pushed > 0) pushed--;
+        else if (rest - y > THUMB.up) {
+          used = true;
+          pushed = 30; // one push, one use
+        }
         const way = x - anchor;
         pull = clamp(way / THUMB.px, -1, 1);
         long = Math.abs(way) > THUMB.notch ? long + 1 : 0;

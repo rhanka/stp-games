@@ -38,6 +38,30 @@ describe('one thumb', () => {
   });
 });
 
+it('uses what one holds with a quick push up, once, and keeps the slide', () => {
+  const wheel = createWheel();
+  wheel.input(down(80));
+  wheel.input(move(80 + THUMB.px));
+  for (let i = 0; i < 6; i++) wheel.step(1);
+  let uses = 0;
+  for (let i = 1; i <= 25; i++) {
+    wheel.input(move(80 + THUMB.px, 300 - Math.min(48, i * 8)));
+    const { use, slide } = wheel.step(1);
+    uses += Number(use);
+    expect(slide).toBe(true);
+  }
+  expect(uses).toBe(1);
+});
+
+it('uses nothing when the thumb only drifts', () => {
+  const wheel = createWheel();
+  wheel.input(down(80));
+  for (let i = 1; i <= 100; i++) {
+    wheel.input(move(80 + 20 * Math.sin(i / 9), 300 - i));
+    expect(wheel.step(0).use).toBe(false);
+  }
+});
+
 it('takes a quick flick for a short slide, that lets go by itself', () => {
   const wheel = createWheel();
   wheel.input(down(180));

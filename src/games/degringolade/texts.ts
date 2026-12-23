@@ -10,7 +10,8 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { level: string; laps: string; pilot: string; kart: string };
+  options: { level: string; laps: string; pilot: string; kart: string; side: string };
+  sides: Record<'droite' | 'gauche', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -51,7 +52,7 @@ const fr: Texts = {
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
     ['Tire plus loin dans un virage pour glisser. Reviens au milieu ou lève le pouce : tu es lancé.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
     'Plus la glissade est longue, plus elle lance : les étincelles passent du bleu au vert, puis au rose.',
-    ['Les cubes donnent un gadget : touche son bouton pour le lancer.', 'Les cubes donnent un gadget : la touche X le lance.'],
+    ['Les cubes donnent un gadget : touche son bouton, ou pousse vite ton pouce vers le haut sans le lever.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
@@ -59,7 +60,8 @@ const fr: Texts = {
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
-  options: { level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide' },
+  options: { level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
+  sides: { droite: 'À droite', gauche: 'À gauche' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -89,9 +91,9 @@ const fr: Texts = {
     steer: ['Tire du côté où tu veux aller.', 'Les flèches gauche et droite tournent.'],
     slide: ['Dans un virage, tire plus loin : ça glisse.', 'Dans un virage, tiens Espace : ça glisse.'],
     release: ['Reviens au milieu : tu es lancé !', 'Lâche Espace : tu es lancé !'],
-    gadget: ['Touche le bouton du gadget.', 'La touche X lance le gadget.'],
+    gadget: ['Touche le gadget, ou pousse ton pouce vers le haut.', 'La touche X lance le gadget.'],
     trick: ['En l’air, tire loin : une figure !', 'En l’air, appuie sur Espace : une figure !'],
-    power: ['Ton pouvoir est prêt : touche son bouton.', 'Ton pouvoir est prêt : touche X.'],
+    power: ['Pouvoir prêt : touche-le, ou pousse ton pouce vers le haut.', 'Ton pouvoir est prêt : touche X.'],
   },
   tutorial: {
     steer: ['Pose le pouce et tire à gauche ou à droite.', 'Tourne avec les flèches gauche et droite.'],
@@ -115,7 +117,7 @@ const en: Texts = {
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
     ['Pull further in a bend to slide. Come back to the middle or lift your thumb: off you go.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
     'The longer the slide, the stronger the boost: the sparks turn from blue to green, then to pink.',
-    ['The cubes hold a gadget: touch its button to use it.', 'The cubes hold a gadget: the X key uses it.'],
+    ['The cubes hold a gadget: touch its button, or push your thumb up quickly without lifting it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
     'The red chevrons on the ground give a boost, and the nuts raise your speed.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
@@ -123,7 +125,8 @@ const en: Texts = {
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
-  options: { level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer' },
+  options: { level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
+  sides: { droite: 'On the right', gauche: 'On the left' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
@@ -153,9 +156,9 @@ const en: Texts = {
     steer: ['Pull to the side you want to go.', 'The left and right arrows steer.'],
     slide: ['In a bend, pull further: you slide.', 'In a bend, hold Space: you slide.'],
     release: ['Come back to the middle: off you go!', 'Let go of Space: off you go!'],
-    gadget: ['Touch the button of the gadget.', 'The X key uses the gadget.'],
+    gadget: ['Touch the gadget, or push your thumb up.', 'The X key uses the gadget.'],
     trick: ['In the air, pull far: a trick!', 'In the air, press Space: a trick!'],
-    power: ['Your power is ready: touch its button.', 'Your power is ready: press X.'],
+    power: ['Power ready: touch it, or push your thumb up.', 'Your power is ready: press X.'],
   },
   tutorial: {
     steer: ['Put your thumb down and pull left or right.', 'Steer with the left and right arrows.'],

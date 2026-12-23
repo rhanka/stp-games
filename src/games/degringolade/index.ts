@@ -44,6 +44,7 @@ const meta: GameMeta = {
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: (['lame', 'frelon', 'bulldog', 'comete'] as const).map((value) => ({ value, label: texts.karts[value] })), default: 'lame' },
+    { id: 'boutons', label: texts.options.side, choices: (['droite', 'gauche'] as const).map((value) => ({ value, label: texts.sides[value] })), default: 'droite' },
   ],
 };
 
@@ -53,6 +54,8 @@ const AFTER = 2.2;
 const PODIUM = { time: 6, least: 1.2, s: 12 };
 /** Before the start one sees who drives, from the front; then the eye goes round. */
 const GREET = { from: -3.6, to: -2.4 };
+/** Until this time the credit of the map has the bottom of the screen for itself: four seconds, then again on the podium. */
+const CREDITED = -1;
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
@@ -237,17 +240,18 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       if (honour >= 0) {
         drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
+        drawCredit(r, free, texts.credit);
         return;
       }
-      placeButtons(free, wheel.buttons);
+      placeButtons(free, wheel.buttons, ctx.options.boutons === 'gauche');
       drawThumb(r, wheel, mine);
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 10);
       drawRace(r, texts, corner, mine, lapOf(race, mine), race.laps, race.karts.length);
-      if (mine.finish === null) drawButtons(r, texts, wheel, mine);
+      if (mine.finish === null && race.time > CREDITED) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
-      if (race.time < -1.5) drawCredit(r, free, texts.credit);
+      if (race.time <= CREDITED) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     /** The only thing that a lesson points at is the button of the gadget. */

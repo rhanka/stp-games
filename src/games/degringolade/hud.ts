@@ -21,14 +21,15 @@ function say(r: Renderer, text: string, x: number, y: number, size: number, colo
   r.text(text, x, y, size, color, { align, weight: 'title' });
 }
 
-/** Where the buttons are, on this screen: under the right thumb, above what the page keeps. */
-export function placeButtons(free: Area, buttons: Wheel['buttons']): void {
-  const [right, bottom] = [free.x + free.width, free.y + free.height];
+/** Where the buttons are, on this screen: under the right thumb or under the left one, above what the page keeps. */
+export function placeButtons(free: Area, buttons: Wheel['buttons'], left: boolean): void {
+  const bottom = free.y + free.height;
+  const from = (units: number) => (left ? free.x + units : free.x + free.width - units);
   buttons.use.r = 30;
   buttons.slide.r = 34;
-  buttons.slide.x = right - 50;
+  buttons.slide.x = from(50);
   buttons.slide.y = bottom - 50;
-  buttons.use.x = right - 46;
+  buttons.use.x = from(46);
   buttons.use.y = bottom - 130;
 }
 
@@ -100,7 +101,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
     }
   } else if (kart.opening > 0) {
     round(use, withAlpha(WHITE, 0.4));
-    for (let i = 0; i < 3; i++) r.circle(use.x + (i - 1) * 13, use.y, Math.floor(kart.opening * 9) % 3 === i ? 5 : 3, WHITE);
+    for (let i = 0; i < 3; i++) r.circle(use.x + (i - 1) * 13, use.y, Math.floor(kart.opening * 6) % 3 === i ? 5 : 3, WHITE);
   }
   if (!touched) return; // the button of the slide is for thumbs
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
@@ -116,11 +117,20 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
   } else if (time >= 0 && time < 0.9) say(r, texts.go, x, y, 54, hex(0xb8ff2e));
 }
 
-/** Where the map comes from, small, at the bottom, while one waits for the start. Two lines on a phone. */
+const CREDIT = { size: 12, line: 16 };
+/** Where the map comes from, at the bottom, while one waits for the start and on the podium: on as many lines as the screen asks. */
 export function drawCredit(r: Renderer, free: Area, credit: string): void {
-  const cut = free.width < 480 ? credit.indexOf(',', credit.length / 2 - 12) + 1 : credit.length;
-  [credit.slice(0, cut), credit.slice(cut).trim()].forEach((line, i) => {
-    if (line) r.text(line, free.x + free.width / 2, free.y + free.height - 24 + i * 12, 9, withAlpha(WHITE, 0.75), { align: 'center' });
+  const lines = [''];
+  for (const word of credit.split(' ')) {
+    const longer = `${lines.at(-1)} ${word}`.trim();
+    if (r.measureText(longer, CREDIT.size) <= free.width - 24) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  const [x, bottom] = [free.x + free.width / 2, free.y + free.height - 14];
+  lines.forEach((line, i) => {
+    const y = bottom - (lines.length - 1 - i) * CREDIT.line;
+    r.text(line, x + 0.6, y + 0.8, CREDIT.size, withAlpha(INK, 0.8), { align: 'center' });
+    r.text(line, x, y, CREDIT.size, WHITE, { align: 'center' });
   });
 }
 

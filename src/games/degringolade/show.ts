@@ -203,7 +203,7 @@ function drawSparks(r3: Renderer3D, { sparks }: Show): void {
 function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean): void {
   if (pose.flame < 0.05) return;
   const color = FLAMES[kart.boosted];
-  const beat = calm ? 1 : 0.82 + 0.18 * Math.sin(clock * 71) + 0.12 * Math.sin(clock * 113);
+  const beat = calm ? 1 : 0.92 + 0.12 * Math.sin(clock * 15); // under three beats a second, for eyes that flashes hurt
   const long = (0.45 + (kart.power - 1) * 1.6) * pose.flame * beat;
   for (const x of PIPES) {
     r3.push();
@@ -402,7 +402,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     }
     drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!wet || r3.level === 'medium' || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
-    if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 20)), [tail[0], tail[1], tail[2], 0.6]);
+    if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
     if (kart.arm > 0) {
       const out = armOf(kart);
