@@ -294,6 +294,12 @@ it('moves a thing to its place, and throws another, by the keys alone', async ()
   await settle();
   expect(shown()).toContain('Raté, et sans conséquence.');
   expect(shown()).toContain('Trop bas. Crans de flèche : 2 à gauche, 2 en bas.');
+  await keys('ArrowRight', 2);
+  expect(shown()).toContain('Crans de flèche : 2 en bas.'); // no direction for a pull of nothing
+  await keys('ArrowUp', 2);
+  expect(shown()).toContain('Crans de flèche : 0.');
+  await keys('ArrowLeft', 2);
+  await keys('ArrowDown', 2);
   await keys('ArrowLeft', 1);
   await keys('ArrowDown', 2);
   expect(shown()).toContain('3 à gauche, 4 en bas.');
