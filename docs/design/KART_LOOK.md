@@ -24,7 +24,7 @@ Written on 23 December 2026. It wins over [KART_DIRECTION.md](KART_DIRECTION.md)
 
 A place comes from `src/cities`: data for the streets, and a theme for the look. `src/games/degringolade/world.ts` joins it to the race; each file of `parts/` is one place in one light, 15 kB at most.
 The city draws the road, its barriers and all that stands beside it: 65,000 triangles at `high`, 40,000 at `medium`, 20,000 at `low`, 25 calls. The race draws kerbs, arrows, pads, ramps and the gantry 5 cm over that road (`road3d.ts`), then
-the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 calls. A line has bends of 20 m of radius at least, both ways, and no more than 300 m without one. A theme never changes the line, a width or a grip: one time is worth the other.
+the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 calls. A line has bends of 20 m of radius at least, both ways, and no more than 300 m without one. The road is exactly the published one of the place, with nothing made round here (`published` in `circuits.ts`, held to the centimetre by `track.test.ts`): once a race is online its road does not change, since best times and traces are kept on the devices. A theme never changes the line, a width or a grip: one time is worth the other.
 
 **What we take, and what is ours.** The owner's favourite racers of the genre were studied for their principles. In ten lines:
 

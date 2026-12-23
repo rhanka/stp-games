@@ -22,7 +22,7 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
 
 /** Top speed in m/s, the share of a bend that the wheels take by themselves, and how well the others drive, from 0 to 1. */
 export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number }>> = {
-  nuit: { top: 33, hold: 0.62, skill: 0.25 },
+  nuit: { top: 34, hold: 0.62, skill: 0.25 },
   normal: { top: 39, hold: 0.32, skill: 0.55 },
   fou: { top: 48, hold: 0.18, skill: 0.85 },
 };

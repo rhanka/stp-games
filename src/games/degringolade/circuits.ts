@@ -27,6 +27,7 @@ const VILLE: Circuit = {
 const PARIS: Circuit = {
   id: 'paris',
   knots: PARIS_KNOTS,
+  published: true,
   line: 250,
   ramps: [{ at: 0.248, long: 12, up: 1.9 }, { at: 0.87, long: 22, up: 3.6 }],
   cuts: [],

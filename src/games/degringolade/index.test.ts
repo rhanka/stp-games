@@ -47,10 +47,10 @@ describe('degringolade', () => {
     const told: string[] = [];
     const lesson = (prepared: string) => module.create(createTestContext({ meta: module.meta, prepared, did: (action) => told.push(action) }));
     const curve = lesson('virage');
-    advance(curve, 2.6);
+    advance(curve, 3.1);
     curve.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
     curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
-    advance(curve, 0.5);
+    advance(curve, 0.7);
     curve.input({ type: 'pointer', phase: 'up', x: 80, y: 300, finger: 0 });
     advance(curve, 0.2);
     expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
