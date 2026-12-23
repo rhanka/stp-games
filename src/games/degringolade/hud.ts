@@ -3,6 +3,8 @@ import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Area } from '../../gl3d/types';
 import { type Button, THUMB, type Wheel } from './controls';
+import { LOOKS } from './karts3d';
+import { isReady } from './powers';
 import { STAGES } from './show';
 import { type GadgetId, type Kart, stageOf } from './state';
 import { hex } from './solid';
@@ -88,6 +90,14 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
     round(use, CORAL);
     drawIcon(r, kart.gadget, use.x, use.y, 1.15);
     if (kart.count > 1) say(r, `${kart.count}`, use.x + 22, use.y - 20, 17, WHITE);
+  } else if (isReady(kart)) {
+    // Six rays in the colour of the pilot.
+    const color = hex(LOOKS[kart.pilot].tail);
+    round(use, color);
+    for (let i = 0; i < 6; i++) {
+      const [cos, sin] = [Math.cos((i * Math.PI) / 3 + 0.5), Math.sin((i * Math.PI) / 3 + 0.5)];
+      r.line(use.x + cos * 6, use.y + sin * 6, use.x + cos * 17, use.y + sin * 17, 4, color);
+    }
   } else if (kart.opening > 0) {
     round(use, withAlpha(WHITE, 0.4));
     for (let i = 0; i < 3; i++) r.circle(use.x + (i - 1) * 13, use.y, Math.floor(kart.opening * 9) % 3 === i ? 5 : 3, WHITE);
@@ -107,10 +117,11 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
 }
 
 /** Over the podium: the place, large, and the time. */
-export function drawEnd(r: Renderer, free: Area, rank: string, time: string, first: boolean): void {
+export function drawEnd(r: Renderer, free: Area, rank: string, time: string, best: string, first: boolean): void {
   const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.17];
   say(r, rank, x, y, 74, first ? hex(0xffe14a) : WHITE);
   say(r, time, x, y + 52, 22, WHITE);
+  if (best) say(r, best, x, y + 78, 15, hex(0xb8ff2e));
 }
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {

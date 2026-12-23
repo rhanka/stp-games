@@ -22,7 +22,7 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
 
 /** Top speed in m/s, the share of a bend that the wheels take by themselves, and how well the others drive, from 0 to 1. */
 export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number }>> = {
-  nuit: { top: 30, hold: 0.62, skill: 0.25 },
+  nuit: { top: 33, hold: 0.62, skill: 0.25 },
   normal: { top: 39, hold: 0.32, skill: 0.55 },
   fou: { top: 48, hold: 0.18, skill: 0.85 },
 };
@@ -87,6 +87,9 @@ export interface Kart extends Mover {
   /** Seconds behind somebody. */
   draft: number;
   nuts: number;
+  /** Of the power of the pilot: from 0 to 1, then the seconds that it still lasts. */
+  energy: number;
+  special: number;
   gadget: GadgetId | null;
   count: number;
   /** Seconds before the box says what it holds. */
@@ -130,7 +133,7 @@ export interface Mind {
 
 export type EventType =
   | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'throw' | 'thrown' | 'lap' | 'finish' | 'pass'
-  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger';
+  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power';
 export interface RaceEvent {
   readonly type: EventType;
   /** -1 when no kart is in it. */

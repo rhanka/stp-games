@@ -4,6 +4,7 @@
  */
 import { type CircuitId, trackOf } from './circuits';
 import { clamp, createDice, DT, roll, sign } from './maths';
+import { ENERGY, isReady, under, usePower } from './powers';
 import { createMind, paceOf, think } from './rivals';
 import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
@@ -35,7 +36,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
     circuit, level, laps, time: -COUNT, dice,
     karts: karts.map((who, i): Kart => ({
       ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
-      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, draft: 0, nuts: 0, gadget: null, count: 0, opening: 0, held: 0,
+      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, finish: null, fast: 0, hits: 0, passed: 0,
     })),
     minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
@@ -95,7 +96,7 @@ function rank(race: Race): void {
   }
 }
 
-const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall'] as const;
+const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall', 'special'] as const;
 
 function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean): void {
   const kart = race.karts[seat];
@@ -112,7 +113,10 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const bend = track.bend[i];
   const loose = kart.stun > 0;
   const pull = loose ? 0 : clamp(command.pull / 100, -1, 1);
-  if (command.use && !loose) useGadget(race, track, seat);
+  if (command.use && !loose) {
+    if (isReady(kart)) usePower(race, seat);
+    else useGadget(race, track, seat);
+  }
   let speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
 
   // The slide: asked with a side, kept as long as it is asked, paid when it is let go.
@@ -134,7 +138,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     kart.deep = clamp((pull * kart.slide + 1) / 2, 0, 1);
     wanted = kart.slide * (TURN.slideFrom + (TURN.slideTo - TURN.slideFrom) * kart.deep) * make.turn;
     const { charge } = kart;
-    if (!kart.air) kart.charge += DT * make.charge * (0.55 + 0.75 * kart.deep);
+    if (!kart.air) kart.charge += DT * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
     if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
   } else {
     const far = Math.abs(pull);
@@ -270,6 +274,7 @@ function letGo(race: Race, seat: number): void {
   // The speed turns towards the road: the kick goes where one wants to go.
   kart.vd *= 0.72;
   kart.slide = kart.charge = 0;
+  kart.energy = Math.min(1, kart.energy + ENERGY[stage]);
   if (stage > 0) giveBoost(race, seat, (['one', 'two', 'three'] as const)[stage - 1]);
 }
 

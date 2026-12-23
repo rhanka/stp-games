@@ -153,4 +153,28 @@ describe('race', () => {
   });
 });
 
+describe('powers', () => {
+  const ready = (pilot: number) => {
+    const race = raceOf(3);
+    for (let i = 0; i < 60 * 9; i++) step(race, race.karts.map(() => null));
+    const seat = race.karts.findIndex((kart) => kart.pilot === FIELD[pilot][1]);
+    Object.assign(race.karts[seat], { gadget: null, opening: 0, ride: 0, stun: 0, energy: 1 });
+    return { race, seat, kart: race.karts[seat] };
+  };
+  it('are earned by slides and used once', () => {
+    for (let pilot = 0; pilot < 7; pilot++) {
+      const { race, seat, kart } = ready(pilot);
+      step(race, race.karts.map((_, i) => (i === seat ? { ...none(), use: true } : null)));
+      expect(race.events.some(({ type, kart: who }) => type === 'power' && who === seat)).toBe(true);
+      expect(kart.energy).toBeLessThan(1);
+    }
+  });
+  it('let Nox go through everything', () => {
+    const { race, seat, kart } = ready(1);
+    kart.special = 1;
+    kart.safe = 0;
+    expect(hit(race, seat, 'pneu')).toBe(false);
+  });
+});
+
 it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));

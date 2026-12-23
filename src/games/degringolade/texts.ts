@@ -21,7 +21,11 @@ export interface Texts {
   rank(rank: number): string;
   /** What stands beside the large number of the place. */
   ordinal(rank: number): string;
-  hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words };
+  hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words; power: Words };
+  tutorial: { steer: Words; slide: Words; release: Words; gadget: Words };
+  /** On the podium. */
+  record: string;
+  best(time: string): string;
   slide: string;
   seconds(time: number): string;
   outcome(rank: string, time: string, passed: number): string;
@@ -40,6 +44,8 @@ const fr: Texts = {
     ['Les cubes donnent un gadget : touche son bouton pour le lancer.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
+    'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
+    'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours.',
   ],
   options: { level: 'Vitesse', pilot: 'Pilote', kart: 'Bolide' },
@@ -61,7 +67,16 @@ const fr: Texts = {
     release: ['Reviens au milieu : tu es lancé !', 'Lâche Espace : tu es lancé !'],
     gadget: ['Touche le bouton du gadget.', 'La touche X lance le gadget.'],
     trick: ['En l’air, tire loin : une figure !', 'En l’air, appuie sur Espace : une figure !'],
+    power: ['Ton pouvoir est prêt : touche son bouton.', 'Ton pouvoir est prêt : touche X.'],
   },
+  tutorial: {
+    steer: ['Pose le pouce et tire à gauche ou à droite.', 'Tourne avec les flèches gauche et droite.'],
+    slide: ['Dans un virage, tire plus loin : ça glisse.', 'Dans un virage, tiens Espace avec une flèche : ça glisse.'],
+    release: ['Glisse, puis reviens au milieu : tu es lancé !', 'Glisse, puis lâche Espace : tu es lancé !'],
+    gadget: ['Tu as un gadget : touche son bouton.', 'Tu as un gadget : lance-le avec la touche X.'],
+  },
+  record: 'Nouveau record !',
+  best: (time) => `Ton record : ${time}`,
   slide: 'Glisse',
   seconds: (time) => clock(time, ','),
   outcome: (rank, time, passed) => `Tu finis ${rank} en ${time}.${passed > 1 ? ` ${passed} dépassements.` : ''}`,
@@ -78,6 +93,8 @@ const en: Texts = {
     ['The cubes hold a gadget: touch its button to use it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
     'The red arrows on the ground give a boost, and the nuts raise your speed.',
+    'Each slide fills the power of your driver. When it is ready, its button lights up.',
+    'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps.',
   ],
   options: { level: 'Speed', pilot: 'Driver', kart: 'Racer' },
@@ -99,7 +116,16 @@ const en: Texts = {
     release: ['Come back to the middle: off you go!', 'Let go of Space: off you go!'],
     gadget: ['Touch the button of the gadget.', 'The X key uses the gadget.'],
     trick: ['In the air, pull far: a trick!', 'In the air, press Space: a trick!'],
+    power: ['Your power is ready: touch its button.', 'Your power is ready: press X.'],
   },
+  tutorial: {
+    steer: ['Put your thumb down and pull left or right.', 'Steer with the left and right arrows.'],
+    slide: ['In a bend, pull further: you slide.', 'In a bend, hold Space with an arrow: you slide.'],
+    release: ['Slide, then come back to the middle: off you go!', 'Slide, then let go of Space: off you go!'],
+    gadget: ['You have a gadget: touch its button.', 'You have a gadget: use it with the X key.'],
+  },
+  record: 'New record!',
+  best: (time) => `Your best: ${time}`,
   slide: 'Slide',
   seconds: (time) => clock(time, '.'),
   outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakings.` : ''}`,

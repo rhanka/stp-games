@@ -165,6 +165,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
       pose.diving -= 0.9;
       burst(8, DUST, 4, 0.1);
     } else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
+    else if (type === 'power') burst(30, hex(LOOKS[kart.pilot].tail), 8, 0.12);
     else if (type === 'hit') burst(14, WHITE, 5, 0.09);
     else if (type === 'nut') burst(3, hex(0xffe9b0), 3, 0.06);
   }
@@ -394,6 +395,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     }
     drawKart(r3, kart, pose, clock, calm, i === seat);
     const tail = hex(LOOKS[kart.pilot].tail);
+    if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 20)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
     if (kart.arm > 0) {
       const out = armOf(kart);
@@ -528,6 +530,18 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     one.color = PAPER[Math.floor(roll(show.dice) * PAPER.length)];
   }
   fall(show, dt);
+}
+
+/** Whom one raced last time. */
+export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: number; readonly d: number; readonly y: number }, own: Kart, ghost: (r3: Renderer3D) => void): void {
+  const gap = mark.s - own.s;
+  if (gap < 1.5 || gap > 160) return;
+  r3.push();
+  stand(r3, track, mark.s, mark.d, mark.y);
+  r3.rotateX(Math.atan(read(track.slope, mark.s)));
+  r3.scale(SIZE);
+  ghost(r3);
+  r3.pop();
 }
 
 /** Lines of air beside the road and over it: only when one goes faster than usual. */

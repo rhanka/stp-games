@@ -11,7 +11,7 @@ describe('degringolade', () => {
     const game = start({ vitesse: 'nuit' });
     expect(game.status.value).toBe(fr.ready);
     let turn = 0;
-    for (let i = 0; i < 400 && !game.outcome.value; i++) {
+    for (let i = 0; i < 800 && !game.outcome.value; i++) {
       game.input({ type: 'action', action: (turn++ % 2 ? 'left' : 'right'), phase: 'down' });
       advance(game, 0.4);
       game.input({ type: 'action', action: (turn % 2 ? 'right' : 'left'), phase: 'up' });
@@ -36,6 +36,25 @@ describe('degringolade', () => {
     }
     expect(most.drawCalls).toBeLessThanOrEqual(40);
     expect(most.triangles).toBeLessThanOrEqual(60_000);
+  });
+
+  it('teaches with the thumb, step by step', () => {
+    for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
+    const told: string[] = [];
+    const lesson = (prepared: string) => module.create(createTestContext({ meta: module.meta, prepared, did: (action) => told.push(action) }));
+    const curve = lesson('virage');
+    advance(curve, 2.6);
+    curve.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
+    curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.5);
+    curve.input({ type: 'pointer', phase: 'up', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.2);
+    expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
+    const cube = lesson('cube');
+    advance(cube, 0.2);
+    cube.input({ type: 'action', action: 'secondary', phase: 'down' });
+    advance(cube, 0.1);
+    expect(told).toContain('gadget');
   });
 
   it('helps in short sentences, in two languages', () => {

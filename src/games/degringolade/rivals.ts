@@ -4,6 +4,7 @@
  */
 import { clamp, createDice, DT, roll, sign } from './maths';
 import { CHARGE, type Command, type Kart, LEVELS, type Mind, type Race, TURN } from './state';
+import { isReady, nextOf } from './powers';
 import { LANES } from './things';
 import { between, read, type Track, wrap } from './track';
 
@@ -97,6 +98,13 @@ export function think(race: Race, track: Track, seat: number): Command {
     if (mind.wait <= 0 && ready(race, seat)) {
       command.use = true;
       mind.wait = 0.8 + 2.2 * roll(dice);
+    }
+  }
+  if (isReady(kart)) {
+    mind.wait -= DT;
+    if (mind.wait <= 0 && (kart.pilot === 'vesper' || nextOf(race, seat, 40) >= 0)) {
+      command.use = true;
+      mind.wait = 1 + 2 * roll(dice);
     }
   }
   return command;

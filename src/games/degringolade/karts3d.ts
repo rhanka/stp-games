@@ -183,6 +183,16 @@ export function drawMachine(r3: Renderer3D, kart: KartId, pilot: PilotId): void 
   }, 0);
 }
 /** The same, with a head that turns by itself: `turn` is in radians, to the right. */
+/** The best race of before: its machine as clear glass. */
+export function createGhost(kart: KartId, pilot: PilotId): (r3: Renderer3D) => void {
+  const solid = buildBody(kart, pilot);
+  return (r3) => {
+    solid.draw(r3, 0.3);
+    const tail = hex(LOOKS[pilot].tail, 0.35);
+    r3.material('matte');
+    for (const { x, z, r, wide } of WHEELS) r3.box(x, r, z, wide, r * 1.5, r * 1.5, tail, 0.3);
+  };
+}
 export function drawMachineAlive(r3: Renderer3D, kart: KartId, pilot: PilotId, turn: number, tilt: number): void {
   r3.still(`${kart}-${pilot}-open`, bake, (into) => {
     buildBody(kart, pilot).draw(into);

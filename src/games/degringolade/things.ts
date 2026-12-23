@@ -3,6 +3,7 @@ import { clamp, DT, length, roll, sign } from './maths';
 import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
+import { under } from './powers';
 import { between, read, roadAt, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
@@ -52,7 +53,7 @@ function addBody(race: Race, kind: BodyId, at: Mover & { y: number; vy: number }
 /** Under a second lost, and never twice in a row. */
 export function hit(race: Race, seat: number, what: string): boolean {
   const kart = race.karts[seat];
-  if (kart.safe > 0 || kart.ride > 0) return false;
+  if (kart.safe > 0 || kart.ride > 0 || under(kart, 'nox') || under(kart, 'bison')) return false;
   if (kart.shield > 0) {
     kart.shield = 0;
     kart.safe = 0.6;
@@ -107,7 +108,9 @@ export function stepContacts(race: Race): void {
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
       const [along, across] = [b.s - a.s, b.d - a.d];
-      if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2) continue;
+      if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2 || under(a, 'nox') || under(b, 'nox')) continue;
+      if (under(a, 'bison') && hit(race, j, 'bison')) b.vd += (sign(across) || 1) * 7;
+      if (under(b, 'bison') && hit(race, i, 'bison')) a.vd -= (sign(across) || 1) * 7;
       if (a.ride > 0 && hit(race, j, 'piano')) continue;
       if (b.ride > 0 && hit(race, i, 'piano')) continue;
       const [massA, massB] = [KARTS[a.kart].mass * (a.ride > 0 ? 4 : 1), KARTS[b.kart].mass * (b.ride > 0 ? 4 : 1)];
@@ -212,7 +215,7 @@ export function stepBodies(race: Race, track: Track): void {
     foam.age += DT;
     for (let seat = 0; seat < karts.length; seat++) {
       const kart = karts[seat];
-      if (kart.air || kart.safe > 0 || kart.ride > 0 || (seat === foam.by && foam.age < 1.2)) continue;
+      if (kart.air || kart.safe > 0 || kart.ride > 0 || under(kart, 'nox') || (seat === foam.by && foam.age < 1.2)) continue;
       if (Math.abs(gapOf(track, kart.s, foam.s)) > FOAM.long || Math.abs(kart.d - foam.d) > FOAM.half) continue;
       if (kart.slip === 0) {
         note(race, 'foam', seat);
@@ -263,7 +266,7 @@ function move(track: Track, body: Body): void {
 
 function touch(race: Race, track: Track, seat: number, body: Body): void {
   const kart = race.karts[seat];
-  if (body.age > 1e8 || (seat === body.by && body.age < 0.7) || Math.abs(kart.y - body.y) > 1.3) return;
+  if (body.age > 1e8 || (seat === body.by && body.age < 0.7) || Math.abs(kart.y - body.y) > 1.3 || under(kart, 'nox')) return;
   const { radius, life } = BODIES[body.kind];
   const along = gapOf(track, kart.s, body.s);
   const across = kart.d - body.d;
