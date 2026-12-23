@@ -225,7 +225,8 @@ The same job reports texts that are hidden, cramped, too small, too pale or alre
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
-rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most; past 20 seconds, `checks.json` beside it says how long it lasts ([VISUAL_QA.md](VISUAL_QA.md#duration)). The script still reads the status or picks moves that work for any seed.
+rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most; past 20 seconds, `checks.json` beside it says how long it lasts ([VISUAL_QA.md](VISUAL_QA.md#duration)).
+When it has to wait for the game, it limits the time of play and not of the clock, with `e2e/pace.ts`: a slow runner slows the game down. The script still reads the status or picks moves that work for any seed.
 To repeat moves until the end, use `untilEnd`. `tap` and `swipe` only ever touch the canvas: they throw when the round has ended or when something else is there. Time is real:
 a slow runner gives fewer inputs to a moving game.
 
