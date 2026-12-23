@@ -5,6 +5,7 @@
  * (one or two layers). Fruits themselves are dealt by the seeded generator
  * in rules.ts.
  */
+import { spoken, type Translated } from '../../core/i18n';
 
 export type GoalKind = 'gather' | 'free' | 'order' | 'ripe';
 
@@ -33,7 +34,7 @@ export interface LevelDef {
 type ShapeKind = 'rect' | 'corners' | 'diamond' | 'hole' | 'bridge' | 'pillars' | 'steps' | 'ring';
 
 interface Spec {
-  readonly name: string;
+  readonly name: Translated<string>;
   readonly shape: ShapeKind;
   readonly cols: number;
   readonly rows: number;
@@ -44,50 +45,50 @@ interface Spec {
 }
 
 const SPECS: readonly Spec[] = [
-  { name: 'Premières pommes', shape: 'rect', cols: 6, rows: 7, fruits: 3, goal: 'gather', goalCount: 16, moves: 30 },
-  { name: 'Sous les fraisiers', shape: 'rect', cols: 7, rows: 7, fruits: 3, goal: 'gather', goalCount: 20, moves: 30 },
-  { name: 'La haie basse', shape: 'corners', cols: 7, rows: 7, fruits: 3, goal: 'free', goalCount: 6, moves: 28 },
-  { name: 'Le bon moment', shape: 'rect', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 40, moves: 28 },
-  { name: 'La commande du coin', shape: 'corners', cols: 7, rows: 8, fruits: 4, goal: 'order', goalCount: 16, moves: 21 },
-  { name: 'Prunes mûres', shape: 'diamond', cols: 7, rows: 8, fruits: 4, goal: 'gather', goalCount: 20, moves: 28 },
-  { name: 'Caisses au soleil', shape: 'hole', cols: 7, rows: 8, fruits: 4, goal: 'free', goalCount: 8, moves: 34 },
-  { name: 'Raisins en haut', shape: 'rect', cols: 7, rows: 8, fruits: 4, goal: 'gather', goalCount: 24, moves: 34 },
-  { name: 'La commande du pont', shape: 'bridge', cols: 7, rows: 8, fruits: 4, goal: 'order', goalCount: 16, moves: 27 },
-  { name: 'Mûrissement doux', shape: 'pillars', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 44, moves: 30 },
-  { name: 'Pommes serrées', shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 18, moves: 26 },
-  { name: "L'escalier des caisses", shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 10, moves: 40 },
-  { name: 'Anneau de prunes', shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 22, moves: 40 },
-  { name: 'Mûrs du haut', shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'ripe', goalCount: 50, moves: 34 },
-  { name: 'La commande des murs', shape: 'diamond', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 17, moves: 36 },
-  { name: 'Le trou du milieu', shape: 'hole', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 26, moves: 42 },
-  { name: 'Caisses du pont', shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 12, moves: 46 },
-  { name: 'La grande commande', shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 19, moves: 38 },
-  { name: 'Entre les piliers', shape: 'pillars', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 28, moves: 46 },
-  { name: 'Longue maturation', shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'ripe', goalCount: 50, moves: 34 },
-  { name: 'Petit verger, grands paniers', shape: 'corners', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 24, moves: 36 },
-  { name: 'Caisses serrées', shape: 'rect', cols: 6, rows: 8, fruits: 5, goal: 'free', goalCount: 10, moves: 28 },
-  { name: 'Losange des commandes', shape: 'diamond', cols: 6, rows: 8, fruits: 5, goal: 'order', goalCount: 17, moves: 29 },
-  { name: 'Autour du trou', shape: 'hole', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 24, moves: 38 },
-  { name: 'Mûrs du pont', shape: 'rect', cols: 6, rows: 8, fruits: 5, goal: 'ripe', goalCount: 58, moves: 42 },
-  { name: 'La grande récolte', shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 32, moves: 44 },
-  { name: "L'anneau des caisses", shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 14, moves: 42 },
-  { name: 'Longue commande', shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 21, moves: 42 },
-  { name: "Marches de l'escalier", shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 30, moves: 32 },
-  { name: 'Mûrs entre piliers', shape: 'pillars', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 68, moves: 48 },
-  { name: 'Losange des récoltes', shape: 'diamond', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 34, moves: 50 },
-  { name: 'Commande autour du trou', shape: 'hole', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 21, moves: 42 },
-  { name: 'Dernier pont de caisses', shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 14, moves: 52 },
-  { name: 'Verger plein', shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 36, moves: 34 },
-  { name: 'Cerises du bord', shape: 'corners', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 30, moves: 38 },
-  { name: 'Mûrs des marches', shape: 'steps', cols: 6, rows: 8, fruits: 5, goal: 'ripe', goalCount: 58, moves: 40 },
-  { name: 'Anneau des commandes', shape: 'ring', cols: 6, rows: 8, fruits: 5, goal: 'order', goalCount: 15, moves: 38 },
-  { name: 'Piliers et caisses', shape: 'pillars', cols: 6, rows: 8, fruits: 4, goal: 'free', goalCount: 10, moves: 48 },
-  { name: 'Losange tardif', shape: 'diamond', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 32, moves: 38 },
-  { name: 'Mûrs autour des trous', shape: 'hole', cols: 6, rows: 8, fruits: 4, goal: 'ripe', goalCount: 64, moves: 46 },
-  { name: 'Récolte de fin de saison', shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 38, moves: 48 },
-  { name: 'Pont des commandes', shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 19, moves: 42 },
-  { name: 'Anneau des dernières prunes', shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 36, moves: 50 },
-  { name: 'Les dernières caisses', shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 16, moves: 38 },
+  { name: { fr: 'Premières pommes', en: 'First Apples' }, shape: 'rect', cols: 6, rows: 7, fruits: 3, goal: 'gather', goalCount: 16, moves: 30 },
+  { name: { fr: 'Sous les fraisiers', en: 'Under the Strawberries' }, shape: 'rect', cols: 7, rows: 7, fruits: 3, goal: 'gather', goalCount: 20, moves: 30 },
+  { name: { fr: 'La haie basse', en: 'The Low Hedge' }, shape: 'corners', cols: 7, rows: 7, fruits: 3, goal: 'free', goalCount: 6, moves: 28 },
+  { name: { fr: 'Le bon moment', en: 'Just the Right Time' }, shape: 'rect', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 40, moves: 28 },
+  { name: { fr: 'La commande du coin', en: 'The Corner Order' }, shape: 'corners', cols: 7, rows: 8, fruits: 4, goal: 'order', goalCount: 16, moves: 21 },
+  { name: { fr: 'Prunes mûres', en: 'Ripe Plums' }, shape: 'diamond', cols: 7, rows: 8, fruits: 4, goal: 'gather', goalCount: 20, moves: 28 },
+  { name: { fr: 'Caisses au soleil', en: 'Crates in the Sun' }, shape: 'hole', cols: 7, rows: 8, fruits: 4, goal: 'free', goalCount: 8, moves: 34 },
+  { name: { fr: 'Raisins en haut', en: 'Grapes up High' }, shape: 'rect', cols: 7, rows: 8, fruits: 4, goal: 'gather', goalCount: 24, moves: 34 },
+  { name: { fr: 'La commande du pont', en: 'The Bridge Order' }, shape: 'bridge', cols: 7, rows: 8, fruits: 4, goal: 'order', goalCount: 16, moves: 27 },
+  { name: { fr: 'Mûrissement doux', en: 'Slowly Ripening' }, shape: 'pillars', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 44, moves: 30 },
+  { name: { fr: 'Pommes serrées', en: 'Apples Side by Side' }, shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 18, moves: 26 },
+  { name: { fr: 'L’escalier des caisses', en: 'The Staircase of Crates' }, shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 10, moves: 40 },
+  { name: { fr: 'Anneau de prunes', en: 'A Ring of Plums' }, shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 22, moves: 40 },
+  { name: { fr: 'Mûrs du haut', en: 'Ripe at the Top' }, shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'ripe', goalCount: 50, moves: 34 },
+  { name: { fr: 'La commande des murs', en: 'The Order of the Walls' }, shape: 'diamond', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 17, moves: 36 },
+  { name: { fr: 'Le trou du milieu', en: 'The Hole in the Middle' }, shape: 'hole', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 26, moves: 42 },
+  { name: { fr: 'Caisses du pont', en: 'Crates on the Bridge' }, shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 12, moves: 46 },
+  { name: { fr: 'La grande commande', en: 'The Big Order' }, shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 19, moves: 38 },
+  { name: { fr: 'Entre les piliers', en: 'Between the Pillars' }, shape: 'pillars', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 28, moves: 46 },
+  { name: { fr: 'Longue maturation', en: 'Long Ripening' }, shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'ripe', goalCount: 50, moves: 34 },
+  { name: { fr: 'Petit verger, grands paniers', en: 'Small Orchard, Big Baskets' }, shape: 'corners', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 24, moves: 36 },
+  { name: { fr: 'Caisses serrées', en: 'Crates Side by Side' }, shape: 'rect', cols: 6, rows: 8, fruits: 5, goal: 'free', goalCount: 10, moves: 28 },
+  { name: { fr: 'Losange des commandes', en: 'A Diamond of Orders' }, shape: 'diamond', cols: 6, rows: 8, fruits: 5, goal: 'order', goalCount: 17, moves: 29 },
+  { name: { fr: 'Autour du trou', en: 'Around the Hole' }, shape: 'hole', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 24, moves: 38 },
+  { name: { fr: 'Mûrs du pont', en: 'Ripe on the Bridge' }, shape: 'rect', cols: 6, rows: 8, fruits: 5, goal: 'ripe', goalCount: 58, moves: 42 },
+  { name: { fr: 'La grande récolte', en: 'The Big Harvest' }, shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 32, moves: 44 },
+  { name: { fr: 'L’anneau des caisses', en: 'The Ring of Crates' }, shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 14, moves: 42 },
+  { name: { fr: 'Longue commande', en: 'A Long Order' }, shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 21, moves: 42 },
+  { name: { fr: 'Marches de l’escalier', en: 'Steps of the Staircase' }, shape: 'steps', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 30, moves: 32 },
+  { name: { fr: 'Mûrs entre piliers', en: 'Ripe between Pillars' }, shape: 'pillars', cols: 7, rows: 8, fruits: 4, goal: 'ripe', goalCount: 68, moves: 48 },
+  { name: { fr: 'Losange des récoltes', en: 'A Diamond of Harvests' }, shape: 'diamond', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 34, moves: 50 },
+  { name: { fr: 'Commande autour du trou', en: 'An Order around the Hole' }, shape: 'hole', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 21, moves: 42 },
+  { name: { fr: 'Dernier pont de caisses', en: 'The Last Bridge of Crates' }, shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 14, moves: 52 },
+  { name: { fr: 'Verger plein', en: 'A Full Orchard' }, shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 36, moves: 34 },
+  { name: { fr: 'Cerises du bord', en: 'Cherries on the Edge' }, shape: 'corners', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 30, moves: 38 },
+  { name: { fr: 'Mûrs des marches', en: 'Ripe on the Steps' }, shape: 'steps', cols: 6, rows: 8, fruits: 5, goal: 'ripe', goalCount: 58, moves: 40 },
+  { name: { fr: 'Anneau des commandes', en: 'A Ring of Orders' }, shape: 'ring', cols: 6, rows: 8, fruits: 5, goal: 'order', goalCount: 15, moves: 38 },
+  { name: { fr: 'Piliers et caisses', en: 'Pillars and Crates' }, shape: 'pillars', cols: 6, rows: 8, fruits: 4, goal: 'free', goalCount: 10, moves: 48 },
+  { name: { fr: 'Losange tardif', en: 'The Late Diamond' }, shape: 'diamond', cols: 6, rows: 8, fruits: 5, goal: 'gather', goalCount: 32, moves: 38 },
+  { name: { fr: 'Mûrs autour des trous', en: 'Ripe around the Holes' }, shape: 'hole', cols: 6, rows: 8, fruits: 4, goal: 'ripe', goalCount: 64, moves: 46 },
+  { name: { fr: 'Récolte de fin de saison', en: 'End of Season Harvest' }, shape: 'rect', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 38, moves: 48 },
+  { name: { fr: 'Pont des commandes', en: 'A Bridge of Orders' }, shape: 'bridge', cols: 7, rows: 8, fruits: 5, goal: 'order', goalCount: 19, moves: 42 },
+  { name: { fr: 'Anneau des dernières prunes', en: 'A Ring of Last Plums' }, shape: 'ring', cols: 7, rows: 8, fruits: 5, goal: 'gather', goalCount: 36, moves: 50 },
+  { name: { fr: 'Les dernières caisses', en: 'The Last Crates' }, shape: 'corners', cols: 7, rows: 8, fruits: 5, goal: 'free', goalCount: 16, moves: 38 },
 ];
 
 type Grid = string[][];
@@ -187,7 +188,7 @@ function makeLevel(spec: Spec, id: number): LevelDef {
   const fruitTypes = Array.from({ length: spec.fruits }, (_, i) => start + i);
   return {
     id,
-    name: spec.name,
+    name: spoken(spec.name),
     cols: spec.cols,
     rows: spec.rows,
     shape: grid.map((row) => row.join('')),

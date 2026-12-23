@@ -1,7 +1,18 @@
-/** All player-visible words of La cueillette, in French and in English. The game uses `fr` for now. */
+/** All player-visible words of La cueillette, in French and in English. The names of the levels are in levels.ts. */
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
 
 export interface Texts {
   readonly title: string;
+  readonly summary: string;
+  readonly learning: string;
+  /** Before and after those on the basket order and on ripe fruit. */
+  readonly rulesFruit: readonly Words[];
+  readonly rulesEnd: readonly Words[];
+  readonly mode: string;
+  readonly modes: { readonly aventure: string; readonly libre: string };
+  readonly view: string;
+  readonly firstLevel: string;
   /** Plural fruit names, by fruit index: apple, pear, plum, strawberry, cherry, grapes. */
   readonly fruits: readonly [string, string, string, string, string, string];
   readonly movesLeft: (count: number) => string;
@@ -50,6 +61,24 @@ const frFruits: Texts['fruits'] = ['Pommes', 'Poires', 'Prunes', 'Fraises', 'Cer
 
 export const fr: Texts = {
   title: 'La cueillette',
+  summary: 'Échange les fruits du verger, aligne-les pour les récolter et avance de niveau en niveau.',
+  learning: 'Repérer des alignements, anticiper les chutes et prévoir les effets des fruits spéciaux.',
+  rulesFruit: [
+    'Touche un fruit, puis un voisin pour les échanger, ou glisse depuis un fruit vers son voisin.',
+    'Aligne trois fruits pareils ou plus : ils sont récoltés, les autres tombent.',
+    'Quatre en ligne laissent un fruit fléché qui emporte sa ligne ou sa colonne.',
+    'Cinq en ligne laissent une corbeille qui récolte tout un genre de fruit.',
+    'Échanger deux fruits spéciaux les combine : à découvrir !',
+    'Les caisses se brisent quand le fruit dedans est récolté : libère-les toutes pour finir le niveau.',
+  ],
+  rulesEnd: [
+    'Chaque niveau a un but affiché en haut et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
+    ['', 'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.'],
+  ],
+  mode: 'Mode',
+  modes: { aventure: 'Aventure', libre: 'Mode libre' },
+  view: 'Vue',
+  firstLevel: 'Niveau de départ',
   fruits: frFruits,
   movesLeft: (count) => `${count} coup${count > 1 ? 's' : ''}`,
   freeMoves: 'Sans limite',
@@ -100,6 +129,24 @@ const enFruits: Texts['fruits'] = ['Apples', 'Pears', 'Plums', 'Strawberries', '
 
 export const en: Texts = {
   title: 'Fruit Picking',
+  summary: 'Swap the fruit of the orchard, line it up to harvest it, and go from level to level.',
+  learning: 'Spotting lines, foreseeing what will fall and what the special fruits will do.',
+  rulesFruit: [
+    'Tap a fruit, then a neighbour to swap them, or swipe from a fruit to its neighbour.',
+    'Line up three of the same fruit or more: they are harvested, and the others fall.',
+    'Four in a line leave an arrow fruit, which takes its whole row or column with it.',
+    'Five in a line leave a basket, which harvests every fruit of one kind.',
+    'Swap two special fruits to combine them: find out what happens!',
+    'A crate breaks when the fruit inside is harvested. Free them all to finish the level.',
+  ],
+  rulesEnd: [
+    'Each level has a goal, shown at the top, and a limited number of moves. If no move is possible, the board shuffles gently.',
+    ['', 'With the keyboard: arrow keys to aim, Enter to choose; X goes from the board to the buttons.'],
+  ],
+  mode: 'Mode',
+  modes: { aventure: 'Adventure', libre: 'Free play' },
+  view: 'View',
+  firstLevel: 'First level',
   fruits: enFruits,
   movesLeft: (count) => `${count} move${count > 1 ? 's' : ''}`,
   freeMoves: 'No limit',
@@ -108,11 +155,11 @@ export const en: Texts = {
   orderGoal: (have, need) => `Order ${have}/${need}`,
   ripeGoal: (have, need) => `Ripe ${have}/${need}`,
   rulesOrder: [
-    'The basket order asks for fruit in the order shown: only the fruit asked for counts toward the goal.',
+    'The basket order asks for fruit in the order shown: only the fruit asked for counts towards the goal.',
     'Serve the fruit asked for first, even if a longer line-up waits elsewhere.',
   ],
   rulesRipe: [
-    'A fruit counts toward the goal only five moves after it reaches the board, when the gold mark shows.',
+    'A fruit counts towards the goal only five moves after it reaches the board, when the gold mark shows.',
     'Let the fruit you aim for ripen, then pick it ripe: a fruit picked too early does not count.',
   ],
   levelLabel: (level, name) => `Level ${level} · ${name}`,
@@ -143,5 +190,7 @@ export const en: Texts = {
   msgChain: (chain) => `Chain x${chain}!`,
   msgWin: (level, name) => `Level ${level} cleared: ${name}. Fine orchard!`,
   msgLose: (level, name) => `No moves left at level ${level}: ${name}.`,
-  msgFreeMode: 'Free mode: no move limit.',
+  msgFreeMode: 'Free play: no limit on moves.',
 };
+
+export const texts = spoken({ fr, en });
