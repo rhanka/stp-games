@@ -8,7 +8,7 @@ import { ids, scriptOf, type View, viewsOf } from '../catalogue';
 import { FILM } from '../cost';
 import { Driver, type Device, within } from '../driver';
 import { test } from '../fixtures';
-import { phone as smallest, roundOf } from '../games';
+import { drafts, phone as smallest, roundOf } from '../games';
 import type { PlayFullRound } from '../play';
 import { requested } from '../selection';
 import { installObserver } from './observer';
@@ -229,11 +229,12 @@ for (const screen of Object.keys(screens) as Screen[]) {
           return;
         }
         try {
-          const opened = await film.part('card', async () => {
+          const draft = drafts.has(id); // no list shows its card
+          const opened = (draft || await film.part('card', async () => {
             await driver.openCatalogue();
             await film.take('card');
-          }) && await film.part('page', async () => {
-            await driver.openPage();
+          })) && await film.part('page', async () => {
+            await (draft ? driver.open(drafts) : driver.openPage());
             film.record.title = (await page.getByRole('heading', { level: 1 }).textContent()) ?? id;
             await film.take('page');
           }) && await film.part('start', async () => {

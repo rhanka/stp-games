@@ -93,6 +93,8 @@ export class Driver {
   private readonly endPanel: Locator;
   private readonly inputs: Input[];
   private turn = 0;
+  /** Opened by its address: no list shows it. */
+  private draft = false;
 
   /** `view` is the label of the view to choose before the round, for a game that offers several. */
   constructor(page: Page, device: Device, id: string, view: string | null = null) {
@@ -109,6 +111,14 @@ export class Driver {
       ? TAPS.flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => this.keyInput(key));
     this.effectLimit = this.inputs.length * INPUT_LIMIT;
+  }
+
+  /** The page of the game, from its card or, for a draft, by its address. */
+  async open(drafts: ReadonlySet<string>, address = './') {
+    if (!drafts.has(this.id)) return this.openFromCatalogue(address);
+    this.draft = true;
+    await this.page.goto(`${address}#/jeu/${this.id}`);
+    await this.expectPage();
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
@@ -132,6 +142,10 @@ export class Driver {
     // With hundreds of games, the Tab key alone would need seconds to reach a card, which is a plain link.
     if (this.device === 'desktop') await this.card.focus();
     await this.activate(this.card);
+    await this.expectPage();
+  }
+
+  private async expectPage() {
     await expect(this.button('Jouer')).toBeVisible();
     await this.expectNoOverflow('game page');
     if (this.view) await this.choose(this.view);
@@ -256,7 +270,8 @@ export class Driver {
     await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
     await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
-    await expect(this.card).toBeVisible();
+    if (this.draft) await expect(this.card).toHaveCount(0);
+    else await expect(this.card).toBeVisible();
   }
 
   async useColourMode(mode: 'light' | 'dark') {

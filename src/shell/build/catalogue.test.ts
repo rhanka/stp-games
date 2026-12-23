@@ -16,6 +16,8 @@ import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 
 const games = Object.values(import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true }));
+/** Those that have a box: a draft has none yet. */
+const listed = games.filter(({ meta }) => !meta.draft);
 /** Every game can draw its own picture, those that have a painted box too: a box can be taken away. */
 const drawings = describeGames(css).pictures;
 const [light, dark] = [themeFromCss(css, false), themeFromCss(css, true)];
@@ -25,14 +27,14 @@ it('gives the page the cards and the pictures that the games make now', () => {
   expect(cards).toEqual(JSON.parse(JSON.stringify(made.cards)));
   expect(pictures).toEqual(JSON.parse(JSON.stringify(withoutBox(made.pictures))));
   expect(spare).toEqual(JSON.parse(JSON.stringify(behindBox(made.pictures))));
-  expect(Object.keys({ ...pictures, ...spare }).sort()).toEqual(games.map(({ meta }) => meta.id).sort()); // every box has something to show
+  expect(Object.keys({ ...pictures, ...spare }).sort()).toEqual(listed.map(({ meta }) => meta.id).sort()); // every box has something to show
   expect(cards.map(({ meta }) => meta.id).sort()).toEqual(games.map(({ meta }) => meta.id).sort());
 });
 
 it('gives the page the drawing of a game only when nobody has painted its box', () => {
   const painted = Object.keys(import.meta.glob('../theme/pictures/box-*.webp')).map((path) => path.split('box-')[1].replace('.webp', ''));
-  expect(Object.keys(pictures).sort()).toEqual(games.map(({ meta }) => meta.id).filter((id) => !painted.includes(id)).sort());
-  expect(Object.keys(withoutBox(drawings, new Set(['serpent']))).sort()).toEqual(games.map(({ meta }) => meta.id).filter((id) => id !== 'serpent').sort());
+  expect(Object.keys(pictures).sort()).toEqual(listed.map(({ meta }) => meta.id).filter((id) => !painted.includes(id)).sort());
+  expect(Object.keys(withoutBox(drawings, new Set(['serpent']))).sort()).toEqual(listed.map(({ meta }) => meta.id).filter((id) => id !== 'serpent').sort());
 });
 
 it('completes the card of an older game with the shared file, which describes only games that exist', () => {
@@ -45,6 +47,7 @@ it('completes the card of an older game with the shared file, which describes on
   expect(card({ categories: ['cartes'], educational: false })).toMatchObject({ categories: ['cartes'], educational: false });
   expect(card({ id: 'new' })).toMatchObject({ categories: [], educational: false });
   expect(card({ weight: 'large' }).weight).toBe('large');
+  expect([card({}).draft, card({ draft: true }).draft]).toEqual([undefined, true]);
 });
 
 it('reads the same colours as a browser in the style sheet, and stops on what it cannot read', () => {
@@ -93,7 +96,7 @@ function callsOf(view: { width: number; height: number }, theme: Theme, draw: (r
   return recorder.calls;
 }
 
-it.each(games.map((game) => [game.meta.id, game] as const))('shows for %s what the game draws, in both themes', (id, game) => {
+it.each(listed.map((game) => [game.meta.id, game] as const))('shows for %s what the game draws, in both themes', (id, game) => {
   const picture = drawings[id];
   const { game: round, area } = prepareCover(game);
   expect(picture.area).toEqual(area);

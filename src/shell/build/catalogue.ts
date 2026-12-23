@@ -13,7 +13,7 @@ const boxes = new Set(Object.keys(import.meta.glob('../theme/pictures/box-*.webp
 
 export interface CatalogueData {
   cards: GameCard[];
-  /** What a game draws itself. The page needs it at once only for those that are not in `boxes`. */
+  /** What a game draws itself; a draft has no box, so no picture. The page needs it at once only for those that are not in `boxes`. */
   pictures: Record<string, Picture>;
 }
 
@@ -35,6 +35,6 @@ export function describeGames(themeCss: string): CatalogueData {
   });
   return {
     cards: games.map(toCard),
-    pictures: Object.fromEntries(games.map((game) => [game.meta.id, recordPicture(game, light, dark)])),
+    pictures: Object.fromEntries(games.filter(({ meta }) => !meta.draft).map((game) => [game.meta.id, recordPicture(game, light, dark)])),
   };
 }

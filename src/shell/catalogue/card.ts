@@ -1,7 +1,7 @@
 import type { GameMeta } from '../../core/contract';
 
 /** What the shell knows about a game before its code is loaded. */
-export type CardMeta = Pick<GameMeta, 'id' | 'title' | 'summary' | 'learning' | 'players' | 'categories' | 'educational' | 'energy' | 'endless' | 'weight'>;
+export type CardMeta = Pick<GameMeta, 'id' | 'title' | 'summary' | 'learning' | 'players' | 'categories' | 'educational' | 'energy' | 'endless' | 'weight' | 'draft'>;
 
 /** One game of the catalogue. A `GameModule` is one too. */
 export interface GameCard {
