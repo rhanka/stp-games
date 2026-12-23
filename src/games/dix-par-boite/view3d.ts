@@ -3,10 +3,10 @@ import { mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { pickGround } from '../../gl3d/picking';
 import { createRoomOf, type Room } from '../../gl3d/toys/paints';
-import { createTableCamera, drawPlanks, drawToyShadow, type Laid, layOn } from '../../gl3d/toys/table';
+import { createTableCamera, drawTable, drawToyShadow, type Laid, layOn, settingOf } from '../../gl3d/toys/table';
 import { drawToy } from '../../gl3d/toys/toy';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
-import { CUSTOMERS } from './art';
+import { LOOKING_UP } from './art';
 import {
   BOX_HEIGHT, BOX_WIDTH, COUNTER, GIVEN_BOXES, GIVEN_CELL, GIVEN_PLACES, GIVEN_SCALE, PILE, PILE_PLACES, type Place, TRAY_CELL, TRAY_PLACES, TRAY_RECT, VIEW,
 } from './layout';
@@ -21,19 +21,22 @@ const DESK = 0.42;
 const TRAY_TOP = 0.2;
 const MAT = 0.08;
 const BOX_WALL = 0.3;
+/** The things of the room begin this far behind the stall: the customers and their bubble stay in front of bare wood. */
+const BACK = 5;
 
-interface Tones { room: Room; hole: Color; grain: Color; nest: Color; notch: Color }
+interface Tones { room: Room; hole: Color; nest: Color; notch: Color }
 
 export interface View3D { draw(r3: Renderer3D): void }
 
 export function createView3D(shown: Shown): View3D {
   const camera = createTableCamera(VIEW, { pitch: PITCH, fov: 19, x: VIEW.width / 2, y: 290, unit: 46 });
-  const roomOf = createRoomOf(camera.distance);
+  const setting = { ...settingOf(camera, VIEW.width, 0, BACK), lampOnly: true };
+  const roomOf = createRoomOf(setting);
   let theme: Theme | null = null;
   let tones: Tones;
   const desk = layOn(camera, { ...COUNTER, x: 0, width: VIEW.width }, DESK);
   const tray = layOn(camera, TRAY_RECT, TRAY_TOP);
-  const mat = layOn(camera, { x: PILE.x, y: PILE.y, width: PILE.width - 2, height: PILE.height }, MAT);
+  const mat = layOn(camera, { x: PILE.x - 3, y: PILE.y, width: PILE.width + 4, height: PILE.height }, MAT);
   const frame = (places: readonly Place[], cellX: number, cellY: number, first: number, height: number) =>
     layOn(camera, { x: places[first].x - cellX / 2 - 1, y: places[first].y - cellY / 2, width: cellX * 5 + 2, height: cellY * 2 }, height);
   const trayFrames = [0, BOX].map((first) => frame(TRAY_PLACES, TRAY_CELL, 32, first, TRAY_TOP));
@@ -67,10 +70,9 @@ export function createView3D(shown: Shown): View3D {
     ground(x, y, height);
     const size = radius * unit;
     const up = height + size * 0.8 + lift;
+    r3.material('ceramic');
     r3.sphere(at[0], up, at[2], size, tones.room.paints[marblePaint(i)].face);
-    if (!shine) return;
-    drawToyShadow(r3, at[0], height, at[2], size * 1.7, size * 1.7, lift);
-    r3.sphere(at[0] - size * 0.36, up + size * 0.62, at[2] + size * 0.5, size * 0.2, tones.room.paints.white.face);
+    if (shine) drawToyShadow(r3, at[0], height, at[2], size * 1.7, size * 1.7, lift);
   };
 
   const box = (r3: Renderer3D, x: number, y: number, height: number, scale: number, lift: number, first: number) => {
@@ -83,25 +85,30 @@ export function createView3D(shown: Shown): View3D {
     const wall = BOX_WALL * scale;
     const base = height + lift;
     drawToyShadow(r3, cx, height, cz, width, depth, lift);
+    r3.material('enamel');
     r3.box(cx, base + wall * 0.32, cz, width - 0.04, wall * 0.64, depth - 0.04, paints.walnut.face);
     for (let side = -1; side <= 1; side += 2) {
       r3.box(cx + side * (width / 2 - 0.03 * scale), base + wall / 2, cz, 0.07 * scale, wall, depth, paints.orange.face, 0.03 * scale);
       r3.box(cx, base + wall / 2, cz + side * (depth / 2 - 0.03 * scale), width, wall, 0.07 * scale, paints.orange.face, 0.03 * scale);
     }
     // A brass clasp, on the side of the player.
+    r3.material('brass');
     r3.box(cx, base + wall * 0.62, cz + depth / 2 + 0.01, width * 0.3, wall * 0.36, 0.05 * scale, paints.brass.face);
     const radius = 5.9 * unit * scale;
+    r3.material('ceramic');
     for (let i = first; i < BOX; i++) {
       r3.sphere(cx + MARBLES[i].x * unit * scale, base + wall * 0.64 + radius * 0.75, cz + MARBLES[i].y * unit * SLANT * scale, radius, paints[marblePaint(i)].face);
     }
   };
 
   const drawStall = (r3: Renderer3D) => {
-    const { room: { paints }, hole, grain, nest, notch } = tones;
+    const { room: { paints }, hole, nest, notch } = tones;
     // The counter, with its front board and its line of brass.
+    r3.material('varnish');
     r3.box(desk.x, DESK / 2, desk.z, desk.width + 2, DESK, desk.depth, paints.pine.face, 0.06);
+    r3.material('brass');
     r3.box(desk.x, DESK - 0.05, desk.z + desk.depth / 2 + 0.015, desk.width + 2, 0.07, 0.05, paints.brass.face);
-    for (let i = 0; i < 3; i++) r3.box(desk.x, DESK + 0.002, desk.z + (i - 1) * desk.depth * 0.31 + 0.1, desk.width + 2, 0.006, 0.03, grain);
+    r3.material('varnish');
     r3.shadow(desk.x, 0.004, desk.z + desk.depth / 2 + 0.2, desk.width + 2, 0.8);
     r3.box(shelf.x, DESK + 0.012, shelf.z, shelf.width, 0.03, shelf.depth, paints.wood.face, 0.012);
     // The tray, and the mat of the pile.
@@ -109,13 +116,17 @@ export function createView3D(shown: Shown): View3D {
     r3.box(tray.x, TRAY_TOP / 2 + 0.04, tray.z, tray.width, TRAY_TOP + 0.02, tray.depth, paints.wood.face, 0.09);
     drawToyShadow(r3, mat.x, 0, mat.z, mat.width, mat.depth, 0);
     r3.box(mat.x, MAT / 2, mat.z, mat.width, MAT, mat.depth, paints.walnut.face, 0.035);
+    r3.material('felt');
     r3.box(mat.x, MAT / 2 + 0.008, mat.z, mat.width - 0.14, MAT, mat.depth - 0.16, paints.leaf.face, 0.03);
     for (let i = 0; i < pileNests.length; i++) {
       const big = pileNests[i];
       const small = givenNests[i];
+      r3.material('felt');
       r3.box(big.x, MAT + 0.008, big.z, big.width, 0.02, big.depth, nest, 0.008);
+      r3.material('satin');
       r3.box(small.x, DESK + 0.024, small.z, small.width, 0.02, small.depth, notch, 0.008);
     }
+    r3.material('enamel');
     for (let i = 0; i < 2; i++) {
       const big = trayFrames[i];
       const small = givenFrames[i];
@@ -135,9 +146,9 @@ export function createView3D(shown: Shown): View3D {
     r3.push();
     r3.translate(at[0], lift, foot.z - 0.25);
     r3.rotateZ(-lean);
-    r3.rotateY(0.3);
+    r3.rotateY(0.2);
     r3.scale(0.96 * wide, 0.96 * tall, 0.96 * wide);
-    drawToy(r3, CUSTOMERS[shown.customer], tones.room.paints);
+    drawToy(r3, LOOKING_UP[shown.customer], tones.room.paints);
     r3.pop();
   };
 
@@ -157,14 +168,14 @@ export function createView3D(shown: Shown): View3D {
         const room = roomOf(theme);
         const { paints, ink } = room;
         tones = {
-          room, hole: mix(paints.teal.face, ink, 0.34), grain: mix(paints.pine.face, paints.wood.face, 0.45), nest: mix(paints.leaf.face, ink, 0.13),
-          notch: mix(paints.wood.face, ink, 0.2),
+          room, hole: mix(paints.teal.face, ink, 0.34), nest: mix(paints.leaf.face, ink, 0.13),
+          notch: mix(paints.wood.face, ink, 0.28),
         };
       }
       const still = r3.reducedMotion;
       const { state: { stock, counter }, scene } = shown;
       r3.begin(camera, tones.room.look);
-      drawPlanks(r3, tones.room, -12, 6.5);
+      drawTable(r3, camera, setting);
       drawStall(r3);
       drawCustomer(r3, still);
       const { packed } = scene;

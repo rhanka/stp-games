@@ -17,10 +17,10 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: it is the proof that a release looks for.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  # Chooses the games to play: all of them once a day and on demand, otherwise the changed ones and a small fixed set.
+  # Chooses the games to play: all of them, except on a pull request that only changes some games (e2e/selection.ts).
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,8 +48,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: a push can hold several commits.
-          fetch-depth: 0
+          # HEAD and the commits that it merges.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -57,11 +57,9 @@ jobs:
       - id: plan
         run: node e2e/plan.ts
         env:
-          # On a pull request, HEAD is its merge with the target branch, which is the first parent.
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          # On a pull request, HEAD is its merge with the target branch, which is the first parent. Elsewhere, no comparison: every game.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           GAMES: ${{ inputs.games }}
-          # Draws the sample of a shared change. On a pull request, the commit that its author sees.
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
   play:

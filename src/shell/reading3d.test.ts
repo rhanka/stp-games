@@ -1,0 +1,138 @@
+// What a player reads in the 3D games, measured on the colours of the screen: after the lights and the tone curve.
+import { describe, expect, it } from 'vitest';
+import type { GameModule } from '../core/contract';
+import { advance, createRecordingRenderer, createTestContext, darkTestTheme, press, testTheme } from '../core/testing';
+import { contrast, mix } from '../gl/color';
+import type { Color } from '../gl/types';
+import type { Material } from '../gl3d/materials';
+import { backdropOf, moodOf, shade } from '../gl3d/moods';
+import { WOODS } from '../gl3d/places/table';
+import { RecordingRenderer3D } from '../gl3d/testing';
+
+const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
+const solid = Object.values(modules).filter(({ meta, create }) =>
+  create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
+
+it('finds the 3D games', () => {
+  expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining([
+    'asteroides', 'briques', 'bulles', 'course', 'dames', 'echecs', 'envahisseurs', 'labyrinthe', 'mahjong', 'mot-mystere', 'petit-saut', 'verger',
+  ]));
+});
+
+/** A game with a mood of its own has things of its own colours, in a room: it is measured below. */
+const inRoom = solid.filter((module) => {
+  const game = module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
+  return new RecordingRenderer3D(module.meta.view).record(game).look?.mood !== undefined;
+});
+const plain = solid.filter((module) => !inRoom.includes(module));
+const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
+
+/** The boards have one table and one set of pieces. The other games in a room are made of toys: src/gl3d/toys/toys.test.ts measures them. */
+const boards = inRoom.filter((module) => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } })).view !== undefined);
+
+it('has a room for the boards, and leaves the games without toys as they were', () => {
+  expect(boards.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
+  const toys = import.meta.glob<string>('../games/*/view3d.ts', { query: '?raw', import: 'default', eager: true });
+  for (const { meta } of inRoom.filter((module) => !boards.includes(module))) expect(toys[`../games/${meta.id}/view3d.ts`]).toContain('gl3d/toys/');
+});
+
+describe.each(named(boards))('%s, in its room', (_, module) => {
+  describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
+    const game = () => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
+    const mood = () => moodOf(new RecordingRenderer3D({ ...module.meta.view, theme }).record(game()).look);
+    const { maple, walnut, frame, boxwood, ebony } = WOODS;
+
+    it('tells the pieces and the squares apart, in the light and in a shadow', () => {
+      for (const lit of [1, 0]) {
+        const seen = (color: Color, material: Material) => shade(mood(), [0, 1, 0], color, { lit, air: lit ? 1 : 0.8, material });
+        const [light, dark] = [boxwood, ebony].map((color) => seen(color, 'turned'));
+        const squares = [maple, walnut].map((color) => seen(color, 'varnish'));
+        expect(contrast(light, dark)).toBeGreaterThan(lit ? 4.5 : 3);
+        expect(contrast(squares[0], squares[1])).toBeGreaterThan(2);
+        // A piece has a belt in the colour of the other side: one of the two stands out on any square.
+        for (const square of squares) expect(Math.max(contrast(light, square), contrast(dark, square))).toBeGreaterThan(lit ? 2.9 : 2.4);
+      }
+    });
+
+    it('writes every text on a ground of the page, or in a colour that stands out on the wood in full light', () => {
+      const r = Object.assign(createRecordingRenderer(module.meta.view), { theme });
+      game().render(r);
+      const grounds: { x: number; y: number; width: number; height: number; color: Color }[] = [];
+      const wood = shade(mood(), [0, 1, 0], module.meta.id === 'dames' ? walnut : frame, { material: 'varnish' });
+      let burnt: { x: number; y: number; color: Color } | null = null;
+      let written = 0;
+      for (const call of r.calls) {
+        if (call.method === 'circle') burnt = { x: call.args[0], y: call.args[1], color: call.args[3] };
+        if (call.method === 'rect' && !call.args[5]?.stroke && call.args[4][3] >= 0.9) {
+          const [x, y, width, height, color] = call.args;
+          grounds.push({ x, y, width, height, color });
+        }
+        if (call.method !== 'text') continue;
+        written++;
+        const [text, x, y, , ink, options] = call.args;
+        const width = r.measureText(text, call.args[3], options);
+        const align = options?.align ?? 'center';
+        const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
+        const [from, to] = [Math.max(0, left), Math.min(r.width, left + width)]; // these tests take a text for wider than it is
+        const ground = grounds.findLast((g) => from >= g.x - 1 && to <= g.x + g.width + 1 && y >= g.y && y <= g.y + g.height);
+        const behind: Color[] = ground
+          ? [[0, 0, 0, 1], [1, 1, 1, 1]].map((far) => mix(far as unknown as Color, [ground.color[0], ground.color[1], ground.color[2], 1], ground.color[3]))
+          : [burnt && Math.hypot(burnt.x - x, burnt.y - y) < 1 ? mix(wood, burnt.color, burnt.color[3]) : wood];
+        // These buttons cannot be pressed yet: they are written lighter.
+        const least = text === 'Annuler' ? 3 : 4.5;
+        for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
+      }
+      expect(written).toBeGreaterThan(10);
+    });
+  });
+});
+
+describe.each(named(plain))('%s', (_, module) => {
+  describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
+    const scene = () => {
+      const game = module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
+      press(game, 'right');
+      press(game, 'primary');
+      advance(game, 1);
+      return new RecordingRenderer3D({ ...module.meta.view, theme }).record(game);
+    };
+
+    it('keeps the contrast of any two things', () => {
+      const r3 = scene();
+      const colors = new Map<string, Color>();
+      for (const { shape, color } of r3.shapes()) if (shape !== 'shadow' && color[3] === 1) colors.set(String(color), color);
+      const list = [...colors.values()];
+      expect(list.length).toBeGreaterThan(4);
+      const mood = moodOf(r3.look);
+      const seen = list.map((color) => shade(mood, [0, 1, 0], color));
+      list.forEach((a, i) => list.slice(0, i).forEach((b, j) => {
+        // The curve brings white down to f1f1f1: a pair with white loses up to 16 %, whatever the other colour.
+        expect(contrast(seen[i], seen[j])).toBeGreaterThan(contrast(a, b) * 0.84);
+      }));
+    });
+
+    it('keeps things apart in a shadow too', () => {
+      const r3 = scene();
+      const mood = moodOf(r3.look);
+      const list = [...new Map(r3.shapes().filter(({ shape, color }) => shape !== 'shadow' && color[3] === 1)
+        .map(({ color }) => [String(color), color] as const)).values()];
+      const seen = list.map((color) => shade(mood, [0, 1, 0], color, { lit: 0, air: 0.8 }));
+      list.forEach((a, i) => list.slice(0, i).forEach((b, j) => {
+        const before = contrast(a, b);
+        if (before >= 3) expect(contrast(seen[i], seen[j])).toBeGreaterThan(before * 0.5);
+      }));
+    });
+
+    it('keeps the texts written over what is behind the scene', () => {
+      const { look } = scene();
+      const { top, middle, bottom, light } = backdropOf(look, theme);
+      expect(light).toBe(false);
+      for (const [r, g, b] of [top, middle, bottom]) {
+        for (const ink of [theme.text, theme.textSecondary]) {
+          const before = contrast(ink, look?.background ?? theme.background);
+          expect(contrast(ink, [r, g, b, 1])).toBeGreaterThanOrEqual(Math.min(4.5, before * 0.9));
+        }
+      }
+    });
+  });
+});

@@ -1,14 +1,15 @@
+import cards from 'virtual:cards';
 import type { GameModule } from '../core/contract';
+import { insist } from '../pwa/update';
+import type { GameCard } from './catalogue/card';
 
 const loaders = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default' });
 
-/** Loads every game, sorted by title. A game that fails to load is left out and logged. */
-export async function loadGames(): Promise<GameModule[]> {
-  const results = await Promise.allSettled(Object.values(loaders).map((load) => load()));
-  const games: GameModule[] = [];
-  for (const result of results) {
-    if (result.status === 'fulfilled') games.push(result.value);
-    else console.error(result.reason);
-  }
-  return games.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
+/** Every game, known without its code. */
+export const games: readonly GameCard[] = cards;
+
+/** Loads the code of a game, whose files must be there: see loading/opening.ts. Its card completes its metadata, with the categories, the tag and the energy of the older games. */
+export async function loadGame({ meta }: GameCard): Promise<GameModule> {
+  const module = await insist(loaders[`../games/${meta.id}/index.ts`]);
+  return { ...module, meta: { ...module.meta, ...meta } };
 }

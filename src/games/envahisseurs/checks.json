@@ -1,0 +1,6 @@
+{
+  "round": {
+    "seconds": 35,
+    "from": "estimate: time of the round in the rules or the unit tests"
+  }
+}

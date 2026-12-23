@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { shuffled } from '../../core/random';
 import { createTouch } from '../../core/touch';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { CUSTOMERS } from './art';
 import { AREAS, BUTTONS, type Target, targetAt, VIEW } from './layout';
 import {
@@ -80,6 +81,7 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(texts.order);
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
+  const score = signal(0);
 
   let phase: 'order' | 'thanks' | 'delivery' | 'waiting' = 'order';
   let timer = 0;
@@ -214,6 +216,7 @@ function create(ctx: GameContext): GameInstance {
     const { state: after, result } = give(state);
     shown.state = after;
     if (result === 'exact') {
+      score.value = after.served;
       shown.mistake = null;
       shown.joy = 0;
       shown.doubt = -1;
@@ -330,7 +333,7 @@ function create(ctx: GameContext): GameInstance {
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,
-    score: signal(null),
+    score,
     outcome,
     hint,
     input,
@@ -344,6 +347,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   cover: {
     options: { niveau: '50' },
     seed: 2,

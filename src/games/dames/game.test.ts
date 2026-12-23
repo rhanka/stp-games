@@ -7,8 +7,10 @@ import { DamesGame } from './game';
 import module from './index';
 import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
-const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
+const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } });
 const DUO = { opponent: 'duo' };
 
 /** Cells given as [square 1 to 50, content]. */
@@ -434,7 +436,8 @@ describe('render', () => {
     };
     const idle = draw();
     expect(idle.calls[0].method).toBe('clear');
-    expect(idle.texts()).toEqual(expect.arrayContaining(['Blancs', 'Noirs', 'Revenir', 'Prises : 17', '50']));
+    expect(idle.texts()).toEqual(expect.arrayContaining(['Annuler', 'Prises : 17', '50']));
+    expect(idle.texts().join()).not.toMatch(/Blancs|Noirs/); // the page shows the players
     press(game, 'primary');
     tapSquare(game, 31);
     expect(draw().calls.length).toBeGreaterThan(100);
@@ -461,7 +464,20 @@ describe('render', () => {
         expect(options?.align === 'right' ? x - width >= 0 : x + width <= VIEW.width).toBe(true);
       }
     }
-    // The name of the player at the bottom must not reach the button.
-    expect(52 + r.measureText('Vous (blancs)', 15, { weight: 'bold' })).toBeLessThan(BACK_BUTTON.x);
+    // The text at the bottom must not reach the button.
+    expect(38 + r.measureText('Prises : 20', 14)).toBeLessThan(BACK_BUTTON.x);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
+});
+
+it('tells the shell who plays, and which one is the computer', () => {
+  const duo = new DamesGame(context(DUO));
+  expect([duo.turn.value, duo.robot]).toEqual([0, undefined]);
+  playByTouch(duo, legalMoves(duo.state)[0]);
+  untilReady(duo);
+  expect(duo.turn.value).toBe(1);
+  expect([new DamesGame(context({})).robot, new DamesGame(context({ side: 'noirs' })).robot]).toEqual([1, 0]);
 });

@@ -4,20 +4,25 @@ import { testTheme } from '../core/testing';
 import type { Color, Theme } from '../gl/types';
 import type { Shape } from './geometry';
 import { type Batch, INSTANCE_FLOATS, Scene } from './scene';
+import { type Material, MATERIALS } from './materials';
 import type { Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
 export interface RecordedShape {
-  shape: Shape;
+  /** A box with cut edges is a `box` too. Two different meshes differ by their size. */
+  shape: Exclude<Shape, 'bevelBox'> | 'mesh';
   /** Centre, in metres. */
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
   size: Vec3;
-  /** Corner radius in metres. */
+  /** Corner radius in metres, or the cut of the edges of a box. */
   radius: number;
   color: Color;
   /** Where the local y axis points, with the scale of the groups: [0, 1, 0] for an upright shape. */
   up: Vec3;
+  material: Material;
+  seed: number;
+  glow: number;
 }
 
 export interface RecordingRenderer3DInit {
@@ -47,8 +52,9 @@ export class RecordingRenderer3D extends Scene {
   }
 
   /** The shapes of the last frame, or those of one kind. Not in the order of the calls. */
-  shapes(kind?: Shape): RecordedShape[] {
-    return this.batches.filter(({ shape }) => !kind || shape === kind).flatMap(({ shape, data, count }) =>
+  shapes(kind?: RecordedShape['shape']): RecordedShape[] {
+    const named = this.batches.map((batch) => ({ ...batch, shape: batch.shape === 'bevelBox' ? 'box' as const : batch.shape }));
+    return named.filter(({ shape }) => !kind || shape === kind).flatMap(({ shape, data, count }) =>
       Array.from({ length: count }, (_, index): RecordedShape => {
         const at = (i: number) => data[index * INSTANCE_FLOATS + i];
         return {
@@ -58,6 +64,9 @@ export class RecordingRenderer3D extends Scene {
           radius: at(15),
           color: [at(16), at(17), at(18), at(19)],
           up: [at(1), at(5), at(9)],
+          material: MATERIALS[at(20)],
+          seed: at(21),
+          glow: at(22),
         };
       }));
   }

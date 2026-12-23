@@ -76,7 +76,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     querySelector: (selector: string) => (page.open !== null && selector.includes(page.open) ? {} : null),
   });
   const location = { hash, reload: vi.fn() };
-  const globals = { window: Object.assign(new EventTarget(), { scrollY: 0 }), document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
+  const globals = { window: Object.assign(new EventTarget(), { scrollY: 0, stop: vi.fn(), navigation: new EventTarget() }), document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
   /** Gives the globals to this tab, then runs. Two tabs never run in the same turn here. */
   const enter = async (run: () => void = () => {}) => {
     for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
@@ -97,7 +97,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     keepUpToDate();
   });
   const show = () => enter(() => page.dispatchEvent(new Event('visibilitychange')));
-  return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload };
+  return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload, window: globals.window };
 }
 
 it('reloads once when the page starts with a waiting version', async () => {
@@ -152,6 +152,86 @@ it('does not reload when a game is opened while the version takes over, then rel
   expect(tab.reload).toHaveBeenCalledOnce();
 });
 
+it('gives the reload up when a game is opened before the page goes, then reloads at the return', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  expect(tab.reload).toHaveBeenCalledOnce();
+  expect(tab.window.stop).not.toHaveBeenCalled();
+  // The new page is slow to come: this one still answers, and a round would be lost with it.
+  await tab.go('#/jeu/dames');
+  await tab.enter(() => tab.window.dispatchEvent(new Event('hashchange')));
+  expect(tab.window.stop).toHaveBeenCalledOnce();
+  await tab.show();
+  expect(tab.reload).toHaveBeenCalledOnce();
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledTimes(2);
+});
+
+it('tries again after a reload that the browser has stopped, once the player has been elsewhere and never in a loop', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  expect(tab.reload).toHaveBeenCalledOnce();
+  await tab.enter(() => tab.window.navigation.dispatchEvent(new Event('navigateerror'))); // Escape
+  await vi.advanceTimersByTimeAsync(0);
+  for (let turn = 0; turn < 3; turn++) {
+    await tab.enter(() => tab.page.dispatchEvent(new Event('click')));
+    await vi.advanceTimersByTimeAsync(60_000);
+    await tab.show();
+  }
+  expect(tab.reload).toHaveBeenCalledOnce();
+  await tab.go('#/jeu/dames');
+  await tab.enter(() => tab.window.dispatchEvent(new Event('hashchange')));
+  expect(tab.window.stop).not.toHaveBeenCalled(); // nothing was on its way: the downloads of the game go on
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledTimes(2);
+});
+
+it('still gives a reload up when the browser tells an error only because the address has changed', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  await tab.enter(() => {
+    for (const type of ['navigateerror', 'navigate']) tab.window.navigation.dispatchEvent(new Event(type));
+  });
+  await tab.go('#/jeu/dames');
+  await tab.enter(() => tab.window.dispatchEvent(new Event('hashchange')));
+  expect(tab.window.stop).toHaveBeenCalledOnce();
+});
+
+it('lets the player ask again for a reload that never came, even when the browser has told nothing', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  await tab.enter(() => tab.applyUpdate(() => true));
+  expect(tab.reload).toHaveBeenCalledTimes(2);
+  // The new one is followed too, and the version can still make its own attempt later.
+  await tab.go('#/jeu/dames');
+  await tab.enter(() => tab.window.dispatchEvent(new Event('hashchange')));
+  expect(tab.window.stop).toHaveBeenCalledOnce();
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledTimes(3);
+});
+
+it('asks again for what giving a reload up has cut, and for nothing else', async () => {
+  const tab = await openTab(new Site());
+  const { insist, stayHere } = await import('../pwa/update');
+  stayHere();
+  expect(tab.window.stop).not.toHaveBeenCalled();
+  const missing = vi.fn(async () => { throw new Error('missing'); });
+  await expect(insist(missing)).rejects.toThrow('missing');
+  expect(missing).toHaveBeenCalledOnce();
+  await tab.enter(() => tab.applyUpdate(() => true));
+  const cut = vi.fn(async () => {
+    if (cut.mock.calls.length > 1) return 'there';
+    stayHere();
+    throw new Error('cut');
+  });
+  expect(await insist(cut)).toBe('there');
+  expect(cut).toHaveBeenCalledTimes(2);
+});
+
 it('waits while a field, a search, a dialog or a section is in use, then a little after the last gesture', async () => {
   const site = new Site();
   const tab = await openTab(site);
@@ -174,6 +254,25 @@ it('waits while a field, a search, a dialog or a section is in use, then a littl
   await settle();
   expect(tab.reload).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('waits for the end of a download, then applies the version', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  const { library } = await import('./library');
+  let end = () => {};
+  await library.open([{ id: 'a', large: true, files: [['./a.js', '', 1]] }], {
+    base: 'https://games.example/', fetch: () => new Promise((_, reject) => { end = () => reject(new TypeError('Failed to fetch')); }),
+  });
+  let work: Promise<boolean>;
+  await tab.enter(() => { work = library.ensure('a'); });
+  await tab.enter(() => site.download('v2'));
+  await tab.show();
+  expect(tab.reload).not.toHaveBeenCalled();
+  await tab.enter(() => end());
+  await work!;
   await settle();
   expect(tab.reload).toHaveBeenCalledOnce();
 });

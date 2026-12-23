@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createTouch } from '../../core/touch';
 import { approach } from '../../gl3d/camera';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { cardRect, firstStone, inside, RESTART, stoneAt, stoneX, UNDO, VIEW, VISIBLE } from './layout';
 import {
   BANDS, cardsLeft, createRound, type Crossing, hasMissed, hop, isCrossed, type Level, type Round, roundOf, startCrossing, undo,
@@ -84,9 +85,9 @@ function create(ctx: GameContext): GameInstance {
   shown.frogAt = round.state.at;
   shown.scroll = shown.base = firstStone(round.state.at, round.state.crossing.length);
 
-  const status = signal(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : texts.start);
+  const status = signal(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : level === 'a' ? texts.start : texts.plan);
   const outcome = signal<Outcome | null>(null);
-  const hint = signal('');
+  const score = signal(0);
 
   /** Movement of the frog: hops from stone to stone, or one leap back. */
   let duration = 0;
@@ -120,12 +121,10 @@ function create(ctx: GameContext): GameInstance {
     shown.markStone = stone;
     shown.markTime = 0;
   };
-  const refreshHint = () => {
-    hint.value = level !== 'a' && round.index === 0 && shown.chosen < 0 && !shown.called && cheer < 0 ? texts.hintPlan : '';
-  };
 
   const finishCrossing = () => {
     round.tally.crossed++;
+    score.value = round.tally.crossed;
     if (backs === 0) round.tally.straight++;
     cheer = CHEER_TIME;
     shown.cheer = 0;
@@ -165,7 +164,6 @@ function create(ctx: GameContext): GameInstance {
       shown.called = true;
       status.value = texts.missed(state.crossing.berries.length - state.eaten.length);
     }
-    refreshHint();
   };
 
   const count = (exact: boolean) => {
@@ -244,7 +242,6 @@ function create(ctx: GameContext): GameInstance {
     shown.steps = 0;
     slips = 0;
     if (shown.focus !== null) shown.focus = `card:${left()[0] ?? 0}`;
-    refreshHint();
   };
 
   const choose = (card: number) => {
@@ -262,7 +259,6 @@ function create(ctx: GameContext): GameInstance {
     shown.chosen = card;
     choseOnce = true;
     status.value = level === 'a' ? texts.stepByStep : texts.chosen(hand()[card]);
-    refreshHint();
     ctx.did?.('card');
   };
 
@@ -439,13 +435,12 @@ function create(ctx: GameContext): GameInstance {
     showHand();
   };
 
-  refreshHint();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,
-    score: signal(null),
+    // Ponds crossed: it never goes down, even when a card is taken back.
+    score,
     outcome,
-    hint,
     input,
     update,
     render: view3d ? (r) => renderOver(r, shown, view3d) : (r) => render2d(r, shown),
@@ -455,6 +450,7 @@ function create(ctx: GameContext): GameInstance {
 }
 
 const module: GameModule = {
+  scene: SceneRenderer,
   meta,
   create,
   cover: {

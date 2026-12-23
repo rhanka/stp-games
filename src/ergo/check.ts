@@ -53,8 +53,10 @@ export interface Inspection {
   defects: Defect[];
 }
 
+/** CSS px kept for the message, out of the canvas, on a stage higher than wide: ROOM in src/shell/placeBoard.ts. check.test.ts compares them. */
+export const MESSAGE_ROOM = 52;
 /** CSS px left for the canvas by the shell at 360 x 640, during a round. A browser test compares it with the page. */
-export const PHONE_STAGE = { width: 336, height: 493.6 };
+export const PHONE_STAGE = { width: 336, height: 556 - MESSAGE_ROOM };
 
 export const LIMITS = {
   padding: 4, // CSS px

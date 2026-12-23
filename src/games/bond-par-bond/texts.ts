@@ -20,7 +20,8 @@ export interface Texts {
   beyond: string;
   undone: (stone: number) => string;
   crossing: (index: number, total: number) => string;
-  hintPlan: string;
+  /** The first message of a round where the order of the cards is to be thought of. */
+  plan: string;
   undo: string;
   restart: string;
   won: (crossings: number) => string;
@@ -49,17 +50,17 @@ export const fr: Texts = {
   stepByStep: 'Touche les cailloux un à un.',
   exact: (stone) => `Oui, ${stone} ! Bien vu.`,
   startCounted: (stone) => `Le ${stone} est le départ, pas un bond.`,
-  off: (stone) => `On arrive sur ${stone}. Regarde les bonds.`,
+  off: (stone) => `Tu arrives sur ${stone}. Regarde les bonds.`,
   nextStone: (before) => `Après ${before}, c’est ${before + 1}.`,
   berry: 'Une baie !',
-  missed: (berries) => (berries > 1 ? `Il reste ${berries} baies. Reviens ?` : 'Il reste une baie. Reviens ?'),
+  missed: (berries) => (berries > 1 ? `Il reste ${berries} baies. Annule un bond.` : 'Il reste une baie. Annule un bond.'),
   tooFar: 'Trop loin : essaie une autre carte.',
-  beyond: 'Trop loin : on s’arrête au drapeau.',
+  beyond: 'Trop loin : arrête-toi au drapeau.',
   undone: (stone) => `Retour sur ${stone}.`,
   crossing: (index, total) => `Traversée ${index} sur ${total}.`,
-  hintPlan: 'Regarde la prochaine baie : combien de cailloux jusque-là ?',
-  undo: 'Reviens',
-  restart: 'Recommence',
+  plan: 'Combien de cailloux jusqu’à la baie ?',
+  undo: 'Annuler',
+  restart: 'Recommencer',
   won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
   tutorial: [
     'La carte 3 fait sauter trois cailloux : touche-la.',
@@ -94,16 +95,16 @@ export const en: Texts = {
   stepByStep: 'Tap the stones one by one.',
   exact: (stone) => `Yes, ${stone}! Well spotted.`,
   startCounted: (stone) => `${stone} is the start, not a hop.`,
-  off: (stone) => `We land on ${stone}. Watch the hops.`,
+  off: (stone) => `You land on ${stone}. Watch the hops.`,
   nextStone: (before) => `After ${before} comes ${before + 1}.`,
   berry: 'A berry!',
-  missed: (berries) => (berries > 1 ? `${berries} berries are left. Go back?` : 'One berry is left. Go back?'),
+  missed: (berries) => (berries > 1 ? `${berries} berries are left. Undo a hop.` : 'One berry is left. Undo a hop.'),
   tooFar: 'Too far: try another card.',
-  beyond: 'Too far: we stop at the flag.',
+  beyond: 'Too far: stop at the flag.',
   undone: (stone) => `Back on ${stone}.`,
   crossing: (index, total) => `Crossing ${index} of ${total}.`,
-  hintPlan: 'Look at the next berry: how many stones until then?',
-  undo: 'Go back',
+  plan: 'How many stones to the berry?',
+  undo: 'Undo',
   restart: 'Start again',
   won: (crossings) => `${['Three', 'Four', 'Five'][crossings - 3]} crossings! You can count on from any number.`,
   tutorial: [

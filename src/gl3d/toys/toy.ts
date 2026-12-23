@@ -5,7 +5,7 @@
 import type { Color, Renderer } from '../../gl/types';
 import type { Renderer3D } from '../types';
 import { rotated } from './options';
-import type { Paint, Paints } from './paints';
+import { MATTER, type Paint, type Paints } from './paints';
 
 /** `rod` is a cylinder that stands, `wheel` one that faces the player. The others are what they are called. */
 export type PartShape = 'block' | 'rod' | 'wheel' | 'ball' | 'cone';
@@ -53,6 +53,13 @@ export const eye = (x: number, y: number, z: number, size: number): readonly Par
   ball('white', x - size * 0.06, y + size * 0.16, z + size * 0.52, size * 0.2),
 ];
 
+/** A smile in small beads on a round face: `x`, `y`, `z` is the middle of the mouth, `round` the radius of the face. */
+export const smile = (x: number, y: number, z: number, width: number, round: number, size = 0.036): readonly Part[] =>
+  Array.from({ length: 15 }, (_, i) => {
+    const across = (i / 7 - 1) * (width / 2);
+    return ball('ink', x + across, y + (across / (width / 2)) ** 2 * width * 0.2, z - round + Math.sqrt(Math.max(0, round * round - across * across)), size);
+  });
+
 export const createToy = (...parts: readonly (Part | readonly Part[])[]): Toy => {
   const all = parts.flat();
   return { parts: all, layers: [...all].sort((a, b) => a.z + a.depth / 2 - (b.z + b.depth / 2)) };
@@ -61,9 +68,11 @@ export const createToy = (...parts: readonly (Part | readonly Part[])[]): Toy =>
 /** Draws a toy in the current group. Move, turn or squash the group, not the toy. `one` paints every part with one colour. */
 export function drawToy(r3: Renderer3D, toy: Toy, paints: Paints, one?: Color): void {
   const { parts } = toy;
+  r3.push();
   for (let i = 0; i < parts.length; i++) {
     const { shape, paint, x, y, z, width, height, depth, turn, round } = parts[i];
     const color = one ?? paints[paint].face;
+    r3.material(MATTER[paint], i);
     if (shape === 'block' && turn === 0) {
       r3.box(x, y, z, width, height, depth, color, round);
       continue;
@@ -92,6 +101,7 @@ export function drawToy(r3: Renderer3D, toy: Toy, paints: Paints, one?: Color): 
     }
     r3.pop();
   }
+  r3.pop();
 }
 
 /** Where a flat toy goes, in logical units: `x`, `y` is its foot. */

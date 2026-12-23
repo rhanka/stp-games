@@ -25,9 +25,13 @@ export interface GroundTones {
 
 export interface Tones {
   sky: Color;
+  /** What the far rows fade into during a veiled chapter. */
+  veil: Color;
   shadow: Color;
   /** The same colour without its transparency: what a face turned away goes to. */
   shade: Color;
+  /** The meadow as the light of the scene shows it: what lies under the buttons, in 3D. */
+  foot: Color;
   glow: Color;
   bank: Color;
   bankSide: Color;
@@ -52,8 +56,10 @@ export function createTones(data: WorldData, theme: Theme): Tones {
   const drop = rgb(data.drop);
   return {
     sky: dim ? mix(rgb(light.sky), DUSK, 0.6) : rgb(light.sky),
+    veil: dim ? mix(rgb(data.veil), DUSK, 0.5) : rgb(data.veil),
     shadow: withAlpha(rgb(light.shadow), light.shadowStrength),
     shade: rgb(light.shadow),
+    foot: mix(far(rgb(ground.meadow.base)), [0, 0, 0, 1], 0.17),
     glow: withAlpha(rgb(light.glow), light.night ? 0.3 : 0.16),
     bank: far(rgb(data.bank)),
     bankSide: far(mix(rgb(data.bank), rgb(ground.meadow.side), 0.3)),

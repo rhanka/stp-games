@@ -2,6 +2,7 @@
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { FIELD_HEIGHT, type Pad, padBox, PADS, VIEW } from './layout';
+import { paletteOf } from './palette';
 import { type Bonus, lapOf, LAPS, type Race } from './rules';
 import type { Texts } from './texts';
 
@@ -26,6 +27,7 @@ export function createHud(race: Race, texts: Texts): Hud {
   const mapX = (x: number) => MAP.x + MAP.size / 2 + (x - (left + right) / 2) * zoom;
   const mapY = (z: number) => MAP.y + MAP.size / 2 + (z - (top + bottom) / 2) * zoom;
 
+  const paletteFor = paletteOf(track.scenery);
   // Mixed once for each theme.
   let theme: Theme | null = null;
   let veil: Color;
@@ -80,8 +82,10 @@ export function createHud(race: Race, texts: Texts): Hud {
         drawMap(r);
         if (race.phase === 'countdown' || (race.phase === 'race' && race.clock < 0.8)) drawCountdown(r);
       }
+      // The ground of the track goes on under the buttons, down to the foot of the screen.
+      r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, paletteFor(theme).ground[0]);
       if (isDriving(race)) drawPads(r, karts[0].bonus, texts, pressed);
-      else drawResult(r, race, texts, cheer);
+      else drawResult(r, race, texts, cheer, panel);
     },
   };
 }
@@ -89,20 +93,18 @@ export function createHud(race: Race, texts: Texts): Hud {
 /** False once the player has arrived: the kart rolls on by itself and the buttons go away. */
 export const isDriving = (race: Race): boolean => race.phase === 'countdown' || race.phase === 'race';
 
-function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number): void {
+function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number, panel: Color): void {
   const { theme } = r;
   const middle = (FIELD_HEIGHT + VIEW.height) / 2;
   const { rank, finish } = race.karts[0];
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
-  const text = finish === null && race.phase === 'arrival' ? texts.timeUp : texts.arrived(texts.rank(rank));
-  r.text(cheer > 0 ? texts.hooray : text, VIEW.width / 2, middle, 24, theme.text, { weight: 'bold' });
+  const text = cheer > 0 ? texts.hooray : finish === null && race.phase === 'arrival' ? texts.timeUp : texts.arrived(texts.rank(rank));
+  const width = Math.min(VIEW.width - 16, r.measureText(text, 24, { weight: 'bold' }) + 40);
+  r.rect((VIEW.width - width) / 2, middle - 24, width, 48, panel, { radius: 24 });
+  r.text(text, VIEW.width / 2, middle, 24, theme.text, { weight: 'bold' });
 }
 
 function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
   for (let i = 0; i < PADS.length; i++) {
     const pad = PADS[i];
     const { x, y, width, height } = BOXES[i];

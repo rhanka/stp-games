@@ -81,20 +81,23 @@ function drawLittleBox(r: Renderer, { paints }: Room, x: number, y: number, scal
   for (let i = 0; i < BOX; i++) r.circle(x + MARBLES[i].x * scale, y + MARBLES[i].y * scale, 5 * scale, paints[marblePaint(i)].face);
 }
 
-const tail = [CUSTOMER.x + 28, 62, BUBBLE.x + 4, 50, BUBBLE.x + 4, 72];
+const tail = [CUSTOMER.x + 28, 62, BUBBLE.x + 2, 51, BUBBLE.x + 2, 73];
+const tailEdge = [CUSTOMER.x + 25, 62, BUBBLE.x + 1, 48.5, BUBBLE.x + 1, 75.5];
 
 function drawBubble(r: Renderer, room: Room, shown: Shown): void {
   const { state, order, mistake } = shown;
   if (order === null || shown.arrival < 1) return;
   const { x, y, width, height } = BUBBLE;
+  r.poly(tailEdge, room.paperEdge);
   drawPaper(r, room, x, y, width, height, 14);
   r.poly(tail, room.paper);
   const { ink, quietInk, paints } = room;
   const { said } = shown;
-  let size = 22;
+  const pictured = shown.form === 1 && !mistake;
+  let size = mistake || pictured ? 22 : 28;
   while (size > 14 && r.measureText(said, size, BOLD) > width - 20) size--;
   const centre = x + width / 2;
-  r.text(said, centre, y + (mistake ? 17 : 21), size, ink, BOLD);
+  r.text(said, centre, y + (mistake ? 17 : pictured ? 21 : shown.next === '' ? 47 : 38), size, ink, BOLD);
   const tens = Math.floor(order / BOX);
   const ones = order % BOX;
   if (mistake) {
@@ -118,7 +121,7 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
     }
     return;
   }
-  if (shown.form === 1) {
+  if (pictured) {
     const wide = tens * 22 + ones * 13;
     let at = centre - wide / 2;
     for (let i = 0; i < tens; i++, at += 22) drawLittleBox(r, room, at + 10, y + 53, 0.56);
@@ -127,7 +130,7 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
       r.circle(at + 6, y + 52.5, 4.8, paints[marblePaint(i)].face);
     }
   }
-  if (shown.next !== '') r.text(shown.next, centre, y + 82, 13, quietInk);
+  if (shown.next !== '') r.text(shown.next, centre, y + 78, 13, quietInk);
 }
 
 function drawBadge(r: Renderer, room: Room, x: number, y: number, label: string): void {

@@ -97,7 +97,7 @@ function drawPlayerToken(r: Renderer, player: 0 | 1, cx: number, cy: number, rad
   }
 }
 
-function drawHeader(r: Renderer, state: MemoryState, statusText: string): void {
+function drawHeader(r: Renderer, state: MemoryState): void {
   const { theme } = r;
   const pillY = 8;
   const pillHeight = 44;
@@ -136,14 +136,6 @@ function drawHeader(r: Renderer, state: MemoryState, statusText: string): void {
       });
     }
   }
-  r.text(
-    statusText,
-    r.width / 2,
-    65,
-    fitTextSize(r, statusText, r.width - 24, 13, 'normal'),
-    theme.textSecondary,
-    { baseline: 'middle' },
-  );
 }
 
 interface DrawCardOptions {
@@ -282,9 +274,11 @@ function createGame(ctx: GameContext): GameInstance {
   );
   const score = signal<number | null>(playerCount === 1 ? 0 : null);
   const outcome = signal<Outcome | null>(null);
+  const turn = signal<0 | 1>(0);
 
   const syncScore = () => {
     score.value = state.playerCount === 1 ? state.attempts[0] : null;
+    turn.value = state.currentPlayer === 1 ? 1 : 0;
   };
 
   const doFlip = (index: number) => {
@@ -345,6 +339,7 @@ function createGame(ctx: GameContext): GameInstance {
     status,
     score,
     outcome,
+    turn: playerCount === 2 ? turn : undefined,
     input(event: InputEvent) {
       if (disposed || outcome.value || pendingOutcome) return;
       if (event.type === 'action') {
@@ -389,7 +384,7 @@ function createGame(ctx: GameContext): GameInstance {
     render(r: Renderer) {
       const { theme } = r;
       r.clear(theme.background);
-      drawHeader(r, state, status.value);
+      drawHeader(r, state);
       r.rect(8, layout.panelY, r.width - 16, layout.panelHeight, theme.surface, { radius: 16 });
       r.rect(8, layout.panelY, r.width - 16, layout.panelHeight, theme.border, { radius: 16, stroke: 2 });
       for (const rect of layout.cards) {

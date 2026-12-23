@@ -1,7 +1,7 @@
 import { effect, untracked } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import type { GameMeta } from '../core/contract';
+import { type GameMeta, showsScene } from '../core/contract';
 import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
@@ -10,37 +10,74 @@ import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
+import { type Placed, type Size, placeBoard, TOAST } from './placeBoard';
 
 interface GameCanvasProps {
   meta: GameMeta;
   session: Session;
-  /** Drawn over the canvas, in a box of the same size. */
+  /** Drawn over the box of the game. */
   children?: ComponentChildren;
+  /** Buttons beside the box, in the room that it leaves on the stage. Null or nothing: the box is in the middle of the stage. */
+  controls?: ComponentChildren;
+  /** What is said over the scene, against the box. */
+  message?: ComponentChildren;
+  /** The player has touched the board. */
+  onTouch?(): void;
 }
 
-/** Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. */
-export function GameCanvas({ meta, session, children }: GameCanvasProps) {
+/**
+ * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
+ * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
+ * message. A flat board is a card on the painted table of the page: the canvas has the size of the box, or shows only that part.
+ */
+export function GameCanvas({ meta, session, children, controls, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const beside = useRef<HTMLDivElement>(null);
+  const band = useRef<HTMLDivElement>(null);
+  const says = message !== undefined;
 
   useEffect(() => {
     const element = canvas.current!;
     const container = stage.current!;
+    const box = board.current!;
+    const buttons = beside.current!;
+    const said = band.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const frame = () => shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
+    let whole: boolean | null = null; // the canvas covers the screen
+    let cut = ''; // what hides all of it but the box
+    let flat = false; // a scene that waits behind a 2D view
+    const game = () => {
+      const state = session.state.peek();
+      return 'game' in state ? state.game : undefined;
+    };
+    /** A flat view costs no scene, even when the player can go to 3D at any time. */
+    const inScene = () => {
+      const current = game();
+      return shown.scene && current !== undefined && showsScene(current);
+    };
+    const frame = () => {
+      // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
+      if (whole === true && !shown.scene) fit();
+      else shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
+    };
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
     let shown: OpenedView<GLRenderer>;
     try {
-      shown = openView(session, (scene, events) => new GLRenderer(element, {
-        view,
-        theme: readTheme(dark.peek()),
-        reducedMotion: motion.matches,
-        scene,
-        ...events,
-      }), draw);
+      shown = openView(session, (scene, events) => {
+        if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
+        return new GLRenderer(element, {
+          view,
+          theme: readTheme(dark.peek()),
+          reducedMotion: motion.matches,
+          scene: scene ? session.scene : undefined,
+          ...events,
+        });
+      }, draw);
     } catch (error) {
       console.error(error);
       session.block(NO_VIEW);
@@ -48,16 +85,75 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
     }
     const { renderer } = shown;
 
+    /** Where all is on the stage. The buttons go where the box leaves room, if there are any. */
+    const place = (stage: Size): Placed => {
+      const measure = (inColumn: boolean): Size => {
+        buttons.classList.toggle('stage-column', inColumn);
+        return { width: buttons.offsetWidth, height: buttons.offsetHeight };
+      };
+      const row = measure(false);
+      const shown = row.width > 0 && row.height > 0;
+      const placed = shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says);
+      const { controls } = placed;
+      container.classList.toggle('stage-under', controls?.at === 'below');
+      buttons.classList.toggle('stage-column', controls?.at === 'beside');
+      if (controls) {
+        buttons.style.left = `${controls.left}px`;
+        buttons.style.top = `${controls.top}px`;
+      }
+      said.style.top = `${placed.message.top}px`;
+      said.style.height = `${placed.message.height}px`;
+      said.classList.toggle('stage-low', placed.message.height < TOAST);
+      return placed;
+    };
+
+    /** A board seen in 2D is a card on the table, also when its canvas covers the screen. */
+    const lay = () => {
+      container.classList.toggle('stage-flat', whole === false || flat);
+      element.style.clipPath = whole && cut ? (flat ? cut : 'inset(0)') : '';
+    };
+
     const fit = () => {
-      const scale = Math.min(container.clientWidth / view.width, container.clientHeight / view.height);
-      if (scale <= 0) return;
-      element.style.width = `${view.width * scale}px`;
-      element.style.height = `${view.height * scale}px`;
-      renderer.resize(view.width * scale, view.height * scale, window.devicePixelRatio || 1);
+      const stage = { width: container.clientWidth, height: container.clientHeight };
+      if (stage.width <= 0 || stage.height <= 0) return;
+      const placed = place(stage);
+      const { scale } = placed;
+      const size = { width: view.width * scale, height: view.height * scale };
+      const ratio = window.devicePixelRatio || 1;
+      for (const { style } of shown.scene ? [box] : [box, element]) {
+        style.width = `${size.width}px`;
+        style.height = `${size.height}px`;
+      }
+      for (const { style } of [box, element]) {
+        style.left = `${placed.left}px`;
+        style.top = `${placed.top}px`;
+      }
+      if (whole !== shown.scene) {
+        whole = shown.scene;
+        container.classList.toggle('stage-solid', whole); // shell.css spreads the canvas
+        if (whole) element.style.width = element.style.height = '';
+      }
+      if (whole) {
+        element.style.left = element.style.top = '';
+        const screen = element.getBoundingClientRect();
+        const game = box.getBoundingClientRect();
+        const free = container.getBoundingClientRect();
+        renderer.resize(screen.width, screen.height, ratio, { x: game.left - screen.left, y: game.top - screen.top, width: size.width });
+        const [x, y] = [game.left - screen.left, game.top - screen.top];
+        cut = `inset(${y}px ${screen.width - x - size.width}px ${screen.height - y - size.height}px ${x}px round 0.5rem)`;
+        const height = placed.controls?.at === 'below' ? placed.controls.top : free.height;
+        renderer.setFree({
+          x: (free.left - game.left) / scale, y: (free.top - game.top) / scale, width: free.width / scale, height: height / scale,
+        });
+      } else {
+        renderer.resize(size.width, size.height, ratio);
+      }
+      lay();
       draw();
     };
     const observer = new ResizeObserver(fit);
     observer.observe(container);
+    observer.observe(buttons); // they come and go with the round
     // A pixel ratio change (zoom, other screen) does not always resize the container.
     window.addEventListener('resize', fit);
 
@@ -69,15 +165,23 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
 
     const input = attachInput({
       canvas: element,
+      box,
       view,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
+      view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },
     });
     const stopInterrupt = session.onInterrupt(input.release);
 
     const stopTheme = effect(() => {
       renderer.theme = readTheme(dark.value);
       draw();
+    });
+
+    const stopFlat = effect(() => {
+      const state = session.state.value;
+      flat = 'game' in state && state.game.view?.shown.value === '2d';
+      untracked(lay);
     });
 
     // Frames run only while playing; otherwise the last one stays on screen.
@@ -94,20 +198,21 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
       stopFocus();
       stopFrames();
       stopTheme();
+      stopFlat();
       observer.disconnect();
       window.removeEventListener('resize', fit);
       motion.removeEventListener('change', updateMotion);
       renderer.dispose();
       session.block(null);
     };
-  }, [meta, session]);
+  }, [meta, session, says]);
 
   return (
     <div class="stage" ref={stage}>
-      <div class="board">
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} />
-        {children}
-      </div>
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} onPointerDown={onTouch} />
+      <div class="board" ref={board}>{children}</div>
+      <div class="stage-message" ref={band}>{message}</div>
+      <div class="stage-controls" ref={beside}>{controls}</div>
     </div>
   );
 }

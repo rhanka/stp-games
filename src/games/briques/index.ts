@@ -8,6 +8,7 @@ import { signal } from '@preact/signals';
 import type { GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import type { Color, Renderer } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
+import { SceneRenderer } from '../../gl3d/renderer';
 import {
   BALL_RADIUS,
   HEIGHT,
@@ -128,8 +129,7 @@ function drawDecor(r: Renderer): void {
 
 function drawHud(r: Renderer, state: GameState, { levelSize }: TextLayout): void {
   const theme = r.theme;
-  r.text(`Score ${state.score}`, PLAY_LEFT, 25, 18, theme.text, { align: 'left', weight: 'bold' });
-  r.text(levelMessage(state.levelIndex), WIDTH / 2, 49, levelSize, theme.textSecondary);
+  r.text(levelMessage(state.levelIndex), PLAY_LEFT, 25, levelSize, theme.text, { align: 'left', weight: 'bold' });
 
   const slotR = 6;
   const firstX = PLAY_RIGHT - (START_BALLS - 1) * 20;
@@ -357,6 +357,6 @@ function createInstance(
   };
 }
 
-const gameModule: GameModule = { meta, create: createInstance };
+const gameModule: GameModule = { meta, create: createInstance, scene: SceneRenderer };
 export default gameModule;
 

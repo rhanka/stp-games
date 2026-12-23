@@ -1,5 +1,5 @@
-import { SceneRenderer } from '../gl3d/renderer';
-import type { Renderer3D } from '../gl3d/types';
+import type { SceneRenderer } from '../gl3d/renderer';
+import type { Area, Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
 import { link } from './program';
 import type { CircleOptions, Color, RectOptions, Renderer, TextOptions, Theme } from './types';
@@ -12,7 +12,7 @@ layout(location = 1) in vec2 local;
 layout(location = 2) in vec4 box;    // half width, half height, corner radius, stroke width
 layout(location = 3) in vec4 color;
 layout(location = 4) in float kind;
-uniform vec2 view;
+uniform vec4 view; // left and top of the canvas in logical units, then its width and height
 out vec2 vLocal;
 flat out vec4 vBox;
 flat out vec4 vColor;
@@ -22,7 +22,7 @@ void main() {
   vBox = box;
   vColor = color;
   vKind = kind;
-  gl_Position = vec4(position.x / view.x * 2.0 - 1.0, 1.0 - position.y / view.y * 2.0, 0.0, 1.0);
+  gl_Position = vec4((position.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (position.y - view.y) / view.w * 2.0, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -55,13 +55,15 @@ const GLYPH = 2;
 const LAYOUT = [2, 2, 4, 4, 1];
 const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
 const MAX_VERTICES = 6 * 2048;
+/** A rectangle that is not higher is a line. */
+const LINE = 2;
 
 export interface GLRendererInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
-  /** Adds the depth buffer and the 3D renderer that `frame` needs to draw a scene. */
-  scene?: boolean;
+  /** The 3D renderer that `frame` needs to draw a scene, given by the game: it is not in the page. It adds the depth buffer. */
+  scene?: typeof SceneRenderer;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
   /**
@@ -69,7 +71,12 @@ export interface GLRendererInit {
    * the renderer goes on without it, in 2D only.
    */
   onRestore(sceneError?: unknown): void;
+  /** Called once when the device cannot run the lights of the scene: it is drawn with the simple rendering. */
+  onSimple?(reason: unknown): void;
 }
+
+/** Where the box of a game lies on a larger canvas, in CSS px from its top left corner. Its height follows from its width. */
+export interface BoxOnCanvas { readonly x: number; readonly y: number; readonly width: number }
 
 export class GLRenderer implements Renderer {
   width: number;
@@ -81,9 +88,21 @@ export class GLRenderer implements Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly onLost: () => void;
   private readonly onRestore: (sceneError?: unknown) => void;
+  private onSimple: ((reason: unknown) => void) | undefined;
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
-  private scale = 1;
+  scale = 1;
+  /** Pixels of the canvas at the left of the box of the game and above it. */
+  left = 0;
+  top = 0;
+  /** What the last `resize` was given. */
+  private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas] | null = null;
+  /** A recorded scene that waits for the first 2D shapes: when both are those of the last frame, nothing is drawn. */
+  private waiting = false;
+  /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
+  private lastShapes: Float32Array | null = null;
+  private spare = new Float32Array(0);
+  private alpha = 1;
   private atlas!: GlyphAtlas;
   private scene: SceneRenderer | null = null;
   private program!: WebGLProgram;
@@ -93,7 +112,7 @@ export class GLRenderer implements Renderer {
 
   /** Throws when WebGL2 is not available or the scene cannot be built, and then leaves nothing on the context. */
   constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene === true });
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene !== undefined });
     if (!gl) throw new Error('WebGL2 is not available');
     this.canvas = canvas;
     this.gl = gl;
@@ -103,14 +122,13 @@ export class GLRenderer implements Renderer {
     this.reducedMotion = init.reducedMotion;
     this.onLost = init.onLost;
     this.onRestore = init.onRestore;
+    this.onSimple = init.onSimple;
     try {
       this.setup();
-      if (init.scene) this.scene = new SceneRenderer(gl, init);
+      if (init.scene) this.scene = new init.scene(gl, init);
+      this.tellSimple();
     } catch (error) {
-      gl.deleteProgram(this.program);
-      gl.deleteVertexArray(this.vertexArray);
-      gl.deleteBuffer(this.buffer);
-      gl.deleteTexture(this.atlas?.texture);
+      this.release();
       throw error;
     }
     canvas.addEventListener('webglcontextlost', this.handleLost);
@@ -122,55 +140,154 @@ export class GLRenderer implements Renderer {
     this.width = view.width;
     this.height = view.height;
     this.scale = this.canvas.width / view.width;
+    this.left = this.top = 0;
+    this.lastShapes = null;
     this.scene?.setView(view);
   }
 
-  /** Fits the drawing buffer to a CSS size. */
-  resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
-    const width = Math.max(1, Math.round(cssWidth * pixelRatio));
-    const height = Math.max(1, Math.round(cssHeight * pixelRatio));
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
-    this.scale = width / this.width;
+  /**
+   * Fits the drawing buffer to a CSS size. A scene has fewer pixels on a slow device. The game fills the canvas, or only a `box` of it:
+   * the scene, and what is behind it, then go on around the box.
+   */
+  resize(cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas) {
+    this.fitted = [cssWidth, cssHeight, pixelRatio, box];
+    const ratio = this.scene?.pixelRatioFor(cssWidth, cssHeight, pixelRatio) ?? pixelRatio;
+    const width = Math.max(1, Math.round(cssWidth * ratio));
+    const height = Math.max(1, Math.round(cssHeight * ratio));
+    const dots = width / cssWidth;
+    const scale = box ? (box.width * dots) / this.width : width / this.width;
+    // On whole pixels, for sharp texts.
+    const left = box ? Math.round(box.x * dots) : 0;
+    const top = box ? Math.round(box.y * dots) : 0;
+    const same = this.canvas.width === width && this.canvas.height === height;
+    if (same && this.scale === scale && this.left === left && this.top === top) return;
+    if (!same) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    this.scale = scale;
+    this.left = left;
+    this.top = top;
+    this.lastShapes = null;
     if (!this.gl.isContextLost()) this.atlas.clear();
   }
 
+  /** What the controls of the page leave to a scene, in logical units. */
+  setFree(free: Area) {
+    this.lastShapes = null;
+    this.scene?.setFree(free);
+  }
+
   /**
-   * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it.
+   * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it. With a scene, a frame
+   * equal to the last one is not drawn again: the browser keeps it on the screen.
    * Does nothing and returns false while the context is lost.
    */
   frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): boolean {
     const { gl, scene } = this;
     if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
-    if (solid) scene.frame(drawScene, this.theme, this.reducedMotion, this.canvas.width, this.canvas.height);
-    if (scene) this.bind();
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.uniform2f(this.uniforms.view, this.width, this.height);
-    gl.uniform1f(this.uniforms.scale, this.scale);
     this.atlas.setFamily(this.theme.fontFamily);
     this.count = 0;
-    if (!solid) this.clear();
+    this.alpha = 1;
+    if (!solid) {
+      this.lastShapes = null;
+      this.start2D();
+      this.clear();
+      draw(this);
+      this.flush();
+      return true;
+    }
+    if (scene.measure(performance.now())) {
+      this.tellSimple();
+      if (this.fitted) this.resize(...this.fitted);
+    }
+    const changed = scene.record(drawScene, this.theme, this.reducedMotion);
+    this.waiting = true;
     draw(this);
+    // Still waiting: every shape is in `vertices`.
+    const whole = this.waiting;
+    const length = this.count * FLOATS;
+    if (whole && !changed && this.sameShapes(length)) {
+      this.waiting = false;
+      this.count = 0;
+      return true;
+    }
+    if (whole) {
+      if (this.spare.length < length) this.spare = new Float32Array(length * 2);
+      this.spare.set(this.vertices.subarray(0, length));
+      this.lastShapes = this.spare.subarray(0, length);
+    } else {
+      this.lastShapes = null;
+    }
+    this.drawWaiting();
     this.flush();
+    scene.finish();
     return true;
   }
 
-  /** Releases the context at once: browsers keep only a few alive. */
+  private sameShapes(length: number): boolean {
+    const { lastShapes, vertices } = this;
+    if (lastShapes?.length !== length) return false;
+    for (let i = 0; i < length; i++) if (lastShapes[i] !== vertices[i]) return false;
+    return true;
+  }
+
+  /** Draws the recorded scene, if any, before the first 2D shapes. */
+  private drawWaiting() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    this.scene!.draw(this.canvas.width, this.canvas.height, performance.now(), this);
+    this.start2D();
+  }
+
+  private start2D() {
+    const { gl } = this;
+    if (this.scene) this.bind();
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const { scale, left, top, canvas } = this;
+    if (this.fitted?.[3]) gl.uniform4f(this.uniforms.view, -left / scale, -top / scale, canvas.width / scale, canvas.height / scale);
+    else gl.uniform4f(this.uniforms.view, 0, 0, this.width, this.height);
+    gl.uniform1f(this.uniforms.scale, this.scale);
+  }
+
+  /** Frees the memory of the graphics card, and releases the context at once: browsers keep only a few alive. */
   dispose() {
+    this.scene?.dispose();
+    this.release();
     this.canvas.removeEventListener('webglcontextlost', this.handleLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleRestored);
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  opacity(value: number) {
+    this.alpha = value;
+  }
+
   clear(color: Color = this.theme.background) {
+    if (this.alpha < 1) {
+      // Over the whole canvas, which can be larger than the box of the game.
+      const { scale, left, top, canvas } = this;
+      const [halfWidth, halfHeight] = [canvas.width / scale / 2, canvas.height / scale / 2];
+      this.box(halfWidth - left / scale, halfHeight - top / scale, halfWidth, halfHeight, 0, 0, 0, color);
+      return;
+    }
+    this.drawWaiting();
     this.count = 0; // everything drawn before is hidden
     this.gl.clearColor(color[0], color[1], color[2], 1);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
   }
 
   rect(x: number, y: number, width: number, height: number, color: Color, options: RectOptions = {}) {
+    const plain = !options.radius && !options.stroke && !options.rotation;
+    const above = y <= 0 ? -this.top / this.scale : y;
+    const below = y + height >= this.height ? (this.canvas.height - this.top) / this.scale : y + height;
+    if (this.fitted?.[3] && plain && x <= 0 && x + width >= this.width && (above < y || below > y + height || height <= LINE)) {
+      // The ground under the buttons of a game, or the line above it, goes on to the sides of a larger canvas.
+      const { scale, canvas } = this;
+      this.box((canvas.width / 2 - this.left) / scale, (above + below) / 2, canvas.width / scale / 2, (below - above) / 2, 0, 0, 0, color);
+      return;
+    }
     this.box(x + width / 2, y + height / 2, width / 2, height / 2, options.radius ?? 0, options.stroke ?? 0, options.rotation ?? 0, color);
   }
 
@@ -270,7 +387,7 @@ export class GLRenderer implements Renderer {
     data[i++] = color[0];
     data[i++] = color[1];
     data[i++] = color[2];
-    data[i++] = color[3];
+    data[i++] = color[3] * this.alpha;
     data[i] = kind;
   }
 
@@ -280,10 +397,19 @@ export class GLRenderer implements Renderer {
 
   private flush() {
     if (this.count === 0) return;
+    this.drawWaiting();
     const { gl } = this;
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices, 0, this.count * FLOATS);
     gl.drawArrays(gl.TRIANGLES, 0, this.count);
     this.count = 0;
+  }
+
+  private release() {
+    const { gl } = this;
+    gl.deleteProgram(this.program);
+    gl.deleteVertexArray(this.vertexArray);
+    gl.deleteBuffer(this.buffer);
+    gl.deleteTexture(this.atlas?.texture);
   }
 
   /** Without a scene, these bindings never change. */
@@ -315,12 +441,19 @@ export class GLRenderer implements Renderer {
     this.atlas = new GlyphAtlas(gl, this.theme.fontFamily);
   }
 
+  private tellSimple() {
+    if (this.scene?.failure === undefined) return;
+    this.onSimple?.(this.scene.failure);
+    this.onSimple = undefined;
+  }
+
   private readonly handleLost = (event: Event) => {
     event.preventDefault(); // asks the browser to restore the context
     this.onLost();
   };
 
   private readonly handleRestored = () => {
+    this.lastShapes = null;
     this.setup();
     try {
       this.scene?.setup();
@@ -330,6 +463,7 @@ export class GLRenderer implements Renderer {
       this.onRestore(error);
       return;
     }
+    this.tellSimple();
     this.onRestore();
   };
 }

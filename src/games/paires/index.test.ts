@@ -18,6 +18,8 @@ import {
   getFace,
   layoutBoard,
 } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const faceNames = new Set(FACES.map((face) => face.name));
 
@@ -359,4 +361,19 @@ describe('Paires instance', () => {
     expect(game.score.value).toBe(attempts);
     expect(outcome?.message).toContain(`${attempts} essai`);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
+});
+
+it('tells the shell who plays, only when there are two players', () => {
+  const alone = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '1' } }));
+  expect(alone.turn).toBeUndefined();
+  const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '2' } }));
+  expect([game.turn!.value, game.robot]).toEqual([0, undefined]);
+  const [a, b] = mismatchIndices(deckFor(5, 6));
+  for (const index of [a, b]) tap(game, ...centres(12)[index]);
+  advance(game, MISMATCH_VISIBLE_SECONDS + 1);
+  expect(game.turn!.value).toBe(1);
 });

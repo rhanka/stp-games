@@ -1,15 +1,50 @@
+// Applying a version in a tab must take no file away from another one. src/shell/loading/versions.test.ts checks the caches; this
+// file checks the other half: what is on screen during a round or a tutorial has nothing left to load.
 import { expect, it } from 'vitest';
 
-const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
+const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|modulepreload|\?worker\b/;
+/** Runs when the site is built, never in the page. */
+const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
+const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-// Applying a version deletes the files of the previous one, also for a tab in the middle of a round (src/pwa/update.ts).
-it('leaves nothing to load once the first page is shown', () => {
-  const lazy = Object.entries(sources).filter(([, code]) => /\bimport\(|import\.meta\.glob|new (Shared)?Worker\(|\bfetch\(|new URL\([^)]*import\.meta\.url/.test(code));
-  expect(lazy.map(([path]) => path)).toEqual(['../main.tsx', '../shell/games.ts']);
-  // The ergonomics debugger: asked for by the address, and awaited before the first page is shown.
+it('loads files from six places only, and from no game, no renderer and no session', () => {
+  expect(page.length).toBeGreaterThan(100);
+  expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
+    './library.ts', // downloads the files of a game, before it opens
+    '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
+    '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
+    '../shell/games.ts', // imports the code of a game
+    '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
+    '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
+  ].sort());
+});
+
+it('imports the code of a game in one place, once its files are there', () => {
+  const users = page.filter(([, code]) => /\bloadGame\b/.test(code)).map(([path]) => path).sort();
+  expect(users).toEqual(['../shell/games.ts', '../shell/loading/opening.ts']);
+  expect(sources['../shell/games.ts']).not.toContain('eager');
+  const opening = sources['../shell/loading/opening.ts'];
+  expect(opening.indexOf('await games.ensure(id)')).toBeGreaterThan(0);
+  expect(opening.indexOf('await load(card)')).toBeGreaterThan(opening.indexOf('await games.ensure(id)'));
+});
+
+it('shows the catalogue without the code of any game, nor what only the build uses', () => {
+  for (const [path, code] of page) {
+    if (path.startsWith('../games/')) continue;
+    const imports = [...code.matchAll(/\b(?:from|import)\s+'([^']+)'/g)].map((match) => match[1]);
+    const wrong = imports.filter((from) => /\/games\/|\/build\/|\/(plugin|packs)(\.ts)?$/.test(from) && !code.includes(`import type { Pack } from '${from}'`));
+    expect(wrong, path).toEqual([]);
+    // The rounds of the pictures are played by the build.
+    if (path !== '../shell/catalogue/cover.ts') expect(imports.filter((from) => /\/(cover|existingGames)$/.test(from)), path).toEqual([]);
+  }
+});
+
+// The ergonomics debugger is asked for by the address alone, and awaited before the first page is shown: nobody else waits.
+it('waits for nothing before the first display, except for the debugger when the address asks for it', () => {
   const [before, after] = sources['../main.tsx'].split('render(<App ');
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')"]);
-  expect(before).toContain("(await import('./ergo/ergo'))");
-  expect(after).not.toMatch(/\bimport\(/);
-  expect(sources['../main.tsx']).toMatch(/render\(<App [^>]*games=\{await loadGames\(\)\}/);
+  expect(before.match(/\bawait\b/g)).toHaveLength(1);
+  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data'\) \{\s+try \{\s+\(await import\('\.\/ergo\/ergo'\)\)/);
+  expect(after).not.toMatch(/\bimport\(|\bawait\b/);
 });

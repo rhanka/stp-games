@@ -14,6 +14,7 @@ import {
 } from './rules';
 import { solve } from './solver';
 import { drawScene, ICON, type Scene } from './view';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const CSS_SCALE = 336 / 360;
@@ -539,4 +540,8 @@ describe('legibility at 360 x 640', () => {
       expect(text.length, text).toBeLessThanOrEqual(38);
     }
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

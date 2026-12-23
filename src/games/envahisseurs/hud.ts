@@ -19,13 +19,9 @@ export function drawHud(r: Renderer, c: Palette, game: Game, texts: Texts, press
   for (let i = 0; i < rules.lanterns; i++) drawLantern(r, c, 21 + i * 17, 20, i < lanterns);
 
   const wave = texts.wave(game.waveIndex + 1, waveCount(game.night));
-  const score = String(game.score);
   const wide = r.measureText(wave, 14, { weight: 'bold' }) + 20;
-  r.rect(VIEW.width / 2 + 14 - wide / 2, 6, wide, 28, panel, { radius: 14 });
-  r.text(wave, VIEW.width / 2 + 14, 20.5, 14, theme.text, { weight: 'bold' });
-  const scoreWide = r.measureText(score, 14, { weight: 'bold' }) + 20;
-  r.rect(VIEW.width - 6 - scoreWide, 6, scoreWide, 28, panel, { radius: 14 });
-  r.text(score, VIEW.width - 6 - scoreWide / 2, 20.5, 14, theme.text, { weight: 'bold' });
+  r.rect(VIEW.width - 6 - wide, 6, wide, 28, panel, { radius: 14 });
+  r.text(wave, VIEW.width - 6 - wide / 2, 20.5, 14, theme.text, { weight: 'bold' });
 
   if (game.power) drawPower(r, c, game.power, game.powerTimer / POWER_TIME, texts);
   drawButton(r, c, game, pressed);

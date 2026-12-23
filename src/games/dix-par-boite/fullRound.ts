@@ -4,6 +4,9 @@ import { AREAS, BUTTONS, type Target, VIEW } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf } from './rules';
 import { texts } from './texts';
 
+/** Seconds of play that the script takes at most, with its touches: measured by e2e/plays.unit.ts. */
+export const SECONDS = 55;
+
 export interface Tap {
   /** Shares of the canvas. */
   x: number;

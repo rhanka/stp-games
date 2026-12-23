@@ -1,0 +1,74 @@
+/** Every text of the catalogue screens, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
+
+export const fr = {
+  home: 'Jeux en famille',
+  lead: 'Des jeux libres et gratuits, sans publicité ni compte.',
+  featured: 'À l’affiche',
+  play: 'Jouer',
+  last: 'Dernier jeu',
+  playAgain: 'Rejouer',
+  parents: 'Parents',
+  none: 'Aucun jeu n’est disponible pour le moment.',
+
+  // Shelves
+  pinned: 'Épinglés',
+  seeAll: (count: number) => `Tout voir (${count})`,
+  order: 'Changer l’ordre',
+  orderDone: 'Terminé',
+  isPinned: (game: string) => `${game} : épinglé.`,
+  isUnpinned: (game: string) => `${game} : épingle retirée.`,
+
+  // Search
+  search: 'Rechercher',
+  allGames: 'Tous les jeux',
+  sort: 'Trier par',
+  sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
+  filters: 'Montrer seulement',
+  count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
+  nothing: (query: string) => `Aucun jeu ne correspond à « ${query} ». Essayez un mot plus court, ou une catégorie comme « mémoire ».`,
+  nothingHere: 'Aucun jeu ne correspond à ces choix.',
+  showAll: 'Voir tous les jeux',
+
+  // What stays on the device
+  kept: 'Vos choix restent sur cet appareil',
+  keptDetail: 'Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.',
+  erase: 'Effacer mes choix',
+  erased: 'Vos choix sont effacés de cet appareil.',
+};
+
+export type Texts = typeof fr;
+
+export const en: Texts = {
+  home: 'Family games',
+  lead: 'Free and open games, without ads or accounts.',
+  featured: 'Featured',
+  play: 'Play',
+  last: 'Last game',
+  playAgain: 'Play again',
+  parents: 'Parents',
+  none: 'No game is available for now.',
+
+  pinned: 'Pinned',
+  seeAll: (count) => `See all (${count})`,
+  order: 'Change the order',
+  orderDone: 'Done',
+  isPinned: (game) => `${game}: pinned.`,
+  isUnpinned: (game) => `${game}: no longer pinned.`,
+
+  search: 'Search',
+  allGames: 'All games',
+  sort: 'Sort by',
+  sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
+  filters: 'Show only',
+  count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),
+  nothing: (query) => `No game matches “${query}”. Try a shorter word, or a category such as “memory”.`,
+  nothingHere: 'No game matches these choices.',
+  showAll: 'Show all games',
+
+  kept: 'Your choices stay on this device',
+  keptDetail: 'The pins, their order, the sort and the date of the last round of each game. No score, nothing sent.',
+  erase: 'Erase my choices',
+  erased: 'Your choices are erased from this device.',
+};
+
+export const texts: Texts = fr;

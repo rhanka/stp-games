@@ -1,7 +1,7 @@
-import theme from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import { describe, expect, it } from 'vitest';
 import page from '../../index.html?raw';
 import source from '../../public/manifest.webmanifest?raw';
+import theme from '../shell/theme/games.css?raw';
 
 const images = import.meta.glob<string>('../../public/icons/*.png', { query: '?inline', import: 'default', eager: true });
 const manifest = JSON.parse(source);
@@ -15,7 +15,7 @@ function readPng(name: string) {
 }
 
 describe('manifest', () => {
-  it.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])('starts and stays inside %s', (base) => {
+  it.each(['https://family.example/stp-games/', 'https://games.example/'])('starts and stays inside %s', (base) => {
     const url = new URL('manifest.webmanifest', base);
     expect(new URL(manifest.start_url, url).href).toBe(base);
     expect(new URL(manifest.scope, url).href).toBe(base);
@@ -38,8 +38,8 @@ describe('manifest', () => {
     expect(readPng('apple-touch-icon.png')).toEqual({ width: 180, height: 180 });
   });
 
-  it('uses the page background of the theme, light and dark', () => {
-    const [light, , dark] = [...theme.matchAll(/--st-semantic-surface-default: (.*?);/g)].map((match) => match[1]);
+  it('uses the shade of the room, by day and in the evening: nothing white while the app starts', () => {
+    const [light, dark] = [...theme.matchAll(/--st-semantic-game-room-shade: (.*?);/g)].map((match) => match[1]);
     expect(manifest.theme_color).toBe(light);
     expect(manifest.background_color).toBe(light);
     expect(page).toContain(`content="${light}" media="(prefers-color-scheme: light)"`);

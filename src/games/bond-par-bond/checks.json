@@ -1,0 +1,10 @@
+{
+  "round": {
+    "seconds": 45,
+    "from": "estimate: e2e/plays.unit.ts plays the script in 28 s at most; the opening of the page and a slower runner are added"
+  },
+  "known": {
+    "contrast": "numbers over the stones and the cards of the 3D scene, which the checker does not see: 9.6:1 or more on the pictures",
+    "canvas-target": "number of a stone; its whole column, 46 x 160, can be touched"
+  }
+}

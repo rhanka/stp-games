@@ -56,7 +56,7 @@ export const GIVEN_PLACES = grid(180, 120, GIVEN_CELL, 21, 5);
 
 const boxes = (left: number, top: number, cellX: number, cellY: number): readonly Place[] =>
   Array.from({ length: 10 }, (_, i) => ({ x: left + ((i % 5) + 0.5) * cellX, y: top + (Math.floor(i / 5) + 0.5) * cellY }));
-export const PILE_PLACES = boxes(8, 229, 29.2, 97);
+export const PILE_PLACES = boxes(9, 229, 28.6, 97);
 export const GIVEN_BOXES = boxes(10, 118, 28.8, 47);
 
 /** A box from above: five rows of two marbles. On the counter it is seen from farther away. */
