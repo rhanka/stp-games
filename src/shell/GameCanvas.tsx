@@ -10,6 +10,7 @@ import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { imageOf } from './image';
 import { MESSAGE_ID } from './components';
+import { HeldView } from './loading/HeldView';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import {
   flatRatio, type Placed, type Size, LARGE, type Large, paperBeside, placeBoard, placeForHands, placeForPanel, placeWide, TOAST, WIDE,
@@ -288,7 +289,10 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
   return (
     <div class="stage" ref={stage}>
       <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} onPointerDown={onTouch} />
-      <div class="board" ref={board}>{children}</div>
+      <div class="board" ref={board}>
+        {children}
+        <HeldView session={session} onEnd={() => canvas.current?.focus({ preventScroll: true })} />
+      </div>
       <div class="stage-message" ref={band}>{message}</div>
       <div class="stage-controls" ref={beside}>{controls}</div>
     </div>

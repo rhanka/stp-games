@@ -97,7 +97,9 @@ default of the option; it comes with the game, and the tutorial and the cover us
 
 What a game shows only once a round has begun can wait in one file, `later.ts`, with a default export: the page asks for it with the game and waits for the game alone. It has the limit of a
 part, 15 kB, beside those of the game, and it is kept offline with the app from the start. `ctx.later()` gives it, or fails when there is no connection yet: ask again. The game says
-itself what it does without it. `src/games/bac-endormi/later.ts` is an example.
+itself what it does without it. `src/games/bac-endormi/later.ts` is an example. A flat view can be such a file: the game gives `view.late` and
+`view.ask`, and the shell does the rest. A round that opens in 2D is held, clock included, under a notice with a button to try again; one in 3D
+goes on, and the news of the view say that 2D has not come. `src/games/flipper/` is an example.
 
 The story of a narrative game, `scenario.json`, comes in the language of the page, before the code of the game: see [NARRATIVE.md](NARRATIVE.md).
 
