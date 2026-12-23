@@ -2,7 +2,7 @@
 import type { Color, Renderer } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { HAT_PAINT, HATS, wearing } from './art/hats';
-import { HOUSE, HOUSE_PAINT } from './art/house';
+import { furniture } from './art/furniture';
 import { drawModel, type Model, paint, type Paint } from './art/model';
 import { build, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, type Twin } from './art/twin';
 import { PATH, type Reward, type TrailId } from './path';
@@ -36,9 +36,9 @@ export function drawFlatWake(r: Renderer, id: TrailId, x: number, y: number, siz
 }
 
 const paintOf = (reward: Reward): Paint =>
-  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? HOUSE_PAINT : reward.type === 'world' ? worldOf(reward.id).paint : {};
+  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? furniture.art!.paint : reward.type === 'world' ? worldOf(reward.id).paint : {};
 const twinOf = (reward: Reward): Twin | null =>
-  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? HOUSE[reward.id] : reward.type === 'world' ? worldOf(reward.id).blocks[3] : null;
+  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? furniture.art!.things[reward.id] : reward.type === 'world' ? worldOf(reward.id).blocks[3] : null;
 
 /** Size that fits a thing on a stone of the path. */
 function sizeOf(reward: Reward): number {
@@ -46,11 +46,11 @@ function sizeOf(reward: Reward): number {
   if (reward.type === 'hero') return 0.62;
   if (reward.type !== 'thing') return 0.6;
   let most = 0.5;
-  for (const [, , x, , z, a] of HOUSE[reward.id].soft) most = Math.max(most, Math.abs(x) + a / 2, Math.abs(z) + a / 2);
+  for (const [, , x, , z, a] of furniture.art!.things[reward.id].soft) most = Math.max(most, Math.abs(x) + a / 2, Math.abs(z) + a / 2);
   return Math.min(0.9, 0.42 / most);
 }
 /** What hangs on a wall has its middle at the height of the hook. */
-const liftOf = (reward: Reward): number => (reward.type === 'thing' && HOUSE[reward.id].at[1] > 0.6 ? 0.3 : 0);
+const liftOf = (reward: Reward): number => (reward.type === 'thing' && furniture.art!.things[reward.id].at[1] > 0.6 ? 0.3 : 0);
 
 interface Gift {
   model: Model | null;
@@ -100,6 +100,7 @@ export function createGifts(look: Look): Gifts {
         drawWake(r3, reward.id, 0.55, clock, open ? null : tones.shade);
         return;
       }
+      if (reward.type === 'thing' && !furniture.art) return;
       const { model, rig, size, lift } = find(step, open, false);
       r3.push();
       r3.translate(0, lift, 0);
@@ -112,7 +113,7 @@ export function createGifts(look: Look): Gifts {
     draw(r, step, open, x, y, cube, clock) {
       const { reward } = PATH[step];
       if (reward.type === 'trail') drawFlatWake(r, reward.id, x, y, cube * 7, clock, open ? null : tones.shade);
-      else drawSprite(r, find(step, open, true).picture!, x, y, cube);
+      else if (reward.type !== 'thing' || furniture.art) drawSprite(r, find(step, open, true).picture!, x, y, cube);
     },
   };
 }

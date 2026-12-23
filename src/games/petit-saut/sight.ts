@@ -33,9 +33,11 @@ export function uprightSight(width: number, height: number, fov = FOV): Sight {
   return sightOf(pitch, fov, near + ((21.4 - near) * Math.tan(FOV / 2)) / Math.tan(fov / 2), lead, width / height, false);
 }
 
-/** Nearer, higher and a little from the right: each block shows two faces, and the world goes on to the edges of the screen. */
-export const TURNED = 17 * DEGREES;
-export const nearSight = (width: number, height: number): Sight => sightOf(58 * DEGREES, LONG_FOV, 28.5, 1.6, width / height, false);
+/** Around the hero, in degrees: how far the camera stands to the right of the way ahead. The tests hold 0 and 17. */
+export const SLANT = 0;
+
+/** Nearer and higher: the world goes on to the edges of the screen of a phone. */
+export const nearSight = (width: number, height: number): Sight => sightOf(58 * DEGREES, LONG_FOV, 29, 2.3, width / height, false);
 
 /** Rows ahead of the hero at the top edge of a box, and behind it at the bottom one. */
 export function rowsIn({ pitch, fov, distance, lead }: Sight): { ahead: number; behind: number } {

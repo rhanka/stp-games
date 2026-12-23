@@ -181,7 +181,7 @@ const TILTED = { rotation: Math.PI / 4 };
 
 const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, LABEL) + 14;
 
-function label(r: Renderer, text: string, x: number, y: number): void {
+export function drawLabel(r: Renderer, text: string, x: number, y: number): void {
   const size = LABEL_SIZE;
   const width = labelWidth(r, text);
   const pieces = piecesOf(r.theme);
@@ -194,7 +194,7 @@ function label(r: Renderer, text: string, x: number, y: number): void {
 export function drawRecord(r: Renderer, texts: Texts, record: number, y: number, right = VIEW.width - 4): void {
   if (y <= 70 || y >= FIELD_HEIGHT - 10) return;
   const text = texts.record(record);
-  label(r, text, right - labelWidth(r, text) / 2, y);
+  drawLabel(r, text, right - labelWidth(r, text) / 2, y);
 }
 
 /** The last tip of each arrow: a button stays where it is. */
@@ -213,9 +213,10 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
 }
 
 /** Upright, `ground` goes on under the buttons, down to the foot of the screen. The way ahead is of brass, unless the scene has another main button. */
-export function drawPad(r: Renderer, pressed: Direction | null, ground: Color, ahead = true, layout = UPRIGHT): void {
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color | null, ahead = true, layout = UPRIGHT): void {
   const { text } = piecesOf(r.theme);
-  if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
+  // None over a world that fills the screen.
+  if (!layout.wide && ground) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction, layout);
     const y = drawPiece(r, box, ahead && direction === 'up' ? 'brass' : 'ivory', direction === pressed, 5, 16);
@@ -259,7 +260,7 @@ function drawTimer(r: Renderer, middle: number, left: number, all: number, warn:
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color, layout = UPRIGHT): void {
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color | null, layout = UPRIGHT): void {
   PILL.y = layout.counter;
   const { lanterns, tossed } = world.tally;
   if (world.giant) {
@@ -735,7 +736,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         drawFlight();
       }
       for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
-        label(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
+        drawLabel(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
       }
       if (stage.veil > 0) {
         // As the fog of the scene: three rows ahead are clear, the ninth one is gone.

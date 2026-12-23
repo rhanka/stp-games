@@ -3,6 +3,7 @@ import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outco
 import { spoken } from '../../core/i18n';
 import { worded, type Words } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
+import { furniture } from './art/furniture';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
@@ -92,6 +93,7 @@ function create(ctx: GameContext): GameInstance {
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
   const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits, layout: () => layout });
+  if (!furniture.art) ctx.later?.().then((art) => { furniture.art = art as typeof furniture.art; }, () => { /* The next round asks again. */ });
   const openChooser = () => createChooser({ data, look, texts, store: progress, portraits, layout });
   // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
   let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
@@ -225,7 +227,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   /** The column drawn there on the row of the hero. */
-  const columnAt = (x: number) => (solid && layout.wide ? solid.columnAt(x) : within(layout.flat, x, 0).x / CELL - 0.5);
+  const columnAt = (x: number) => (solid ? solid.columnAt(x) : within(layout.flat, x, 0).x / CELL - 0.5);
 
   function hop(direction: Direction): void {
     if (chooser) {
@@ -271,8 +273,8 @@ function create(ctx: GameContext): GameInstance {
       gesture = null;
       swipeHandled = true;
       if (pad) return;
-      const dx = event.x - x;
-      const dy = event.y - y;
+      const straight = [event.x - x, event.y - y] as const;
+      const [dx, dy] = solid && !chooser ? solid.unslant(...straight) : straight;
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
         else if (canChoose() && inside(layout.choose, x, y)) choose(true);

@@ -2,7 +2,7 @@
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { HOUSE, HOUSE_PAINT } from './art/house';
+import { furniture } from './art/furniture';
 import { drawModel, type Model, paint, readPaint } from './art/model';
 import { build, type Look } from './art/twin';
 import { type Layout, ROOM, sceneIn, UPRIGHT, VIEW } from './layout';
@@ -17,7 +17,7 @@ const rgb = (hex: number): Color => readPaint([{ c: hex }], 'c');
 const DAY = { floor: rgb(0xc9925c), seam: rgb(0xb67f4c), wall: rgb(0xf6dfb8), foot: rgb(0xe08f62), out: rgb(0xa9d8d2), edge: rgb(0x8a5a3c) };
 const EVENING = { floor: rgb(0x8c6347), seam: rgb(0x7a543c), wall: rgb(0x9a8478), foot: rgb(0x9a5f4c), out: rgb(0x2c3350), edge: rgb(0x55392e) };
 /** From the back wall to the front, for the flat view. */
-const DEEP: readonly ThingId[] = [...THING_IDS].sort((a, b) => HOUSE[a].at[2] - HOUSE[b].at[2]);
+const deep = ({ things }: NonNullable<typeof furniture.art>): readonly ThingId[] => [...THING_IDS].sort((a, b) => things[a].at[2] - things[b].at[2]);
 /** Units for one metre in the flat view. */
 const SCALE = 78;
 
@@ -37,7 +37,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
   let room = DAY;
   const models = new Map<ThingId, { plain: Model; dark: Model }>();
   const pictures = new Map<ThingId, { plain: Painted; dark: Painted }>();
-  const colorOf = (letter: string) => tones.heroColor(HOUSE_PAINT)(letter);
+  const colorOf = (letter: string) => tones.heroColor(furniture.art!.paint)(letter);
   const useTheme = (now: Theme) => {
     theme = now;
     tones = createTones(data, now, look === 'pixels');
@@ -49,7 +49,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
   const modelOf = (id: ThingId) => {
     let found = models.get(id);
     if (!found) {
-      found = { plain: build(HOUSE[id], look), dark: build(HOUSE[id], look) };
+      found = { plain: build(furniture.art!.things[id], look), dark: build(furniture.art!.things[id], look) };
       paint(found.plain, colorOf);
       paint(found.dark, () => tones.shade);
       models.set(id, found);
@@ -59,7 +59,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
   const pictureFor = (id: ThingId) => {
     let found = pictures.get(id);
     if (!found) {
-      found = { plain: pictureOf(HOUSE[id], 'right', colorOf, tones.shade), dark: pictureOf(HOUSE[id], 'right', () => tones.shade, tones.shade) };
+      found = { plain: pictureOf(furniture.art!.things[id], 'right', colorOf, tones.shade), dark: pictureOf(furniture.art!.things[id], 'right', () => tones.shade, tones.shade) };
       pictures.set(id, found);
     }
     return found;
@@ -88,10 +88,10 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
         r3.box(side * 2.2, 0.83, -0.05, 0.18, 0.07, 3.1, room.edge);
       }
       const hop = r3.reducedMotion ? 0 : hopOf(since);
-      for (const id of THING_IDS) {
+      for (const id of furniture.art ? THING_IDS : []) {
         const has = open.includes(id);
         if (!has && id !== shown) continue;
-        const { at, shade } = HOUSE[id];
+        const { at, shade } = furniture.art!.things[id];
         if (shade[0] > 0) r3.shadow(at[0] + 0.05, at[1] + 0.012, at[2] + 0.03, shade[0], shade[1]);
         r3.push();
         r3.translate(at[0], at[1] + (id === shown ? hop : 0), at[2]);
@@ -122,10 +122,10 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
       r.rect(8, floor, VIEW.width - 16, 84, room.floor);
       for (let i = 1; i < 6; i++) r.rect(8, floor + i * 14, VIEW.width - 16, 1.5, room.seam);
       const hop = r.reducedMotion ? 0 : hopOf(since);
-      for (const id of DEEP) {
+      for (const id of furniture.art ? deep(furniture.art) : []) {
         const has = open.includes(id);
         if (!has && id !== shown) continue;
-        const [x, y, z] = HOUSE[id].at;
+        const [x, y, z] = furniture.art!.things[id].at;
         const { plain, dark } = pictureFor(id);
         const px = VIEW.width / 2 + x * SCALE;
         const py = floor + (z + 1.4) * 27 - (y + (id === shown ? hop : 0)) * SCALE;
