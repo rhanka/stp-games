@@ -1,8 +1,8 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCore, findLater, findLaters, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { readOwn, readPacks, readScene } from './pack';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCore, findLater, findLaters, findPacks, findPainter, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -224,12 +224,52 @@ it('counts the painted pictures light by light, each one within the limit of its
 it('counts the boxes that the games draw apart from the painted pictures, file by file', () => {
   const check = (shelf = 9000, painter = 5000) => {
     const sizes = new Map([['assets/_virtual_shelf-cartes-2-fr-aB_-1234.js', shelf], ['assets/_virtual_shelf-calcul-aB_-1234.js', 700], ['assets/solidPainter-aB_-1234.js', painter], ['assets/box-a-aB_-1234.webp', 4000]]);
-    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()]).replace(/ +/g, ' ');
+    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()], [], new Map(), [], new Map(), ['assets/solidPainter-aB_-1234.js']).replace(/ +/g, ' ');
   };
   expect(check()).toContain('\n painted, by day 4.0 / 280 kB\n');
   expect(check()).toContain('\nboxes drawn by the games 9.7 kB\n their painter 5.0 / 6 kB\n shelf-cartes-2-fr 9.0 / 15 kB\n shelf-calcul 0.7 / 15 kB\n');
   expect(() => check(DRAWINGS.shelf + 1)).toThrow('shelf-cartes-2-fr: 15001 bytes, over the limit of 15000');
   expect(() => check(0, DRAWINGS.painter + 1)).toThrow('their painter: 6001 bytes, over the limit of 6000');
+});
+
+/** Runs the end of a build, with the large game b and the small game a. */
+const publish = async (body = '', output = bundle) => {
+  const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': `<head>\n  </head>${body}` };
+  for (const name of Object.keys(output)) site[name] ??= name;
+  const fs = memory(site);
+  const read = fs.readFile;
+  fs.readFile = async (path) => (path.endsWith('src/pwa/sw.js') ? new TextEncoder().encode(template) : read(path));
+  const info = vi.fn();
+  const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
+  (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
+  const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
+  await handler.call({ fs }, { dir: 'dist' }, output);
+  return { site, table: info.mock.calls[0][0] as string };
+};
+
+it('keeps with the site all that the painter of the boxes imports, in its limit, even a file that a large game shares', async () => {
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const shapes = 'assets/anything-aaaaaaaa.js';
+  const shared: Bundle = {
+    ...bundle,
+    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/drawer-aaaaaaaa.js'] },
+    'assets/drawer-aaaaaaaa.js': chunk({ moduleIds: ['/home/me/stp-games/src/shell/catalogue/solidPainter.ts'], imports: ['assets/core-aaaaaaaa.js', shapes] }),
+    'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: [...bundle['assets/b-aaaaaaaa.js'].imports!, shapes] },
+    [shapes]: chunk(),
+  };
+  expect(findPainter(bundle)).toEqual([]);
+  expect(findPainter(shared)).toEqual([shapes, 'assets/drawer-aaaaaaaa.js']);
+  const { site, table } = await publish('', shared);
+  const [, files, large] = /const FILES = (\[.*?\n\]);.*?const GAMES = (\{.*?\n\});/s.exec(site['sw.js'])!;
+  for (const path of [shapes, 'assets/drawer-aaaaaaaa.js']) expect(files).toContain(path);
+  expect(large).not.toContain(shapes);
+  const size = [shapes, 'assets/drawer-aaaaaaaa.js'].reduce((sum, path) => sum + transferSize(path, new TextEncoder().encode(path)), 0);
+  expect(table.replace(/ +/g, ' ')).toContain(`\n their painter ${(size / 1000).toFixed(1)} / 6 kB\n`);
+  // The game still has it in its list, and the page says that it can be asked for without the game.
+  const content = /content='([^']*)'/.exec(site['index.html'])![1];
+  expect(readPacks(content)!.find(({ id }) => id === 'b')!.files.map(([path]) => path)).toContain(`./${shapes}`);
+  expect(readOwn(content).map(([path]) => path)).toEqual([`./${shapes}`]);
+  expect(readOwn(undefined)).toEqual([]);
 });
 
 it('counts text once compressed, and the rest as it is', () => {
@@ -256,19 +296,6 @@ it('writes the list in the page so that it can be read again', () => {
 });
 
 it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {
-  const publish = async (body = '', output = bundle) => {
-    const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': `<head>\n  </head>${body}` };
-    for (const name of Object.keys(bundle)) site[name] ??= name;
-    const fs = memory(site);
-    const read = fs.readFile;
-    fs.readFile = async (path) => (path.endsWith('src/pwa/sw.js') ? new TextEncoder().encode(template) : read(path));
-    const info = vi.fn();
-    const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
-    (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
-    const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
-    await handler.call({ fs }, { dir: 'dist' }, output);
-    return { site, table: info.mock.calls[0][0] as string };
-  };
   const { site, table } = await publish();
   expect(table).toMatch(/\ncore .*\n[^]*\nb \(large\).*\na \(light\)/);
   const [a, b] = readPacks(/content='([^']*)'/.exec(site['index.html'])![1])!;
