@@ -148,10 +148,11 @@ test.describe('catalogue on a phone', () => {
 test.describe('without a worker', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 
-  test('a game without a painted box shows what it draws itself', async ({ page }) => {
+  test('a game without a painted box shows the one that it draws itself', async ({ page }) => {
     // Every game has a box today: this one loses its own, and brings a drawing.
-    const drawing = { view: { width: 100, height: 100 }, area: { x: 0, y: 0, size: 100 }, colors: [['204060ff', '204060ff'], ['ffd040ff', 'ffd040ff']], marks: [['c', 0], ['o', 50, 50, 30, 1]] };
-    await page.route(/\/assets\/_virtual_pictures-[\w-]+\.js$/, (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ briques: drawing })}` }));
+    const print = { view: { width: 100, height: 100 }, area: { x: 0, y: 0, size: 100 }, colors: [['204060ff', '204060ff'], ['ffd040ff', 'ffd040ff']], marks: [['c', 0], ['o', 50, 50, 30, 1]] };
+    const box = { room: [0x406080, 0x203040, 0, 0.2, 2.2, 5.3, 0, 0.7, 0], shapes: [['b', 1.6, 1.6, 0.6, 0.1]], parts: [[0, 0x204060, 0.4, 0, -1, 0, 0.8, 0]], prints: [print] };
+    await page.route(/\/assets\/_virtual_pictures-[\w-]+\.js$/, (route) => route.fulfill({ contentType: 'text/javascript', body: `export default { briques: () => Promise.resolve({ default: ${JSON.stringify({ briques: box })} }) }` }));
     await page.route(/\/assets\/pictures-[\w-]+\.js$/, async (route) => {
       const response = await route.fetch();
       const body = await response.text();
@@ -163,7 +164,7 @@ test.describe('without a worker', () => {
     const canvas = row.locator('a.card[href="#/jeu/briques"] .cover canvas');
     await canvas.scrollIntoViewIfNeeded();
     await expect(canvas).toHaveClass(/cover-drawn/);
-    // Its disc, a little over a quarter of the square.
+    // The block, with its disc.
     await expect.poll(async () => drawnShare(decodePng(await canvas.screenshot({ animations: 'disabled' })))).toBeGreaterThan(0.15);
     await expect(row.locator('a.card[href="#/jeu/serpent"] .cover img')).toHaveCount(1);
   });

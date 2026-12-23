@@ -12,7 +12,7 @@ table of the living room and the garden, by day (`-light`) and in the evening (`
 | The end of a round (`reference/end-won-*`, `end-lost-*`, `end-draw-*`) | the 3D engine: the camera goes down to the fallen king, or to the two kings that stand | the game is there already |
 | Boxes, featured games, shelf, places of the start screen, level characters, stars, the family asleep | files | they are needed before any game is loaded, or without one |
 | Icons, small pawns, ticks | `theme/icons.svg` | they take the colour of their button |
-| A game that has no painted box yet | its own drawing, as today, on the colour of its box | a new game never waits for a picture |
+| A game that has no painted box | the box that it draws itself, in the light of the painted ones ([CATALOGUE.md](../CATALOGUE.md)) | a new game never waits for a picture |
 
 ## 2. Files
 

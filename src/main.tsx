@@ -3,7 +3,7 @@ import { followInput } from './core/input';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
 import { readPacks, readScene } from './pwa/pack';
-import { stops } from './pwa/update';
+import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
 import { loadPictures } from './shell/catalogue/pictures';
@@ -42,6 +42,7 @@ if (packs) {
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
+  navigator.serviceWorker?.addEventListener('controllerchange', keepSeenBoxes);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) look();
   });

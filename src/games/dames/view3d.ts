@@ -6,9 +6,10 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawAlarm, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
-  pickSquare, projectBadge, pushPiece, rowZ,
+  type BoardCamera, MARK_GLOW, columnX, createSeatedCamera, drawBoard, drawAlarm, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
+  projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
+import { type BoardPieces, createOpenSpots, pickSquare } from '../../gl3d/board/touch';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';

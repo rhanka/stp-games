@@ -121,6 +121,20 @@ They are decoration: `alt=""`, the words are in the page, and a quiet ground sta
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
 sets, which `style-src 'self'` allows too.
 
+## Boxes drawn by the games
+
+A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by shelf, and a script of 5 kB that draws it: neither is a painted picture.
+
+| When | What |
+| --- | --- |
+| After the first display | the list that says in which file each box is, less than 1 kB |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file; at a first visit, the page names it to the worker once that one is there (`keepSeenBoxes`) |
+| The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
+| At the install of the worker | the painter alone, with every file that it imports, even one that games share. A new version copies the files that have not changed |
+
+**With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
+the first display. This is an estimate from the first boxes, not a measure.
+
 ## Several tabs, several versions
 
 A new version can be applied in one tab while another one plays, shows a tutorial or loads a game. That tab loses nothing:
@@ -159,6 +173,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | The 3D part, which the games in 3D share | 20 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
+| Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
@@ -177,14 +192,14 @@ from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Lin
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 124.3 |
-| The 3D part | 19.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 125.7 |
+| The 3D part | 20.0 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
 | Painted pictures in the evening, with the same boxes and parts | 249.8 |
 | All of them once, with their addresses | 391.3 |
 | Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 32.2 |
-| All the games, with these scripts and the 3D part once | 626.1 |
+| All the games, with these scripts and the 3D part once | 652.0 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -193,20 +208,20 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 29.9 | 18.5 |
-| aligne-4 | 22.5 | 7.4 |
+| a-sa-place | 29.8 | 18.5 |
+| aligne-4 | 20.2 | 7.4 |
 | asteroides | 28.4 | 25.6 |
 | bac-endormi | 40.0; loaded later: 3.7 | 39.4 |
 | bond-par-bond | 24.4 | 12.8 |
-| briques | 11.8 | 9.0 |
-| bulles | 24.1 | 23.1 |
+| briques | 11.7 | 9.0 |
+| bulles | 24.2 | 23.1 |
 | cascade | 10.2 | 7.2 |
 | course | 21.6 | 18.8 |
-| cube | 30.2 | 24.3 |
-| dames | 30.6 | 12.9 |
-| demineur | 11.1 | 8.0 |
+| cube | 30.1 | 24.3 |
+| dames | 31.2 | 13.0 |
+| demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.1 | 13.5 |
-| echecs | 38.3; its part: `apprendre` 10.0 | 20.6 |
+| echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
 | ecris-et-hop | 39.6; its part: `histoires` 14.8 | 26.7 |
 | envahisseurs | 26.2 | 23.4 |
 | flipper | 38.8; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 15.0 | 32.4 |
@@ -214,10 +229,11 @@ The games below are without the 3D part.
 | labyrinthe | 18.8 | 14.7 |
 | mahjong | 17.2 | 15.3 |
 | mot-mystere | 33.3 | 29.6 |
-| paires | 32.8 | 12.5 |
-| petit-saut | 75.4, for a limit of 80 | 71.2 |
-| reversi | 25.5 | 8.8 |
+| paires | 30.5 | 12.5 |
+| petit-saut | 75.5, for a limit of 80 | 71.2 |
+| reversi | 23.3 | 8.8 |
 | serpent | 9.0 | 5.9 |
-| solitaire | 40.0 | 18.8 |
-| sudoku | 16.1 | 13.0 |
+| solitaire | 37.7 | 18.7 |
+| sudoku | 16.0 | 13.0 |
+| un-chat-par-jardin | 35.6 | 25.0 |
 | verger | 19.8 | 17.2 |

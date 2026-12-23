@@ -142,6 +142,14 @@ export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
+/** The boxes that the games have drawn, one file for each shelf, loaded when a box of the shelf comes near the screen. */
+export const DRAWN = /^assets\/_virtual_shelf-[^/]*\.js$/;
+/** What draws them, with all that it imports beside the page: the bundler can put a part of it in a file that games share. */
+export function findPainter(bundle: Bundle): string[] {
+  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/shell/catalogue/solidPainter.ts')));
+  return start ? [...reach(bundle, [start], true, findCore(bundle))] : [];
+}
+
 /** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
   const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
@@ -200,6 +208,9 @@ export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 *
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;
 
+/** Limits in bytes for the boxes that the games draw themselves: they are code, asked for shelf by shelf. The limit of one box, 1 kB, is in src/shell/build/catalogue.ts. */
+export const DRAWINGS = { shelf: 15 * KB, painter: 6 * KB } as const;
+
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);
 
@@ -224,7 +235,7 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
-  laters: ReadonlyMap<string, readonly string[]> = new Map(),
+  laters: ReadonlyMap<string, readonly string[]> = new Map(), painter: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -253,6 +264,9 @@ export function checkBudgets(
     const limit = Object.hasOwn(PAINTED, kind) && kind !== 'all' ? PAINTED[kind as keyof typeof PAINTED] : 0;
     if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);
   }
+  const drawn = later.filter((path) => DRAWN.test(path));
+  table.push(line('boxes drawn by the games', sum(drawn)), line('  their painter', sum(painter), DRAWINGS.painter));
+  for (const path of drawn) table.push(line(`  ${path.slice('assets/_virtual_'.length, -'-12345678.js'.length)}`, sizeOf(path), DRAWINGS.shelf));
   table.push(line('shared by several games', sum(shared)));
   for (const { id, weight = 'light' } of games) {
     const files = lists.get(id)!;
@@ -271,12 +285,13 @@ export function checkBudgets(
 
 /**
  * Written in the page: a page always knows the files of its own version, even once the site has another one.
- * A file that several games share is described once.
+ * A file that several games share is described once. `later` names the files that the page asks for by itself: src/pwa/pack.ts.
  */
-export function packsMeta(packs: readonly Pack[], scene: readonly string[] = []): string {
+export function packsMeta(packs: readonly Pack[], scene: readonly string[] = [], later: readonly string[] = []): string {
   const files = new Map(packs.flatMap((pack) => pack.files.map((file) => [file[0], file] as const)));
   const places = new Map([...files.keys()].map((path, index) => [path, index]));
-  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
+  const own = later.flatMap((path) => places.get(path) ?? []);
+  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), ...(own.length > 0 && { own }), games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
   const content = JSON.stringify(list).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
   return `<meta name="packs" content='${content}'>`;
 }

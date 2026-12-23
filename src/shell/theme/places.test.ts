@@ -1,6 +1,7 @@
 // The painted pictures, against the games and against the lists that name them.
 import { expect, it, vi } from 'vitest';
 import cards from 'virtual:cards';
+import pictures from 'virtual:pictures';
 import { modules } from '../build/modules';
 import { charactersOf, FEATURED, placeOf } from './places';
 
@@ -13,13 +14,14 @@ const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((
 const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
-/** These games keep the drawing that they make themselves, until somebody paints their box. */
-const NOT_PAINTED: string[] = ['bac-endormi'];
+/** The first games have a painted box. Those that came after draw their own: `cover.box`, docs/GAME_CONTRACT.md. No painting is added. */
+const PAINTED = 27;
 
-it('has a painted box for each game, except for the drafts and for those of the list', () => {
+it('has a painted box for each of the first games, and a drawn one for the others', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);
   expect(listed.length).toBeGreaterThan(10);
-  expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(NOT_PAINTED);
+  expect(listed.filter((id) => has(`box-${id}`))).toHaveLength(PAINTED);
+  expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(Object.keys(pictures).sort());
   // Nothing is published for a game that is not here.
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual(['box-ecris-et-hop-en.webp', 'box-solitaire-en.webp']);
 });

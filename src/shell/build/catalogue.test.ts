@@ -11,7 +11,7 @@ import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
 import { toCard } from './card';
-import { behindBox, describeGames, withoutBox } from './catalogue';
+import { behindBox, describeGames } from './catalogue';
 import { modules } from './modules';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
@@ -29,16 +29,18 @@ const [light, dark] = [themeFromCss(css, false), themeFromCss(css, true)];
 it('gives the page the cards and the pictures that the games make now', () => {
   const made = describeGames(css);
   expect(cards).toEqual(JSON.parse(JSON.stringify(made.cards)));
-  expect(pictures).toEqual(JSON.parse(JSON.stringify(withoutBox(made.pictures))));
   expect(spare).toEqual(JSON.parse(JSON.stringify(behindBox(made.pictures))));
-  expect(Object.keys({ ...pictures, ...spare }).sort()).toEqual(listed.map(({ meta }) => meta.id).sort()); // every box has something to show
+  expect([...Object.keys(pictures), ...Object.keys(spare)].sort()).toEqual(listed.map(({ meta }) => meta.id).sort()); // every box has something to show
   expect(cards.map(({ meta }) => meta.id).sort()).toEqual(games.map(({ meta }) => meta.id).sort());
 });
 
-it('gives the page the drawing of a game only when nobody has painted its box', () => {
+it('gives the page the box that a game has drawn only when nobody has painted one', async () => {
   const painted = Object.keys(import.meta.glob('../theme/pictures/box-*.webp')).map((path) => path.split('box-')[1].replace('.webp', ''));
   expect(Object.keys(pictures).sort()).toEqual(listed.map(({ meta }) => meta.id).filter((id) => !painted.includes(id)).sort());
-  expect(Object.keys(withoutBox(drawings, new Set(['serpent']))).sort()).toEqual(listed.map(({ meta }) => meta.id).filter((id) => id !== 'serpent').sort());
+  const made = describeGames(css, new Set(painted.filter((id) => id !== 'serpent')));
+  expect(made.solids.serpent.parts.length).toBeGreaterThan(0);
+  // The page finds each box in the file that its list gives.
+  for (const [id, load] of Object.entries(pictures)) expect((await load()).default[id].parts.length).toBeGreaterThan(0);
 });
 
 it('completes the card of an older game with the shared file, which describes only games that exist', () => {
