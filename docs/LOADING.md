@@ -148,14 +148,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 114.8 |
+| Page, with its scripts, styles and two fonts | 115.1 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.4 |
-| Painted pictures by day, with the 25 boxes | 216.6 |
-| Painted pictures in the evening, with the same boxes | 224.7 |
-| All of them once, with their addresses | 329.8 |
+| Painted pictures by day, with the 26 boxes | 220.9 |
+| Painted pictures in the evening, with the same boxes | 229.0 |
+| All of them once, with their addresses | 334.1 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.6 |
-| All the games, with these scripts and the 3D part once | 431.2 |
+| All the games, with these scripts and the 3D part once | 447.6 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -164,20 +164,21 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
+| a-sa-place | 27.6 | 16.4 |
 | aligne-4 | 5.6 | 3.6 |
 | asteroides | 26.1 | 23.7 |
-| bond-par-bond | 23.2 | 11.9 |
+| bond-par-bond | 23.2 | 11.8 |
 | briques | 10.6 | 8.1 |
 | bulles | 21.7 | 21.0 |
 | cascade | 9.1 | 6.2 |
-| course | 19.9 | 17.5 |
+| course | 19.9 | 17.4 |
 | dames | 28.4 | 11.3 |
 | demineur | 10.1 | 7.2 |
 | dix-par-boite | 23.5 | 12.1 |
 | echecs | 33.7 | 16.7 |
 | ecris-et-hop | 29.7 | 18.5 |
 | envahisseurs | 24.2 | 21.7 |
-| flipper | 29.9, and 13.4 for its part `ile-au-tresor` | 27.7 |
+| flipper | 29.9, and 13.4 for its part `ile-au-tresor` | 27.8 |
 | jardin-des-nombres | 7.4 | 4.6 |
 | labyrinthe | 15.0 | 12.5 |
 | mahjong | 15.8 | 14.0 |

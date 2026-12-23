@@ -189,6 +189,26 @@ export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => (
       },
     };
   } },
+  // a cat under the table, a present on it
+  'a-sa-place': { bg: ['#7a72c8', '#554d9e'], cam: [0.3, 1.8, 5.5, 0.03, 1.06, 0, 33], build: () => ({
+    put: (x, y, z, put) => {
+      put(sdBox(x, y - 1.36, z, 1.12, 0.09, 0.72, 0.05), 1); put(sdBox(x, y - 1.2, z - 0.6, 0.94, 0.07, 0.03, 0.02), 2);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) put(sdBox(x - s * 0.95, y - 0.64, z - t * 0.56, 0.095, 0.64, 0.095, 0.03), 2);
+      const u = x + 0.16, w = z - 0.36;
+      put(smin(ell(u, y - 0.32, w, 0.4, 0.36, 0.34), ell(u, y - 0.74, w - 0.06, 0.38, 0.3, 0.3), 0.06), 3); put(ell(u, y - 0.3, w - 0.2, 0.23, 0.25, 0.17), 4);
+      for (const s of [-1, 1]) {
+        { const [a, b] = rot(u - s * 0.25, y - 1.0, s * 0.3); put(max(ell(a, b, w - 0.04, 0.125, 0.2, 0.07), -b - 0.12), 3); put(ell(a, b - 0.01, w - 0.095, 0.065, 0.12, 0.035), 7); }
+        put(len3(u - s * 0.15, y - 0.8, w - 0.315) - 0.088, 5); put(len3(u - s * 0.145, y - 0.8, w - 0.352) - 0.062, 6); put(len3(u - s * 0.15 + 0.025, y - 0.828, w - 0.405) - 0.018, 5);
+        put(ell(u - s * 0.18, y - 0.07, w - 0.3, 0.14, 0.085, 0.18), 3); put(ell(u - s * 0.07, y - 0.645, w - 0.33, 0.095, 0.07, 0.07), 4);
+      }
+      put(ell(u, y - 0.695, w - 0.395, 0.045, 0.032, 0.03), 7); for (const s of [-1, 0, 1]) put(sdBox(u - s * 0.1, y - 0.98 + abs(s) * 0.025, w - 0.18, 0.024, 0.075, 0.09, 0.02), 10);
+      put(smin(sdCap(u, y, w, 0.3, 0.14, -0.05, 0.62, 0.22, 0.05, 0.075), sdCap(u, y, w, 0.62, 0.22, 0.05, 0.72, 0.56, 0.08, 0.07), 0.08), 3); put(len3(u - 0.725, y - 0.62, w - 0.08) - 0.085, 4);
+      const p = x - 0.42, q = z - 0.02; put(sdBox(p, y - 1.76, q, 0.38, 0.32, 0.36, 0.04), 8); put(sdBox(p, y - 2.05, q, 0.43, 0.08, 0.41, 0.03), 8);
+      put(min(sdBox(p, y - 1.79, q, 0.085, 0.355, 0.42, 0.01), sdBox(p, y - 1.79, q, 0.44, 0.355, 0.085, 0.01)), 9);
+      for (const s of [-1, 1]) { const [a, b] = rot(p - s * 0.17, y - 2.24, s * -0.5); put(max(ell(a, b, q, 0.2, 0.115, 0.11), -ell(a, b, q, 0.11, 0.05, 0.2)), 9); } put(len3(p, y - 2.2, q) - 0.085, 9);
+    },
+    paint: (m) => { setC(m === 1 ? lin('#f6bf3c') : m === 2 ? lin('#d99a55') : m === 3 ? lin('#f0892b') : m === 4 ? lin('#fff3df') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#d8333f') : m === 9 ? lin('#fbefd6') : lin('#7a3d17'), m === 3 || m === 4 ? 0.3 : 0.5); if (m === 3 || m === 4) C.wrap = 0.35; },
+  }) },
   // a little tug, its crystals, and a comet
   asteroides: { bg: ['#43357a', '#1c1740'], cam: [0.1, 1.6, 6.5, 0.1, 1.14, 0, 33], night: true, floor: ['#2b2359', '#2b2359'], stars: true, build: () => ({
     put: (X, Y, Z, put) => {

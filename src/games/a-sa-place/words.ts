@@ -1,0 +1,195 @@
+/** The things, the nine spots of the room, and the sentences: each one is data, put into words by `say`, in French or in English. */
+
+export type Lang = 'fr' | 'en';
+
+export const SPOTS = ['etagere:sur', 'lit:sur', 'lit:sous', 'table:sur', 'table:sous', 'boite:dans', 'boite:cote', 'chaise:sur', 'chaise:sous'] as const;
+export type Spot = (typeof SPOTS)[number];
+export type Furniture = 'etagere' | 'lit' | 'table' | 'boite' | 'chaise';
+export type Way = 'sur' | 'sous' | 'dans' | 'cote';
+export const furnitureOf = (spot: Spot): Furniture => spot.split(':')[0] as Furniture;
+export const wayOf = (spot: Spot): Way => spot.split(':')[1] as Way;
+/** The other spot of the same piece of furniture, or null: the shelf has one. */
+export const twinOf = (spot: Spot): Spot | null => SPOTS.find((other) => other !== spot && furnitureOf(other) === furnitureOf(spot)) ?? null;
+
+interface Name { readonly fr: string; /** Feminine in French. */ readonly f?: true; readonly en: string }
+/** The twelve things of every level. */
+export const PLAIN = {
+  ballon: { fr: 'ballon', en: 'ball' },
+  livre: { fr: 'livre', en: 'book' },
+  chapeau: { fr: 'chapeau', en: 'hat' },
+  parapluie: { fr: 'parapluie', en: 'umbrella' },
+  cadeau: { fr: 'cadeau', en: 'present' },
+  chat: { fr: 'chat', en: 'cat' },
+  lapin: { fr: 'lapin', en: 'rabbit' },
+  cle: { fr: 'clé', f: true, en: 'key' },
+  pomme: { fr: 'pomme', f: true, en: 'apple' },
+  fleur: { fr: 'fleur', f: true, en: 'flower' },
+  voiture: { fr: 'voiture', f: true, en: 'car' },
+  toupie: { fr: 'toupie', f: true, en: 'spinning top' },
+} as const satisfies Record<string, Name>;
+/** Told apart by one word, and by what is seen: a pattern or a size, never a colour. */
+const PAIRED = {
+  'ballon-raye': { fr: 'ballon rayé', en: 'striped ball' },
+  'ballon-pois': { fr: 'ballon à pois', en: 'spotted ball' },
+  'cadeau-grand': { fr: 'grand cadeau', en: 'big present' },
+  'cadeau-petit': { fr: 'petit cadeau', en: 'small present' },
+  'voiture-grande': { fr: 'grande voiture', f: true, en: 'big car' },
+  'voiture-petite': { fr: 'petite voiture', f: true, en: 'small car' },
+} as const satisfies Record<string, Name>;
+export type PlainThing = keyof typeof PLAIN;
+export type Thing = PlainThing | keyof typeof PAIRED;
+export const PAIRS: readonly (readonly [Thing, Thing, PlainThing])[] = [['ballon-raye', 'ballon-pois', 'ballon'], ['cadeau-grand', 'cadeau-petit', 'cadeau'], ['voiture-grande', 'voiture-petite', 'voiture']];
+const NAMES: Readonly<Record<Thing, Name>> = { ...PLAIN, ...PAIRED };
+export const THINGS = Object.keys(NAMES) as Thing[];
+export const PLAIN_THINGS = Object.keys(PLAIN) as PlainThing[];
+export const isFeminine = (thing: Thing): boolean => NAMES[thing].f === true;
+export const isAnimal = (thing: Thing): boolean => thing === 'chat' || thing === 'lapin';
+
+/** "la clé", "the key". */
+export const the = (thing: Thing, lang: Lang): string => (lang === 'en' ? `the ${NAMES[thing].en}` : `${isFeminine(thing) ? 'la' : 'le'} ${NAMES[thing].fr}`);
+/** "une clé", "a key", "an apple". */
+const one = (thing: Thing, lang: Lang): string => {
+  const { fr, en } = NAMES[thing];
+  return lang === 'en' ? `${/^[aeiou]/.test(en) ? 'an' : 'a'} ${en}` : `${isFeminine(thing) ? 'une' : 'un'} ${fr}`;
+};
+
+const PLACES: Readonly<Record<Lang, Readonly<Record<Furniture, string>>>> = {
+  fr: { etagere: 'l’étagère', lit: 'le lit', table: 'la table', boite: 'la boîte', chaise: 'la chaise' },
+  en: { etagere: 'the shelf', lit: 'the bed', table: 'the table', boite: 'the box', chaise: 'the chair' },
+};
+const WAYS: Readonly<Record<Lang, Readonly<Record<Way, string>>>> = {
+  fr: { sur: 'sur', sous: 'sous', dans: 'dans', cote: 'à côté de' },
+  en: { sur: 'on', sous: 'under', dans: 'in', cote: 'next to' },
+};
+/** When the piece of furniture has just been named: "elle est dessous", "under it". */
+const NEARBY: Readonly<Record<Lang, Readonly<Record<Way, string>>>> = {
+  fr: { sur: 'dessus', sous: 'dessous', dans: 'dedans', cote: 'à côté' },
+  en: { sur: 'on it', sous: 'under it', dans: 'in it', cote: 'next to it' },
+};
+/** "sous la table", "under the table". */
+export const placeWords = (spot: Spot, lang: Lang): string => `${WAYS[lang][wayOf(spot)]} ${PLACES[lang][furnitureOf(spot)]}`;
+export const capital = (text: string): string => text[0].toUpperCase() + text.slice(1);
+
+export type Person = 'Léo' | 'Mia';
+export const PEOPLE: readonly Person[] = ['Léo', 'Mia'];
+
+/** How a thing is said to be somewhere. `cache` is for the animals, `cachee` for the things, `roule` for what is round. */
+export type How = 'est' | 'assis' | 'cache' | 'cachee' | 'roule';
+export type Sentence =
+  | { readonly kind: 'is'; readonly how: How; readonly thing: Thing; readonly spot: Spot }
+  | { readonly kind: 'there'; readonly thing: Thing; readonly spot: Spot }
+  /** The other one of the pair is at the other spot of the same piece of furniture. */
+  | { readonly kind: 'both'; readonly thing: Thing; readonly spot: Spot; readonly other: Thing }
+  /** Not at the other spot of the same piece of furniture: at this one. */
+  | { readonly kind: 'not'; readonly thing: Thing; readonly spot: Spot }
+  /** Of a story. `then`: the same person goes on. */
+  | { readonly kind: 'put'; readonly thing: Thing; readonly spot: Spot; readonly who: Person; readonly then: boolean; readonly verb: 'pose' | 'met' | 'range' }
+  /** `named`: `it` when the thing has just been named, `the` when it is named again, `found` when time has gone by. */
+  | { readonly kind: 'take'; readonly thing: Thing; readonly spot: Spot; readonly who: Person; readonly named: 'it' | 'the' | 'found' }
+  /** True, and useless. */
+  | { readonly kind: 'aside'; readonly index: number }
+  /** One sentence of `CLUES`. */
+  | { readonly kind: 'clue'; readonly index: number; readonly part: number };
+
+/** A piece of a sentence. `thing`: what is spoken of; `spot`: where it is; `clue`: what tells which thing it is. */
+export interface Segment { readonly text: string; readonly role?: 'thing' | 'spot' | 'clue'; readonly of?: Thing }
+
+/**
+ * The texts that never name the thing, or the place: a clue does. `{…}` is the clue of the thing, `[…]` the words of the place. `fits` are all the
+ * things of the game that the text could mean: only the first one is ever offered.
+ */
+export interface Clue { readonly spot: Spot; readonly fits: readonly PlainThing[]; readonly fr: readonly string[]; readonly en: readonly string[] }
+export const CLUES: readonly Clue[] = [
+  { spot: 'chaise:sur', fits: ['parapluie', 'chapeau', 'cle', 'voiture'], fr: ['{Il pleut} et Mia va sortir.', 'Pose [sur la chaise] ce qu’il lui faut.'], en: ['{It is raining} and Mia is going out.', 'Put what she needs [on the chair].'] },
+  { spot: 'boite:dans', fits: ['pomme', 'fleur', 'lapin'], fr: ['Le lapin a {faim}.', 'Son goûter l’attend [dans la boîte].'], en: ['The rabbit is {hungry}.', 'Its snack is waiting [in the box].'] },
+  { spot: 'lit:sous', fits: ['livre'], fr: ['Léo s’est endormi.', 'Ce qu’il {lisait} a glissé [sous le lit].'], en: ['Léo fell asleep.', 'What he was {reading} slipped [under the bed].'] },
+  { spot: 'lit:sous', fits: ['chat'], fr: ['Le {chat} se cache [sous le meuble où l’on dort].'], en: ['The {cat} is hiding [under the thing we sleep in].'] },
+  { spot: 'etagere:sur', fits: ['cle'], fr: ['La porte est fermée.', '[Sur l’étagère], Mia trouve de quoi {l’ouvrir}.'], en: ['The door is locked.', '[On the shelf], Mia finds what will {open it}.'] },
+  { spot: 'table:sur', fits: ['fleur'], fr: ['Elle sent bon et elle a des {pétales}.', 'Mia la pose [sur la table].'], en: ['It smells nice and it has {petals}.', 'Mia puts it [on the table].'] },
+  { spot: 'boite:dans', fits: ['lapin'], fr: ['Qui se cache ?', 'Deux {longues oreilles} dépassent [de la boîte].'], en: ['Who is hiding?', 'Two {long ears} stick [out of the box].'] },
+  { spot: 'chaise:sous', fits: ['ballon', 'toupie'], fr: ['Le match est fini.', 'Ce que Mia {lançait} va [sous la chaise].'], en: ['The match is over.', 'What Mia was {throwing} goes [under the chair].'] },
+  { spot: 'lit:sur', fits: ['chapeau', 'parapluie'], fr: ['Le soleil tape.', 'Ce qui protège la {tête} de Léo est [sur le lit].'], en: ['The sun is strong.', 'What protects Léo’s {head} is [on the bed].'] },
+  { spot: 'table:sur', fits: ['chat'], fr: ['Le {chat} a sauté [sur le meuble où l’on met le couvert].'], en: ['The {cat} jumped up [where we put our plates for dinner].'] },
+  { spot: 'boite:cote', fits: ['pomme'], fr: ['Elle est ronde et elle {se croque}.', 'Mia la met [à côté de la boîte].'], en: ['It is round and {crunchy}.', 'Mia puts it [next to the box].'] },
+  { spot: 'table:sous', fits: ['cadeau'], fr: ['C’est l’anniversaire de Léo !', 'Ce qu’il va {déballer} est [sous la table].'], en: ['It is Léo’s birthday!', 'What he will {unwrap} is [under the table].'] },
+  { spot: 'lit:sous', fits: ['voiture'], fr: ['Elle a quatre {roues}.', 'Léo la gare [sous le lit].'], en: ['It has four {wheels}.', 'Léo parks it [under the bed].'] },
+  { spot: 'table:sur', fits: ['toupie', 'ballon'], fr: ['Elle {tourne}, tourne, puis elle tombe.', 'Mia la range [sur la table].'], en: ['It {spins} and spins, then it falls over.', 'Mia puts it [on the table].'] },
+  { spot: 'etagere:sur', fits: ['livre'], fr: ['Léo a lu la dernière {page}.', 'Il range son histoire [sur l’étagère].'], en: ['Léo has read the last {page}.', 'He puts his story [on the shelf].'] },
+  { spot: 'chaise:sur', fits: ['lapin'], fr: ['Léo veut [s’asseoir] pour manger.', 'Le {lapin} a pris [sa place] !'], en: ['Léo wants to [sit down] to eat.', 'The {rabbit} took [his seat]!'] },
+  { spot: 'etagere:sur', fits: ['chapeau'], fr: ['On le met sur la {tête}.', 'Mia le range [sur l’étagère].'], en: ['We wear it on our {heads}.', 'Mia puts it away [on the shelf].'] },
+  { spot: 'boite:cote', fits: ['parapluie', 'chapeau'], fr: ['Dehors, il pleut encore.', 'Ce qui a gardé Mia {au sec} est [à côté de la boîte].'], en: ['Outside, it is still raining.', 'What kept Mia {dry} is [next to the box].'] },
+  { spot: 'chaise:sous', fits: ['cadeau'], fr: ['Un {ruban} dessus, une surprise dedans !', 'Mia le cache [sous la chaise].'], en: ['A {ribbon} on top, a surprise inside!', 'Mia hides it [under the chair].'] },
+];
+
+export const ASIDES: Readonly<Record<Lang, readonly string[]>> = {
+  fr: ['C’est bientôt l’heure du goûter.', 'Papi arrive ce soir.', 'Demain, il y a école.', 'Dehors, les oiseaux chantent.'],
+  en: ['It is almost snack time.', 'Grandpa is coming tonight.', 'There is school tomorrow.', 'Outside, the birds are singing.'],
+};
+
+const marked = (text: string, of: Thing): Segment[] => (text.match(/\{[^}]*\}|\[[^\]]*\]|[^{[]+/g) ?? []).map((part): Segment =>
+  (part[0] === '{' ? { text: part.slice(1, -1), role: 'clue', of } : part[0] === '[' ? { text: part.slice(1, -1), role: 'spot', of } : { text: part }));
+
+/** A sentence in words. Its pieces, one after the other, are the whole text of it. */
+export function say(sentence: Sentence, lang: Lang): Segment[] {
+  const fr = lang === 'fr';
+  if (sentence.kind === 'aside') return [{ text: ASIDES[lang][sentence.index] }];
+  if (sentence.kind === 'clue') {
+    const { fits, [lang]: texts } = CLUES[sentence.index];
+    return marked(texts[sentence.part], fits[0]);
+  }
+  const { thing, spot } = sentence;
+  const name: Segment = { text: the(thing, lang), role: 'thing', of: thing };
+  const first: Segment = { ...name, text: capital(name.text) };
+  const place: Segment = { text: placeWords(spot, lang), role: 'spot', of: thing };
+  const e = isFeminine(thing) ? 'e' : '';
+  switch (sentence.kind) {
+    case 'is': {
+      const verb = fr ? { est: 'est', assis: 'est assis', cache: 'se cache', cachee: `est caché${e}`, roule: 'a roulé' } : { est: 'is', assis: 'is sitting', cache: 'is hiding', cachee: 'is hidden', roule: 'rolled' };
+      return [first, { text: ` ${verb[sentence.how]} ` }, place, { text: '.' }];
+    }
+    case 'there': {
+      const thingHere: Segment = { ...name, text: one(thing, lang) };
+      return fr ? [{ ...place, text: capital(place.text) }, { text: ', il y a ' }, thingHere, { text: '.' }] : [{ text: 'There is ' }, thingHere, { text: ' ' }, place, { text: '.' }];
+    }
+    case 'both': {
+      const { other } = sentence;
+      const beside: Segment = { text: NEARBY[lang][wayOf(twinOf(spot)!)], role: 'spot', of: other };
+      return [first, { text: fr ? ' est ' : ' is ' }, place, { text: fr ? ' et ' : ' and ' }, { text: fr ? 'l’autre' : 'the other one', role: 'thing', of: other }, { text: fr ? ' est ' : ' is ' }, beside, { text: '.' }];
+    }
+    case 'not': {
+      const denied = placeWords(twinOf(spot)!, lang);
+      const beside: Segment = { ...place, text: NEARBY[lang][wayOf(spot)] };
+      return fr ? [first, { text: ` n’est pas ${denied} : ${isFeminine(thing) ? 'elle' : 'il'} est ` }, beside, { text: '.' }] : [first, { text: ` is not ${denied} but ` }, beside, { text: '.' }];
+    }
+    case 'put': {
+      const { who, then, verb } = sentence;
+      const start = then ? (fr ? `Puis ${who === 'Léo' ? 'il' : 'elle'} ` : `Then ${who === 'Léo' ? 'he' : 'she'} `) : `${who} `;
+      return [{ text: `${start}${fr ? verb : 'puts'} ` }, name, { text: ' ' }, place, { text: '.' }];
+    }
+    case 'take': {
+      const { who, named } = sentence;
+      const it = fr ? (e ? 'la' : 'le') : 'it';
+      if (named === 'it') return fr ? [{ text: `${who} ` }, { ...name, text: it }, { text: ` prend et ${it} met ` }, place, { text: '.' }] : [{ text: `${who} takes ` }, { ...name, text: it }, { text: ' and puts it ' }, place, { text: '.' }];
+      const verb = fr ? (named === 'found' ? 'retrouve' : 'prend') : named === 'found' ? 'finds' : 'takes';
+      return [{ text: `${who} ${verb} ` }, name, { text: fr ? ` et ${it} met ` : ' and puts it ' }, place, { text: '.' }];
+    }
+  }
+}
+export const textOf = (segments: readonly Segment[]): string => segments.map(({ text }) => text).join('');
+/** Where the things are once this sentence is true, or done. */
+export function factsOf(sentence: Sentence): readonly { readonly thing: Thing; readonly spot: Spot }[] {
+  if (sentence.kind === 'aside' || sentence.kind === 'clue') return [];
+  const { thing, spot } = sentence;
+  return sentence.kind === 'both' ? [{ thing, spot }, { thing: sentence.other, spot: twinOf(spot)! }] : [{ thing, spot }];
+}
+
+/** The words that differ between two places: "sur" and "sous" for "sur le lit" and "sous le lit". From, then to, in letters. */
+export function differs(text: string, other: string): readonly [from: number, to: number] {
+  const [a, b] = [text.split(' '), other.split(' ')];
+  let head = 0;
+  while (head < a.length - 1 && head < b.length - 1 && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - 1 - head && tail < b.length - 1 - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const start = a.slice(0, head).join(' ').length + (head ? 1 : 0);
+  return [start, start + a.slice(head, a.length - tail).join(' ').length];
+}
