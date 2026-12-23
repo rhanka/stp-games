@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseChord, parsePitch } from './notes';
-import { arrange, barsOf, chordPitch, parseChords, parseLine, type Section, type World } from './score';
+import { arrange, barsOf, chordPitch, parseChords, parseLine, type Section, tonicOf, type World } from './score';
 
 const world = (section: Section, tracks: World['tracks'], more: Partial<World> = {}): World => ({
   id: 'demo', title: 'Démo', tempo: 100, beats: 4, key: 'C', mode: 'major', gain: 1, tracks,
@@ -51,6 +51,25 @@ describe('accompaniment', () => {
     const notes = played(world({ chords: 'C | C | C', lines: {} }, { drum: { instrument: 'kick', gain: 1, beat: 'x...|..x.', fill: 'xxxx' } }));
     expect(notes.map(([start]) => start)).toEqual([0, 6, 8, 9, 10, 11]);
   });
+});
+
+it('has patterns of a section, and written parts, that take the place of those of the track', () => {
+  const tracks = { drum: { instrument: 'kick', gain: 1, beat: 'x...', fill: 'xxxx' }, low: { instrument: 'bass', gain: 1, low: 'C2', pattern: '1w' } } as const;
+  const starts = (section: Section, wanted: string) => arrange(world(section, tracks), { section: 'a' }).filter(({ track }) => track === wanted).map(({ start }) => start);
+  const one = { chords: 'C | C', lines: { low: 'C2h E2 | G2q A2 B2 C3' }, plays: { drum: '..x.' } };
+  expect(starts(one, 'low')).toEqual([0, 2, 4, 5, 6, 7]);
+  expect(starts(one, 'drum')).toEqual([2, 6]);
+  expect(starts({ chords: 'C | C', lines: {}, plays: { low: '1h 5' } }, 'low')).toEqual([0, 2, 4, 6]);
+});
+
+it('swings the sixteenths alone when the music is tight', () => {
+  const tight = world({ chords: 'C', lines: { melody: 'C4s D4 E4 F4 G4h.' } }, { lead: { instrument: 'piano', gain: 1 } }, { swing: 0.6, tight: true });
+  expect(played(tight).map(([start]) => start)).toEqual([0, 0.3, 0.5, 0.8, 1]);
+});
+
+it('gives the effects the major key that shares the notes of a minor music', () => {
+  const keyOf = (mode: World['mode']) => tonicOf(world({ chords: 'C', lines: {} }, {}, { mode }));
+  expect([keyOf('major'), keyOf('blues'), keyOf('minor'), keyOf('dorian')]).toEqual([0, 0, 3, 3]);
 });
 
 it('moves the notes that fall between the beats, and nothing else', () => {

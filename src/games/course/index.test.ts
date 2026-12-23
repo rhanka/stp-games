@@ -54,7 +54,13 @@ const byKeyboard = (game: GameInstance) => (step: number) => {
 describe('full rounds', () => {
   it.each([['touch', byTouch], ['keyboard', byKeyboard]] as const)('go from the countdown to the podium by %s', (_, inputs) => {
     const game = create();
-    const statuses = play(game, inputs(game));
+    const tensions = new Set([game.tension!.value]);
+    const drive = inputs(game);
+    const statuses = play(game, (step) => { drive(step); tensions.add(game.tension!.value); });
+    // The music grows with the laps, and the last one has all of it.
+    expect(Math.min(...tensions)).toBe(0);
+    expect([...tensions].at(-1)).toBe(1);
+    expect(tensions.size).toBeGreaterThan(2);
     expect(statuses[0]).toBe(fr.ready);
     for (const text of [fr.go, fr.lastLap, fr.podium]) expect(statuses).toContain(text);
     expect(statuses.some((text) => Object.values(fr.used).includes(text))).toBe(true);
