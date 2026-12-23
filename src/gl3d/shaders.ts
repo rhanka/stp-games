@@ -473,7 +473,8 @@ void main() {
   vec4 eyePoint = view * vec4(place(own.w > 1.5 ? vec3(0.0) : position * size.xyz) + away, 1.0);
   if (own.w > 1.5) {
     eyePoint.xy += vec2(position.x, -position.z) * size.xz;
-    eyePoint.xyz *= 1.0 - size.x / max(-eyePoint.z, 2.0 * size.x); // the same picture, in front of what it is around
+    // The same picture, in front of what it is around: towards the eye, wherever the projection puts it.
+    eyePoint.xyz += size.x * normalize(vec3(0.0, 0.0, projection[3][3]) + projection[2][3] * eyePoint.xyz);
   }
   vPlane = position.xz * size.xz;
   vHalf = size.xz * 0.5;
