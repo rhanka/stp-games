@@ -2,6 +2,7 @@
 import type { GameModule } from '../../core/contract';
 import type { GameCard } from '../catalogue/card';
 import { existingGames } from '../catalogue/existingGames';
+import { isFeatured, lookOf } from './looks';
 
 /** The categories, the tag and the energy of an older game come from the shared file; what a game declares wins. */
 export function toCard({ meta }: GameModule): GameCard {
@@ -18,6 +19,8 @@ export function toCard({ meta }: GameModule): GameCard {
       ...(weight && { weight }),
       ...(parts && { parts }),
       ...(draft && { draft }),
+      look: lookOf(id),
+      ...(isFeatured(id) && { featured: true }),
     },
   };
 }

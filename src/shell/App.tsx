@@ -1,7 +1,6 @@
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
-import { bandOf } from './catalogue/bands';
 import type { GameCard } from './catalogue/card';
 import { Cover } from './catalogue/Cover';
 import { Hero } from './catalogue/Hero';
@@ -76,7 +75,7 @@ function Notes({ games }: Pick<AppProps, 'games'>) {
 function LastGame({ meta }: GameCard) {
   useOpenings();
   return (
-    <a class="g-slab g-last" href={gameHref(meta.id)} style={{ '--g-band': bandOf(meta.id) }}>
+    <a class="g-slab g-last" href={gameHref(meta.id)} style={{ '--g-band': meta.look?.band }}>
       <Cover id={meta.id} print />
       <span><small>{waitOf(meta) ?? texts.last}</small><strong>{meta.title}</strong></span>
       <span class="g-round g-go" aria-hidden="true"><Icon name="play" /></span>

@@ -8,6 +8,7 @@ import type { createVoice } from '../voice/voice';
 import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
+import type { GameLook } from './look';
 import type { Words } from './words';
 
 export type { BoxKit, Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
@@ -50,6 +51,8 @@ export interface GameMeta {
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
   hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
+  /** Written by the shell, from src/games/<id>/look.ts. */
+  look?: GameLook;
   draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
