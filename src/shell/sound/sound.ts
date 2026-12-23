@@ -32,6 +32,8 @@ export interface SoundInit {
   settings: SettingsStore;
   /** Null when there can be no sound now. `cut` is for a system that says by itself that it takes the sound away. */
   createContext(cut: () => void): AudioContext | null;
+  /** The system says that it still holds the sound, whatever the context says. */
+  taken?(): boolean;
   load(): Promise<(context: AudioContext) => Engine>;
 }
 
@@ -39,6 +41,12 @@ export interface SoundInit {
 export const LEVELS = { music: 0.4, effects: 0.6 } as const;
 /** What is left of both under a voice. */
 export const UNDER = 0.25;
+
+/**
+ * Milliseconds after a voice of the page. On an iPhone, the speech of the device may take the sound of the page as a call does. Until then,
+ * a sound taken away does not pause the round; if the system still holds it at that time, something else has it, and the round is paused.
+ */
+export const AFTER_VOICE = 2000;
 
 /** Milliseconds before the audio hardware can rest: after the fade of a pause, a cut, a round that is left, the last phrase of a round. */
 const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
@@ -51,13 +59,14 @@ const LOOK = { every: 250, times: 20 } as const;
 /** The voice does not come from the engine: alone, it does not load it. */
 const needsEngine = (now: SoundSettings) => hearsMusic(now) || hearsEffects(now);
 
-export function createSound({ settings, createContext, load }: SoundInit): Sound {
+export function createSound({ settings, createContext, taken, load }: SoundInit): Sound {
   let context: AudioContext | null = null;
   let engine: Engine | null = null;
   let loading = false;
   let round: { readonly world: WorldId; readonly onCut: () => void; opened: boolean } | null = null;
   let tension = 0;
-  let lowered = false;
+  let lowered = false; // a voice of the page speaks
+  let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
   let going = false; // a round is being played
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
@@ -100,6 +109,14 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
   /** The system takes the sound away, also from a music that was about to start. The round waits too: the player says when to go on. */
   const lose = () => {
     if (!awake) return;
+    if (going && (lowered || excuse !== undefined)) {
+      // Most likely our own voice. The round goes on, and so does the wish for its music.
+      if (running && context!.state !== 'running') {
+        engine?.rest(true);
+        running = false;
+      }
+      return;
+    }
     const cut = going ? round?.onCut : undefined;
     silence(true);
     cut?.();
@@ -163,6 +180,16 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     });
   };
 
+  /** The voice has ended, or its short time after: asks for the music again, if it was taken away. */
+  const regain = () => {
+    if (going && awake && !running) wake();
+  };
+  const endExcuse = () => {
+    excuse = undefined;
+    if (going && ((context?.state as string) === 'interrupted' || taken?.())) lose();
+    else regain(); // refused without a gesture: the next one tries again
+  };
+
   const setVolumes = (now: SoundSettings) => {
     const part = lowered ? UNDER : 1;
     engine?.setVolumes(hearsMusic(now) ? LEVELS.music * part : 0, hearsEffects(now) ? LEVELS.effects * part : 0);
@@ -218,6 +245,9 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
       if (lowered === on) return;
       lowered = on;
       setVolumes(settings.state.peek());
+      clearTimeout(excuse);
+      excuse = on ? undefined : setTimeout(endExcuse, AFTER_VOICE);
+      if (!on) regain();
     },
     touch() {
       if (going && !running) wake();
@@ -228,12 +258,13 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
 
 /** Safari only. As 'ambient', the sound of a game is silent when the phone is, and mixed with the music of the player. */
 interface AudioSession extends EventTarget { type: string; readonly state?: string }
+const audioSessionOf = () => (navigator as Navigator & { audioSession?: AudioSession }).audioSession;
 
 export const sound = createSound({
   settings,
   createContext(cut) {
     if (typeof AudioContext === 'undefined' || navigator.userActivation?.hasBeenActive === false) return null;
-    const { audioSession } = navigator as Navigator & { audioSession?: AudioSession };
+    const audioSession = audioSessionOf();
     if (audioSession) {
       audioSession.type = 'ambient';
       audioSession.addEventListener?.('statechange', () => {
@@ -242,5 +273,6 @@ export const sound = createSound({
     }
     return new AudioContext({ latencyHint: 'interactive' });
   },
+  taken: () => audioSessionOf()?.state === 'interrupted',
   load: async () => (await insist(() => import('../../audio/engine'))).createEngine,
 });
