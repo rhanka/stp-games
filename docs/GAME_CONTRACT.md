@@ -176,6 +176,8 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
   gives the words of the last kind of input, touch by default on a touch screen. Call it at each step, since the player can change. In
   `meta.rules`, `['', 'Au clavier : …']` is a rule for the keyboard only. `src/shell/helpWords.test.ts` looks for keys in all that a touch screen shows.
 - No line starts with `:`, `;`, `!` or `?`: write normal spaces, the page makes them non-breaking. A game that cuts a text into lines in its canvas calls `tied` first.
+  No other source holds a no-break space.
+- The French says "tu". `helpWords.test.ts` checks it, the signs and the keys for every game, with `frenchFaults` of `src/core/testing.ts`: a game needs no check of its own.
 
 ## Quality bar
 

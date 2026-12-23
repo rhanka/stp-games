@@ -1,5 +1,6 @@
 /** Script of a full round, played in the browser by play.e2e.ts and in the real game by index.test.ts: every tap, and what the status says. */
 import { createRandom } from '../../core/random';
+import { worded } from '../../core/words';
 import { cardRect, firstStone, stoneX, VIEW } from './layout';
 import { canFinish, cardsLeft, createRound, hop, isCrossed, type Level } from './rules';
 import { texts } from './texts';
@@ -28,13 +29,13 @@ export function fullRound(seed: number, level: Level): Tap[] {
       const { card, state: next } = moves.find((move) => move.kind === 'exact' && canFinish(move.state))!;
       const rect = cardRect(card, crossing.hand.length);
       const value = crossing.hand[card];
-      add(rect.x + rect.width / 2, rect.y + rect.height / 2, level === 'a' ? texts.stepByStep : texts.chosen(value));
+      add(rect.x + rect.width / 2, rect.y + rect.height / 2, level === 'a' ? worded(texts.stepByStep) : texts.chosen(value));
       const scroll = firstStone(at, crossing.length, value < 0);
       for (let step = level === 'a' ? 1 : value; step <= Math.max(value, step); step++) {
         const last = step === value;
         const done = isCrossed(next) && index + 1 < round.crossings.length;
         const exact = next.eaten.length > state.eaten.length ? `${texts.exact(next.at)} ${texts.berry}` : texts.exact(next.at);
-        add(stoneX(at + step, scroll), 215, !last ? texts.stepByStep : done ? texts.crossing(index + 2, round.crossings.length) : exact);
+        add(stoneX(at + step, scroll), 215, !last ? worded(texts.stepByStep) : done ? texts.crossing(index + 2, round.crossings.length) : exact);
         if (last) break;
       }
       state = next;

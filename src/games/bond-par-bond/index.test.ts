@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, tap, testTheme } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap, testTheme } from '../../core/testing';
+import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
 import module from './index';
@@ -91,17 +92,17 @@ describe('mistakes', () => {
     for (const stone of [1, 2]) {
       tapStone(game, stone);
       advance(game, 0.3);
-      expect(game.status.value).toBe(fr.stepByStep);
+      expect(game.status.value).toBe(worded(fr.stepByStep));
     }
     tapStone(game, 3);
     advance(game, 0.3);
-    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
+    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
   });
 
   it('says that the start was counted, and lands where the card says', () => {
     const game = create({ niveau: 'b' }, 1, '10|1,2,3,4|9|0|');
     tapCard(game, 2, 4);
-    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
+    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
     tapStone(game, 2); // stone 3, the second one after the frog on 1
     expect(game.status.value).toBe('Le 1 est le départ, pas un bond.');
     advance(game, 2);
@@ -125,7 +126,7 @@ describe('mistakes', () => {
     tapCard(game, 0, 4);
     tapStone(game, 1);
     advance(game, 0.5);
-    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
+    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
     tap(game, ...middle(RESTART));
     expect(game.status.value).toBe('Retour sur 0.');
   });
@@ -165,7 +166,7 @@ describe('mistakes', () => {
       if (niveau === 'a') tapStone(game, 4);
       tapStone(game, 5);
       advance(game, 1);
-      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
+      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
     }
   });
 
@@ -175,7 +176,7 @@ describe('mistakes', () => {
     tapStone(game, 1);
     expect(game.status.value).toBe(fr.tooFar);
     tapCard(game, 0, 3);
-    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
+    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
   });
 
   it('answers every touch, even one that changes nothing', () => {
@@ -254,7 +255,7 @@ it('says what the arrows of the keyboard point at, and nothing of it to a finger
   ]);
   expect(after('up')).toBe('2 bonds en arrière, carte 1 sur 4.');
   after('right');
-  expect(after('primary')).toBe('3 bonds : où arrives-tu ?'.replace(/ (?=[:?])/g, '\u00a0'));
+  expect(after('primary')).toBe('3 bonds : où arrives-tu ?');
   expect(['right', 'right', 'right', 'left', 'left', 'left', 'left'].map((action) => after(action as 'right' | 'left'))).toEqual([
     'Caillou 4.', 'Caillou 5.', 'Caillou 6, une baie.', 'Caillou 5.', 'Caillou 4.', 'Caillou 3, la rainette.', 'Caillou 3, la rainette.',
   ]);
@@ -336,14 +337,14 @@ describe('drawing', () => {
 
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
-    const statuses = [t.start, t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen),
+    const statuses = [t.start, ...t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen),
       ...[-2, -1, 1, 6].map((hops) => t.atCard(hops, 7, 7)), t.atButton(t.undo), t.atButton(t.restart),
       ...(['frog', 'berry', 'flag', 'nothing'] as const).flatMap((holds) => [t.atStone(0, true, holds), t.atStone(28, true, holds), t.atStone(29, false, holds)])];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
-    if (t === fr) expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(3)])).toEqual([]);
+    for (const { text: help } of sentencesOf(t.tutorial)) expect(help.length, help).toBeLessThanOrEqual(60);
+    // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.
+    if (t === fr) expect(frenchFaults([statuses.filter((status) => !t.stepByStep.includes(status)), t.stepByStep, t.won(3)])).toEqual([]);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
-    if (t === fr) expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
     for (const level of LEVELS) expect(t.won(BANDS[level].length)).toMatch(/^(Quatre|Cinq|Four|Five) /);
   }
 });
