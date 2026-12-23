@@ -182,7 +182,7 @@ The games below are without the 3D part.
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.2 |
 | echecs | 34.3 | 16.8 |
-| ecris-et-hop | 30.8 | 19.5 |
+| ecris-et-hop | 30.7 | 19.5 |
 | envahisseurs | 24.6 | 21.9 |
 | flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |
 | jardin-des-nombres | 7.5 | 4.6 |

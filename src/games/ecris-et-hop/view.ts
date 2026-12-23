@@ -89,9 +89,9 @@ export function boundsOf(toy: Toy): Rect {
 /** Around a thing, so that a white one is as clear as a red one. */
 const EDGE = 1.6;
 const thing: FlatPose = { scale: 1 };
-/** The thing as it is, in its own colours, on ivory: at every level, from the moment the snail stops until the right answer. */
-function drawThought(r: Renderer, room: Room, { thought, used, entering }: Shown): void {
-  if (!thought || used || entering < 1) return;
+/** The thing as it is, in its own colours, on ivory: at every level, from the first frame of an obstacle, while the snail comes under it, until the right answer. */
+function drawThought(r: Renderer, room: Room, { thought, used }: Shown): void {
+  if (!thought || used) return;
   const { word, toy: name } = thought.thing;
   const { x, bottom, margin, alone, over, line } = THOUGHT;
   const { x: left, y: top, width, height } = thoughtRect(thought.written ? word : null);

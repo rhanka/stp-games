@@ -207,8 +207,9 @@ function create(ctx: GameContext): GameInstance {
       } else shown.state = after;
       react(answer, picked);
     } else if (target.kind === 'clear') {
-      if (state.picked.length === 0) say(texts.empty);
       shown.state = clear(state);
+      if (state.picked.length === 0) say(texts.empty);
+      else ask();
     } else {
       const slot = target.kind === 'slot' ? target.index : state.picked.indexOf(target.index);
       const after = slot >= 0 ? drop(state, slot) : pick(state, target.index);

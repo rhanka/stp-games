@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, type DrawCall, frenchFaults, press, sentencesOf, STEP, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { placeBoard, TOAST } from '../../shell/placeBoard';
 import { TOYS } from './art';
@@ -172,12 +172,43 @@ describe('the thought of the snail', () => {
     const said = message.height < TOAST ? 32 : message.top + message.height;
     return { name: `${width}x${height}`, scale, over: Math.max(0, said - top) / scale };
   });
+  const SEEDS = [1, 2, 3];
   type Box = { left: number; top: number; right: number; bottom: number };
   const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
+  /** What a call covers at the most. */
+  const covers = ({ method, args }: DrawCall): Box => {
+    if (method === 'rect') {
+      const [x, y, width, height, , options] = args;
+      const edge = (options?.stroke ?? 0) / 2;
+      const [cos, sin] = [Math.abs(Math.cos(options?.rotation ?? 0)), Math.abs(Math.sin(options?.rotation ?? 0))];
+      const [w, h] = [(width * cos + height * sin) / 2 + edge, (width * sin + height * cos) / 2 + edge];
+      return { left: x + width / 2 - w, right: x + width / 2 + w, top: y + height / 2 - h, bottom: y + height / 2 + h };
+    }
+    if (method === 'circle') {
+      const reach = args[2] + (args[4]?.stroke ?? 0) / 2;
+      return { left: args[0] - reach, right: args[0] + reach, top: args[1] - reach, bottom: args[1] + reach };
+    }
+    if (method === 'line') {
+      const [x1, y1, x2, y2, width] = args;
+      return { left: Math.min(x1, x2) - width / 2, right: Math.max(x1, x2) + width / 2, top: Math.min(y1, y2) - width / 2, bottom: Math.max(y1, y2) + width / 2 };
+    }
+    if (method === 'poly') {
+      const [xs, ys] = [0, 1].map((odd) => args[0].filter((_, i) => i % 2 === odd));
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    }
+    if (method === 'text') {
+      const [text, x, y, size, , options] = args;
+      const width = textWidth(text, size);
+      const left = options?.align === 'left' ? x : options?.align === 'right' ? x - width : x - width / 2;
+      return { left, right: left + width, top: y - size, bottom: y + size };
+    }
+    return method === 'clear' ? { left: 0, top: 0, right: VIEW.width, bottom: VIEW.height } : { left: 0, top: 0, right: 0, bottom: 0 };
+  };
+
   /** Looks at the picture: the paper, the thing in its own colours and the word of it are there, whole, with nothing drawn later over them. */
-  const look = (game: GameInstance, thing: Thing, written: boolean, where: string) => {
-    const r = createRecordingRenderer(VIEW);
+  const look = (game: GameInstance, thing: Thing, written: boolean, where: string, reducedMotion = false) => {
+    const r = createRecordingRenderer({ ...VIEW, reducedMotion });
     game.render(r);
     const paper = thoughtRect(written ? thing.word : null);
     const at = r.calls.findLastIndex(({ method, args }) => method === 'rect' && args[0] === paper.x && args[1] === paper.y && args[2] === paper.width && args[3] === paper.height && !args[5]?.stroke);
@@ -186,12 +217,13 @@ describe('the thought of the snail', () => {
     const { parts } = TOYS[thing.toy];
     // Its edge first, eight times, then the thing: a part has one colour when it is a cone, two otherwise.
     const own = r.calls.slice(at + 2 + 8 * parts.length);
-    const colours = new Set(own.slice(0, 2 * parts.length).filter(({ method }) => method === 'rect' || method === 'poly').map(({ method, args }) => String(method === 'poly' ? args[1] : args[4])));
+    const drawn = parts.reduce((sum, { shape }) => sum + (shape === 'cone' ? 1 : 2), 0);
+    const colours = new Set(own.slice(0, drawn).filter(({ method }) => method === 'rect' || method === 'poly').map(({ method, args }) => String(method === 'poly' ? args[1] : args[4])));
     expect(colours.size, `${where}: ${thing.word} in its own colours`).toBeGreaterThanOrEqual(new Set(parts.map(({ paint }) => paint)).size);
     const size = written ? THOUGHT.over : THOUGHT.alone;
     const { width, height } = boundsOf(TOYS[thing.toy]);
     expect(Math.max(width, height)).toBeGreaterThan(0.5);
-    if (written) expect(r.calls.slice(at).some(({ method, args }) => method === 'text' && args[0] === thing.word), `${where}: ${thing.word} written`).toBe(true);
+    if (written) expect([own[drawn].method, own[drawn].args[0]], `${where}: ${thing.word} written`).toEqual(['text', thing.word]);
     for (const { name, scale, over } of SCREENS) {
       expect(size * scale, `${where}, ${name}: pixels of the thing`).toBeGreaterThanOrEqual(name === '1920x1080' || name === '1280x800' ? 100 : 44);
       expect(box.top, `${where}, ${name}: under the message`).toBeGreaterThanOrEqual(over);
@@ -205,25 +237,25 @@ describe('the thought of the snail', () => {
       const half = textWidth(String(args[0]), Number(args[3])) / 2 + 11;
       expect(apart(box, { left: args[1] - half, right: args[1] + half, top: args[2] - 15, bottom: args[2] + 18 }), `${where}: ${args[0]} over the bubble`).toBe(true);
     }
-    // Nothing comes after it in the landscape but what lies lower: the buttons and the focus.
-    const after = own.slice(2 * parts.length).filter(({ method }) => method === 'rect');
-    for (const { args } of after) expect(Number(args[1]), `${where}: over the bubble`).toBeGreaterThan(box.bottom);
+    // Whatever is drawn later is beside it: a rectangle, a circle, a line, a polygon or a text.
+    for (const call of own.slice(drawn + (written ? 1 : 0))) expect(apart(box, covers(call)), `${where}: ${call.method} over the bubble`).toBe(true);
   };
 
   it.each(LANGS.flatMap((lang) => LEVELS.map((level) => [lang, level] as const)))('is there in %s at level %s, in front of every obstacle, from the arrival to the right answer', (lang, level) => {
-    const seen = new Set<string>();
     for (const vue of ['3d', '2d']) {
-      for (let seed = 1; seed <= 2; seed++) {
+      const seen = new Set<string>();
+      // The first obstacle of a round can have one snail only: the second round begins with another one.
+      for (const seed of SEEDS) {
         const game = create({ niveau: level, langue: lang, vue }, seed);
         let state = start(createRound(createRandom(seed), level, lang));
         while (!isDone(state)) {
           const { obstacle } = state.round.trays[state.at];
           const pieces = piecesOf(state);
-          const check = (when: string) => {
+          const check = (when: string, still = false) => {
             const { thing, written } = thoughtOf(state);
             expect(state.here).not.toContain(thing);
             expect(state.round.trays[state.at].helps.map((word) => joined(partsOf(word)))).toContain(thing.word);
-            look(game, thing, written, `${lang} ${level} ${vue} ${obstacle}, ${state.passed} passed, ${when}`);
+            look(game, thing, written, `${lang} ${level} ${vue} ${obstacle}, ${state.passed} passed, ${when}`, still);
           };
           const touch = (index: number) => {
             tap(game, ...middle(trayRect(index, pieces.length)));
@@ -236,13 +268,19 @@ describe('the thought of the snail', () => {
           seen.add(`${obstacle} ${state.passed}`);
           expect(game.status.value).toContain(thoughtOf(state).thing.word);
           expect([game.written!.value, game.hint!.value]).toEqual([true, state.passed > 0 ? fr.second : fr.obstacles[obstacle]]);
-          check('at the arrival');
+          // Not one frame is without it: a letter can be picked from the first one.
+          for (const still of [false, true]) check('on the first frame', still);
+          for (let i = 0; i < 6; i++) {
+            advance(game, 0.1);
+            check('while the snail comes');
+          }
           advance(game, 40);
           check('after 40 s');
           touch(0);
           check('with a piece');
           tap(game, ...middle(BUTTONS.clear));
           state = clear(state);
+          expect(game.status.value).toContain(fr.thinks('', thoughtOf(state).thing, lang).trim());
           check('after “Effacer”');
           press(game, 'down');
           check('with the keyboard');
@@ -269,11 +307,12 @@ describe('the thought of the snail', () => {
           for (const index of parts) if (!state.picked.includes(index)) touch(index);
           check('with the word');
           go();
-          advance(game, 3.2);
+          expect(game.written!.value).toBe(false);
+          for (let i = 0; i < 200 && !game.written!.value && game.status.value !== fr.arrived; i++) advance(game, STEP);
         }
       }
+      expect([...seen].sort()).toEqual(OBSTACLES.flatMap((obstacle) => [`${obstacle} 0`, `${obstacle} 1`]).sort());
     }
-    expect(seen.size).toBeGreaterThanOrEqual(level === 'deux' ? 12 : 11);
   }, 30_000);
 
   it('writes the word at the first level, or after a mistake at the others, whose names say so', () => {
@@ -287,20 +326,30 @@ describe('the thought of the snail', () => {
     expect(said(game)).toContain('bateau');
   });
 
-  it('hides once the answer is given, and while the snail moves', () => {
-    const game = at('riviere');
-    const shown = () => {
-      const r = createRecordingRenderer(VIEW);
+  it('hides once the answer is given, and is back on the first frame on which a letter can be picked', () => {
+    const shown = (game: GameInstance, reducedMotion = false) => {
+      const r = createRecordingRenderer({ ...VIEW, reducedMotion });
       game.render(r);
       return r.calls.some(({ method, args }) => method === 'circle' && args[0] === THOUGHT.x && args[1] === 161);
     };
-    expect(shown()).toBe(true);
+    const { pieces } = trayOf('fr', 'nuit');
+    const game = at('riviere');
+    expect(shown(game)).toBe(true);
     say(game, 'riviere', 'ba-teau');
-    expect(shown()).toBe(false);
-    advance(game, 2.7);
-    expect(shown()).toBe(false); // the next obstacle comes in
-    advance(game, 0.6);
-    expect(shown()).toBe(true);
+    expect(shown(game)).toBe(false);
+    // On every frame of the way past, a touch picks nothing; on the next one, the thought is there and the letter answers.
+    let frames = 0;
+    while (!game.written!.value && frames < 200) {
+      expect([shown(game), shown(game, true)]).toEqual([false, false]);
+      advance(game, STEP);
+      frames++;
+    }
+    expect(frames).toBeLessThan(200);
+    expect([shown(game), shown(game, true)]).toEqual([true, true]);
+    tap(game, ...middle(trayRect(0, pieces.length)));
+    tap(game, ...middle(BUTTONS.go));
+    expect(game.status.value).not.toBe(fr.empty);
+    expect(shown(game)).toBe(true);
   });
 });
 
