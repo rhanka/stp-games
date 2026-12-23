@@ -117,6 +117,8 @@ export class Driver {
   async open(drafts: ReadonlySet<string>, address = './') {
     if (!drafts.has(this.id)) return this.openFromCatalogue(address);
     this.draft = true;
+    // Going to the address of the open page loads nothing, and a round would go on.
+    await this.page.goto('about:blank');
     await this.page.goto(`${address}#/jeu/${this.id}`);
     await this.expectPage();
   }
