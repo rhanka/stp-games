@@ -6,7 +6,7 @@ import pictures from 'virtual:pictures';
 import spare from 'virtual:spare-pictures';
 import type { GameModule } from '../../core/contract';
 import { createRecordingRenderer, darkTestTheme, testTheme, type DrawCall } from '../../core/testing';
-import type { Renderer, Theme } from '../../gl/types';
+import type { Renderer, TextOptions, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
@@ -56,7 +56,7 @@ it('completes the card of an older game with the shared file, which describes on
 
 it('reads the same colours as a browser in the style sheet, and stops on what it cannot read', () => {
   // The themes of the tests of the games are those of the page.
-  const flat = ({ dark: _, fontFamily: __, pieces, vivid, ...colours }: Theme) => [...Object.values(colours), ...pieces, ...vivid].flat() as number[];
+  const flat = ({ dark: _, fontFamily: __, titleFamily: ___, labelFamily: ____, pieces, vivid, ...colours }: Theme) => [...Object.values(colours), ...pieces, ...vivid].flat() as number[];
   for (const [read, expected] of [[light, testTheme], [dark, darkTestTheme]]) {
     expect(read.dark).toBe(expected.dark);
     expect(flat(read)).toHaveLength(flat(expected).length);
@@ -100,7 +100,7 @@ const same = (a: ReturnType<typeof read>, b: ReturnType<typeof read>) =>
 
 function callsOf(view: { width: number; height: number }, theme: Theme, draw: (r: Renderer) => void) {
   const recorder = createRecordingRenderer(view);
-  draw(Object.assign(recorder, { theme, measureText: (text: string, size: number, options?: { weight?: 'normal' | 'bold' }) => estimateWidth(text, size, options?.weight) }));
+  draw(Object.assign(recorder, { theme, measureText: (text: string, size: number, options?: Pick<TextOptions, 'weight'>) => estimateWidth(text, size, options?.weight) }));
   return recorder.calls;
 }
 

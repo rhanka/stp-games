@@ -1,7 +1,7 @@
 {
   "round": {
-    "seconds": 50,
-    "from": "estimate: more than the 45 s after which a slow runner was cut (CI run 51226892963), opening included"
+    "seconds": 40,
+    "from": "measured: 30 s at most in full rounds on a computer busy with other work, opening included, and a third more for a slower runner"
   },
   "known": {
     "small": "signs of the distance at 11 px",

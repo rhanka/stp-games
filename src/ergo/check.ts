@@ -205,7 +205,7 @@ export function inspect({ view, theme, calls, measure, shell = {} }: Frame): Ins
 
     // A backdrop met by a few pixels of the text is a contact, not the ground it is read on.
     const ratio = Math.min(...[...backdrops.values()].filter(({ count }) => count >= visible * 0.1).map((backdrop) => backdrop.ratio));
-    const large = size >= 24 || (text.weight === 'bold' && size >= 18.66);
+    const large = size >= 24 || ((text.weight === 'bold' || text.weight === 'label') && size >= 18.66);
     const minimum = large ? LIMITS.largeTextContrast : LIMITS.textContrast;
     if (ratio < minimum - 0.005) report('contrast', value, box, `${ratio.toFixed(2)}:1, minimum ${minimum}:1`);
   }

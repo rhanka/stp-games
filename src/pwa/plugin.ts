@@ -1,6 +1,6 @@
 import type { Logger, Plugin } from 'vite';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, findParts, findScene, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, findParts, findScene, findSound, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -101,7 +101,7 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const later = findLater(bundle as unknown as Bundle, files);
-        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games))}`);
+        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle))}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs);
       },

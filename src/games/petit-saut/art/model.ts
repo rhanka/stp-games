@@ -62,6 +62,16 @@ export function paint(model: Model, colorOf: (letter: string) => Color): void {
   });
 }
 
+/** Triangles of a box, a ball, a cylinder and a cone, then of a box with rounded edges: see gl3d/geometry.ts. */
+const TRIANGLES = [12, 196, 60, 30] as const;
+const ROUNDED = 108;
+
+export function weightOf({ kinds, numbers }: Model): number {
+  let sum = 0;
+  for (let i = 0; i < kinds.length; i++) sum += kinds[i] === 0 && numbers[i * STRIDE + 6] > 0 ? ROUNDED : TRIANGLES[kinds[i]];
+  return sum;
+}
+
 export function drawModel(r3: Renderer3D, { kinds, numbers, colors }: Model): void {
   for (let i = 0, n = 0; i < kinds.length; i++, n += STRIDE) {
     const x = numbers[n];

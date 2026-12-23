@@ -1,0 +1,202 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMixer, CUT, MAX_VOICES, PAUSE, type Voice } from './mixer';
+import { AHEAD, createPlayer, type Player } from './player';
+import { createSamples } from './samples';
+import type { World } from './score';
+import { createTestAudio, measure } from './testing';
+import { WORLDS } from './worlds';
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+/** One melody note per beat, a drum that comes with the tension, and a bass. */
+const section = { chords: 'C | C', lines: { melody: 'C5q D5 E5 F5 | G5q F5 E5 C5' } };
+const demo: World = {
+  id: 'demo', title: 'Démo', tempo: 120, beats: 4, key: 'C', mode: 'major', gain: 1,
+  tracks: {
+    lead: { instrument: 'marimba', gain: 1 },
+    low: { instrument: 'bass', gain: 0.5, low: 'C2', pattern: '1q 5 1 5' },
+    drum: { instrument: 'wood', gain: 0.5, beat: 'xxxx', from: 0.5 },
+  },
+  sections: { a: section }, opening: { section: 'a', melody: 'lead' }, form: [{ section: 'a', melody: 'lead' }], turns: [2],
+  figures: { won: { chords: 'C', lines: { lead: 'C6w' } }, lost: { chords: 'C', lines: { lead: 'C5w' } }, done: { chords: 'C', lines: { lead: 'E5w' } } },
+};
+const BEAT = 0.5;
+const START = 0.05;
+
+function setup(world = demo) {
+  const { context, audio } = createTestAudio();
+  const mixer = createMixer(audio);
+  const samples = createSamples(audio);
+  const voices: Voice[] = [];
+  const watched = {
+    ...mixer,
+    nextMusic: () => {
+      const take = mixer.nextMusic();
+      return { ...take, play: (voice: Voice) => { voices.push(voice); take.play(voice); }, fade: take.fade };
+    },
+  };
+  const player: Player = createPlayer(audio, watched, samples, world);
+  player.go();
+  const wait = (seconds: number) => {
+    for (let left = Math.round(seconds / 0.05); left > 0; left--) {
+      context.run(0.05, true);
+      vi.advanceTimersByTime(50);
+    }
+  };
+  /** Beats, from the start of the music. */
+  const beats = (from = 0) => voices.slice(from).map(({ at }) => (at - START) / BEAT);
+  /** What the engine does for a pause. */
+  const pause = (seconds = PAUSE) => {
+    player.rest();
+    mixer.hush(seconds);
+  };
+  return { context, mixer, voices, player, wait, beats, pause };
+}
+
+const isDrum = ({ length }: Voice) => length === undefined;
+const onBeat = (beat: number) => Math.abs(beat - Math.round(beat)) < 1e-6;
+
+it('plays each note once, on time, a little ahead of the clock', () => {
+  const { voices, wait, beats, context, player } = setup();
+  expect(Math.max(...voices.map(({ at }) => at))).toBeLessThan(AHEAD + BEAT);
+  wait(4);
+  const tunes = voices.filter(({ level }) => level > 0.5).map(({ at }) => (at - START) / BEAT);
+  tunes.forEach((beat, index) => expect(beat).toBeCloseTo(index, 6));
+  expect(tunes.length).toBeGreaterThanOrEqual(8);
+  expect(voices.every(({ at }) => at <= context.currentTime + AHEAD + BEAT)).toBe(true);
+  expect(beats().every(onBeat)).toBe(true);
+  expect(player.transpose).toBe(2); // the form is written in the next key
+});
+
+it('takes the tension of the game at the next beat', () => {
+  const { voices, wait, player, context } = setup();
+  wait(0.8);
+  expect(voices.some(isDrum)).toBe(false);
+  const asked = context.currentTime;
+  player.tension = 0.6;
+  wait(1.5);
+  const drums = voices.filter(isDrum).map(({ at }) => at);
+  expect(drums[0]).toBeGreaterThan(asked);
+  expect(drums[0]).toBeLessThan(asked + AHEAD + BEAT * 1.2);
+  expect(drums.every((at) => onBeat((at - START) / BEAT))).toBe(true);
+});
+
+it('is silent in a pause, runs no timer there, and goes on from the start of the bar', () => {
+  const { voices, wait, player, context, pause } = setup();
+  wait(3.4); // beat 6 of 8, in the second bar
+  expect(vi.getTimerCount()).toBe(1);
+  pause();
+  expect(vi.getTimerCount()).toBe(0);
+  const before = voices.length;
+  context.run(PAUSE, true);
+  expect(context.sources.size).toBe(0);
+  const [silent] = context.run(5);
+  expect(measure(silent).peak).toBe(0);
+  expect(voices.length).toBe(before);
+  const back = context.currentTime;
+  player.go();
+  player.go(); // only one music
+  expect(vi.getTimerCount()).toBe(1);
+  wait(1.5);
+  const tune = voices.slice(before).filter(({ level }) => level > 0.5);
+  expect(tune[0].at).toBeCloseTo(back + START, 6);
+  // The second bar again: G5, then F5.
+  const second = voices.filter(({ level }) => level > 0.5)[4];
+  expect(tune[0].buffer).toBe(second.buffer);
+  expect(tune[0].rate).toBe(second.rate);
+});
+
+it('leaves no node behind after many pauses, cuts and rounds, also when the context has stopped first', () => {
+  const { context, mixer, wait, player, pause } = setup(WORLDS['coin-du-feu']);
+  const effect = () => mixer.effects.play({ buffer: createSamples(context as never).note('bells', 72).buffer, at: context.currentTime, level: 0.1, rate: 1, pan: 0.3 });
+  pause();
+  wait(1);
+  const before = context.nodes;
+  for (let i = 0; i < 12; i++) {
+    player.go();
+    effect();
+    wait(1.2);
+    if (i % 3 === 2) context.state = i % 2 ? 'interrupted' : 'suspended';
+    pause(i % 2 ? CUT : PAUSE);
+    if (i % 3 === 2) expect(context.nodes).toBe(before);
+    context.state = 'running';
+    wait(0.5);
+  }
+  expect(context.nodes).toBe(before);
+  // A round that ends leaves nothing either.
+  for (let i = 0; i < 5; i++) {
+    const next = createPlayer(context as never, mixer, createSamples(context as never), demo);
+    next.go();
+    wait(1);
+    next.finish('won');
+    wait(6);
+  }
+  expect(context.nodes).toBe(before);
+  expect(context.sources.size).toBe(0);
+});
+
+describe('at the end', () => {
+  it('plays a short figure from the next beat, then nothing', () => {
+    const { voices, wait, player, mixer, context } = setup();
+    wait(1.3);
+    const before = voices.length;
+    player.finish('won');
+    player.finish('lost'); // only one end
+    const figure = voices.slice(before);
+    expect(figure).toHaveLength(1);
+    expect(onBeat((figure[0].at - START) / BEAT)).toBe(true);
+    expect(figure[0].at - context.currentTime).toBeLessThan(AHEAD + BEAT);
+    wait(6);
+    expect(voices.length).toBe(before + 1);
+    expect(mixer.voices).toBe(0);
+    expect(context.sources.size).toBe(0);
+  });
+
+  it('fades when the round is left', () => {
+    const { voices, wait, player, mixer, context } = setup();
+    wait(1.3);
+    player.close();
+    const before = voices.length;
+    wait(1.5);
+    expect(voices.length).toBe(before);
+    expect(mixer.voices).toBe(0);
+    expect(context.sources.size).toBe(0);
+  });
+});
+
+it('goes on from now after the page was busy, instead of playing the late notes together', () => {
+  const { voices, context } = setup();
+  const before = voices.length;
+  context.run(3, true);
+  vi.advanceTimersByTime(60);
+  const late = voices.slice(before);
+  expect(late.every(({ at }) => at >= context.currentTime)).toBe(true);
+  expect(late.length).toBeLessThanOrEqual(4);
+});
+
+it('never plays more sounds together than a phone can bear', () => {
+  const { context, audio } = createTestAudio();
+  const mixer = createMixer(audio);
+  const buffer = createSamples(audio).note('bells', 72).buffer;
+  for (let i = 0; i < MAX_VOICES + 20; i++) mixer.effects.play({ buffer, at: 0, level: 0.1, rate: 1 });
+  expect(mixer.voices).toBe(MAX_VOICES);
+  context.run(3, true);
+  expect(mixer.voices).toBe(0);
+});
+
+it('stops everything in a few hundredths of a second, without a click', () => {
+  const { context, mixer, wait, voices, pause } = setup(WORLDS.jardin);
+  wait(3);
+  expect(voices.length).toBeGreaterThan(0);
+  const [before] = context.run(0.1);
+  expect(measure(before).peak).toBeGreaterThan(0.01);
+  pause(CUT);
+  const [after] = context.run(0.05);
+  expect(mixer.voices).toBe(0);
+  const steps = (samples: Float32Array) => samples.reduce((most, value, i) => Math.max(most, i ? Math.abs(value - samples[i - 1]) : 0), 0);
+  expect(steps(after)).toBeLessThanOrEqual(steps(before) * 1.5);
+  expect(measure(after.subarray(after.length / 2)).peak).toBeLessThan(0.001);
+  expect(context.sources.size).toBe(0);
+  expect(measure(context.run(1)[0]).peak).toBe(0);
+});

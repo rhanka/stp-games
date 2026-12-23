@@ -1,7 +1,7 @@
 // Runs when the site is built: records what each game draws for its picture, so that the catalogue does not need the game.
 import type { GameModule } from '../../core/contract';
-import type { Color, Renderer, Theme } from '../../gl/types';
-import type { Mark, Picture } from '../catalogue/picture';
+import type { Color, Renderer, TextOptions, Theme } from '../../gl/types';
+import { type Mark, type Picture, WEIGHTS } from '../catalogue/picture';
 import { prepareCover } from '../catalogue/cover';
 
 /**
@@ -14,10 +14,10 @@ const WIDTHS = [
 const OTHER = 556; // digits, and most lower case letters
 const BOLD = 1.07;
 
-export function estimateWidth(text: string, size: number, weight: 'normal' | 'bold' = 'normal'): number {
+export function estimateWidth(text: string, size: number, weight: TextOptions['weight'] = 'normal'): number {
   const plain = [...text.normalize('NFD').replace(/\p{M}/gu, '')];
   const sum = plain.reduce((total, character) => total + (WIDTHS.find(([characters]) => characters.includes(character))?.[1] ?? OTHER), 0);
-  return (sum / 1000) * size * (weight === 'bold' ? BOLD : 1);
+  return (sum / 1000) * size * (weight === 'normal' ? 1 : BOLD);
 }
 
 /** A hundredth of a logical unit is far below one pixel of a picture. */
@@ -75,7 +75,7 @@ function record(draw: (r: Renderer) => void, theme: Theme, view: Picture['view']
       if (!seen(area.x, y - size, area.x + 1, y + size)) return;
       marks.push(trim([
         't', value, round(x), round(y), round(size), paint(color),
-        align === 'center' ? 0 : align, baseline === 'middle' ? 0 : baseline, weight === 'bold' ? 1 : 0,
+        align === 'center' ? 0 : align, baseline === 'middle' ? 0 : baseline, WEIGHTS.indexOf(weight),
       ], 6));
     },
     measureText: (value, size, options) => estimateWidth(value, size, options?.weight),

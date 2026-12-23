@@ -658,3 +658,39 @@ it('stays at its quality when a phone holds the frames but has little to do', ()
     vi.useRealTimers();
   }
 });
+
+it('is not ready for one more frame while the card has three to finish, and never waits for a flat view', () => {
+  const { calls, renderer } = setup(true);
+  /** Frames that the card has finished, of all those sent. */
+  let done = 0;
+  const { gl } = renderer as unknown as { gl: WebGL2RenderingContext };
+  const ends: unknown[] = [];
+  const slow = new Proxy(gl, {
+    get: (target, name) => (name === 'fenceSync' ? () => { ends.push({}); return ends.at(-1); }
+      : name === 'clientWaitSync' ? (end: unknown) => (ends.indexOf(end) < done ? 'CONDITION_SATISFIED' : 'TIMEOUT_EXPIRED') : Reflect.get(target, name)),
+  });
+  Object.assign(renderer, { gl: slow });
+  let x = 0;
+  const next = () => renderer.frame(flat, (r3) => {
+    r3.begin(camera);
+    r3.box(x++, 0, 0, 1, 1, 1, testTheme.accent);
+  });
+  for (const ready of [true, true, false]) {
+    next();
+    expect(renderer.ready()).toBe(ready);
+  }
+  done = 1;
+  expect(renderer.ready()).toBe(true);
+  // A frame that must be drawn, whatever waits: a new size, the end of the round.
+  for (let i = 0; i < 5; i++) next();
+  expect(renderer.ready()).toBe(false);
+  done = ends.length;
+  expect(renderer.ready()).toBe(true);
+  done = 0;
+  const sent = ends.length;
+  for (let i = 0; i < 5; i++) renderer.frame(flat);
+  expect(ends).toHaveLength(sent);
+  expect(renderer.ready()).toBe(true);
+  calls.length = 0;
+  renderer.dispose();
+});

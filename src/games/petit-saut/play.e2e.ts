@@ -3,7 +3,7 @@ import { settled } from '../../../e2e/driver';
 import { allowed, ANSWER, follow, gameClock, LAST_LIMIT, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import { changedPixels, crop, decodePng, drawnShare, type Pixels } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
-import { FIELD, HERO_AREA, LONGEST_WAIT, ROUNDS } from './fullRound';
+import { type Area, FIELD, HERO_AREA, LONGEST_WAIT, ROUNDS } from './fullRound';
 
 const expect = shortly.configure({ timeout: ANSWER });
 /** The scene is looked at in as many columns and rows. */
@@ -25,8 +25,10 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   /** For both rounds. */
   const last = Date.now() + LAST_LIMIT;
   const board = page.locator('.stage .board');
-  const look = async () => crop(decodePng(await board.screenshot()), FIELD);
-  const heroIn = async () => crop(decodePng(await board.screenshot()), HERO_AREA);
+  // Drawn in software by a busy computer, one picture was seen to take more than the 10 s of an action.
+  const seen = async (area: Area) => crop(decodePng(await board.screenshot({ timeout: ANSWER })), area);
+  const look = () => seen(FIELD);
+  const heroIn = () => seen(HERO_AREA);
   /** The emptiest part of the scene: 0 when it has a single colour. */
   const emptiest = (scene: Pixels) => Math.min(...Array.from({ length: TILES * TILES }, (_, i) =>
     drawnShare(crop(scene, { x: (i % TILES) / TILES, y: Math.floor(i / TILES) / TILES, width: 1 / TILES, height: 1 / TILES }))));

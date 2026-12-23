@@ -6,7 +6,7 @@ import { chapterAt, isAbout } from './chapters';
 import { type Lane, rowAt, type World } from './rules';
 
 export const FEAT_IDS = [
-  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives',
+  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives', 'sky',
 ] as const;
 export type FeatId = (typeof FEAT_IDS)[number];
 export type Feats = Record<FeatId, number>;
@@ -34,6 +34,7 @@ export function createCounter(): Counter {
   let straight = 0;
   let chain = 0;
   let springs = 0;
+  let aloft = false;
 
   const count = (world: World, index: number) => {
     const at = rowAt(world, index);
@@ -48,10 +49,33 @@ export function createCounter(): Counter {
     if (at.kind === 'stream' && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
   };
 
+  /** The lantern of the row where the hero stands: at once, also when a kite takes the hero there or puts it down. */
+  const gather = (world: World): boolean => {
+    const taken = world.tally.lanterns - world.tally.sky;
+    if (taken === lanterns) return false;
+    const on = rowAt(world, world.hog.row);
+    if (on.kind !== 'stream' && on.ice) feats.ice += taken - lanterns;
+    feats.lanterns = lanterns = taken;
+    return true;
+  };
+
   return {
     feats,
     observe(world, dt) {
       const { hog, tally } = world;
+      // The rows under a kite are not crossed: a run waits, and goes on after the landing.
+      if (world.flight || aloft) {
+        if (!aloft) for (let index = best + 1; index <= world.best; index++) count(world, index);
+        aloft = world.flight !== null;
+        still = 0;
+        best = feats.row = world.best;
+        row = hog.row;
+        landings = tally.landings;
+        const gathered = gather(world);
+        if (feats.sky === tally.sky) return gathered;
+        feats.sky = tally.sky;
+        return true;
+      }
       if (!hog.hop && !world.end) {
         still += dt;
         if (still > STOP) run = rivers = 0;
@@ -74,11 +98,7 @@ export function createCounter(): Counter {
       row = hog.row;
       feats.row = best;
       feats.nears = tally.nears;
-      if (tally.lanterns !== lanterns) {
-        const on = rowAt(world, hog.row);
-        if (on.kind !== 'stream' && on.ice) feats.ice += tally.lanterns - lanterns;
-        feats.lanterns = lanterns = tally.lanterns;
-      }
+      gather(world);
       const at = chapterAt(world.outline, hog.row);
       feats.efforts = Math.max(feats.efforts, at >> 1);
       return true;

@@ -92,6 +92,32 @@ describe('one round, two views', () => {
     }
   });
 
+  it.each([['2d', false], ['3d', false], ['2d', true], ['3d', true]])('is heard in %s, reduced motion %s: one sound for each disc, when it is seen in its cell, without a picture too', (vue, reducedMotion) => {
+    const heard: unknown[] = [];
+    const game = module.create(createTestContext({ meta: module.meta, options: { mode: 'duo', vue }, prepared: '162635', sound: (...sound) => heard.push(sound) }));
+    if (reducedMotion) game.render(createRecordingRenderer({ ...VIEW, reducedMotion }));
+    advance(game, 1);
+    expect(heard).toEqual([]);
+    tap(game, 6.5 * CELL, 200);
+    expect(heard).toHaveLength(reducedMotion ? 1 : 0);
+    // The rules give the turn in the step where the disc lands: nothing is drawn here.
+    while (game.status.value === 'Au tour des Ronds.') {
+      expect(heard).toHaveLength(reducedMotion ? 1 : 0);
+      game.update(STEP);
+    }
+    expect(heard).toEqual([['move', 0]]);
+    game.view!.turn({ key: 'switch', phase: 'down' });
+    advance(game, 1);
+    tap(game, 6.5 * CELL, 200);
+    advance(game, 1);
+    expect(heard).toEqual([['move', 0], ['move', 0]]);
+    // The disc that wins is a disc as the others. The end is heard from the page: src/shell/sound/round.ts.
+    tap(game, 4.5 * CELL, 200);
+    advance(game, 3);
+    expect(game.outcome.value?.result).toBe('won');
+    expect(heard).toEqual([['move', 0], ['move', 0], ['move', 0]]);
+  });
+
   it('keeps the round, a disc in the air included, when the view changes', () => {
     const game = start();
     tap(game, 3.5 * CELL, 200);

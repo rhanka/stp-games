@@ -25,6 +25,9 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
+/** Every sound doubles something visible: nothing is told by the sound alone. */
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step';
+
 export interface GameMeta {
   id: string;                       // equals the directory name
   title: string;                    // French UI title, original name
@@ -76,6 +79,7 @@ export interface GameContext {
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
+  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -98,6 +102,9 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
+  written?: ReadonlySignal<boolean>;
+  tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture

@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameView, InputEvent, Outcome, Renderer } from '../../core/contract';
 import { isSettled } from '../../gl3d/board/seat';
+import { soundsOf } from '../../gl3d/board/sounds';
 import type { Renderer3D } from '../../gl3d/types';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createThinker, type Level, type Thinker } from './computer';
@@ -25,7 +26,7 @@ function create(ctx: GameContext): GameInstance {
   let board = prepared ? replay(prepared) : emptyBoard();
   let player: Player = prepared.length % 2 === 0 ? 1 : 2;
   let column = 3;
-  let falling: { cell: number; player: Player; y: number; speed: number } | null = null;
+  let falling: { cell: number; player: Player; y: number; speed: number; heard: boolean } | null = null;
   let thinker: Thinker | null = null; // only during the turn of the computer
   let pressed = false;
   let blocks = false; // the falling piece takes the cell that would make the other side win
@@ -46,6 +47,13 @@ function create(ctx: GameContext): GameInstance {
   /** An arrow goes to the next column on that side of the screen. */
   const move = (across: 1 | -1) => select(Math.min(COLUMNS - 1, Math.max(0, column + solid.step(across))));
 
+  const hear = ctx.sound && soundsOf(ctx.sound, COLUMNS, () => 0);
+  /** Heard once, when the disc is in its cell. Without movements, it is seen there at once. */
+  const hearDisc = (disc: NonNullable<typeof falling>) => {
+    if (!disc.heard) hear?.([{ type: 'placed', piece: disc.player, at: disc.cell }]);
+    disc.heard = true;
+  };
+
   const canPlay = () => !falling && !ending && player !== computer;
 
   const play = (target: number) => {
@@ -56,7 +64,8 @@ function create(ctx: GameContext): GameInstance {
     }
     blocks = winningCells(drop(board, target, opponent(player))).length > 0;
     board = drop(board, target, player);
-    falling = { cell: row * COLUMNS + target, player, y: WAITING, speed: 0 };
+    falling = { cell: row * COLUMNS + target, player, y: WAITING, speed: 0, heard: false };
+    if (reducedMotion) hearDisc(falling);
   };
 
   const select = (target: number) => {
@@ -72,7 +81,9 @@ function create(ctx: GameContext): GameInstance {
       : { result: 'won', message: 'Tu as aligné quatre jetons.' };
   };
 
-  const land = (cell: number) => {
+  const land = (disc: NonNullable<typeof falling>) => {
+    const { cell } = disc;
+    hearDisc(disc);
     falling = null;
     landed = { cell, time: 0, speed: landingSpeed((centreY(Math.floor(cell / COLUMNS)) - WAITING) / CELL) };
     winners = winningCells(board);
@@ -145,7 +156,7 @@ function create(ctx: GameContext): GameInstance {
     if (falling) {
       falling.speed += GRAVITY * CELL * dt;
       falling.y += falling.speed * dt;
-      if (falling.y >= centreY(Math.floor(falling.cell / COLUMNS))) land(falling.cell);
+      if (falling.y >= centreY(Math.floor(falling.cell / COLUMNS))) land(falling);
     } else if (ending) {
       ending.delay -= dt;
       if (ending.delay <= 0 && isSettled(camera, -ending.delay)) outcome.value = ending.outcome;

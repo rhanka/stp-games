@@ -18,10 +18,11 @@ export interface TestContextInit {
   /** Position of a tutorial step. */
   prepared?: string;
   did?: (action: string) => void;
+  sound?: GameContext['sound'];
 }
 
-export function createTestContext({ seed = 1, meta, options = {}, prepared, did }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
@@ -51,6 +52,8 @@ export const testTheme: Theme = {
   ],
   vivid: vividOf(false),
   fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
 /** The same in the evening. */
@@ -78,6 +81,8 @@ export const darkTestTheme: Theme = {
   ],
   vivid: vividOf(true),
   fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
 type DrawMethod = 'opacity' | 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
@@ -161,7 +166,7 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
-      return [...value].length * size * (options?.weight === 'bold' ? 0.6 : 0.55);
+      return [...value].length * size * ((options?.weight ?? 'normal') === 'normal' ? 0.55 : 0.6);
     },
     texts: () => calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : [])),
     reset() {
