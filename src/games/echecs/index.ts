@@ -63,6 +63,13 @@ const module: GameModule = {
         choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
         default: '3d',
       },
+      {
+        id: 'camera',
+        label: 'Caméra',
+        choices: [{ value: 'assis', label: 'Assis' }, { value: 'haut', label: 'Haut' }],
+        default: 'assis',
+        when: { option: 'vue', value: '3d' },
+      },
     ],
   },
   create: (ctx) => new ChessGame(ctx),

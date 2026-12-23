@@ -5,17 +5,22 @@
 import type { BoardEvent } from './events';
 
 /** Seconds. */
-const TRAVEL = 0.32;
+const TRAVEL = 0.34;
 /** For each square of distance. */
-const TRAVEL_SQUARE = 0.02;
+const TRAVEL_SQUARE = 0.015;
 const LANDING = 0.12;
+/** After a landing: a small rebound, while the dust spreads. */
+const REBOUND = 0.13;
+const DUST = 0.22;
 /** Between the starts of two pieces that move together. */
 const STAGGER = 0.14;
-const LEAVING = 0.18;
+const LEAVING = 0.55;
 /** Part of the travel after which the captured piece starts to leave. */
-const LEAVING_AT = 0.4;
+const LEAVING_AT = 0.6;
 const ENTERING = 0.18;
-const CHANGING = 0.32;
+const CHANGING = 0.4;
+/** Part of the change after which the new piece is there: it gives its check without waiting for the rest. */
+const CHANGED_AT = 0.5;
 const HOP = 0.24;
 const TURNING = 0.32;
 /** Between the starts of two pieces that turn together. */
@@ -25,9 +30,16 @@ const FALLING = 0.5;
 const HURRY = 1.6;
 
 /** In squares. */
-const LIFT = 0.35;
-const JUMP = 1.15;
+const LIFT = 0.5;
+/** Above the tallest piece. */
+const JUMP = 1.5;
 const CARRY = 0.45;
+const BOUNCE = 0.07;
+const RISE = 0.8;
+/** How far beyond the last square a captured piece rolls, how deep it drops there, and how thick it is when it rolls. */
+const BEYOND = 1.1;
+const DROP = 0.4;
+const ROLLER = 0.3;
 /** Enough for the edge of a disc as wide as its square. */
 const TURN_LIFT = 0.5;
 
@@ -48,9 +60,15 @@ export interface ShownPiece {
   readonly yaw: number;
   /** Radians around its horizontal axis while it goes over; 0 at rest, with `piece` the side that is up. */
   readonly flip: number;
+  /** From 0, upright, to 1, lying across its way while it rolls off the board. */
+  readonly tip?: number;
+  /** Radians that it has rolled then, around its own axis. */
+  readonly roll?: number;
+  /** From 0 to 1 while the dust of a landing spreads around its foot; 0 or absent at rest. */
+  readonly dust?: number;
 }
 
-type Actor = { -readonly [Key in keyof ShownPiece]: ShownPiece[Key] } & { gone: boolean };
+type Actor = { -readonly [Key in keyof ShownPiece]-?: ShownPiece[Key] } & { gone: boolean };
 
 interface Step {
   actor: Actor;
@@ -85,7 +103,7 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
   const rowOf = (square: number) => Math.floor(square / columns);
 
   const stand = (piece: number, square: number, yaw = yawOf(piece)): Actor =>
-    ({ piece, square, column: columnOf(square), row: rowOf(square), lift: 0, scale: 1, fall: 0, yaw, flip: 0, gone: false });
+    ({ piece, square, column: columnOf(square), row: rowOf(square), lift: 0, scale: 1, fall: 0, yaw, flip: 0, tip: 0, roll: 0, dust: 0, gone: false });
   const setup = () => Array.from(board).flatMap((piece, square) => (piece ? [stand(piece, square)] : []));
   const at = (actors: readonly Actor[], square: number) => actors.find((actor) => !actor.gone && actor.square === square);
 
@@ -130,13 +148,32 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
       end = Math.max(end, start + duration);
     };
     let leaving: Actor[] = [];
+    /** Tips over, then rolls off the board on the side with fewer pieces; over them, when some stand in the way. */
     const leave = (start: number) => {
-      for (const actor of leaving) add(actor, start, LEAVING, (shown, t) => { shown.scale = 1 - smooth(t); });
+      for (const actor of leaving) {
+        const { column, row } = actor;
+        const before = pieces.filter((other) => !other.gone && other.row === row && other.column < column).length;
+        const after = pieces.filter((other) => !other.gone && other.row === row && other.column > column).length;
+        const toLeft = before === after ? column < columns / 2 : before < after;
+        const goal = toLeft ? -0.5 - BEYOND : columns - 0.5 + BEYOND;
+        const over = (toLeft ? before : after) > 0 ? JUMP : 0.12;
+        const edge = Math.abs((goal - column) - (toLeft ? -BEYOND : BEYOND)) / Math.abs(goal - column);
+        add(actor, start, LEAVING, (shown, t) => {
+          const way = clamp((t - 0.1) / 0.9) ** 1.3;
+          shown.tip = smooth(clamp(t / 0.35));
+          shown.column = between(column, goal, way);
+          shown.roll = (column - shown.column) / ROLLER;
+          shown.lift = way < edge ? over * Math.sin((Math.PI * way) / edge) : -DROP * clamp(((way - edge) / (1 - edge)) * 1.6);
+          shown.scale = 1 - smooth(clamp((t - 0.88) / 0.12));
+        });
+      }
       leaving = [];
     };
     let previous: { to: number; start: number; end: number } | null = null;
     /** Start of the last piece that turned, or -1 when something else came after it. */
     let turned = -1;
+    /** When the last promoted piece takes its new shape, or -1. */
+    let changed = -1;
 
     for (const event of events) {
       if (event.type !== 'turned') turned = -1;
@@ -156,15 +193,22 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
         const [column, row, toColumn, toRow] = [columnOf(origin), rowOf(origin), columnOf(to), rowOf(to)];
         const distance = Math.max(Math.abs(toColumn - column), Math.abs(toRow - row));
         const duration = (carried ? LANDING : TRAVEL) + TRAVEL_SQUARE * distance;
-        const height = jumps ? JUMP : LIFT;
+        const height = jumps ? JUMP : LIFT + 0.04 * distance;
         const start: number = !previous ? end : previous.to === from ? previous.end : previous.start + STAGGER;
         actor.square = to;
-        add(actor, start, duration, (shown, t) => {
-          // Up, across, then down. From a finger, only the end of it.
-          const across = carried ? smooth(t) : smooth(clamp((t - 0.12) / 0.76));
+        add(actor, start, duration + DUST, (shown, all) => {
+          const seconds = all * (duration + DUST);
+          const t = clamp(seconds / duration);
+          // An arc: it leaves fast, passes over the middle of its way, and falls. From a finger, only the end of it.
+          const across = carried ? smooth(t) : smooth(clamp((t - 0.08) / 0.84));
           shown.column = between(column, toColumn, across);
           shown.row = between(row, toRow, across);
-          shown.lift = carried ? CARRY * (1 - smooth(t)) : height * smooth(clamp(Math.min(t, 1 - t) / 0.35));
+          if (t < 1) {
+            shown.lift = carried ? CARRY * (1 - t * t) : height * (1 - (2 * t - 1) ** 2);
+            return;
+          }
+          shown.lift = BOUNCE * Math.sin(Math.PI * clamp((seconds - duration) / REBOUND));
+          shown.dust = all < 1 ? (seconds - duration) / DUST : 0;
         });
         leave(carried ? start : start + duration * LEAVING_AT);
         previous = { to, start, end: start + duration };
@@ -175,10 +219,18 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
         add(actor, end, ENTERING, (shown, t) => { shown.scale = smooth(t); });
       } else if (event.type === 'promoted') {
         const { into } = event;
-        add(at(pieces, event.at), end, CHANGING, (shown, t) => {
-          if (t >= 0.5) shown.piece = into;
-          shown.scale = between(0.35, 1, Math.abs(2 * t - 1));
-          shown.lift = LIFT * Math.sin(Math.PI * t);
+        const actor = at(pieces, event.at);
+        if (!actor) continue;
+        // It rises and spins as soon as it lands, thin in the middle, where it becomes the other piece.
+        const start: number = previous?.to === event.at ? previous.end : end;
+        changed = start + CHANGING * CHANGED_AT;
+        let first: number | null = null;
+        add(actor, start, CHANGING, (shown, t) => {
+          first ??= shown.yaw;
+          if (t >= CHANGED_AT) shown.piece = into;
+          shown.scale = between(0.4, 1, Math.abs(2 * t - 1));
+          shown.lift = RISE * Math.sin(Math.PI * t);
+          shown.yaw = t < 1 ? first + 2 * Math.PI * smooth(t) : first;
         });
       } else if (event.type === 'turned') {
         const actor = at(pieces, event.at);
@@ -196,7 +248,7 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
           shown.lift = TURN_LIFT * Math.sin(Math.PI * t);
         });
       } else if (event.type === 'noted') {
-        if (event.hops) add(at(pieces, event.at), end, HOP, (shown, t) => { shown.lift = 0.2 * Math.sin(Math.PI * t); });
+        if (event.hops) add(at(pieces, event.at), changed < 0 ? end : changed, HOP, (shown, t) => { shown.lift = 0.2 * Math.sin(Math.PI * t); });
       } else if (event.type === 'ended') {
         add(at(pieces, event.fallen), end, FALLING, (shown, t) => { shown.fall = t * t; });
       }
@@ -204,9 +256,10 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
     leave(end);
   };
 
+  /** At the end of a step, `t` is exactly 1: the last pose is the one at rest. */
   const show = () => {
     for (const { actor, start, duration, show: pose } of steps) {
-      if (time > start) pose(actor, clamp((time - start) / duration));
+      if (time > start) pose(actor, time >= start + duration ? 1 : (time - start) / duration);
     }
   };
 
@@ -215,7 +268,7 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
     time = end;
     show();
     // A sine does not come back to exactly 0.
-    for (const { actor } of steps) actor.lift = 0;
+    for (const { actor } of steps) if (!actor.gone) actor.lift = 0;
     pieces = pieces.filter(byGone);
     steps = [];
     const events = queue.shift();
