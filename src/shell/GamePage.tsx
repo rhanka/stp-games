@@ -14,6 +14,7 @@ import { closureOf } from './limits/closure';
 import { TimeLeft } from './limits/TimeText';
 import { ChosenPart } from './loading/ChosenPart';
 import { openings } from './loading/opening';
+import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
@@ -45,7 +46,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   const world = worldOf(meta.id);
-  useEffect(() => world && followRound(session, world, sound), [session, world]);
+  useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
   useEffect(() => followPage(sound), []);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
@@ -89,6 +90,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       <HowToPlay
         module={module}
         view={options.vue}
+        part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
         playLabel={inRound ? 'Reprendre' : 'Jouer'}
         onPlay={() => {
           setHelp(false);
@@ -154,6 +156,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             <>
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
+              {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
               {part !== undefined && <ChosenPart id={meta.id} value={part} />}
               <TimeLeft meta={played} />
             </>

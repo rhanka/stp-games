@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module, { STUCK } from './index';
 import { AREAS, BUBBLE, BUTTONS, type Target, VIEW, WAYS } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
+import { FLIGHT, PACKING } from './scene';
 import { en, fr } from './texts';
 
 const { meta } = module;
@@ -276,6 +277,102 @@ it('says what the arrows of the keyboard point at, never how many, and nothing o
   const touched = create({}, 1, '35,14,0,0');
   touch(touched, 'pile');
   expect(touched.status.value).toBe(fr.order);
+});
+
+describe('the sounds', () => {
+  /** The effects of these touches, and of what they set on its way, in 3D or 2D. */
+  const listenTo = (prepared: string, vue = '3d') => {
+    const ear = createEar();
+    const game = module.create(createTestContext({ meta, options: { niveau: '50', vue }, prepared, sound: ear.sound }));
+    return { game, ear, after: (...targets: Target[]) => ear.of(() => { touch(game, ...targets); advance(game, 0.7); }) };
+  };
+
+  it.each(['2d', '3d'])('gives one sound to each action, in %s', (vue) => {
+    const { game, ear, after } = listenTo('28,14,0,0', vue);
+    expect(after('one')).toEqual(['move']);
+    expect(after('five'), 'five marbles at once').toEqual(['move']);
+    expect(after('pile')).toEqual(['move']);
+    expect(after('loose')).toEqual(['card']);
+    expect(after('boxes')).toEqual(['card']);
+    expect(after('open')).toEqual(['card']);
+    expect(after('pack')).toEqual(['pickup']);
+    expect(ear.of(() => advance(game, 5)), 'nothing comes by itself').toEqual([]);
+  });
+
+  it('takes each move back with one sound, also five marbles or a box', () => {
+    const { game, ear, after } = listenTo('28,14,0,0');
+    const moves: Target[] = ['open', 'five', 'pack', 'pile', 'one'];
+    expect(after(...moves)).toEqual(['card', 'move', 'pickup', 'move', 'move']);
+    for (const _ of moves) expect(after('undo')).toEqual(['card']);
+    expect(after('undo'), 'nothing is left').toEqual([]);
+    after('one');
+    expect(ear.of(() => press(game, 'secondary'))).toEqual(['card']);
+  });
+
+  it('has a short and neutral sound for a wrong number, and three notes for the right one, once', () => {
+    const { game, ear, after } = listenTo('35,12,1,1');
+    expect(after('give')).toEqual(['tap']);
+    expect(after('give')).toEqual(['tap']);
+    expect(after('one', 'give')).toEqual(['move', 'step']);
+    expect(ear.of(() => advance(game, 5)), 'the thanks, the delivery, the next customer').toEqual([]);
+    // Ten loose marbles are framed, then taken: still one sound.
+    const other = listenTo('34,14,0,0');
+    touch(other.game, 'open', 'five', 'five', 'one', 'one', 'one', 'one');
+    advance(other.game, 1);
+    expect(other.ear.of(() => { touch(other.game, 'give'); advance(other.game, 5); })).toEqual(['step']);
+  });
+
+  it('knocks for a touch that is refused, and says nothing for one without an answer, or that ends a wait', () => {
+    const { after } = listenTo('14,14,0,0');
+    expect(after('give'), 'an empty counter').toEqual([]);
+    expect(after('boxes', 'loose')).toEqual([]);
+    expect(after('pack')).toEqual(['tap']);
+    expect(after('five')).toEqual(['tap']);
+    expect(after('pile', 'pile')).toEqual(['move', 'tap']);
+    expect(after('open')).toEqual(['tap']);
+    const full = listenTo('30,14,0,0');
+    expect(full.after('open', 'one', 'open', 'pack', 'loose')).toEqual(['card', 'move', 'card', 'pickup', 'card']);
+    expect(full.after('undo'), 'no room on the tray').toEqual(['tap']);
+    const served = listenTo('35,12,1,2');
+    touch(served.game, 'give');
+    advance(served.game, 1);
+    expect(served.after('pile')).toEqual([]);
+  });
+
+  it('packs once while a delivery waits, and the delivery is silent', () => {
+    const { game, ear, after } = listenTo('39,14,0,0');
+    touch(game, 'open', 'pile', 'one', 'one', 'one', 'one', 'give');
+    expect(ear.of(() => advance(game, 4))).toEqual([]);
+    expect(game.status.value).toBe(fr.waiting);
+    expect(after('pile')).toEqual(['tap']);
+    expect(after('undo')).toEqual(['tap']);
+    expect(after('pack')).toEqual(['pickup']);
+    expect(ear.of(() => advance(game, 3))).toEqual([]);
+    expect(game.status.value).toBe(fr.order);
+  });
+
+  it('waits for what is seen: a marble that lands, a box that is full', () => {
+    const { game, ear } = listenTo('38,12,0,0');
+    const waits = (target: Target, time: number, effect: string) => {
+      expect(ear.of(() => { touch(game, target); advance(game, time - 0.04); }), target).toEqual([]);
+      expect(ear.of(() => advance(game, 0.08)), target).toEqual([effect]);
+    };
+    waits('one', FLIGHT, 'move');
+    waits('five', FLIGHT, 'move');
+    waits('pile', FLIGHT, 'move');
+    touch(game, 'open');
+    waits('pack', PACKING, 'pickup');
+  });
+
+  it('keeps the order of the touches of a quick hand: the next one puts the marble down', () => {
+    const { game, ear } = listenTo('35,12,1,1');
+    expect(ear.of(() => { touch(game, 'one', 'undo', 'one', 'give'); advance(game, 5); })).toEqual(['move', 'card', 'move', 'step']);
+  });
+
+  it('is silent at the start', () => {
+    const ear = createEar();
+    expect(ear.of(() => advance(module.create(createTestContext({ meta, sound: ear.sound })), 12))).toEqual([]);
+  });
 });
 
 describe('the helps', () => {

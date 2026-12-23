@@ -8,10 +8,10 @@ import { PAGES } from './chooser';
 import module from './index';
 import { PATH } from './path';
 import { progress } from './progress';
-import { createWorld, ensureRows, requestHop, stepWorld } from './rules';
-import { createStage } from './stage';
+import { createWorld, ensureRows, isMarked, requestHop, stepWorld } from './rules';
+import { createStage, HEIGHTS } from './stage';
 import { fr } from './texts';
-import { createView3D } from './view3d';
+import { createView3D, MARKS, USUAL } from './view3d';
 import { WORLDS } from './worlds';
 
 const { meta } = module;
@@ -26,65 +26,96 @@ beforeEach(() => progress.erase());
 const soft = ({ batches }: RecordingRenderer3D) =>
   batches.filter(({ shape, count }) => count > 0 && ['bevelBox', 'roundedBox', 'sphere', 'cone'].includes(shape)).map(({ shape }) => shape);
 
+/** One test for each look and each world: all of them in one would be longer with each new world. */
+const PLACES = LOOKS.flatMap((look) => WORLDS.map((data) => [look, data.id, data] as const));
+
 describe('the triangle budget', () => {
-  it.each(LOOKS)('holds 400 rows away, veiled chapters included: %s', (look) => {
+  it.each(PLACES)('holds 400 rows away, veiled chapters included: %s, %s', (look, _, data) => {
     let veiled = 0;
-    for (const data of WORLDS) {
-      for (let seed = 1; seed <= 4; seed++) {
-        const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
-        ensureRows(world, 430);
-        const stage = createStage(world, () => 'herisson', () => 'bulles');
-        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
-        const r3 = createRecordingRenderer3D(meta.view);
-        for (let row = 5; row < 400; row += 5) {
-          world.hog.row = row;
-          world.time = row * 1.7;
-          for (let i = 0; i < 40; i++) {
-            stage.update(0.1);
-            view.follow(0.1);
-          }
-          if (stage.veil > 0.99) veiled++;
-          const { triangles, drawCalls } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
-          expect(triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(COURSE[look]);
-          expect(drawCalls).toBeLessThan(200);
-          if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} row ${row}`).toEqual([]);
+    for (let seed = 1; seed <= 4; seed++) {
+      const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
+      ensureRows(world, 430);
+      const stage = createStage(world, () => 'herisson', () => 'bulles');
+      const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      for (let row = 5; row < 400; row += 5) {
+        world.hog.row = row;
+        world.time = row * 1.7;
+        for (let i = 0; i < 40; i++) {
+          stage.update(0.1);
+          view.follow(0.1);
         }
+        if (stage.veil > 0.99) veiled++;
+        const { triangles, drawCalls } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
+        expect(triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(COURSE[look]);
+        expect(drawCalls).toBeLessThan(200);
+        if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} row ${row}`).toEqual([]);
       }
     }
-    expect(veiled).toBeGreaterThan(20);
+    expect(veiled).toBeGreaterThan(5);
   });
 
-  it.each(LOOKS)('holds under a kite, from the hop to the landing: %s', (look) => {
+  it.each(PLACES)('holds under a kite, from the hop to the landing: %s, %s', (look, _, data) => {
     let landings = 0;
-    for (const data of WORLDS) {
-      for (let seed = 1; seed <= 4; seed++) {
-        const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
-        ensureRows(world, 60);
-        const stage = createStage(world, () => 'herisson', () => 'bulles');
-        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
-        const r3 = createRecordingRenderer3D(meta.view);
-        const at = world.rows.findIndex((row) => row.kind === 'meadow' && row.gift?.kind === 'kite');
-        const row = world.rows[at];
-        if (row?.kind !== 'meadow' || !row.gift) throw new Error(`${data.id} ${seed}: no kite`);
-        // The hero comes from the side, over a cell made free.
-        world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
-        world.hog.row = world.best = at;
-        world.hog.x = row.gift.column === 0 ? 1 : row.gift.column - 1;
-        for (let i = 0; i < 40; i++) view.follow(0.1);
-        requestHop(world, row.gift.column === 0 ? 'left' : 'right');
-        for (let i = 0; i < 60 || world.flight; i++) {
-          stepWorld(world, STEP);
-          stage.update(STEP);
-          view.follow(STEP);
-          if (i % 10 !== 0) continue;
-          if (world.flight?.landing) landings++;
-          const { triangles } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
-          expect(triangles, `${data.id} ${seed} step ${i}`).toBeLessThan(COURSE[look]);
-          if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} step ${i}`).toEqual([]);
-        }
+    for (let seed = 1; seed <= 4; seed++) {
+      const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
+      ensureRows(world, 60);
+      const stage = createStage(world, () => 'herisson', () => 'bulles');
+      const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      const at = world.rows.findIndex((row) => row.kind === 'meadow' && row.gift?.kind === 'kite');
+      const row = world.rows[at];
+      if (row?.kind !== 'meadow' || !row.gift) throw new Error(`${data.id} ${seed}: no kite`);
+      // The hero comes from the side, over a cell made free.
+      world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
+      world.hog.row = world.best = at;
+      world.hog.x = row.gift.column === 0 ? 1 : row.gift.column - 1;
+      for (let i = 0; i < 40; i++) view.follow(0.1);
+      requestHop(world, row.gift.column === 0 ? 'left' : 'right');
+      for (let i = 0; i < 60 || world.flight; i++) {
+        stepWorld(world, STEP);
+        stage.update(STEP);
+        view.follow(STEP);
+        if (i % 10 !== 0) continue;
+        if (world.flight?.landing) landings++;
+        const { triangles } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
+        expect(triangles, `${data.id} ${seed} step ${i}`).toBeLessThan(COURSE[look]);
+        if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} step ${i}`).toEqual([]);
       }
     }
     expect(landings).toBeGreaterThan(20);
+  });
+
+  it('counts the marks on the ground of the lanes as they are drawn', () => {
+    /** Most triangles on one lane, for each pattern. */
+    const most: Record<string, number> = {};
+    for (const data of WORLDS) {
+      const world = createWorld(createRandom(1), 'calme', data.course);
+      ensureRows(world, 200);
+      // Bare lanes: what is left is the ground.
+      for (const row of world.rows) if (row.kind !== 'meadow') row.items = [];
+      const stage = createStage(world, () => 'herisson');
+      const view = createView3D(world, { data, look: 'doux', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      for (let row = 0; row < 170; row += 5) {
+        world.hog.row = row;
+        for (let i = 0; i < 40; i++) view.follow(0.1);
+        const boxes = r3.record({ render3d: view.draw } as unknown as GameInstance).shapes('box');
+        for (let index = row; index < row + 12; index++) {
+          const lane = world.rows[index];
+          if (lane.kind === 'meadow') continue;
+          const { pattern } = data.ground[isMarked(lane) ? 'special' : lane.kind]!;
+          const marks = boxes.filter(({ position: [, y, z], size: [, height] }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && height <= 0.1);
+          most[pattern] = Math.max(most[pattern] ?? 0, marks.length * 12);
+        }
+      }
+    }
+    for (const [pattern, triangles] of Object.entries(most)) {
+      const counted = MARKS[pattern as keyof typeof MARKS];
+      expect(triangles, pattern).toBeLessThanOrEqual(counted ?? USUAL);
+      if (counted) expect(triangles, pattern).toBeGreaterThan(counted * 0.85);
+    }
+    expect(Object.keys(most)).toEqual(expect.arrayContaining(Object.keys(MARKS)));
   });
 
   it.each(LOOKS)('holds at every step of the path of rewards: %s', (aspect) => {

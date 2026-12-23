@@ -21,9 +21,10 @@ export interface Tutorial {
   stop(): void;
 }
 
-/** Starts the tutorial of a game, in the given view if it has several. Null when it has none: its rules are shown instead. */
-export function createTutorial(module: GameModule, view?: string): Tutorial | null {
-  const steps = module.meta.tutorial;
+/** Starts the tutorial of a game, in the given view if it has several, and with this part, which must be loaded. Null when it has none: its rules are shown instead. */
+export function createTutorial(module: GameModule, view?: string, part?: string): Tutorial | null {
+  const { tutorial: steps, parts } = module.meta;
+  const chosen = parts && part !== undefined ? { [parts.option]: part } : {};
   if (!steps?.length) return null;
 
   const index = signal(0);
@@ -59,7 +60,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
   const setScene = () => {
     currentGame++; // the game that is leaving no longer counts
     scene = steps.slice(0, index.peek() + 1).findLast((step) => step.start)?.start ?? {};
-    session.start(view === undefined ? scene.options ?? {} : { ...scene.options, vue: view });
+    session.start({ ...scene.options, ...chosen, ...(view === undefined ? {} : { vue: view }) });
   };
 
   const next = () => {

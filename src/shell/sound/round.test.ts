@@ -21,18 +21,20 @@ function setup() {
   };
   const outcome = signal<Outcome | null>(null);
   const tension = signal(0);
+  /** Where the next round takes place. */
+  const at: { place?: string } = {};
   const module: GameModule = {
     meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, energy: 'calm', view: { width: 1, height: 1 } },
-    create: () => ({ status: signal(''), score: signal(null), outcome, tension, input: () => {}, update: () => {}, render: () => {}, dispose: () => {} }),
+    create: () => ({ ...at, status: signal(''), score: signal(null), outcome, tension, input: () => {}, update: () => {}, render: () => {}, dispose: () => {} }),
   };
   const session = createSession(module);
-  const leave = followRound(session, 'jardin', sound);
+  const leave = followRound(session, ({ place }) => (place ? 'fanfare' : 'jardin'), sound);
   const told = (run: () => void) => {
     log.length = 0;
     run();
     return log.filter((line) => !line.startsWith('tension'));
   };
-  return { session, sound, outcome, tension, leave, told, log, cut: () => cut() };
+  return { session, sound, outcome, tension, leave, told, log, at, cut: () => cut() };
 }
 
 it('follows a round from its start to its end', () => {
@@ -50,6 +52,14 @@ it('follows a round from its start to its end', () => {
   outcome.value = null;
   expect(told(session.restart)).toEqual(['open jardin', 'go']);
   expect(told(session.stop)).toEqual(['close']);
+});
+
+it('plays the music of the place of each round', () => {
+  const { session, at, told } = setup();
+  at.place = 'market';
+  expect(told(() => session.start({}))).toEqual(['open fanfare', 'go']);
+  at.place = undefined;
+  expect(told(() => { session.pause(); session.restart(); })).toEqual(['rest', 'open jardin', 'go']);
 });
 
 it('starts the music again with the round, but not when the view of the same round is made again', () => {

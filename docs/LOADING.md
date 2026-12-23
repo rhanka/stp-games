@@ -33,7 +33,7 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has one.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -41,6 +41,12 @@ A game whose options offer several stories or worlds does not download them all:
 | Offline | As the game | Kept from then on, like a large game, and brought to each new version |
 | In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
 | Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
+
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
+device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
+
+"Comment jouer" plays its steps on the part that is chosen, or on the first one while that part is not there.
 
 The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
 "Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
@@ -87,7 +93,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 328 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 342 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -131,7 +137,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | The 3D part, which the games in 3D share | 20 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
-| One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
+| One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, not counted in its game | 15 kB |
@@ -148,14 +154,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 115.1 |
+| Page, with its scripts, styles and two fonts | 116.8 |
 | The 3D part | 19.4 |
-| The sound, engine and music | 10.4 |
-| Painted pictures by day, with the 26 boxes | 220.9 |
-| Painted pictures in the evening, with the same boxes | 229.0 |
-| All of them once, with their addresses | 334.1 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.6 |
-| All the games, with these scripts and the 3D part once | 448.3 |
+| The sound, engine and music | 10.6 |
+| Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
+| Painted pictures in the evening, with the same boxes and parts | 236.5 |
+| All of them once, with their addresses | 341.7 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 22.0 |
+| All the games, with these scripts and the 3D part once | 480.6 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -165,28 +171,28 @@ The games below are without the 3D part.
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | a-sa-place | 28.3 | 17.1 |
-| aligne-4 | 5.6 | 3.6 |
-| asteroides | 26.1 | 23.7 |
-| bond-par-bond | 23.2 | 11.8 |
-| briques | 10.6 | 8.1 |
-| bulles | 21.7 | 21.0 |
-| cascade | 9.1 | 6.2 |
-| course | 19.9 | 17.4 |
-| dames | 28.4 | 11.3 |
-| demineur | 10.1 | 7.2 |
-| dix-par-boite | 23.5 | 12.1 |
-| echecs | 33.7 | 16.7 |
+| aligne-4 | 21.2 | 6.4 |
+| asteroides | 26.5 | 23.8 |
+| bond-par-bond | 23.3 | 11.9 |
+| briques | 10.9 | 8.3 |
+| bulles | 22.0 | 21.1 |
+| cascade | 9.2 | 6.3 |
+| course | 20.2 | 17.6 |
+| dames | 28.7 | 11.4 |
+| demineur | 10.2 | 7.3 |
+| dix-par-boite | 23.6 | 12.2 |
+| echecs | 34.0 | 16.7 |
 | ecris-et-hop | 29.7 | 18.5 |
-| envahisseurs | 24.2 | 21.7 |
-| flipper | 29.9, and 13.4 for its part `ile-au-tresor` | 27.8 |
-| jardin-des-nombres | 7.4 | 4.6 |
-| labyrinthe | 15.0 | 12.5 |
-| mahjong | 15.8 | 14.0 |
-| mot-mystere | 32.5 | 28.9 |
-| paires | 7.9 | 5.9 |
-| petit-saut | 57.0, for a limit of 80 | 55.6 |
-| reversi | 7.4 | 5.4 |
-| serpent | 7.8 | 4.9 |
-| solitaire | 13.4 | 10.5 |
-| sudoku | 14.5 | 11.6 |
-| verger | 18.0 | 15.5 |
+| envahisseurs | 24.5 | 21.9 |
+| flipper | 30.7; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 28.6 |
+| jardin-des-nombres | 7.5 | 4.6 |
+| labyrinthe | 15.1 | 12.6 |
+| mahjong | 15.9 | 14.1 |
+| mot-mystere | 32.5 | 29.0 |
+| paires | 8.0 | 6.0 |
+| petit-saut | 67.0, for a limit of 80 | 65.6 |
+| reversi | 24.2 | 7.8 |
+| serpent | 7.9 | 5.0 |
+| solitaire | 13.5 | 10.6 |
+| sudoku | 14.6 | 11.7 |
+| verger | 18.1 | 15.6 |

@@ -9,7 +9,9 @@ import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { arcOf, blend, type Cut, cutOf, dice, dim, hex, lerp, Painter, type Pen, plankRamp, RAD, times, TURN, VEIL, wireRail } from '../kit';
+import {
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
+} from '../kit';
 import { arch, ENDED, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -33,9 +35,10 @@ const INK = hex('5a3418');
 const RED = hex('b0281e');
 const GOLD = hex('f7c840');
 const colors = {
+  body: 'varnish', quiet: hex('a07a55'),
   wood: hex('4a2b1e'), brass: BRASS, shoulder: hex('6b3f28'), wall: hex('6b3f28'), sling: hex('1f5560'), rope: hex('f0e2bd'),
   flipper: hex('b52f24'), band: hex('f3e6cc'), apron: hex('6b3f28'),
-};
+} as const;
 
 /** The sea bends down with the distance: so it has an end, and the sky begins there. It comes down to the beach too. */
 const SEA = (z: number) => 0.52 - 0.075 * Math.max(0, -z - 1) ** 2 - 0.68 * smooth((z - 1.8) / 2.4);
@@ -49,33 +52,6 @@ const TRAY = 1.8 - SHIP.y;
 const HINGE = 1.9;
 
 // ---------------------------------------------------------------------------------------------------------------- sky, sea, beach
-
-/** Rows of a net over a height: one mesh, with its own light. `fit` moves a place that must not stay where it is. */
-function field(
-  xs: readonly number[], zs: readonly number[], height: (x: number, z: number) => number, keeps: (x: number, z: number) => boolean, fit = (x: number, z: number): Place => [x, z],
-) {
-  const points: number[] = [];
-  const normals: number[] = [];
-  const indices: number[] = [];
-  const e = 0.05;
-  for (const row of zs) for (const column of xs) {
-    const [x, z] = fit(column, row);
-    points.push(x, height(x, z), z);
-    const [a, b] = [(height(x - e, z) - height(x + e, z)) / (2 * e), (height(x, z - e) - height(x, z + e)) / (2 * e)];
-    const length = Math.hypot(a, 1, b);
-    normals.push(a / length, 1 / length, b / length);
-  }
-  const wide = xs.length;
-  for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < wide; i++) {
-    if (!keeps((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue;
-    const at = j * wide + i;
-    indices.push(at, at + 1, at + wide + 1, at, at + wide + 1, at + wide);
-  }
-  return soup(points, normals, indices);
-}
-/** Close steps around the table, and long ones to the sides of a wide screen. */
-const across = (steps: number) => [-60, -40, -28, -20, -15, ...times(steps + 1, (i) => -11.5 + (i * 23) / steps), 15, 20, 28, 40, 60];
-const between = (from: number, to: number, steps: number) => times(steps + 1, (i) => lerp(from, to, i / steps));
 
 const PITCH = 52 * RAD;
 const LENS = lensFor(0.66, 22, PITCH);
@@ -304,14 +280,6 @@ function rose(p: Painter) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- island
-
-function rocks(w: Pen, places: readonly Place[], small: number, large: number, seed: number) {
-  const chance = dice(seed);
-  for (const [x, z] of places) w.at(x, 0, z, () => w.scaled(chance(small, large), chance(small, large) * 0.8, chance(small, large), () => {
-    w.use('stone', blend(STONE, hex('7a7683'), chance() * 0.5), chance(0, 50));
-    w.lump(0, 0.3, 0, 0.6, Math.floor(chance(0, 99)), 11, 0.24);
-  }), chance(0, 6));
-}
 
 function palm(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, high: number, lean: number, turn: number, size: number) {
   w.at(x, y, z, () => w.scaled(size, size, size, () => {
@@ -677,8 +645,8 @@ export function treasureIsland(world: World): Scenery {
       beach(w);
       pier(w, 120, 178);
       pier(w, 21, 58);
-      rocks(w, [[-3.72, 5.2], [-3.72, 6], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25], [-3.3, 4.3], [-3.2, 3.4], [-2.95, 3.7], [-3.15, 2.8]], 0.55, 0.8, 8);
-      rocks(w, [[0.62, 5.3], [3.2, 4.65]], 0.35, 0.45, 5);
+      rocks(w, [[-3.72, 5.2], [-3.72, 6], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25], [-3.3, 4.3], [-3.2, 3.4], [-2.95, 3.7], [-3.15, 2.8]], STONE, 0.55, 0.8, 8);
+      rocks(w, [[0.62, 5.3], [3.2, 4.65]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);
       curve(byId.plank.def.path!, 0.9).forEach(([x, y, z], i, all) => {
@@ -817,14 +785,15 @@ export function treasureIsland(world: World): Scenery {
       r.scale(1 + 0.35 * smooth(told / 0.6), 1, 1 + 0.35 * smooth(told / 0.6));
       show.gold(r);
       r.pop();
-      GATE[3] = 0.2 * glow;
+      const veil = VEILS[cut];
+      GATE[3] = 0.2 * glow * veil.strong;
       r.push();
       r.translate(CAVE.x, 0.42, CAVE.z + 0.34);
       r.rotateX(0.9);
       r.scale(0.64, 1, 0.98);
       r.material('matte');
       r.glow(0.8);
-      r.mesh(VEIL, 0, 0, 0, GATE);
+      r.mesh(veil.mesh, 0, 0, 0, GATE);
       r.pop();
       const flight = since(view, 1);
       if (flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {

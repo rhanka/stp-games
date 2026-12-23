@@ -2,6 +2,7 @@
 import { testTheme } from '../../../core/testing';
 import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
 import type { Level } from '../../../gl3d/quality';
+import { BALLS, hex, VEILS } from '../kit';
 import type { View3D } from '../view3d';
 
 /** Three places of three numbers. */
@@ -32,6 +33,26 @@ export function drawn(view: View3D, scene = openScene()): Triangle[] {
     }
   }
   return out;
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+/** What a frame really draws of the small things that come and go, outside the models. `wake`: colour of the trail. */
+export function loose({ batches }: Pick<Scene, 'batches'>, wake = hex('8fe8f2')) {
+  const seen = { discs: 0, bubbles: 0, sparks: 0, balls: 0, lamps: 0 };
+  for (const { shape, mesh, model, data, count } of batches) {
+    if (model) continue;
+    const veil = VEILS.some((one) => one.mesh === mesh);
+    const ball = BALLS.some((one) => one === mesh);
+    for (let n = 0; n < count; n++) {
+      const [width, , , , red, green, blue, , , , glow, halo] = data.subarray(n * INSTANCE_FLOATS + 12, (n + 1) * INSTANCE_FLOATS);
+      if (ball) seen.balls++; // a ball under something is drawn twice
+      else if (veil && near(glow, 0.6)) seen.discs++;
+      else if (veil && near(glow, 0.4)) seen.lamps++;
+      else if ((shape === 'box' || shape === 'bevelBox') && near(glow, 0.6)) seen.sparks++;
+      else if (halo > 0 && width < 0.33 && [red, green, blue].every((part, i) => near(part, wake[i]))) seen.bubbles++;
+    }
+  }
+  return seen;
 }
 
 /** The nearest place of a triangle to a point, as a distance. */
