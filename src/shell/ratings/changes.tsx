@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Button } from '../components';
+import { useHold } from '../hold';
 import { ratings, sameRating, type Rating } from './store';
 import { texts } from './texts';
 
@@ -52,6 +53,7 @@ export function useRatingChanges(gameId: string): RatingChanges {
 
 /** Says what just changed, with its undo. There is no time limit. Always in the page, so that the text is announced. */
 export function RatingNews({ last, onUndone }: { last: Pick<LastChange, 'news' | 'undo'> | null; onUndone(): void }) {
+  useHold(last?.undo !== undefined);
   return (
     <div class="rating-news">
       <p role="status">{last?.news}{last?.news && !ratings.kept.value && ` ${texts.notKept}`}</p>

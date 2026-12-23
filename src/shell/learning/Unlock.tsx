@@ -1,6 +1,7 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
+import { useHold } from '../hold';
 import { isAnswer, makeProblem, recentErrors, waitAfter, waitLeft } from './adult';
 import { GIFTS, inMinutes } from './minutes';
 import { learning } from './store';
@@ -9,6 +10,7 @@ import { useClock } from './useClock';
 
 /** The question for adults: a calculation, or the code they chose. */
 export function Unlock({ onUnlock }: { onUnlock(): void }) {
+  useHold();
   const { settings: { code }, errors, failedAt } = learning.state.value;
   const [problem, setProblem] = useState(() => makeProblem(Math.random));
   const [typed, setTyped] = useState('');

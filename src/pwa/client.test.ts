@@ -16,6 +16,7 @@ class FakeRegistration extends EventTarget {
   installing: FakeWorker | null = null;
   waiting: FakeWorker | null = null;
   active: FakeWorker | null = null;
+  update = async () => {};
 }
 
 async function follow(registration: FakeRegistration) {
