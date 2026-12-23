@@ -12,11 +12,13 @@ export interface Seen {
   has(id: string): boolean;
   /** Seconds since the scene opened. Reduced motion: a time when all that moves has settled. */
   readonly time: number;
+  /** The thing that the hand moves or throws: where it is, and the way behind it. */
+  readonly move?: { readonly x: number; readonly y: number; readonly trail: readonly (readonly [number, number])[]; readonly there: boolean };
 }
 
 export interface Picture {
   draw(r: Renderer, see: Seen): void;
-  /** Touch areas by step, in reading order. */
+  /** Touch areas by step, in reading order. Two steps with the same area follow each other: the page shows the last one offered. */
   spots?: Readonly<Record<string, Rect>>;
 }
 
