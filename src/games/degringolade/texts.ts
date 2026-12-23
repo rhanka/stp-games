@@ -10,8 +10,9 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { level: string; pilot: string; kart: string };
+  options: { level: string; laps: string; pilot: string; kart: string };
   levels: Record<Level, string>;
+  laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
   karts: Record<KartId, string>;
   gadgets: Record<GadgetId, string>;
@@ -49,10 +50,11 @@ const fr: Texts = {
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
-    'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours.',
+    'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
-  options: { level: 'Vitesse', pilot: 'Pilote', kart: 'Bolide' },
+  options: { level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
+  laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
   karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
@@ -99,10 +101,11 @@ const en: Texts = {
     'The red chevrons on the ground give a boost, and the nuts raise your speed.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'Your best time is kept: next time, you race against your ghost.',
-    'At the start, put your thumb down just before the green light to leave faster. A race has three laps.',
+    'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
-  options: { level: 'Speed', pilot: 'Driver', kart: 'Racer' },
+  options: { level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
+  laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
   karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },

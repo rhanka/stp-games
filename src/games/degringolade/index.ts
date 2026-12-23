@@ -13,7 +13,7 @@ import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
 import { createSteps, SCENES } from './tutorial';
-import { type KartId, type Level, type PilotId, type RaceEvent, stageOf } from './state';
+import { type KartId, LAPS, type Level, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
 import { createWorld, type Part } from './world';
@@ -41,6 +41,7 @@ const meta: GameMeta = {
   tutorial: createSteps(texts),
   options: [
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
+    { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: (['nox', 'vesper', 'bison', 'moka', 'suie', 'remi', 'croc'] as const).map((value) => ({ value, label: texts.pilots[value] })), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: (['lame', 'frelon', 'bulldog', 'comete'] as const).map((value) => ({ value, label: texts.karts[value] })), default: 'lame' },
   ],
@@ -64,10 +65,10 @@ const smooth = (share: number): number => {
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
 function create(ctx: GameContext): GameInstance {
-  const { vitesse, pilote, bolide } = ctx.options;
+  const { vitesse, tours, pilote, bolide } = ctx.options;
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
-  const race = createRace({ circuit: 'paris', level: vitesse as Level, seed: Math.floor(ctx.random() * 1e6), karts: others });
+  const race = createRace({ circuit: 'paris', level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
   const seat = START;
   const lesson = ctx.prepared === undefined ? undefined : SCENES[ctx.prepared];
   const mine = race.karts[seat];
@@ -83,7 +84,7 @@ function create(ctx: GameContext): GameInstance {
     if (ctx.prepared === 'cube') [mine.gadget, mine.count] = ['canette', 1];
   }
   // The race of the best time, seen again beside this one.
-  const best = lesson === undefined ? bestOf(race.circuit, race.level) : null;
+  const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps) : null;
   const replay = best && readTrace(best.trace);
   const trace = createTrace();
   const mark: Mark = { s: 0, d: 0, y: 0 };
@@ -203,14 +204,14 @@ function create(ctx: GameContext): GameInstance {
       bannered -= dt;
       hint.value = worded(advise());
       const lap = lapOf(race, mine);
-      tension.value = race.time < 0 ? 0 : lap === race.laps ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
+      tension.value = race.time < 0 ? 0 : mine.s > (race.laps - (race.laps === 1 ? 0.4 : 1)) * track.length ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
       if (race.time >= 0) status.value = texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
         if (lesson === undefined) {
           const record = !best || mine.finish < best.time;
           praise = record ? texts.record : texts.best(texts.seconds(best.time));
-          if (record) saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text });
+          if (record) saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text }, race.laps);
         }
         order = race.karts.map((_, i) => i).sort((a, b) => race.karts[a].rank - race.karts[b].rank).slice(0, 3);
         for (const one of show.sparks) one.life = 0;

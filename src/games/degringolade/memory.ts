@@ -1,5 +1,5 @@
 /** The best time of each circuit and speed, and the race that made it: one entry on this device, no network. Without it, nothing is lost but the ghost. */
-import type { KartId, Level, PilotId } from './state';
+import { type KartId, LAPS, type Level, type PilotId } from './state';
 
 export const KEY = 'stp-games.degringolade';
 const VERSION = 1;
@@ -12,7 +12,8 @@ const MIDDLE = 100;
 export interface Best { readonly time: number; readonly kart: KartId; readonly pilot: PilotId; readonly trace: string }
 export interface Mark { s: number; d: number; y: number }
 
-const keyOf = (circuit: string, level: Level) => `${circuit}/${level}`;
+/** A race of another length has its own best time. */
+const keyOf = (circuit: string, level: Level, laps: number) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}`;
 
 function readAll(): Record<string, Best> {
   try {
@@ -23,14 +24,14 @@ function readAll(): Record<string, Best> {
   }
 }
 
-export function bestOf(circuit: string, level: Level): Best | null {
-  const best = readAll()[keyOf(circuit, level)];
+export function bestOf(circuit: string, level: Level, laps = LAPS): Best | null {
+  const best = readAll()[keyOf(circuit, level, laps)];
   return best && typeof best.time === 'number' && best.time > 0 && typeof best.trace === 'string' ? best : null;
 }
 
-export function saveBest(circuit: string, level: Level, best: Best): void {
+export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level)]: best } }));
+    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps)]: best } }));
   } catch {
     // No room, or no storage: the race was run all the same.
   }

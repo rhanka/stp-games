@@ -29,6 +29,9 @@ it('keeps one best race for each circuit and speed', () => {
   saveBest('paris', 'fou', { ...best, time: 80 });
   expect(bestOf('paris', 'normal')).toEqual(best);
   expect(bestOf('paris', 'fou')?.time).toBe(80);
+  saveBest('paris', 'fou', { ...best, time: 30 }, 1);
+  expect(bestOf('paris', 'fou')?.time).toBe(80);
+  expect(bestOf('paris', 'fou', 1)?.time).toBe(30);
 });
 
 it('forgets what it cannot read, and never stops a race', () => {

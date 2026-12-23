@@ -60,7 +60,7 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
     const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
-    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person]);
+    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], LEVELS[race.level].pace);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }

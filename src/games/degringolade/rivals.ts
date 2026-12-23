@@ -15,8 +15,8 @@ export function createMind(seed: number, skill: number): Mind {
 }
 
 /** 4 % at most, by the gap with the first person: nobody is waited for in plain sight. */
-export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null): number =>
-  0.965 + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) : 0);
+export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: number): number =>
+  pace + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) : 0);
 
 const command: Command = { pull: 0, slide: false, use: false, held: false };
 
