@@ -5,10 +5,10 @@ import { pickGround } from '../../gl3d/picking';
 import { WOODS } from '../../gl3d/places/table';
 import { createRoomOf, type Room } from '../../gl3d/toys/paints';
 import { createTableCamera, drawTable, drawToyShadow, type Laid, layOn, settingOf } from '../../gl3d/toys/table';
-import { drawToy, type Toy } from '../../gl3d/toys/toy';
+import { drawToy } from '../../gl3d/toys/toy';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DROP } from './art';
-import { SHELF_Z } from './garden';
+import { measured, SHELF_Z } from './garden';
 import { boxRects, FRAME, GROUND, METRE, PITCH, RAIL, trayRect, VIEW } from './layout';
 import { BOARD, compose, RIVER, ROAD, type Shown, skyFor } from './stage';
 import { createSkies, grassOf, litTile, type Skies, skyOf, tilesOf } from './view';
@@ -17,7 +17,6 @@ const TABLE = -0.34;
 const RAIL_TOP = TABLE + 0.14;
 const TILE = 0.2;
 const TILE_TOP = RAIL_TOP + TILE;
-const NIGHTS = 8;
 /** Height of the painted sky, and how much it shines: the light comes from behind it, and it must throw no shadow on the lawn. */
 const SKY = 3.62;
 const PAINTED = 0.62;
@@ -26,18 +25,10 @@ const STARS = [[-3.3, 1.5], [-0.5, 2.9], [0.5, 2.2], [1.3, 3.05], [2.1, 2.5], [2
 /** Discs of the two clouds: x, height and radius. */
 const CLOUDS = [[1.7, 2.62, 0.2], [1.98, 2.7, 0.29], [2.3, 2.62, 0.21], [-0.1, 2.98, 0.15], [0.12, 3.04, 0.2], [0.35, 2.98, 0.14]] as const;
 
-interface Tones { room: Room; skies: Skies; well: Color; lamplight: Color; valance: Color; fold: Color; beam: Color }
+interface Tones { room: Room; skies: Skies; well: Color; valance: Color; fold: Color; beam: Color }
 
-const feet = new Map<Toy, number>();
 /** Width of a toy near the ground: its shadow. */
-function footOf(toy: Toy): number {
-  let foot = feet.get(toy);
-  if (foot === undefined) {
-    foot = Math.max(0.2, ...toy.parts.filter(({ y, height }) => y - height / 2 < 0.3).map(({ x, width }) => 2 * Math.abs(x) + width));
-    feet.set(toy, foot);
-  }
-  return foot;
-}
+const footOf = measured(({ parts }) => Math.max(0.2, ...parts.filter(({ y, height }) => y - height / 2 < 0.3).map(({ x, width }) => 2 * Math.abs(x) + width)));
 
 export interface View3D { draw(r3: Renderer3D): void }
 
@@ -79,7 +70,7 @@ export function createView3D(shown: Shown): View3D {
   };
 
   const drawLand = (r3: Renderer3D, glow: number, glowAt: number, still: boolean) => {
-    const { room: { paints }, skies, lamplight, valance, fold, beam } = tones;
+    const { room: { paints }, skies, valance, fold, beam } = tones;
     const { obstacle } = shown;
     const depth = BOARD.front - BOARD.back;
     const z = (BOARD.front + BOARD.back) / 2;
@@ -151,7 +142,7 @@ export function createView3D(shown: Shown): View3D {
       r3.box(0, 0.005, (ROAD.back + ROAD.front) / 2, wide, 0.04, ROAD.front - ROAD.back, skies.road, 0.01);
       for (let i = 0; i < 8; i++) if (Math.abs(-4.2 + i * 1.2) < wide / 2) r3.box(-4.2 + i * 1.2, 0.027, 0.06, 0.6, 0.008, 0.07, paints.white.face);
     }
-    if (glow > 0) r3.cylinder(glowAt, 0.012, -0.6, 1.62 * glow, 0.012, lamplight);
+    if (glow > 0) r3.cylinder(glowAt, 0.012, -0.6, 1.62 * glow, 0.012, skies.lit);
   };
 
   return {
@@ -161,7 +152,7 @@ export function createView3D(shown: Shown): View3D {
         const room = roomOf(theme);
         const skies = createSkies(room);
         tones = {
-          room, skies, well: mix(WOODS.table, room.ink, 0.5), lamplight: mix(skies.nightGrass[NIGHTS], room.paints.yellow.face, 0.5),
+          room, skies, well: mix(WOODS.table, room.ink, 0.5),
           valance: mix(room.paints.red.face, room.ink, 0.4), fold: mix(room.paints.red.face, room.ink, 0.22), beam: mix(room.paints.wood.face, room.ink, 0.35),
         };
       }

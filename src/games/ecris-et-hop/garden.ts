@@ -13,21 +13,20 @@ export const rowsFor = (count: number): number => (count <= 5 ? 1 : count <= 10 
 /** Metres from a shelf to the next one. */
 export const stepFor = (count: number): number => (rowsFor(count) === 3 ? 1.15 : 1.5);
 
-const sizes = new Map<Toy, { left: number; right: number; height: number }>();
-/** From the middle of a toy to its sides, and its height. */
-export function sizeOf(toy: Toy): { readonly left: number; readonly right: number; readonly height: number } {
-  let size = sizes.get(toy);
-  if (!size) {
-    size = { left: 0.1, right: 0.1, height: 0.1 };
-    for (const { x, y, width, height } of toy.parts) {
-      size.left = Math.max(size.left, width / 2 - x);
-      size.right = Math.max(size.right, width / 2 + x);
-      size.height = Math.max(size.height, y + height / 2);
-    }
-    sizes.set(toy, size);
-  }
-  return size;
+/** Measures each toy once. */
+export function measured<T>(measure: (toy: Toy) => T): (toy: Toy) => T {
+  const known = new Map<Toy, T>();
+  return (toy) => {
+    if (!known.has(toy)) known.set(toy, measure(toy));
+    return known.get(toy)!;
+  };
 }
+/** From the middle of a toy to its sides, and its height. */
+export const sizeOf = measured(({ parts }): { readonly left: number; readonly right: number; readonly height: number } => ({
+  left: Math.max(0.1, ...parts.map(({ x, width }) => width / 2 - x)),
+  right: Math.max(0.1, ...parts.map(({ x, width }) => width / 2 + x)),
+  height: Math.max(0.1, ...parts.map(({ y, height }) => y + height / 2)),
+}));
 
 const spot = { x: 0, lift: 0, scale: 0 };
 /** Place of a thing, from the left to the right and from the top to the bottom, and its size there. The same object at each call: read it at once. */
