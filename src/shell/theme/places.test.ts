@@ -21,9 +21,14 @@ it('has a painted box for each game, except for the drafts and for those of the 
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual([]);
 });
 
+/** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
+const WITHOUT_PICTURE = ['echecs-apprendre'];
+
 it('has a picture for each part of a game, the same in both lights, and no other', () => {
   expect(parts.length).toBeGreaterThan(1);
-  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(parts.map((part) => `part-${part}.webp`).sort());
+  expect(parts).toEqual(expect.arrayContaining(WITHOUT_PICTURE));
+  const shown = parts.filter((part) => !WITHOUT_PICTURE.includes(part));
+  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(shown.map((part) => `part-${part}.webp`).sort());
 });
 
 it('has, by day and in the evening, everything that a screen can ask for', () => {

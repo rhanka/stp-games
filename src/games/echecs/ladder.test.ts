@@ -35,7 +35,7 @@ it.each([[2, 1], [3, 2], [4, 3], [5, 4]])('rung %s wins most of its games agains
 }, 30_000);
 
 /**
- * The measure of docs/CHESS_LADDER.md, by hand after a change of the search: LADDER="10 9" SECONDS=50 FROM=0 npx vitest run ladder.
+ * The measure of docs/CHESS_LADDER.md, by hand after a change of the search: LADDER="10 9" SECONDS=50 FROM=0 npx vitest run --reporter=verbose ladder.
  * FROM is the number of the first game: a next run goes on from there.
  */
 it.runIf(process.env.LADDER)('measures one rung against another', () => {

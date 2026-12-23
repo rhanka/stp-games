@@ -25,7 +25,7 @@ Each game starts with four moves drawn at random, and each start is played with 
 Before, Moyen won 200 games out of 200 against Facile, and Difficile 196 against Moyen.
 
 The steps are nearly equal, and a little higher than the 60 to 70 % first aimed at: the distance between the old Facile and the old Difficile is too great for nine
-smaller steps. Thirteen rungs would give about 68 %; ten rungs at 70 % would need to leave out one end.
+smaller steps. Thirteen rungs would give about 69 %; ten rungs at 70 % would need to leave out one end.
 
 These figures compare the computer with itself. They say nothing of a rating, nor of the strength of a person.
 
@@ -34,7 +34,7 @@ These figures compare the computer with itself. They say nothing of a rating, no
 After any change of the search, one pair at a time:
 
 ```sh
-LADDER="10 9" SECONDS=50 FROM=0 nice -n 15 npx vitest run src/games/echecs/ladder.test.ts
+LADDER="10 9" SECONDS=50 FROM=0 nice -n 15 npx vitest run --reporter=verbose src/games/echecs/ladder.test.ts
 ```
 
 `FROM` is the number of the first game: give the next one to go on. The first seeds are 1000 for the starts and 5000 for the rungs. Without `LADDER`, the test plays 60 games
