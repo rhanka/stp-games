@@ -133,7 +133,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(aspect === 'doux' ? 48_000 : 30_000);
+    expect(most).toBeLessThan(aspect === 'doux' ? 49_000 : 33_000);
     expect(most).toBeGreaterThan(5_000);
   });
 

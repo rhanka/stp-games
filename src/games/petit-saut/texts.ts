@@ -1,4 +1,5 @@
 /** Every text of the game, except those of a world, which are in its own file. A status has 38 characters at most: one line at 360 px. */
+import type { Idea } from './chapters';
 import type { HeroId } from './heroes';
 import { WORLDS } from './worlds';
 import type { WorldId } from './worlds/ids';
@@ -23,6 +24,9 @@ export interface Texts {
   /** Helps of the moment, shown by the shell: 60 characters at most. */
   hint: string;
   chooseHint: string;
+  /** Names of the chapters that every world has, then the help while one lasts. */
+  ideas: Record<Exclude<Idea, 'twist' | 'veil'>, string>;
+  chapter: (number: number, name: string, also: string | null) => string;
   heroes: Record<HeroId, HeroTexts>;
   /** Buttons in the canvas. */
   choose: string;
@@ -53,6 +57,8 @@ export const fr: Texts = {
     'Sur un chemin, passe entre ce qui roule.',
     'Sur l’eau, saute sur ce qui flotte : tu avances avec.',
     'Sur l’herbe, la neige ou le quai, rien ne presse : prends le temps de regarder.',
+    'Le voyage a des chapitres : un effort, puis une pause. La vitesse monte très doucement.',
+    'Un rebond te lance par-dessus la rangée suivante.',
     ...WORLDS.map(({ texts }) => texts.fr.twist),
     'Le score est la rangée la plus lointaine atteinte.',
     'Les rangées et les lanternes ramassées ouvrent de nouveaux héros. Ils restent sur cet appareil.',
@@ -64,6 +70,10 @@ export const fr: Texts = {
   blocked: 'Passage fermé : essaie un autre côté.',
   hint: 'Touche le décor ou presse Entrée pour sauter.',
   chooseHint: 'Flèches pour changer de héros, Entrée pour jouer.',
+  ideas: {
+    calm: 'Pause tranquille', river: 'Grande rivière', road: 'Longue route', springs: 'Rebonds en chaîne', narrow: 'Passage étroit', crowd: 'Il y a foule',
+  },
+  chapter: (number, name, also) => `Chapitre ${number} : ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hérisson', rest: 'Le hérisson se met en boule.' },
     lapin: { name: 'Lapin', rest: 'Le lapin fait une sieste sur le dos.' },
@@ -103,6 +113,8 @@ export const en: Texts = {
     'On a path, go between the things that roll.',
     'On the water, hop onto what floats: it carries you.',
     'On grass, snow or the quay there is no hurry: take the time to look.',
+    'The journey has chapters: an effort, then a rest. The speed grows very gently.',
+    'A spring throws you over the next row.',
     ...WORLDS.map(({ texts }) => texts.en.twist),
     'The score is the furthest row reached.',
     'Rows and gathered lanterns open new heroes. They stay on this device.',
@@ -114,6 +126,8 @@ export const en: Texts = {
   blocked: 'Closed: try another side.',
   hint: 'Tap the scene or press Enter to hop.',
   chooseHint: 'Arrows to change hero, Enter to play.',
+  ideas: { calm: 'Quiet rest', river: 'Wide river', road: 'Long road', springs: 'Chain of springs', narrow: 'Narrow passage', crowd: 'A crowd' },
+  chapter: (number, name, also) => `Chapter ${number}: ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hedgehog', rest: 'The hedgehog rolls up in a ball.' },
     lapin: { name: 'Rabbit', rest: 'The rabbit takes a nap on its back.' },

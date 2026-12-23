@@ -12,6 +12,8 @@ export interface WorldTexts {
   record: string;
   /** Status for the row ahead: 38 characters at most. */
   ahead: { meadow: string; path: string; stream: string; special: string };
+  /** Names of the two chapters that only this world has: its rule, and the veil that hides the far rows. 24 characters at most. */
+  chapters: { twist: string; veil: string };
   /** Status when the hero falls in the water: 38 characters at most. */
   splash: string;
   /** The small rule of this world, in one sentence for the game page. */
@@ -64,6 +66,8 @@ export interface WorldData {
     /** A night does not get darker with the dark theme. */
     night?: boolean;
   };
+  /** Dusk, snow or mist: the far rows fade into this colour during a veiled chapter. */
+  veil: number;
   ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice or belt. */ special?: Ground };
   /** Dust under the feet, then water. */
   dust: number;
@@ -88,8 +92,8 @@ export interface WorldData {
   behind: readonly Prop[];
   /** Taller things further away. */
   far: readonly Prop[];
-  /** Under the hero that it throws. Only for a world with springs. */
-  spring?: Prop;
+  /** Under the hero that it throws. */
+  spring: Prop;
   /** Crosses the sky from time to time. */
   flyer: { rig: Rig; height: number; speed: number; flap: number; size: number };
 }

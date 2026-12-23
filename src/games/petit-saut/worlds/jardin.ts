@@ -386,6 +386,7 @@ export const jardin: WorldData = {
         stream: 'Ruisseau devant : saute sur un tronc.',
         special: 'Chemin devant : évite les charrettes.',
       },
+      chapters: { twist: 'Champignons', veil: 'La nuit tombe' },
       splash: 'Plouf ! Tout va bien, ça flotte.',
       twist: 'Au jardin, le champignon violet te lance par-dessus la rangée suivante.',
     },
@@ -398,6 +399,7 @@ export const jardin: WorldData = {
         stream: 'Stream ahead: hop onto a log.',
         special: 'Path ahead: keep clear of the carts.',
       },
+      chapters: { twist: 'Mushrooms', veil: 'Night is falling' },
       splash: 'Splash! All is well, it floats.',
       twist: 'In the garden, the purple mushroom throws you over the next row.',
     },
@@ -405,6 +407,7 @@ export const jardin: WorldData = {
   light: {
     sun: [-0.8, 0.75, -0.35], ambient: 0.6, sky: 0xffd9a0, fog: { near: 20, far: 33 }, shadow: 0x4a2c52, shadowStrength: 0.34, glow: 0xffd66b,
   },
+  veil: 0x3d2c5e,
   ground: {
     meadow: { base: 0xa9c65c, other: 0x9cbb52, side: 0x86a848, mark: 0x7d9e42, pattern: 'patches' },
     path: { base: 0xe3b577, other: 0xdaa968, side: 0xcb9a5c, mark: 0xc48f52, pattern: 'ruts' },

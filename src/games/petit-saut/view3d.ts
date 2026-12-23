@@ -2,14 +2,15 @@
  * The world with real volumes. One column or one row is one metre: x is the column, row n lies at z = -n.
  * The camera follows from behind, so the directions on the screen are those of the 2D view.
  */
-import type { Renderer, Theme } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { HERO_ART } from './art/heroes';
 import { drawModel, type Model, paint } from './art/model';
-import { build, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose } from './art/twin';
+import { build, buildFar, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose } from './art/twin';
 import { drawSpeck } from './effects';
+import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { poseHero } from './motion';
@@ -49,11 +50,16 @@ const SIGN_Y = 1.05;
 const SIGN_BACK = 0.47;
 const SIGN_TEXT = 0.42;
 
+/** Fog of a veiled chapter, in metres from the eye: the hero and three rows ahead stay clear, eight rows ahead are gone. */
+const VEIL = { near: 19.8, far: 25 } as const;
+
 /** Radians to turn a model that looks along +x. */
 export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2, right: 0 };
 
 interface Built {
   model: Model;
+  /** For the far rows. */
+  lean: Model;
   shade: Prop['shade'];
   glow: number;
 }
@@ -67,7 +73,7 @@ interface Models {
   sides: Built[];
   behind: Built[];
   far: Built[];
-  spring: Built | null;
+  spring: Built;
   lantern: Built;
   flyer: BuiltRig;
   hero: BuiltRig;
@@ -78,7 +84,10 @@ const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
 function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
-  const make = (prop: Prop): Built => ({ model: build(prop, look), shade: prop.shade, glow: prop.glow ?? 0 });
+  const make = (prop: Prop): Built => {
+    const model = build(prop, look);
+    return { model, lean: buildFar(prop, look, model), shade: prop.shade, glow: prop.glow ?? 0 };
+  };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
   for (const belt of data.course.belts ? [false, true] : [false]) {
@@ -95,7 +104,7 @@ function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
     sides: data.sides.map(make),
     behind: data.behind.map(make),
     far: data.far.map(make),
-    spring: data.spring ? make(data.spring) : null,
+    spring: make(data.spring),
     lantern: make(LANTERN),
     flyer: buildRig(data.flyer.rig, look),
     hero: buildRig(HERO_ART[hero].rig, look),
@@ -146,6 +155,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let theme: Theme | null = null;
   let tones: Tones;
   let scene: SceneLook;
+  /** Written again for each picture: the sky of now, and how far one sees. */
+  const sky: [number, number, number, number] = [0, 0, 0, 1];
+  const fog = { near: 0, far: 0, color: sky as Color };
   const point: MutableVec3 = [0, 0, 0];
 
   const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * ASIDE;
@@ -160,16 +172,28 @@ export function createView3D(world: World, init: ViewInit): View3D {
     theme = next;
     tones = createTones(data, next);
     scene = {
-      background: tones.sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow,
-      fog: { near: data.light.fog.near, far: data.light.fog.far, color: tones.sky },
+      background: sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow, fog,
     };
     const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer } = models;
-    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern];
-    if (spring) all.push(spring);
-    for (const { model } of all) paint(model, tones.colorOf);
+    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring];
+    for (const { model, lean } of all) {
+      paint(model, tones.colorOf);
+      if (lean !== model) paint(lean, tones.colorOf);
+    }
     paintRig(flyer, tones.colorOf);
     paintHero();
   };
+
+  const drawVeil = () => {
+    const { veil } = stage;
+    for (let i = 0; i < 3; i++) sky[i] = tones.sky[i] + (tones.veil[i] - tones.sky[i]) * veil;
+    const { near, far } = data.light.fog;
+    fog.near = near + (VEIL.near - near) * veil;
+    fog.far = far + (VEIL.far - far) * veil;
+  };
+
+  /** Last row with its small decor and details: further away they are a few pixels wide. */
+  let detailed = 0;
 
   /** Shadow of a thing on the surface at `y`: longer when it is tall, always to the lower right. */
   const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
@@ -179,7 +203,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
-  const put = (r3: Renderer3D, { model, shade, glow }: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
+  const put = (r3: Renderer3D, { model, lean, shade, glow }: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow > 0) {
       r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
@@ -188,7 +212,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     r3.push();
     r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
-    drawModel(r3, model);
+    drawModel(r3, -z > detailed ? lean : model);
     r3.pop();
   };
 
@@ -295,7 +319,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         put(r3, models.blocks[block], column, y, z);
         continue;
       }
-      if (column === meadow.spring || column === meadow.lantern) continue;
+      if (column === meadow.spring || column === meadow.lantern || index > detailed) continue;
       const seed = scatter(index, column);
       if (seed % 3 !== 0) continue;
       const { model } = models.decor[seed % models.decor.length];
@@ -304,7 +328,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       drawModel(r3, model);
       r3.pop();
     }
-    if (meadow.spring >= 0 && models.spring) {
+    if (meadow.spring >= 0) {
       // It bends under the hero, then swings back.
       const { hop } = world.hog;
       const thrown = hop && hop.fromRow === index && hop.toRow === index + 2 && !still ? Math.min(1, hop.elapsed / hop.time) : 1;
@@ -359,6 +383,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
           put(r3, built, x, y, z, backwards, step);
+          // A lamp in front shows what comes through the veil, and which way it goes.
+          if (stage.veil > 0.3) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + 0.3), y + 0.02, z, 0.42, 0.012, tones.glow);
         } else {
           drawFloat(r3, built, item, x, z, backwards, still, i);
         }
@@ -395,6 +421,22 @@ export function createView3D(world: World, init: ViewInit): View3D {
     r3.box(0, 0, 0, 0.96, 0.58, 0.07, wood, cubes ? 0 : 0.03);
     r3.box(0, 0, 0.02, 0.84, 0.46, 0.07, r3.theme.raised);
     r3.pop();
+  };
+
+  /** Two posts and a string of pennants where an effort begins: the hero walks under it. */
+  const drawGate = (r3: Renderer3D, index: number) => {
+    const z = -index - 0.44;
+    for (let side = -1; side <= 1; side += 2) {
+      const x = MIDDLE + side * (COLUMNS / 2 + 0.02);
+      r3.box(x, 0.9, z, 0.09, 1.5, 0.09, tones.bank);
+      r3.box(x, 1.68, z, 0.16, 0.16, 0.16, tones.specks.star);
+    }
+    r3.box(MIDDLE, 1.6, z, COLUMNS, 0.035, 0.035, tones.bank);
+    for (let i = 0; i < COLUMNS * 2 - 1; i++) {
+      const color = i % 3 === 0 ? r3.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r3.theme.pieces[3];
+      r3.box(i / 2 - 0.0, 1.5, z, 0.26, 0.16, 0.03, color);
+      r3.box(i / 2 - 0.0, 1.38, z, 0.12, 0.1, 0.03, color);
+    }
   };
 
   /** A ribbon of two tones on the ground behind the best row, with a small flag at both ends. */
@@ -479,7 +521,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (r3.theme !== theme) useTheme(r3.theme);
       const still = r3.reducedMotion;
       if (still) camera.moveTo(goalX(), 0, goalZ(0));
+      drawVeil();
       r3.begin(camera, scene);
+      detailed = middleRow() + 1;
+      const { chapters } = world.outline;
+      for (let at = chapterAt(world.outline, lastRow()); at > 0 && chapters[at].from > firstRow(); at--) {
+        if (chapters[at].idea !== 'calm') drawGate(r3, chapters[at].from - 1);
+      }
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
         const sight = sightAt(index - middleRow());

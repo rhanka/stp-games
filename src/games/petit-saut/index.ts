@@ -1,6 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import type { Look } from './art/twin';
+import { chapterAt, type Idea } from './chapters';
 import { type Answer, createChooser, drawChooseButton } from './chooser';
 import { CHOOSE, inside, padAt, VIEW } from './layout';
 import type { HeroId } from './heroes';
@@ -78,6 +79,19 @@ function create(ctx: GameContext): GameInstance {
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
+  };
+
+  const nameOf = (idea: Idea) => (idea === 'twist' || idea === 'veil' ? words.chapters[idea] : texts.ideas[idea]);
+  /** Number of the chapter that the help names, or -1. */
+  let told = -1;
+  /** Efforts and rests have one number for both: the player counts the gates. */
+  const tellChapter = () => {
+    const { outline } = world;
+    const at = chapterAt(outline, world.hog.row);
+    if (at === told) return;
+    told = at;
+    const { idea, also } = outline.chapters[at];
+    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), nameOf(idea), also && nameOf(also));
   };
 
   const status = signal(describe());
@@ -216,7 +230,7 @@ function create(ctx: GameContext): GameInstance {
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = world.best;
-    if (world.best > 0) hint.value = '';
+    if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
     if (world.tally.lanterns !== lanterns) keep();
     if (isOver(world)) outcome.value = conclude();

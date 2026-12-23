@@ -7,8 +7,12 @@
  *
  * Each world adds one small rule, given by its `Course`: springs, ice, belts or dives. They are properties of the rows, known by
  * the planner, so the proof that there is always a way through holds for every world.
+ *
+ * What comes, in which order and how dense it is, is decided in chapters.ts. The traffic of a group of lanes goes a little faster
+ * further on: all its periods are divided by the same `haste`, so its cycle is shorter and the proof still holds.
  */
 import { randomInt } from '../../core/random';
+import { type Chapter, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -22,7 +26,7 @@ export const SPRING_TIME = 0.4;
 /** Seconds between a bump and the end of the round. */
 export const END_TIME = 1.2;
 export const BUMP_TIME = 0.16;
-/** Seconds after which all lanes are back in the same position. */
+/** Seconds after which all lanes are back in the same position, before any haste. */
 export const CYCLE = 24;
 /** The last animation can be cut short after this many seconds. */
 export const HURRY_TIME = 0.45;
@@ -94,6 +98,8 @@ export interface Lane {
   ice: boolean;
   /** A path that carries the hero at the speed of its items, as a stream does. */
   belt: boolean;
+  /** How much faster than at the start its group goes: 1 or a little more. */
+  haste: number;
 }
 
 export type Row = Meadow | Lane;
@@ -124,6 +130,8 @@ export interface World {
   readonly pace: Pace;
   readonly course: Course;
   readonly rows: Row[];
+  /** What the rows are about, from the first one to the last one made. */
+  readonly outline: Outline;
   time: number;
   hog: {
     row: number;
@@ -287,11 +295,14 @@ interface PlanNode {
   parent: PlanNode | null;
 }
 
+/** Seconds after which the traffic of a group is back in the same position. */
+export const cycleOf = (lane: Lane): number => CYCLE / lane.haste;
+
 /** Breadth-first search in time over one group of lanes, between two meadow rows. */
 export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Meadow): Crossing | null {
   const starts = openColumns(before);
   const goals = new Set(entryColumns(after));
-  const cycleSteps = Math.round(CYCLE / PLAN_STEP);
+  const cycleSteps = Math.ceil(cycleOf(lanes[0]) / PLAN_STEP);
   let layer: PlanNode[] = [];
   for (let step = 0; step < cycleSteps * 2; step++) {
     const time = step * PLAN_STEP;
@@ -335,21 +346,17 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
 
 const pick = <T>(random: () => number, items: readonly T[]): T => items[randomInt(random, items.length)];
 
-/** Seconds per loop: every value divides CYCLE. */
+/** Seconds per loop: every value divides CYCLE. The mix never changes: only `haste` makes the traffic faster. */
 const PERIODS = {
-  calme: { path: [[24, 12], [12, 12, 24, 8]], stream: [[24, 12], [12, 12, 24]] },
-  vif: { path: [[12, 8], [12, 8, 8, 6]], stream: [[12], [12, 8]] },
+  calme: { path: [24, 12, 12, 12], stream: [24, 12, 12] },
+  vif: { path: [12, 12, 8, 8, 6], stream: [12, 8] },
 } as const;
 
-/** Full difficulty is reached after this many rows, then stays level. */
-const RAMP = 60;
 /** Lengths in columns: a small set, so that each length has its own model. */
 export const CART_SIZES = [1.5, 2, 2.5] as const;
 export const LOG_SIZES = [2.5, 3, 3.5] as const;
 /** Seconds between two dives. */
 const DIVE_PERIODS = [6, 8] as const;
-/** Chance that a meadow row has a lantern. */
-const LANTERN_CHANCE = 0.4;
 
 const kindOf = (random: () => number) => (1 + randomInt(random, 3)) as Kind;
 
@@ -359,44 +366,89 @@ interface MeadowInit {
   ice?: boolean;
   /** A column to leave free besides the trail. */
   keep?: number;
+  /** Columns left open around the trail in a narrow passage. */
+  gap?: number;
 }
 
-function makeMeadow(random: () => number, { trail, blockCount, ice = false, keep = -1 }: MeadowInit): Meadow {
+function makeMeadow(random: () => number, { trail, blockCount, ice = false, keep = -1, gap = COLUMNS }: MeadowInit): Meadow {
   const blocks = Array<Kind | 0>(COLUMNS).fill(0);
   for (let i = 0; i < blockCount; i++) {
     const column = randomInt(random, COLUMNS);
     if (column !== trail && column !== keep) blocks[column] = kindOf(random);
   }
+  if (gap < COLUMNS) {
+    const first = clamp(trail - randomInt(random, gap), 0, COLUMNS - gap);
+    for (let column = 0; column < COLUMNS; column++) {
+      const within = column >= first && column < first + gap;
+      // Whoever flies in from a spring finds an open way to the passage.
+      const between = keep >= 0 && column >= Math.min(keep, trail) && column <= Math.max(keep, trail);
+      if (within || between) blocks[column] = 0;
+      else blocks[column] ||= kindOf(random);
+    }
+  }
   return { kind: 'meadow', blocks, trail, ice, spring: -1, lantern: -1 };
 }
 
+/** One free column for each part of a meadow row that is closed to the others, the part of the trail first. */
+export function parts(meadow: Meadow): number[] {
+  const { blocks, spring, trail } = meadow;
+  const found = [trail];
+  const seen = new Set(walk(meadow, trail));
+  for (let column = 0; column < COLUMNS; column++) {
+    if (blocks[column] || column === spring || seen.has(column)) continue;
+    const ways = walk(meadow, column);
+    // On ice, a cell can lead to a part that does not lead back to it.
+    if (!ways.some((way) => seen.has(way))) found.push(column);
+    for (const way of ways) seen.add(way);
+  }
+  return found;
+}
+
+/** Opens a way from every part of a meadow row to the next one: nobody walks into a pocket and has to turn back. */
+function link(before: Meadow, after: Meadow): void {
+  const blocks = after.blocks as (Kind | 0)[];
+  for (const part of parts(before)) {
+    const ways = walk(before, part);
+    if (!ways.some((column) => !blocks[column])) blocks[ways[ways.length >> 1]] = 0;
+  }
+}
+
 /** Adds what is found on a finished meadow row. Only the last meadow before the lanes can have a spring. */
-function dress(random: () => number, meadow: Meadow, springs: number): void {
+function dress(random: () => number, meadow: Meadow, springs: number, lanterns: number, chained = -1): void {
   if (springs > 0 && random() < springs) {
     const free = openColumns(meadow).filter((column) => column !== meadow.trail);
-    if (free.length > 0) meadow.spring = pick(random, free);
+    // One spring after the other in the same column: a chain of leaps.
+    if (free.length > 0) meadow.spring = free.includes(chained) && random() < 0.6 ? chained : pick(random, free);
   }
-  if (random() < LANTERN_CHANCE) meadow.lantern = pick(random, openColumns(meadow));
+  if (random() < lanterns) meadow.lantern = pick(random, openColumns(meadow));
 }
 
 interface LaneInit {
   kind: Lane['kind'];
   pace: Pace;
-  late: boolean;
+  haste: number;
   direction: 1 | -1;
+  /** From 0 to 1. */
+  level: number;
+  /** One slow lane with much room: a new idea is first met like this. */
+  gentle: boolean;
+  /** As many carts as the lane can hold. */
+  crowded: boolean;
 }
 
-function makeLane(random: () => number, course: Course, { kind, pace, late, direction }: LaneInit): Lane {
-  const loop = pick(random, [14, 16, 18]);
+function makeLane(random: () => number, course: Course, { kind, pace, haste, direction, level, gentle, crowded }: LaneInit): Lane {
   const path = kind === 'path';
+  const loop = pick(random, crowded ? [16, 18] : [14, 16, 18]);
   const belt = path && random() < (course.belts ?? 0);
   const ice = path && random() < (course.ice ?? 0);
   // A belt goes at the speed of a stream, because the hero has to leave it in time.
-  const period = pick<number>(random, PERIODS[pace][belt ? 'stream' : kind][late ? 1 : 0]);
-  const count = path ? (late && loop > 14 && !belt ? 3 : 2) : loop > 16 ? 4 : 3;
+  const periods: readonly number[] = PERIODS[pace][belt ? 'stream' : kind];
+  const period = gentle ? periods[0] : pick(random, periods);
+  const more = !belt && loop > 14 && (crowded || random() < level);
+  const count = path ? (more && !gentle ? (crowded && loop > 16 ? 4 : 3) : 2) : loop > 16 ? 4 : 3;
   const gap = path ? 2.8 : 1.2;
   const sizes = Array.from({ length: count }, () =>
-    path ? pick(random, CART_SIZES) : pick(random, LOG_SIZES.filter((size) => size <= loop / count - gap)));
+    path ? pick(random, CART_SIZES.filter((size) => size <= loop / count - gap)) : pick(random, LOG_SIZES.filter((size) => size <= loop / count - gap)));
   const shares = sizes.map(() => 0.2 + random());
   const slack = loop - count * gap - sizes.reduce((sum, size) => sum + size, 0);
   const total = shares.reduce((sum, share) => sum + share, 0);
@@ -405,60 +457,97 @@ function makeLane(random: () => number, course: Course, { kind, pace, late, dire
     const at = (edge + size / 2) % loop;
     edge += size + gap + (slack * shares[i]) / total;
     const dives = !path && random() < (course.dives ?? 0);
-    const every = pick(random, DIVE_PERIODS);
+    const every = (gentle ? DIVE_PERIODS[1] : pick(random, DIVE_PERIODS)) / haste;
     return { at, size, cargo: path ? kindOf(random) : 0, dive: dives ? { period: every, at: random() * every } : null };
   });
-  return { kind, velocity: (direction * loop) / period, loop, items, ice, belt };
+  return { kind, velocity: ((direction * loop) / period) * haste, loop, items, ice, belt, haste };
 }
 
+/** How many lanes in a row, at most, besides the first one. */
+const LONGEST: Readonly<Record<Idea, number>> = { calm: 0, river: 4, road: 4, springs: 0, twist: 3, veil: 3, narrow: 2, crowd: 3 };
+/** Chance of a path rather than a stream. */
+const PATHS: Readonly<Record<Idea, number>> = { calm: 0.5, river: 0.06, road: 0.94, springs: 0.6, twist: 0.5, veil: 0.6, narrow: 0.5, crowd: 0.9 };
+
+/** The rule of the world: at every occasion in its own chapter, now and then in the others. */
+const courseIn = (course: Course, chapter: Chapter): Course =>
+  !isAbout(chapter, 'twist') ? course : { ...course, ice: course.ice && 1, belts: course.belts && 0.95, dives: course.dives && 0.9 };
+const springsIn = (course: Course, chapter: Chapter) => (isAbout(chapter, 'springs') ? 0.95 : (course.springs ?? 0));
+const lanternsIn = (chapter: Chapter) => (chapter.idea === 'calm' ? 0.6 : 0.34);
+/** Columns left open in a narrow passage: more of them where the hero comes out of the traffic. */
+const gapIn = (random: () => number, chapter: Chapter, gentle: boolean, level: number, landing: boolean) =>
+  !isAbout(chapter, 'narrow') ? COLUMNS : gentle || landing ? 6 - Math.round(level) : random() < level ? 2 : 3;
+const blocksIn = (random: () => number, chapter: Chapter, level: number) =>
+  randomInt(random, chapter.idea === 'calm' ? 3 : 3 + Math.round(level * 3) + (isAbout(chapter, 'crowd') ? 1 : 0));
+
 /** One group of lanes and the meadow after it, checked by the planner. */
-function makeSection(random: () => number, { pace, course, rows }: World, springs: number): Row[] {
+function makeSection(random: () => number, { pace, course, rows }: World, chapter: Chapter, springs: number): Row[] {
   const index = rows.length;
   const before = rows[index - 1] as Meadow;
-  const progress = Math.min(1, index / RAMP);
-  const longest = 1 + Math.round(progress * (pace === 'vif' ? 3 : 2));
+  const level = levelAt(index);
+  const haste = hasteAt(index, pace);
+  const gentle = chapter.first && index - chapter.from < 2;
+  const crowded = isAbout(chapter, 'crowd');
+  const local = courseIn(course, chapter);
+  const paths = PATHS[chapter.idea];
+  const { idea } = chapter;
+  // The lively pace goes one lane further.
+  const longest = gentle ? 0 : idea === 'river' || idea === 'road' ? 1 + Math.round(level * (LONGEST[idea] - (pace === 'vif' ? 0 : 1))) : Math.round(level * LONGEST[idea]);
+  const shortest = level < 0.2 || gentle || (idea !== 'river' && idea !== 'road') ? 1 : 2;
   // A spring flies over one lane and lands on the meadow behind it.
   const spring = before.spring;
+  const starts = parts(before);
   for (let attempt = 0; attempt < 8; attempt++) {
     const lanes: Lane[] = [];
-    const count = spring < 0 ? 1 + randomInt(random, longest) : 1;
-    let kind: Lane['kind'] = random() < 0.5 ? 'path' : 'stream';
+    const count = spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
+    let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
-      lanes.push(makeLane(random, course, { kind, pace, late: progress >= 0.4, direction }));
-      if (random() < 0.35) kind = kind === 'path' ? 'stream' : 'path';
+      lanes.push(makeLane(random, local, { kind, pace, haste, direction, level, gentle, crowded }));
+      if (random() < 0.4) kind = random() < paths ? 'path' : 'stream';
       if (random() < 0.75) direction = direction === 1 ? -1 : 1;
     }
     let trail = randomInt(random, COLUMNS);
     if (trail === spring) trail = (trail + 1) % COLUMNS;
-    const after = makeMeadow(random, { trail, keep: spring, blockCount: randomInt(random, 3 + Math.round(progress * 2)) });
+    const after = makeMeadow(random, {
+      trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true),
+    });
     // Dressed before the check: a spring closes the way along its row.
-    dress(random, after, springs);
+    dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
-    if (findCrossing(before, lanes, after)) return [...lanes, after];
+    // From every part of the row before: whoever lands anywhere can go on.
+    if (starts.every((trail) => findCrossing({ ...before, trail }, lanes, after))) return [...lanes, after];
   }
-  // One slow cart and a clear meadow: always open straight ahead.
+  // One slow cart and a clear meadow: always open straight ahead, from everywhere.
   const cart: Item = { at: 0, size: 1.5, cargo: 1, dive: null };
   return [
-    { kind: 'path', velocity: 14 / 12, loop: 14, items: [cart], ice: false, belt: false },
+    { kind: 'path', velocity: (14 / 12) * haste, loop: 14, items: [cart], ice: false, belt: false, haste },
     makeMeadow(random, { trail: before.trail, blockCount: 0 }),
   ];
 }
 
+/** Meadow rows added after a group: a rest in a calm chapter, a passage in a narrow one, less and less elsewhere. */
+const extraIn = (random: () => number, chapter: Chapter, level: number) =>
+  chapter.idea === 'calm' || isAbout(chapter, 'narrow') ? randomInt(random, 3) : random() < 0.75 - level * 0.5 ? randomInt(random, 3) : 0;
+
 /** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
-  const { rows, random, course } = world;
+  const { rows, random, course, outline } = world;
   while (rows.length < count) {
-    const extra = randomInt(random, 3);
-    const springs = course.springs ?? 0;
-    rows.push(...makeSection(random, world, extra === 0 ? springs : 0));
+    const chapter = nextChapter(outline, random, rows.length);
+    const level = levelAt(rows.length);
+    const extra = extraIn(random, chapter, level);
+    const springs = springsIn(course, chapter);
+    const gentle = chapter.first && rows.length - chapter.from < 2;
+    rows.push(...makeSection(random, world, chapter, extra === 0 ? springs : 0));
     for (let left = extra - 1; left >= 0; left--) {
       const last = rows[rows.length - 1] as Meadow;
       const next = makeMeadow(random, {
-        trail: pick(random, openColumns(last)), blockCount: randomInt(random, 5), ice: random() < (course.ice ?? 0),
+        trail: pick(random, openColumns(last)), blockCount: blocksIn(random, chapter, level), ice: random() < (courseIn(course, chapter).ice ?? 0),
+        gap: gapIn(random, chapter, gentle, level, false),
       });
-      dress(random, next, left === 0 ? springs : 0);
+      link(last, next);
+      dress(random, next, left === 0 ? springs : 0, lanternsIn(chapter));
       rows.push(next);
     }
   }
@@ -469,6 +558,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
   const world: World = {
     random, pace, course,
     rows: [makeMeadow(random, start), makeMeadow(random, start)],
+    outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0)),
     time: 0,
     hog: { row: 0, x: START_COLUMN, facing: 'up', hop: null, bump: null, next: null },
     best: 0,
@@ -476,6 +566,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     gathered: new Set(),
     end: null,
   };
+  link(world.rows[0] as Meadow, world.rows[1] as Meadow);
   ensureRows(world, LOOKAHEAD);
   return world;
 }

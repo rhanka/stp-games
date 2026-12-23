@@ -5,6 +5,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
+import { chapterAt } from './chapters';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
 import type { Rig, Twin } from './art/twin';
 import { HERO_IDS, type HeroId } from './heroes';
@@ -96,7 +97,7 @@ interface Pictures {
   floats: Map<number, Painted>;
   decor: Painted[];
   behind: Painted[];
-  spring: Painted | null;
+  spring: Painted;
   lantern: Painted;
 }
 
@@ -107,7 +108,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
   const make = ({ cubes }: Twin, facing: Facing = 'right') => paintSprite(spriteOf(readVoxels(cubes), facing), tones.colorOf, tones.shade);
   const carts = new Map<number, Painted>();
   const floats = new Map<number, Painted>();
-  const lane: Lane = { kind: 'path', velocity: 1, loop: 14, items: [], ice: false, belt: false };
+  const lane: Lane = { kind: 'path', velocity: 1, loop: 14, items: [], ice: false, belt: false, haste: 1 };
   for (const velocity of [1, -1]) {
     const facing = velocity > 0 ? 'right' : 'left';
     for (const belt of data.course.belts ? [false, true] : [false]) {
@@ -130,7 +131,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     floats,
     decor: data.decor.map((prop) => make(prop)),
     behind: data.behind.map((prop) => make(prop)),
-    spring: data.spring ? make(data.spring) : null,
+    spring: make(data.spring),
     lantern: make(LANTERN),
   };
 }
@@ -245,6 +246,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
   let pictures: Pictures;
   let r: Renderer;
   let camera = 0;
+  const veil: [number, number, number, number] = [0, 0, 0, 0];
   const frontY = (row: number) => ANCHOR + (camera - row) * ROW_DEPTH;
 
   const shadow = (x: number, y: number, width: number, depth: number) =>
@@ -259,7 +261,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
         shadow(x, feet + 5, 34, 24);
         const { behind } = pictures;
         drawSprite(r, index < 0 ? behind[(column + 1 - index) % behind.length] : pictures.blocks[block], x, feet);
-      } else if (column === meadow.spring && pictures.spring) {
+      } else if (column === meadow.spring) {
         shadow(x, feet + 4, 30, 20);
         drawSprite(r, pictures.spring, x, feet);
       } else if (column === meadow.lantern) {
@@ -324,6 +326,18 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
     }
   };
 
+  /** A string of pennants where an effort begins. */
+  const drawGate = (y: number) => {
+    r.rect(1, y - 34, 4, 44, tones.bank);
+    r.rect(VIEW.width - 5, y - 34, 4, 44, tones.bank);
+    r.rect(0, y - 32, VIEW.width, 1.5, tones.bank);
+    for (let i = 0; i < COLUMNS * 2; i++) {
+      const color = i % 3 === 0 ? r.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r.theme.pieces[3];
+      r.rect((i + 0.25) * (CELL / 2), y - 31, CELL / 4, 6, color);
+      r.rect((i + 0.375) * (CELL / 2), y - 25, CELL / 8, 4, color);
+    }
+  };
+
   const drawHero = () => {
     const still = r.reducedMotion;
     stage.look(still);
@@ -366,6 +380,10 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       const far = Math.min(world.rows.length - 1, Math.ceil(camera + ANCHOR / ROW_DEPTH) + 1);
       const near = Math.floor(camera - (FIELD_HEIGHT - ANCHOR) / ROW_DEPTH) - 1;
       r.clear(tones.sky);
+      const { chapters } = world.outline;
+      let at2 = chapterAt(world.outline, far);
+      if (chapters[at2].idea === 'calm' && at2 > 0) at2--;
+      const gate = chapters[at2].idea === 'calm' ? -1 : chapters[at2].from;
       for (let index = far; index >= near; index--) {
         const row = rowAt(world, index);
         const rise = elevation(row);
@@ -395,8 +413,19 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index > 0 && index % 10 === 0) label(r, String(index), 4 + labelWidth(r, String(index)) / 2, y - 31);
+        if (index === gate - 1) drawGate(y - ROW_DEPTH);
         if (index === heroRow) drawHero();
+      }
+      for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
+        label(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
+      }
+      if (stage.veil > 0) {
+        // As the fog of the scene: three rows ahead are clear, the ninth one is gone.
+        for (let index = far; index > hog.row + 2; index--) {
+          veil[3] = Math.min(1, (index - hog.row - 2) / 7) * stage.veil * 0.94;
+          for (let i = 0; i < 3; i++) veil[i] = tones.veil[i];
+          r.rect(0, frontY(index) - ROW_DEPTH - 14, VIEW.width, ROW_DEPTH, veil);
+        }
       }
       if (!r.reducedMotion) {
         stage.effects.each((kind, x, y, z, size, left) => {

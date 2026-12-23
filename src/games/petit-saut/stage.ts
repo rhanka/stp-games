@@ -2,6 +2,7 @@
  * What both views need besides the rules: where the hero stands on its way, how long it has waited, and the small effects.
  * It moves in `update` only, so drawing twice gives the same picture.
  */
+import { chapterAt, isAbout } from './chapters';
 import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
@@ -41,6 +42,8 @@ export interface Stage {
   readonly clock: number;
   /** From 0 to 1 while the hero goes forward without a stop. */
   readonly rush: number;
+  /** From 0 to 1 while the far rows are hidden. */
+  readonly veil: number;
   update(dt: number): void;
   /** Writes `place` and `moment` for a picture. With `still`, every motion is shown at its end. */
   look(still: boolean): void;
@@ -56,6 +59,7 @@ export function createStage(world: World, hero: () => HeroId): Stage {
   let waited = 0;
   let clock = 0;
   let rush = 0;
+  let veil = 0;
 
   const look = (still: boolean) => {
     const { hog, end } = world;
@@ -118,6 +122,9 @@ export function createStage(world: World, hero: () => HeroId): Stage {
     get rush() {
       return rush;
     },
+    get veil() {
+      return veil;
+    },
     look,
     update(dt) {
       const { hog, tally, end } = world;
@@ -126,6 +133,10 @@ export function createStage(world: World, hero: () => HeroId): Stage {
       waited = hog.hop || end || hog.bump !== null ? 0 : waited + dt;
       const forward = hog.hop !== null && hog.facing === 'up';
       rush += ((forward ? 1 : 0) - rush) * (1 - Math.exp(-(forward ? 7 : 2.5) * dt));
+      const { chapters } = world.outline;
+      // It comes and goes slowly, so that the eye gets used to it.
+      const goal = isAbout(chapters[chapterAt(world.outline, hog.row)], 'veil') ? 1 : 0;
+      if (!end) veil += Math.min(dt * 0.6, Math.max(-dt * 0.6, goal - veil));
       const row = rowAt(world, hog.row);
       const ground = standingOn(row);
       if (tally.landings !== seen.landings) {
