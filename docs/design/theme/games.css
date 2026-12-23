@@ -348,12 +348,12 @@ body:has(.g-theme) {
 
 /* 5. Catalogue */
 
+/* From the top: the bar, the search, then the featured game at the foot. */
 .g-hero {
   position: relative;
   display: grid;
-  align-content: end;
+  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
   gap: .125rem .75rem;
-  grid-template-columns: minmax(0, 1fr) auto;
   min-height: min(111vw, 27.5rem);
   padding: max(.75rem, env(safe-area-inset-top)) 1.25rem .75rem;
   background: var(--st-semantic-game-room-shade) var(--g-picture, none) center / cover;
@@ -377,14 +377,18 @@ body:has(.g-theme) {
   background: linear-gradient(transparent, var(--st-semantic-game-room-foot));
 }
 
-.g-hero > .g-bar {
-  position: absolute;
-  inset: 0 0 auto;
-}
-
-.g-hero > .g-title {
+.g-hero > :is(.g-bar, .g-find, .g-label, .g-title) {
   grid-column: 1 / -1;
   text-align: start;
+}
+
+.g-hero > .g-bar {
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.g-hero > .g-label {
+  align-self: end;
 }
 
 .g-hero > .g-play {
@@ -492,10 +496,60 @@ body:has(.g-theme) {
   height: 1.25rem;
 }
 
+/* The pin of a box: a button beside the link and above it, so that touching it never opens the game.
+   What is touched is 44 px wide, the disc that shows is 32. Pinned: brass, and a filled icon. */
+:is(.g-row, .g-grid) > li {
+  position: relative;
+}
+
+.g-pin {
+  position: absolute;
+  top: -.25rem;
+  right: -.25rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fffaf0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.g-pin::before {
+  position: absolute;
+  inset: .375rem;
+  border-radius: 50%;
+  background: rgb(24 12 4 / .58);
+  content: "";
+}
+
+.g-pin svg {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.g-pin[aria-pressed="true"] {
+  --fill: currentcolor;
+
+  color: var(--st-semantic-game-brass-text);
+}
+
+.g-pin[aria-pressed="true"]::before {
+  background: linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
+  box-shadow: 0 2px 0 var(--st-semantic-game-brass-edge), 0 3px 5px var(--st-semantic-game-drop);
+}
+
 /* Small signs over the picture of a box: my stars, educational, to download. Their words are in the hidden text of the link. */
 .g-badges {
   position: absolute;
-  inset: .375rem .375rem auto;
+  inset: .375rem 2.625rem auto .375rem;
   display: flex;
   flex-wrap: wrap;
   gap: .25rem;
@@ -530,6 +584,21 @@ body:has(.g-theme) {
   list-style: none;
 }
 
+/* The search, always in sight at the top of the catalogue: an icon, then the field. */
+.g-find {
+  position: relative;
+  color: var(--st-semantic-game-ivory-text);
+}
+
+.g-find > svg {
+  position: absolute;
+  top: .75rem;
+  left: .875rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  pointer-events: none;
+}
+
 .g-field {
   box-sizing: border-box;
   width: 100%;
@@ -538,8 +607,18 @@ body:has(.g-theme) {
   border: 2px solid var(--st-semantic-game-ivory-ring);
   border-radius: 999px;
   background: var(--st-semantic-game-ivory-light);
+  box-shadow: inset 0 2px 3px rgb(80 45 10 / .28);
   color: var(--st-semantic-game-ivory-text);
-  font-size: 1.0625rem;
+  font: 400 1.0625rem/1.5rem var(--st-font-sans);
+}
+
+.g-field::placeholder {
+  color: var(--st-semantic-game-ivory-textSoft);
+  opacity: 1;
+}
+
+.g-find .g-field {
+  padding-left: 2.875rem;
 }
 
 /* 6. Start of a game */
@@ -827,7 +906,10 @@ body:has(.g-theme) {
     content: none;
   }
 
-  .g-hero > .g-bar,
+  .g-find {
+    max-width: 26rem;
+  }
+
   .g-head,
   .g-notes,
   .g-row {
@@ -884,6 +966,7 @@ body:has(.g-theme) {
 .g-play:active,
 .g-chip:active,
 .g-box:active,
+.g-pin:active,
 a.g-slab:active,
 .g-choice:active :is(.g-chip, .g-plate) {
   filter: brightness(.93);
@@ -922,6 +1005,19 @@ a.g-slab:active,
     transform: translateY(-8px) scale(1.05) rotate(-1.5deg);
   }
 
+  .g-pin {
+    transition: transform var(--st-semantic-game-motion-spring) var(--st-semantic-game-motion-easing);
+  }
+
+  .g-box:active + .g-pin {
+    transform: translate(1px, -19px);
+  }
+
+  .g-pin:active {
+    transform: scale(.88);
+    transition-duration: var(--st-semantic-game-motion-press);
+  }
+
   .g-level .g-choice > :is(img, svg) {
     transition: transform .5s var(--st-semantic-game-motion-easing), filter .35s;
   }
@@ -936,7 +1032,8 @@ a.g-slab:active,
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .g-box:hover {
+  .g-box:hover,
+  .g-box:hover + .g-pin {
     transform: translateY(-4px);
   }
 }

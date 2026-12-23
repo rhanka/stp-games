@@ -70,24 +70,26 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 
 | Class | Size | What it is | Nearest DS component, and what it lacks |
 |---|---|---|---|
-| `g-round` | 48, icon 24; `g-main` 56, icon 28 | back, pause, rules, pin, search, settings, home; always with a name for screen readers; `aria-pressed` for the pin | `IconButton`: an edge |
+| `g-round` | 48, icon 24; `g-main` 56, icon 28 | back, pause, rules, settings, home, and the pin on the start screen; always with a name for screen readers | `IconButton`: an edge |
 | `g-play` | 56 high, 140 wide or more, edge 5 | the one action of the screen: an icon and a word | `Button` primary lg: an edge, a display font |
 | `g-chip`, `g-chips` | 44 high, edge 3; two or three side by side, gap 8 | second action, or a choice in a word or two | `Button` secondary, `SelectionChip` |
 | `g-choice`, `g-plate` | tile 120 x 326 with a plate of 108 x 44; in `g-slabs`, 312 x 56 | `<label class="g-choice"><input type="radio">` picture `<span class="g-plate">` word, `g-rank` (one to three stars of 12), `g-tick` `</span></label>`. The native button covers the tile: arrows, name and form as today | `TileGroup`: a picture, an edge, a tick |
 | `g-slab` | 320 x 56 or more; 92 with a picture of 61 x 76; radius 16 | one thing to open, or one message and its button | `Tile`: a picture, an edge |
 | `g-niche`, `g-row`, `g-box` | shelf 296 high; box 140 x 192, radius 8: picture 140 x 152, band 40 | a shelf that scrolls sideways and its boxes; colour of the band in `--g-band` | none, stays in stp-games |
+| `g-pin` | target 44 at the top right corner of a box, disc of 32 that shows | the pin, a button beside the link and above it: touching it never opens the game. Not pinned: a white outline on a dark disc (4.5 or more on any picture). Pinned: brass, filled icon, `aria-pressed` | `IconButton` |
 | `g-capsule` | 48 high, 84 wide or more | whose turn, or the score | none, stays in stp-games |
 | `g-toast` | 46 high or more, 336 wide at most | the message of the moment | `Toast`: a place over a scene, no title |
 | `g-stars`, `g-star` | 84, 104, 84; five targets of 48 to give a rating | stars of a round; my rating | `Rating`: its stars are under 44 |
-| `g-panel`, `g-field` | 640 wide at most, margins 20; field 48 high | what is read; the search | `Card`, `Modal`, `Search` |
+| `g-find`, `g-field` | 320 x 48, icon 24 | the search | `Search`: a look over a picture |
+| `g-panel` | 640 wide at most, margins 20 | what is read | `Card`, `Modal` |
 
 ## 5. Screens
 
 **Catalogue**, from the top:
-- *Hero*, 400 high: the picture of the featured game, edge to edge. `g-bar` holds three pawns, "Jeux en famille" (the `h1`) and the search counter. At the foot: "À l'affiche", the name in 47, one line, and Play (140 x 56), which opens the start screen. The game changes each week among those that have such a picture: week number modulo their count, no network.
+- *Hero*, 400 high: the picture of the featured game, edge to edge. At the top, `g-bar` with three pawns and "Jeux en famille" (the `h1`), then the search field, always in sight, at y 58. At the foot: "À l'affiche", the name in 47, one line, and Play (140 x 56), which opens the start screen. The game changes each week among those that have such a picture: week number modulo their count, no network.
 - *Notes*: slabs, only when there is something to say, in this order: new version, new address, minutes left, install; then "Dernier jeu" with its picture and a brass counter.
-- *Shelves*, 296 each: pinned games, then one shelf for each category; categories with fewer than three games share one ("Mémoire, calcul, cartes"). Name on the shade; margins 20, gap 14: the third box is cut by the edge, which shows that the row goes on. On a box: the name on two lines at most, two pawns if two can play, badges for my stars, educational, to download.
-- *Search*: the counter opens a view with the field, four chips for the sort, one for "Jeux éducatifs", the count, and `g-grid`, two boxes in a row.
+- *Shelves*, 296 each: pinned games, then one shelf for each category; categories with fewer than three games share one ("Mémoire, calcul, cartes"). Name on the shade; margins 20, gap 14: the third box is cut by the edge, which shows that the row goes on. On a box: the pin at the top right, badges at the top left (my stars, educational, to download), the name on two lines at most, two pawns if two can play.
+- *Search*: when the field has the focus or a word, the featured game and the shelves leave their place to four chips for the sort, one for "Jeux éducatifs", the count, and `g-grid`, two boxes in a row. The field does not move. A round counter at its right, or Escape, brings the shelves back.
 - *End*: a panel with what is kept on the device, the parents page, the version.
 
 **Start of a game.** `g-scene`, as high as the screen: back at x 12, pin at 244, rules at 300, all at y 12; the name centred at y 60; the level; a row of chips at y 512; then `g-dock`, which stays at the bottom: settings counter if there are settings, and Play, 312 or 244 wide, at y 570. Below: the settings, the rules, what the game teaches, my rating.
