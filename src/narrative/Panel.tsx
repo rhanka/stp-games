@@ -356,12 +356,16 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const full = ask.slots.every(({ id }) => answer[id] !== undefined);
   const price = priceOf(play, step.id, clockOf(scenario).penalty.answer);
   const { value: pause } = table.pause;
+  const waited = useRef(false);
+  if (pause > 0) waited.current = true;
   const parts: AskProps = { table, act, ask, answer, change, nameOf };
   return (
     <>
       {ask.look !== 'sentence' && <p>{say(ask.text)}</p>}
       {ask.look === 'dials' ? <Dials {...parts} /> : isOrder ? <Order {...parts} /> : ask.look === 'beats' ? <Beats {...parts} /> : <Slots {...parts} />}
       <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}</p>
+      {/* The wait of the button, for who does not see it: every ten seconds, then its end. */}
+      <p class="visually-hidden" role="status">{pause > 0 ? texts.waits(Math.ceil(pause / 10) * 10) : waited.current && texts.tryIt}</p>
       <footer>
         <p class={ready(play, step) ? 'n-ready' : 'n-missing'}>{ready(play, step) ? texts.ready : texts.notReady}{play.timed && <small> {!ready(play, step) ? texts.freeTry : price ? texts.costs(price) : texts.limit}</small>}</p>
         <button

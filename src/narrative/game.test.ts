@@ -115,6 +115,8 @@ it('says the price of a thing in the hand, then makes every wrong answer past th
   expect(shown()).toContain('Plus de pénalité ici');
   await wrong();
   expect(shown()).toContain('Encore 20 s');
+  const heard = () => untied(all('p').find((one) => one.getAttribute('role') === 'status' && one.getAttribute('class') === 'visually-hidden')!.textContent);
+  expect(heard()).toBe('Encore 20 s');
   // The page loaded again: the wait is still there, and so is every answer already tried.
   const position = JSON.parse(game.saves!.value);
   expect(position).toMatchObject({ pause: 20, tried: [expect.stringMatching(/^code:answer:/)] });
@@ -122,9 +124,12 @@ it('says the price of a thing in the hand, then makes every wrong answer past th
   again.start({}, game.saves!.value);
   const state = again.state.peek() as unknown as { game: typeof game & { table: Table } };
   expect(state.game.table.pause.peek()).toBe(20);
-  for (let i = 0; i < 60 * 21; i++) session.tick(1 / 60);
+  for (let i = 0; i < 60 * 12; i++) session.tick(1 / 60);
   await settle();
-  expect(shown()).toContain('Essayer');
+  expect(heard()).toBe('Encore 10 s'); // not one sentence a second
+  for (let i = 0; i < 60 * 9; i++) session.tick(1 / 60);
+  await settle();
+  expect(heard()).toBe('Essayer');
 });
 
 
