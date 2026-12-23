@@ -161,7 +161,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 498.9 |
+| All the games, with these scripts and the 3D part once | 499.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -170,17 +170,17 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 28.3 | 17.1 |
+| a-sa-place | 28.7 | 17.5 |
 | aligne-4 | 21.4 | 6.5 |
 | asteroides | 26.5 | 23.9 |
-| bond-par-bond | 23.3 | 11.9 |
+| bond-par-bond | 23.4 | 11.9 |
 | briques | 10.9 | 8.3 |
 | bulles | 22.0 | 21.1 |
 | cascade | 9.2 | 6.3 |
 | course | 20.3 | 17.6 |
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
-| dix-par-boite | 23.7 | 12.2 |
+| dix-par-boite | 23.7 | 12.3 |
 | echecs | 34.3 | 16.8 |
 | ecris-et-hop | 30.8 | 19.5 |
 | envahisseurs | 24.6 | 21.9 |
