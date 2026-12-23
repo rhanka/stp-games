@@ -1,6 +1,6 @@
 // Draws the boxes that the games have made themselves, with one WebGL context for all of them. A script apart: a shelf where every box is painted never asks for it.
 import { link } from '../../gl/program';
-import { drawPrint } from './painter';
+import { contextRestored, drawPrint } from './painter';
 import { ASPECT, eyeMatrix, FLOATS, lightMatrix, linear, meshOf, placeOf, roomMesh, type Solid, type SolidMesh, SUN } from './solid';
 import { FRAGMENT, LIGHT_FRAGMENT, LIGHT_VERTEX, VERTEX } from './solidShaders';
 
@@ -54,7 +54,10 @@ function start(canvas: HTMLCanvasElement) {
 const source = document.createElement('canvas');
 let shared: ReturnType<typeof start> | null | undefined;
 source.addEventListener('webglcontextlost', (event) => event.preventDefault());
-source.addEventListener('webglcontextrestored', () => { shared = undefined; });
+source.addEventListener('webglcontextrestored', () => {
+  shared = undefined;
+  contextRestored.value++;
+});
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
@@ -69,14 +72,33 @@ export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: numbe
     }
   }
   if (!shared || shared.gl.isContextLost()) return false;
-  const { gl, programs, at, maps, load, room } = shared;
+  const frees: (() => void)[] = [];
+  try {
+    draw(shared, solid, target, width, frees);
+    return !shared.gl.isContextLost();
+  } catch (error) {
+    // A faulty box must not hold back those that wait behind it.
+    console.error(error);
+    return false;
+  } finally {
+    for (const free of frees) free();
+  }
+}
+
+/** Puts in `frees` what gives back the memory of each thing, as soon as the thing is made. */
+function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, solid: Solid, target: HTMLCanvasElement, width: number, frees: (() => void)[]) {
   const height = Math.round(width / ASPECT);
-  const meshes = solid.shapes.map((shape) => load(meshOf(shape)));
+  const meshes = solid.shapes.map((shape) => {
+    const mesh = load(meshOf(shape));
+    frees.push(mesh.free);
+    return mesh;
+  });
   const places = solid.parts.map(placeOf);
   gl.activeTexture(gl.TEXTURE0);
   const prints = solid.prints.map((print) => {
     const drawn = drawPrint(print, PRINT);
     const texture = gl.createTexture();
+    frees.push(() => gl.deleteTexture(texture));
     gl.bindTexture(gl.TEXTURE_2D, texture);
     if (!drawn) return texture; // the thing keeps a plain dark side
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawn);
@@ -141,7 +163,4 @@ export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: numbe
   target.height = height;
   // Before the browser clears the WebGL canvas, which it does between two frames.
   target.getContext('2d')!.drawImage(source, 0, 0);
-  for (const mesh of meshes) mesh.free();
-  for (const texture of prints) gl.deleteTexture(texture);
-  return !gl.isContextLost();
 }

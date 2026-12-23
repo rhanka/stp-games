@@ -47,13 +47,14 @@ function Drawing({ id, print }: { id: string; print: boolean }) {
       if (isSolid(picture)) {
         const width = Math.round(element.clientWidth * Math.min(window.devicePixelRatio || 1, 2));
         if (width === 0) return;
-        current = true;
         void loadSolidPainter().then(({ paintSolid }) => {
-          if (!gone) cancel = schedule(() => { if (paintSolid(picture, element, width)) show(element); });
-        }, (error: unknown) => {
-          current = false;
-          console.error(error);
-        });
+          if (gone || current) return;
+          cancel(); // the box can have been asked for again during the load
+          cancel = schedule(() => {
+            current = paintSolid(picture, element, width);
+            if (current) show(element);
+          });
+        }, console.error);
         return;
       }
       current = paint(picture, element, print || dark.peek());
