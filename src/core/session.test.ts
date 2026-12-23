@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
-import { expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from './contract';
+import { describe, expect, it, vi } from 'vitest';
+import type { Action, GameModule, InputEvent, Outcome } from './contract';
 import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
@@ -334,4 +334,78 @@ it('numbers the rounds: one more at each start, and not when the game is created
   expect(session.round()).toBe(1);
   session.restart();
   expect(session.round()).toBe(2);
+});
+
+describe('a key while a finger is down', () => {
+  const at = (phase: 'down' | 'move' | 'up' | 'cancel', x: number, y = 5): InputEvent => ({ type: 'pointer', phase, x, y });
+  const key = (action: Action, phase: 'down' | 'up' = 'down'): InputEvent => ({ type: 'action', action, phase });
+  const swipe: InputEvent = { type: 'swipe', direction: 'left' };
+
+  /** `ends`: what closes the round. */
+  function listening(hands?: 'one', ends: (event: InputEvent) => boolean = () => false) {
+    const heard: InputEvent[] = [];
+    const session = createSession({
+      meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 }, hands },
+      create() {
+        const outcome = signal<Outcome | null>(null);
+        return {
+          status: signal(''), score: signal(null), outcome,
+          input: (event) => {
+            heard.push(event);
+            if (ends(event)) outcome.value = { result: 'finished', message: 'Fin' };
+          },
+          update: () => {}, render: () => {}, dispose: () => {},
+        };
+      },
+    }, { seed: () => 1 });
+    session.start({});
+    /** What the game hears of these events. */
+    const send = (...events: InputEvent[]) => {
+      heard.length = 0;
+      events.forEach(session.input);
+      return [...heard];
+    };
+    return { session, send };
+  }
+
+  it('changes nothing for a game that says nothing', () => {
+    const events = [at('down', 1), at('move', 2), key('left'), at('move', 3), key('left', 'up'), at('up', 4), swipe, at('move', 5), key('primary')];
+    expect(listening().send(...events)).toEqual(events);
+  });
+
+  it('ends the touch before it plays, in a game of one hand: nothing more of this finger, nor its swipe', () => {
+    const { send } = listening('one');
+    expect(send(at('down', 1), at('move', 2, 7), key('primary'))).toEqual([at('down', 1), at('move', 2, 7), at('cancel', 2, 7), key('primary')]);
+    expect(send(key('primary', 'up'), key('left'), at('move', 3), at('up', 4), swipe)).toEqual([key('primary', 'up'), key('left')]);
+    // A mouse that hovers, then the next touch.
+    const next = [at('move', 5), key('right'), at('down', 6), at('up', 7), swipe, key('left')];
+    expect(send(...next)).toEqual(next);
+  });
+
+  it('leaves a finger alone when a key was there before it, or is only released', () => {
+    const { send } = listening('one');
+    const events = [key('left'), at('down', 1), key('left', 'up'), at('move', 2), at('up', 3), swipe];
+    expect(send(...events)).toEqual(events);
+  });
+
+  it('forgets a finger that the page has taken away', () => {
+    const { send } = listening('one');
+    const events = [at('down', 1), at('cancel', 1), key('primary'), at('move', 2)];
+    expect(send(...events)).toEqual(events);
+  });
+
+  it('starts each game without a finger', () => {
+    for (const again of ['restart', 'change'] as const) {
+      const { session, send } = listening('one');
+      send(at('down', 1), key('left'));
+      again === 'restart' ? session.restart() : session.change({});
+      expect(send(key('primary'), at('move', 2), swipe)).toEqual([key('primary'), at('move', 2), swipe]);
+    }
+  });
+
+  it('keeps the key of a round that the end of the touch has closed', () => {
+    const { session, send } = listening('one', (event) => event.type === 'pointer' && event.phase === 'cancel');
+    expect(send(at('down', 1), key('primary'))).toEqual([at('down', 1), at('cancel', 1)]);
+    expect(session.state.peek().phase).toBe('ended');
+  });
 });

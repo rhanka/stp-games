@@ -22,7 +22,7 @@ const meta: GameMeta = {
   summary: texts.summary,
   learning: texts.learning,
   rules: texts.rules,
-  players: 1,
+  players: 1, // no `hands`: a finger leads the cart while a key sends the firework
   view: VIEW,
   categories: ['adresse'],
   // The ships come down by themselves, but the night has an end.

@@ -62,6 +62,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  hands: 'one',
   categories: ['reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',

@@ -482,3 +482,29 @@ it('tells the shell who plays, and which one is the computer', () => {
   expect(duo.turn.value).toBe(1);
   expect([new DamesGame(context({})).robot, new DamesGame(context({ side: 'noirs' })).robot]).toEqual([1, 0]);
 });
+
+describe('a finger that was down before the turn has changed', () => {
+  it.each(['2d', '3d'])('chooses nothing for the other player, until it is down again: %s', (vue) => {
+    // An empty square, then a piece of the other side.
+    for (const square of [22, 16]) {
+      const game = new DamesGame(context({ ...DUO, vue }));
+      if (vue === '3d') advance(game, 1);
+      tapSquare(game, 31);
+      tapSquare(game, 27);
+      advance(game, 0.1); // the piece still moves
+      expect(game.state.turn).toBe(WHITE);
+      const at = game.centre(square);
+      // In 3D, a touch that may turn the view answers when it is lifted.
+      game.input({ type: 'pointer', phase: 'down', ...at });
+      if (vue === '2d') expect(game.state.turn).toBe(WHITE);
+      if (game.state.turn === BLACK) continue; // this touch has ended the move itself: it is one of the other player
+      untilReady(game);
+      expect(game.state.turn).toBe(BLACK);
+      const { value } = game.status;
+      game.input({ type: 'pointer', phase: 'up', ...at });
+      expect([game.status.value, game.targets()]).toEqual([value, []]);
+      tapSquare(game, 16);
+      expect(game.targets().length).toBeGreaterThan(0);
+    }
+  });
+});

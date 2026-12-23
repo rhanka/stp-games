@@ -20,7 +20,7 @@ const game: GameModule = {
         'Au clavier : flèches pour déplacer, descendre et tourner, Espace pour poser, X pour tourner dans l’autre sens.',
       ],
     ],
-    players: 1,
+    players: 1, // no `hands`: a finger holds a button while a key turns the piece, and a gesture never goes on to the next piece
     view: VIEW,
     // The pieces fall faster and faster, and a full well is the only end.
     energy: 'very-lively',

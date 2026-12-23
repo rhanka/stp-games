@@ -41,6 +41,8 @@ const meta: GameMeta = {
     ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: '1-2',
+  // A card turns as soon as it is touched. A finger that rests would then take the cursor from the arrows, or go on turning the table.
+  hands: 'one',
   view: VIEW,
   options: [
     {
@@ -302,6 +304,8 @@ export function createGame(ctx: GameContext): PairesGame {
   /** In 3D, a finger needs no cursor: it shows with the keyboard, or under a mouse. */
   let cursorShown = false;
   let pointerDown = false;
+  /** For two, the finger that is down was there before the turn has changed: it moves no cursor until it is down again. */
+  let late = false;
 
   const solid = createView3D({
     get state() { return state; },
@@ -401,7 +405,10 @@ export function createGame(ctx: GameContext): PairesGame {
     },
     input(event: InputEvent) {
       if (disposed || outcome.value) return;
-      if (event.type === 'pointer' && event.phase !== 'move') pointerDown = event.phase === 'down';
+      if (event.type === 'pointer' && event.phase !== 'move') {
+        pointerDown = event.phase === 'down';
+        late = false;
+      }
       if (solid.input(event) || pendingOutcome) return;
       if (event.type === 'action') {
         if (event.phase !== 'down') return;
@@ -413,7 +420,7 @@ export function createGame(ctx: GameContext): PairesGame {
         }
         return;
       }
-      if (event.type === 'pointer') {
+      if (event.type === 'pointer' && !late) {
         const hit = indexAt(event.x, event.y);
         if (event.phase === 'move') {
           if (hit !== null) cursor = hit;
@@ -448,6 +455,7 @@ export function createGame(ctx: GameContext): PairesGame {
       if (resolvingTimer > 0) return;
       resolvingTimer = 0;
       state = resolveMismatch(state);
+      late = pointerDown && playerCount === 2;
       hear('card', HIDES_AT); // both turn back, as one: the way is free again
       status.value = turnStatus(state);
       syncScore();

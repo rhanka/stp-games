@@ -30,6 +30,8 @@ const meta: GameMeta = {
     'Le demi-tour est refusé. La grille entièrement remplie est une victoire.',
   ],
   players: 1,
+  // One way at a time: a finger that rests would turn the snake once more after an arrow.
+  hands: 'one',
   view: { width: 360, height: 640 },
   options: [
     {

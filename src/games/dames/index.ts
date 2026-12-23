@@ -23,6 +23,7 @@ const module: GameModule = {
       ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
     ],
     players: '1-2',
+    hands: 'one',
     view: VIEW,
     options: [
       {

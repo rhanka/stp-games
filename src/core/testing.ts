@@ -5,6 +5,7 @@ import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Sound
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
+import { createSession } from './session';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
 import { tied } from './words';
 
@@ -23,6 +24,16 @@ export interface TestContextInit {
 
 export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
   return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
+}
+
+/** The same game inside a session, as on the page: with `hands: 'one'` in the meta, it is the session that ends the touch of a finger before a key. */
+export function createInSession<G extends GameInstance>(
+  { create, meta }: { meta: GameMeta; create(ctx: GameContext): G }, { seed = 1, options = {}, prepared }: Pick<TestContextInit, 'seed' | 'options' | 'prepared'> = {},
+): G {
+  let game!: G;
+  const session = createSession({ meta, create: (ctx) => (game = create({ ...ctx, prepared })) }, { seed: () => seed });
+  session.start(options);
+  return { ...game, input: session.input, update: session.tick };
 }
 
 /** Hears what a game plays: give `sound` to its context, then ask what an action has brought. */

@@ -51,6 +51,7 @@ const meta: GameMeta = {
     ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: '1-2' as const,
+  hands: 'one',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
@@ -122,8 +123,11 @@ class ReversiGame implements GameInstance {
   private turning: Turning | null = null;
   /** Of a round that is over, until the shell is told. */
   private ending: Outcome | null = null;
-  /** A finger is down, and its release will play. */
-  private pressed = false;
+  /**
+   * The finger that is down: its release will play. For two, one that was there before the turn has changed is `late`: nothing until it is down
+   * again. Against the computer it is the same player: when it slides it aims, and it plays nothing until it is down again.
+   */
+  private finger: 'none' | 'plays' | 'aims' | 'late' = 'none';
   /** What the views read. The same object each time: a frame makes none. */
   private readonly shown: Scene;
   private readonly solid: View3D;
@@ -156,11 +160,11 @@ class ReversiGame implements GameInstance {
       shown: solid.camera.shown,
       moved: solid.camera.moved,
       turn: (event) => {
-        if (event.phase === 'down') this.pressed = false;
+        if (event.phase === 'down') this.finger = 'none';
         solid.camera.turn(event);
       },
       show: (view) => {
-        this.pressed = false;
+        this.finger = 'none';
         solid.camera.show(view, true);
       },
     };
@@ -192,6 +196,7 @@ class ReversiGame implements GameInstance {
   }
 
   private set current(player: Player) {
+    if (player !== this.current && this.finger !== 'none') this.finger = this.versusComputer ? 'aims' : 'late';
     this.turn.value = player;
   }
 
@@ -442,13 +447,15 @@ class ReversiGame implements GameInstance {
   input(event: InputEvent): void {
     if (this.disposed) return;
     if (this.solid.input(event, this.isFree)) {
-      this.pressed = false;
+      this.finger = 'none';
       return;
     }
     if (event.type === 'pointer') {
       // A release plays only what this finger began: a turn or a change of view in between forgets it.
-      const plays = event.phase === 'up' && this.pressed;
-      if (event.phase !== 'move') this.pressed = event.phase === 'down';
+      const held = this.finger;
+      const plays = event.phase === 'up' && held === 'plays';
+      if (event.phase !== 'move') this.finger = event.phase === 'down' ? 'plays' : 'none';
+      if (event.phase !== 'down' && held === 'late') return;
       // In 3D, a touch means the place of the board that is seen under it.
       const { touch } = this;
       if (!this.in3D) [touch.x, touch.y] = [event.x, event.y];

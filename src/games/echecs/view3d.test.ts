@@ -1099,6 +1099,39 @@ describe('two players around a board that turns', () => {
     expect(game.match.history).toHaveLength(2);
   });
 
+  it.each([0.1, 0.25, 0.6, 2])('forgets a finger that came down while the move was shown, lifted %f s later, and turns once it has left', (hold) => {
+    const [seat, other] = [WHITE, BLACK].map((side) => seatedCamera(side === BLACK).views[0].view.join());
+    const eye = (game: ChessGame) => scene(game).camera!.views[0].view.join();
+    // A piece of the next player, one of the other, an empty square, then the button.
+    for (const name of ['e7', 'd2', 'd5', null]) {
+      for (const slides of [false, true]) {
+        for (const wait of [0, 0.1]) {
+          const game = start({ plateau: 'tourne' });
+          tapMove(game, 'e2e4', wait);
+          const [x, y] = name ? shownCentre(game, name) : [TAKE_BACK_BUTTON.x + TAKE_BACK_BUTTON.width / 2, TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height / 2];
+          const { value } = game.status;
+          game.input({ type: 'pointer', phase: 'down', x, y });
+          advance(game, hold);
+          expect(eye(game)).toBe(seat);
+          if (slides) game.input({ type: 'pointer', phase: 'move', x: x + 5, y: y + 3 });
+          const given = game.bottom === BLACK;
+          game.input({ type: 'pointer', phase: 'up', x, y });
+          // The button does not move with the board: lifted before the board is given, it takes back.
+          if (!name && !given) {
+            expect(game.match.history).toHaveLength(0);
+            continue;
+          }
+          const when = [name, slides, wait];
+          expect([...when, game.selected, game.mark, game.hover, game.status.value, game.match.history.length]).toEqual([...when, -1, null, -1, value, 1]);
+          advance(game, 2);
+          expect([game.bottom, eye(game)]).toEqual([BLACK, other]);
+          tapSquare(game, 'e7');
+          expect(squareName(game.selected)).toBe('e7');
+        }
+      }
+    }
+  });
+
   it('turns once after an early touch or take-back', () => {
     const game = start({ plateau: 'tourne' });
     tapMove(game, 'e2e4', 0.25);

@@ -60,7 +60,7 @@ const meta: GameMeta = {
   summary: texts.summary,
   learning: texts.learning,
   rules: texts.rules,
-  players: 1,
+  players: 1, // no `hands`: a finger leads the tug while a key uses the line, and has the helm again after the keys
   view: VIEW,
   categories: ['adresse'],
   // The comets keep moving by themselves. A trip ends after five sectors; without an end, the next one always calls.

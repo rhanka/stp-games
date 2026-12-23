@@ -26,6 +26,8 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: texts.rules,
   players: 1,
+  // The finger aims and the key shoots: lifted afterwards, the finger would shoot a second time.
+  hands: 'one',
   view: VIEW,
   categories: ['adresse', 'reflexion'],
   // The reef and the tide only move after a shot: there is all the time needed to aim.

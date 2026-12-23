@@ -40,6 +40,15 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   when the finger comes down, the same until it leaves. One finger must still be enough. A `view` can then go from 3D to 2D, but never turns.
   The whole screen feels the thumbs, in 2D too, and positions beside the view are sent as they are. The box of the view stands at the foot of the
   screen, and what is drawn over it is seen up to the top: the button of the view and the messages lie there.
+- With `meta.hands: 'one'`, a key pressed while a finger is down first sends `cancel` for that finger, at its last position, then the key. The game
+  hears nothing more of this finger, neither `move`, `up` nor its swipe, until it is down again. A key that was held before the finger came
+  down, or that is released, ends nothing. On `cancel`, a piece in hand goes back and nothing is played. What a game
+  has already played on `down` stays: a card of Paires is turned, and there the declaration keeps the cursor for the arrows and stops the table that
+  the finger was turning. Without `hands`, the game hears both, and has to know what a finger may still do after a key. The keys of the view are not
+  concerned: they go to `view.turn`.
+- The core does not follow the turns: when `turn` changes, or when the round goes to its next part, a game forgets by itself the finger that is
+  still down. A finger that turns the view goes on. Against the computer, the next turn is the one of the same player: a finger that slides may show its
+  aim again, as a mouse that hovers, and plays nothing until it is down again.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.

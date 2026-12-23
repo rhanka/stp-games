@@ -65,6 +65,7 @@ const meta: GameMeta = {
     ['', 'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.'],
   ],
   players: 1,
+  hands: 'one',
   view: VIEW,
   categories: ['reflexion'],
   // Moves are counted, never the time: the orchard waits for the player.

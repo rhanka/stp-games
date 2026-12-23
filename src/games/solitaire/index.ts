@@ -33,6 +33,7 @@ const meta: GameMeta = {
     ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: 1,
+  hands: 'one',
   categories: ['cartes', 'reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',

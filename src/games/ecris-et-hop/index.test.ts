@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
@@ -121,29 +121,39 @@ describe('a full round', () => {
   });
 });
 
-it('takes no piece of the next obstacle with a finger that was there before the key', () => {
+it('takes no piece of the next obstacle with a finger that was there before the key, and lets the last one end the round', () => {
+  const create = (options: Record<string, string>, seed: number) => createInSession(module, { seed, options });
   for (const level of LEVELS) {
     for (let seed = 1; seed <= 6; seed++) {
       const taps = fullRound(seed, level, 'fr');
-      const last = taps.findIndex(({ then }) => then);
-      const [game, twin] = [create({ niveau: level }, seed), create({ niveau: level }, seed)];
-      const { length } = piecesOf(start(createRound(createRandom(seed), level, 'fr')));
-      const [x, y] = middle(trayRect(0, length));
-      for (const one of [game, twin]) {
-        for (const at of taps.slice(0, last)) tap(one, at.x * VIEW.width, at.y * VIEW.height);
-        if (one === game) one.input({ type: 'pointer', phase: 'down', x, y });
-        const random = createRandom(9);
-        for (let i = 0; i < 500 && one.status.value !== fr.atButton(fr.go); i++) press(one, (['up', 'down', 'left', 'right'] as const)[Math.floor(random() * 4)]);
-        press(one, 'primary');
-        expect(one.status.value).toBe(taps[last].says);
-        advance(one, 4);
-        expect(one.status.value).toBe(taps[last].then);
-        if (one === game) one.input({ type: 'pointer', phase: 'up', x, y });
-        advance(one, 1);
+      for (const last of [taps.findIndex(({ then }) => then), taps.length - 1]) {
+        const [game, twin] = [create({ niveau: level }, seed), create({ niveau: level }, seed)];
+        const { length } = piecesOf(start(createRound(createRandom(seed), level, 'fr')));
+        const [x, y] = middle(trayRect(0, length));
+        for (const one of [game, twin]) {
+          for (const at of taps.slice(0, last)) {
+            tap(one, at.x * VIEW.width, at.y * VIEW.height);
+            if (at.then) advance(one, 3);
+          }
+          if (one === game) one.input({ type: 'pointer', phase: 'down', x, y });
+          const random = createRandom(9);
+          for (let i = 0; i < 500 && one.status.value !== fr.atButton(fr.go); i++) press(one, (['up', 'down', 'left', 'right'] as const)[Math.floor(random() * 4)]);
+          press(one, 'primary');
+          expect(one.status.value).toBe(taps[last].says);
+          advance(one, 4);
+          expect(one.status.value).toBe(taps[last].then);
+          if (one === game) one.input({ type: 'pointer', phase: 'up', x, y });
+          advance(one, 3);
+        }
+        expect(said(game)).toEqual(said(twin));
+        if (last === taps.length - 1) {
+          expect(game.outcome.value?.result).toBe('won');
+          expect(game.outcome.value).toEqual(twin.outcome.value);
+          continue;
+        }
+        tap(game, ...middle(BUTTONS.go));
+        expect(game.status.value).toBe(fr.empty);
       }
-      expect(said(game)).toEqual(said(twin));
-      tap(game, ...middle(BUTTONS.go));
-      expect(game.status.value).toBe(fr.empty);
     }
   }
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createEar, createInSession, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module, { STUCK } from './index';
@@ -105,6 +105,86 @@ function apply(state: State, target: Target): State {
   const next = after ?? state;
   return (target === 'give' && next.at > state.at) || waiting ? (receive(next) ?? next) : next;
 }
+
+describe('a finger that was there before the key', () => {
+  const create = (options: Record<string, string>, seed = 1, prepared?: string) => createInSession(module, { seed, options, prepared });
+  /** What a customer can be given with ten loose marbles or more: the next touch of the player, from an empty counter. */
+  const nextLoose = (state: State): Target => {
+    const { boxes, loose } = stockOf(orderOf(state)!);
+    const [tens, ones] = boxes > 0 ? [boxes - 1, loose + BOX] : [0, loose];
+    const left = ones - state.counter.loose;
+    if (left > 0) return state.stock.loose === 0 ? 'open' : left >= 5 && state.stock.loose >= 5 ? 'five' : 'one';
+    return tens > state.counter.boxes ? 'pile' : 'give';
+  };
+  const drawn = (game: GameInstance) => {
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    return JSON.stringify(r.calls);
+  };
+  const expectSame = (game: GameInstance, twin: GameInstance, when: string) => {
+    const words = ({ status, hint, score, outcome }: GameInstance) => [status.value, hint!.value, score.value, outcome.value];
+    expect(words(game), when).toEqual(words(twin));
+    expect(drawn(game) === drawn(twin), `${when}: the same drawing`).toBe(true);
+  };
+  const all = [...Object.keys(AREAS), ...Object.keys(BUTTONS)] as Target[];
+
+  /**
+   * A whole day where the keyboard gives and a finger is held on `target` meanwhile, lifted `wait` seconds after the key. The twin has no finger. `last`: held for the last customer only.
+   */
+  const day = (level: Level, seed: number, target: Target, wait: number, last = false) => {
+    const [game, twin] = [create({ niveau: level, vue: '2d' }, seed), create({ niveau: level, vue: '2d' }, seed)];
+    const { x, y } = middleOf(target);
+    let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
+    while (!isDone(state)) {
+      const next = orderOf(state) === null ? 'pack' : nextLoose(state);
+      if (next !== 'give') {
+        for (const one of [game, twin]) {
+          touch(one, next);
+          if (orderOf(state) === null) advance(one, 4);
+        }
+        state = apply(state, next);
+        continue;
+      }
+      for (const one of [game, twin]) {
+        tap(one, 1, 1); // nowhere: the outline of the keyboard leaves
+        const held = one === game && (!last || state.served === CUSTOMERS_A_DAY[level] - 1);
+        if (held) one.input({ type: 'pointer', phase: 'down', x, y });
+        for (const key of ['left', 'down', 'down', 'left', 'primary'] as const) press(one, key);
+        advance(one, wait);
+        if (held && !one.outcome.value) one.input({ type: 'pointer', phase: 'up', x, y });
+      }
+      const when = `level ${level}, seed ${seed}, ${wait} s, customer ${state.served + 1}`;
+      expectSame(game, twin, when);
+      for (const one of [game, twin]) advance(one, 6);
+      expectSame(game, twin, `${when}, later`);
+      state = apply(state, 'give');
+    }
+    expect(game.outcome.value?.result).toBe('won');
+  };
+
+  it.each(all)('does nothing more on "%s", for this customer, the next one or at the end of the day', (target) => {
+    for (const level of NAMES) for (const wait of [0, 1, 3.2, 6]) for (let seed = 1; seed <= 3; seed++) day(level, seed, target, wait);
+  });
+
+  it('lets the day come to its end when the last customer is given ten loose marbles', () => {
+    for (const level of NAMES) for (const target of [...all].reverse()) for (const wait of [0, 0.5, 1, 2]) day(level, 2, target, wait, true);
+  });
+
+  it('is not outlined any more, whatever the key, and the next touch plays', () => {
+    for (const key of ['up', 'down', 'left', 'right', 'primary', 'secondary'] as const) {
+      const [game, twin] = [create({ vue: '2d' }, 1, '35,14,1,4'), create({ vue: '2d' }, 1, '35,14,1,4')];
+      game.input({ type: 'pointer', phase: 'down', ...middleOf('give') });
+      for (const one of [game, twin]) press(one, key);
+      expectSame(game, twin, key);
+      game.input({ type: 'pointer', phase: 'move', ...middleOf('one') });
+      game.input({ type: 'pointer', phase: 'up', ...middleOf('one') });
+      expectSame(game, twin, key);
+      touch(game, 'undo');
+      touch(twin, 'undo');
+      expectSame(game, twin, key);
+    }
+  });
+});
 
 describe('mistakes', () => {
   it('shows swapped digits in a table, counts the counter ten by ten, and lets it be corrected', () => {
