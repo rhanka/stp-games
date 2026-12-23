@@ -19,8 +19,8 @@ export interface Samples {
   keep(instruments: ReadonlySet<InstrumentId>): void;
 }
 
-/** Lets the page draw and answer before going on. */
-const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/** Lets the page draw one picture, and answer, before going on. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 16));
 /** Milliseconds of work between two breaths. */
 const SLICE = 4;
 
