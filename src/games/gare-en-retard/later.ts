@@ -552,9 +552,9 @@ function lanternOf(r: Renderer, x: number, y: number, s: number, on: boolean) {
 
 // 2. Under the floor
 
-const TAPS = [['r-roue', 226], ['r-carre', 258], ['r-etoile', 290], ['r-croix', 322]] as const;
+export const TAPS = [['r-roue', 226], ['r-carre', 258], ['r-etoile', 290], ['r-croix', 322]] as const;
 /** The tank of each tap, from left to right, with its tonnes. */
-const TANKS = [['r-croix', 2], ['r-roue', 3], ['r-etoile', 1], ['r-carre', 5]] as const;
+export const TANKS = [['r-croix', 2], ['r-roue', 3], ['r-etoile', 1], ['r-carre', 5]] as const;
 
 function tap(r: Renderer, which: string, x: number, y: number, s: number, tone: Color) {
   r.circle(x, y, 11 * s, blend(tone, DARK, 0.55));

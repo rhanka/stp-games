@@ -138,7 +138,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
-| Small game | 40 kB |
+| Small game, a story counted in one language | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |

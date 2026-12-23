@@ -24,7 +24,7 @@ export function room(r: Renderer, wall: Color, wood: Color, rail: number, ground
   shadeDown(r, WORLD.left, WORLD.top, WIDE, rail - WORLD.top, [[0, blend(wall, DARK, 0.75)], [0.45, blend(wall, DARK, 0.3)], [1, wall]], 46);
   for (let x = WORLD.left; x < WORLD.right; x += 13) r.rect(x, WORLD.top, 4, rail - WORLD.top, faded(DARK, 0.07));
   shadeDown(r, WORLD.left, rail, WIDE, ground - rail, [[0, wood], [1, blend(wood, DARK, 0.45)]], 24);
-  for (let x = WORLD.left + 2; x < WORLD.right; x += 34) {
+  if (ground - rail > 24) for (let x = WORLD.left + 2; x < WORLD.right; x += 34) {
     r.rect(x, rail + 7, 28, ground - rail - 13, blend(wood, DARK, 0.42), { radius: 1.5 });
     r.rect(x + 2, rail + 9, 25, ground - rail - 16, blend(wood, SHINE, 0.07), { radius: 1.5 });
     r.line(x + 2, rail + 9, x + 27, rail + 9, 0.7, faded(DARK, 0.7));
