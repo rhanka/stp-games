@@ -457,11 +457,11 @@ const module: GameModule = {
   scene: SceneRenderer,
   voice,
   cover: {
-    seed: 303,
+    seed: 406,
     area: { x: 3, y: 48, size: 330 },
     play({ tap, wait }) {
       // "ba", "teau": the boat, with the snail on it.
-      for (const index of [0, 3]) {
+      for (const index of [3, 5]) {
         const { x, y, width, height } = trayRect(index, 6);
         tap(x + width / 2, y + height / 2);
       }

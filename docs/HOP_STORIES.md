@@ -1,7 +1,7 @@
 # The stories of Écris, et hop !
 
 Twenty stories beside the six obstacles of the start (river, wall, night, rain, hungry bear, long road): 26 in all. A round has six different ones.
-The first lot is in the game; the two others are planned.
+The lots 1 and 2 are in the game; the third one is planned.
 
 ## How a story goes
 
@@ -53,9 +53,9 @@ The pieces are those of the tray: written syllables in French, the first sound a
 
 ## Where they are
 
-The page never waits for a story: the giraffe, the chick and the ghost are in the script of the game, and the four others in `parts/histoires.ts`, a part of the game ([LOADING.md](LOADING.md)) with its own limit of 15 kB. No option names it, so the page shows no choice, and it comes with the game: it is kept without a connection from the first visit.
+The page never waits for a story: the giraffe, the chick and the ghost are in the script of the game, and the eleven others in `parts/histoires.ts`, a part of the game ([LOADING.md](LOADING.md)) with its own limit of 15 kB. No option names it, so the page shows no choice, and it comes with the game: it is kept without a connection from the first visit.
 
 Each lot is a file of `stories/`: its toys, made of the shared shapes of `src/gl3d/toys/`, its words, its sentences and one function that draws each scene for the 2D and the 3D view. `stories/props.ts` has what several of them draw.
 The files of the part import nothing but types: the game gives them its tools (`stories/kit.ts`). A part that reached the toys itself would have the build cut the shared 3D renderer in two, and every game in 3D would weigh 0.3 kB more.
 
-The game weighs 39.9 of 40 kB and the part 4.4 of 15. The limits are those of an official Node; the one of a Linux distribution shows less.
+The game weighs 39.9 of 40 kB and the part 10.6 of 15. The limits are those of an official Node; the one of a Linux distribution shows less.

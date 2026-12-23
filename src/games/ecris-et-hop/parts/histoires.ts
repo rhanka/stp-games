@@ -2,10 +2,11 @@
 import type { Kit, MakeBook } from '../stories/kit';
 import { first } from '../stories/first';
 import { makeProps } from '../stories/props';
+import { second } from '../stories/second';
 
 const make: MakeBook = (kit: Kit) => {
   const props = makeProps(kit);
-  const chapters = [first].map((chapter) => chapter(kit, props));
+  const chapters = [first, second].map((chapter) => chapter(kit, props));
   return {
     stories: chapters.flatMap(({ stories }) => stories),
     things: { fr: chapters.flatMap(({ things }) => things.fr), en: chapters.flatMap(({ things }) => things.en) },
