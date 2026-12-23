@@ -6,7 +6,7 @@ import { MESSAGE_ID } from './components';
 import { EndPanel } from './EndPanel';
 import { GameCanvas } from './GameCanvas';
 import { RoundNotice } from './learning/MinutesText';
-import { createRoundMessage, type RoundMessage } from './message';
+import { createRoundMessage, type RoundMessage, toldBy } from './message';
 import { expireNews, viewNews } from './openView';
 import { PausePanel } from './PausePanel';
 import type { RoundRules } from './roundPolicy';
@@ -110,8 +110,7 @@ function useMessage(game: GameInstance, held: boolean): RoundMessage {
   const message = useMemo(createRoundMessage, [game]);
   useEffect(() => message.stop, [message]);
   useEffect(() => message.hold(held), [message, held]);
-  const { status, hint, turn } = game;
-  const told = { status: status.value, hint: hint?.value ?? '', turn: turn?.value };
+  const told = toldBy(game);
   useEffect(() => message.tell(told), [message, told.status, told.hint, told.turn]);
   return message;
 }

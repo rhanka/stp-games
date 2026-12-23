@@ -88,7 +88,9 @@ export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
-  hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  hint?: ReadonlySignal<string>;
+  /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
+  written?: ReadonlySignal<boolean>;            // French help of the moment, 60 characters at most, '' for none
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture

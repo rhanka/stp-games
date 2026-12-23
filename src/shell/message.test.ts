@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createRoundMessage, READ, READ_LONG } from './message';
+import { signal } from '@preact/signals';
+import { createRoundMessage, READ, READ_LONG, toldBy } from './message';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -57,6 +58,24 @@ it('leaves a turn that comes back to the capsule, and still says a refusal each 
     expect(message.shown.value?.status).toBe('Cette colonne est pleine.');
     message.tell(say('À toi de jouer.', 0));
   }
+});
+
+it('leaves to the scene what the scene writes itself, and shows the sentence again after it', () => {
+  const written = signal(true);
+  const game = { status: signal('Lapin : prêt à sauter.'), hint: signal('Gauche, droite : choisir.'), written };
+  expect(toldBy(game)).toEqual({ status: '', hint: 'Gauche, droite : choisir.', turn: undefined });
+  const message = createRoundMessage();
+  message.tell(toldBy(game));
+  vi.advanceTimersByTime(READ);
+  expect(message.shown.value).toBeNull();
+  // Another hero: its name is on the card, so the page has nothing new to say.
+  game.status.value = 'Tortue : prête à sauter.';
+  message.tell(toldBy(game));
+  expect(message.shown.value).toBeNull();
+  written.value = false;
+  message.tell(toldBy(game));
+  expect(message.shown.value?.status).toBe('Tortue : prête à sauter.');
+  expect(toldBy({ status: game.status }).status).toBe('Tortue : prête à sauter.');
 });
 
 it('waits behind the pause', () => {

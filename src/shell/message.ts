@@ -1,4 +1,5 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
+import type { GameInstance } from '../core/contract';
 
 /** Milliseconds that a message stays, and what a long one gets. */
 export const READ = 3400;
@@ -14,6 +15,10 @@ export interface Told {
   readonly hint: string;
   readonly turn?: 0 | 1;
 }
+
+/** What the page shows of it. A sentence that the scene writes itself stays in the hidden status only: nothing is written twice. */
+export const toldBy = ({ status, hint, turn, written }: Pick<GameInstance, 'status' | 'hint' | 'turn' | 'written'>): Told =>
+  ({ status: written?.value ? '' : status.value, hint: hint?.value ?? '', turn: turn?.value });
 
 export interface RoundMessage {
   /** The message on screen, or null. */
