@@ -464,7 +464,10 @@ export class ChessGame implements GameInstance, Scene {
 
   private announce(tookBack = false): void {
     const { match, human } = this;
-    this.turn.value = match.turn === WHITE ? 0 : 1;
+    const turn = match.turn === WHITE ? 0 : 1;
+    // A finger that is still down was there for the turn before: nothing until it is down again.
+    if (turn !== this.turn.peek()) this.forgetTouch();
+    this.turn.value = turn;
     this.status.value = match.ending ? describeEnding(match.ending, match.turn, human) : describeTurn(match, human, tookBack);
   }
 
@@ -480,7 +483,10 @@ export class ChessGame implements GameInstance, Scene {
       this.animation.progress = reducedMotion ? 1 : this.animation.progress + dt / MOVE_TIME;
       if (this.animation.progress >= 1 && !this.solid.busy) {
         this.animation = null;
+        const { bottom } = this;
         this.turnBoard();
+        // The finger is no longer over what it has touched. In 3D, the table waits for it to leave.
+        if (this.bottom !== bottom && !this.in3D) this.forgetTouch();
       }
     }
     if (this.match.ending) {

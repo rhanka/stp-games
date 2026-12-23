@@ -34,6 +34,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  hands: 'one',
   view: VIEW,
   categories: ['calcul'],
   // Pointing at the landing stone is counting on from a number: no other way leads to the flag.

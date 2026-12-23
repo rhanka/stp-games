@@ -226,6 +226,7 @@ const meta: GameModule['meta'] = {
     ['Trois boutons t’aident : Indice, Annuler et Effacer.', 'Au clavier : flèches, Entrée et Retour arrière ; sans tuile choisie, Retour arrière donne un indice.'],
   ],
   players: 1,
+  hands: 'one',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {

@@ -32,6 +32,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  hands: 'one',
   view: VIEW,
   categories: ['calcul'],
   // Tens and ones are the only way to serve: boxes must be made and opened for the marbles to match.
@@ -347,9 +348,6 @@ function create(ctx: GameContext): GameInstance {
     idle = 0;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
-      // A key ends the touch: a finger that is still down would act for the next customer, or after the last one.
-      touch.cancel();
-      shown.pressed = null;
       if (settle() || outcome.value) return;
       if (event.action === 'primary') act((shown.focus ??= 'pile'));
       else if (event.action === 'secondary') act('undo');

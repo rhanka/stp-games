@@ -23,6 +23,7 @@ const module: GameModule = {
       'Le bouton Annuler enlève le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
     ],
     players: '1-2',
+    hands: 'one',
     view: VIEW,
     options: [
       {

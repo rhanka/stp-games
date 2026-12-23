@@ -44,6 +44,7 @@ export interface GameMeta {
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
+  hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
   draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }

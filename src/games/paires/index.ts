@@ -34,6 +34,7 @@ const meta: GameMeta = {
     ['', 'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.'],
   ],
   players: '1-2',
+  hands: 'one',
   view: VIEW,
   options: [
     {

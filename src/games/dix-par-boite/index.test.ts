@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
+import { createSession } from '../../core/session';
 import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
@@ -107,6 +108,13 @@ function apply(state: State, target: Target): State {
 }
 
 describe('a finger that was there before the key', () => {
+  /** In a session, as on the page: it is the one that ends the touch, since the game declares one hand. */
+  const create = (options: Record<string, string>, seed = 1, prepared?: string): GameInstance => {
+    let game!: GameInstance;
+    const session = createSession({ ...module, create: (ctx) => (game = module.create({ ...ctx, prepared })) }, { seed: () => seed });
+    session.start(options);
+    return { ...game, input: session.input, update: session.tick };
+  };
   /** What a customer can be given with ten loose marbles or more: the next touch of the player, from an empty counter. */
   const nextLoose = (state: State): Target => {
     const { boxes, loose } = stockOf(orderOf(state)!);

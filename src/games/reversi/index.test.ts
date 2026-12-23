@@ -452,3 +452,52 @@ it('tells the shell who plays, and which one is the computer', () => {
   }
   expect(turns).toEqual([0, 1, 0]);
 });
+
+describe('a finger that was down before the turn has changed', () => {
+  type Game = ReturnType<typeof gameModule.create>;
+  const finger = (game: Game, phase: 'down' | 'move' | 'up' | 'cancel', index: number) => {
+    const { x, y } = cellCenter(index);
+    game.input({ type: 'pointer', phase, x, y });
+  };
+  const untilTurn = (game: Game, turn: 0 | 1) => {
+    for (let i = 0; i < 600 && game.turn!.value !== turn; i++) game.update(STEP);
+    expect(game.turn!.value).toBe(turn);
+  };
+  const create = (mode: string) => gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode } }));
+  /** The squares where the player of the first or of the second move can play. */
+  const after = applyMove(initialBoard(), 0, indexOf(2, 4))!.board;
+  const [first, second] = legalMoves(after, 1).map(({ index }) => index);
+
+  it('plays nothing for the other player, and leaves their cursor where it is, until it is down again', () => {
+    const game = create('duo');
+    tapCell(game, indexOf(2, 4));
+    finger(game, 'down', first); // the disc still turns
+    untilTurn(game, 1);
+    const cursor = cursorCentre(game);
+    const { value } = game.status;
+    for (const phase of ['move', 'up'] as const) {
+      finger(game, phase, second);
+      advance(game, 1);
+      expect([game.turn!.value, game.status.value, game.score.value]).toEqual([1, value, 4]);
+      expect(cursorCentre(game)).toEqual(cursor);
+    }
+    // A mouse that hovers aims again, and the next touch plays.
+    finger(game, 'move', second);
+    expect(cursorCentre(game)).toEqual(cellCenter(second));
+    tapCell(game, second);
+    expect(game.status.value).toBe('1 disque retourné.');
+  });
+
+  it('plays nothing either when the computer has answered meanwhile', () => {
+    const game = create('ordinateur');
+    tapCell(game, indexOf(2, 4));
+    untilTurn(game, 1);
+    finger(game, 'down', indexOf(0, 0));
+    untilTurn(game, 0);
+    const [score, squares] = [game.score.value, renderedBoard(game)];
+    for (let index = 0; index < 64; index++) finger(game, 'move', index);
+    finger(game, 'up', indexOf(4, 5));
+    advance(game, 1);
+    expect([game.turn!.value, game.score.value, renderedBoard(game)]).toEqual([0, score, squares]);
+  });
+});

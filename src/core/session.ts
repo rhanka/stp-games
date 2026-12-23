@@ -140,6 +140,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let interrupt = () => {};
   let restMessage: string | null = null; // the round stops at the next moment of rest
   let unseen = false; // steps that nobody sees make no sound
+  /** For a game of one hand: the finger that is down, at its latest place. */
+  let finger: { x: number; y: number } | null = null;
+  /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
+  let touchOver = false;
 
   const spend = (): Stop | null => {
     const seconds = unspent;
@@ -223,7 +227,27 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       }),
     });
     current = game;
+    finger = null;
+    touchOver = false;
     return game;
+  };
+  /** Gives an event to a game of one hand. The same hand has left the screen for the keys: what its finger had begun is given up first. */
+  const inputOfOneHand = (event: InputEvent) => {
+    if (event.type === 'pointer') {
+      const lost = touchOver && finger !== null && event.phase !== 'down';
+      if (event.phase === 'down') touchOver = false;
+      // A mouse also moves without a button.
+      finger = event.phase === 'down' || (event.phase === 'move' && finger) ? { x: event.x, y: event.y } : null;
+      if (lost) return;
+    } else if (event.type === 'swipe') {
+      if (touchOver) return;
+    } else if (event.phase === 'down' && finger && !touchOver) {
+      touchOver = true;
+      current?.input({ type: 'pointer', phase: 'cancel', ...finger });
+      settle();
+      if (state.peek().phase !== 'playing') return;
+    }
+    current?.input(event);
   };
   const show = (game: GameInstance) => {
     state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
@@ -299,7 +323,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       if (state.peek().phase !== 'playing') return;
       if (event.type === 'swipe' || event.phase === 'down') noteActed();
       guard(() => {
-        current?.input(event);
+        if (module.meta.hands === 'one') inputOfOneHand(event);
+        else current?.input(event);
         settle();
       });
     },

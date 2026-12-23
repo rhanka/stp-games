@@ -28,7 +28,8 @@ function create(ctx: GameContext): GameInstance {
   let column = 3;
   let falling: { cell: number; player: Player; y: number; speed: number; heard: boolean } | null = null;
   let thinker: Thinker | null = null; // only during the turn of the computer
-  let pressed = false;
+  /** What the finger that is down can still do. One that was there before the turn has changed is `late`: nothing until it is down again. */
+  let finger: 'none' | 'plays' | 'aims' | 'late' = 'none';
   let blocks = false; // the falling piece takes the cell that would make the other side win
   let winners: number[] = [];
   /** The last disc that landed: it bounces for a moment, and nothing waits for it. */
@@ -100,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
     }
     player = opponent(player);
     turn.value = player === 1 ? 0 : 1;
+    if (finger !== 'none') finger = 'late';
     thinker = player === computer ? createThinker(board, player, level, ctx.random) : null;
     status.value = turnText();
   };
@@ -128,7 +130,7 @@ function create(ctx: GameContext): GameInstance {
 
   const input = (event: InputEvent) => {
     if (solid.input(event)) {
-      pressed = false;
+      finger = 'none';
       return;
     }
     if (event.type === 'action' && event.phase === 'down') {
@@ -136,18 +138,15 @@ function create(ctx: GameContext): GameInstance {
       else if (event.action === 'right') move(1);
       else if ((event.action === 'primary' || event.action === 'down') && canPlay()) play(column);
     } else if (event.type === 'pointer') {
-      if (event.phase === 'down') pressed = canPlay(); // a press during another turn does not count later
-      if (event.phase === 'cancel') {
-        pressed = false;
-        return;
-      }
+      const { phase } = event;
+      if (phase === 'down') finger = canPlay() ? 'plays' : 'aims';
+      const held = finger;
+      if (phase === 'up' || phase === 'cancel') finger = 'none';
+      if (phase === 'cancel' || held === 'late') return;
       const target = in3D() ? solid.columnAt(event.x, event.y) : columnAt(event.x, event.y);
       if (target !== null) select(target);
-      if (event.phase === 'up') {
-        // The finger can slide to another column; leaving the board cancels the move.
-        if (pressed && target !== null && canPlay()) play(target);
-        pressed = false;
-      }
+      // The finger can slide to another column; leaving the board cancels the move.
+      if (phase === 'up' && held === 'plays' && target !== null && canPlay()) play(target);
     }
   };
 
@@ -190,11 +189,11 @@ function create(ctx: GameContext): GameInstance {
     moved: camera.moved,
     // A change of view or two fingers never play a move.
     turn(event) {
-      if (event.phase === 'down') pressed = false;
+      if (event.phase === 'down') finger = 'none';
       camera.turn(event);
     },
     show(next) {
-      pressed = false;
+      finger = 'none';
       camera.show(next, true);
     },
   };
@@ -219,6 +218,7 @@ const module: GameModule = {
     ],
     tutorial,
     players: '1-2',
+    hands: 'one',
     view: VIEW,
     options: [
       {

@@ -39,6 +39,7 @@ const meta: GameMeta = {
     'À la fin, le mot, son indice et une phrase avec le mot s’affichent.',
   ],
   players: 1,
+  hands: 'one',
   categories: ['reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',

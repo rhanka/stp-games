@@ -28,6 +28,7 @@ const meta: GameMeta = {
     ['', 'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.'],
   ],
   players: 1,
+  hands: 'one',
   categories: ['cartes', 'reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
