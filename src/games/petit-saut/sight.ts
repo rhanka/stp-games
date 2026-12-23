@@ -5,11 +5,14 @@
 import { COLUMNS } from './rules';
 
 export const MIDDLE = (COLUMNS - 1) / 2;
-export const FOV = (35 * Math.PI) / 180;
 const DEGREES = Math.PI / 180;
+export const FOV = 35 * DEGREES;
+/** From twice as far through a lens half as wide: the cubes hardly get smaller with the distance, and their edges stay parallel. */
+export const LONG_FOV = 18 * DEGREES;
 
 export interface Sight {
   readonly pitch: number;
+  readonly fov: number;
   /** From the eye to the target, and from the hero to the target. */
   readonly distance: number;
   readonly lead: number;
@@ -20,16 +23,20 @@ export interface Sight {
   readonly wide: boolean;
 }
 
-const sightOf = (pitch: number, distance: number, lead: number, spread: number, wide: boolean): Sight =>
-  ({ pitch, distance, lead, depth: distance - lead * Math.cos(pitch), spread, wide });
+const sightOf = (pitch: number, fov: number, distance: number, lead: number, aspect: number, wide: boolean): Sight =>
+  ({ pitch, fov, distance, lead, depth: distance - lead * Math.cos(pitch), spread: Math.tan(fov / 2) * aspect, wide });
 
-/** Of the upright box: the part of the scene is `width` x `height`. */
-export const uprightSight = (width: number, height: number): Sight => sightOf(53 * DEGREES, 21.4, 3.1, (Math.tan(FOV / 2) * width) / height, false);
+/** Of the upright box: the part of the scene is `width` x `height`. The row of the hero is as wide through both lenses. */
+export function uprightSight(width: number, height: number, fov = FOV): Sight {
+  const [pitch, lead] = [53 * DEGREES, 3.1];
+  const near = lead * Math.cos(pitch);
+  return sightOf(pitch, fov, near + ((21.4 - near) * Math.tan(FOV / 2)) / Math.tan(fov / 2), lead, width / height, false);
+}
 
 /** Rows ahead of the hero at the top edge of a box, and behind it at the bottom one. */
-export function rowsIn({ pitch, distance, lead }: Sight): { ahead: number; behind: number } {
+export function rowsIn({ pitch, fov, distance, lead }: Sight): { ahead: number; behind: number } {
   const [high, away] = [distance * Math.sin(pitch), distance * Math.cos(pitch) - lead];
-  return { ahead: high / Math.tan(pitch - FOV / 2) - away, behind: away - high / Math.tan(pitch + FOV / 2) };
+  return { ahead: high / Math.tan(pitch - fov / 2) - away, behind: away - high / Math.tan(pitch + fov / 2) };
 }
 
 /** Rows behind the hero in a wide box: one hop back is always seen, with what stands beyond it. */
@@ -41,14 +48,14 @@ const PITCHES = [44, 46, 48, 50, 52, 54, 56];
  * The lowest camera, so the nearest one, that shows `ahead` rows and leaves `side` units free on both sides of the path at the bottom of
  * the box, for the buttons.
  */
-export function wideSight(width: number, height: number, ahead: number, side: number): Sight {
+export function wideSight(width: number, height: number, ahead: number, side: number, fov = FOV): Sight {
   let best!: Sight;
   for (const degrees of PITCHES) {
     const pitch = degrees * DEGREES;
-    const [top, bottom] = [1 / Math.tan(pitch - FOV / 2), 1 / Math.tan(pitch + FOV / 2)];
+    const [top, bottom] = [1 / Math.tan(pitch - fov / 2), 1 / Math.tan(pitch + fov / 2)];
     const high = (ahead + BEHIND) / (top - bottom);
     const away = BEHIND + high * bottom;
-    best = sightOf(pitch, high / Math.sin(pitch), high / Math.tan(pitch) - away, (Math.tan(FOV / 2) * width) / height, true);
+    best = sightOf(pitch, fov, high / Math.sin(pitch), high / Math.tan(pitch) - away, width / height, true);
     if ((COLUMNS / 2 / halfWidth(best, -BEHIND)) * (width / 2) <= width / 2 - side) break;
   }
   return best;
