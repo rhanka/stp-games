@@ -152,20 +152,26 @@ export function scramble(random: () => number, count: number): Move[] {
   const moves: Move[] = [];
   let last = -1;
   while (moves.length < count) {
-    const face = randomInt(random, 6);
-    if (face % 3 === last) continue;
+    // One of the four faces that are not on the axis of the last turn: nothing is drawn twice.
+    const faces = [0, 1, 2, 3, 4, 5].filter((one) => one % 3 !== last);
+    const face = faces[randomInt(random, faces.length)];
     last = face % 3;
     const { axis, layers } = LETTERS[FACES[face]];
     moves.push({ axis, layers, quarters: 1 + randomInt(random, 3) });
   }
   return moves;
 }
+/** Mixes that need as many turns as they have. The first ones of these are the puzzles of a chance that would never give any. */
+const SURE = 'R U F L\'';
+/** Mixes that are tried. */
+const TRIES = 60;
 /** Exactly `count` turns away from the end, four at most: no shorter way exists. */
 export function puzzle(random: () => number, count: number): Cube {
-  for (;;) {
+  for (let i = 0; i < TRIES; i++) {
     const cube = turnedBy(SOLVED, scramble(random, count));
     if (!shortest(cube, count - 1)) return cube;
   }
+  return turnedBy(SOLVED, movesOf(SURE).slice(0, count));
 }
 
 export const written = (cube: Cube): string => cube.join('');

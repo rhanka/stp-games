@@ -163,7 +163,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Painted pictures in the evening, with the same boxes and parts | 241.5 |
 | All of them once, with their addresses | 346.6 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 29.2 |
-| All the games, with these scripts and the 3D part once | 524.7 |
+| All the games, with these scripts and the 3D part once | 525.0 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -180,7 +180,7 @@ The games below are without the 3D part.
 | bulles | 22.0 | 21.1 |
 | cascade | 9.2 | 6.3 |
 | course | 20.3 | 17.6 |
-| cube | 28.0 | 22.4 |
+| cube | 28.3 | 22.7 |
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.3 |

@@ -93,6 +93,22 @@ describe('the finger', () => {
     expect(colorsOf(game)).not.toBe(before);
   });
 
+  it.each(['2d', '3d'])('presses no button that it only ends on, and no other one than where it began: %s', (vue) => {
+    const game = open({ vue, melange: 'difficile' }, 3);
+    const goal = game.status.value;
+    const [x, y] = button(game, fr.buttons.help);
+    slide(game, vue === '2d' ? 135 : 130, 300, x - 135, y - 300);
+    expect(game.status.value).toBe(goal); // nobody asked for help
+    slide(game, 20, 380, x - 20, y - 380);
+    expect(game.status.value).toBe(goal);
+    const [undoX, undoY] = button(game, fr.buttons.undo);
+    const before = colorsOf(open({ melange: 'difficile' }, 3));
+    slide(game, vue === '2d' ? 135 : 130, 300, undoX - 135, undoY - 300);
+    if (vue === '2d') expect(colorsOf(game)).not.toBe(before);
+    tap(game, x, y);
+    expect(game.status.value).toMatch(/^Tu en es/);
+  });
+
   it('turns the whole cube beside it, which is not a turn', () => {
     const game = open();
     slide(game, 30, 400, 90, 0);
@@ -273,6 +289,40 @@ describe('the lessons', () => {
     expect(game.outcome.value).toMatchObject({ result: 'finished' });
     expect(game.outcome.value!.message).toContain(fr.steps[lecon].toLowerCase());
   }, 60_000);
+
+  it('answer to a whole cube that is turned the wrong way, and to one that nobody asked for', () => {
+    // A position whose first idea is a turn of the whole cube to one side.
+    for (let seed = 1, found = 0; found < 2 && seed < 60; seed++) {
+      const game = open({ mode: 'apprendre', lecon: 'cross', boutons: 'oui' }, seed);
+      touch(game, fr.buttons.next);
+      touch(game, fr.buttons.help);
+      const words = game.status.value;
+      const [left, right] = [turnWords(fr, 'y'), turnWords(fr, 'y\'')];
+      if (words.endsWith(left) || words.endsWith(right)) {
+        play(game, words.endsWith(left) ? 'y\'' : 'y', true);
+        expect(game.status.value).toBe(`${fr.wrongWay} ${turnWords(fr, 'y2')}`);
+      } else {
+        // The words that named a side are said again for the side that is now there.
+        play(game, 'y', true);
+        expect(Object.values(fr.see).some((see) => game.status.value.startsWith(see)) || game.status.value.startsWith(fr.around) || game.status.value.endsWith(turnWords(fr, 'y'))).toBe(true);
+      }
+      found++;
+    }
+  });
+
+  it('pieces: says each piece that the keys choose, and the turn of the cube', () => {
+    const game = open({ mode: 'apprendre' }, 2);
+    touch(game, fr.buttons.next);
+    const said = new Set<string>();
+    for (let i = 0; i < 19; i++) {
+      press(game, 'right');
+      said.add(game.status.value);
+    }
+    expect(said.size).toBe(19);
+    expect([...said].every((text) => /^(Le centre|L’arête|Le coin) .+ : Entrée\.$/.test(text))).toBe(true);
+    press(game, 'up');
+    expect(game.status.value).toBe(turnWords(fr, 'y'));
+  });
 
   it('pieces: asks to touch a centre, an edge, a corner, then to find three pieces', () => {
     const game = open({ mode: 'apprendre' }, 2);

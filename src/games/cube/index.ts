@@ -145,6 +145,8 @@ function create(ctx: GameContext): GameInstance {
   /** How much help was asked for this idea: the step, what is seen, what to do, then a turn. */
   let help = 0;
   let wrong = false;
+  /** In a lesson done together: the words name the next turn. */
+  let named = false;
   /** The turn of the shortest way, when it is short enough to be known. */
   let direct: Move | null = null;
   /** What comes once the cube is still, after some seconds. */
@@ -179,6 +181,7 @@ function create(ctx: GameContext): GameInstance {
   const isSeen = (colors: readonly number[]) => layout.net !== null || !solid || CUBIES.some((at) => atPiece(colors)(at) && placesOf(at).some((one) => one < 27));
 
   /** Everything that follows from the state: buttons, words over the scene, arrow. */
+  let record = timed && !isTutorial ? store.best(place) : null;
   const refresh = () => {
     const { buttons } = texts;
     const watch = learns && partOf() === 'watch';
@@ -213,11 +216,10 @@ function create(ctx: GameContext): GameInstance {
       name: learns ? texts.steps[lesson] : texts.steps[step], part: learns ? part : -1, lines: lines.value, wrong,
       series: idea && (guided || help >= 3) ? rest.map((move) => (isWhole(move) ? '↻' : nameOf(move))) : [],
     } : null;
-    const best = timed ? store.best(place) : null;
     const used = costOfAll(history);
     s.clock = learns || panel ? null : puzzles
       ? { time: `${round + 1}/${PUZZLES.length}`, turns: texts.turns(used, PUZZLES[round]), best: '' }
-      : { time: looking > 0 ? String(Math.ceil(looking)) : texts.time(seconds), turns: texts.turns(turns), best: best ? texts.best(texts.time(best.time)) : '' };
+      : { time: looking > 0 ? String(Math.ceil(looking)) : texts.time(seconds), turns: texts.turns(turns), best: record ? texts.best(texts.time(record.time)) : '' };
     const name = learns ? texts.steps[lesson] : puzzles ? names.task : texts.title;
     const count = learns ? `${LESSONS.indexOf(lesson) + 1}/${LESSONS.length}` : puzzles ? `${round + 1}/${PUZZLES.length}` : '';
     if (chapter.value.name !== name || chapter.value.count !== count) chapter.value = { name, count };
@@ -319,6 +321,7 @@ function create(ctx: GameContext): GameInstance {
     showTurns(idea.moves, SHOW.read);
   };
   const guide = () => {
+    named = false;
     coach.ask(s.cube);
     wrong = false;
     say(frozen(seen));
@@ -343,6 +346,7 @@ function create(ctx: GameContext): GameInstance {
       }
       // A round that the coach has helped is won, and is no record.
       const before = helps > 0 ? null : store.beat(place, { time: seconds, turns });
+      record = store.best(place);
       store.save(place, null);
       outcome.value = { result: 'won', message: texts.won(texts.time(seconds), turns, before !== null && seconds < before.time) };
     });
@@ -354,7 +358,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   /** After a turn of the player, or one shown by the coach. */
-  const follow = (move: Move, right: boolean, isUndo: boolean) => {
+  const follow = (move: Move, right: boolean, isUndo: boolean, isAside: boolean) => {
     // The eye goes around the cube: the way is worked out again when it is asked for.
     direct = null;
     if (learns) {
@@ -379,6 +383,14 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     const guided = learns && partOf() === 'together';
+    // The player looks around: what the words call the front or the right is not the same any more.
+    if (isAside && (guided || help > 0)) {
+      if (wrong || coach.rest.length !== coach.idea?.moves.length) return say((t) => [t.around, ...(coach.rest[0] ? [turnWords(t, nameOf(coach.rest[0]))] : [])]);
+      coach.forget();
+      if (guided) return guide();
+      coach.ask(s.cube);
+      return say(frozen(help === 1 ? where : help === 2 ? seen : nextTurn));
+    }
     if (!right) {
       wrong = true;
       const way = coach.mistake?.kind === 'way';
@@ -387,8 +399,11 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     if (guided) {
-      if (coach.idea && !wrong) return;
-      return guide();
+      if (!coach.idea) return guide();
+      // In the middle of a series: what was said of the turn before is over.
+      if (wrong || named) say(frozen(nextTurn));
+      wrong = false;
+      return;
     }
     wrong = false;
     if (help === 0) {
@@ -419,8 +434,10 @@ function create(ctx: GameContext): GameInstance {
     }
     ctx.sound?.('tap');
     if (!byCoach) ctx.did?.(isUndo ? 'undo' : isWhole(move) ? 'cube' : 'turn');
+    const [asked] = coach.rest;
+    const isAside = coach.idea !== null && isWhole(move) && !(isWhole(asked) && asked.axis === move.axis);
     const right = coach.played(move);
-    follow(move, right, isUndo);
+    follow(move, right, isUndo, isAside);
     keep();
     refresh();
   };
@@ -469,6 +486,7 @@ function create(ctx: GameContext): GameInstance {
     if (!idea) return;
     if (learns && partOf() === 'together') {
       const { colors } = idea;
+      named = true;
       return say(frozen((t) => [colors.length > 0 ? t.look(colorsOf(t, colors)) : t.see[idea.kind], turnWords(t, nameOf(coach.rest[0]))]));
     }
     help = Math.min(4, help + 1);
@@ -520,6 +538,8 @@ function create(ctx: GameContext): GameInstance {
 
   // The finger on the cube, or beside it.
   let drag: Drag | null = null;
+  /** The finger came down on a button: only then does its release press one. */
+  let pressing = false;
   const [a, b] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   const decide = (d: Drag, dx: number, dy: number): Drag['turning'] => {
     let turning: Drag['turning'] = null;
@@ -598,6 +618,7 @@ function create(ctx: GameContext): GameInstance {
       s.focus = s.buttons[aim - pieces.length]?.id ?? null;
       const at = pieces[aim];
       s.lit = at ? (one) => one === at || one.every((v, i) => v === at[i]) : null;
+      keys.value = at ? texts.key.piece(colorsOf(texts, placesOf(at).map((one) => s.cube[one]))) : texts.key.button(s.buttons[aim - pieces.length].label);
       return;
     }
     const all = ring();
@@ -612,8 +633,14 @@ function create(ctx: GameContext): GameInstance {
     if (action === 'secondary') return undo();
     if (touches()) {
       const at = CUBIES.filter((one) => one.some((v) => v === 1))[aim];
-      if (action !== 'primary') commit(moveOf(action === 'up' ? 'y' : 'y\''));
-      else if (s.focus) act(s.focus);
+      if (action !== 'primary') {
+        const turn = action === 'up' ? 'y' : 'y\'';
+        commit(moveOf(turn));
+        // Another piece is now under the same place.
+        s.lit = null;
+        aim = -1;
+        keys.value = turnWords(texts, turn);
+      } else if (s.focus) act(s.focus);
       else if (at) touchPiece(at);
       return;
     }
@@ -644,7 +671,8 @@ function create(ctx: GameContext): GameInstance {
       s.focus = s.chosen = null;
       if (keys.value) keys.value = '';
       touch.down(x, y);
-      drag = touch.target === null && !(slow && s.spin) ? { x, y, hit: eye.pick(x, y), turning: null, angle: 0, speed: 0, last: 0, time: 0 } : null;
+      pressing = touch.target !== null;
+      drag = !pressing && !(slow && s.spin) ? { x, y, hit: eye.pick(x, y), turning: null, angle: 0, speed: 0, last: 0, time: 0 } : null;
     } else if (phase === 'move') {
       touch.move(x, y);
       slide(x, y);
@@ -657,9 +685,9 @@ function create(ctx: GameContext): GameInstance {
       const tapped = drag && !drag.turning ? drag.hit : null;
       letGo(true);
       if (tapped && touches()) touchPiece(PLACES[tapped.place].at);
-      else if (id && !drag) act(id);
+      else if (id && pressing) act(id);
     }
-    s.pressed = touch.target;
+    s.pressed = pressing ? touch.target : null;
     refresh();
   };
 

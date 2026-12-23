@@ -67,7 +67,7 @@ export function createCoach(): Coach {
         }
         if (quarters > 0) rest[0] = { ...expected, quarters };
         // Half a turn can be done in two times, by either way.
-        const right = quarters === 0 || expected.quarters === 2 || isWhole(move);
+        const right = quarters === 0 || expected.quarters === 2;
         mistake = right ? null : { played: move, expected, kind: 'way' };
         if (rest.length === 0) forget();
         return right;
@@ -111,7 +111,7 @@ export interface Lesson {
     readonly left: readonly string[];
   } | null;
 }
-export const COLOR_IDS = ['plum', 'coral', 'amber', 'ivory', 'sky', 'teal'] as const;
+export const COLOR_IDS = ['plum', 'coral', 'amber', 'ivory', 'sky', 'green'] as const;
 
 /** Pure: it changes neither the cube nor the coach. Without an idea under way, it says the one that would come. */
 export function lessonOf(cube: Cube, { idea, rest, mistake }: Pick<Coach, 'idea' | 'rest' | 'mistake'> = { idea: null, rest: [], mistake: null }): Lesson {

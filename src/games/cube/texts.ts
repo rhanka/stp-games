@@ -36,7 +36,7 @@ export interface Texts {
   taken: string;
   nothing: string;
   layer: (turn: string) => { keys: string };
-  key: { button: (name: string) => string };
+  key: { button: (name: string) => string; piece: (colors: readonly string[]) => string };
   steps: Readonly<Record<LessonId, string>>;
   parts: readonly string[];
   /** The step and how much of it is right. */
@@ -47,6 +47,7 @@ export interface Texts {
   /** What to turn, by the letter of the layer. */
   turn: Readonly<Record<string, Turns>>;
   wrongWay: string;
+  around: string;
   wrongLayer: string;
   takeBack: string;
   shown: string;
@@ -97,7 +98,7 @@ export const fr: Texts = {
     lesson: 'Leçon', follow: 'La suite du parcours',
     look: 'Départ du chrono', marks: 'Signes sur les couleurs', quiet: 'Discrets', strong: 'Bien visibles', pad: 'Boutons des tours', hidden: 'Cachés', visible: 'Affichés', now: 'Au premier tour', later: 'Après 15 s pour observer', view: 'Vue',
   },
-  colors: ['prune', 'corail', 'ambre', 'ivoire', 'ciel', 'sarcelle'],
+  colors: ['prune', 'corail', 'ambre', 'ivoire', 'ciel', 'vert'],
   buttons: { undo: 'Défaire', help: 'Et maintenant ?', again: 'Revoir', next: 'À moi', pass: 'Passer', ready: 'Reprendre à zéro' },
   clock: 'Temps',
   turns: (count, most) => (most === undefined ? `${count} ${count > 1 ? 'tours' : 'tour'}` : `${count} sur ${most} ${most > 1 ? 'tours' : 'tour'}`),
@@ -113,7 +114,7 @@ export const fr: Texts = {
   taken: 'Tour repris.',
   nothing: 'Rien à défaire.',
   layer: (turn) => ({ keys: `Haut ou bas. ${turn}` }),
-  key: { button: (name) => `${name} : Entrée.` },
+  key: { button: (name) => `${name} : Entrée.`, piece: (colors) => `${capital(the(frPiece(colors)))} : Entrée.` },
   steps: {
     pieces: 'Ce qui tourne', cross: 'La première croix', corners: 'Les premiers coins', middle: 'Le deuxième étage',
     topCross: 'La dernière croix', place: 'Les coins à leur place', turn: 'Les coins bien tournés',
@@ -191,7 +192,7 @@ export const fr: Texts = {
     oneHold: 'Tourne le cube entier pour l’avoir devant, à droite.',
     oneCorner: 'Fais la série des trois coins.',
     noCorner: 'Fais la série des trois coins : un coin sera bon.',
-    twist: 'Répète la série du bas jusqu’à voir le prune en haut.',
+    twist: 'Répète la série droite et dessous jusqu’au prune en haut.',
     nextCorner: 'Tourne seulement le dessus : amène le coin suivant.',
     last: 'Tourne le dessus pour finir.',
   },
@@ -209,7 +210,8 @@ export const fr: Texts = {
     y: ['Tourne le cube entier vers la gauche.', 'Tourne le cube entier vers la droite.', 'Tourne le cube entier deux fois.'],
     z: ['Penche le cube entier vers la droite.', 'Penche le cube entier vers la gauche.', 'Retourne le cube entier sur le côté.'],
   },
-  wrongWay: 'C’était la bonne rangée, mais dans l’autre sens.',
+  wrongWay: 'C’était le bon geste, mais dans l’autre sens.',
+  around: 'Tu as tourné le cube : la suite tourne avec lui.',
   wrongLayer: 'Ce n’était pas cette rangée.',
   takeBack: 'Reprends ce tour, puis suis la flèche.',
   shown: 'J’ai fait ce tour pour toi. Continue.',
@@ -250,6 +252,7 @@ export const fr: Texts = {
   ],
 };
 
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const EN_COUNT = ['No piece', 'One piece', 'Two pieces', 'Three pieces', 'Four pieces'];
 const enList = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 const enPiece = (colors: readonly string[]) => `the ${enList(colors)} ${colors.length === 1 ? 'centre' : colors.length === 2 ? 'edge' : 'corner'}`;
@@ -273,7 +276,7 @@ export const en: Texts = {
     lesson: 'Lesson', follow: 'Go on with the path',
     look: 'Start of the clock', marks: 'Signs on the colours', quiet: 'Quiet', strong: 'Easy to see', pad: 'Buttons for the turns', hidden: 'Hidden', visible: 'Shown', now: 'At the first turn', later: 'After 15 s to look', view: 'View',
   },
-  colors: ['plum', 'coral', 'amber', 'ivory', 'sky', 'teal'],
+  colors: ['plum', 'coral', 'amber', 'ivory', 'sky', 'green'],
   buttons: { undo: 'Undo', help: 'What now?', again: 'See again', next: 'My turn', pass: 'Skip', ready: 'Start over' },
   clock: 'Time',
   turns: (count, most) => (most === undefined ? `${count} ${count === 1 ? 'turn' : 'turns'}` : `${count} of ${most} ${most > 1 ? 'turns' : 'turn'}`),
@@ -286,7 +289,7 @@ export const en: Texts = {
   taken: 'Turn taken back.',
   nothing: 'Nothing to take back.',
   layer: (turn) => ({ keys: `Up or down. ${turn}` }),
-  key: { button: (name) => `${name}: Enter.` },
+  key: { button: (name) => `${name}: Enter.`, piece: (colors) => `${capital(enPiece(colors))}: Enter.` },
   steps: {
     pieces: 'What turns', cross: 'The first cross', corners: 'The first corners', middle: 'The second layer',
     topCross: 'The last cross', place: 'Corners in place', turn: 'Corners the right way',
@@ -364,7 +367,7 @@ export const en: Texts = {
     oneHold: 'Turn the whole cube to have it in front, on the right.',
     oneCorner: 'Do the series of the three corners.',
     noCorner: 'Do the series of the three corners: one will be right.',
-    twist: 'Repeat the series of the bottom until plum is on top.',
+    twist: 'Repeat the right and bottom series until plum is on top.',
     nextCorner: 'Turn only the top: bring the next corner.',
     last: 'Turn the top to finish.',
   },
@@ -382,7 +385,8 @@ export const en: Texts = {
     y: ['Turn the whole cube to the left.', 'Turn the whole cube to the right.', 'Give the whole cube half a turn.'],
     z: ['Lean the whole cube to the right.', 'Lean the whole cube to the left.', 'Turn the whole cube over on its side.'],
   },
-  wrongWay: 'That was the right row, but the other way.',
+  wrongWay: 'That was the right move, but the other way.',
+  around: 'You turned the cube: the next turns go with it.',
   wrongLayer: 'That was not this row.',
   takeBack: 'Take this turn back, then do as the drawing shows.',
   shown: 'I made this turn for you. Go on.',
@@ -399,7 +403,7 @@ export const en: Texts = {
   lesson: {
     pieces: { watch: ['Look at what moves, and at what does not.'], alone: ['Find the right piece.'] },
     cross: { watch: ['An ivory cross at the bottom, lined up with the sides.'], alone: ['Your turn: make the ivory cross at the bottom.'] },
-    corners: { watch: ['One series of four turns puts each corner away.'], alone: ['Your turn: put the four ivory corners at the bottom.'] },
+    corners: { watch: ['One series of four turns puts each corner in its place.'], alone: ['Your turn: put the four ivory corners at the bottom.'] },
     middle: { watch: ['Four edges without plum fill the middle.'], alone: ['Your turn: fill the middle layer.'] },
     topCross: { watch: ['A plum cross on top, then lined up.'], alone: ['Your turn: make the plum cross, then line it up.'] },
     place: { watch: ['Each top corner goes to its own corner.'], alone: ['Your turn: bring each top corner to its place.'] },

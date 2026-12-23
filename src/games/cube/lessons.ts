@@ -1,5 +1,5 @@
 /** The path: what turns and what does not, then one lesson for each step of the method. Every position comes from a scramble, by the rules. */
-import { randomInt } from '../../core/random';
+import { createRandom, randomInt } from '../../core/random';
 import { progressOf, type Progress, solutionOf, STEPS, type Step } from './method';
 import { type Cube, CUBIES, isWhole, movesOf, scramble, sidesOf, SOLVED, turnedBy, type Vec } from './rules';
 
@@ -20,11 +20,15 @@ const MISSING = [2, 2, 1, 2, 4] as const;
 /** Positions that are compared for the first two parts, to keep a short one. */
 const CHOICE = 8;
 
+/** Mixes that are tried, then the ones of a seed that is known to give every lesson. */
+const TRIES = 400;
+const SURE = 1;
+
 /** A cube at this step, with ivory below, and with as many pieces to do as the part asks for. */
 export function lessonCube(random: () => number, step: Step, part: number): Cube {
   const counted = step === 'cross' || step === 'corners' || step === 'middle';
   let best: { cube: Cube; turns: number } | null = null;
-  for (let found = 0; found < (part < 2 ? CHOICE : 1);) {
+  for (let found = 0, tried = 0; found < (part < 2 ? CHOICE : 1) && tried < TRIES; tried++) {
     const stop = (cube: Cube) => {
       const { step: now, right, held } = progressOf(cube);
       return held && (rankOf(now) > rankOf(step) || (now === step && (!counted || right >= 4 - MISSING[part])));
@@ -35,7 +39,7 @@ export function lessonCube(random: () => number, step: Step, part: number): Cube
     const turns = solutionOf(at, (cube) => isPast(cube, step))!.ideas.reduce((sum, { moves }) => sum + moves.filter((move) => !isWhole(move)).length, 0);
     if (!best || turns < best.turns) best = { cube: at, turns };
   }
-  return best!.cube;
+  return best?.cube ?? lessonCube(createRandom(SURE), step, part);
 }
 
 /** The first lesson shows a solved cube that turns. The centres stay. */

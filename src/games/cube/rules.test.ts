@@ -90,6 +90,41 @@ describe('a scramble', () => {
     }
   });
 
+  it('knows the shortest way to every cube at one, two or three turns', () => {
+    // A plain search in width, which knows nothing of `shortest`: all the cubes, by how far they are.
+    const faces = ['U', 'R', 'F', 'D', 'L', 'B'].flatMap((letter) => ['', '2', '\''].map((way) => movesOf(letter + way)[0]));
+    const known = new Map([[written(SOLVED), SOLVED]]);
+    const rings = [[SOLVED]];
+    for (let far = 1; far <= 3; far++) {
+      const ring: Cube[] = [];
+      for (const cube of rings[far - 1]) for (const move of faces) {
+        const next = turned(cube, move);
+        const name = written(next);
+        if (known.has(name)) continue;
+        known.set(name, next);
+        ring.push(next);
+      }
+      rings.push(ring);
+    }
+    expect(rings.map((ring) => ring.length)).toEqual([1, 18, 243, 3240]);
+    rings.forEach((ring, far) => ring.forEach((cube, i) => {
+      if (far > 0) expect(shortest(cube, far - 1)).toBeNull();
+      if (far === 3 && i % 6 > 0) return; // one out of six is enough for the long search
+      const way = shortest(cube, far)!;
+      expect(way).toHaveLength(far);
+      expect(isSolved(turnedBy(cube, way))).toBe(true);
+    }));
+    for (const names of ['R L', 'L R', 'U D2', 'B\' F']) expect(shortest(after(names), 2)).toHaveLength(2);
+  }, 30_000);
+
+  it('gives a puzzle even when chance always says the same thing', () => {
+    for (const value of [0, 0.5, 0.999]) for (const count of [1, 2, 3, 4]) {
+      expect(scramble(() => value, 25)).toHaveLength(25);
+      expect(shortest(puzzle(() => value, count), count)).toHaveLength(count);
+      expect(shortest(turnedBy(SOLVED, movesOf('R U F L\'').slice(0, count)), count - 1)).toBeNull();
+    }
+  });
+
   it('gives puzzles that need exactly as many turns as they say', () => {
     for (let seed = 1; seed <= 12; seed++) for (const count of [1, 2, 3, 4]) {
       const cube = puzzle(createRandom(seed), count);

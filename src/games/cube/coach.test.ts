@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { carried, createCoach, lessonOf } from './coach';
 import { hidden, isPast, lessonCube } from './lessons';
-import { progressOf, STEPS } from './method';
-import { type Cube, inverse, isSolved, movesOf, nameOf, placesOf, sameCube, scramble, SOLVED, turned, turnedBy } from './rules';
+import { ideaOf, progressOf, STEPS } from './method';
+import { type Cube, CUBIES, inverse, isSolved, movesOf, nameOf, placesOf, sameCube, scramble, SOLVED, turned, turnedBy } from './rules';
 
+/** The cube before each idea, down to the end. */
+function* ideasOf(start: Cube) {
+  let cube = start;
+  for (let idea = ideaOf(cube); idea; idea = ideaOf(cube)) {
+    yield { cube, idea };
+    cube = turnedBy(cube, idea.moves);
+  }
+}
 const scrambled = (seed: number) => turnedBy(SOLVED, scramble(createRandom(seed), 25));
 
 describe('the coach', () => {
@@ -104,6 +112,28 @@ describe('the positions of the lessons', () => {
       }
       expect(isPast(now, step), `${step}, seed ${seed}`).toBe(true);
     }
+  });
+
+  it('are found even when chance always says the same thing', () => {
+    for (const value of [0, 0.5, 0.999]) for (const step of STEPS) for (const part of [0, 4]) expect(progressOf(lessonCube(() => value, step, part))).toMatchObject({ step, held: true });
+  });
+
+  it('lift an edge out of the middle without breaking the cross, as the words say', () => {
+    let lifted = 0;
+    for (let seed = 1; seed <= 600; seed++) {
+      for (const { cube, idea } of ideasOf(scrambled(seed))) {
+        if (idea.kind !== 'liftMiddle') continue;
+        lifted++;
+        expect(idea.moves).toHaveLength(3);
+        const next = turnedBy(cube, idea.moves);
+        for (const at of CUBIES.filter((one) => one[1] === -1 && placesOf(one).length === 2)) {
+          const home = (now: Cube) => placesOf(at).every((place) => now[place] === now[place - (place % 9) + 4]);
+          if (home(cube)) expect(home(next), `seed ${seed}`).toBe(true);
+        }
+        expect(placesOf([0, 1, 1]).concat(placesOf([1, 1, 0]), placesOf([0, 1, -1]), placesOf([-1, 1, 0])).some((place) => next[place] === 3)).toBe(true);
+      }
+    }
+    expect(lifted).toBeGreaterThan(200);
   });
 
   it('leave few pieces to do at first, then all of them', () => {
