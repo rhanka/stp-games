@@ -205,7 +205,7 @@ Nine tenths of the time one sees backs. Each driver is therefore drawn from behi
 
 | | Seen from behind | The eyes | The body answers to the driving | Loses something when hit |
 | --- | --- | --- | --- | --- |
-| **Flaque**, goldfish, very polite, always in a hurry | mint bathtub with cream feet, a round bowl on the back, orange tail in it | she swims round and looks through the glass, which makes her huge | the water leans in bends, splashes at landings; soap bubbles leave the tub in a slide | the plug; the shower runs a second |
+| **Flaque**, goldfish, very polite, always in a hurry | mint bathtub with cream feet, a round bowl on the back, orange tail in it | he swims round and looks through the glass, which makes him huge | the water leans in bends, splashes at landings; soap bubbles leave the tub in a slide | the plug; the shower runs a second |
 | **Norbert**, three mice in one coat | pink buttoned armchair, yellow coat, one hat for three | the middle one opens the back of the coat | the coat swells with speed; in a slide the top mouse holds the hat | three mice go three ways, run after the armchair, jump in |
 | **Brindille**, tiny voice, enormous | a vegetable crate, apple green, on which sits a violet fur ball with two small horns | a round mirror on a stick, her eyes fill it | the crate bends and creaks; the fur lies down in a kick | the crate opens like a flower and closes again |
 | **Mémé Boulon**, badger, inventor, 74 | tomato red pressure cooker, brass valve, a pink spiral of hair | a chick lives in the bun | the valve sings higher as the slide charges; whistles gold | the lid jumps up and falls back in place |
