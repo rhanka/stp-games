@@ -1,6 +1,7 @@
 /** The first escape game: a scenario and its pictures. The rules are those of src/narrative/. */
 import { language } from '../../core/i18n';
 import { narrativeGame } from '../../narrative/game';
+import { box } from './box';
 import { icons, pictures } from './pictures';
 import scenario from './scenario.json' with { type: 'json' };
 
@@ -9,4 +10,4 @@ const learning = {
   en: 'Looking closely, counting what hides, putting two clues together, comparing weights and repeating a rhythm.',
 };
 
-export default narrativeGame({ meta: { id: 'bac-endormi', learning: learning[language] }, scenario, pictures, icons, cover: [] });
+export default narrativeGame({ meta: { id: 'bac-endormi', learning: learning[language] }, scenario, pictures, icons, cover: [], box });

@@ -66,8 +66,9 @@ One sheet per game shows five sizes in two views, so that a person judges ten ga
 ### Box
 
 The boxes of today are paintings, 8 kB at most for each light, and all of them together may weigh 280 kB for one light. With 26 boxes the evening ones weigh 245 kB: **four more fit at the largest size, about
-seven at the usual one**. So the next games have no painting. Their box is drawn by the game: `cover` in the contract gives the picture of the card today, and the same drawing goes on the front of the box.
-To write in the shell: this picture on the box in 3D, and the drawings split by shelf, so that a page only loads those it shows. Until then a new id goes in `NOT_PAINTED`.
+seven at the usual one**. So the next games have no painting. Their box is drawn by the game: `cover.box` in the contract, a few solid things in
+the light of the painted boxes, under 1 kB ([GAME_CONTRACT.md](GAME_CONTRACT.md), "The box of a game"). The drawings are split by shelf, and `npm run boxes` shows them beside painted ones. Nothing has to be listed anywhere.
+For every builder: write `cover.box(kit)` in `index.ts`, one large subject in a few blocks, balls and turned shapes; without it, the 2D view of the game lies on a table as a board, which is right for a draft only.
 
 ## What exists, what must be written
 
@@ -75,7 +76,7 @@ To write in the shell: this picture on the box in 3D, and the drawings split by 
 | --- | --- | --- |
 | `src/core` | Contract, loop, input, seeds, sounds, test context, tutorial that is checked, limits of time | Four seats (two at most today); the shared search |
 | `src/gl3d` | Renderer, cameras, shadows, cards (`cards/`), board with seat, marks and replay (`board/`), toys and table for the learning games (`toys/`) | A kit of tiles, walls and small figures; solid bodies that rest on each other |
-| `src/shell` | Catalogue, page of a game, pause, results, help, both languages, choice of 2D or 3D | Box from the scene; a shelf that takes 200 games: search, filters, what is new |
+| `src/shell` | Catalogue, page of a game, pause, results, help, both languages, choice of 2D or 3D | A shelf that takes 200 games: search, filters, what is new |
 | `src/ergo`, `e2e/visual` | Measures of touch, text and overlap; films at three sizes; duration of a round | Two sizes; the sheet per game; the table of measures |
 | Design system | Colours and tokens of its themes are used | A theme for games is only a proposal: nothing to wait for |
 | cluster-mesh | Contracts, with a runtime for one instance | Nothing here can be used by a game played alone. Rooms for playing far away need a broker and a route |
@@ -139,7 +140,7 @@ there. Weights are what one game loads, compressed. All of this is an **estimate
 | Limit | Today | Where it breaks | What to do before |
 | --- | --- | --- | --- |
 | Core of the page, 130 kB | 120.8 kB | About 0.28 kB for each game in the lists and cards: **near 60 games** | Load the texts of the cards by shelf |
-| Painted boxes, 280 kB a light | 244.9 kB in the evening | After 4 to 7 boxes | Box drawn from the scene, above |
+| Painted boxes, 280 kB a light | 249.8 kB in the evening | Closed: no box is painted any more | Done: boxes drawn by the games, 1 kB each, in files of 15 kB by shelf |
 | All games once, 540 kB | Not measured with this list | With the first two families | Count by family: an engine is loaded once. The limit is a decision, not a figure to raise |
 | Offline at the first visit | Every small game | About 3.5 MB at 200 games | Keep the games played and one shelf chosen |
 | Checks in the CI | One run plays every game when a shared file changes | 28 to 39 minutes at 200 games | A change of an engine plays its family only |
@@ -151,7 +152,7 @@ there. Weights are what one game loads, compressed. All of this is an **estimate
 Chosen for good games per hour and for variety: one to sit down with, one to touch, one to think. All three have a goal that a solver can prove, need one seat, no dictionary, no voice and no
 painting. The boards against the computer and the ski are with other builders; the next one after these three is *Learning: numbers*, whose toys exist.
 
-They can be built side by side: they share no file but `NOT_PAINTED` and `sameTitles.ts`.
+They can be built side by side: they share no file but `sameTitles.ts`.
 
 ### Brief: card patiences
 

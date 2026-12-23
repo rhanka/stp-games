@@ -44,6 +44,15 @@ export function parse(text: string | null): Saved {
   }
 }
 
+/** Written by a later version of the site: this one must leave it as it is. */
+function isNewer(text: string | null): boolean {
+  try {
+    return Number((JSON.parse(text ?? 'null') as { version?: unknown } | null)?.version) > VERSION;
+  } catch {
+    return false;
+  }
+}
+
 export interface Progress {
   mark(level: Level, grid: number): Mark;
   /** How many grids of this level are done, and of all levels. */
@@ -74,9 +83,12 @@ export function createProgress(id: string, storage: (() => Storage) | null, now:
       return null;
     }
   };
-  let saved = parse(attempt((store) => store.getItem(key)));
+  const found = attempt((store) => store.getItem(key));
+  const locked = isNewer(found);
+  let saved = parse(found);
   const write = (next: Saved) => {
     saved = next;
+    if (locked) return;
     const path = Object.fromEntries(LEVELS.map((level) => [level, next.path[level].join('')]));
     attempt((store) => store.setItem(key, JSON.stringify({ version: VERSION, path, days: next.days, left: next.left })));
   };

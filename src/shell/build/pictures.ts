@@ -86,6 +86,14 @@ function record(draw: (r: Renderer) => void, theme: Theme, view: Picture['view']
 /** Place of the colour in each kind of mark. */
 const PAINT_AT = { c: 1, r: 5, o: 4, l: 6, p: 2, t: 5 } as const;
 
+/** One drawing in one theme, all of it: the print of a thing on a box. */
+export function recordDrawing(draw: (r: Renderer) => void, theme: Theme, view: Picture['view']): Picture {
+  const area = { x: 0, y: 0, size: Math.max(view.width, view.height) };
+  const { marks, colors } = record(draw, theme, view, area);
+  const used = [...new Set(colors)];
+  return { view, area, colors: used.map((color) => [color, color]), marks: marks.map((mark) => mark.with(PAINT_AT[mark[0]], used.indexOf(colors[mark[PAINT_AT[mark[0]] as 1] as number])) as Mark) };
+}
+
 /** Draws the picture of a game in both themes. The same game and the same theme give the same picture. */
 export function recordPicture(module: GameModule, light: Theme, dark: Theme): Picture {
   const { game, area } = prepareCover(module);

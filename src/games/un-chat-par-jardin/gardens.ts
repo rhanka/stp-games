@@ -69,7 +69,9 @@ export function moodOf({ puzzle: { garden, columns }, right, wrong, since, time,
   Object.assign(mood, STILL);
   if (wrong?.cells?.includes(at)) {
     mood.face = 'cross';
-    const fresh = calm ? 0 : Math.max(0, 1 - Math.min(...wrong.cells.map((cell) => since[cell])) / 0.9);
+    let youngest = 1;
+    for (const cell of wrong.cells) youngest = Math.min(youngest, since[cell]);
+    const fresh = calm ? 0 : Math.max(0, 1 - youngest / 0.9);
     if (way === 0) mood.turn = Math.sin(time * 26) * 0.4 * fresh;
     else if (way === 1) {
       mood.wide = 1.16 + Math.sin(time * 30) * 0.03 * fresh;

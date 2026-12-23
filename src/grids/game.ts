@@ -205,6 +205,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     return { party: 'chemin', level, grid, day: 0, text: this.game.grids[level][grid], way: 0 };
   }
 
+  /** The day stays the one of the opening, on purpose: a grid started before midnight counts for the day that is written over it. */
   private placeOfDay(day: number): Place {
     const { level, game } = this;
     const grids = (game.days ?? game.grids)[level];

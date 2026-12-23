@@ -7,6 +7,7 @@ import { faultIn, isRight, readVillage, RULES, type Village } from './rules';
 import { texts } from './texts';
 import { boardFor, drawBrush, drawFlat } from './view';
 import { solid } from './view3d';
+import { box } from './box';
 import { DAYS, PATH } from './villages';
 
 const kept = new Map<string, Village>();
@@ -38,6 +39,7 @@ export const game: GridGame<Village> = {
   tutorial: steps.map((step, i) => ({ ...step, ...texts.tutorial[i] })),
   // Some cats at home, the steps of each, and a lantern lit.
   cover: {
+    box,
     options: { niveau: 'facile' }, area: { x: 4, y: 0, size: 352 },
     play({ tap, wait }) {
       const at = boardFor({ columns: 5, rows: 5 });

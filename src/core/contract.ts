@@ -5,11 +5,12 @@ import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import type { Spoken } from '../voice/texts';
 import type { createVoice } from '../voice/voice';
+import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
 import type { Words } from './words';
 
-export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
+export type { BoxKit, Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 /** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
@@ -161,6 +162,8 @@ export interface GameCover {
   prepared?: string;                // position shown, given to `create` as `ctx.prepared`. `play` starts from there
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
+  /** Draws the box of the game, in solid things: runs when the site is built. Default: its 2D view, as a board on a table. */
+  box?(kit: BoxKit): void;
 }
 
 /** Whether the game asks for a scene now. */
