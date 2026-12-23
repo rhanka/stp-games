@@ -56,6 +56,7 @@ export function weather(r: Renderer, see: Seen) {
   }
   if (air === 'gel') {
     r.rect(WORLD.left, WORLD.top, WIDE, WORLD.bottom - WORLD.top, [0.62, 0.86, 1, 0.13]);
+    r.rect(WORLD.left, 40, WIDE, 7, faded(FROST, 0.8), { radius: 3 }); // what they hang from
     for (let i = 0; i < 40; i++) {
       const x = WORLD.left + i * 17;
       r.poly([x, 46, x + 7, 46, x + 3.5, 54 + 17 * grain(i, 7)], faded(FROST, 0.62));
@@ -155,10 +156,10 @@ const nuit: Picture = {
     const { time } = see;
     shadeDown(r, WORLD.left, WORLD.top, WIDE, 250, [[0, ink('#050b1d')], [0.5, ink('#173057')], [1, ink('#4f6f94')]], 70);
     for (let i = 0; i < 90; i++) r.circle(WORLD.left + grain(i, 3) * WIDE, WORLD.top + grain(i, 5) * 190, 0.35 + 0.75 * grain(i, 7), [1, 1, 0.92, 0.45 + 0.35 * Math.sin(time * 1.3 + i * 2)]);
-    glow(r, 306, 34, 90, ink('#dfeaff'), 0.4);
-    r.circle(306, 34, 12, ink('#f4f1dc'));
-    r.circle(311, 31, 10.4, ink('#243f69'));
-    water(r, 158, [[0, ink('#456a8d')], [0.3, ink('#1f3f63')], [1, ink('#0a1830')]], ink('#bcd6ec'), time, [{ x: 306, color: ink('#f4f1dc'), width: 13, strength: 0.42 }]);
+    glow(r, 338, 40, 90, ink('#dfeaff'), 0.4);
+    r.circle(338, 40, 13, ink('#f4f1dc'));
+    for (const [dx, dy, size] of [[-4, -3, 3], [4, 3, 2.2], [3, -6, 1.5]]) r.circle(338 + dx, 40 + dy, size, ink('#dcd9c4'));
+    water(r, 158, [[0, ink('#456a8d')], [0.3, ink('#1f3f63')], [1, ink('#0a1830')]], ink('#bcd6ec'), time, [{ x: -30, color: LAMP, width: 5, strength: 0.25 }, { x: 20, color: RED, width: 4, strength: 0.2 }, { x: 338, color: ink('#f4f1dc'), width: 13, strength: 0.42 }]);
     // The village, far away, and its garlands.
     ridge(r, 160, 16, 2.4, ink('#152b47'), 162);
     for (let i = 0; i < 11; i++) {
@@ -188,7 +189,7 @@ const nuit: Picture = {
     const sneeze = Math.max(0, Math.sin(time * 0.9)) ** 12;
     r.poly([104, 101, 104, 78, 146, 58, 188, 78, 188, 101], ink('#3f7c84', 0.62));
     glow(r, 146, 86, 52, ink('#b9d7dd'), 0.34 + 0.4 * sneeze);
-    for (const [dx, dy, size] of [[-17, 4, 9], [-6, -3, 12], [8, -2, 12], [19, 4, 8], [0, 6, 13]]) r.circle(146 + dx * (1 + 0.12 * sneeze), 86 + dy, size * (1 + 0.14 * sneeze), ink('#aebcc8'));
+    for (const [dx, dy, size] of [[-17, 3, 9], [-6, -5, 11], [8, -4, 11], [19, 3, 8], [0, 2, 11]]) r.circle(146 + dx * (1 + 0.12 * sneeze), 86 + dy, size * (1 + 0.14 * sneeze), ink('#aebcc8'));
     for (const side of [-1, 1]) strand(r, [[146 + side * 6 - 2.2, 84], [146 + side * 6, 85.4], [146 + side * 6 + 2.2, 84]], 1.1, NIGHT);
     r.circle(146, 91, 1.6 + 2.6 * sneeze, NIGHT);
     for (const x of [104, 125, 146, 167, 188]) r.line(x, 101, x, 78 - 20 * (1 - Math.abs(x - 146) / 42), 1.3, ink('#d6e6de'));
