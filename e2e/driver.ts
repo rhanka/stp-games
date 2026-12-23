@@ -195,7 +195,7 @@ export class Driver {
     await this.expectPage();
   }
 
-  /** Opens the catalogue, then the page of the game from its card. */
+  /** Opens the catalogue, then the page of the game from its card, on a shelf or in the search. */
   async openFromCatalogue(address = './') {
     await this.openCatalogue(address);
     await this.openPage();
@@ -208,8 +208,15 @@ export class Driver {
 
   async openCatalogue(address = './') {
     await this.page.goto(address);
-    await expect(this.card).toBeVisible();
+    await expect(this.page.locator('a.card').first()).toBeVisible();
+    await this.toCard();
     await this.expectNoOverflow('catalogue');
+  }
+
+  /** A shelf shows the first games of a large category, `ROW_LIMIT` in src/shell/catalogue/organise.ts: the others are behind its link "Tout voir". */
+  private async toCard() {
+    if (await this.card.count() === 0) await this.page.getByRole('link', { name: /^Tout voir/ }).first().click();
+    await expect(this.card).toBeVisible();
   }
 
   async openPage() {
@@ -383,9 +390,10 @@ export class Driver {
   async quit() {
     await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
-    await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
+    // A game leads back to the list that the player came from: the first page, or the search for a game that is on no shelf.
+    await expect(this.page.getByRole('heading', { level: 1, name: /^(Jeux en famille|Rechercher)$/ })).toBeVisible();
     if (this.draft) await expect(this.card).toHaveCount(0);
-    else await expect(this.card).toBeVisible();
+    else await this.toCard();
   }
 
   async useColourMode(mode: 'light' | 'dark') {

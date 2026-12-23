@@ -41,6 +41,12 @@ export function drawSign(r: Renderer, says: ReturnType<typeof signOf>, count: nu
   r.circle(x, y, reach * 1.1, INK);
   r.circle(x, y, reach * 0.96, says === 'wrong' ? WRONG : says === 'right' ? GOLD : WHITE);
   r.text(String(count), x, y + reach * 0.04, reach * 1.55, says === 'wrong' ? WHITE : INK, BOLD);
+  if (says !== 'right') return;
+  // A hook beside it: the gold is not alone to tell that the street is right.
+  const [left, top] = [x + reach * 0.95, y - reach * 0.85];
+  r.circle(left, top, reach * 0.62, INK);
+  r.line(left - reach * 0.3, top, left - reach * 0.08, top + reach * 0.24, reach * 0.17, WHITE);
+  r.line(left - reach * 0.08, top + reach * 0.24, left + reach * 0.32, top - reach * 0.24, reach * 0.17, WHITE);
 }
 /** A jump each, one after the other. */
 export const hopOf = (finish: number, index: number, calm: boolean): number => {

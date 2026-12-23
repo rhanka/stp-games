@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { contrast } from '../../gl/color';
-import { press } from '../../core/testing';
+import { createRecordingRenderer, press } from '../../core/testing';
 import { testFamily } from '../../grids/family';
 import { LEVELS, masksOf } from '../../grids/logic';
+import { VIEW } from '../../grids/layout';
 import { openGrid } from '../../grids/testing';
 import { INK, TERRACE, WALLS } from './houses';
 import module, { game } from './index';
 import { birdPart, faultIn, isRight, readTown, RULES, seenFrom } from './rules';
 import { en, fr } from './texts';
 import { DAYS, PATH } from './towns';
+import { drawSign } from './view';
 
 const lesson = readTown('2143341212344321:ffff');
 const heights = (text: string) => [...text].map((sign) => (sign === '.' ? -1 : Number(sign) - 1));
@@ -65,6 +67,15 @@ it('tells the keys what is on a plot and what the birds of its two streets see',
   const round = openGrid(module, {}, { prepared: '2143341212344321:ffff' });
   press(round, 'right');
   expect(round.status.value).toBe(cell(0, 1, [2, 2], 2, [2, 2]));
+});
+
+it('tells a street that is right by a mark too, not by its colour alone', () => {
+  const strokes = (says: 'right' | null) => {
+    const r = createRecordingRenderer(VIEW);
+    drawSign(r, says, 2, 50, 50, 9);
+    return r.calls.filter(({ method }) => method === 'line').length;
+  };
+  expect([strokes(null), strokes('right')]).toEqual([0, 2]);
 });
 
 it('writes its numbers on roofs that are light enough, and gives each height its colour', () => {
