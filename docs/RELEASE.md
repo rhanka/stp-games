@@ -48,17 +48,17 @@ A part that fails, is cancelled or is missing stops the release before the signa
 
 ### What a release does not check any more, and what catches it
 
-With a proof, a game is not played again when no file that it uses has changed since the last published version: it was played for that version, or for one before it. When a file behind every game has changed, such as the shell, four games are
-played whole and the others get the short check. So a slow or red test of one game does not hold another one. What is not seen before such a release:
+With a proof, a game is not played whole again when no file that it uses has changed since the last published version: it was played for that version, or for one before it. When a file behind every game has changed, such as the shell, four games are
+played whole. In both cases, all the others get the short check. So a slow or red test of one game does not hold another one. What is not seen before such a release:
 
-- a game that breaks another one without any import, in the browser or in its unit tests;
+- a game that breaks another one without any import, in its unit tests, or in the browser in a way that the short check does not see;
 - a change of a file behind every game that breaks one of the others late in its round, on a desktop or with the keyboard: the short check only opens it by touch and tries some gestures, with the pictures in 3D at the level *Fluide*;
 - the end of a round in a browser for the games without a full-round script, which [VISUAL_QA.md](VISUAL_QA.md) names;
 - a test that fails only from time to time, a new version of the browser.
 
 What catches it:
 
-1. the run of every game and of every unit test on `main`, every day at 07:23 UTC, on demand and after a merge if it is left to its end: a red one names the games first in its summary;
+1. the run of every game and of every unit test on `main`, every day at 07:23 UTC and on demand: a red one names the games first in its summary;
 2. the short check of the archive, for a site that does not open;
 3. the previous version, which the host can serve again at once ([Roll back](#roll-back)).
 
@@ -74,7 +74,7 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | No other pull request ever had the same branch and commit | another target, which could run another workflow |
 | It changes only the site (`src/`, `public/`, `index.html`), documents, unit tests and the version of the project | a change of the workflows, of `e2e/`, `scripts/`, a configuration or a package: such a run would judge itself |
 | A run of `ci.yml` for that pull request, by the event `pull_request` | another workflow, a run on `main` or on demand, which may play some games only |
-| Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit, nor a failed job in one that goes on or was cancelled | a partial run, a red run that was started again until it passed |
+| Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit, nor a job or a step that has already failed in one that goes on or was cancelled | a partial run, a red run that was started again until it passed |
 | The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs, in a log that goes in its order to its last line | a log that is missing, cut or expired, jobs that differ |
 | This commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release. A branch can hold another one that was merged before it | `main` received something else after the test, a merge finished by hand |
 | The unit tests of every game that changed since the last published version: the run reached all these games by itself, from the commit of `main` that it compared with | several games merged since the last version |
@@ -83,6 +83,9 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | Whole answers of the API of GitHub, each asked three times at most | an error, which the summary of the job `proof` gives in the words of GitHub, a list that is cut |
 
 The games to play are chosen after this decision, never before: without a proof, there is no short list.
+
+The run of `main` after a merge asks for the same proof, for what the merge changes, without the line on the build, since it publishes nothing. With it, the run only names the one of the pull request, and is green in
+less than a minute. Without it, everything is played.
 
 The build is reproducible: two computers give the same files. With another commit, only `index.html`, which holds it, and `sw.js`, which holds the hash of the page, change; `scripts/site.mjs` leaves
 out these values and nothing else. So the archive itself cannot have the same sum as a file of CI, but its site has.
@@ -93,7 +96,7 @@ What is trusted, and not checked:
 - **The content of `main`**: the unit tests and the scripts `play.e2e.ts` of a game change with that game, and a review reads them.
 - **GitHub**: its API, its logs and its signature of the merges.
 
-To try the decision on a past commit, with Node 22.18 or later and `gh`: `COMMIT=$(git rev-parse v0.24.5) node e2e/proof.ts`,
+To try the decision on a past commit, with Node 22.18 or later and a recent `gh` (2.107 does, 2.46 cannot read the logs), after `git switch --detach` on this commit: `COMMIT=$(git rev-parse v0.24.5) node e2e/proof.ts`,
 and `node e2e/published.ts` in the same way.
 
 There is no secret to manage: GitHub issues short-lived tokens to each job.

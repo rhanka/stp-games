@@ -31,18 +31,21 @@ const others = ids.filter((id) => !REPRESENTATIVES.includes(id));
 const change = (...files: string[]): Change[] => files.map((file) => ({ file }));
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 
-test('a change that stays inside its games plays them and the witness', () => {
+/** The others, which get the short check. */
+const rest = (...whole: string[]) => ids.filter((id) => !whole.includes(id));
+
+test('a change that stays inside its games plays them and the witness whole, and all the others by the short check', () => {
   const { games, short, reason } = select(ids, change('src/games/briques/rules.ts', 'src/games/briques/art/ball.css', 'src/games/briques/checks.json', 'README.md', 'docs/CORE_API.md', 'docs/releases/1.2.3.md', 'src/core/input.test.ts', 'src/shell/games.test.tsx', 'e2e/cost.unit.ts'), users);
   expect(games).toEqual(['briques', WITNESS]);
-  expect(short).toEqual([]);
-  expect(reason).toBe('changed: briques; and the witness');
+  expect(short).toEqual(rest('briques', WITNESS));
+  expect(reason).toBe('changed: briques; and the witness; the others by the short check');
   expect(select(ids, change('src/games/briques/rules.ts', 'src/games/serpent/view.ts'), users).games).toEqual(['briques', 'serpent', WITNESS]);
   expect(select(ids, change('docs/CORE_API.md'), users)).toEqual({ games: [WITNESS], short: [], reports: [], reason: 'changed: no game; and the witness' });
 });
 
-test('a file that some games share plays them whole, and no other', () => {
+test('a file that some games share plays them whole, and the others by the short check', () => {
   const play = (...files: string[]) => select(ids, change(...files), users);
-  expect(play('src/gl/wood.ts')).toEqual({ games: ['paires', 'serpent', WITNESS], short: [], reports: [], reason: 'changed: src/gl/wood.ts for paires, serpent; and the witness' }); // one by its script
+  expect(play('src/gl/wood.ts')).toEqual({ games: ['paires', 'serpent', WITNESS], short: rest('paires', 'serpent', WITNESS), reports: [], reason: 'changed: src/gl/wood.ts for paires, serpent; and the witness; the others by the short check' }); // one by its script
   expect(play('src/gl3d/cards.ts').games).toEqual(['paires', WITNESS]); // through a part
   expect(play('src/gl/late.ts').games).toEqual(['cascade', WITNESS]); // through what comes later
   expect(play('src/games/cascade/rules.ts').games).toEqual(['cascade', 'serpent', WITNESS]); // a game that another one uses
@@ -51,7 +54,7 @@ test('a file that some games share plays them whole, and no other', () => {
 
 test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/pwa/plugin.ts', 'src/pwa/sw.js', 'e2e/driver.ts', 'e2e/games.spec.ts', 'index.html', 'src/gl/color.ts', 'public/icons/icon.svg'])(
   'a change of %s, behind every game, plays four of them whole and gives the others the short check', (file) => {
-    expect(select(ids, change(file), users)).toEqual({ games: REPRESENTATIVES.toSorted(), short: others, reports: REPRESENTATIVES.toSorted(), reason: `changed: ${file} for every game, most of them by the short check; and the witness` });
+    expect(select(ids, change(file), users)).toEqual({ games: REPRESENTATIVES.toSorted(), short: others, reports: REPRESENTATIVES.toSorted(), reason: `changed: ${file} for every game; and the witness; the others by the short check` });
     const both = select(ids, change('src/games/briques/rules.ts', file), users);
     expect(both.games).toEqual([...REPRESENTATIVES, 'briques'].sort());
     expect(both.reports).toEqual(both.games);
@@ -61,7 +64,7 @@ test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/pwa/p
 test('a file that was removed plays the games that used it before', () => {
   const before = { ...project, 'src/core/old.ts': '', 'src/games/briques/index.ts': "import '../../core/old';", 'docs/old.md': '', 'src/games/cascade/rules.ts': "read('docs/old.md')" };
   const both = usersOf(together(graphOf(Object.keys(project), (file) => project[file]), graphOf(Object.keys(before), (file) => before[file as keyof typeof before])), ids);
-  expect(select(ids, change('src/core/old.ts'), both)).toMatchObject({ games: ['briques', WITNESS], short: [] });
+  expect(select(ids, change('src/core/old.ts'), both)).toMatchObject({ games: ['briques', WITNESS], short: rest('briques', WITNESS) });
   expect(select(ids, change('docs/old.md'), both).games).toEqual(['cascade', 'serpent', WITNESS]);
   expect(select(ids, change('src/core/old.ts'), users).games).toEqual(ids); // without what was there before
 });
@@ -84,7 +87,7 @@ test('the reports are for the games whose own files changed, and for those of th
   expect(select(ids, change('src/gl/wood.ts'), shared)).toMatchObject({ games: ['asteroides', 'paires', 'serpent', WITNESS], reports: ['asteroides'] });
 });
 
-test.each(['e2e/voice.spec.ts', 'e2e/ear.ts', 'src/gl3d/types.ts'])('a change of %s, which no game runs, plays the witness with the shared tests', (file) => {
+test.each(['e2e/voice.spec.ts', 'e2e/ear.ts', 'src/shell/testPage.ts'])('a change of %s, which no game runs, plays the witness with the shared tests', (file) => {
   expect(select(ids, change(file), users).games).toEqual([WITNESS]);
   expect(select(ids, change(file), users).short).toEqual([]);
 });
@@ -165,14 +168,14 @@ test('a game that is long by itself does not multiply the jobs of the others', (
   const long: GameShape = { id: 'long', views: 2, script: true, long: 115 };
   const alone = split(others).length;
   const shards = split([...others, long]);
-  expect(shards.length).toBeLessThanOrEqual(alone + 5); // its check, and each report of its two views
+  expect(shards.length).toBeLessThanOrEqual(alone + 6); // its check, each report of its two views, and one more for the others
 });
 
 test('the check of a heavy game and its films are in different jobs', () => {
   const heavy: GameShape = { id: 'heavy', views: 2, script: true, long: 60 };
   const jobs = split([heavy, { id: 'witness', views: 1, script: false }], { reports: [heavy] });
   expect(jobs.find(({ games }) => games.split(',').includes('heavy'))).toMatchObject({ ergonomics: '', films: '' });
-  for (const { seconds } of jobs) expect(seconds).toBeLessThanOrEqual(QUICK_SECONDS);
+  for (const { count, seconds } of jobs) if (count > 1) expect(seconds).toBeLessThanOrEqual(QUICK_SECONDS); // one film alone can last longer
   // Without a file of its own that changed, a game has no report.
   expect(jobs.map(({ ergonomics, films }) => ergonomics + films).join()).not.toContain('witness');
   expect(split([heavy], { reports: [] })).toMatchObject([{ games: 'heavy', ergonomics: '', films: '' }]);
@@ -208,6 +211,19 @@ test('a job knows its part from its variables; without any, every game', () => {
 test('the split stops where GitHub does, with a clear message', () => {
   expect(split([])).toEqual([]);
   expect(() => split(catalogue(3000))).toThrow('GitHub accepts 256');
+});
+
+test('no game is left out when a file of the site or of a game changes', () => {
+  for (const file of Object.keys(project).filter((name) => /^(src|index)/.test(name) && !/\.test\.|types|spare/.test(name))) {
+    const { games, short } = select(ids, change(file), users);
+    expect([...games, ...short].sort(), file).toEqual(ids);
+  }
+});
+
+test('a pattern over the games is a list in the catalogue alone: from another file, it is a use of each game', () => {
+  const other = { ...project, 'src/gl/wood.ts': "import.meta.glob('../games/*/rules.ts')" };
+  const seen = usersOf(graphOf(Object.keys(other), (file) => other[file as keyof typeof other]), ids);
+  expect(select(ids, change('src/games/briques/rules.ts'), seen).games).toEqual(['briques', 'paires', 'serpent', WITNESS]);
 });
 
 test('games asked for by name', () => {

@@ -43,25 +43,39 @@ export const allowed = (planned: number) => planned * 1.25 + 5;
 /** Says whether what it is asked has come, or throws when it had all its time to come. */
 export type Look = (come: () => Promise<boolean>) => Promise<boolean>;
 
+/** Waits for the page `milliseconds` of the clock at most: a request of Playwright has no limit of its own, and a page that is stuck never answers. */
+async function bounded<T>(work: Promise<T>, milliseconds: number, failure: () => string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(failure())), Math.max(0, milliseconds)); });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Limits a wait to `most` seconds of play: a game that goes on past them is broken, however fast the browser is. `last` is the end on the
- * clock, in milliseconds: only a browser that shows almost nothing reaches it. `about` completes the message.
+ * Limits a wait to `most` seconds of play, from now on: a game that goes on past them is broken, however fast the browser is. `last` is the end on the
+ * clock, in milliseconds: only a browser that shows almost nothing reaches it. What comes after one of these two ends is too late, even when it is there at
+ * the first look that follows. `about` completes the message.
  */
 export function limitPlay(
   { played, now }: GameClock, most: number,
   { last = now() + LAST_LIMIT, what = 'end', about = () => '' }: { last?: number; what?: string; about?: () => string } = {},
 ): Look {
   const from = now();
+  const ask = <T>(work: Promise<T>) => bounded(work, Math.min(ANSWER, last - now()), () => `The page has not answered in time: no ${what}${about()}`);
+  const stuck = async () => {
+    const shown = await bounded(played(), 1000, () => '').then((seconds) => `has only shown ${seconds.toFixed(1)} s of play`, () => 'does not answer any more');
+    return new Error(`No ${what} before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser ${shown}${about()}`);
+  };
   return async (come) => {
+    if (now() >= last) throw await stuck();
+    const has = await ask(come());
+    if (now() >= last) throw await stuck();
     // The game never goes faster than the clock: before that, the page has nothing to say, and a question costs time to a slow one.
-    const asked = now() - from >= most * 1000 || now() >= last;
-    // In this order: the round had all this time to end.
-    const seconds = asked ? await played() : 0;
-    if (await come()) return true;
-    if (!asked) return false;
-    if (seconds >= most) throw new Error(`No ${what} after ${Math.round(most)} s of play${about()}`);
-    if (now() >= last) throw new Error(`No ${what} before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser has only shown ${seconds.toFixed(1)} s of play${about()}`);
-    return false;
+    if (now() - from >= most * 1000 && await ask(played()) >= most) throw new Error(`${has ? `The ${what} came too late:` : `No ${what}`} after ${Math.round(most)} s of play${about()}`);
+    return has;
   };
 }
 
@@ -76,19 +90,39 @@ export async function follow(look: Look, come: () => Promise<boolean>, wait: (mi
  */
 export const ANSWER_PLAY = 8;
 
+/** Waits for one answer of the game, or fails. */
+export interface Answers {
+  (come: () => Promise<boolean>): Promise<void>;
+  /** Gives a touch. The time of the next answer counts from before it: a page can be stuck while it receives the touch. */
+  touch(give: () => Promise<void>): Promise<void>;
+}
+
 /**
  * For a game that waits for the player: waits for its answer to each touch, or fails after ANSWER_PLAY seconds of play. The whole round has no limit
  * of play: between two touches the game only waits, and that time is the one of the script and of the runner. A touch that is lost still fails,
  * soon and by its number. The time of the round itself is held by e2e/plays.unit.ts.
  */
-export function answers(clock: GameClock, wait: (milliseconds: number) => Promise<void>): (come: () => Promise<boolean>) => Promise<void> {
+export function answers(clock: GameClock, wait: (milliseconds: number) => Promise<void>): Answers {
   const last = clock.now() + LAST_LIMIT;
-  let answer = 0;
-  return async (come) => {
-    answer++;
-    if (await come()) return;
-    const from = await clock.played();
-    const own = { played: async () => (await clock.played()) - from, now: clock.now };
-    await follow(limitPlay(own, ANSWER_PLAY, { last, what: 'answer', about: () => `, answer ${answer} of the game` }), come, wait);
+  let answer = 1;
+  const about = () => `, answer ${answer} of the game`;
+  const ask = <T>(work: Promise<T>) => bounded(work, Math.min(ANSWER, last - clock.now()), () => `The page has not answered in time${about()}`);
+  /** For the answer to come: from its touch, or from the answer before it when there is none. */
+  const begin = async () => {
+    const from = await ask(clock.played());
+    return limitPlay({ played: async () => (await clock.played()) - from, now: clock.now }, ANSWER_PLAY, { last, what: 'answer', about });
   };
+  let look: Look | null = null;
+  const until = async (come: () => Promise<boolean>) => {
+    look ??= await begin();
+    await follow(look, come, wait);
+    look = null;
+    answer++;
+  };
+  return Object.assign(until, {
+    touch: async (give: () => Promise<void>) => {
+      look = await begin();
+      await ask(give());
+    },
+  });
 }

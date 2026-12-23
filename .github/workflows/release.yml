@@ -94,6 +94,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       run: ${{ steps.proof.outputs.run }}
       shards: ${{ steps.plan.outputs.shards }}

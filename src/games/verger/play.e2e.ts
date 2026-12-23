@@ -60,7 +60,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     return over || isAnswer();
   });
   // A long fall can end the round just before the tap: the result is judged below.
-  const touch = ([col, row]: Cell) => unlessEnded(tap(...centre(col, row)));
+  const touch = ([col, row]: Cell) => until.touch(() => unlessEnded(tap(...centre(col, row))));
   const movesIn = (text: string) => Number(MOVES.exec(text)?.[1] ?? NaN);
   let moves = movesIn(await read());
 

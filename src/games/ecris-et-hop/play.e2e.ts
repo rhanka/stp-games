@@ -19,7 +19,7 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   const until = answers(clock, (milliseconds) => page.waitForTimeout(milliseconds));
   const says = (good: (text: string) => boolean) => until(async () => good(tied((await status.textContent())?.trim() ?? '')));
   for (const [turn, next] of taps.entries()) {
-    await tap(next.x, next.y);
+    await until.touch(() => tap(next.x, next.y));
     if (turn === taps.length - 1) break; // the end itself tells about the last touch
     // A word that helps is said exactly; in front of a snail, its bubble can have opened by itself.
     if (next.then) await says((text) => text === tied(next.says));

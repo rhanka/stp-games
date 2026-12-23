@@ -23,8 +23,8 @@ const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)
  */
 export const VERSIONED = ['package.json', 'package-lock.json'];
 
-/** A job plays at most this long, at the cost of cost.ts, as long as the account can run all the jobs at once. */
-export const QUICK_SECONDS = 240;
+/** A job with several units plays at most this long, at the cost of cost.ts, as long as there are fewer jobs than PARALLEL. Under that, the job of the witness is the longest one: less gains nothing. */
+export const QUICK_SECONDS = 180;
 /** Jobs that GitHub accepts in one matrix. */
 const MAX_JOBS = 256;
 
@@ -120,7 +120,8 @@ export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|
  * Games of a run, for the files that changed. A file counts for the games that use it, by the graph of the imports (graph.ts):
  * - a file of a game plays this game whole, and any other one that uses it;
  * - a file that some games share plays these games whole;
- * - a file behind every game, such as the shell, plays the REPRESENTATIVES whole, and gives each other game the short check;
+ * - a file behind every game, such as the shell, plays the REPRESENTATIVES whole;
+ * - in these three cases, every other game gets the short check: the graph can miss a use;
  * - the reports are for the games whose own files changed, and for those of the REPRESENTATIVES that a shared file plays;
  * - what chooses or proves, a dependency, a workflow, a file that the graph does not reach, or no comparison: every game, whole. Only the files of UNSEEN
  *   are known to have no effect.
@@ -133,6 +134,7 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
   const reports = new Set<string>();
   const why: string[] = [];
   let common: string | null = null;
+  let affected = false;
   for (const change of changes) {
     const { file } = change;
     if (onlyVersion(change)) continue;
@@ -141,6 +143,7 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
     const own = ids.filter((game) => game === id || users.games.get(game)!.has(file));
     if (users.everywhere.has(file) || own.length === ids.length || file.startsWith('public/')) common ??= file;
     else if (own.length > 0) {
+      affected = true;
       for (const game of own) {
         whole.add(game);
         if (game === id || (id === undefined && REPRESENTATIVES.includes(game))) reports.add(game);
@@ -154,11 +157,12 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
       whole.add(game);
       reports.add(game);
     }
-    why.push(`${common} for every game, most of them by the short check`);
+    why.push(`${common} for every game`);
   }
+  const short = common !== null || affected ? ids.filter((id) => !whole.has(id)) : [];
   return {
-    games: ids.filter((id) => whole.has(id)), short: common === null ? [] : ids.filter((id) => !whole.has(id)), reports: ids.filter((id) => reports.has(id)),
-    reason: `changed: ${why.join('; ') || 'no game'}; and the witness`,
+    games: ids.filter((id) => whole.has(id)), short, reports: ids.filter((id) => reports.has(id)),
+    reason: `changed: ${why.join('; ') || 'no game'}; and the witness${short.length > 0 ? '; the others by the short check' : ''}`,
   };
 }
 

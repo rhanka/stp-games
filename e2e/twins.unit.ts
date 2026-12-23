@@ -15,10 +15,13 @@ interface Fault {
   chance?: boolean;
   /** Only this gesture, counted from 1, has an effect. */
   only?: number;
+  /** The round is over at this gesture, counted from 1, and another one begins by itself. */
+  again?: number;
 }
 
-function game({ deaf = false, frozen = false, clears = false, chance = false, only }: Fault, moving: boolean) {
+function game({ deaf = false, frozen = false, clears = false, chance = false, only, again }: Fault, moving: boolean) {
   let rounds = 0;
+  let first = 0;
   let frames = 0;
   let given = 0;
   let hero = 0;
@@ -35,14 +38,16 @@ function game({ deaf = false, frozen = false, clears = false, chance = false, on
   return {
     said,
     twin: {
-      start: async () => { rounds++; frames = given = hero = 0; },
+      start: async () => { first = rounds++; frames = given = hero = 0; },
       pass: async (count: number) => void (frames += count),
       gesture: async () => {
         given++;
         said.push(`gesture ${given}`); // the status
+        if (given === again) { rounds++; hero++; }
         if (!deaf && (only === undefined || only === given)) hero++;
       },
       look,
+      rounds: async () => rounds - first,
     },
   };
 }
@@ -65,6 +70,10 @@ test('a canvas that is frozen fails, although the status changes', async () => {
 
 test('a canvas that a gesture clears fails, although all its pixels changed', async () => {
   for (const moving of [true, false]) expect(await answer({ clears: true }, moving)).toBe('The canvas is blank after 4 gestures');
+});
+
+test('another round that begins by itself is no answer, although its picture differs', async () => {
+  for (const again of [1, 4, 5, 12]) expect(await answer({ deaf: true, again }), String(again)).toContain('Another round began');
 });
 
 test('two rounds that differ by themselves are told, and prove nothing', async () => {

@@ -5,7 +5,7 @@ import { Driver } from './driver';
 import { expect, test } from './fixtures';
 import { phone, sizes } from './games';
 import { keyOf } from '../src/shell/image';
-import { expectAnswer, holdRounds, pass } from './twins';
+import { expectAnswer, holdRounds, pass, roundsOf } from './twins';
 
 const TABLET = { width: 820, height: 1180 };
 
@@ -23,8 +23,9 @@ for (const id of played.short) {
           await expect(page.locator('.view-news'), 'the 3D view has failed').toHaveText('');
         },
         pass: (frames, pace) => pass(page, frames, pace),
-        gesture: () => driver.nextInput(),
+        gesture: () => driver.nextInputOfRound(),
         look: () => driver.picture(),
+        rounds: () => roundsOf(page),
       });
       await driver.replayIfEnded();
       await driver.expectNoOverflow('round on a phone');

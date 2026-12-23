@@ -1,4 +1,4 @@
-// Looks for the run of CI that already played the games of a release, on the very same tree, for release.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
+// Looks for the run of CI that already played the games of a release, or of a commit of main, on the very same tree, for release.yml and ci.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
 // COMMIT: the commit to release. GAMES: the games that must have been played whole; empty for every game. SHORT: those for which the short check is enough.
 // BASE: the last published version; empty when there is none: then the unit tests of every game are needed. SITE: what scripts/site.mjs says of the build
 // to release; without it, on a computer, the builds are not compared. Writes the address of the run in the output `run`, or nothing, on any doubt: then the
@@ -27,6 +27,7 @@ export interface Job {
   id: number;
   name: string;
   conclusion: string | null;
+  steps?: readonly { name: string; conclusion: string | null }[];
 }
 export interface Commit {
   tree: { sha: string };
@@ -185,6 +186,9 @@ function merged({ commit, parents, repository }: Wanted, github: GitHub): Pull |
   return twins.length > 0 ? `#${twins[0].number} has the same commit as #${pull.number}` : pull;
 }
 
+/** Null: still going on. */
+const isRed = (conclusion: string | null) => conclusion !== null && !['success', 'cancelled', 'skipped', 'neutral'].includes(conclusion);
+
 function provedBy(wanted: Wanted, github: GitHub): Proof | string {
   const pull = merged(wanted, github);
   if (typeof pull === 'string') return pull;
@@ -204,8 +208,13 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
     // Null: still running. Neither that nor a cancelled run says anything by itself, but one of its jobs can have failed already. Not
     // `browser`, which only sums up the others: it is red as soon as they are cancelled.
     if (run.conclusion !== null && run.conclusion !== 'cancelled') return `run ${run.id}: ${run.conclusion}`;
-    const red = github.jobs(run).find(({ name, conclusion }) => name !== 'browser' && conclusion !== null && !['success', 'cancelled', 'skipped', 'neutral'].includes(conclusion));
-    if (red) return `run ${run.id}: the job ${red.name} is ${red.conclusion}`;
+    for (const { name, conclusion, steps = [] } of github.jobs(run)) {
+      if (name === 'browser') continue;
+      if (isRed(conclusion)) return `run ${run.id}: the job ${name} is ${conclusion}`;
+      // A job goes on after a test that failed, for its reports and its pictures, and says nothing until its end.
+      const red = steps.find((step) => isRed(step.conclusion) && !/^(Post |Complete job$)/.test(step.name));
+      if (red) return `run ${run.id}: the step ${red.name} of the job ${name} is ${red.conclusion}`;
+    }
   }
 
   const refused: string[] = [];
@@ -219,7 +228,8 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
 
 function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | string {
   const jobs = github.jobs(run);
-  const red = jobs.find(({ conclusion }) => conclusion !== 'success');
+  // The job `proof` of CI is for main: a pull request skips it.
+  const red = jobs.find(({ name, conclusion }) => conclusion !== 'success' && !(name === 'proof' && conclusion === 'skipped'));
   if (red) return `the job ${red.name} is ${red.conclusion}`;
   for (const name of ['check', 'browser']) if (!jobs.some((job) => job.name === name)) return `no job ${name}`;
 
@@ -251,17 +261,21 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   return { run, tested: first.commit };
 }
 
+/** The value of SITE in the run of main, which publishes nothing: it has no build to compare. */
+const UNBUILT = 'unbuilt';
+
 if (process.argv[1] === import.meta.filename) {
   const { COMMIT: commit = '', GAMES, SHORT, BASE, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
   const ask = (path: string) => execFileSync('gh', ghArguments(repository, path), { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   const github = gitHub(patient(ask, (milliseconds) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds)));
   let tree = 'unknown';
   let proof: Proof | string;
+  const site = SITE && SITE !== UNBUILT ? SITE : null;
   const games = requested(GAMES, ids) ?? ids;
   const short = requested(SHORT, ids) ?? [];
   try {
     if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('COMMIT is not a full commit');
-    if (SITE ? !/^[0-9a-f]{64}$/.test(SITE) : GITHUB_ACTIONS) throw new Error('SITE is missing');
+    if (SITE ? SITE !== UNBUILT && !/^[0-9a-f]{64}$/.test(SITE) : GITHUB_ACTIONS) throw new Error('SITE is missing');
     // The object itself: a shallow copy hides the parents from the other commands.
     const [header] = execFileSync('git', ['cat-file', 'commit', commit], { encoding: 'utf8' }).split('\n\n');
     tree = /^tree ([0-9a-f]{40})$/m.exec(header)![1];
@@ -275,15 +289,15 @@ if (process.argv[1] === import.meta.filename) {
       const run = compare(base);
       return run.changes && needed.filter((id) => !testedBy(ids, run.changes, run.graph).games.includes(id));
     };
-    proof = decide({ commit, tree, parents, repository, games, short, untested, site: SITE || null, changes }, github);
+    proof = decide({ commit, tree, parents, repository, games, short, untested, site, changes }, github);
   } catch (error) {
     proof = reasonOf(error);
   }
   const run = typeof proof === 'string' ? null : proof.run;
-  const text = typeof proof === 'string' ? `This release checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
+  const text = typeof proof === 'string' ? `This run checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
     : `CI already checked this very tree: the types, the unit tests of what has changed and ${games.length} games whole, ${short.length} by the short check.\n\n${[
       '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${proof.run.html_url}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
-      `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${SITE ? `\`${SITE}\`` : 'not compared'} |`,
+      `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${site ? `\`${site}\`` : 'not compared'} |`,
     ].join('\n')}`;
   console.log(text);
   if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${run?.html_url ?? ''}\n`);

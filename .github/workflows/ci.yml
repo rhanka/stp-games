@@ -17,13 +17,57 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: it is the only one that plays every game after a merge.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: without a proof, it is the only one that plays every game after a merge.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# With pipefail.
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  proof:
+    # After a merge, looks for the green run of the pull request on this very tree (e2e/proof.ts), which must have checked what the merge changes. With it,
+    # the jobs below are skipped and the last one says so; without it, or on any doubt, everything is played. Skipped for the other events.
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.proof.outputs.run }}
+    steps:
+      # The whole history: the pull request can have been tested on an older commit of main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: changed
+        run: node e2e/plan.ts
+        env:
+          BASE: HEAD^1
+          STEPS: check
+      - id: proof
+        run: node e2e/proof.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          GAMES: ${{ steps.changed.outputs.games }}
+          SHORT: ${{ steps.changed.outputs.short }}
+          BASE: HEAD^1
+          SITE: unbuilt
+
   check:
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -48,6 +92,8 @@ jobs:
 
   # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
   plan:
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -76,6 +122,8 @@ jobs:
     # The number of the job, and its games: e2e/proof.ts reads them.
     name: ${{ matrix.name }}
     needs: plan
+    # Written here: by default, GitHub skips every job that comes after a skipped one, here `proof`.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
     timeout-minutes: 40
@@ -167,16 +215,19 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [plan, play, contact-sheet]
+    needs: [proof, plan, play, contact-sheet]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      # One result per job above; that of `play` is a success only when each of its parallel jobs succeeded.
+      # Every job above succeeded, and that of `play` only does when each of its parallel jobs did; or all are skipped, after a merge, for a run that is named.
       - run: |
-          echo "$RESULTS"
-          jq --exit-status 'length == 3 and all(. == "success")' <<< "$RESULTS"
+          jq --exit-status --raw-output '
+            ([.plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
+            if $run == "" then $here == ["success", "success", "success"]
+            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
+            else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}

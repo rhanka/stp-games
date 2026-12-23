@@ -15,7 +15,7 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   const until = answers(await gameClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
   const says = (text: string) => until(async () => tied((await status.textContent())?.trim() ?? '') === tied(text));
   for (const [turn, next] of taps.entries()) {
-    await tap(next.x, next.y);
+    await until.touch(() => tap(next.x, next.y));
     if (turn === taps.length - 1) break; // the end itself tells about the last touch
     await says(next.says);
     if (next.then) await says(next.then);

@@ -4,7 +4,7 @@
 import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
 import { compare } from './changes.ts';
-import { gameOf, graphOf, isTest, listFiles, type Graph, readText, UNSEEN, usersOf } from './graph.ts';
+import { gameOf, graphOf, isList, isTest, listFiles, type Graph, readText, UNSEEN, usersOf } from './graph.ts';
 import { type Change, onlyVersion, WITNESS } from './selection.ts';
 
 /** The unit tests that go through all the games, one after the other. Without their directory here, or this file would seem to use them. */
@@ -18,7 +18,7 @@ export interface Tests {
 /** The files behind the unit tests of each game: all those of its directory, and what they use. */
 export function testsOf(graph: Graph, ids: readonly string[]) {
   // A pattern over all the games is the catalogue, not a use of each one.
-  const stop = (file: string, by: string, how: 'name' | 'pattern') => how === 'pattern' && gameOf(file) !== undefined && gameOf(by) !== gameOf(file);
+  const stop = (file: string, by: string, how: 'name' | 'pattern') => how === 'pattern' && gameOf(file) !== undefined && gameOf(by) !== gameOf(file) && isList(by);
   const files = [...graph.uses.keys()];
   return {
     games: new Map(ids.map((id) => [id, graph.reach(files.filter((file) => gameOf(file) === id), stop)])),

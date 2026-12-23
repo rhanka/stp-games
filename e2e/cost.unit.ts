@@ -78,7 +78,9 @@ test('the docs show the sums of the present costs', () => {
   };
   const mixed = Array.from({ length: 200 }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 2 : 1, script: i % 3 === 0 }));
   const steps = stepSeconds(all(...plain(5)));
+  const { flat, solid: scene } = COST.short;
   const expected = [
+    `| Short check, per view: flat, 3D | | ${flat}, ${scene}: an estimate, not timed in the CI yet |`,
     row('Pull request, one game', [...plain(1), shapeOf(WITNESS, 2)], plain(1)),
     row('Pull request, one game with a 3D view and a script', [solid, shapeOf(WITNESS, 2)], [solid]),
     row('Every game, one view each', plain(20)),

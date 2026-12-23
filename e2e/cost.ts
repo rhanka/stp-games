@@ -72,8 +72,8 @@ export const SLOW = 1.6;
 
 /** Tests that run at the same time in a job. */
 export const WORKERS = 2;
-/** Jobs that a GitHub Free account runs at the same time. The others wait. */
-export const PARALLEL = 20;
+/** Jobs of a run that are meant to go at the same time: 20 to 40 places are free. With only 20 a run of every game lasts two minutes more, and with 40 four minutes less, than in 20 jobs. */
+export const PARALLEL = 40;
 
 /** Limits of the parts of a browser job, in minutes. Together they stay within `timeout-minutes` in .github/workflows/ci.yml. */
 export const MINUTES = { setup: 3, check: 10, ergonomics: 10, film: 15, upload: 2 };

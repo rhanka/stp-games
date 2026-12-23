@@ -16,7 +16,7 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   // Counted in the time of the game, for each answer: a slow browser or a slow script only makes the round longer.
   const until = answers(await gameClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
   for (const [turn, { x, y, says }] of taps.entries()) {
-    await tap(x, y);
+    await until.touch(() => tap(x, y));
     // The end itself tells about the last touch.
     if (turn < taps.length - 1) await until(async () => tied((await status.textContent())?.trim() ?? '') === tied(says));
   }

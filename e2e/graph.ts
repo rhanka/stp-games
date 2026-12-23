@@ -116,14 +116,19 @@ const CHOOSERS = ['plan.ts', 'units.ts', 'proof.ts', 'published.ts'].map((file) 
 export const UNSEEN: ReadonlySet<string> = new Set(`
   e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.wide.config.ts
   src/audio/testing.ts src/audio/worlds/render.ts src/ergo/approximate.ts src/gl3d/board/events.ts src/gl3d/testContext.ts src/gl3d/testFill.ts
-  src/gl3d/testing.ts src/gl3d/types.ts src/pwa/testSite.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
+  src/gl3d/testing.ts src/pwa/testSite.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
   src/shell/fonts/gabarito-LICENSE.txt src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
 `.trim().split(/\s+/));
 
+/** The three files that go through all the games by a pattern: the catalogue of the page, the one of its build, and the list of the unit tests. In one text, as above. */
+const LOADERS: ReadonlySet<string> = new Set('src/shell/games.ts src/shell/build/modules.ts vite.config.ts'.split(' '));
+/** Whether a file only lists the games when it reaches one by a pattern, as a unit test also does. From any other file, such a pattern is a true use of each game. */
+export const isList = (by: string) => LOADERS.has(by) || isTest(by);
+
 export function usersOf(graph: Graph, ids: readonly string[]): Users {
   const files = [...graph.uses.keys()];
-  // The shell, the build and the tests go through all the games by a pattern: that is the catalogue. A game named by its path is a true use.
-  const stop = (file: string, by: string, how: 'name' | 'pattern') => isTest(file) || (how === 'pattern' && gameOf(file) !== undefined && gameOf(by) === undefined);
+  // The catalogue is not a use of each game. A game named by its path is a true use.
+  const stop = (file: string, by: string, how: 'name' | 'pattern') => isTest(file) || (how === 'pattern' && gameOf(file) !== undefined && isList(by));
   const specs = files.filter((file) => /^e2e\/[^/]+\.spec\.ts$/.test(file) && !PLAYERS.includes(file));
   const everywhere = graph.reach(['index.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.visual.config.ts', ...PLAYERS], stop);
   // What the page loads of each game, by these patterns: its index.ts, its parts, what comes later, its story. Then its script, by its name.

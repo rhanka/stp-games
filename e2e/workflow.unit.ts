@@ -22,24 +22,55 @@ test('the two required statuses have their exact names', () => {
 
 test('the last job waits for all the browser jobs and always runs', () => {
   const others = [...jobs.keys()].filter((id) => !['check', 'browser'].includes(id));
+  expect(others).toEqual(['proof', 'plan', 'play', 'contact-sheet']);
   expect(jobs.get('browser')).toContain(`needs: [${others.join(', ')}]\n`);
   expect(jobs.get('browser')).toContain('if: ${{ always() }}');
-  expect(jobs.get('browser')).toContain(`length == ${others.length} and`);
 });
 
-test.each([
-  [['success', 'success', 'success'], true],
-  [['success', 'failure', 'success'], false],
-  [['success', 'cancelled', 'success'], false],
-  [['success', 'skipped', 'success'], false],
-  [['failure', 'skipped', 'skipped'], false],
-  [['success', 'success'], false],
-  [[], false],
-])('the last job on %j: %s', (results, passes) => {
+const tested = 'https://github.com/owner/name/actions/runs/12';
+test.each<[proof: string, run: string | undefined, results: string[], passes: boolean]>([
+  // A pull request, the daily run, a merge without a proof, and one whose proof has failed.
+  ['skipped', undefined, ['success', 'success', 'success'], true],
+  ['success', '', ['success', 'success', 'success'], true],
+  ['failure', undefined, ['success', 'success', 'success'], true],
+  ['skipped', undefined, ['success', 'failure', 'success'], false],
+  ['skipped', undefined, ['success', 'cancelled', 'success'], false],
+  ['skipped', undefined, ['success', 'skipped', 'success'], false],
+  ['skipped', undefined, ['failure', 'skipped', 'skipped'], false],
+  ['skipped', undefined, ['skipped', 'skipped', 'skipped'], false],
+  ['success', '', ['skipped', 'skipped', 'skipped'], false],
+  // A merge whose pull request was played.
+  ['success', tested, ['skipped', 'skipped', 'skipped'], true],
+  ['failure', tested, ['skipped', 'skipped', 'skipped'], false],
+  ['success', tested, ['success', 'failure', 'success'], false],
+  ['success', tested, ['cancelled', 'skipped', 'skipped'], false],
+])('the last job with proof %s (%s) and %j: %s', (proof, run, [plan, play, sheet], passes) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobs.get('browser')!)!;
-  const run = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, RESULTS: JSON.stringify(results, null, 2) }, stdio: 'pipe' });
-  if (passes) expect(run).not.toThrow();
-  else expect(run).toThrow();
+  const directory = mkdtempSync(join(tmpdir(), 'stp-games-last-'));
+  const summary = join(directory, 'summary');
+  const needs = { proof: { result: proof, outputs: run === undefined ? {} : { run } }, plan: { result: plan, outputs: {} }, play: { result: play, outputs: {} }, 'contact-sheet': { result: sheet, outputs: {} } };
+  // As GitHub runs it, with the shell that the workflow asks for: the result of jq must not be lost in the pipe.
+  const last = () => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs, null, 2), GITHUB_STEP_SUMMARY: summary }, stdio: 'pipe' });
+  try {
+    if (passes) expect(last).not.toThrow();
+    else expect(last).toThrow();
+    expect(readFileSync(summary, 'utf8').includes(tested)).toBe(passes && Boolean(run));
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('after a merge, a proof takes the place of every job; a pull request and the daily run never look for one', () => {
+  expect(ci).toContain('\ndefaults:\n  run:\n    shell: bash\n'); // with pipefail
+  const proof = jobs.get('proof')!;
+  expect(proof).toContain("    if: ${{ github.event_name == 'push' }}\n");
+  expect(proof).toContain('fetch-depth: 0\n');
+  expect(proof).toMatch(/- id: changed\n {8}run: node e2e\/plan\.ts\n {8}env:\n {10}BASE: HEAD\^1\n {10}STEPS: check\n {6}- id: proof\n {8}run: node e2e\/proof\.ts\n/);
+  for (const line of ['COMMIT: @{{ github.sha }}', 'GAMES: @{{ steps.changed.outputs.games }}', 'SHORT: @{{ steps.changed.outputs.short }}', 'BASE: HEAD^1', 'SITE: unbuilt']) expect(proof).toContain(`          ${line.replace('@', '$')}\n`);
+  for (const id of ['check', 'plan']) expect(jobs.get(id), id).toContain("    needs: proof\n    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}\n");
+  for (const id of ['play', 'contact-sheet']) expect(jobs.get(id), id).toContain("    if: ${{ !cancelled() && needs.plan.result == 'success' }}\n");
+  // What the proof reads.
+  for (const text of [proof, jobsOf(release).get('proof')!]) expect(text).toContain('    permissions:\n      contents: read\n      actions: read\n      pull-requests: read\n');
 });
 
 test('only a pull request is compared, and a run on main goes to its end', () => {

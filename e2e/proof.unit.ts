@@ -153,6 +153,24 @@ test('a failed job counts, even while its run goes on or once it was cancelled',
   }
 });
 
+test('a test that has failed refuses the proof before the end of its job, and in a job that was cancelled', () => {
+  const step = (name: string, conclusion: string | null) => ({ name, conclusion });
+  const going = (one: Job, conclusion: string | null = null) => proof({ runs: [run, { ...main, conclusion }], jobsOf: { [main.id]: [one] } });
+  const steps = [step('Run npm run e2e', 'failure'), step('Run npm run visual', null)];
+  for (const conclusion of [null, 'cancelled']) expect(going({ id: 9, name: 'play (1, serpent)', conclusion, steps }, conclusion)).toContain('the step Run npm run e2e of the job play (1, serpent) is failure');
+  expect(going({ id: 9, name: 'check', conclusion: null, steps: [step('Run npm run check', 'timed_out')] })).toContain('timed_out');
+  // Nothing has failed yet, or only what puts the runner away, or the sum of the others.
+  expect(going({ id: 9, name: 'check', conclusion: null, steps: [step('Run npm ci', 'success'), step('Run npm run check', null)] })).toBe(1);
+  expect(going({ id: 9, name: 'check', conclusion: 'cancelled', steps: [step('Run npm run check', 'cancelled'), step('Post Run actions/checkout', 'failure')] }, 'cancelled')).toBe(1);
+  expect(going({ id: 9, name: 'browser', conclusion: null, steps: [step('Run jq', 'failure')] })).toBe(1);
+});
+
+test('the job that looks for a proof on main is skipped in a pull request, and no other one can be', () => {
+  const own = (conclusion: string): Job => ({ id: 20, name: 'proof', conclusion });
+  expect(proof({ jobs: [...full, own('skipped')] })).toBe(1);
+  expect(proof({ jobs: [...full, own('failure')] })).toContain('proof is failure');
+});
+
 test('a run that did not play every game, or with a job that is not green, proves nothing', () => {
   for (const missing of full.filter(({ name }) => /^(check|browser|play)/.test(name))) expect(proof({ jobs: full.filter((one) => one !== missing) }), missing.name).toBeTypeOf('string');
   for (const one of full) for (const conclusion of ['skipped', 'failure', null]) expect(proof({ jobs: full.map((job) => (job === one ? { ...job, conclusion } : job)) }), one.name).toBeTypeOf('string');

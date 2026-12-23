@@ -601,6 +601,11 @@ export class Driver {
     await this.inputs[this.turn++ % this.inputs.length].run();
   }
 
+  /** The same input, in the round that goes on: nothing once it is over. */
+  async nextInputOfRound() {
+    if (!(await this.hasEnded())) await this.inputs[this.turn++ % this.inputs.length].run();
+  }
+
   /** The generic inputs whose effect can be timed: a tap or a key, not a swipe. */
   get singleInputs(): readonly Input[] {
     return this.inputs.filter(({ kind }) => kind !== 'swipe');
