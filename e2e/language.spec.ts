@@ -76,9 +76,10 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
       const wrong: string[] = [];
       for (const id of ids.filter((_, i) => i % 2 === half)) {
         await page.goto(`./#/jeu/${id}`);
-        await expect(page.locator('h1')).toBeVisible();
-        await settled(page); // a press that comes too soon is not one
-        await page.getByRole('button', { name: play, exact: true }).tap();
+        const start = page.getByRole('button', { name: play, exact: true });
+        await expect(start).toBeEnabled();
+        await settled(page); // a press that comes too soon after the page is not one
+        await start.tap();
         await expect(page.locator('canvas').first()).toBeVisible();
         await settled(page);
         wrong.push(...(await cut(page)).map((what) => `${id}: ${what}`));
