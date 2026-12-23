@@ -1,11 +1,11 @@
 # Music and sounds
 
-Everything heard is computed on the device with Web Audio: no audio file, no dependency, no network call. The code is in `src/audio/`,
-loaded apart when a round starts with some sound on, and kept offline with the app. `src/shell/sound/` connects it to the rounds.
+Everything heard is computed on the device with Web Audio: no audio file, no dependency, no network call but the code itself. It is in `src/audio/`:
+the engine is loaded apart when a round starts with some sound on, then the one piece that the round plays. All of it is kept offline with the app. `src/shell/sound/` connects it to the rounds.
 
 | File | Holds |
 | --- | --- |
-| `worlds/*.ts` | The music, as data |
+| `worlds/*.ts` | The music, as data: a file for each piece, 2.5 kB at most as transferred (`LIMITS.music` in `src/pwa/packs.ts`) |
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
@@ -35,6 +35,8 @@ Keep these calls together, away from the rules: `sounds.ts` in the pinball and i
 strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
 Play an effect from `input` or `update`, never from `render`: on a slow device some pictures are left out, and the sound follows the game, not the picture.
 Do not play the end of the round: the shell does. The seconds that a session runs unseen make no sound, and neither does a tutorial.
+
+An effect with something to say (`duck`, in `effects.ts`: a success, an error, a warning, a stage) lowers the music for half a second, less and less when it comes often.
 
 An effect that comes again and again gets softer, down to a third of its level, and is itself again after some seconds. The bumpers go through the notes of a
 small tune, so that a long rally is not one note repeated.
@@ -112,6 +114,8 @@ a modern edition or a recording, and give its title, composer and dates in the t
 - The round opens with a short introduction, then the sections of `form` follow each other for ever. Each time through, `turns` moves
   the key. No eight bars come back identical within ten minutes.
 - Every change waits for the next beat. The notes are written about a quarter of a second ahead, so the wait is one beat at most, plus that.
+- The last lap: when the tension reaches `rise.from`, a short step begins at the next bar, once in a round. Its last chord leads to a higher key, where
+  the form goes on until the end.
 - A pause is a fade of 0.24 s, then nothing: no note, no timer, no node left in the graph, and the audio hardware rests 0.4 s after the touch.
   The music goes on from the start of the bar that was heard.
 - To go from 2D to 3D and back is the same round: the music does not notice. A round that starts again starts its music again.
@@ -151,10 +155,12 @@ a modern edition or a recording, and give its title, composer and dates in the t
 
 ## Add a world
 
-1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start.
-2. Add it to `WORLDS` and `WorldId` in `src/audio/worlds/index.ts`, then name it in `src/shell/sound/worlds.ts` for the games that play it.
+1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `fanfare.ts` for a lively one.
+2. Add its line to `src/audio/worlds/index.ts`, then name it in `src/shell/sound/worlds.ts` for the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.
+   `AUDIO_FILES=<folder> AUDIO_ONLY=<id> npx vitest run src/audio/worlds/record` writes two WAV files: forty seconds of a game that gets lively, has its last lap and is won,
+   then the whole form at half tension. Measure the second one with `ffmpeg -i <file> -af ebur128 -f null -`: every piece is at -20 LUFS, give or take 1.
 5. Add a line to the table above, with the source. Then listen to it, on a phone too: the tests cannot tell whether it is pleasant.
 
 ### The score format
@@ -174,7 +180,17 @@ sections: {
 - `melody` and `answer` are played by the tracks that each step of `form` names. Any other name in `lines` is a track.
 - An accompaniment track has a `pattern` in place of written notes: `1 3 5 7 8 10 12` count from the root of the chord, `a b c d` are its tones
   from the lowest one above `low`. A drum has a `beat`: `X` strong, `x` normal, `o` soft, `.` nothing. `fill` replaces the last bar.
+- `4` and `6` are the fourth and the sixth above the root, which no chord has: for a bass or a boogie. A part written for a track, `bass: 'A2q C#3 E3 F#3 | …'` in `lines`,
+  takes the place of its pattern in that section. So does `plays`, which gives a section its own patterns and beats, without the `fill`: breaks, choruses, rolls.
+- `swing` moves the second eighth of a beat, or the second sixteenth of a half beat with `tight`. A shuffle then has eight signs in a bar, not twelve.
+- `echo: [0.75, 0.3]` plays each note of a track once more, three quarters of a beat later, at 0.3 of its strength, on the other side. `push: 0.5`, on a kick, halves at each hit the tracks
+  that have `yields`, for a fifth of a second: the chords breathe with the drum.
+- `mode`: `major`, `minor`, `dorian` or `blues`, a major key with its low third and low seventh. A minor piece may end its round in the major key of the same notes.
+- `rise` is the last lap: the tension that calls it, its step, the semitones added, the place in the form where the music goes on.
+- A figure has no drum, but those written in its `plays`. Ninety notes at most: it is written at once.
 - `from` is the tension at which a track enters. `lift`, on a step, adds to the tension, so that the music also breathes by itself.
+- `aloft` is for a game that keeps full tension for a moment apart, such as the flight of the road sign in Petit Saut: `true` is heard only then,
+  `false` is silent then.
 
 ### What the tests check
 
@@ -186,7 +202,7 @@ context follows the specification with a simpler detector, so its levels are clo
 ## Cost on a phone
 
 Each sound is computed once, in slices of a few milliseconds, then played as a buffer: a note costs one source and one gain.
-The echo is part of the sample. One compressor serves everything. A world holds about fifty samples, and the previous ones are forgotten.
+The echo of the room is part of the sample. One compressor serves everything. A world holds about fifty samples, and the previous ones are forgotten.
 The audio hardware rests during a pause, and twelve seconds after the end of a round. On a desktop computer, a world is made in 60 to 130 ms, its longest sample in 26 ms; one
 picture is drawn between two slices. The effects are made first, then the music, and never inside a frame of the game.
 

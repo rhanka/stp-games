@@ -12,6 +12,8 @@ export interface Effect {
   readonly tuned?: true | 'glide';
   /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
   readonly steps?: readonly number[];
+  /** What is left of the music for a moment, under an effect that has something to say. */
+  readonly duck?: number;
   /** Its samples, `RATE` for a second. */
   make(): Float32Array;
 }

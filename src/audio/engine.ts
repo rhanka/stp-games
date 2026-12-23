@@ -1,6 +1,6 @@
 /** Plays music and effects that it is given: worlds, one at a time, and short sounds over them. */
 import { createMixer, CUT, PAUSE } from './mixer';
-import { createPlayer, notesOf, type Player, turnsOf } from './player';
+import { createPlayer, notesOf, type Player } from './player';
 import { createSamples, type Effect, inSlices } from './samples';
 import { type Figure, tonicOf, type World } from './score';
 
@@ -75,9 +75,11 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     if (Math.abs(at - last.at) < APART) return;
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + 1;
     latest.set(name, { at, heat, count: last.count + 1 });
-    const { level, tuned, steps = [0] }: Effect = effects[name];
+    const { level, tuned, steps = [0], duck }: Effect = effects[name];
     const key = tonic + (player?.transpose ?? 0);
     const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
+    // One that is tired is no news: it lowers the music less and less.
+    if (duck !== undefined) mixer.duck(at, 1 - (1 - duck) / heat);
     mixer.effects.play({ buffer, at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
   };
   /** The effects come first, before any music: the player can touch at once, and two makings never share the time between two frames. */
@@ -91,7 +93,7 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
       mixer.hush(0.4); // the last phrase of the round before
       const mine = (opening = {});
       const wanted = () => opening === mine;
-      const make = function* (world: World, turns: readonly number[]) {
+      const make = function* (world: World, turns?: readonly number[]) {
         for (const [instrument, pitch] of notesOf(world, turns)) yield samples.note(instrument, pitch);
       };
       tension = 0;
@@ -104,7 +106,7 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
         tonic = tonicOf(world);
         player = createPlayer(context, mixer, samples, world);
         apply();
-        await inSlices(make(world, turnsOf(world)), wanted);
+        await inSlices(make(world), wanted);
       })().catch((error: unknown) => {
         // The round goes on without its music. The next one tries again.
         console.warn('The music cannot be loaded.', error);

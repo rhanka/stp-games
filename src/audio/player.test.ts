@@ -35,7 +35,7 @@ const wide: World = {
 const BEAT = 0.5;
 const START = 0.05;
 
-function setup(world = demo) {
+function setup(world = demo, pushes: number[] = []) {
   const { context, audio } = createTestAudio();
   const mixer = createMixer(audio);
   const samples = createSamples(audio, {});
@@ -44,7 +44,7 @@ function setup(world = demo) {
     ...mixer,
     nextMusic: () => {
       const take = mixer.nextMusic();
-      return { ...take, play: (voice: Voice) => { voices.push(voice); take.play(voice); }, fade: take.fade };
+      return { ...take, play: (voice: Voice) => { voices.push(voice); take.play(voice); }, push: (at: number, share: number) => { pushes.push(at); take.push(at, share); } };
     },
   };
   const player: Player = createPlayer(audio, watched, samples, world);
@@ -210,4 +210,53 @@ it('stops everything in a few hundredths of a second, without a click', () => {
   expect(measure(after.subarray(after.length / 2)).peak).toBeLessThan(0.001);
   expect(context.sources.size).toBe(0);
   expect(measure(context.run(1)[0]).peak).toBe(0);
+});
+
+it('climbs once for the last lap: at the next bar, by a short step, then higher until the end', () => {
+  const { voices, player, wait } = setup({ ...demo, turns: [0], rise: { from: 0.9, step: { section: 'b', melody: 'lead' }, up: 2, then: 0 }, sections: { a: section, b: { chords: 'G', lines: { melody: 'G5w' } } } });
+  wait(4.6); // the opening, then one beat
+  player.tension = 1;
+  wait(6);
+  player.tension = 0;
+  wait(1);
+  player.tension = 1;
+  wait(6);
+  const lead = voices.filter(({ level }) => level > 0.5);
+  const climb = lead.findIndex(({ at }, i) => i > 0 && at - lead[i - 1].at > BEAT * 3);
+  expect((lead[climb - 1].at - START) / BEAT).toBeCloseTo(12, 6); // the bar that had begun is finished
+  expect(lead.filter(({ at }, i) => i > 0 && at - lead[i - 1].at > BEAT * 2)).toHaveLength(1);
+  expect(player.transpose).toBe(2);
+});
+
+it('sends an echo to the other side, and lowers what yields at each hit of the kick', () => {
+  const pushes: number[] = [];
+  const { voices, wait } = setup({
+    ...demo,
+    tracks: { lead: { instrument: 'marimba', gain: 1, pan: 0.5, echo: [0.75, 0.4] }, low: { ...demo.tracks.low, yields: true }, drum: { instrument: 'punch', gain: 0.5, beat: 'x...', push: 0.5 } },
+  }, pushes);
+  wait(3);
+  const [first, echo] = [0.5, -0.5].map((side) => voices.filter(({ pan }) => pan === side)[0]);
+  expect((echo.at - first.at) / BEAT).toBeCloseTo(0.75, 6);
+  expect(echo.level / first.level).toBeCloseTo(0.4, 6);
+  expect(voices.filter(({ yields }) => yields).length).toBeGreaterThan(3);
+  expect(pushes.slice(0, 2).map((at) => Math.round((at - START) / BEAT))).toEqual([0, 4]);
+});
+
+it('has tracks for a moment apart: some are heard at full tension only, others never then', () => {
+  const { voices, player, wait } = setup({
+    ...demo,
+    tracks: { ...demo.tracks, low: { ...demo.tracks.low, aloft: true }, drum: { instrument: 'wood', gain: 0.5, beat: 'xxxx', aloft: false } },
+  });
+  const perBeat = () => {
+    const from = voices.length;
+    wait(4);
+    const heard = voices.slice(from);
+    const beats = new Set(heard.map(({ at }) => at)).size;
+    return [heard.length / beats, heard.filter(isDrum).length / beats];
+  };
+  expect(perBeat()).toEqual([2, 1]); // the lead and the drum
+  player.tension = 1;
+  expect(perBeat()).toEqual([2, 0]); // the lead and the bass
+  player.tension = 0.9;
+  expect(perBeat()).toEqual([2, 1]);
 });

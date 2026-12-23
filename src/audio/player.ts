@@ -2,7 +2,7 @@
 import { INSTRUMENTS } from './instruments';
 import type { Mixer, Take } from './mixer';
 import type { Samples } from './samples';
-import { arrange, arrangeFigure, barsOf, type Figure, type Note, type Step, type World } from './score';
+import { arrange, arrangeFigure, barsOf, type Figure, type Note, type Rise, type Step, type World } from './score';
 
 /** Seconds written ahead of the clock. Longer than the slowest frame, short enough to answer the game. */
 export const AHEAD = 0.25;
@@ -36,43 +36,58 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   let notes = arrange(world, current);
   let cursor = 0;
   let over = false;
+  let risen = 0; // semitones, once the last lap has begun
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const transpose = () => (step < 0 ? 0 : world.turns[turn % world.turns.length]);
+  const transpose = () => (step < 0 && !risen ? 0 : world.turns[turn % world.turns.length] + risen);
   const seconds = () => 60 / (world.tempo * (1 + (world.rush ?? 0) * player.tension));
 
-  const enter = () => {
+  const start = (next: Step) => {
     beat = 0;
     cursor = 0;
+    current = next;
+    notes = arrange(world, current, transpose());
+  };
+  const enter = () => {
     step++;
     if (step === world.form.length) {
       step = 0;
       turn++;
     }
-    current = world.form[step];
-    notes = arrange(world, current, transpose());
+    start(world.form[step]);
+  };
+  const climb = ({ up, then, step: way }: Rise) => {
+    risen = up;
+    step = then - 1;
+    start(way);
   };
 
   const play = (to: Take, { track, start, length, pitch, velocity }: Note, from: number, at: number, pace: number) => {
-    const { instrument, gain, pan } = world.tracks[track];
+    const { instrument, gain, pan = 0, echo, push, yields } = world.tracks[track];
     const { release, held, range } = INSTRUMENTS[instrument];
     const { buffer, rate } = samples.note(instrument, pitch);
-    to.play({
-      buffer, rate, pan, release, held,
+    const voice = {
+      buffer, rate, pan, release, held, yields,
       at: at + (start - from) * pace,
       // Soft notes are a little softer still: the ear hears levels as ratios.
       level: world.gain * gain * velocity ** 1.4,
       length: range === null ? undefined : length * pace,
-    });
+    };
+    to.play(voice);
+    if (echo) to.play({ ...voice, at: voice.at + echo[0] * pace, level: voice.level * echo[1], pan: -pan });
+    if (push !== undefined) to.push(voice.at, push);
   };
 
   const writeBeat = () => {
-    if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
+    if (world.rise && !risen && step >= 0 && beat % world.beats === 0 && player.tension >= world.rise.from) climb(world.rise);
+    else if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
     const pace = seconds();
+    const high = player.tension >= 1;
     const level = Math.min(1, player.tension + (current.lift ?? 0));
     for (; cursor < notes.length && notes[cursor].start < beat + 1 - 1e-6; cursor++) {
       const note = notes[cursor];
-      if ((world.tracks[note.track].from ?? 0) <= level) play(take!, note, beat, next, pace);
+      const { from = 0, aloft = high } = world.tracks[note.track];
+      if (from <= level && aloft === high) play(take!, note, beat, next, pace);
     }
     beat++;
     next += pace;
@@ -136,14 +151,16 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   return player;
 }
 
-/** Every key that a round can reach. */
-export const turnsOf = ({ turns }: World) => turns;
+/** Every key that a round can reach, those of the last lap at the end. */
+export const turnsOf = ({ turns, rise }: World) => (rise ? [...turns, ...turns.map((turn) => turn + rise.up)] : turns);
 
 /** Every sound that a world needs, the first time through the form before the others. */
 export function* notesOf(world: World, turns: readonly number[] = turnsOf(world)) {
   const instruments = Object.fromEntries(Object.entries(world.tracks).map(([name, track]) => [name, track.instrument]));
+  const { opening, form, rise } = world;
+  const steps = rise ? [...form, rise.step] : form;
   for (const transpose of turns) {
-    for (const step of transpose === 0 ? [world.opening, ...world.form] : world.form) {
+    for (const step of transpose === 0 ? [opening, ...steps] : steps) {
       for (const { track, pitch } of arrange(world, step, transpose)) yield [instruments[track], pitch] as const;
     }
     for (const figure of ['won', 'lost', 'done'] as const) {

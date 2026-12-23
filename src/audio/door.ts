@@ -10,7 +10,8 @@
 import type { Outcome, SoundEffect } from '../core/contract';
 import { EFFECTS } from './effects';
 import { createEngine as createSoundEngine, type Engine as SoundEngine, type Figure } from './engine';
-import { type WorldId, WORLDS } from './worlds';
+import type { World } from './score';
+import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
 
@@ -23,8 +24,9 @@ export interface Engine extends Omit<SoundEngine<SoundEffect, WorldId>, 'finish'
 
 const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
 
-export function createEngine(context: BaseAudioContext): Engine {
-  const engine = createSoundEngine(context, { effects: EFFECTS, worlds: (id: WorldId) => WORLDS[id] });
+/** Each world is a file of its own, asked for when a round opens it. */
+export function createEngine(context: BaseAudioContext, worlds: (id: WorldId) => World | Promise<World> = loadWorld): Engine {
+  const engine = createSoundEngine(context, { effects: EFFECTS, worlds });
   const { finish } = engine;
   // The engine itself is given, not a copy: its number of voices is counted when it is read.
   return Object.assign(engine, { finish: (result: Result) => finish(FIGURE_OF[result]) });

@@ -13,6 +13,13 @@ export interface Track {
   readonly pan?: number;
   /** Silent under this tension, from 0 to 1. */
   readonly from?: number;
+  /** Full tension can be kept for a moment apart, such as a flight. True: heard only then. False: silent then. */
+  readonly aloft?: boolean;
+  /** Each note comes back once, so many beats later, at this share of its strength, from the other side. */
+  readonly echo?: readonly [beats: number, share: number];
+  /** For a kick: what is left, at each hit, of the tracks that yield. */
+  readonly push?: number;
+  readonly yields?: boolean;
   /** Octaves added to the written parts, for a track that plays the melody of the others. */
   readonly octave?: number;
   /** Accompaniment that follows the chords, repeated for the whole section. */
@@ -29,6 +36,8 @@ export interface Section {
   readonly chords: string;
   /** Written parts, by name: `melody` and `answer` go to the tracks chosen by the step, any other name is a track. */
   readonly lines: Readonly<Record<string, string>>;
+  /** Patterns and beats of this section only, by track, in the place of those of the track and of its fill. */
+  readonly plays?: Readonly<Record<string, string>>;
 }
 
 /** One section of the form, with the tracks that play its written parts. */
@@ -40,6 +49,17 @@ export interface Step {
   readonly rest?: readonly string[];
   /** Added to the tension of the game. */
   readonly lift?: number;
+}
+
+/** The last lap, or the last seconds: a short step, once in a round, then the form goes on higher. */
+export interface Rise {
+  /** Tension that calls it, at the next bar. */
+  readonly from: number;
+  readonly step: Step;
+  /** Semitones added from this step to the end of the round. */
+  readonly up: number;
+  /** Place in the form of the section that follows. */
+  readonly then: number;
 }
 
 export const FIGURES = ['won', 'lost', 'done'] as const;
@@ -56,6 +76,8 @@ export interface World {
   readonly beats: number;
   /** Place of the second eighth note in the beat: 0.5 is straight, 0.66 a triplet. */
   readonly swing?: number;
+  /** The swing moves the second sixteenth of each half beat, not the second eighth of the beat. */
+  readonly tight?: boolean;
   readonly key: string;
   readonly mode: Mode;
   /** Brings every world to the same loudness. */
@@ -68,7 +90,8 @@ export interface World {
   readonly form: readonly Step[];
   /** Semitones added each time through the form. */
   readonly turns: readonly number[];
-  /** Short ends, where only the written tracks play. They end on the first chord of the key. */
+  readonly rise?: Rise;
+  /** Short ends, where only the written tracks play, and those named in `plays`. They end on the first chord of the key. */
   readonly figures: Readonly<Record<Figure, Section>>;
 }
 
@@ -141,6 +164,8 @@ export const barsOf = (section: Section) => section.chords.split('|').length;
 const DEGREES: Readonly<Record<string, readonly [tone: number, octave: number]>> = {
   1: [0, 0], 3: [1, 0], 5: [2, 0], 7: [3, 0], 8: [0, 1], 10: [1, 1], 12: [2, 1],
 };
+/** Two degrees that are in no chord, in semitones over the root: for a bass that walks. */
+const PASSING: Readonly<Record<string, number>> = { 4: 5, 6: 9 };
 
 /**
  * A degree counts from the root, placed just above `low`. A letter counts from `low`: `a` is the lowest tone of the chord above it,
@@ -153,6 +178,7 @@ export function chordPitch(chord: Chord, name: string, low: number): number {
     // A chord of three tones has its octave in the place of the seventh.
     return placeAbove(low, chord.root) + (chord.tones[index] ?? 12) + 12 * octave;
   }
+  if (PASSING[name]) return placeAbove(low, chord.root) + PASSING[name];
   const index = 'abcd'.indexOf(name);
   if (name.length !== 1 || index < 0) throw new Error(`Unknown tone of a chord: ${name}`);
   const voices = chord.tones.map((tone) => placeAbove(low, chord.root + tone)).sort((a, b) => a - b);
@@ -175,6 +201,9 @@ function swung(beat: number, swing: number): number {
   const part = Math.max(0, beat - whole);
   return whole + (part <= 0.5 ? part * 2 * swing : swing + (part - 0.5) * 2 * (1 - swing));
 }
+
+/** The same, for the sixteenths of each half beat. */
+const swungBy = ({ swing = 0.5, tight }: World) => (beat: number) => (tight ? swung(beat * 2, swing) / 2 : swung(beat, swing));
 
 const isPlayed = (name: string, step: Step) => name !== 'melody' && name !== 'answer' ? name : step[name];
 
@@ -199,11 +228,15 @@ function readSection(world: World, section: Section, step: Step, accompanied: bo
       }
     });
   }
-  if (!accompanied) return notes;
 
-  for (const [track, { pattern, beat, fill, low, instrument }] of Object.entries(tracks)) {
+  for (const [track, { low, instrument, ...own }] of Object.entries(tracks)) {
     // A written part takes the place of the pattern.
     if (step.rest?.includes(track) || section.lines[track] !== undefined) continue;
+    const here = section.plays?.[track];
+    if (!accompanied && here === undefined) continue;
+    const fill = here === undefined ? own.fill : undefined;
+    const beat = own.beat === undefined ? undefined : here ?? own.beat;
+    const pattern = own.pattern === undefined ? undefined : here ?? own.pattern;
     const barOf = <T>(all: readonly T[], last: readonly T[] | null, index: number) => (last && index === bars - 1 ? last[0] : all[index % all.length]);
     if (beat !== undefined) {
       const lines = beat.split('|');
@@ -241,11 +274,11 @@ function readSection(world: World, section: Section, step: Step, accompanied: bo
 }
 
 function finishNotes(world: World, notes: Note[], transpose: number): Note[] {
-  const swing = world.swing ?? 0.5;
+  const move = swungBy(world);
   return notes
     .map((note) => {
-      const start = swung(note.start, swing);
-      return { ...note, start, length: swung(note.start + note.length, swing) - start, pitch: note.pitch === null ? null : note.pitch + transpose };
+      const start = move(note.start);
+      return { ...note, start, length: move(note.start + note.length) - start, pitch: note.pitch === null ? null : note.pitch + transpose };
     })
     .sort((a, b) => a.start - b.start);
 }
