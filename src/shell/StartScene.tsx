@@ -1,13 +1,13 @@
 import type { ComponentChildren, Ref } from 'preact';
 import type { GameOption } from '../core/contract';
-import { bandOf } from './catalogue/bands';
 import type { CardMeta } from './catalogue/card';
-import { Cover } from './catalogue/Cover';
 import { PinButton } from './catalogue/PinButton';
 import { listHref } from './router';
 import { needsLines, type StartPlan } from './startPlan';
 import { texts } from './startTexts';
 import { Icon, Pawn, StarIcon } from './theme/Icon';
+import { groundOf, inThisLight, painted } from './theme/painted';
+import { charactersOf, placeOf } from './theme/places';
 
 interface SceneProps {
   meta: CardMeta;
@@ -16,18 +16,21 @@ interface SceneProps {
   helpButton?: Ref<HTMLButtonElement>;
   /** Under the name: what has just happened, what is left. */
   notes?: ComponentChildren;
+  /** The three characters of the levels are there: their shadows fall on the ground. */
+  characters?: boolean;
   children?: ComponentChildren;
 }
 
-/** The table of a game, with its box: the same while it loads and once it is ready, so that nothing jumps. */
-export function StartScene({ meta, onHelp, helpButton, notes, children }: SceneProps) {
+/** The place of a game: the same while it loads and once it is ready, so that nothing jumps. */
+export function StartScene({ meta, onHelp, helpButton, notes, characters = false, children }: SceneProps) {
+  const place = placeOf(meta.id);
   return (
-    <div class="g-scene" style={{ '--g-band': bandOf(meta.id) }}>
-      <div class="g-room" aria-hidden="true">
-        <span class="g-window" />
-        <span class="g-floor" />
-        <span class="g-stand"><Cover id={meta.id} large print /></span>
-      </div>
+    <div class="g-scene">
+      <div
+        class="g-place"
+        aria-hidden="true"
+        style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta.id)}`) : undefined }}
+      />
       <div class="g-bar">
         <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
         <PinButton meta={meta} wide />
@@ -58,8 +61,15 @@ function Radio({ option, value, choice, onChange }: ChoiceProps & { choice: stri
 
 const PAWNS = [['s', 'smile'], ['m', 'calm'], ['l', 'wink']] as const;
 
-/** The first choice of a game: three pawns on the table, or slabs one under the other. */
-export function LevelChoice({ plan, ...props }: Omit<ChoiceProps, 'option'> & { plan: StartPlan }) {
+/** One of the three characters: painted, or drawn when its picture could not be loaded. */
+function Character({ id, index }: { id: string; index: number }) {
+  if (painted.value === null) return null;
+  const address = inThisLight(`level-${charactersOf(id)}-${index + 1}`);
+  return address ? <img alt="" src={address} /> : <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />;
+}
+
+/** The first choice of a game: three characters standing in its place, or slabs one under the other. */
+export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> & { id: string; plan: StartPlan }) {
   const { level: option, pawns, ranked, waiting } = plan;
   if (!option) return null;
   if (!pawns) return <Slabs option={option} {...props} />;
@@ -69,7 +79,7 @@ export function LevelChoice({ plan, ...props }: Omit<ChoiceProps, 'option'> & { 
       {option.choices.map(({ value, label }, index) => (
         <label key={value} class="g-choice">
           <Radio option={option} choice={value} {...props} />
-          <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />
+          <Character id={id} index={index} />
           <span class="g-plate">
             <span>{label}</span>
             {ranked && <span class="g-rank" aria-hidden="true">{Array.from({ length: index + 1 }, (_, star) => <StarIcon key={star} />)}</span>}

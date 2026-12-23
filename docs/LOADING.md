@@ -1,6 +1,6 @@
 # Loading the games
 
-The catalogue appears without the code of any game. A game is loaded when the player chooses it, whole, before its page offers "Jouer".
+The catalogue appears without the code of any game, and without its pictures. A game is loaded when the player chooses it, whole, before its page offers "Jouer".
 
 | | Small (`light`, the default) | Large (`weight: 'large'`) |
 | --- | --- | --- |
@@ -33,6 +33,21 @@ The ergonomics debugger ([ERGONOMICS.md](ERGONOMICS.md)) is a file apart: it is 
 counts in no limit.
 
 The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
+
+## Painted pictures
+
+The pictures of [the design](design/PICTURES.md) are in `src/shell/theme/pictures/`. None is in the first load: `catalogue/pictures.ts` asks for the
+list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>` or background asks for its own file.
+
+| When | What |
+| --- | --- |
+| After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
+| At the start of a game | its place, the shadows and the three characters: 34 to 48 kB |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 376 kB. The device can change its light without a connection |
+
+They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
+never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
+sets, which `style-src 'self'` allows too.
 
 ## Several tabs, several versions
 
@@ -69,6 +84,8 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
+| Painted pictures, for one light | 280 kB |
+| One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
 | Small game | 40 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
@@ -80,26 +97,34 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 122.8 |
-| Pictures of the games, after the first display | 25.3 |
+| Page, with its scripts, styles and two fonts | 110.2 |
+| Painted pictures by day, with the 20 boxes | 243.3 |
+| Painted pictures in the evening, with the same boxes | 249.7 |
+| All of them once, with their addresses | 377.5 |
 | Scripts shared by several games: camera, picking, colours | 2.0 |
-| All the games, with these scripts once | 165.8 |
+| All the games, with these scripts once | 263.1 |
+
+The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`).
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | aligne-4 | 3.6 | 3.5 |
 | briques | 10.1 | 8.1 |
-| cascade | 6.1 | 6.0 |
-| course | 19.4 | 17.3 |
+| bulles | 22.4 | 21.0 |
+| cascade | 6.2 | 6.1 |
+| course | 19.4 | 17.4 |
 | dames | 7.8 | 7.7 |
 | demineur | 7.2 | 7.1 |
 | echecs | 22.3 | 20.3 |
-| jardin-des-nombres | 4.5 | 4.3 |
-| mahjong | 15.4 | 14.0 |
-| mot-mystere | 30.1 | 28.8 |
-| paires | 5.9 | 5.7 |
-| petit-saut | 10.9 | 8.9 |
+| envahisseurs | 23.6 | 21.6 |
+| jardin-des-nombres | 4.5 | 4.4 |
+| labyrinthe | 14.6 | 12.6 |
+| mahjong | 15.4 | 14.1 |
+| mot-mystere | 30.2 | 28.8 |
+| paires | 5.9 | 5.8 |
+| petit-saut | 37.3 | 35.3 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
-| solitaire | 10.5 | 10.3 |
+| solitaire | 10.5 | 10.4 |
 | sudoku | 11.6 | 11.5 |
+| verger | 17.6 | 15.6 |

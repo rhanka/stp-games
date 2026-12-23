@@ -1,39 +1,13 @@
 /*
- * The room of the games theme, drawn here rather than in pictures: wood, light and shadows. Loaded after games.css.
- * The painted pictures of a later lot can take the place of any of these grounds, without a change of layout.
+ * The room of the games theme: what surrounds the painted pictures of docs/design/PICTURES.md, and what is there without them.
+ * Loaded after games.css.
  */
-
-:root {
-  --g-wood-far: #c58d4b;
-  --g-wood: #dfac68;
-  --g-wood-near: #eec183;
-  --g-wood-lip: #ffe3ae;
-  --g-wood-edge: #b97a38;
-  --g-wood-foot: #8d5623;
-  --g-seam: rgb(92 48 12 / .5);
-  --g-skirting: #f1e6cf;
-  --g-light: rgb(255 244 208 / .34);
-  --g-glow: rgb(255 226 160 / .42);
-}
 
 /* Before the first script too, so that the page never starts with the light of the day in the evening. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-color-mode]) {
     --st-semantic-game-room-shade: #170c07;
   }
-}
-
-:root[data-color-mode="dark"] {
-  --g-wood-far: #4e210d;
-  --g-wood: #7a3a18;
-  --g-wood-near: #96491f;
-  --g-wood-lip: #d98b4b;
-  --g-wood-edge: #6b2f12;
-  --g-wood-foot: #3d1808;
-  --g-seam: rgb(20 6 0 / .72);
-  --g-skirting: #3b2114;
-  --g-light: rgb(255 176 88 / .1);
-  --g-glow: rgb(255 186 96 / .5);
 }
 
 /* The room is there from the first frame: no white page while the catalogue starts. The pages that keep the former look ask for theirs. */
@@ -58,87 +32,7 @@ body:has(.page, .play) {
   overflow: visible;
 }
 
-/* 1. The table of the week, at the top of the catalogue */
-
-.g-home .g-hero {
-  overflow: hidden;
-  min-height: min(84vw, 21rem);
-  background:
-    linear-gradient(112deg, transparent 47%, var(--g-light) 47.4% 56%, transparent 56.4% 57.6%, var(--g-light) 58% 67%, transparent 67.4%),
-    radial-gradient(75% 60% at 72% 34%, var(--g-glow), transparent),
-    linear-gradient(var(--st-semantic-game-room-shade), var(--st-semantic-game-room-wall) 40%);
-}
-
-.g-table {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-  perspective: 40rem;
-  perspective-origin: 50% 0;
-}
-
-/* The planks, seen from a chair. */
-.g-table::before,
-.g-floor {
-  position: absolute;
-  top: 34%;
-  left: 50%;
-  width: 90rem;
-  height: 60rem;
-  margin-left: -45rem;
-  background:
-    linear-gradient(var(--g-wood-far), transparent 22rem),
-    repeating-linear-gradient(90deg, var(--g-seam) 0 .125rem, rgb(255 236 200 / .16) .125rem .25rem, transparent .25rem 9rem),
-    url("./grain.svg") 0 0 / 60rem 11rem,
-    linear-gradient(var(--g-wood), var(--g-wood-near));
-  transform: rotateX(62deg);
-  transform-origin: 50% 0;
-  content: "";
-}
-
-.g-table::after {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(transparent 32%, rgb(30 14 4 / .28) 34%, transparent 46%),
-    radial-gradient(60% 46% at 70% 52%, var(--g-glow), transparent);
-  content: "";
-}
-
-/* The board of the game, lying on the planks: a frame of wood, its thickness, and its shadow away from the light. */
-.g-tray {
-  position: absolute;
-  top: 2.75rem;
-  left: 50%;
-  z-index: 1;
-  width: 17.5rem;
-  padding: .75rem;
-  border-radius: 1.125rem;
-  background: url("./grain.svg"), linear-gradient(135deg, var(--g-wood-near), var(--g-wood-edge));
-  box-shadow:
-    inset 0 0 0 1px rgb(255 240 210 / .4),
-    inset 0 0 0 .6875rem rgb(60 26 6 / .14),
-    0 .25rem 0 var(--g-wood-edge),
-    0 .5rem 0 var(--g-wood-foot),
-    0 .875rem 0 var(--g-wood-foot),
-    -1.75rem 2.75rem 2.25rem rgb(24 10 2 / .6);
-  transform: translateX(-34%) rotateX(50deg) rotateZ(-24deg);
-}
-
-.g-tray .cover {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border: 0;
-  border-radius: .5rem;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3);
-}
-
-.g-home .g-hero::after {
-  inset: 30% 0 0;
-  background: linear-gradient(transparent 12%, var(--st-semantic-game-room-foot) 92%);
-}
+/* 1. The featured game, at the top of the catalogue */
 
 .g-home .g-hero > .g-title {
   font-size: min(2.625rem, 27rem / var(--g-letters, 10));
@@ -150,7 +44,6 @@ body:has(.page, .play) {
 }
 
 .g-eyebrow {
-  grid-column: 1 / -1;
   font: 700 1rem/1.5rem var(--st-semantic-game-font-label);
 }
 
@@ -188,6 +81,7 @@ body:has(.page, .play) {
 
 .g-quick {
   display: flex;
+  flex-wrap: wrap;
   gap: .625rem;
 }
 
@@ -213,43 +107,13 @@ body:has(.page, .play) {
   color: var(--st-semantic-game-brass-text);
 }
 
-/* 3. The shelves: a wall, a board of wood, and the boxes that stand on it */
-
-.g-niche {
-  padding-bottom: 1.5rem;
-  background:
-    radial-gradient(70% 7rem at 28% 100%, var(--g-glow), transparent),
-    linear-gradient(var(--st-semantic-game-room-shade) 2.875rem, transparent 8.5rem) var(--st-semantic-game-room-wall);
-}
+/* 3. The shelves: a wall, a board of wood, and the boxes that stand on it. The background is in games.css. */
 
 /* The shelves further down are laid out when they come near. Never the first one: a pin adds it above the finger, and Shelf.tsx needs its
    true height at once. */
 .g-niche:nth-of-type(n + 3) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 16.875rem;
-}
-
-/* From top to bottom: the board seen from above, its lit edge, and its front. */
-.g-niche::before {
-  inset: auto 0 0;
-}
-
-.g-niche::before,
-.g-grid > .g-spot::before {
-  position: absolute;
-  height: 2.625rem;
-  background:
-    url("./grain.svg") 0 0 / 40rem 5rem,
-    linear-gradient(
-      var(--g-wood-far),
-      var(--g-wood) 1.25rem,
-      var(--g-wood-lip) 1.25rem 1.375rem,
-      var(--g-wood-near) 1.375rem,
-      var(--g-wood-edge) 2.375rem,
-      var(--g-wood-foot) 2.375rem
-    );
-  box-shadow: 0 -.375rem .625rem -.25rem rgb(30 14 4 / .3);
-  content: "";
+  contain-intrinsic-size: auto 19.375rem;
 }
 
 .g-head,
@@ -265,10 +129,6 @@ body:has(.page, .play) {
 .g-head .g-chip {
   min-height: 2.75rem;
   padding-inline: .875rem;
-}
-
-.g-row {
-  padding-bottom: 1.25rem;
 }
 
 .g-spot {
@@ -290,15 +150,15 @@ body:has(.page, .play) {
   background: linear-gradient(rgb(255 255 255 / .1), transparent 30%, rgb(0 0 0 / .14));
 }
 
-/* A print on card: the picture of the evening, its dark grounds in the colour of the box, and a soft shine. */
+/* A drawing on card: the picture of the evening, its dark grounds in the colour of the box, and a soft shine. A painted box has its own light. */
 .g-theme .cover {
   position: relative;
   isolation: isolate;
-  background: var(--st-semantic-game-room-shade);
+  background: var(--g-band, var(--st-semantic-game-room-shade));
 }
 
-.g-theme .cover::before,
-.g-theme .cover::after {
+.g-theme .cover:not(.cover-painted)::before,
+.g-theme .cover:not(.cover-painted)::after {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -307,23 +167,18 @@ body:has(.page, .play) {
   content: "";
 }
 
-.g-theme .cover::after {
+.g-theme .cover:not(.cover-painted)::after {
   background: linear-gradient(118deg, rgb(255 255 255 / .26), transparent 38%, transparent 70%, rgb(60 24 0 / .14));
   mix-blend-mode: normal;
 }
 
-:root[data-color-mode="dark"] .g-theme .cover::before {
+:root[data-color-mode="dark"] .g-theme .cover:not(.cover-painted)::before {
   background: color-mix(in srgb, var(--g-band, #8a4b0c) 74%, #000);
 }
 
-/* The board on the table is the real one, in the light of the moment. */
-.g-theme .g-tray .cover::before {
-  background: #fff0d2;
-  mix-blend-mode: multiply;
-}
-
-:root[data-color-mode="dark"] .g-theme .g-tray .cover::before {
-  background: #ffdfb4;
+.g-box .cover-painted {
+  width: 100%;
+  margin-left: 0;
 }
 
 .g-two {
@@ -547,7 +402,8 @@ body:has(.page, .play) {
   padding: 1rem;
 }
 
-/* Every box brings the board of its row, as wide as the screen: those of one row are at the same place. */
+/* Every box brings the board of its row, wider than the screen: those of one row are at the same place, and only the last one shows. The board
+   alone, without the wall above and the shade below that the picture has. */
 .g-grid {
   gap: 2.875rem 1.25rem;
   padding: 1.25rem 1.25rem 2.5rem;
@@ -556,121 +412,23 @@ body:has(.page, .play) {
 }
 
 .g-grid > .g-spot::before {
+  position: absolute;
   bottom: -1.375rem;
   left: -100vw;
   z-index: -1;
   width: 300vw;
+  height: 2.125rem;
+  background: var(--g-board, none) 0 -1.8125rem / 100% 6.25rem no-repeat;
+  box-shadow: 0 .75rem .875rem -.25rem var(--st-semantic-game-drop);
+  content: "";
 }
 
-/* 5. The start of a game: a wall in the light of the window or of the lamp, a table, and the box of the game on it */
+/* 5. The start of a game. Its place and its characters are in games.css. */
 
 .g-start form {
   display: block;
   justify-items: normal; /* applies to blocks too: the scene would shrink to its content */
   margin: 0;
-}
-
-.g-scene {
-  --g-line: 45%; /* where the wall meets the table */
-  background:
-    radial-gradient(80% 26% at 50% var(--g-line), rgb(255 226 160 / .2), transparent),
-    linear-gradient(var(--st-semantic-game-room-shade), var(--st-semantic-game-room-wall) 45%);
-}
-
-:root[data-color-mode="dark"] .g-scene {
-  background:
-    radial-gradient(64% 36% at 50% 38%, var(--g-glow), transparent),
-    linear-gradient(var(--st-semantic-game-room-shade), var(--st-semantic-game-room-wall) 45%);
-}
-
-.g-room {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-  perspective: 40rem;
-  perspective-origin: 50% 30%;
-}
-
-/* The sun through the panes of a window, on the wall. The lamp replaces it in the evening. */
-.g-window {
-  position: absolute;
-  top: -2rem;
-  left: calc(50% - 8.5rem);
-  width: 15rem;
-  height: calc(var(--g-line) + 1rem);
-  background:
-    linear-gradient(90deg, transparent 47%, var(--st-semantic-game-room-wall) 48% 52%, transparent 53%),
-    linear-gradient(transparent 53%, var(--st-semantic-game-room-wall) 54% 57%, transparent 58%),
-    linear-gradient(rgb(214 236 190 / .2), rgb(255 244 200 / .62));
-  filter: blur(.09375rem);
-  opacity: .62;
-  transform: skewX(-20deg);
-}
-
-:root[data-color-mode="dark"] .g-window {
-  display: none;
-}
-
-/* The skirting board, then the table. */
-.g-room::before {
-  position: absolute;
-  inset: calc(var(--g-line) - 1.125rem) 0 auto;
-  height: 1.125rem;
-  background: linear-gradient(var(--g-skirting), color-mix(in srgb, var(--g-skirting) 78%, #5a3a1c));
-  box-shadow: 0 -.125rem .25rem rgb(20 8 0 / .3);
-  content: "";
-}
-
-.g-room .g-floor {
-  top: var(--g-line);
-}
-
-/* The light on the table, and the shade towards the hands. */
-.g-room::after {
-  position: absolute;
-  inset: var(--g-line) 0 0;
-  background:
-    radial-gradient(70% 42% at 50% 26%, var(--g-glow), transparent),
-    linear-gradient(rgb(40 16 2 / .4), transparent 14% 50%, rgb(30 12 2 / .5));
-  content: "";
-}
-
-/* The box that was on the shelf: its front, its side, and its shadow on the table. */
-.g-stand {
-  position: absolute;
-  top: calc(var(--g-line) + 1.25rem);
-  left: 50%;
-  z-index: 1;
-  width: clamp(10.5rem, 45vh - 7rem, 15rem);
-  aspect-ratio: 1;
-  transform: translate(-50%, -100%);
-}
-
-.g-stand::before {
-  position: absolute;
-  inset: auto -1.5rem -.625rem -.75rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(24 8 0 / .62), transparent);
-  content: "";
-}
-
-.g-stand .cover {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: .5rem;
-  box-shadow:
-    .1875rem .125rem 0 var(--g-band),
-    .375rem .25rem 0 var(--g-band),
-    .5rem .3125rem 0 color-mix(in srgb, var(--g-band) 70%, #000),
-    1rem .5rem 1.25rem rgb(20 8 0 / .5);
-}
-
-.g-stand .cover::after {
-  border-radius: inherit;
-  box-shadow: inset .125rem .125rem 0 rgb(255 255 255 / .34), inset -.125rem 0 0 rgb(0 0 0 / .2);
 }
 
 .g-start .g-bar > :first-child {
@@ -686,7 +444,7 @@ body:has(.page, .play) {
   justify-items: center;
   gap: .5rem;
   width: 100%;
-  padding: 0 1rem;
+  padding: .375rem 1rem 0;
   box-sizing: border-box;
   text-shadow: 0 .125rem .5rem rgb(20 8 0 / .5);
 }
@@ -699,10 +457,9 @@ body:has(.page, .play) {
   text-shadow: none;
 }
 
-/* The pawns stand in front of the box, on the near half of the table. */
+/* The legend has its own line above the tallest character. */
 .g-level {
-  position: relative;
-  padding-top: 2.5rem;
+  padding-top: 2.125rem;
 }
 
 .g-level legend {
@@ -724,15 +481,9 @@ body:has(.page, .play) {
   text-align: center;
 }
 
-.g-level .g-choice {
-  height: auto;
-}
-
-.g-level .g-choice > svg {
-  width: 5.25rem;
-  height: 6.890625rem;
-  margin-bottom: -.25rem;
-  filter: brightness(.86) saturate(.72);
+/* The painted characters are bright: those that are not chosen step back in the shade. */
+.g-level .g-choice > img {
+  display: block;
 }
 
 .g-slabs {
@@ -867,57 +618,20 @@ body:has(.page, .play) {
   font-weight: 700;
 }
 
-/* A small phone, or one whose browser keeps its bars: every choice stays above the dock. */
+/* A small phone, or one whose browser keeps its bars: the characters are smaller, and every choice stays above the dock. */
 @media (max-height: 39.99rem) {
   .g-scene {
-    --g-line: 37%;
+    --g-w: clamp(15rem, (var(--g-h) - 22.5rem) * 1.34, var(--g-p));
+    --g-edge: linear-gradient(90deg, #000 93%, transparent); /* the last shadow goes past its picture, which is narrower than the screen here */
     min-height: max(33.5rem, 100vh);
     min-height: max(33.5rem, 100svh);
-  }
-
-  .g-stand {
-    width: 7.25rem;
-  }
-
-  .g-level {
-    padding-top: 2.125rem;
-  }
-
-  .g-level .g-choice > svg {
-    width: 4.25rem;
-    height: 5.578125rem;
   }
 }
 
 @media (min-width: 40rem) {
-  .g-start,
-  .g-scene {
-    max-width: none;
-  }
-
-  .g-scene::after {
-    content: none;
-  }
-
-  .g-home .g-hero {
-    min-height: 24rem;
-  }
-
-  .g-home .g-hero::after {
-    background: linear-gradient(90deg, var(--st-semantic-game-room-shade), transparent 70%);
-    inset: 0;
-    height: auto;
-    content: "";
-  }
-
   .g-hero > .g-play {
     grid-column: 1;
     justify-self: start;
-  }
-
-  .g-tray {
-    left: 62%;
-    width: 23rem;
   }
 
   .g-notes {

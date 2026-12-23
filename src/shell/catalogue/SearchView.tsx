@@ -7,6 +7,7 @@ import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { catalogueHref, route } from '../router';
 import { Icon } from '../theme/Icon';
+import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
 import { GameBox } from './GameBox';
 import { EducationalIcon } from './GameTags';
@@ -101,7 +102,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
         </fieldset>
       </div>
 
-      <div class="g-found">
+      <div class="g-found" style={{ '--g-board': groundOf('shelf') }}>
         <p class="count g-label" role="status">{texts.count(count)}</p>
         <p class="visually-hidden" role="status">{news}</p>
         {count === 0 && (

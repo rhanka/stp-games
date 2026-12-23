@@ -30,6 +30,12 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
+  // The painted pictures come after the page, all of them, and belong to no game.
+  const painted = Object.keys(files).filter((path) => path.endsWith('.webp'));
+  expect(painted.length).toBeGreaterThan(20);
+  expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
+  expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));
+
   // Opening one game asks for the code of no other one, although some of its files are in several lists.
   const page = 'https://games.example/stp/';
   const lists = [...packs].map(([id, list]) => ({ id, files: list.map((path) => [`./${path}`, '', 1] as const) }));

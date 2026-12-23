@@ -52,6 +52,7 @@ test.describe('without a worker', () => {
     await driver.start();
     await driver.quit();
 
+    await settled(page);
     await page.getByText('Jeux sur cet appareil').tap();
     await driver.expectNoOverflow('games on this device');
     await page.screenshot({ path: 'e2e-output/screenshots/loading-kept-phone.png', fullPage: true });
@@ -75,7 +76,17 @@ test.describe('without a connection', () => {
     await driver.start();
     await driver.quit();
     await page.reload();
-    await expect(page.locator('.cover .cover-drawn').first()).toBeVisible();
+    // The painted pictures are all there, those of the other light too.
+    for (const cover of await page.locator('.cover').all()) {
+      await cover.scrollIntoViewIfNeeded();
+      await expect(cover.locator('.cover-drawn')).toBeVisible();
+    }
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const address = () => page.locator('.g-hero').evaluate((element) => /url\("([^"]+)"\)/.exec(getComputedStyle(element).backgroundImage)?.[1] ?? '');
+      await expect.poll(address).toMatch(new RegExp(`/hero-[^/]*${colorScheme}-[\\w-]{8}\\.webp$`));
+      expect(await page.evaluate(async (url) => (await fetch(url)).ok, await address())).toBe(true);
+    }
     await page.goto('./#/jeu/reversi');
     await driver.start();
   });

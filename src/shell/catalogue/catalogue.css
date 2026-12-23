@@ -94,28 +94,18 @@
   background: var(--st-semantic-surface-subtle);
 }
 
-.cover canvas {
+.cover :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: 50% 0; /* the name of the game covers the foot of a box */
   opacity: 0;
   transition: opacity var(--st-motion-fast) var(--st-motion-easing);
 }
 
 .cover .cover-drawn {
   opacity: 1;
-}
-
-.cover-large {
-  width: 12rem;
-  height: 12rem;
-}
-
-@media (min-width: 40rem) {
-  .cover-large {
-    width: 18rem;
-    height: 18rem;
-  }
 }
 
 .pin,

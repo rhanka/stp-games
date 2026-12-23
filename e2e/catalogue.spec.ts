@@ -5,18 +5,19 @@ import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
 
 const titles = (page: Page) => page.locator('a.card h3');
-/** A game can be on several shelves: its first button. */
-const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true }).first();
+/** One button only: on the page of a game, or in the search, where each game has one box. */
+const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
 
 test.describe('catalogue on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
-  test('shows the first game without scrolling, and draws the pictures on demand', async ({ page }) => {
+  test('shows the first game without scrolling, and its pictures on demand', async ({ page }) => {
     await page.goto('./');
     const first = page.locator('a.card').first();
     await expect(first).toBeInViewport({ ratio: 1 });
     const before = await first.boundingBox();
-    const covers = page.locator('.cover canvas');
+    const covers = page.locator('.cover :is(img, canvas)');
+    await expect(covers.first()).toBeVisible();
     for (const cover of await covers.all()) {
       await cover.scrollIntoViewIfNeeded();
       await expect(cover).toHaveClass(/cover-drawn/);
@@ -33,7 +34,12 @@ test.describe('catalogue on a phone', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/catalogue-phone-dark.png' });
 
     await first.tap();
-    await expect(page.locator('.cover-large .cover-drawn')).toBeVisible();
+    // Its place is there, with the three characters and their shadows, in the light of the evening.
+    const place = page.locator('.g-place');
+    for (const [variable, name] of [['--g-picture', 'place'], ['--g-shade', 'shade']]) {
+      await expect.poll(() => place.evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable)).toMatch(new RegExp(`/${name}-table-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
+    }
+    await expect.poll(() => page.locator('.g-level img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true]);
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'e2e-output/screenshots/game-page-phone-dark.png' });
   });
@@ -75,6 +81,30 @@ test.describe('catalogue on a phone', () => {
   });
 });
 
+test.describe('without a worker', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+
+  test('a game without a painted box shows what it draws itself', async ({ page }) => {
+    // Every game has a box today: this one loses its own, and brings a drawing.
+    const drawing = { view: { width: 100, height: 100 }, area: { x: 0, y: 0, size: 100 }, colors: [['204060ff', '204060ff'], ['ffd040ff', 'ffd040ff']], marks: [['c', 0], ['o', 50, 50, 30, 1]] };
+    await page.route(/\/assets\/_virtual_pictures-[\w-]+\.js$/, (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ briques: drawing })}` }));
+    await page.route(/\/assets\/pictures-[\w-]+\.js$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      expect(body).toContain('/box-briques.webp"');
+      await route.fulfill({ response, body: body.replace('/box-briques.webp"', '/box-nobody.webp"') });
+    });
+    await page.goto('./');
+    const row = page.getByRole('region', { name: 'Adresse', exact: true });
+    const canvas = row.locator('a.card[href="#/jeu/briques"] .cover canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    await expect(canvas).toHaveClass(/cover-drawn/);
+    // Its disc, a little over a quarter of the square.
+    await expect.poll(async () => drawnShare(decodePng(await canvas.screenshot({ animations: 'disabled' })))).toBeGreaterThan(0.15);
+    await expect(row.locator('a.card[href="#/jeu/serpent"] .cover img')).toHaveCount(1);
+  });
+});
+
 test.describe('catalogue on a desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -93,6 +123,7 @@ test.describe('catalogue on a desktop', () => {
     await expect(search).toHaveValue('');
 
     const sort = (name: string) => page.getByRole('radio', { name, exact: true });
+    await settled(page);
     await sort('Catégorie').check();
     await expect(page.getByRole('heading', { level: 2, name: 'Mémoire' })).toBeVisible();
 

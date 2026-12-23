@@ -8,8 +8,12 @@ import { themeFromCss } from './theme';
 
 const modules = import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true });
 
+/** The games whose box is painted. */
+const boxes = new Set(Object.keys(import.meta.glob('../theme/pictures/box-*.webp', { query: '?url' })).map((path) => /box-(.*)\.webp$/.exec(path)![1]));
+
 export interface CatalogueData {
   cards: GameCard[];
+  /** What a game draws itself. The page needs it only for those that are not in `boxes`. */
   pictures: Record<string, Picture>;
 }
 
@@ -29,6 +33,10 @@ export function toCard({ meta }: GameModule): GameCard {
     },
   };
 }
+
+/** Without those that a painted box replaces. */
+export const withoutBox = (pictures: CatalogueData['pictures'], painted: ReadonlySet<string> = boxes) =>
+  Object.fromEntries(Object.entries(pictures).filter(([id]) => !painted.has(id)));
 
 /** `themeCss` is the style sheet of the theme that the page uses. */
 export function describeGames(themeCss: string): CatalogueData {

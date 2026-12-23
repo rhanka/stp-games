@@ -1,14 +1,29 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { dark } from '../colorMode';
+import { painted } from '../theme/painted';
 import { contextRestored, paint, schedule } from './painter';
 import { pictures } from './pictures';
 
+const show = (element: Element) => element.classList.add('cover-drawn');
+
 /**
- * The picture of a game, drawn when it comes near the screen, and again when the theme changes. It does not need the game.
- * Its box has a fixed size from the start. It is decorative: the title next to it says the same.
- * `print`: the picture on a box, which keeps the deep colours of the evening by day too, as a printed box does.
+ * The picture of a game: its painted box, or what the game draws itself when nobody has painted it yet. It does not need the game.
+ * Its place has a fixed size from the start. It is decorative: the title next to it says the same.
+ * `print`: a drawing on a box, which keeps the deep colours of the evening by day too, as a printed box does.
  */
-export function Cover({ id, large = false, print = false }: { id: string; large?: boolean; print?: boolean }) {
+export function Cover({ id, print = false }: { id: string; print?: boolean }) {
+  const address = painted.value?.[`box-${id}`];
+  return (
+    <span class={address ? 'cover cover-painted' : 'cover'} aria-hidden="true">
+      {address
+        ? <img key={address} width={132} height={165} alt="" loading="lazy" decoding="async" onLoad={(event) => show(event.currentTarget)} src={address} />
+        : painted.value && <Drawing id={id} print={print} />}
+    </span>
+  );
+}
+
+/** Drawn when it comes near the screen, and again when the theme changes. */
+function Drawing({ id, print }: { id: string; print: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -18,7 +33,7 @@ export function Cover({ id, large = false, print = false }: { id: string; large?
     const draw = () => {
       const picture = pictures.peek()[id];
       current = picture !== undefined && paint(picture, element, print || dark.peek());
-      if (current) element.classList.add('cover-drawn');
+      if (current) show(element);
     };
     const observer = new IntersectionObserver((entries) => {
       cancel();
@@ -38,9 +53,5 @@ export function Cover({ id, large = false, print = false }: { id: string; large?
     };
   }, [id, print]);
 
-  return (
-    <span class={large ? 'cover cover-large' : 'cover'} aria-hidden="true">
-      <canvas ref={canvas} />
-    </span>
-  );
+  return <canvas ref={canvas} />;
 }

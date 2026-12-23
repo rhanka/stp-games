@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, packsMeta, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -95,6 +95,18 @@ it('counts index.html with what the page loads, and refuses a size that is not k
   const sizes = new Map([['assets/index-aaaaaaaa.js', 100], ['assets/core-aaaaaaaa.js', 20], ['assets/index-aaaaaaaa.css', 3], ['assets/a-aaaaaaaa.js', 5000]]);
   expect(() => coreSize(bundle, sizes)).toThrow('The size of index.html');
   expect(coreSize(bundle, sizes.set('index.html', 4000))).toBe(4123);
+});
+
+it('counts the painted pictures light by light, each one within the limit of its kind', () => {
+  const files = { 'box-a': 4000, 'box-b-light': 5000, 'hero-a-light': 20_000, 'hero-a-dark': 21_000, 'shelf-dark': 2000 };
+  const sizes = (more: Record<string, number> = {}) => new Map(Object.entries({ ...files, ...more }).map(([name, size]) => [`assets/${name}-aB_-1234.webp`, size]).concat([['assets/pictures-aaaaaaaa.js', 100]]) as [string, number][]);
+  const check = (more?: Record<string, number>) => checkBudgets(1, [], new Map(), sizes(more), [...sizes(more).keys()]).replace(/ +/g, ' ');
+  expect(check()).toContain('\npictures 52.1 kB\n painted, by day 29.0 / 280 kB\n painted, in the evening 27.0 / 280 kB\n');
+  expect(() => check({ 'box-a': PAINTED.box + 1 })).toThrow(`box-a-aB_-1234.webp: ${PAINTED.box + 1} bytes, over the limit of ${PAINTED.box}`);
+  expect(() => check({ 'star-full': 1 })).toThrow('over the limit of 0'); // a new kind needs a limit of its own
+  expect(() => check({ 'all-a': 1 })).toThrow('over the limit of 0');
+  const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`hero-${index}-dark`, 24_000]));
+  expect(() => check(many)).toThrow(/^Too large to download:\npainted, in the evening: 291000 bytes, over the limit of 280000$/);
 });
 
 it('counts text once compressed, and the rest as it is', () => {

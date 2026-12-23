@@ -7,6 +7,7 @@ import { useOpenings } from '../limits/Wait';
 import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
+import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
 import { GameBox } from './GameBox';
 import { shelves, type ShelfRow } from './organise';
@@ -42,7 +43,7 @@ export function Shelf({ games }: { games: readonly GameCard[] }) {
   };
 
   return (
-    <div class="shelf" ref={shelf}>
+    <div class="shelf" ref={shelf} style={{ '--g-board': groundOf('shelf') }}>
       <p class="visually-hidden" role="status">{news}</p>
       {rows.map((row) => {
         const canOrder = row.id === 'pinned' && row.games.length > 1;

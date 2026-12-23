@@ -21,7 +21,8 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string) {
     const { module, dependencies } = await runnerImport<typeof import('./catalogue.ts')>(`${root}/src/shell/build/catalogue.ts`, { root, logLevel: 'warn' });
-    return { data: module.describeGames(await readFile(themeFile, 'utf8')), files: [...dependencies, themeFile] };
+    const data = module.describeGames(await readFile(themeFile, 'utf8'));
+    return { data: { ...data, pictures: module.withoutBox(data.pictures) }, files: [...dependencies, themeFile] };
   }
 
   return {

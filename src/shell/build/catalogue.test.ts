@@ -9,18 +9,26 @@ import type { Renderer, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
-import { describeGames, toCard } from './catalogue';
+import { describeGames, toCard, withoutBox } from './catalogue';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 
 const games = Object.values(import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true }));
+/** Every game can draw its own picture, those that have a painted box too: a box can be taken away. */
+const drawings = describeGames(css).pictures;
 const [light, dark] = [themeFromCss(css, false), themeFromCss(css, true)];
 
 it('gives the page the cards and the pictures that the games make now', () => {
   const made = describeGames(css);
   expect(cards).toEqual(JSON.parse(JSON.stringify(made.cards)));
-  expect(pictures).toEqual(JSON.parse(JSON.stringify(made.pictures)));
+  expect(pictures).toEqual(JSON.parse(JSON.stringify(withoutBox(made.pictures))));
   expect(cards.map(({ meta }) => meta.id).sort()).toEqual(games.map(({ meta }) => meta.id).sort());
+});
+
+it('gives the page the drawing of a game only when nobody has painted its box', () => {
+  const painted = Object.keys(import.meta.glob('../theme/pictures/box-*.webp')).map((path) => path.split('box-')[1].replace('.webp', ''));
+  expect(Object.keys(pictures).sort()).toEqual(games.map(({ meta }) => meta.id).filter((id) => !painted.includes(id)).sort());
+  expect(Object.keys(withoutBox(drawings, new Set(['serpent']))).sort()).toEqual(games.map(({ meta }) => meta.id).filter((id) => id !== 'serpent').sort());
 });
 
 it('completes the card of an older game with the shared file, which describes only games that exist', () => {
@@ -82,7 +90,7 @@ function callsOf(view: { width: number; height: number }, theme: Theme, draw: (r
 }
 
 it.each(games.map((game) => [game.meta.id, game] as const))('shows for %s what the game draws, in both themes', (id, game) => {
-  const picture = pictures[id];
+  const picture = drawings[id];
   const { game: round, area } = prepareCover(game);
   expect(picture.area).toEqual(area);
   for (const theme of [light, dark]) {

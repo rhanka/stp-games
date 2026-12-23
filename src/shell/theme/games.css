@@ -365,16 +365,19 @@
 
 /* 5. Catalogue */
 
+/* From the top: the bar, the search, then the featured game at the foot. */
 .g-hero {
   position: relative;
   display: grid;
-  align-content: end;
+  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
   gap: .125rem .75rem;
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: min(111vw, 27.5rem);
+  /* The design has 27.5rem. Here a low screen gets less, so that the first box of the first shelf is always whole. */
+  min-height: min(84vw, 21rem);
+  min-height: min(104vw, 27.5rem, max(19rem, 100svh - 20.75rem));
   padding: max(.75rem, env(safe-area-inset-top)) 1.25rem .75rem;
   background: var(--st-semantic-game-room-shade) var(--g-picture, none) center / cover;
   color: var(--st-semantic-game-room-text);
+  overflow: hidden;
   isolation: isolate;
 }
 
@@ -394,26 +397,30 @@
   background: linear-gradient(transparent, var(--st-semantic-game-room-foot));
 }
 
-.g-hero > .g-bar {
-  position: absolute;
-  inset: 0 0 auto;
-}
-
-.g-hero > .g-title {
+.g-hero > :is(.g-bar, .g-find, .g-eyebrow, .g-title) {
   grid-column: 1 / -1;
   text-align: start;
+}
+
+.g-hero > .g-bar {
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.g-hero > .g-eyebrow {
+  align-self: end;
 }
 
 .g-hero > .g-play {
   align-self: end;
 }
 
-/* The boxes stand on the board, 12 px below its far edge. */
+/* The boxes stand on the board of the picture, 12 px below its far edge. The picture is 360 x 100: 28 of wall, the board, then its shade. */
 .g-niche {
   position: relative;
-  padding-bottom: 1.625rem;
+  padding-bottom: 2.25rem;
   background:
-    var(--g-board, none) 0 100% / 100% 3.90625rem no-repeat,
+    var(--g-board, none) 0 100% / 100% 6.25rem no-repeat,
     linear-gradient(var(--st-semantic-game-room-shade) 2.875rem, transparent 7.75rem) var(--st-semantic-game-room-wall);
   color: var(--st-semantic-game-room-text);
 }
@@ -547,6 +554,23 @@
   list-style: none;
 }
 
+/* The search, always in sight at the top of the catalogue. It looks like its field, and leads to it. */
+.g-find {
+  position: relative;
+  display: block;
+  border-radius: 999px;
+  color: var(--st-semantic-game-ivory-text);
+  text-decoration: none;
+}
+
+.g-find > svg {
+  position: absolute;
+  top: .75rem;
+  left: .875rem;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .g-field {
   box-sizing: border-box;
   width: 100%;
@@ -555,8 +579,16 @@
   border: 2px solid var(--st-semantic-game-ivory-ring);
   border-radius: 999px;
   background: var(--st-semantic-game-ivory-light);
+  box-shadow: inset 0 2px 3px rgb(80 45 10 / .28);
   color: var(--st-semantic-game-ivory-text);
-  font-size: 1.0625rem;
+  font: 400 1.0625rem/1.5rem var(--st-font-sans);
+}
+
+.g-find .g-field {
+  display: flex;
+  align-items: center;
+  padding-left: 2.875rem;
+  color: var(--st-semantic-game-ivory-textSoft);
 }
 
 /* 6. Start of a game */
@@ -635,19 +667,62 @@
   padding: 0 1.5rem;
 }
 
+/* --g-p is the width of the scene: the whole phone, or a column of 9 for 16 on a larger screen. --g-w is the width of the three characters and
+   of their shadows: the same, or less on a low screen. --g-q is the width of the picture of the place: the same, or more on a very high one,
+   which it must cover up to its top. */
 .g-scene {
+  --g-h: 100vh;
+  --g-p: min(100vw, max(40rem, var(--g-h)) * .5625);
+  --g-w: var(--g-p);
+  --g-q: max(var(--g-p), (var(--g-h) - 11.5rem) * .585);
   position: relative;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto 1fr minmax(3.5625rem, auto); /* the last one waits for the row of chips: the ground never moves */
   justify-items: center;
   box-sizing: border-box;
   min-height: max(40rem, 100vh);
   min-height: max(40rem, 100svh);
   padding-bottom: 5.25rem;
-  background: var(--st-semantic-game-room-shade) var(--g-picture, none) center bottom / cover;
+  background: var(--st-semantic-game-room-shade);
   color: var(--st-semantic-game-room-text);
   overflow: hidden;
   isolation: isolate;
+}
+
+@supports (height: 1svh) {
+  .g-scene {
+    --g-h: 100svh;
+  }
+}
+
+/* The place of the game, then the shadows. Both hang from the foot of the choice, in the third row, so that the characters meet their shadows on
+   every screen. The pictures are 360 x 840: a screen of 640, with 160 more above and 40 more below. */
+.g-place {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  grid-row: 3 / 4; /* without its end, the area would go down to the foot of the scene */
+}
+
+.g-place::before,
+.g-place::after {
+  position: absolute;
+  bottom: calc(2.75rem - var(--g-q) * .6111);
+  left: calc(var(--g-q) * -.5);
+  z-index: -2;
+  width: var(--g-q);
+  height: calc(var(--g-q) * 2.3333);
+  background: var(--g-picture, none) 0 0 / 100% 100%;
+  content: "";
+}
+
+.g-place::after {
+  bottom: calc(2.75rem - var(--g-w) * .6111);
+  left: calc(var(--g-w) * -.5);
+  width: var(--g-w);
+  height: calc(var(--g-w) * 2.3333);
+  background-image: var(--g-shade, none);
+  mask-image: var(--g-edge, none);
 }
 
 .g-scene legend {
@@ -657,6 +732,7 @@
 }
 
 .g-scene > .g-chips {
+  grid-row: 4; /* also when the game has no level */
   margin-top: .5625rem;
 }
 
@@ -684,11 +760,11 @@
 
 .g-level {
   display: grid;
-  grid-auto-columns: minmax(0, 7.5rem);
+  position: relative;
+  grid-auto-columns: calc(var(--g-w) / 3);
   grid-auto-flow: column;
-  justify-content: center;
   align-self: end;
-  width: 100%;
+  width: var(--g-w);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -697,11 +773,12 @@
 
 .g-level .g-choice {
   align-content: end;
-  height: 20.375rem;
+  height: calc(var(--g-w) * .742 + 3.625rem);
 }
 
+/* A character fills its third of the scene, down to the foot of its stand. */
 .g-level .g-choice > :is(img, svg) {
-  max-width: 100%;
+  width: 100%;
   height: auto;
   filter: brightness(.6) saturate(.9);
   transform-origin: 50% 94%;
@@ -844,11 +921,18 @@
     content: none;
   }
 
-  .g-hero > .g-bar,
+  .g-find {
+    max-width: 26rem;
+  }
+
   .g-head,
   .g-notes,
   .g-row {
     padding-inline: max(1.25rem, 50vw - 30rem);
+  }
+
+  .g-row {
+    scroll-padding-inline: max(1.25rem, 50vw - 30rem);
   }
 
   .g-notes {

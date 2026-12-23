@@ -78,7 +78,7 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
 /** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
 export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
-/** The files that the page asks for by itself once it is displayed: the pictures of the games. */
+/** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
   const ofGames = new Set([...packs.values()].flat());
@@ -89,6 +89,9 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
 const KB = 1000;
 /** Limits in bytes, as transferred. A game above the first one has to say that it is `large`, which is a visible line of its code. */
 export const LIMITS = { core: 130 * KB, light: 40 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+
+/** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
+export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB } as const;
 
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);
@@ -115,12 +118,24 @@ export function checkBudgets(
   const sum = (files: Iterable<string>) => [...files].reduce((total, path) => total + sizeOf(path), 0);
   const kB = (size: number) => (size / KB).toFixed(1);
   const line = (name: string, size: number, limit?: number, note = '') => {
-    if (limit !== undefined && size > limit) wrong.push(`${name}: ${size} bytes, over the limit of ${limit}`);
+    if (limit !== undefined && size > limit) wrong.push(`${name.trim()}: ${size} bytes, over the limit of ${limit}`);
     return `${name.padEnd(28)} ${kB(size).padStart(8)}${limit === undefined ? '' : ` / ${limit / KB}`} kB${note}`;
   };
   const all = [...packs.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), line('pictures', sum(later)), line('shared by several games', sum(shared))];
+  const table = [line('core', core, LIMITS.core), line('pictures', sum(later))];
+  const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
+  if (images.length > 0) {
+    // A device shows one light at a time, but keeps both.
+    const without = (light: string) => images.filter((path) => !new RegExp(`-${light}-[\\w-]{8}\\.\\w+$`).test(path));
+    table.push(line('  painted, by day', sum(without('dark')), PAINTED.all), line('  painted, in the evening', sum(without('light')), PAINTED.all));
+  }
+  for (const path of images) {
+    const kind = /^assets\/([a-z]+)-/.exec(path)?.[1] ?? '';
+    const limit = Object.hasOwn(PAINTED, kind) && kind !== 'all' ? PAINTED[kind as keyof typeof PAINTED] : 0;
+    if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);
+  }
+  table.push(line('shared by several games', sum(shared)));
   for (const { id, weight = 'light' } of games) {
     const files = packs.get(id)!;
     const own = sum(files.filter((path) => !shared.has(path)));

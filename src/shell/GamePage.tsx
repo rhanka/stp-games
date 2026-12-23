@@ -113,6 +113,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <StartScene
           meta={meta}
           helpButton={helpButton}
+          characters={plan.pawns}
           onHelp={() => setHelp(true)}
           notes={(
             <>
@@ -122,7 +123,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          <LevelChoice plan={plan} {...choose(plan.level)} />
+          <LevelChoice id={meta.id} plan={plan} {...choose(plan.level)} />
           {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
         </StartScene>
         {plan.settings.length > 0 && (

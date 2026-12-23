@@ -43,6 +43,7 @@ test.describe('ratings on a phone', () => {
     await page.goto('./');
     await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('Ma note : 3 étoiles sur 5');
     await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await settled(page);
     await page.getByRole('radio', { name: 'Mes notes', exact: true }).check();
     await expect(page.locator('a.card h3').first()).toHaveText('Serpent');
     await driver.expectNoOverflow('catalogue with a rating');
