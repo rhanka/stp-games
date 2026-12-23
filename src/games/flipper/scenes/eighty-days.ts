@@ -12,7 +12,7 @@ import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
 import { car, CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
 import { BRASS, date, DAYS, GLOW, INK, INKS, IVORY, lining, MAP, onRoute, print, printAt, RED, RIM, seal, SNOW } from './eighty-days.paint';
-import { archOf, bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, peak, roof, tree } from './eighty-days.props';
+import { archOf, bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, PARTS, peak, roof, tree } from './eighty-days.props';
 import type { Scenery, TableView } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------- light
@@ -45,9 +45,12 @@ const colors = {
 
 /** A wheel of land behind the quay. */
 const PLANET = { y: -4.2, z: -5, r: 6, half: 2.8 } as const;
+/** It is made in four parts, and only the two that rise over the quay are drawn. Which one is made now: -1 for all of them. */
+let part = -1;
 /** Stands something on the planet, `a` degrees after London. */
-const place = (w: Pen, a: number, z: number, draw: () => void, size = 1) =>
-  w.at(0, 0, 0, () => w.at(0, groundOf(PLANET.r, PLANET.half, z * 0.9) - 0.03, z * 0.9, () => w.scaled(size * 0.86, size * 0.86, size * 0.86, draw)), 0, 0, -a * RAD);
+const place = (w: Pen, a: number, z: number, draw: () => void, size = 1) => {
+  if (part < 0 || Math.floor(a / 90 + PARTS) % PARTS === part) w.at(0, 0, 0, () => w.at(0, groundOf(PLANET.r, PLANET.half, z * 0.9) - 0.03, z * 0.9, () => w.scaled(size * 0.86, size * 0.86, size * 0.86, draw)), 0, 0, -a * RAD);
+};
 
 /** Places around a point, turned to the player. */
 const round = (n: number, r: number, x = 0, y = 0, z = 0): Vec3[] => times(n, (i) => [x + Math.cos((i * TURN) / n) * r, y + Math.sin((i * TURN) / n) * r, z]);
@@ -57,7 +60,7 @@ const put = (w: Pen, x: number, y: number, z: number, size: number, draw: () => 
 const LANDSCAPES = ['6d9a55', 'd8a23a', '1f7f8c', 'f4f8fc', '6d9a55'].map(hex);
 function ground(w: Pen) {
   const chance = dice(9);
-  crust(w, PLANET.r, PLANET.half, (share, z) => {
+  crust(w, PLANET.r, PLANET.half, part, (share, z) => {
     const q = share * 4;
     const [from, near] = [Math.floor(q), Math.round(q)];
     // The end of a country, not quite straight; the river of London, then that of India.
@@ -69,17 +72,15 @@ function ground(w: Pen) {
 /** The windows of the houses, the hall and the tower: they shine at night, and all of them once the story is told. */
 function lights(w: Pen) {
   w.use('matte', GLOW);
-  for (const [a, z, count, seed, size] of TERRACES) place(w, a, z, () => houses(w, count, seed, true), size);
+  for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed, true), size);
   place(w, ...TOWER, () => {
     for (const turn of [0, 1, -1]) w.at(0, 2.27, 0, () => w.at(0, 0, 0.34, () => w.lathe(0, 0, 0, [[0.23, 0], [0.23, 0.02], [0, 0.02]], 20), 0, Math.PI / 2), (turn * Math.PI) / 2);
     for (let i = 0; i < 6; i++) pane(w, -2.3 + i * 0.32, 0.42, 0.36, 0.13, 0.35);
   });
-  place(w, ...CABIN, () => pane(w, 0.12, 0.25, 0.31, 0.16, 0.16));
   place(w, ...LIGHTHOUSE, () => lighthouse(w, true));
 }
-const TERRACES = [[-27, 0.4, 5, 3, 1.15], [-13, 2.54, 4, 5, 0.9], [24, 0.9, 5, 8, 1.1], [31, -1, 4, 13, 1.2], [-31, -1.4, 4, 21, 1.2]] as const;
+const TERRACES = [[31, -1, 4, 13, 1.2], [-31, -1.4, 4, 21, 1.2], [-27, 0.4, 5, 3, 1.15], [-13, 2.54, 4, 5, 0.9], [24, 0.9, 5, 8, 1.1]] as const;
 const TOWER = [6.5, -0.3] as const;
-const CABIN = [259, 1.4] as const;
 const LIGHTHOUSE = [203, 1.2] as const;
 
 function london(w: Pen) {
@@ -88,7 +89,7 @@ function london(w: Pen) {
   place(w, ...TOWER, () => {
     w.use('stone', stone);
     w.box(0, 1, 0, 0.6, 2, 0.6, 0);
-    w.box(0, 2.27, 0, 0.7, 0.6, 0.7, 0.02);
+    w.box(0, 2.27, 0, 0.7, 0.6, 0.7, 0);
     w.use('stone', dim(stone, 0.7));
     for (const s of [-0.18, 0.18]) w.box(s, 1, 0.3, 0.1, 1.9, 0.03, 0);
     w.use('satin', slate);
@@ -105,22 +106,22 @@ function london(w: Pen) {
   // The great dome.
   place(w, -14, -0.6, () => {
     w.use('stone', 'f6ecd9');
-    w.box(0, 0.35, 0, 1.6, 0.7, 1, 0.02);
-    w.lathe(0, 0.7, 0, [[0.5, 0], [0.5, 0.12], [0.42, 0.14], [0.42, 0.6], [0.5, 0.62], [0.5, 0.67]], 16);
+    w.box(0, 0.35, 0, 1.6, 0.7, 1, 0);
+    w.lathe(0, 0.7, 0, [[0.5, 0], [0.42, 0.14], [0.42, 0.6], [0.5, 0.67]], 16);
     w.use('satin', '77879a');
     w.lathe(0, 1.4, 0, [[0.47, 0], [0.42, 0.25], [0.27, 0.46], [0.1, 0.55], [0.1, 0.72], [0, 0.84]], 16);
   });
-  for (const [a, z, count, seed, size] of TERRACES) place(w, a, z, () => houses(w, count, seed), size);
-  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [37, 1.6, 1.1], [0.5, 2.7, 0.7]].slice(0, 7 - w.cut)) place(w, a, z, () => tree(w, a, '4f8a34'), size);
+  for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed), size);
+  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [37, 1.6, 1.1], [0.5, 2.7, 0.7]].slice(0, 7 - 2 * w.cut)) place(w, a, z, () => tree(w, a, '4f8a34'), size);
 }
 function india(w: Pen) {
   const [marble, rose] = [hex('f6ecd9'), hex('cf6f52')];
   // A palace of marble, with its towers and its gate.
   place(w, 90, -0.5, () => {
     w.use('stone', dim(marble, 0.9));
-    w.box(0, 0.14, 0, 3.9, 0.28, 1.7, 0.02);
+    w.box(0, 0.14, 0, 3.9, 0.28, 1.7, 0);
     w.use('stone', marble);
-    w.box(0, 0.8, 0, 1.9, 1.1, 1.1, 0.02);
+    w.box(0, 0.8, 0, 1.9, 1.1, 1.1, 0);
     w.lathe(0, 1.34, 0, [[0.5, 0], [0.5, 0.25]], 18);
     bulb(w, 0, 1.58, 0, 0.58, 20);
     for (const s of [-1, 1]) {
@@ -130,16 +131,16 @@ function india(w: Pen) {
       bulb(w, s * 1.69, 2.1, 0.54, 0.15, 10);
     }
     w.use('satin', '2f6a5c');
-    for (const [x, tall] of [[0, 0.86], [-0.62, 0.62], [0.62, 0.62]]) w.at(x, 0.28, 0.56, () => w.mesh(archOf(tall * 0.27, tall)));
+    for (const x of [-0.62, 0, 0.62]) w.at(x, 0.28, 0.56, () => w.mesh(archOf(0.2, 0.7)));
   });
   // A temple of red stone, in steps.
   place(w, 114, 0.2, () => {
     w.use('stone', rose);
-    w.box(-0.25, 0.15, 0, 1.4, 0.3, 1.3, 0.02);
+    w.box(-0.25, 0.15, 0, 1.4, 0.3, 1.3, 0);
     for (let i = 0; i < 7; i++) {
       w.use('stone', dim(rose, i % 2 ? 0.8 : 1.05), i);
       const k = 1 - (i / 7) ** 1.7 * 0.8;
-      w.box(-0.25, 0.42 + i * 0.27, 0, 0.98 * k, 0.26, 0.98 * k, 0.03);
+      w.box(-0.25, 0.42 + i * 0.27, 0, 0.98 * k, 0.26, 0.98 * k, 0);
     }
   });
   // The palms on the plain, those behind the palace taller.
@@ -150,7 +151,7 @@ function ocean(w: Pen) {
   w.use('satin', SNOW);
   const chance = dice(31);
   for (let i = 0; i < [44, 20, 12][w.cut]; i++) place(w, 137 + chance(0, 86), chance(-2.4, 2.9), () => w.tube([[-0.24, 0.03, 0], [0, 0.07, 0.03], [0.24, 0.03, 0]], (t) => 0.012 + 0.03 * Math.sin(Math.PI * t), 3), chance(0.8, 1.5));
-  // A high mountain of snow over an island, and a red gate that stands in the water before it.
+  // A high mountain of snow over an island.
   place(w, 176, -1.1, () => {
     w.use('earth', '5f7f86');
     w.lathe(0, 0, 0, [[2.3, 0], [1.5, 0.55], [0.86, 1.35]], 18);
@@ -158,26 +159,23 @@ function ocean(w: Pen) {
     w.lathe(0, 0, 0, [[0.95, 1.2], [0.4, 2.1], [0.26, 2.2], [0, 2.17]], 18);
     for (let i = 0; i < 9; i += w.cut ? 2 : 1) w.at(Math.sin(i * 0.5 - 2) * 2.1, 0.1, Math.cos(i * 0.5 - 2) * 1.6 + 0.4, () => tree(w, i, i % 2 ? '2f6a5c' : '4f8a34'));
   });
-  place(w, 171, 1.75, () => gongFrame(w), 0.75);
   place(w, ...LIGHTHOUSE, () => lighthouse(w));
 }
 function winter(w: Pen) {
   for (const [a, z, size, seed] of [[250, -1.7, 1.75, 4], [238, -1.4, 1.35, 7], [287, -1.6, 1.6, 9], [300, -0.8, 1.1, 5], [272, -2.1, 1.3, 2]]) place(w, a, z, () => peak(w, seed, SNOW), size);
   for (let i = 0; i < [14, 9, 4][w.cut]; i++) place(w, 230 + ((i * 31) % 75), 2.6 * ((i * 0.62) % 1), () => fir(w, i, SNOW));
-  place(w, ...CABIN, () => {
-    w.use('wood', '7a4a2c');
-    w.box(0, 0.27, 0, 0.9, 0.52, 0.58, 0);
-    w.use('satin', SNOW);
-    roof(w, 0.54, 0.38, 0.42, 0.5);
-  });
 }
-function planet(w: Pen) {
-  ground(w);
+/** It is far: on a weak device, what stands on it is as light as on the weakest one. */
+const quarter = (n: number) => (pen: Pen) => {
+  part = n;
+  ground(pen);
+  const w: Pen = pen.cut ? Object.create(pen, { cut: { value: 2 } }) : pen;
   london(w);
   india(w);
   ocean(w);
   winter(w);
-}
+  part = -1;
+};
 
 // ---------------------------------------------------------------------------------------------------------------- the quay
 
@@ -187,9 +185,10 @@ function luggage(w: Pen, wide: number, tall: number, deep: number, color: Color,
   w.box(0, tall / 2, 0, wide, tall, deep, 0.07);
   w.use('satin', STRAP, seed);
   for (const s of [-0.28, 0.28]) w.box(s * wide, tall / 2, 0, 0.13, tall + 0.03, deep + 0.03, 0);
-  w.box(0, tall * 0.72, 0, wide + 0.02, 0.04, deep + 0.02, 0);
   // The cases of the trolley move: they are simple.
-  if (w.cut < 2 && wide > 1) w.at(-0.1 * wide, tall, 0, () => label(w, seed), seed);
+  if (wide < 1) return;
+  w.box(0, tall * 0.72, 0, wide + 0.02, 0.04, deep + 0.02, 0);
+  if (w.cut < 2) w.at(-0.1 * wide, tall, 0, () => label(w, seed), seed);
 }
 /** The label of a hotel or of a line: a round or a square of paper, and what was printed on it. */
 function label(w: Pen, i: number) {
@@ -288,11 +287,10 @@ function engine(w: Pen) {
   w.box(-0.34, 0.47, 0, 0.36, 0.5, 0.5, 0.03);
   w.use('enamel', black);
   w.box(-0.36, 0.77, 0, 0.5, 0.06, 0.6, 0.02);
-  w.lathe(0.4, 0.6, 0, [[0.08, 0], [0.075, 0.24], [0.17, 0.42], [0.17, 0.46], [0.1, 0.46], [0.09, 0.3]], 14);
+  w.lathe(0.4, 0.6, 0, [[0.08, 0], [0.075, 0.24], [0.17, 0.42], [0.1, 0.46], [0.09, 0.3]], 12);
   w.at(0.54, 0.45, 0, () => w.lathe(0, 0, 0, [[0.21, 0], [0.21, 0.04], [0, 0.06]], 16), 0, 0, -Math.PI / 2);
   w.use('brass', gold);
   w.lathe(0.06, 0.63, 0, [[0.12, 0], [0.12, 0.08], [0.08, 0.17], [0, 0.2]], 12);
-  for (const x of [-0.02, 0.26]) w.at(x, 0.45, 0, () => w.lathe(0, 0, 0, [[0.22, 0], [0.2, 0.03]], 16), 0, 0, -Math.PI / 2);
   // What pushes the snow and the cows aside.
   w.use('enamel', RED);
   for (const s of [-1, 0, 1]) w.rod([0.55, 0.2, s * 0.2], [0.8, 0.06, s * 0.08], 0.03, 4);
@@ -312,7 +310,7 @@ function wagon(w: Pen) {
 function wheels(w: Pen) {
   for (const s of [-1, 1]) w.at(0, 0, s * 0.25, () => {
     w.use('enamel', RED);
-    w.tube(round(w.cut ? 7 : 12, 0.13), 0.026, 4, true);
+    w.tube(round(w.cut ? 6 : 10, 0.13), 0.026, w.cut ? 3 : 4, true);
     for (let i = 0; i < 3; i++) w.at(0, 0, 0, () => w.box(0, 0, 0, 0.25, 0.025, 0.025, 0), 0, 0, (i * Math.PI) / 3);
   });
   w.use('steel', '77879a');
@@ -357,9 +355,7 @@ const LAMPS = [
     w.lathe(0, 0.44, 0, [[0.24, 0], [0.24, 0.08]], 12);
     w.lathe(0, 1.2, 0, [[0.24, 0], [0.23, 0.08], [0.05, 0.1], [0.05, 0.18], [0, 0.2]], 12);
     w.use('satin', 'c8452f');
-    for (const y of [0.7, 0.86, 1.02]) {
-      w.at(0, y, 0, () => w.tube(round(12, 0.44), 0.014, 3, true), 0, Math.PI / 2);
-    }
+    for (const y of w.cut ? [0.86] : [0.7, 0.86, 1.02]) w.at(0, y, 0, () => w.tube(round(12, 0.44), 0.014, 3, true), 0, Math.PI / 2);
   },
   (w: Pen) => w.at(0, 0.4, 0, () => w.scaled(1.9, 1.7, 1.9, () => lantern(w, 0, 0, 0, BRASS, TINTS[2]))),
 ];
@@ -370,9 +366,9 @@ const SHADES: ((w: Pen) => void)[] = [
 const TINTS = ['ffe6a8', 'ff9a5a', 'f6ecd9'].map(hex);
 function foot(w: Pen) {
   w.use('enamel', '7a2430');
-  w.lathe(0, 0, 0, [[0.6, 0], [0.62, 0.06], [0.56, 0.14], [0.5, 0.3], [0.42, 0.4], [0.3, 0.44]], 26);
+  w.lathe(0, 0, 0, [[0.6, 0], [0.62, 0.06], [0.56, 0.14], [0.48, 0.34], [0.3, 0.44]], 22);
   w.use('brass', BRASS);
-  w.lathe(0, 0.1, 0, [[0.6, 0], [0.62, 0.035], [0.58, 0.07]], 26);
+  w.lathe(0, 0.1, 0, [[0.6, 0], [0.62, 0.035], [0.58, 0.07]], 22);
 }
 function stampOf(n: number) {
   return (w: Pen) => {
@@ -462,11 +458,10 @@ function trolley(w: Pen) {
   w.use('wood', '7a4a2c');
   w.box(0, 0.24, 0, 1.36, 0.07, 0.6, 0);
   w.use('satin', IRON);
-  for (const x of [-0.46, 0.46]) for (const z of [-0.26, 0.26]) w.at(x, 0.13, z, () => w.lathe(0, -0.03, 0, [[0.12, 0], [0.12, 0.06], [0, 0.06]], 12), 0, Math.PI / 2);
+  for (const x of [-0.46, 0.46]) w.at(x, 0.13, 0.26, () => w.lathe(0, -0.03, 0, [[0.12, 0], [0.12, 0.06], [0, 0.06]], 12), 0, Math.PI / 2);
   w.tube([[-0.68, 0.26, -0.24], [-0.74, 1.02, -0.24], [-0.74, 1.02, 0.24], [-0.68, 0.26, 0.24]], 0.03, 5);
   w.at(-0.3, 0.28, 0, () => luggage(w, 0.72, 0.44, 0.52, NAVY, 43));
   w.at(0.38, 0.28, 0, () => luggage(w, 0.5, 0.36, 0.5, BRASS, 45));
-  w.at(-0.22, 0.72, 0, () => luggage(w, 0.56, 0.3, 0.42, RED, 47));
 }
 /** The clock of the station: its dial over the leaves of the calendar. */
 const CLOCK = { at: [-2.65, 0.84, 0.3] as Vec3, turn: 0.1 } as const;
@@ -500,6 +495,8 @@ const litOf = (view: TableView) => Math.max(
 const hand = (r: Renderer3D) => r.box(0, 0.4, 0, 0.12, 1, 0.05, INK, 0);
 /** Seconds that a slow device may need to draw its still picture again. */
 const SETTLES = 2;
+/** The planet for the low camera of a wide screen: its place, its size. */
+const SMALL = [4.4, -1.55, -0.15, 0.4] as const;
 
 export function eightyDays(world: World): Scenery {
   const { byId } = world;
@@ -537,7 +534,7 @@ export function eightyDays(world: World): Scenery {
   const at: [number, number, number, number] = [0, 0, 0, 0];
 
   const show = models({
-    planet, lights, ship, engine, wagon, wheels, trunk, sledge, gong, trolley, cloud,
+    lights, ship, engine, wagon, wheels, trunk, sledge, gong, trolley, cloud,
     wave: (w) => waves(w, [DEEP, '5592a0', 'f4f8fc']),
     bridge(w) {
       const [x, y, z] = ramp[hinge];
@@ -552,11 +549,16 @@ export function eightyDays(world: World): Scenery {
       w.lathe(0, 0, 0, [[0.075, 0], [0, 0.025]], 6);
     },
   });
+  const planet = times(PARTS, (n) => model(`planet ${n}`, quarter(n)));
   /** The planet turns by itself, then stays with what turns until the still picture has it. */
   let turned = -SETTLES;
   const globe = (r: Renderer3D, round: number, lit: number) => {
-    stand(r, show.planet, 0, PLANET.y, PLANET.z, 0, 0, round * 90 * RAD);
-    stand(r, show.lights, 0, PLANET.y, PLANET.z, 0, 0, round * 90 * RAD, 1, 1.1 * lit);
+    // A player who sits low sees little over the arch: there it is small, and rises from the quay, before the waves.
+    const { clear, width, height } = r.free;
+    const [x, y, z, size] = clear && width > height ? SMALL : [0, PLANET.y, PLANET.z, 1];
+    const put = (show: typeof hand, glow = 0) => stand(r, show, x, y, z, 0, 0, round * 90 * RAD, size, glow);
+    for (let i = 0; i < PARTS; i++) if (Math.cos((round * 90 - 90 * i - 45) * RAD) > 0.02) put(planet[i]);
+    put(show.lights, 1.1 * lit);
   };
   const skies = SKIES.map((tones, n) => model(`sky ${n}`, skyOf(tones)));
 

@@ -106,8 +106,8 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
-  const { places, behind, lost } = hidden(table, level, 7);
+it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
+  const { places, behind, lost } = hidden(table, level, 7, low ? 19.7 : Infinity, low);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the leaves of the palms do hide the wire').toBeGreaterThan(5);
   expect(lost).toEqual([]);

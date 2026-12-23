@@ -9,6 +9,7 @@ import { compile, curve, type LevelName, type Rail } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/eighty-days';
 import { solidView } from '../testing/parts';
+import { screenOf } from '../testing/screen';
 import { drawn, DRAWN, loose, openScene, placed, type Triangle } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
@@ -104,16 +105,44 @@ describe('the light goes round the world', () => {
   });
 });
 
+/** What is drawn of the planet: its quarters, without the windows, which are a smaller model. */
+const quarters = ({ batches }: Pick<FluidScene, 'batches'>, y = -4.2) => batches.filter(({ count, fixed, model, data }) => count > 0 && !fixed && model && model.indices.length / 3 > 600 && Math.abs(data[7] - y) < 1e-3);
+
+it.each([[1280, 800], [1280, 720], [1024, 768]])('shows the top of the small planet whole on a wide screen of %i x %i, after every step', (width, height) => {
+  const { view, go, step } = open();
+  const scene = new FluidScene({ view: { width: 360, height: 592 }, theme: testTheme, reducedMotion: false, level: 'medium' });
+  scene.free = screenOf(width, height).free;
+  for (const n of [0, 1, 2, 3]) {
+    if (n) go(n);
+    step(400);
+    view.render(scene, null);
+    const { view: eye, projection } = scene.camera!.views[0];
+    const shown = quarters(scene, -1.55);
+    expect(shown.length).toBe(2);
+    for (const { data } of shown) expect(data[11], 'before the waves, that would hide it').toBeGreaterThan(-0.98);
+    let top = -9;
+    for (const { model, data: m } of shown) for (let i = 0; i < model!.vertices.length; i += 10) {
+      const [x, y, z] = model!.vertices.slice(i, i + 3);
+      const at = [0, 4, 8].map((k) => m[k] * x + m[k + 1] * y + m[k + 2] * z + m[k + 3]);
+      const e = [0, 1, 2, 3].map((k) => eye[k] * at[0] + eye[4 + k] * at[1] + eye[8 + k] * at[2] + eye[12 + k]);
+      const [up, w] = [1, 3].map((k) => projection[k] * e[0] + projection[4 + k] * e[1] + projection[8 + k] * e[2] + projection[12 + k] * e[3]);
+      top = Math.max(top, up / w);
+    }
+    expect(top, `step ${n}: ${top}`).toBeLessThan(1);
+    expect(top, `step ${n}, still a large part of the sky`).toBeGreaterThan(0.9);
+  }
+});
+
 describe('the planet, on a device that keeps the scenery in a picture', () => {
   const start = () => {
     const all = open();
     const scene = new FluidScene({ view: { width: 360, height: 592 }, theme: testTheme, reducedMotion: false, level: 'medium' });
     scene.allowed = true;
-    /** What the picture was asked to show, and how many planets are in it and among what moves. */
+    /** What the picture was asked to show, and how many quarters of the planet are in it and among what moves: it is what stands so low, behind the quay. */
     const look = () => {
       all.view.render(scene, null);
       const { state } = scene.asked[0];
-      const count = (one: typeof scene | typeof scene.behind) => one.batches.filter((batch) => batch.count > 0 && !batch.fixed && batch.model && batch.model.indices.length / 3 > 5000).length;
+      const count = (one: typeof scene | typeof scene.behind) => quarters(one).length;
       const moves = count(scene);
       scene.compose();
       return { state, moves, rests: count(scene.behind) };
@@ -124,7 +153,7 @@ describe('the planet, on a device that keeps the scenery in a picture', () => {
   it('is in the picture while it rests, and turns by itself: it is never missing, and the picture is asked again without it, then with it', () => {
     const { view, go, look } = start();
     const first = look();
-    expect(first).toMatchObject({ moves: 0, rests: 1 });
+    expect(first).toMatchObject({ moves: 0, rests: 2 });
     let last = first;
     for (const step of [1, 2, 3]) {
       go(step);
@@ -134,10 +163,10 @@ describe('the planet, on a device that keeps the scenery in a picture', () => {
         expect(now.moves + now.rests, `step ${step}, ${i}`).toBeGreaterThan(0);
         // What the picture shows only changes with the state.
         if (now.rests !== last.rests) expect(now.state).not.toBe(last.state);
-        if (now.rests === 1 && last.rests === 0) expect(now.moves, 'it waits for the picture').toBe(1);
+        if (now.rests === 2 && last.rests === 0) expect(now.moves, 'it waits for the picture').toBe(2);
         last = now;
       }
-      expect(last).toMatchObject({ moves: 0, rests: 1 });
+      expect(last).toMatchObject({ moves: 0, rests: 2 });
     }
   });
 });
@@ -213,8 +242,8 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
-  const { places, behind, lost } = hidden(table, level, 12, 20.4);
+it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
+  const { places, behind, lost } = hidden(table, level, 12, low ? 19.7 : 20.4, low);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the train and the quay do pass over the lanes').toBeGreaterThan(5);
   expect(lost).toEqual([]);

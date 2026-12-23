@@ -99,7 +99,7 @@ export const water = (w: Pen, deep: string, y: number, z: number) => {
 };
 /** The crests of a theatre, cut in wood: one long row, each 1.7 wide, that rises slowly then falls to the right. */
 export function waves(w: Pen, [deep, light, foam]: readonly string[]) {
-  const [count, steps, long] = [[46, 9, 1.7], [46, 4, 1.7], [24, 3, 3.2]][w.cut]; // as wide as the widest screen
+  const [count, steps, long] = [[46, 6, 1.7], [30, 3, 2.6], [24, 2, 3.2]][w.cut]; // as wide as the widest screen
   const line = times(count * steps + 1, (i) => {
     const s = Math.sin((Math.PI * (i % steps)) / steps);
     return [(i / steps - count / 2) * long + 0.2 * s ** 2, 0.42 * s ** 1.5];

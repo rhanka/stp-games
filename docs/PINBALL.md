@@ -454,7 +454,7 @@ and the theme change nothing in these counts. The worst pictures:
 | --- | --- | --- | --- |
 | Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
 | Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
-| Eighty Days: high, low, plain | 88,363, 41,556, 24,792 | 9,930, 5,158, 3,586 | 37 |
+| Eighty Days: high, low, plain | 75,977, 33,823, 21,795 | 9,930, 5,158, 3,586 | 38 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -738,6 +738,10 @@ What the next tables can use is in `props.ts`: palms, trees, firs, houses, peaks
 by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.9 kB of the 15 of a table.
 
 On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
+It is made in four quarters, and only the two that rise over the quay are drawn; below medium, what stands on it has the shapes of the plain level. So what moves stays under its limit while it turns
+too: 30,496 triangles at medium, 12,540 at low, 9,045 at plain, with one ball. `fluid.test.ts` counts them from the first frame of each step. There is never a second ball in play: `serve` comes after a
+loss only; the stories of `testing/story.ts` have three to prove the hard limits of a whole picture.
+The low camera of a wide screen sees little over the arch: there the planet is small, and rises from the quay on the right, before the waves.
 The sun, the moon, the stars, the street lamps, the calendar, the printed stamps and the days that have passed are in `far` too, and are drawn again with the light, one step in thirty of a quarter at
 most. Under the waves the water is a part of the scenery: only the crests move.
 
