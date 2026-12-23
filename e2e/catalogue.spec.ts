@@ -2,10 +2,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { placeOf } from '../src/shell/theme/places';
 import { directory, ids } from './catalogue';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
+
+/** The painted picture that the place of a game shows, in the light of the evening. */
+const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: string) =>
+  expect.poll(() => page.locator('.g-place').evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable))
+    .toMatch(new RegExp(`/${name}-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
 
 const titles = (page: Page) => page.locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
@@ -92,12 +98,20 @@ test.describe('catalogue on a phone', () => {
     await page.waitForTimeout(1000);
     await page.screenshot({ path: 'e2e-output/screenshots/catalogue-phone-dark.png' });
 
+    // Whatever the first game is, its card opens its page, in its own place.
+    const title = await first.locator('h3').innerText();
+    const address = (await first.getAttribute('href'))!;
     await first.tap();
-    // Its place is there, with the three characters and their shadows, in the light of the evening.
-    const place = page.locator('.g-place');
-    for (const [variable, name] of [['--g-picture', 'place'], ['--g-shade', 'shade']]) {
-      await expect.poll(() => place.evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable)).toMatch(new RegExp(`/${name}-table-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
-    }
+    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    expect(new URL(page.url()).hash).toBe(address);
+    await expectPainted(page, '--g-picture', `place-${placeOf(address.replace('#/jeu/', ''))}`);
+    await settled(page);
+    await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
+
+    // A game with three levels, from its own card: the three characters stand in its place, with their shadows.
+    await new Driver(page, 'phone', 'aligne-4').openPage();
+    await expectPainted(page, '--g-picture', 'place-table');
+    await expectPainted(page, '--g-shade', 'shade-table-pawns');
     await expect.poll(() => page.locator('.g-level img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true]);
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'e2e-output/screenshots/game-page-phone-dark.png' });
