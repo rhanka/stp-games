@@ -104,15 +104,30 @@ A game must be the same on both sides of a table: same seed, same rows, same cha
   middle of the path. An upright phone shows 4.68 m of the row of the hero, and up to 0.36 m more on the side where it stands.
   In 2D the land begins right at the last column, where the upright picture ends. `wide.test.ts` in the game holds both, and plays the same round upright and flat, step by step.
 - **Slow devices**: the scenery at the sides follows the level of quality, and the path never does. All of it at `high`, one thing out of two at `medium`, only what stands
-  along the path at `low` and `plain`: about 44,000, 34,000 and 29,000 triangles in the garden, for 26,000 before.
+  along the path at `low` and `plain`: about 44,000, 34,000 and 29,000 triangles in the garden, for 26,000 before. A row that has been seen keeps its scenery when the level goes
+  down during a round. The scene then has fewer pixels, under texts that keep all of theirs: `ScaledRenderer`, [3D_GAMES.md](3D_GAMES.md).
 
-Milliseconds of a frame at 1280 x 800, in a browser that draws without a graphics card, on a busy computer. Before and after in turn, four times each; each time is the
-tenth percentile of 50 frames, and the table gives the middle one. Two times of the former version in 3D, above 90 ms, are left out.
+Pixels shaded for each pixel of the canvas at 1280 x 800, counted in the garden by `fillOf`: opaque shapes, translucent ones, and the backdrop. The last column is multiplied by the
+share of the pixels that the scene has at the first step of the level. `cost.test.ts` in the game holds it for all the worlds.
 
-| | Before | Now |
-| --- | ---: | ---: |
-| 2D | 17.8 | 19.6 |
-| 3D, all levels | 18.4 | 24.5 |
+| Level | Upright box, before | Wide box, first version | Wide box now | With the pixels of the step |
+| --- | ---: | ---: | ---: | ---: |
+| high | 1.97 | 3.70 | 2.74 | 1.42 |
+| medium | 1.97 | 3.59 | 2.61 | 1.35 |
+| low | 1.97 | 3.56 | 2.56 | 1.33 |
+| plain | 1.97 | 3.56 | 2.56 | 0.77 |
 
-The canvas has as many pixels as before in 3D, 1327 x 829, but the two empty bands cost nothing and the land does. The levels take triangles away, and that does not show in
-these times: the pixels are what costs there. On a tablet with a graphics card the times are unknown.
+The ground was drawn first, then the land and the things over it. Each row is now drawn from its top down, which gives the same picture.
+
+Milliseconds of a frame at 1280 x 800, in a browser that draws without a graphics card, on a busy computer. The levels stay where they are asked for, the versions take turns in the same
+browser, with the same seed, and each number is the tenth percentile of 70 frames.
+
+| Level | Upright box, before | Wide box, first version | 0.8 of the pixels, 0.62 at `plain` | The same, canvas with one sample |
+| --- | ---: | ---: | ---: | ---: |
+| high | 122.5 | 195.8 | 142.3 | 144.9 |
+| medium | 120.4 | 183.2 | 135.6 | 122.2 |
+| low | 98.1 | 132.0 | 98.9 | 90.9 |
+| plain | 15.4 | 21.8 | 22.4 | 16.6 |
+
+So the canvas has one sample since then, and the steps have fewer pixels than in this table: 0.72, then 0.55 at `plain`. The times of these last steps are `unverified`, and so are
+those of a tablet with a graphics card.

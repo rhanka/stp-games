@@ -156,14 +156,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 119.1 |
+| Page, with its scripts, styles and two fonts | 119.6 |
 | The 3D part | 19.7 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 508.5 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 29.9 |
+| All the games, with these scripts and the 3D part once | 512.8 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -186,13 +186,13 @@ The games below are without the 3D part.
 | echecs | 34.3 | 16.8 |
 | ecris-et-hop | 33.6 | 22.4 |
 | envahisseurs | 24.6 | 21.9 |
-| flipper | 37.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.8 | 32.9 |
+| flipper | 37.6; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.8 | 31.3 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.2 |
 | mot-mystere | 32.5 | 29.0 |
 | paires | 31.4 | 11.3 |
-| petit-saut | 69.7, for a limit of 80 | 68.2 |
+| petit-saut | 72.9, for a limit of 80 | 69.4 |
 | reversi | 24.4 | 7.9 |
 | serpent | 7.9 | 5.0 |
 | solitaire | 39.1 | 18.0 |
