@@ -155,7 +155,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Painted pictures in the evening, with the same boxes | 229.0 |
 | All of them once, with their addresses | 334.1 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.6 |
-| All the games, with these scripts and the 3D part once | 447.6 |
+| All the games, with these scripts and the 3D part once | 448.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -164,7 +164,7 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 27.6 | 16.4 |
+| a-sa-place | 28.3 | 17.1 |
 | aligne-4 | 5.6 | 3.6 |
 | asteroides | 26.1 | 23.7 |
 | bond-par-bond | 23.2 | 11.8 |

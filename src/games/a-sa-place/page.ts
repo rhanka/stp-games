@@ -6,10 +6,14 @@ import type { Renderer } from '../../gl/types';
 export const PAPER: Rect = { x: 6, y: 2, width: 324, height: 112 };
 /** What the room shows after a mistake, and what to do: on the tray, which is empty then. */
 export const STRIP: Rect = { x: 8, y: 373, width: 320, height: 68 };
+/** The same when things wait there: in the place of the button, which has nothing to do until something moves. */
+export const LOW: Rect = { x: 8, y: 424, width: 320, height: 68 };
 const MARGIN = 11;
 /** Room after each sentence for the sign that says it is true. */
 export const TICK = 14;
 const LINE = 1.29;
+/** On the papers of three lines: their edge stays apart from the letters. */
+export const CLOSE = 1.17;
 /** Never smaller: a text to read is not a label. */
 export const SMALLEST = 16;
 
@@ -57,10 +61,10 @@ export function runsOf(r: Measure, sentences: readonly string[], size: number, a
   return { runs, lines: y + 1 };
 }
 
-/** `low`: where the lines are on the paper, from 0, the top, to 1. The largest letters that fit: a line for each sentence, then lines of its own, then one sentence after the other. */
-export function layOut(r: Measure, sentences: readonly string[], ranges: readonly Range[] = [], paper = PAPER, largest = 22, tick = TICK, low = 0.5): Layout {
+/** The largest letters that fit: a line for each sentence, then lines of its own, then one sentence after the other. */
+export function layOut(r: Measure, sentences: readonly string[], ranges: readonly Range[] = [], paper = PAPER, largest = 22, tick = TICK, apart = LINE): Layout {
   const width = paper.width - 2 * MARGIN;
-  const fits = (lines: number, size: number) => lines * size * LINE <= paper.height - 5;
+  const fits = (lines: number, size: number) => lines * size * apart <= paper.height - 5;
   let size = largest + 1;
   let found: ReturnType<typeof runsOf>;
   do found = runsOf(r, sentences, --size, true, width, tick);
@@ -71,8 +75,8 @@ export function layOut(r: Measure, sentences: readonly string[], ranges: readonl
     do found = runsOf(r, sentences, --size, false, width, tick);
     while (!fits(found.lines, size) && size > SMALLEST);
   }
-  const line = size * LINE;
-  const top = paper.y + (paper.height - found.lines * line) * low + line / 2;
+  const line = size * apart;
+  const top = paper.y + (paper.height - found.lines * line) / 2 + line / 2;
   for (const run of found.runs) {
     run.x += paper.x + MARGIN;
     run.y = top + run.y * line;

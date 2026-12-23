@@ -64,8 +64,11 @@ export interface Shown {
   right: readonly number[];
   /** The sentence to read again, or -1. */
   framed: number;
-  /** What the room shows after a mistake, and what to do now. `from`, `to`: the words of the second line that are not those of the text. */
-  strip: { readonly lines: readonly [string, string, string]; readonly from: number; readonly to: number } | null;
+  /**
+   * What the scene says on a paper: what the room shows after a mistake and what to do now, in three lines, or a short message for `left` seconds.
+   * `from`, `to`: the words of the second line that are not those of the text. `low`: things wait on the tray, so that it is over the button.
+   */
+  strip: { readonly lines: readonly [string] | readonly [string, string, string]; readonly from: number; readonly to: number; readonly low: boolean; left: number } | null;
   /** The thing that waits for its place, or -1. */
   chosen: number;
   /** It is under the finger, over this spot. */

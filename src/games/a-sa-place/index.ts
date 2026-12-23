@@ -22,6 +22,8 @@ const TOLD = 1.5;
 const SLIDE = 12;
 /** Units above the finger: where it holds the thing. */
 const HELD = 12;
+/** Seconds that a short message stays on its paper, if nothing is touched. */
+const SAID = 4;
 
 const parseLevel = (value: string | undefined): Level => LEVELS.find((level) => level === value) ?? 'phrase';
 
@@ -75,23 +77,22 @@ function create(ctx: GameContext): GameInstance {
     gone: [], focus: null, pressed: null, passing: -1, star: false, replay: null, calling: -1, time: 0,
   };
   const status = signal('');
+  /** The scene shows or writes all that is said: a message of the page would come over the text on a wide screen. */
   const written = signal(true);
-  const hint = signal('');
   const score = signal(0);
   const outcome = signal<Outcome | null>(null);
   const chapter = signal<Chapter>({ name: texts.page, count: '' });
   /** The round after the page that is right. */
   let next: State | null = null;
 
-  /** `seen`: the scene shows it already, so that only a screen reader needs the words. */
-  const tell = (text: string, seen: boolean, help = '') => {
-    written.value = seen;
-    status.value = text;
-    hint.value = help;
-  };
+  /** For a screen reader: the scene shows it already. */
+  const tell = (text: string) => { status.value = text; };
   const things = () => pageOf(shown.state).things;
   const wholeText = () => shown.sentences.join(' ');
-  const tellPage = () => tell(`${texts.pageOf(shown.state.at + 1, shown.state.pages.length)} ${wholeText()}`, true);
+  /** What is underlined in the text, for those who listen. */
+  const underlined = () => (shown.under.length > 0 ? ` ${texts.underlined(shown.under.map(({ sentence, from, to }) => shown.sentences[sentence].slice(from, to)))}` : '');
+  const tellText = () => tell(wholeText() + underlined());
+  const tellPage = () => tell(`${texts.pageOf(shown.state.at + 1, shown.state.pages.length)} ${wholeText()}`);
 
   // The page --------------------------------------------------------------------------------------------------------
 
@@ -104,9 +105,10 @@ function create(ctx: GameContext): GameInstance {
     shown.lit = chosen < 0 || state.help < 2 || pageOf(state).level === 'indices' ? []
       : sentencesOf(state).flatMap((sentence, i) => (say(sentence, lang).some(({ of }) => of === thing) ? [i] : []));
   };
+  /** A move, a check or a new page ends all that the last answer began, the story that is told as well. */
   const clearAnswer = () => {
     if (shown.under.length > 0) shown.edition++;
-    Object.assign(shown, { under: [], right: [], framed: -1, strip: null });
+    Object.assign(shown, { under: [], right: [], framed: -1, strip: null, replay: null });
   };
   const openPage = () => {
     const { state } = shown;
@@ -114,11 +116,25 @@ function create(ctx: GameContext): GameInstance {
     shown.sentences = sentencesOf(state).map((sentence) => textOf(say(sentence, lang)));
     shown.edition++;
     clearAnswer();
-    Object.assign(shown, { bodies: things().map((_, i) => createBody(i, length)), gone: things().map(() => false), lit: [], passing: -1, star: false, over: null, dragging: false });
+    Object.assign(shown, { bodies: things().map((_, i) => createBody(i, length)), gone: things().map(() => false), lit: [], passing: -1, star: false, calling: -1, pressed: null, over: null, dragging: false });
     settleBodies();
     shown.bodies.forEach(land);
     chapter.value = { name: texts.page, count: `${state.at + 1}/${state.pages.length}` };
     tellPage();
+  };
+
+  /** Things that still are on the tray. */
+  const waiting = () => things().flatMap((_, i) => (shown.state.placed[i] === null && !shown.gone[i] ? [i] : []));
+  /** Says it on a paper of the scene: under what the room shows after a mistake, or alone for a moment. */
+  const write = (text: string) => {
+    const { strip } = shown;
+    shown.strip = strip?.lines.length === 3 ? { ...strip, lines: [strip.lines[0], strip.lines[1], text] } : { lines: [text], from: 0, to: 0, low: waiting().length > 0, left: SAID };
+    shown.edition++;
+    tell(text);
+  };
+  /** The next touch says that a short message was read. */
+  const hush = () => {
+    if (shown.strip && shown.strip.left < Infinity) shown.strip = null;
   };
 
   // What the player does ----------------------------------------------------------------------------------------------
@@ -126,22 +142,31 @@ function create(ctx: GameContext): GameInstance {
   const choose = (index: number) => {
     shown.chosen = index;
     light();
-    if (index < 0) return;
     ctx.sound?.('tap');
-    tell(texts.chosen(things()[index]), true);
+    tell(texts.chosen(things()[index]));
     if (ctx.prepared && index === 0) ctx.did?.('pick');
+  };
+  /** Nothing is chosen any more. What was chosen stays where it is, and this is said. */
+  const leave = () => {
+    const { chosen } = shown;
+    shown.chosen = -1;
+    light();
+    if (chosen >= 0) tell(texts.stays(things()[chosen]));
   };
   const put = (index: number, spot: Spot | null) => {
     const { state } = shown;
     const after = place(state, index, spot);
+    if (after === state) {
+      leave();
+      return settleBodies();
+    }
     shown.chosen = -1;
     light();
-    if (after === state) return settleBodies();
     shown.state = after;
     clearAnswer();
     settleBodies();
     ctx.sound?.(spot ? 'move' : 'card');
-    tell(spot ? (missing(after) === 0 ? texts.ready : texts.placed) : texts.back, true);
+    tell(spot ? (missing(after) === 0 ? texts.ready : texts.placed) : texts.back);
     if (ctx.prepared && spot === LESSON.goal[index]) ctx.did?.('place');
   };
 
@@ -153,33 +178,34 @@ function create(ctx: GameContext): GameInstance {
     const name = things()[thing];
     const spot = state.placed[thing]!;
     const goal = page.goal[thing];
-    if (page.level === 'indices') {
-      const role = goal ? 'spot' : 'clue';
-      shown.under = sentences.flatMap((sentence, i) => rolesOf(say(sentence, lang), i, role));
-      shown.edition++;
-      const leave = !goal && state.misses > 1;
-      tell(texts.short(name, spot), false, leave ? texts.fewer : texts.clue);
-      if (!leave) return;
-      // The text speaks of one thing: the two others go.
-      shown.gone = page.goal.map((one) => one === null);
-      shown.state = { ...state, placed: page.goal.map(() => null) };
-      settleBodies();
-      return;
-    }
     const lines = texts.yours(name, spot);
     const text = lines.join(' ');
+    if (page.level === 'indices') {
+      const often = state.misses > 1;
+      const help = !often ? texts.clue : goal ? texts.think(goal) : texts.fewer;
+      shown.under = sentences.flatMap((sentence, i) => rolesOf(say(sentence, lang), i, goal ? 'spot' : 'clue'));
+      if (often && !goal) {
+        // The text speaks of one thing: the two others go.
+        shown.gone = page.goal.map((one) => one === null);
+        shown.state = { ...state, placed: page.goal.map(() => null) };
+        settleBodies();
+      }
+      shown.strip = { lines: [...lines, help], from: 0, to: 0, low: waiting().length > 0, left: Infinity };
+      shown.edition++;
+      return tell(`${text} ${help}${underlined()}`);
+    }
     const [now, wanted] = [placeWords(spot, lang), placeWords(goal!, lang)];
     const from = lines[1].length - 1 - now.length;
     const [a, b] = differs(now, wanted);
     const help = page.level !== 'histoire' ? texts.reread : state.misses > 1 ? texts.again : early ? texts.early : texts.ends(name);
-    shown.strip = { lines: [...lines, help], from: from + a, to: from + b };
+    shown.strip = { lines: [...lines, help], from: from + a, to: from + b, low: false, left: Infinity };
     shown.edition++;
     if (page.level === 'histoire') {
       if (state.misses > 1) {
         shown.replay = { step: -1, age: TOLD };
         shown.bodies.forEach((body, i) => send(body, i, shown.bodies.length, null));
-        tell(`${text} ${texts.story}`, true);
-      } else tell(`${text} ${help}`, true);
+        tell(`${text} ${texts.story}`);
+      } else tell(`${text} ${help}`);
       return;
     }
     shown.framed = falseSentence(state);
@@ -190,7 +216,7 @@ function create(ctx: GameContext): GameInstance {
     const words = shown.sentences[shown.framed];
     const place = wordsOfPlace(sentences[shown.framed], name);
     shown.under = place ? [{ sentence: shown.framed, from: place[0], to: place[1] }] : [];
-    tell(`${text} ${texts.rereadThis} ${words}`, true);
+    tell(`${text} ${texts.rereadThis} ${words}${underlined()}`);
   };
   /** The letters that say where this thing is, in a sentence. */
   const wordsOfPlace = (sentence: Sentence, thing: string): [number, number] | null => {
@@ -203,15 +229,15 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const verify = () => {
-    choose(-1);
+    leave();
     const { state: after, answer } = check(shown.state);
     if (answer.verdict === 'missing') {
       ctx.sound?.('tap');
-      return tell(texts.missing(missing(shown.state)), false);
+      return write(texts.missing(missing(shown.state)));
     }
     if (answer.verdict === 'again') {
       ctx.sound?.('tap');
-      return tell(texts.unmoved, false, hint.value);
+      return write(texts.unmoved);
     }
     clearAnswer();
     if (answer.verdict === 'wrong') {
@@ -226,7 +252,7 @@ function create(ctx: GameContext): GameInstance {
     shown.focus = null;
     score.value = after.stars;
     ctx.sound?.('pickup');
-    tell(texts.right, true);
+    tell(texts.right);
     ctx.did?.('check');
   };
   const turnPage = () => {
@@ -245,24 +271,24 @@ function create(ctx: GameContext): GameInstance {
     shown.replay = null;
     shown.lit = [];
     settleBodies();
-    tell(`${texts.again} ${wholeText()}`, true);
+    tell(`${texts.again} ${wholeText()}`);
   };
 
   /** A place alone is not enough: the things say that one of them is to be chosen. */
   const call = () => {
     shown.calling = 0;
-    tell(texts.first, false, hint.value);
+    write(texts.first);
   };
 
   const act = (target: Target) => {
     const { state, chosen } = shown;
-    if (target.kind === 'text') tell(wholeText(), true, hint.value);
+    if (target.kind === 'text') tellText();
     else if (target.kind === 'check') verify();
-    else if (target.kind === 'thing') choose(chosen === target.index ? -1 : target.index);
-    else if (chosen >= 0) {
-      if (state.placed[chosen] === target.spot) choose(-1);
-      else put(chosen, target.spot);
-    } else {
+    else if (target.kind === 'thing') {
+      if (chosen === target.index) leave();
+      else choose(target.index);
+    } else if (chosen >= 0) put(chosen, target.spot);
+    else {
       const there = state.placed.indexOf(target.spot);
       if (there >= 0) choose(there);
       else call();
@@ -284,8 +310,6 @@ function create(ctx: GameContext): GameInstance {
 
   // The finger --------------------------------------------------------------------------------------------------------
 
-  /** Things that still are on the tray. */
-  const waiting = () => things().flatMap((_, i) => (shown.state.placed[i] === null && !shown.gone[i] ? [i] : []));
   const within = (x: number, y: number, at: { x: number; y: number; width: number; height: number }) => x >= at.x && x <= at.x + at.width && y >= at.y && y <= at.y + at.height;
   const targetAt = (x: number, y: number): Target | null => {
     if (within(x, y, PAPER)) return { kind: 'text' };
@@ -303,8 +327,7 @@ function create(ctx: GameContext): GameInstance {
     if (!shown.dragging) return;
     shown.dragging = false;
     shown.over = null;
-    shown.chosen = -1;
-    light();
+    leave();
     settleBodies();
   };
   const slide = (x: number, y: number) => {
@@ -323,6 +346,7 @@ function create(ctx: GameContext): GameInstance {
       shown.focus = null;
       from = { x, y };
       if (settle()) return;
+      hush();
       shown.pressed = targetAt(x, y);
       // Beside everything: the chosen thing goes back to the tray.
       if (shown.pressed) return;
@@ -372,17 +396,16 @@ function create(ctx: GameContext): GameInstance {
   const tellFocus = () => {
     const { focus, state } = shown;
     if (!focus) return;
-    const help = hint.value;
-    if (focus.kind === 'text') tell(wholeText(), true, help);
-    else if (focus.kind === 'check') tell(texts.atButton(texts.check), true, help);
-    else if (focus.kind === 'thing') tell(texts.atThing(things()[focus.index]), true, help);
-    else tell(texts.atSpot(focus.spot, things()[state.placed.indexOf(focus.spot)] ?? null), true, help);
+    if (focus.kind === 'text') tellText();
+    else if (focus.kind === 'check') tell(texts.atButton(texts.check));
+    else if (focus.kind === 'thing') tell(texts.atThing(things()[focus.index]));
+    else tell(texts.atSpot(focus.spot, things()[state.placed.indexOf(focus.spot)] ?? null));
   };
   const press = (action: Action) => {
     if (action === 'secondary') {
       const there = shown.focus?.kind === 'spot' ? shown.state.placed.indexOf(shown.focus.spot) : -1;
       if (shown.chosen >= 0) {
-        if (shown.state.placed[shown.chosen] === null) choose(-1);
+        if (shown.state.placed[shown.chosen] === null) leave();
         else put(shown.chosen, null);
       } else if (there >= 0) put(there, null);
       return;
@@ -405,8 +428,11 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'pointer') return touch(event);
     if (event.phase === 'up') return;
-    if (shown.dragging) release();
-    if (!settle()) press(event.action);
+    // One hand at a time: a finger that is still down would act on what the key has begun, the story, the right page or the next one.
+    release();
+    if (settle()) return;
+    hush();
+    press(event.action);
   };
 
   const update = (dt: number) => {
@@ -414,6 +440,7 @@ function create(ctx: GameContext): GameInstance {
     shown.time += dt;
     shown.bodies.forEach((body) => advanceBody(body, dt));
     if (shown.calling >= 0 && (shown.calling += dt) >= CALL) shown.calling = -1;
+    if (shown.strip && (shown.strip.left -= dt) <= 0) shown.strip = null;
     if (shown.passing >= 0) {
       shown.passing += dt;
       if (shown.passing >= shown.sentences.length * LIGHTING + STAYS) turnPage();
@@ -433,13 +460,13 @@ function create(ctx: GameContext): GameInstance {
       send(shown.bodies[i], i, shown.bodies.length, spot);
     }
     ctx.sound?.('move');
-    tell(shown.sentences[replay.step], true, hint.value);
+    tell(shown.sentences[replay.step]);
   };
 
   openPage();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
-    status, written, score, outcome, hint, chapter, input, update,
+    status, written, score, outcome, chapter, input, update,
     render: view3d ? createOver(shown) : createView2D(shown),
     render3d: view3d ? (r3) => view3d.draw(r3) : undefined,
     dispose: release,

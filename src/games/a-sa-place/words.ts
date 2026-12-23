@@ -68,6 +68,8 @@ const NEARBY: Readonly<Record<Lang, Readonly<Record<Way, string>>>> = {
 };
 /** "sous la table", "under the table". */
 export const placeWords = (spot: Spot, lang: Lang): string => `${WAYS[lang][wayOf(spot)]} ${PLACES[lang][furnitureOf(spot)]}`;
+/** "la table", "the table". */
+export const furnitureWords = (spot: Spot, lang: Lang): string => PLACES[lang][furnitureOf(spot)];
 export const capital = (text: string): string => text[0].toUpperCase() + text.slice(1);
 
 export type Person = 'Léo' | 'Mia';
@@ -95,30 +97,38 @@ export type Sentence =
 export interface Segment { readonly text: string; readonly role?: 'thing' | 'spot' | 'clue'; readonly of?: Thing }
 
 /**
- * The texts that never name the thing, or the place: a clue does. `{…}` is the clue of the thing, `[…]` the words of the place. `fits` are all the
- * things of the game that the text could mean: only the first one is ever offered.
+ * Texts that never name the place: it is always to be worked out, from what one does there or from another word. In most of them the thing is
+ * not named either. `{…}` tells which thing it is, `[…]` where it goes. `fits` are all the things of the game that the text could mean: only
+ * the first one is ever offered.
  */
 export interface Clue { readonly spot: Spot; readonly fits: readonly PlainThing[]; readonly fr: readonly string[]; readonly en: readonly string[] }
 export const CLUES: readonly Clue[] = [
-  { spot: 'chaise:sur', fits: ['parapluie', 'chapeau', 'cle', 'voiture'], fr: ['{Il pleut} et Mia va sortir.', 'Pose [sur la chaise] ce qu’il lui faut.'], en: ['{It is raining} and Mia is going out.', 'Put what she needs [on the chair].'] },
-  { spot: 'boite:dans', fits: ['pomme', 'fleur', 'lapin'], fr: ['Le lapin a {faim}.', 'Son goûter l’attend [dans la boîte].'], en: ['The rabbit is {hungry}.', 'Its snack is waiting [in the box].'] },
-  { spot: 'lit:sous', fits: ['livre'], fr: ['Léo s’est endormi.', 'Ce qu’il {lisait} a glissé [sous le lit].'], en: ['Léo fell asleep.', 'What he was {reading} slipped [under the bed].'] },
+  // The thing and the place are to be found.
+  { spot: 'chaise:sur', fits: ['parapluie', 'chapeau', 'cle', 'voiture'], fr: ['{Il pleut} et Mia va sortir.', 'Ce qu’il lui faut est [sur le siège].'], en: ['{It is raining} and Mia is going out.', 'What she needs is [on the seat].'] },
+  { spot: 'boite:dans', fits: ['pomme', 'fleur', 'lapin'], fr: ['Le lapin a {faim}.', 'Son goûter l’attend [au fond du coffre à jouets].'], en: ['The rabbit is {hungry}.', 'Its snack is waiting [at the bottom of the toy chest].'] },
+  { spot: 'lit:sous', fits: ['livre'], fr: ['Léo [s’est endormi].', 'Ce qu’il {lisait} a glissé [par terre, sous lui].'], en: ['Léo [fell asleep].', 'What he was {reading} slid [to the floor, under him].'] },
+  { spot: 'etagere:sur', fits: ['cle'], fr: ['La porte est fermée.', 'Mia trouve de quoi {l’ouvrir} [tout en haut, contre le mur].'], en: ['The door is locked.', 'Mia finds what will {open it} [high up, against the wall].'] },
+  { spot: 'table:sur', fits: ['fleur'], fr: ['Elle sent bon et elle a des {pétales}.', 'Mia la pose [entre les assiettes].'], en: ['It smells nice and it has {petals}.', 'Mia puts it [between the plates].'] },
+  { spot: 'boite:dans', fits: ['lapin'], fr: ['Qui se cache ?', 'Deux {longues oreilles} dépassent [du coffre à jouets].'], en: ['Who is hiding?', 'Two {long ears} stick [out of the toy chest].'] },
+  { spot: 'chaise:sous', fits: ['ballon', 'toupie'], fr: ['Après le match, Mia [s’assoit pour goûter].', 'Ce qu’elle {lançait} roule [sous elle].'], en: ['After the match, Mia [sits down to eat].', 'What she was {throwing} rolls [under her].'] },
+  { spot: 'lit:sur', fits: ['chapeau', 'parapluie'], fr: ['Le soleil tape.', 'Ce qui protège la {tête} de Léo est [près de l’oreiller].'], en: ['The sun is strong.', 'What protects Léo’s {head} is [near the pillow].'] },
+  { spot: 'boite:cote', fits: ['voiture'], fr: ['Elle a quatre {roues}.', 'Léo la gare [tout près du coffre à jouets].'], en: ['It has four {wheels}.', 'Léo parks it [right beside the toy chest].'] },
+  { spot: 'table:sous', fits: ['cadeau'], fr: ['C’est l’anniversaire de Léo !', 'Ce qu’il va {déballer} est [sous le meuble où l’on mange].'], en: ['It is Léo’s birthday!', 'What he will {unwrap} is [under the place where we eat].'] },
+  { spot: 'table:sur', fits: ['toupie', 'ballon'], fr: ['Elle {tourne}, tourne, puis elle tombe.', 'Mia la lance [au milieu des assiettes].'], en: ['It {spins} and spins, then it falls over.', 'Mia sets it going [among the plates].'] },
+  { spot: 'etagere:sur', fits: ['livre'], fr: ['Léo a lu la dernière {page}.', 'Il range son histoire [en haut, contre le mur].'], en: ['Léo has read the last {page}.', 'He puts his story away [up high, against the wall].'] },
+  { spot: 'chaise:sous', fits: ['cadeau'], fr: ['Un {ruban} dessus, une surprise dedans !', 'Mia le cache [sous le siège].'], en: ['A {ribbon} on top, a surprise inside!', 'Mia hides it [under the seat].'] },
+  { spot: 'boite:cote', fits: ['parapluie', 'chapeau'], fr: ['Dehors, il pleut encore.', 'Ce qui a {protégé} Mia sèche [à côté du coffre à jouets].'], en: ['Outside, it is still raining.', 'What kept Mia {dry} is dripping [next to the toy chest].'] },
+  // The thing is named, and the place is to be found.
   { spot: 'lit:sous', fits: ['chat'], fr: ['Le {chat} se cache [sous le meuble où l’on dort].'], en: ['The {cat} is hiding [under the thing we sleep in].'] },
-  { spot: 'etagere:sur', fits: ['cle'], fr: ['La porte est fermée.', '[Sur l’étagère], Mia trouve de quoi {l’ouvrir}.'], en: ['The door is locked.', '[On the shelf], Mia finds what will {open it}.'] },
-  { spot: 'table:sur', fits: ['fleur'], fr: ['Elle sent bon et elle a des {pétales}.', 'Mia la pose [sur la table].'], en: ['It smells nice and it has {petals}.', 'Mia puts it [on the table].'] },
-  { spot: 'boite:dans', fits: ['lapin'], fr: ['Qui se cache ?', 'Deux {longues oreilles} dépassent [de la boîte].'], en: ['Who is hiding?', 'Two {long ears} stick [out of the box].'] },
-  { spot: 'chaise:sous', fits: ['ballon', 'toupie'], fr: ['Le match est fini.', 'Ce que Mia {lançait} va [sous la chaise].'], en: ['The match is over.', 'What Mia was {throwing} goes [under the chair].'] },
-  { spot: 'lit:sur', fits: ['chapeau', 'parapluie'], fr: ['Le soleil tape.', 'Ce qui protège la {tête} de Léo est [sur le lit].'], en: ['The sun is strong.', 'What protects Léo’s {head} is [on the bed].'] },
   { spot: 'table:sur', fits: ['chat'], fr: ['Le {chat} a sauté [sur le meuble où l’on met le couvert].'], en: ['The {cat} jumped up [where we put our plates for dinner].'] },
-  { spot: 'boite:cote', fits: ['pomme'], fr: ['Elle est ronde et elle {se croque}.', 'Mia la met [à côté de la boîte].'], en: ['It is round and {crunchy}.', 'Mia puts it [next to the box].'] },
-  { spot: 'table:sous', fits: ['cadeau'], fr: ['C’est l’anniversaire de Léo !', 'Ce qu’il va {déballer} est [sous la table].'], en: ['It is Léo’s birthday!', 'What he will {unwrap} is [under the table].'] },
-  { spot: 'lit:sous', fits: ['voiture'], fr: ['Elle a quatre {roues}.', 'Léo la gare [sous le lit].'], en: ['It has four {wheels}.', 'Léo parks it [under the bed].'] },
-  { spot: 'table:sur', fits: ['toupie', 'ballon'], fr: ['Elle {tourne}, tourne, puis elle tombe.', 'Mia la range [sur la table].'], en: ['It {spins} and spins, then it falls over.', 'Mia puts it [on the table].'] },
-  { spot: 'etagere:sur', fits: ['livre'], fr: ['Léo a lu la dernière {page}.', 'Il range son histoire [sur l’étagère].'], en: ['Léo has read the last {page}.', 'He puts his story [on the shelf].'] },
+  { spot: 'table:sous', fits: ['lapin'], fr: ['Le {lapin} grignote [sous le meuble où l’on met le couvert].'], en: ['The {rabbit} is nibbling [under the place where we put our plates].'] },
   { spot: 'chaise:sur', fits: ['lapin'], fr: ['Léo veut [s’asseoir] pour manger.', 'Le {lapin} a pris [sa place] !'], en: ['Léo wants to [sit down] to eat.', 'The {rabbit} took [his seat]!'] },
-  { spot: 'etagere:sur', fits: ['chapeau'], fr: ['On le met sur la {tête}.', 'Mia le range [sur l’étagère].'], en: ['We wear it on our {heads}.', 'Mia puts it away [on the shelf].'] },
-  { spot: 'boite:cote', fits: ['parapluie', 'chapeau'], fr: ['Dehors, il pleut encore.', 'Ce qui a gardé Mia {au sec} est [à côté de la boîte].'], en: ['Outside, it is still raining.', 'What kept Mia {dry} is [next to the box].'] },
-  { spot: 'chaise:sous', fits: ['cadeau'], fr: ['Un {ruban} dessus, une surprise dedans !', 'Mia le cache [sous la chaise].'], en: ['A {ribbon} on top, a surprise inside!', 'Mia hides it [under the chair].'] },
+  { spot: 'boite:dans', fits: ['cle'], fr: ['Mia ouvre [le coffre à jouets].', 'Une {clé} brille [tout au fond] !'], en: ['Mia opens [the toy chest].', 'A {key} is shining [at the bottom]!'] },
+  { spot: 'lit:sur', fits: ['voiture'], fr: ['La {voiture} roule [sur la couverture], jusqu’à [l’oreiller].'], en: ['The {car} drives [over the blanket], up to [the pillow].'] },
+  { spot: 'lit:sur', fits: ['cadeau'], fr: ['Léo va [se coucher].', 'Surprise : un {cadeau} l’attend [sur la couverture] !'], en: ['Léo is [going to sleep].', 'Surprise: a {present} is waiting [on the blanket]!'] },
+  { spot: 'etagere:sur', fits: ['fleur'], fr: ['La {fleur} est trop haute pour Léo.', 'Elle est [sur la planche fixée au mur].'], en: ['The {flower} is too high up for Léo.', 'It is [on the board fixed to the wall].'] },
+  { spot: 'chaise:sous', fits: ['pomme'], fr: ['Léo [s’assoit pour manger].', 'Sa {pomme} tombe et roule [sous lui] !'], en: ['Léo [sits down to eat].', 'His {apple} falls and rolls [under him]!'] },
+  { spot: 'boite:cote', fits: ['ballon'], fr: ['Le {ballon} n’est pas [dans le coffre à jouets].', 'Il est par terre, [juste à côté].'], en: ['The {ball} is not [in the toy chest].', 'It is on the floor, [right beside it].'] },
 ];
 
 export const ASIDES: Readonly<Record<Lang, readonly string[]>> = {

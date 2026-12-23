@@ -1,7 +1,7 @@
 /** Every sentence of the game but those to read, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
 import type { Words } from '../../core/words';
 import type { Level } from './rules';
-import { capital, isFeminine, type Lang, placeWords, type Spot, the, type Thing } from './words';
+import { capital, furnitureWords, isFeminine, type Lang, placeWords, type Spot, the, type Thing } from './words';
 
 export interface Texts {
   lang: Lang;
@@ -16,6 +16,8 @@ export interface Texts {
   page: string;
   pageOf: (page: number, pages: number) => string;
   chosen: (thing: Thing) => string;
+  /** It was chosen, and is not any more. */
+  stays: (thing: Thing) => string;
   placed: string;
   ready: string;
   first: string;
@@ -24,10 +26,10 @@ export interface Texts {
   right: string;
   /** What is seen in the room after a mistake, on two lines. */
   yours: (thing: Thing, spot: Spot) => readonly [string, string];
-  /** The same without its first words, where there is less room. */
-  short: (thing: Thing, spot: Spot) => string;
   /** Before the sentence that is framed, for those who listen. */
   rereadThis: string;
+  /** The words that are underlined in the text, for those who listen. */
+  underlined: (words: readonly string[]) => string;
   reread: string;
   ends: (thing: Thing) => string;
   early: string;
@@ -35,6 +37,8 @@ export interface Texts {
   again: string;
   clue: string;
   fewer: string;
+  /** After more mistakes: the piece of furniture that a clue speaks of. */
+  think: (spot: Spot) => string;
   unmoved: string;
   check: string;
   /** What the arrows of the keyboard point at. Never whether it is right. */
@@ -65,22 +69,24 @@ export const fr: Texts = {
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} sur ${pages}.`,
   chosen: (thing) => `${capital(the(thing, 'fr'))} : où va-t-${isFeminine(thing) ? 'elle' : 'il'} ?`,
-  placed: 'Placé. Et le reste ?',
-  ready: 'Tout est placé : tu peux vérifier.',
+  stays: (thing) => `${capital(the(thing, 'fr'))} reste où ${isFeminine(thing) ? 'elle' : 'il'} est.`,
+  placed: 'C’est placé. Et le reste ?',
+  ready: 'C’est placé : tu peux vérifier.',
   first: 'Choisis d’abord une chose.',
-  back: 'Repris. Où va chaque chose ?',
+  back: 'C’est repris. Où va chaque chose ?',
   missing: (count) => (count > 1 ? `Il reste ${count} choses à placer.` : 'Il reste une chose à placer.'),
   right: 'Oui, c’est bien ce que dit le texte.',
   yours: (thing, spot) => ['Dans ta chambre,', `${the(thing, 'fr')} est ${placeWords(spot, 'fr')}.`],
-  short: (thing, spot) => `${capital(the(thing, 'fr'))} est ${placeWords(spot, 'fr')}.`,
   rereadThis: 'Relis :',
+  underlined: (words) => `Mots soulignés : ${words.map((one) => `« ${one} »`).join(', ')}.`,
   reread: 'Relis la phrase encadrée.',
   ends: (thing) => `Relis : où finit ${the(thing, 'fr')} ?`,
   early: 'C’était avant. Et à la fin ?',
   story: 'Suivons l’histoire, phrase par phrase.',
   again: 'À toi : où finit chaque chose ?',
   clue: 'Les mots soulignés peuvent t’aider.',
-  fewer: 'Deux choses n’ont rien à voir avec le texte.',
+  fewer: 'Le texte ne parle que d’une chose.',
+  think: (spot) => `Pense à ${furnitureWords(spot, 'fr')}.`,
   unmoved: 'Rien n’a bougé : change une chose.',
   check: 'Vérifier',
   atThing: (thing) => `${capital(the(thing, 'fr'))}, à placer`,
@@ -113,22 +119,24 @@ export const en: Texts = {
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} of ${pages}.`,
   chosen: (thing) => `${capital(the(thing, 'en'))}: where does it go?`,
-  placed: 'Placed. What about the rest?',
-  ready: 'Everything is placed: check it.',
+  stays: (thing) => `${capital(the(thing, 'en'))} stays where it is.`,
+  placed: 'It is placed. What about the rest?',
+  ready: 'It is placed: you can check.',
   first: 'Choose a thing first.',
   back: 'Taken back. Where does each thing go?',
   missing: (count) => (count > 1 ? `${count} things are still to be placed.` : 'One thing is still to be placed.'),
   right: 'Yes, that is what the text says.',
   yours: (thing, spot) => ['In your room,', `${the(thing, 'en')} is ${placeWords(spot, 'en')}.`],
-  short: (thing, spot) => `${capital(the(thing, 'en'))} is ${placeWords(spot, 'en')}.`,
   rereadThis: 'Read again:',
+  underlined: (words) => `Underlined words: ${words.map((one) => `“${one}”`).join(', ')}.`,
   reread: 'Read the framed sentence again.',
   ends: (thing) => `Where does ${the(thing, 'en')} end up?`,
   early: 'That was before. And at the end?',
   story: 'Let us follow the story, bit by bit.',
   again: 'Your turn: where does each thing go?',
   clue: 'The underlined words can help you.',
-  fewer: 'Two things have nothing to do with the text.',
+  fewer: 'The text speaks of one thing only.',
+  think: (spot) => `Think of ${furnitureWords(spot, 'en')}.`,
   unmoved: 'Nothing has moved: change something.',
   check: 'Check',
   atThing: (thing) => `${capital(the(thing, 'en'))}, to be placed`,

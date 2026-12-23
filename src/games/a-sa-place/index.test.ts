@@ -6,7 +6,7 @@ import { approximate } from '../../ergo/approximate';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound, opening, SECONDS } from './fullRound';
 import module, { tutorialOf } from './index';
-import { layOut, PAPER, SMALLEST, STRIP } from './page';
+import { CLOSE, layOut, LOW, PAPER, SMALLEST, STRIP } from './page';
 import { CHECK, same, SPOT_RECTS, spotAt, trayRect, VIEW } from './room';
 import { check, createRound, isDone, type Level, LEVELS, missing, pageOf, place, sentencesOf, start, type State } from './rules';
 import { en, fr } from './texts';
@@ -160,11 +160,13 @@ describe('a mistake', () => {
       expect(game.status.value.startsWith(`${lead} ${rest} Relis : `)).toBe(true);
       // The room and the text are on the screen, and what to do: no message of the page comes over them.
       expect(said(game).join(' ').replace(/\s/g, ' ')).toContain(`${lead} ${rest} ${fr.reread}`);
-      expect([game.written!.value, game.hint!.value]).toEqual([true, '']);
+      expect(game.written!.value).toBe(true);
+      expect(game.status.value).toContain(' Mots soulignés : « ');
       expect(game.score.value).toBe(0);
       // The same again costs nothing and says so; the right one opens the next page.
       tap(game, ...middle(CHECK));
       expect(game.status.value).toBe(fr.unmoved);
+      expect(said(game).join(' ').replace(/\s/g, ' ')).toContain(`${lead} ${rest} ${fr.unmoved}`);
       state = putAll(game, state, goal);
       expect(said(game).join(' ')).not.toContain('Dans ta chambre');
       verify(game, state);
@@ -217,18 +219,65 @@ describe('a mistake', () => {
       const right = goal.findIndex(Boolean);
       const other = (right + 1) % 3;
       state = verify(game, putAll(game, state, goal.map((_, i) => (i === other ? 'lit:sur' : null))));
-      expect(game.status.value).toBe(`${fr.short(things[other], 'lit:sur')}`);
-      expect(game.written!.value).toBe(false);
-      expect(game.hint!.value).toBe(fr.clue);
+      const seen = (spot: Spot, help: string) => {
+        const lines = [...fr.yours(things[other], spot), help].join(' ');
+        expect(said(game).join(' ').replace(/\s/g, ' ')).toContain(lines);
+        // What is underlined is said too, then and when the text is read again.
+        const { index } = pageOf(state).sentences[0] as { index: number };
+        const words = CLUES[index].fr.join(' ').match(/(?<=\{)[^}]*/g)!;
+        expect(game.status.value).toBe(`${lines} ${fr.underlined(words)}`);
+        go(game, `${pageOf(state).sentences.map((sentence) => textOf(say(sentence, 'fr'))).join(' ')} ${fr.underlined(words)}`);
+      };
+      seen('lit:sur', fr.clue);
       state = verify(game, putAll(game, state, goal.map((_, i) => (i === other ? 'table:sur' : null))));
-      expect(game.hint!.value).toBe(fr.fewer);
+      seen('table:sur', fr.fewer);
       // They are not there to be touched any more.
       tap(game, ...middle(trayRect((right + 2) % 3, 3)));
-      expect(game.hint!.value).toBe(fr.fewer);
+      expect(game.status.value).toBe(fr.first);
       tap(game, ...middle(trayRect(right, 3)));
       tap(game, ...middle(SPOT_RECTS[goal[right]!]));
       tap(game, ...middle(CHECK));
       expect(game.status.value).toBe(fr.right);
+    }
+  });
+
+  it('names the piece of furniture of a clue after a second mistake about the place', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const game = create({ niveau: 'indices' }, seed);
+      let state = round('indices', seed);
+      const page = pageOf(state);
+      const [spot] = page.goal.filter((one) => one !== null);
+      const wrong = wrongGoal(page);
+      state = verify(game, putAll(game, state, wrong));
+      expect(game.status.value).toContain(fr.clue);
+      expect(game.status.value).not.toContain(fr.think(spot));
+      state = verify(game, putAll(game, state, wrongGoal(page, wrong)));
+      expect(game.status.value).toContain(fr.think(spot));
+      verify(game, putAll(game, state, page.goal));
+      expect(game.status.value).toBe(fr.right);
+    }
+  });
+
+  it('is said on a paper of the scene, never over the text, and a short message leaves by itself or at the next touch', () => {
+    const paper = (game: GameInstance, text: string) => said(game).join(' ').replace(/\s/g, ' ').includes(text);
+    for (const level of LEVELS) {
+      const { things } = pageOf(round(level));
+      const game = create({ niveau: level }, 1);
+      expect(game.hint).toBeUndefined();
+      expect(game.written!.value).toBe(true);
+      for (const [touch, words] of [[CHECK, fr.missing(missing(round(level)))], [SPOT_RECTS['lit:sur'], fr.first]] as const) {
+        tap(game, ...middle(touch));
+        expect(game.status.value).toBe(words);
+        expect(paper(game, words)).toBe(true);
+        expect(paper(game, fr.check)).toBe(false); // it is there in the place of the button
+        advance(game, 4.1);
+        expect(paper(game, words)).toBe(false);
+        expect(paper(game, fr.check)).toBe(true);
+        tap(game, ...middle(touch));
+        tap(game, ...middle(trayRect(0, things.length)));
+        expect(paper(game, words)).toBe(false);
+        tap(game, ...middle(trayRect(0, things.length)));
+      }
     }
   });
 
@@ -257,6 +306,82 @@ describe('a mistake', () => {
   });
 });
 
+describe('a finger that was there before a key', () => {
+  /** The room is wrong twice: the story is told. The finger has been on a thing of the room since before the check of the keyboard. */
+  const told = (seed: number) => {
+    const game = create({ niveau: 'histoire' }, seed);
+    let state = round('histoire', seed);
+    const page = pageOf(state);
+    const wrong = wrongGoal(page);
+    state = verify(game, putAll(game, state, wrong));
+    state = putAll(game, state, wrongGoal(page, wrong));
+    const held = middle(SPOT_RECTS[state.placed[0]!]);
+    pointer(game, 'down', ...held);
+    go(game, 'Bouton Vérifier.');
+    press(game, 'primary');
+    state = check(state).state;
+    expect(game.status.value.endsWith(fr.story)).toBe(true);
+    return { game, state, page, held };
+  };
+
+  it('moves nothing while the story is told, which goes on to its end', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { game, state, page, held } = told(seed);
+      advance(game, 0.5);
+      const first = game.status.value;
+      expect(first).toBe(textOf(say(page.sentences[0], 'fr')));
+      const [x, y] = middle(SPOT_RECTS[page.goal[0]!]);
+      pointer(game, 'move', (held[0] + x) / 2, (held[1] + y) / 2);
+      pointer(game, 'move', x, y + 12);
+      pointer(game, 'up', x, y + 12);
+      expect(game.status.value).toBe(first);
+      advance(game, 12);
+      expect(game.status.value.startsWith(fr.again)).toBe(true);
+      page.things.forEach((thing, i) => go(game, fr.atSpot(state.placed[i]!, thing)));
+      expect(game.outcome.value).toBeNull();
+    }
+  });
+
+  it('gets no answer checked while the story is told, whatever it touches', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { game, state, page } = told(seed);
+      pointer(game, 'up', ...middle(CHECK));
+      advance(game, 0.5);
+      verify(game, putAll(game, state, page.goal));
+      expect(game.status.value).toBe(textOf(say(page.sentences[0], 'fr')));
+      advance(game, 12);
+      expect(game.status.value.startsWith(fr.again)).toBe(true);
+      expect(game.chapter!.value.count).toBe('1/5');
+      // Then the same touches are the right answer, and nothing of the story comes over the next page.
+      const next = verify(game, putAll(game, state, page.goal));
+      expect(game.status.value).toBe(fr.right);
+      advance(game, 12);
+      expect(game.status.value).toBe(opening(next));
+    }
+  });
+
+  it('takes nothing from a page that is right, nor from the next one', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const slides of [false, true]) {
+        const game = create({ niveau: 'indices' }, seed);
+        let state = putAll(game, round('indices', seed), pageOf(round('indices', seed)).goal);
+        const free = middle(trayRect((state.placed.findIndex(Boolean) + 1) % 3, 3));
+        pointer(game, 'down', ...free);
+        go(game, 'Bouton Vérifier.');
+        press(game, 'primary');
+        state = check(state).state;
+        if (slides) pointer(game, 'move', 168, 300);
+        expect(game.status.value).toBe(fr.right);
+        advance(game, 4);
+        expect(game.status.value).toBe(opening(state));
+        pointer(game, 'move', 150, 300);
+        pointer(game, 'up', ...(slides ? middle(SPOT_RECTS['lit:sur']) : free));
+        expect(game.status.value).toBe(opening(state));
+      }
+    }
+  });
+});
+
 describe('the hands', () => {
   it('take a thing back, swap two of them, and let one go where it was', () => {
     const game = create({ niveau: 'phrase' }, 1);
@@ -270,7 +395,7 @@ describe('the hands', () => {
       expect(game.status.value).toBe(fr.first);
       advance(game, 0.1);
       expect(at()).not.toBe(still);
-      advance(game, 1);
+      advance(game, 5); // and the message has left
       expect(at()).toBe(still);
     }
     tap(game, ...middle(trayRect(0, 2)));
@@ -316,6 +441,32 @@ describe('the hands', () => {
     expect(said(other)).toEqual(before);
     tap(other, ...middle(CHECK));
     expect(other.status.value).toBe('Il reste 2 choses à placer.');
+  });
+
+  it('are told that nothing is chosen any more, each time that it happens', () => {
+    const { things } = pageOf(round('phrase', 1));
+    const [tray, bed] = [middle(trayRect(0, 2)), middle(SPOT_RECTS['lit:sur'])];
+    const stays = fr.stays(things[0]);
+    const chosen = () => {
+      const game = create({}, 1);
+      tap(game, ...tray);
+      expect(game.status.value).toBe(fr.chosen(things[0]));
+      return game;
+    };
+    const again = chosen();
+    tap(again, ...tray);
+    const back = chosen();
+    press(back, 'secondary');
+    const placed = chosen();
+    tap(placed, ...bed);
+    tap(placed, ...bed);
+    tap(placed, ...bed);
+    const [stopped, dropped] = [create({}, 1), create({}, 1)];
+    pointer(stopped, 'down', ...tray);
+    pointer(stopped, 'move', 100, 200);
+    pointer(stopped, 'cancel', 100, 200);
+    drag(dropped, tray, [168, 60]);
+    for (const game of [again, back, placed, stopped, dropped]) expect(game.status.value).toBe(stays);
   });
 
   it('hear soft sounds, that say no more than what is seen', () => {
@@ -411,13 +562,15 @@ describe('layout', () => {
     for (const spot of SPOTS) expect(spotAt(...middle(SPOT_RECTS[spot]), 0)).toBe(spot);
     expect(STRIP.y).toBeGreaterThan(SPOT_RECTS['chaise:sous'].y + SPOT_RECTS['chaise:sous'].height);
     expect(STRIP.y + STRIP.height).toBeLessThan(CHECK.y);
+    expect(LOW.y).toBeGreaterThan(SPOT_RECTS['chaise:sous'].y + SPOT_RECTS['chaise:sous'].height);
+    expect(LOW.y + LOW.height).toBeLessThanOrEqual(VIEW.height);
     expect(same({ kind: 'spot', spot: 'lit:sur' }, { kind: 'spot', spot: 'lit:sous' })).toBe(false);
   });
 
   it('writes every text in 16 units or more, on its paper, whole, in both languages', () => {
     const r = { measureText: (value: string, size: number) => approximate(value, 'normal').width * size };
-    const fits = (lines: readonly string[], paper: Rect, largest?: number, tick?: number) => {
-      const { runs, size, line } = layOut(r, lines, [], paper, largest, tick);
+    const fits = (lines: readonly string[], paper: Rect, largest?: number, tick?: number, apart?: number) => {
+      const { runs, size, line } = layOut(r, lines, [], paper, largest, tick, apart);
       expect(size).toBeGreaterThanOrEqual(SMALLEST);
       expect(runs[0].y - line / 2).toBeGreaterThanOrEqual(paper.y + 3);
       expect(runs[runs.length - 1].y + line / 2, lines.join(' ')).toBeLessThanOrEqual(paper.y + paper.height - 3);
@@ -434,9 +587,8 @@ describe('layout', () => {
       for (const thing of THINGS) {
         for (const spot of SPOTS) {
           const t = lang === 'fr' ? fr : en;
-          for (const help of [t.reread, t.early, t.again, t.ends(thing)]) {
-            fits([...t.yours(thing, spot), help], STRIP, 16, 0);
-          }
+          for (const help of [t.reread, t.early, t.again, t.unmoved, t.first, t.ends(thing)]) fits([...t.yours(thing, spot), help], STRIP, 16, 0, CLOSE);
+          for (const help of [t.clue, t.fewer, t.unmoved, t.first, t.missing(1), t.think(spot)]) fits([...t.yours(thing, spot), help], LOW, 16, 0, CLOSE);
         }
       }
     }
@@ -512,7 +664,7 @@ describe('drawing', () => {
 describe('the words around the texts', () => {
   it('are short, in good French, and never scold', () => {
     expect(frenchFaults(fr)).toEqual([]);
-    const status = [fr.placed, fr.ready, fr.back, fr.first, fr.right, fr.unmoved, fr.missing(1), fr.missing(3), ...THINGS.map(fr.chosen), ...THINGS.map(fr.atThing), ...THINGS.flatMap((thing) => SPOTS.map((spot) => fr.short(thing, spot)))];
+    const status = [fr.placed, fr.ready, fr.back, fr.first, fr.right, fr.unmoved, fr.missing(1), fr.missing(3), ...THINGS.map(fr.chosen), ...THINGS.map(fr.stays), ...THINGS.map(fr.atThing), ...SPOTS.map(fr.think)];
     for (const text of status) expect(text.length, text).toBeLessThanOrEqual(46);
     const hints = [fr.reread, fr.early, fr.story, fr.again, fr.clue, fr.fewer, ...THINGS.map(fr.ends), ...fr.tutorial.flatMap(({ text, keys }) => [text, keys])];
     for (const text of hints) expect(text.length, text).toBeLessThanOrEqual(60);
@@ -520,6 +672,9 @@ describe('the words around the texts', () => {
     expect(all).not.toMatch(/faux|erreur|raté|perdu|wrong|mistake|lost/i);
     expect(fr.chosen('cle')).toBe('La clé : où va-t-elle ?');
     expect(fr.chosen('chat')).toBe('Le chat : où va-t-il ?');
+    expect([fr.stays('cle'), fr.stays('chat')]).toEqual(['La clé reste où elle est.', 'Le chat reste où il est.']);
+    // Said of any thing, and at every level: neither the gender nor the count can be wrong.
+    expect([fr.placed, fr.ready, fr.back].every((text) => text.startsWith('C’est ')) && !/tout/i.test(fr.ready)).toBe(true);
     expect(fr.atSpot('table:sous', null)).toBe('Sous la table : rien');
     expect(fr.atSpot('table:sous', 'chat')).toBe('Sous la table : le chat');
     expect(placeWords('boite:cote', 'fr')).toBe('à côté de la boîte');

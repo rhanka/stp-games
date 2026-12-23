@@ -103,7 +103,8 @@ function story(random: () => number, at: number): Draft {
 function clue(random: () => number, index: number): Draft {
   const { fits, spot, fr } = CLUES[index];
   const [thing] = fits;
-  const others = shuffled(random, PLAIN_THINGS.filter((other) => !fits.includes(other))).slice(0, 2);
+  // All three are "il", or all three "elle": this word tells nothing.
+  const others = shuffled(random, PLAIN_THINGS.filter((other) => !fits.includes(other) && isFeminine(other) === isFeminine(thing))).slice(0, 2);
   const things = shuffled<Thing>(random, [thing, ...others]);
   return { things, goal: things.map((one) => (one === thing ? spot : null)), sentences: fr.map((_, part) => ({ kind: 'clue', index, part })) };
 }

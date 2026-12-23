@@ -8,7 +8,7 @@ import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/tabl
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import type { MutableVec3 } from '../../gl3d/types';
 import { BANDS, FLAGS, FURNITURE, LAYER_OF, LAYERS, RUG, TOYS } from './art';
-import { type Layout, layOut, PAPER, STRIP, TICK } from './page';
+import { CLOSE, type Layout, layOut, LOW, PAPER, STRIP } from './page';
 import { CHECK, ROOM, screenOf, SPOT_RECTS, TABLE, TRAY, trayAt, trayRect } from './room';
 import { missing, pageOf } from './rules';
 import { CALL, LIGHTING, type Shown } from './scene';
@@ -47,9 +47,7 @@ function createPages(shown: Shown): (r: Renderer) => { text: Layout; strip: Layo
     if (edition !== shown.edition || now !== wide) {
       [edition, wide] = [shown.edition, now];
       const { strip } = shown;
-      // A clue is answered by the message of the page, which comes over the top of the paper on a wide screen: the lines are lower.
-      const low = pageOf(shown.state).level === 'indices' ? 0.8 : 0.5;
-      known = { text: layOut(r, shown.sentences, shown.under, PAPER, low > 0.5 ? 20 : 22, TICK, low), strip: strip && layOut(r, strip.lines, [{ sentence: 1, from: strip.from, to: strip.to }], STRIP, 16, 0) };
+      known = { text: layOut(r, shown.sentences, shown.under), strip: strip && layOut(r, strip.lines, [{ sentence: 1, from: strip.from, to: strip.to }], strip.low ? LOW : STRIP, strip.lines.length > 1 ? 16 : 20, 0, CLOSE) };
     }
     return known;
   };
@@ -107,15 +105,16 @@ export function createOver(shown: Shown): DrawOver {
     const pages = pagesOf(r);
     drawPage(r, room, shown, pages.text);
     drawMarks(r, shown);
-    if (strip && pages.strip && !replay) {
-      drawPaper(r, room, STRIP.x, STRIP.y, STRIP.width, STRIP.height, 12);
+    const paper = strip && !replay ? (strip.low ? LOW : STRIP) : null;
+    if (paper && pages.strip) {
+      drawPaper(r, room, paper.x, paper.y, paper.width, paper.height, 12);
       drawText(r, room, pages.strip);
     }
     const ready = missing(state) === 0 && passing < 0 && !replay;
-    drawButton(r, CHECK, texts.check, { tone: 'main', dim: !ready, size: 20, focused: focus?.kind === 'check', pressed: shown.pressed?.kind === 'check' });
+    if (paper !== LOW) drawButton(r, CHECK, texts.check, { tone: 'main', dim: !ready, size: 20, focused: focus?.kind === 'check', pressed: shown.pressed?.kind === 'check' });
     if (shown.star) drawStar(r, room, 160, 291, r.reducedMotion ? 34 : 34 * Math.min(1, passing / 0.3));
-    if (!focus || focus.kind === 'check') return;
-    const at = focus.kind === 'text' ? PAPER : focus.kind === 'spot' ? SPOT_RECTS[focus.spot] : trayRect(focus.index, shown.bodies.length);
+    if (!focus || (focus.kind === 'check' && paper !== LOW)) return;
+    const at = focus.kind === 'text' ? PAPER : focus.kind === 'check' ? LOW : focus.kind === 'spot' ? SPOT_RECTS[focus.spot] : trayRect(focus.index, shown.bodies.length);
     drawFocus(r, room, at.x, at.y, at.width, at.height, 12);
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom, shuffled } from '../../core/random';
 import { check, createRound, evidence, falseSentence, goalOf, isDone, isWon, type Level, LEVELS, LONGEST, missing, type Page, pageOf, PAGES, place, sentencesOf, start, type State, waysToSay, WINNING } from './rules';
-import { ASIDES, CLUES, differs, factsOf, isFeminine, type Lang, PAIRS, PEOPLE, placeWords, PLAIN_THINGS, say, type Sentence, type Spot, SPOTS, textOf, the, type Thing, THINGS, twinOf } from './words';
+import { ASIDES, CLUES, differs, factsOf, furnitureWords, isFeminine, type Lang, PAIRS, PEOPLE, placeWords, PLAIN_THINGS, say, type Sentence, type Spot, SPOTS, textOf, the, type Thing, THINGS, twinOf } from './words';
 
 const LANGS = ['fr', 'en'] as const;
 const texts = (page: Page, lang: Lang) => page.sentences.map((sentence) => textOf(say(sentence, lang)));
@@ -41,6 +41,8 @@ function oneIn(lang: Lang, words: string): Thing {
   if (lang === 'en') expect(article, words).toBe(/^[aeiou]/.test(name) ? 'an' : 'a');
   return thingIn(lang, `${lang === 'en' ? 'the' : article === 'une' ? 'la' : 'le'} ${name}`);
 }
+/** Whether a text has this name in it, without its article: "la pomme", "sa pomme". */
+const names = (text: string, name: string) => new RegExp(`(?<!\\p{L})${name.replace(/^(?:l[ea] |l’|the )/, '')}(?!\\p{L})`, 'iu').test(text);
 const partner = (thing: Thing) => PAIRS.flatMap(([a, b]) => (a === thing ? [b] : b === thing ? [a] : []))[0];
 
 /** Reads one sentence after the other. Moves are done in their order; what is said to be is true at the end. */
@@ -145,21 +147,20 @@ describe('the words', () => {
     expect(count).toBeGreaterThan(3000);
   });
 
-  it('gives clues that never name the thing, nor offer two that fit', () => {
-    for (const [index, { spot, fits, fr, en }] of CLUES.entries()) {
+  it('gives clues that never name the place, nor offer two things that fit: there is always something to work out', () => {
+    for (const [index, { fits, fr, en }] of CLUES.entries()) {
       expect(fr.length).toBe(en.length);
       for (const lang of LANGS) {
         const segments = fr.flatMap((_, part) => say({ kind: 'clue', index, part }, lang));
         const text = textOf(segments);
         expect(text).not.toMatch(/[{}[\]']/);
-        // The animals are named: it is the place that is to be guessed then.
-        const named = PLAIN_THINGS.filter((thing) => text.toLowerCase().includes(the(thing, lang)));
-        const placed = segments.some(({ text: words, role }) => role === 'spot' && lower(words) === placeWords(spot, lang)) || (lang === 'en' && /out of the box/.test(text)) || /de la boîte/.test(text);
-        if (named.includes(fits[0])) expect(placed, text).toBe(false);
-        else expect(named.every((thing) => fits.includes(thing) || thing === 'lapin'), text).toBe(true);
+        for (const place of SPOTS) expect(names(text, furnitureWords(place, lang)), text).toBe(false);
+        // Another thing that is named is not on the tray, or its name would mislead.
+        for (const thing of PLAIN_THINGS) if (names(text, the(thing, lang))) expect(fits, text).toContain(thing);
         for (const role of ['clue', 'spot']) expect(segments.some((segment) => segment.role === role), text).toBe(true);
       }
       expect(new Set(fits).size).toBe(fits.length);
+      expect(PLAIN_THINGS.filter((thing) => !fits.includes(thing) && isFeminine(thing) === isFeminine(fits[0])).length).toBeGreaterThanOrEqual(2);
     }
     expect(ASIDES.fr.length).toBe(ASIDES.en.length);
   });
@@ -193,6 +194,8 @@ describe('the pages', () => {
           const { index } = sentences[0] as { index: number };
           expect(things.filter((thing) => CLUES[index].fits.includes(thing as 'cle'))).toHaveLength(1);
           expect(goal[things.indexOf(CLUES[index].fits[0])]).toBe(CLUES[index].spot);
+          // "il" or "elle" does not tell which one it is.
+          expect(new Set(things.map(isFeminine)).size).toBe(1);
           expect(spots).toHaveLength(1);
         } else if (seed <= 60) for (const lang of LANGS) expect(allowed(page, lang), texts(page, lang).join(' ')).toEqual([goal]);
         else for (const lang of LANGS) {
@@ -387,6 +390,21 @@ describe('robots', () => {
       return things.map((thing) => facts.find((fact) => fact.thing === thing)!.spot);
     };
     expect(share(100, (seed) => isWon(play(seed, 'histoire', first)))).toBe(0);
+  });
+
+  it('one that knows every word of a clue, and works nothing out, does not win', () => {
+    /** Takes the thing that is named, or one that "il" or "elle" may be; goes where a name of the room leads, or anywhere. */
+    const literal = (state: State, random: () => number): (Spot | null)[] => {
+      const { things, goal } = pageOf(state);
+      const text = texts(pageOf(state), 'fr').join(' ');
+      const any = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
+      const alike = things.filter((thing) => isFeminine(thing) === isFeminine(things[goal.findIndex(Boolean)]));
+      const thing = things.find((one) => names(text, the(one, 'fr'))) ?? any(alike);
+      const told = SPOTS.filter((spot) => names(text, furnitureWords(spot, 'fr')));
+      const spot = told.find((one) => text.toLowerCase().includes(placeWords(one, 'fr'))) ?? any(told.length > 0 ? told : SPOTS);
+      return things.map((one) => (one === thing ? spot : null));
+    };
+    expect(share(400, (seed) => isWon(play(seed, 'indices', literal)))).toBeLessThan(0.03);
   });
 
   it('wins with three stars', () => {
