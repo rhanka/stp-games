@@ -8,6 +8,8 @@ export interface Release {
   tag_name: string;
   draft: boolean;
   prerelease: boolean;
+  /** ISO date; null for a draft. */
+  published_at: string | null;
 }
 export interface Repository {
   name: string;
@@ -20,11 +22,14 @@ export interface Repository {
 }
 
 /**
- * The newest version whose own release checked it: the games that have not changed since then were played for it, or for a version before it, in the same way.
+ * The last published version whose own release checked it, by its date: the numbers went back from 0.24.5 to 0.2.1. The games that have
+ * not changed since then were played for it, or for a version before it, in the same way.
  * A release made by hand proves nothing, so it is passed over.
  */
 export function lastPublished(releases: readonly Release[], repository: Repository): { tag: string; commit: string } | null {
-  for (const { tag_name: tag, draft, prerelease } of releases) {
+  const dated = releases.filter(({ published_at: date }) => date !== null && !Number.isNaN(Date.parse(date)));
+  dated.sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!));
+  for (const { tag_name: tag, draft, prerelease } of dated) {
     if (draft || prerelease || !/^v\d+\.\d+\.\d+$/.test(tag)) continue;
     const commit = repository.commitOf(tag);
     if (!commit || !repository.isBefore(commit)) continue;
@@ -34,6 +39,17 @@ export function lastPublished(releases: readonly Release[], repository: Reposito
     if (checked) return { tag, commit };
   }
   return null;
+}
+
+/** Every page of a list: `get` reads one of them, from 1. */
+export function everyPage<T>(get: (page: number) => T[], size = 100): T[] {
+  const all: T[] = [];
+  for (let page = 1; ; page++) {
+    const some = get(page);
+    if (!Array.isArray(some)) throw new Error('Not a list');
+    all.push(...some);
+    if (some.length < size) return all;
+  }
 }
 
 if (process.argv[1] === import.meta.filename) {
@@ -51,7 +67,7 @@ if (process.argv[1] === import.meta.filename) {
   let why = 'no version before this one was checked by its own release';
   try {
     if (!/^[0-9a-f]{40}$/.test(COMMIT)) throw new Error('COMMIT is not a full commit');
-    found = lastPublished(get('releases?per_page=20'), {
+    found = lastPublished(everyPage((page) => get(`releases?per_page=100&page=${page}`)), {
       name,
       commitOf: (tag) => succeeds('rev-parse', '--quiet', '--verify', `refs/tags/${tag}^{commit}`),
       isBefore: (commit) => commit !== COMMIT && succeeds('merge-base', '--is-ancestor', commit, COMMIT) !== null,

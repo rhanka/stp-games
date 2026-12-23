@@ -52,11 +52,11 @@ jobs:
           fi
           git merge-base --is-ancestor "$commit" origin/main || fail 'This commit is not on main'
           if git rev-parse --quiet --verify "refs/tags/$tag" && [[ $(git rev-parse "refs/tags/$tag^{commit}") != "$commit" ]]; then
-            fail "The tag $tag already exists on another commit: increase the version of package.json"
+            fail "The tag $tag already exists on another commit: give package.json a new unused number"
           fi
           # Only saves time: the last job refuses an existing release by itself.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            fail "The release $tag already exists: increase the version of package.json"
+            fail "The release $tag already exists: give package.json a new unused number"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
@@ -85,8 +85,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Looks for the green run of CI that checked this very tree, for the pull request merged by this commit or on main, with the same build. Without it, or
-  # in doubt, `check` and `browser` do everything here.
+  # Looks for the green run of CI that checked this very tree, with the same build, for the pull request that this commit merges. Without it, or on any
+  # doubt, `check` and `browser` do everything here, with every game.
   proof:
     needs: build
     runs-on: ubuntu-latest
@@ -97,7 +97,7 @@ jobs:
     outputs:
       run: ${{ steps.proof.outputs.run }}
       shards: ${{ steps.plan.outputs.shards }}
-      games: ${{ steps.plan.outputs.games }}
+      games: ${{ steps.plan.outputs.games || steps.changed.outputs.games }}
       since: ${{ steps.published.outputs.since }}
     steps:
       # The whole history and the tags, to compare with the last published version.
@@ -115,7 +115,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ needs.build.outputs.commit }}
       # The games that can have changed since that version, by the rule of the pull requests. Without a version to compare with: every game.
-      - id: plan
+      - id: changed
         run: node e2e/plan.ts
         env:
           BASE: ${{ steps.published.outputs.base }}
@@ -125,8 +125,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ needs.build.outputs.commit }}
-          GAMES: ${{ steps.plan.outputs.games }}
+          GAMES: ${{ steps.changed.outputs.games }}
           SITE: ${{ needs.build.outputs.site }}
+      # After the proof, never before: what a release plays itself is the whole catalogue.
+      - id: plan
+        if: ${{ steps.proof.outputs.run == '' }}
+        run: node e2e/plan.ts
+        env:
+          STEPS: check
 
   # The types and every unit test.
   check:
@@ -287,16 +293,19 @@ jobs:
           NOTES: ${{ needs.build.outputs.notes }}
           GAMES: ${{ needs.proof.outputs.games }}
           SINCE: ${{ needs.proof.outputs.since }}
+          PROOF: ${{ needs.proof.outputs.run }}
           PLAYED: ${{ needs.proof.outputs.run || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
         run: |
           {
             jq --raw-output --exit-status strings <<< "$NOTES"
             printf '\n%s\n' "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md" \
-              "Games that can have changed since ${SINCE:-the beginning}, played in a browser by $PLAYED: ${GAMES//,/, }"
+              "Games played in a browser by $PLAYED: ${GAMES//,/, }.${PROOF:+${SINCE:+ The others have not changed since $SINCE.}}"
           } > notes.md
+          # Both are said: by itself, GitHub goes by the highest number, and the numbers went back from 0.24.5 to 0.2.1.
           gh release create "v$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$COMMIT" \
             --title "v$VERSION" \
             --notes-file notes.md \
-            --generate-notes
+            --latest \
+            --generate-notes ${SINCE:+--notes-start-tag "$SINCE"}

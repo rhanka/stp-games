@@ -70,11 +70,18 @@ function withoutVersion(text: string): string | null {
   }
 }
 
-function onlyVersion({ file, before, after }: Change): boolean {
+/** Whether the file only gives another version to the project. */
+export function onlyVersion({ file, before, after }: Change): boolean {
   if (!VERSIONED.includes(file) || before === undefined || after === undefined) return false;
   const rest = withoutVersion(before);
   return rest !== null && rest === withoutVersion(after);
 }
+
+/**
+ * The files that can change without any doubt on what a run of CI proves: the site, the documents, the unit tests and the version of the project.
+ * Any other one takes part in the choice of the games, in the way they are played or in the proof itself.
+ */
+export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|public)\/|^index\.html$/.test(change.file) || onlyVersion(change);
 
 /**
  * Games whose files are used by other code than their own, read from the relative paths and the `src/games/` paths of the sources. A change

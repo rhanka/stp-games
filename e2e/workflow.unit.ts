@@ -48,9 +48,13 @@ test('only a pull request is compared, and a run on main goes to its end', () =>
 
 test('a release is signed only after every part of its browser check, or a proof', () => {
   const parts = jobsOf(release);
-  expect(parts.get('proof')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}BASE: \$\{\{ steps\.published\.outputs\.base \}\}\n {10}STEPS: check\n {6}- id: proof\n/); // no GAMES
+  const proof = parts.get('proof')!;
+  // What the proof must cover, the proof, then what is played here: the whole catalogue, without BASE or GAMES, on any doubt.
+  expect(proof).toContain('- id: changed\n        run: node e2e/plan.ts\n        env:\n          BASE: ${{ steps.published.outputs.base }}\n          STEPS: check\n      - id: proof\n');
+  expect(proof).toMatch(/- id: plan\n {8}if: \$\{\{ steps\.proof\.outputs\.run == '' \}\}\n {8}run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n\n/);
+  expect(proof).toContain('shards: ${{ steps.plan.outputs.shards }}\n');
   expect(parts.get('proof')).toContain('fetch-depth: 0\n'); // without the tags, every game
-  for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.plan.outputs.games }}']) {
+  for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.changed.outputs.games }}']) {
     expect(parts.get('proof')).toContain(line.replace('@', '$'));
   }
   expect(parts.get('check')).toContain('- run: npm run check\n');
@@ -108,9 +112,9 @@ test('the lines for the host come first in the notes, as data; without them, no 
     mkdirSync(bin);
     writeFileSync(join(bin, 'gh'), '#!/bin/bash\nprintf "%s\\n" "$@" > called\n');
     chmodSync(join(bin, 'gh'), 0o755);
-    const publish = (NOTES: string) => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+    const publish = (NOTES: string, more: Record<string, string> = {}) => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
       cwd: directory, stdio: 'pipe',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GAMES: 'briques,serpent', SINCE: 'v1.2.2', GITHUB_REPOSITORY: 'owner/name' },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GAMES: 'briques,serpent', SINCE: 'v1.2.2', PROOF: 'the-run', GITHUB_REPOSITORY: 'owner/name', ...more },
     });
     for (const missing of ['', 'null', 'not JSON']) expect(() => publish(missing), missing).toThrow();
     expect(existsSync(join(directory, 'called'))).toBe(false);
@@ -118,11 +122,18 @@ test('the lines for the host come first in the notes, as data; without them, no 
     const lines = 'A game: $(touch hacked) `touch hacked` "; touch hacked; "\n--draft \\n %s $HOME\n\'EOF\' é';
     publish(JSON.stringify(lines));
     expect(readFileSync(join(directory, 'notes.md'), 'utf8'))
-      .toBe(`${lines}\n\nHow to verify this version: https://github.com/owner/name/blob/abc/docs/RELEASE.md\n\nGames that can have changed since v1.2.2, played in a browser by the-run: briques, serpent\n`);
+      .toBe(`${lines}\n\nHow to verify this version: https://github.com/owner/name/blob/abc/docs/RELEASE.md\n\nGames played in a browser by the-run: briques, serpent. The others have not changed since v1.2.2.\n`);
     const args = readFileSync(join(directory, 'called'), 'utf8');
-    expect(args).toContain('--notes-file\nnotes.md\n--generate-notes\n');
+    // By date: the numbers went back.
+    expect(args).toContain('--notes-file\nnotes.md\n--latest\n--generate-notes\n--notes-start-tag\nv1.2.2\n');
     expect(args).not.toContain('hacked');
     expect(existsSync(join(directory, 'hacked'))).toBe(false);
+
+    // Everything was played here, then no version to compare with.
+    publish('"a"', { PROOF: '' });
+    expect(readFileSync(join(directory, 'notes.md'), 'utf8')).toContain('by the-run: briques, serpent.\n');
+    publish('"a"', { PROOF: '', SINCE: '' });
+    expect(readFileSync(join(directory, 'called'), 'utf8')).toMatch(/--latest\n--generate-notes\n$/);
   } finally {
     rmSync(directory, { recursive: true });
   }

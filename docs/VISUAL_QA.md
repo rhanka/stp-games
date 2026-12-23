@@ -28,7 +28,7 @@ What is proved where:
 | --- | --- | --- |
 | Pull request, required to merge | all | the changed ones and the witness, or all |
 | CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
-| Release | all, by the run of CI for the same tree, or by itself | those that can have changed since the last published version and the witness, in the same way; always one game from the archive ([RELEASE.md](RELEASE.md)) |
+| Release | all, by the run of its pull request for the same tree, or by itself | by that run, those that can have changed since the last published version and the witness; without such a proof, all; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
 So a defect that a game causes in another one, without any import, is seen by the run of `main`, after the merge or the next night, and no more before the release: look at that run.
 
@@ -140,8 +140,8 @@ This page has no figure that changes with each game. These commands print the pr
 ```sh
 node e2e/plan.ts                        # every game
 GAMES=serpent,sudoku node e2e/plan.ts   # a pull request on serpent, with the witness
-STEPS=check node e2e/plan.ts            # a release that plays every game itself
-BASE=v0.24.4 STEPS=check node e2e/plan.ts   # a release after that version
+STEPS=check node e2e/plan.ts            # a release without a proof
+BASE=v0.24.5 node e2e/plan.ts           # what changed since that version
 ```
 
 **A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge puts nothing online: a [release](RELEASE.md) does.
@@ -162,7 +162,7 @@ The jobs are small enough for each step to end before its limit on a slow runner
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
-3 + 10 + 2 = 15 minutes: every game that can have changed is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
 They are skipped when a run of CI already played the same tree. `npm run e2e:archive` then plays two short tests on the archive.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
