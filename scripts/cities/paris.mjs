@@ -160,7 +160,8 @@ const blocks = (w, x0, z0, x1, z1) => {
 const clear = (x0, z0, x1, z1) => !walls.some((w) => blocks(w, x0, z0, x1, z1));
 const count = piecesOf(N);
 const pieceAt = (s) => Math.floor((s * count) / N) % count;
-const sees = Array.from({ length: count }, () => new Set());
+// The eye is some metres behind: at the start of a piece it is over the one before.
+const sees = Array.from({ length: count }, (_, i) => new Set([i, (i + count - 1) % count]));
 const eyes = Array.from({ length: Math.floor(N / 9) }, (_, i) => i * 9);
 for (const wall of walls) {
   const { a, b } = wall;

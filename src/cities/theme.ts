@@ -1,6 +1,6 @@
 /** A theme is data: paints, light, sizes, words, and the names of the bricks that it uses. It places nothing. */
 import type { Material, Mood } from './engine';
-import type { Paint } from './mason';
+import type { Mason, Paint, V } from './mason';
 import type { Barrier, Extra, Lamp, Person } from './street';
 
 export type Language = 'fr' | 'en';
@@ -14,7 +14,11 @@ export interface Theme {
   readonly year: number;
   /** Only the windows with a light are drawn from afar. */
   readonly night: boolean;
-  readonly road: { readonly coat: Coat; readonly pavement: Coat; readonly line: Paint; readonly glow: number;
+  readonly road: { readonly coat: Coat; readonly pavement: Coat; readonly line: Paint | null; readonly glow: number;
+    /** Two colours along both edges of the road, in place of a line. */
+    readonly kerbs?: readonly [Paint, Paint];
+    /** Stones near the eye, each with its tone. */
+    readonly setts?: boolean;
     /** A wet road shows what shines, upside down: how much of the road hides it, from 0 to 1. Null: a dry road. */
     readonly wet: number | null };
   readonly walls: readonly Paint[];
@@ -38,4 +42,8 @@ export interface Theme {
   readonly person: Person;
   readonly crowd: { readonly density: number; readonly paints: readonly Paint[] };
   readonly extras: readonly Extra[];
+  /** Soft clouds over the horizon: their colour, and how strong each lump is. */
+  readonly clouds?: { readonly paint: Paint; readonly strength: number };
+  /** What is in the sky, once for the whole city. `middle` is the one of the circuit. */
+  readonly sky?: (m: Mason, middle: V) => void;
 }

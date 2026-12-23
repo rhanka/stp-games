@@ -32,8 +32,8 @@ const SLOTS = 40;
 /** Milliseconds of a frame for the models that come next, in the race and before its start. */
 const WORK = { race: 2, warm: 12 };
 const GLOWS_TO = 190;
-/** Triangles kept for a monument, the far town and the lights. */
-const OTHERS = 7000;
+/** Triangles kept for the lights in the air and the wet road. */
+const LIGHTS = 1700;
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
@@ -171,6 +171,8 @@ export class City {
   }
   private monumentKey = (index: number, detail: Detail, wet: boolean): number => ((this.count + index) << 3) + (wet ? 4 : 0) + detail;
 
+  private farKey = (): number => ((this.count + this.place.landmarks.length) << 3) + (this.wet ? 4 : 0);
+
   private keep({ key, site }: Draft): Made {
     let slot = this.free.pop();
     if (slot === undefined) {
@@ -190,6 +192,11 @@ export class City {
     const draft = this.draftOf((piece << 3) + (wet ? 4 : 0) + detail);
     for (const task of draft.tasks.reverse()) task();
     return { model: draft.site.m.model(), glows: draft.site.glows };
+  }
+
+  /** Everything that the last frame asked for is made, and so is what comes next. */
+  get ready(): boolean {
+    return !this.draft && this.wanted.every((key) => this.made.has(key));
   }
 
   /** Goes on with the models that are asked for, until the time is over. */
@@ -223,7 +230,10 @@ export class City {
     const wet = this.wet ? 4 : 0;
     const cost = ({ piece: one, detail }: typeof seen[number]) => this.sizes.get((one << 3) + wet + detail) ?? 0;
     seen.sort((a, b) => b.away - a.away);
-    let total = OTHERS + seen.reduce((sum, one) => sum + cost(one), 0);
+    const { landmarks } = this.place;
+    const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
+    const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
+    let total = LIGHTS + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) return seen;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
@@ -231,6 +241,8 @@ export class City {
       one.detail--;
       total += cost(one);
     }
+    // Nothing left to lose: the furthest ones go.
+    while (total > SHARE[level] && seen.length > 1) total -= cost(seen.shift()!);
     return seen;
   }
 
@@ -271,7 +283,7 @@ export class City {
       const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
-    show(((this.count + place.landmarks.length) << 3) + wet, () => ({ ...this.draftOf(0), key: ((this.count + place.landmarks.length) << 3) + wet, ...this.farTown() }));
+    show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     // Then what the next piece will ask for.
     const next = (piece + 1) % this.count;
@@ -311,6 +323,12 @@ export class City {
     const { m, theme } = site;
     return { site, tasks: [() => {
       const [x, z] = [0, 2].map((axis) => this.middles.reduce((sum, middle) => sum + middle[axis], 0) / this.count);
+      theme.sky?.(m, [x, 0, z]);
+      if (theme.clouds) for (let i = 0; i < 12; i++) for (let k = 0; k < 16; k++) {
+        const angle = (i / 12) * Math.PI * 2 + chance(i, 1) * 0.4 + (chance(i, k, 2) - 0.5) * (0.24 + chance(i, 3) * 0.3);
+        const [far, high] = [1050, 190 + chance(i, 4) * 260 + (chance(i, k, 5) - 0.4) * 46];
+        site.glows.push({ at: [x + Math.sin(angle) * far, high, z - Math.cos(angle) * far], size: 60 + chance(i, k, 6) * 90, paint: theme.clouds.paint, strength: theme.clouds.strength });
+      }
       const COUNT = 64;
       for (let i = 0; i < COUNT; i++) {
         const angle = (i / COUNT) * Math.PI * 2;
@@ -320,7 +338,7 @@ export class City {
         const back: V = [-sin, 0, cos];
         m.base = at(0, 0);
         m.use('matte');
-        m.face(dim(pick(theme.walls, chance(i, 4)), 0.5), back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
+        m.face(dim(pick(theme.walls, chance(i, 4)), theme.night ? 0.5 : 0.85), back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
         if (theme.night) for (let k = 0; k < 5; k++) {
           const [u, y] = [chance(i, k, 5) * 0.8 - 0.45, high - 6 - chance(i, k, 6) * 40];
           m.use('enamel', 1);

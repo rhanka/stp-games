@@ -1,5 +1,5 @@
 /** What stands along a road, and how a theme draws it: a brick is a function that gets a stretch of the road and writes faces. */
-import { chance, type Mason, type Paint, type V } from './mason';
+import { chance, dim, type Mason, type Paint, type V } from './mason';
 import type { Language, Theme } from './theme';
 
 /** Light in the air, or a pool of light on the ground: the city shows them as `halo`. */
@@ -68,11 +68,36 @@ export function ground(site: Site): void {
       m.use(road.wet === null ? road.coat[1] : 'satin'); // a wet road, on a device that cannot afford it
       strip(road.coat[0], -edge(s, -1), edge(s, 1), -edge(end, -1), edge(end, 1), 0);
     }
+    if (road.setts && detail > 1) stones(site, s, end);
     m.use(wet ? 'enamel' : 'matte', wet ? road.glow : 0);
-    if (Math.round(s / STEP) % 2 === 0) strip(road.line, -0.07, 0.07, -0.07, 0.07, over);
-    if (detail > 0) for (const side of [-1, 1]) {
+    const { line, kerbs } = road;
+    if (line && Math.round(s / STEP) % 2 === 0) strip(line, -0.07, 0.07, -0.07, 0.07, over);
+    if (kerbs) {
+      const parts = detail > 1 ? 4 : 2;
+      for (const side of [-1, 1]) for (let i = 0; i < parts; i++) {
+        const [p, q] = [s + ((end - s) * i) / parts, s + ((end - s) * (i + 1)) / parts];
+        const [a, b] = [half(p) * side, half(q) * side];
+        m.face(kerbs[i % 2], up, at(p, a - side * 0.8, over), at(p, a, over), at(q, b, over), at(q, b - side * 0.8, over));
+      }
+    } else if (line && detail > 0) for (const side of [-1, 1]) {
       const [a, b, middle] = [half(s) * side, half((s + end) / 2) * side, (s + end) / 2];
-      m.face(road.line, up, at(s, a - side * 0.75, over), at(s, a, over), at(middle, b, over), at(middle, b - side * 0.75, over));
+      m.face(line, up, at(s, a - side * 0.75, over), at(s, a, over), at(middle, b, over), at(middle, b - side * 0.75, over));
+    }
+  }
+}
+
+/** Courses of stones: a tone for each course, and some stones apart. */
+function stones({ m, theme: { road }, detail, at, half }: Site, from: number, to: number): void {
+  const deep = detail > 2 ? 0.75 : 1.5;
+  const up: V = [0, 1, 0];
+  m.use('stone', 0, 2);
+  for (let s = from, i = Math.round(from / deep); s < to - 0.01; s += deep, i++) {
+    const [end, wide] = [Math.min(to, s + deep), half(s)];
+    const tone = (...seeds: number[]) => dim(road.coat[0], 0.92 + chance(i, ...seeds) * 0.16);
+    m.face(tone(1), up, at(s + 0.04, -wide, 0.015), at(s + 0.04, wide, 0.015), at(end, wide, 0.015), at(end, -wide, 0.015));
+    const gap = detail > 2 ? 1.5 : 3;
+    for (let k = 0, d = -wide + chance(i, 2) * gap; d < wide - 0.8; k++, d += gap) {
+      m.face(tone(k, 3), up, at(s + 0.04, d, 0.025), at(s + 0.04, d + 0.8, 0.025), at(end, d + 0.8, 0.025), at(end, d, 0.025));
     }
   }
 }

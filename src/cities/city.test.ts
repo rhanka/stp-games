@@ -5,11 +5,16 @@ import type { Level } from '../gl3d/quality';
 import { Scene } from '../gl3d/scene';
 import { type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
+import { markRoad } from './mark';
 import { pathOf } from './path';
 import { PARIS } from './places/paris';
+import { BELLE_EPOQUE } from './themes/belleEpoque';
+import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
+import { TODAY } from './themes/today';
 
 const path = pathOf(PARIS.knots);
+const THEMES = [CYBERPUNK, TODAY, BELLE_EPOQUE, CARTOON];
 const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
 const sightAt = (s: number) => ({ x: path.x[s] - path.wayX[s] * 6, z: path.z[s] - path.wayZ[s] * 6, lookX: path.wayX[s], lookZ: path.wayZ[s], wide: 1.1 });
 
@@ -17,7 +22,7 @@ const sightAt = (s: number) => ({ x: path.x[s] - path.wayX[s] * 6, z: path.z[s] 
 function* drive(city: City, level: Level, step: number) {
   const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
   for (let s = 0; s < path.length; s += step) {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 300 && (i < 4 || !city.ready); i++) {
       scene.begin(camera);
       drawCity(scene, city, sightAt(s), s, true);
     }
@@ -53,15 +58,19 @@ describe('Paris', () => {
     });
   });
 
+  it('shows the road under an eye that is behind the racer', () => {
+    PARIS.sees.forEach((seen, i) => expect(seen).toEqual(expect.arrayContaining([i, (i + PARIS.sees.length - 1) % PARIS.sees.length])));
+  });
+
   it('says where its data come from, and that they were changed', () => {
     expect(PARIS.credit).toMatch(/IGN.*BD TOPO.*2026.*Licence Ouverte 2\.0.*modifiées/);
   });
 });
 
 describe('a city', () => {
-  it.each(['high', 'medium', 'low'] as const)('holds its share of a frame at every place of the lap: %s', (level) => {
-    const city = createCity(PARIS, CYBERPUNK, path);
-    for (const { triangles, drawCalls } of drive(city, level, 45)) {
+  it.each(THEMES.flatMap((theme) => (['high', 'medium', 'low'] as const).map((level) => ({ id: theme.id, theme, level }))))('holds its share of a frame on the lap: $id, $level', ({ theme, level }) => {
+    const city = createCity(PARIS, theme, path);
+    for (const { triangles, drawCalls } of drive(city, level, 48)) {
       expect(triangles).toBeLessThanOrEqual(SHARE[level]);
       expect(drawCalls).toBeLessThanOrEqual(25);
     }
@@ -79,14 +88,23 @@ describe('a city', () => {
     expect(without).toBeLessThan(with_);
   });
 
+  it('lets a game mark its road after the wet one', () => {
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
+    scene.begin(camera);
+    drawCity(scene, createCity(PARIS, CYBERPUNK, path), sightAt(380), 380, true);
+    const before = scene.batches.length;
+    markRoad(scene, 2, 3, [0, 0, 0], 0.6);
+    expect(scene.batches.length).toBe(before + 1);
+    expect(scene.batches.at(-1)).toMatchObject({ translucent: true, count: 4 });
+  });
+
   it('refuses the track of another place', () => {
     expect(() => createCity(PARIS, CYBERPUNK, pathOf(PARIS.knots.map(([x, y, z, half]) => [x * 2, y, z * 2, half] as const)))).toThrow('the circuit is not the one');
   });
 });
 
 describe('a theme', () => {
-  it('has signs in both languages, with letters that exist', () => {
-    const { fr, en } = CYBERPUNK.signs.words;
+  it.each(THEMES)('has signs in both languages, with letters that exist: $id', ({ signs: { words: { fr, en } } }) => {
     expect(fr.length).toBe(en.length);
     for (const word of [...fr, ...en]) expect(canWrite(word), word).toBe(true);
   });
