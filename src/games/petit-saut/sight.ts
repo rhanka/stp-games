@@ -42,7 +42,7 @@ export function rowsIn({ pitch, fov, distance, lead }: Sight): { ahead: number; 
 /** Rows behind the hero in a wide box: one hop back is always seen, with what stands beyond it. */
 const BEHIND = 2.2;
 /** Lower than the first one, things would hide the row behind them. Higher than the last one, the hero would be too small. */
-const PITCHES = [44, 46, 48, 50, 52, 54, 56];
+const PITCHES = [44, 46, 48, 50, 52, 54, 56, 58, 60, 62];
 
 /**
  * The lowest camera, so the nearest one, that shows `ahead` rows and leaves `side` units free on both sides of the path at the bottom of
