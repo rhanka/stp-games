@@ -16,13 +16,12 @@ import type { Ball, World } from './physics';
 import type { Round } from './rules';
 import { plain } from './scenes/plain';
 import type { Scenery, TableView } from './scenes/types';
-import { ORIGIN, UNIT } from './view2d';
+import { ORIGIN, UNIT, VIEW } from './view2d';
 
-const VIEW = { width: 360, height: 640 };
 /** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
 const [LOW, STEEP] = [52, 62];
 /** What stays free over the scenery then, in logical units: the message of the moment is there. */
-const OVER = 56;
+const OVER = 60;
 /** The middle of the table lies at the origin of the camera. */
 const MIDDLE = 11;
 /** What stays in view: the near corners of the frame, then the top of the far scenery. */

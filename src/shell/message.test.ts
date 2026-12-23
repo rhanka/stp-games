@@ -70,9 +70,33 @@ it('waits behind the pause', () => {
   expect(message.shown.value).toBeNull();
 });
 
-it('shows nothing for a game that says nothing', () => {
+it('says a help that does not fit under its sentence after it, so that a message keeps to two lines', () => {
   const message = createRoundMessage();
+  const long = say('Récif 12 : 34 bulles, marée haute dans 5 tirs', undefined, 'La palourde n’éclate pas : fais tomber ce qui la tient.');
+  message.tell(long);
+  expect(message.shown.value).toEqual({ ...long, hint: '' });
+  vi.advanceTimersByTime(READ_LONG);
+  expect(message.shown.value).toEqual({ ...long, status: '' });
+  // A count that changes meanwhile does not bring the sentence back.
+  message.tell({ ...long, status: long.status.replace('34', '31') });
+  expect(message.shown.value).toEqual({ ...long, status: '' });
+  vi.advanceTimersByTime(READ_LONG);
+  expect(message.shown.value).toBeNull();
+  message.again();
+  expect(message.shown.value?.status).toContain('31 bulles');
+});
+
+it('shows nothing for a game that says nothing, even when it is asked', () => {
+  const message = createRoundMessage();
+  message.again();
+  expect(message.shown.value).toBeNull();
   message.tell(say(''));
+  expect(message.shown.value).toBeNull();
+  message.again();
+  expect(message.shown.value).toBeNull();
+  message.tell(say('Touche une carte.'));
+  message.tell(say(''));
+  message.again();
   expect(message.shown.value).toBeNull();
 });
 

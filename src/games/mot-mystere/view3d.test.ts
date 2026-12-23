@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module, { END_DELAY } from './index';
 import { ALPHABET, createRound, plainForm, type Mode, type RoundState } from './rules';
-import { keyRect, trayRect } from './view';
+import { keyRect, paletteFor, trayRect } from './view';
 
 const { meta } = module;
 
@@ -112,4 +112,9 @@ describe('3D view', () => {
     expect(shapes(false)).toBe(settled);
     game.dispose();
   });
+});
+
+it('mixes its palette once for each theme, not at each frame', () => {
+  expect(paletteFor(testTheme)).toBe(paletteFor(testTheme));
+  expect(paletteFor({ ...testTheme })).not.toBe(paletteFor(testTheme));
 });

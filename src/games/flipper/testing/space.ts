@@ -7,7 +7,7 @@ import type { View3D } from '../view3d';
 /** Three places of three numbers. */
 export type Triangle = readonly number[];
 
-export const openScene = (level: Level = 'high') => new Scene({ view: { width: 360, height: 640 }, theme: testTheme, reducedMotion: false, level });
+export const openScene = (level: Level = 'high') => new Scene({ view: { width: 360, height: 592 }, theme: testTheme, reducedMotion: false, level });
 /** Those that draw differently: `medium` draws as `high`. */
 export const DRAWN: readonly Level[] = ['high', 'low', 'plain'];
 

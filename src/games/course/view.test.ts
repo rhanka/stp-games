@@ -3,7 +3,7 @@ import { createRandom } from '../../core/random';
 import { createRecordingRenderer, type DrawCall, testTheme } from '../../core/testing';
 import { createEye } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
-import { createPalette } from './palette';
+import { createPalette, paletteOf } from './palette';
 import { createRace, type Kart } from './rules';
 import { fr } from './texts';
 import { POSTS } from './track';
@@ -115,4 +115,10 @@ it('shows the player with a mark, and the podium in the order of the arrival', (
   // Third place: on the right.
   expect((mark(calls)[0].args[0] as number[])[0]).toBeGreaterThan(180);
   expect(calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : []))).toEqual([fr.podium, '1', '2', '3']);
+});
+
+it('mixes its palette once for each theme, not at each frame', () => {
+  const paletteFor = paletteOf('garden');
+  expect(paletteFor(testTheme)).toBe(paletteFor(testTheme));
+  expect(paletteFor({ ...testTheme })).not.toBe(paletteFor(testTheme));
 });

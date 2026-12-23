@@ -180,7 +180,7 @@ it('opens the chest on the map, lights the cave after the crossing, and lets the
   const { view, round, sim } = open();
   const models = (step: number) => {
     round.step = step;
-    const r = new RecordingRenderer3D({ width: 360, height: 640, reducedMotion: true }).record({ render3d: (r3) => view.render(r3, null) });
+    const r = new RecordingRenderer3D({ width: 360, height: 592, reducedMotion: true }).record({ render3d: (r3) => view.render(r3, null) });
     return { count: r.batches.filter(({ model, count }) => model && count > 0).length, cave: r.look!.lamps![0].color[0] };
   };
   const [closed, open3] = [models(0), models(1)];

@@ -22,7 +22,7 @@ const open = (name: TableName = 'treasure-island', seed = 3) => {
   };
   return { round, sim: round.sim, world: round.sim.world, view, step };
 };
-const record = (view: ReturnType<typeof solidView>, r = new RecordingRenderer3D({ width: 360, height: 640 })) => r.record({ render3d: (r3) => view.render(r3, null) });
+const record = (view: ReturnType<typeof solidView>, r = new RecordingRenderer3D({ width: 360, height: 592 })) => r.record({ render3d: (r3) => view.render(r3, null) });
 
 /** Where a place of the table is on the view. */
 const shownAt = (r: RecordingRenderer3D) => {
@@ -30,7 +30,7 @@ const shownAt = (r: RecordingRenderer3D) => {
   return (x: number, y: number, z: number): [number, number] => {
     const e = [0, 1, 2, 3].map((i) => v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]);
     const c = [0, 1, 2, 3].map((i) => p[i] * e[0] + p[4 + i] * e[1] + p[8 + i] * e[2] + p[12 + i] * e[3]);
-    return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 320];
+    return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 296];
   };
 };
 
@@ -43,7 +43,7 @@ describe('the camera', () => {
     expect(wide(0) / wide(22)).toBeLessThan(0.68);
     for (const [px, py, pz] of [[-5.62, 0.85, 21.9], [5.62, 0.85, 21.9], [0, 5, -1.6]]) {
       const [x, y] = at(px, py, pz);
-      expect(Math.min(x, 360 - x, y, 640 - y)).toBeGreaterThan(-0.01);
+      expect(Math.min(x, 360 - x, y, 592 - y)).toBeGreaterThan(-0.01);
     }
     // A ball of 15 units at the far end, and of 20 at the flippers.
     expect(at(0.36, 0, 0)[0] - at(-0.36, 0, 0)[0]).toBeGreaterThan(14);
@@ -52,7 +52,7 @@ describe('the camera', () => {
 
   it('looks from higher up on a tall screen, so that the table takes the height, and leaves room for a message over it', () => {
     const seen = (free: { x: number; y: number; width: number; height: number }) => {
-      const r = new RecordingRenderer3D({ width: 360, height: 640 });
+      const r = new RecordingRenderer3D({ width: 360, height: 592 });
       r.free = free;
       const at = shownAt(record(open().view, r));
       const [near, far, top] = [at(0, 0.85, 21.9)[1], at(0, 0, 0)[1], at(0, 5, -1.6)[1]];
@@ -60,14 +60,14 @@ describe('the camera', () => {
       expect(Math.min(...[-5.62, 5.62].map((x) => at(x, 0.85, 21.9)[0]).map((x) => Math.min(x, free.x + free.width - x)))).toBeGreaterThan(free.x - 0.01);
       return { long: near - far, over: top - free.y };
     };
-    const [short, tall] = [seen({ x: 0, y: 84, width: 360, height: 556 }), seen({ x: 0, y: -87, width: 360, height: 727 })];
+    const [short, tall] = [seen({ x: 0, y: 36, width: 360, height: 556 }), seen({ x: 0, y: -135, width: 360, height: 727 })];
     expect(tall.long / short.long).toBeGreaterThan(1.1);
     expect(tall.over).toBeGreaterThan(40);
   });
 
   it('moves by four units at most when the table is pushed, then comes back, and never with reduced motion', () => {
     const { view } = open();
-    const [lively, calm] = [false, true].map((reducedMotion) => new RecordingRenderer3D({ width: 360, height: 640, reducedMotion }));
+    const [lively, calm] = [false, true].map((reducedMotion) => new RecordingRenderer3D({ width: 360, height: 592, reducedMotion }));
     const rest = shownAt(record(view, lively))(0, 0, 11);
     view.push(1, 0);
     let most = 0;
@@ -116,7 +116,7 @@ it.each(DRAWN.flatMap((level) => TABLE_NAMES.map((name) => [level, name] as cons
 it.each([['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const)('stays under the budget of the level %s, by day and in the evening, for each step of the story', (level, most, moving) => {
   for (const theme of [testTheme, darkTestTheme]) {
     const { view, round } = open();
-    const r = new RecordingRenderer3D({ width: 360, height: 640, theme, level });
+    const r = new RecordingRenderer3D({ width: 360, height: 592, theme, level });
     for (let step = 0; step < 4; step++) {
       round.step = step;
       round.told = step === 3;
@@ -201,7 +201,7 @@ describe('what moves', () => {
 
   it('shows only ends with reduced motion: no spark, no trail, the same picture whatever the time', () => {
     const { view, sim } = open();
-    const r = new RecordingRenderer3D({ width: 360, height: 640, reducedMotion: true });
+    const r = new RecordingRenderer3D({ width: 360, height: 592, reducedMotion: true });
     const seen = () => JSON.stringify(record(view, r).shapes().map(({ position, color, glow }) => [position, color, glow]));
     const rest = seen();
     sim.events.push({ type: 'hit', id: 'chest', x: -4, z: 12, speed: 9, ball: null });

@@ -7,7 +7,7 @@ import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
 import { COMMON_FR as TEXTS } from './texts';
-import { createView2D } from './view2d';
+import { createView2D, VIEW } from './view2d';
 import { createView3D } from './view3d';
 
 const LEVEL: Readonly<Record<string, LevelName>> = { facile: 'calm', moyen: 'classic', difficile: 'quick' };
@@ -210,7 +210,7 @@ const module: GameModule = {
     learning: TEXTS.learning,
     rules: [...TEXTS.rules],
     players: 1,
-    view: { width: 360, height: 640 },
+    view: VIEW,
     categories: ['adresse'],
     // Aim and reflexes, with a story as the reward.
     educational: false,
@@ -231,18 +231,18 @@ const module: GameModule = {
       { id: 'vue', label: TEXTS.options.vue, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
     ],
     tutorial: [
-      step(0, 'launcher', { x: 276, y: 440, width: 82, height: 190 }, 'launched'),
-      step(1, 'left', { x: 48, y: 420, width: 122, height: 200 }, 'left'),
-      step(2, 'right', { x: 176, y: 420, width: 112, height: 200 }, 'right'),
-      step(3, 'goal', { x: 36, y: 340, width: 96, height: 106 }, 'goal', { doigts: 'ensemble' }),
-      step(4, 'push', { x: 60, y: 200, width: 230, height: 260 }, 'pushed'),
+      step(0, 'launcher', { x: 276, y: 392, width: 82, height: 190 }, 'launched'),
+      step(1, 'left', { x: 48, y: 372, width: 122, height: 200 }, 'left'),
+      step(2, 'right', { x: 176, y: 372, width: 112, height: 200 }, 'right'),
+      step(3, 'goal', { x: 36, y: 292, width: 96, height: 106 }, 'goal', { doigts: 'ensemble' }),
+      step(4, 'push', { x: 60, y: 152, width: 230, height: 260 }, 'pushed'),
     ],
   },
   create,
   scene: SceneRenderer,
   cover: {
     seed: 3,
-    area: { x: 40, y: 40, size: 280 },
+    area: { x: 40, y: 0, size: 280 },
     play({ press, wait }) {
       press('primary');
       wait(2.2);

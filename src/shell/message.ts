@@ -5,6 +5,8 @@ export const READ = 3400;
 export const READ_LONG = 6000;
 /** Letters of a long message. */
 const LONG = 40;
+/** Letters that two lines hold on the narrowest phone, in the smaller writing of a long message. */
+export const TWO_LINES = 66;
 
 /** What a game says, and who plays, when it has turns. */
 export interface Told {
@@ -26,6 +28,12 @@ export interface RoundMessage {
   stop(): void;
 }
 
+const lettersOf = ({ status, hint }: Told) => [...status, ...hint].length;
+
+/** What is read at once. A help that does not fit under the sentence comes after it: a message never takes a third line, over the board. */
+const partsOf = (told: Told): readonly Told[] =>
+  (told.status && told.hint && lettersOf(told) > TWO_LINES ? [{ ...told, hint: '' }, { ...told, status: '' }] : [told]);
+
 /** Two sentences that differ only by their numbers say the same thing: a count that goes down is not news. */
 const kindOf = ({ status, hint }: Told) => `${status}\n${hint}`.replace(/\d+/g, '#');
 
@@ -38,6 +46,7 @@ export function createRoundMessage(busy = false): RoundMessage {
   const shown = signal<Told | null>(null);
   const read = new Set<string>();
   let latest: Told | null = null;
+  let part = 0;
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** When it came, or came back from behind the pause. */
@@ -48,12 +57,14 @@ export function createRoundMessage(busy = false): RoundMessage {
     const told = shown.peek();
     if (!told || held) return;
     since = Date.now();
-    timer = setTimeout(() => (shown.value = null), [...told.status, ...told.hint].length > LONG ? READ_LONG : READ);
+    timer = setTimeout(next, lettersOf(told) > LONG ? READ_LONG : READ);
   };
-  const show = (told: Told | null) => {
-    shown.value = told;
+  const show = (told: Told | null, from = 0) => {
+    part = from;
+    shown.value = told && (told.status || told.hint) ? partsOf(told)[part] ?? null : null;
     wait();
   };
+  const next = () => show(latest, part + 1);
   return {
     shown,
     tell(told) {
@@ -61,23 +72,27 @@ export function createRoundMessage(busy = false): RoundMessage {
       latest = told;
       const kind = kindOf(told);
       if (before && kind === kindOf(before)) {
-        if (shown.peek()) shown.value = told; // the count, in its place: the time goes on
+        if (shown.peek()) shown.value = partsOf(told)[part] ?? null; // the count, in its place: the time goes on
         return;
       }
       // The sentence above it has gone, and the capsule says the rest: no news.
       if (before && !told.status && told.hint === before.hint) {
-        if (shown.peek()) shown.value = told;
+        const now = shown.peek();
+        if (now?.hint) [shown.value, part] = [told, 0];
+        else if (now) show(told);
         return;
       }
       const known = before !== null && before.turn !== told.turn && read.has(kind);
       read.add(kind);
-      show(known || !(told.status || told.hint) ? null : told);
+      show(known ? null : told);
     },
     close() {
-      const left = busy && shown.peek() && !held ? READ - (Date.now() - since) : 0;
-      if (left <= 0) return show(null);
+      if (!busy) return show(null);
+      if (!shown.peek() || held) return;
+      const left = READ - (Date.now() - since);
+      if (left <= 0) return next();
       clearTimeout(timer);
-      timer = setTimeout(() => (shown.value = null), left);
+      timer = setTimeout(next, left);
     },
     again: () => show(latest),
     hold(value) {

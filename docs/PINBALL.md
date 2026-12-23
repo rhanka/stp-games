@@ -122,7 +122,7 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 | Target | (0, 0, 11) |
 | Points that must stay in view | (-5.62, 0.85, 21.9), (5.62, 0.85, 21.9), (0, 5, -1.6): the near corners of the frame and the top of the far scenery |
 | Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 72, 360 x 556 |
-| Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 56 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 and on a computer |
+| Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 60 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 and on a computer |
 
 | On a phone of 360 x 640 (computed) | y | px for one unit | ball |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ back 200 ms before the ball is free. Never with reduced motion.
 
 ### 3.3 2D view
 
-The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 66 + 26 z, a ball of 19 px. Same colours as the 3D floor, flat
+The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
 shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
 same arrow. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 

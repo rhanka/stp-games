@@ -125,10 +125,10 @@ describe('the flat view', () => {
       for (const s of round.sim.world.solids) {
         if (s.floor !== 0 || (s.part && !round.sim.on[s.part.index]) || s.part?.kind === 'target') continue;
         if ((s.k === 0 && s.r > 0) || s.k === 3) {
-          const seen = lines.some(([x1, y1, x2, y2]) => near(x1, 180 + 26 * s.ax) && near(y1, 66 + 26 * s.az) && near(x2, 180 + 26 * s.bx) && near(y2, 66 + 26 * s.bz));
+          const seen = lines.some(([x1, y1, x2, y2]) => near(x1, 180 + 26 * s.ax) && near(y1, 18 + 26 * s.az) && near(x2, 180 + 26 * s.bx) && near(y2, 18 + 26 * s.bz));
           expect(seen, `${name}: a wall at ${s.ax}, ${s.az}`).toBe(true);
         } else if (s.k === 2) {
-          expect(discs.some(([x, y]) => near(x, 180 + 26 * s.cx) && near(y, 66 + 26 * s.cz)), `${name}: a disc at ${s.cx}, ${s.cz}`).toBe(true);
+          expect(discs.some(([x, y]) => near(x, 180 + 26 * s.cx) && near(y, 18 + 26 * s.cz)), `${name}: a disc at ${s.cx}, ${s.cz}`).toBe(true);
         }
       }
     }
@@ -139,7 +139,7 @@ describe('the flat view', () => {
     const round = createRound(world);
     const r = createRecordingRenderer(meta.view);
     flatView(round).render(r, null);
-    const ends = r.calls.flatMap((call) => (call.method === 'line' ? [[(call.args[0] - 180) / 26, (call.args[1] - 66) / 26], [(call.args[2] - 180) / 26, (call.args[3] - 66) / 26]] : []));
+    const ends = r.calls.flatMap((call) => (call.method === 'line' ? [[(call.args[0] - 180) / 26, (call.args[1] - 18) / 26], [(call.args[2] - 180) / 26, (call.args[3] - 18) / 26]] : []));
     for (const s of world.solids.filter((q) => q.k === 1 && q.r !== 5)) {
       for (const [dx, dz] of [[s.sx, s.sz], [s.ex, s.ez]]) {
         expect(ends.some(([x, z]) => Math.abs(x - s.cx - s.r * dx) < 0.001 && Math.abs(z - s.cz - s.r * dz) < 0.001)).toBe(true);
@@ -186,7 +186,7 @@ it('shows the ball that plays on its picture', () => {
   const r = createRecordingRenderer(meta.view);
   game.render(r);
   expect(game.status.value).toMatch(/^Le coffre du marin/);
-  expect(area).toEqual({ x: 40, y: 40, size: 280 });
+  expect(area).toEqual({ x: 40, y: 0, size: 280 });
 });
 
 describe('the tutorial', () => {

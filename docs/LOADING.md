@@ -141,7 +141,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 108.8 |
+| Page, with its scripts, styles and two fonts | 109.1 |
 | The 3D part | 19.5 |
 | Painted pictures by day, with the 22 boxes | 265.3 |
 | Painted pictures in the evening, with the same boxes | 271.7 |

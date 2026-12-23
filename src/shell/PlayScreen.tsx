@@ -94,7 +94,7 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
           message={(
             <>
               <ViewNews paused={phase === 'paused'} />
-              {phase !== 'ended' && <Toast message={message} />}
+              {phase !== 'ended' && !viewNews.value && <Toast message={message} />}
             </>
           )}
         />
@@ -118,14 +118,18 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
   return message;
 }
 
-/** The message of the moment. The status says the same to the screen readers. */
+/** Letters that one line of the toast holds on the narrowest phone, in the writing of the theme. */
+const ONE_LINE = 30;
+
+/** The message of the moment. A long one is written smaller, on two lines. The status says the same to the screen readers. */
 function Toast({ message }: { message: RoundMessage }) {
   const told = message.shown.value;
   if (!told) return null;
+  const { status, hint } = told;
   return (
-    <div class="g-toast" aria-hidden="true">
-      {told.status && <p>{told.status}</p>}
-      {told.hint && <p class="g-more">{told.hint}</p>}
+    <div class={hint || status.length > ONE_LINE ? 'g-toast g-long' : 'g-toast'} aria-hidden="true">
+      {status && <p>{status}</p>}{hint && status && ' '}
+      {hint && <p class="g-more">{hint}</p>}
     </div>
   );
 }
@@ -136,5 +140,5 @@ function ViewNews({ paused }: { paused: boolean }) {
   useEffect(() => expireNews(paused), [news, paused]);
   // Leaving the round is enough: the next one does not say it again.
   useEffect(() => () => void (viewNews.value = null), []);
-  return <div class="view-news" role="status">{news && <p class="g-toast">{news}</p>}</div>;
+  return <div class="view-news" role="status">{news && <p class="g-toast g-long">{news}</p>}</div>;
 }

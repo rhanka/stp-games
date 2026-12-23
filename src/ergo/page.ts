@@ -2,7 +2,7 @@
  * Finds the defects of what the shell shows around the canvas, on the real page: texts and controls of HTML.
  * `readPage` needs a DOM; the rules below it are pure. docs/ERGONOMICS.md describes them and their limits.
  */
-import { type Defect, LIMITS } from './check';
+import { type Defect, LIMITS, MESSAGE_ROOM } from './check';
 import type { Box } from './shapes';
 
 export interface PageText {
@@ -145,7 +145,8 @@ export function endBoard(view: Size): Size | null {
   panel.append(title, message, actions);
   body.append(panel);
   try {
-    return fitted({ width: stage.clientWidth, height: stage.clientHeight }, view);
+    const { clientWidth: width, clientHeight: height } = stage;
+    return fitted({ width, height: height > width ? height - MESSAGE_ROOM : height }, view);
   } finally {
     panel.remove();
   }

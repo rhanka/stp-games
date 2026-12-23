@@ -255,7 +255,7 @@ export interface Palette {
   meadow: Color;
 }
 
-export function createPalette(theme: Theme): Palette {
+function createPalette(theme: Theme): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   return {
     petal: mix(theme.pieces[7], theme.background, 0.22),
@@ -272,6 +272,15 @@ export function createPalette(theme: Theme): Palette {
     sky: mix(theme.pieces[0], theme.background, 0.8),
     meadow: mix(theme.pieces[4], theme.background, 0.82),
   };
+}
+
+const palettes = new WeakMap<Theme, Palette>();
+
+/** The palette of a theme, mixed once and kept: a frame builds none. */
+export function paletteFor(theme: Theme): Palette {
+  let palette = palettes.get(theme);
+  if (!palette) palettes.set(theme, (palette = createPalette(theme)));
+  return palette;
 }
 
 const GROUND_TOP = 196;
@@ -355,7 +364,7 @@ function drawFlower(r: Renderer, p: Palette, info: ViewInfo): void {
 
 /** The 2D flower scene. Clears the canvas; the 3D view replaces this with its own scene. */
 export function drawScene(r: Renderer, info: ViewInfo): void {
-  const p = createPalette(r.theme);
+  const p = paletteFor(r.theme);
   r.clear(p.sky);
   // Sky decor: a soft sun and two clouds.
   r.circle(316, 36, 15, mix(r.theme.pieces[5], r.theme.background, 0.35));
@@ -549,7 +558,7 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
  * In 3D it paints the lower background first (the shell must not clear over the scene).
  */
 export function drawUI(r: Renderer, info: ViewInfo): void {
-  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, createPalette(r.theme).meadow);
+  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, paletteFor(r.theme).meadow);
   drawClue(r, info);
   drawSlots(r, info);
   if (info.state.mode === 'deviner') drawKeyboard(r, info);

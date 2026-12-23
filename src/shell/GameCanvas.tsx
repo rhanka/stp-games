@@ -10,7 +10,7 @@ import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
-import { type Placed, type Size, placeBoard, placeForHands } from './placeBoard';
+import { type Placed, type Size, placeBoard, placeForHands, TOAST } from './placeBoard';
 
 interface GameCanvasProps {
   meta: GameMeta;
@@ -37,6 +37,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
   const canvas = useRef<HTMLCanvasElement>(null);
   const beside = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
+  const says = message !== undefined;
 
   useEffect(() => {
     const element = canvas.current!;
@@ -96,7 +97,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       const row = measure(false);
       const shown = row.width > 0 && row.height > 0;
       const placed = hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2)
-        : shown ? placeBoard(stage, view, row, measure(true)) : placeBoard(stage, view);
+        : shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says);
       const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
       buttons.classList.toggle('stage-column', controls !== null && controls.at !== 'below');
@@ -107,6 +108,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       said.style.top = `${message.top}px`;
       said.style.height = `${message.height}px`;
       said.style.width = message.width === undefined ? '' : `${message.width}px`;
+      said.classList.toggle('stage-low', message.height < TOAST);
       return placed;
     };
 
@@ -211,7 +213,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       renderer.dispose();
       session.block(null);
     };
-  }, [meta, session]);
+  }, [meta, session, says]);
 
   return (
     <div class="stage" ref={stage}>

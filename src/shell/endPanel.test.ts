@@ -81,7 +81,10 @@ it('proposes the level under after a loss, never chosen in advance', async () =>
   expect(started.map(({ niveau }) => niveau)).toEqual(['difficile', 'difficile']);
   await end(lost);
   await act(() => { choose('Essayer en Moyen'); });
-  await push('Rejouer');
+  // The main button says what it will do.
+  expect(all('button').map((button) => button.textContent)).toContain('Jouer en Moyen');
+  expect(all('button').map((button) => button.textContent)).not.toContain('Rejouer');
+  await push('Jouer en Moyen');
   expect(started.map(({ niveau }) => niveau)).toEqual(['difficile', 'difficile', 'moyen']);
   // The start screen shows the level that is now played.
   await end(lost);
