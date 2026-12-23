@@ -207,4 +207,16 @@ describe('the tutorial', () => {
       tutorial.stop();
     }
   });
+  it('takes a slide upwards as a push, whenever it comes', () => {
+    for (let wait = 0; wait < 12; wait += 0.5) {
+      const { tutorial, run, send } = at(4);
+      run(wait);
+      send({ type: 'pointer', phase: 'down', x: 180, y: 320, finger: 0 });
+      run(0.15);
+      send({ type: 'pointer', phase: 'up', x: 180, y: 216, finger: 0 });
+      send({ type: 'swipe', direction: 'up' });
+      expect(tutorial.completed.peek(), `after ${wait} s`).toBe(true);
+      tutorial.stop();
+    }
+  });
 });
