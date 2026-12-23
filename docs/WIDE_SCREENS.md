@@ -57,7 +57,7 @@ the frames instead, in `e2e/wide/cost.qa.ts`. Take short series: each picture is
 as wide as the stage makes it: 540 high, it is 874 wide at 1280 x 800, 974 at 1280 x 720 and 726 at 1024 x 768. Upright, nothing changes: the box is `meta.view`.
 
 1. `placeWide` in `src/shell/placeBoard.ts` lays out the stage. In a round the bar lies over the two upper corners: the pause, the
-   capsule under it, then the message at the left; the help and the buttons of the view at the right. The stage gains the 60 px of the bar. In a lesson the
+   button of the voice beside it, the capsule under it, then the message at the left; the help and the buttons of the view at the right. The stage gains the 60 px of the bar. In a lesson the
    bar stays above, with its sentence.
 2. The game is told with `fit(shape)`, before its first picture, at each change, and after each new round. `shape.over` says how far
    down the pieces of the page go in the two corners, in logical units: no button of the game goes there. A finger is given in the same box.
@@ -159,11 +159,11 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 | Upright box, with its buttons and texts | 39.5 | 35.1 | 47.4 |
 | Now in 3D, the place of the cube while it turns | 50.8 | 45.5 | 46.7 |
 | In 3D, the cube at rest alone | 33.0 | 29.6 | 30.3 |
-| Now in 2D, around the six faces laid open | 48.1 | 49.0 | 46.7 |
+| Now in 2D, around the six faces laid open | 46.6 | 47.2 | 46.1 |
 
 - **3D**: `field` is the outline of all that the layers go through when they turn. A solid seen from a corner does not fill a square: at rest, with all the height of 1280 x 720, it
   could not have 45 %. The camera leaves room for these turns up to the edge of the stage, and nothing is ever drawn there.
-- **2D**: `field` goes around the cross of the six faces. The four hollows count, because a finger that slides there turns the whole cube. A tile is 73 px wide at 1280 x 800, for 38 in the
+- **2D**: `field` goes around the cross of the six faces. The four hollows count, because a finger that slides there turns the whole cube. A tile is 72 px wide at 1280 x 800, for 38 in the
   upright box. The buttons are in the hollow under the back face, and the front face is as near the middle of the screen as they allow.
 - **Columns**: the message and the small drawing of the six faces at the left; the clock, then the buttons or the twelve turns at the right. With the twelve turns, the three buttons
   go under the message. The flat view keeps the clock at the left, over the message.

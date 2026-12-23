@@ -37,6 +37,8 @@ export interface Room extends Box { readonly over: { readonly left: number; read
 const OPEN = { left: 0, right: 0 };
 /** Of the edge of a wide box, then between a column and the cube. */
 const [EDGE, APART] = [6, 4];
+/** Around the flat cube: its edges are straight, and as long as those of the pieces beside it. */
+const CLEAR = 9;
 /** Width of the solid cube with its layers on their way, for a height of 1: view3d.ts. */
 export const TURNING = 1.0323;
 /** Of the pieces of the page at the left, the pause and the capsule. The rest is the message, which the game writes itself in its column. */
@@ -63,9 +65,9 @@ function largestNet({ width, height }: Pick<Box, 'width' | 'height'>, left: numb
     const [wide, high] = [NET_SIZE.width * cell, NET_SIZE.height * cell];
     const most = width - EDGE - wide;
     if (most < left) continue;
-    const at = Math.max(left, Math.min(most, width / 2 - 4.7 * cell, 2 * (y - APART - 4 - high) + x - 6.2 * cell));
+    const at = Math.max(left, Math.min(most, width / 2 - 4.7 * cell, 2 * (y - CLEAR - 4 - high) + x - 6.2 * cell));
     // The outline goes down from the foot of the lower face to the back one: two units aside for one up.
-    const foot = y - APART + (x - APART >= at + wide ? Infinity : Math.max(0, x - at - 6.2 * cell) / 2);
+    const foot = y - CLEAR + (x - CLEAR >= at + wide ? Infinity : Math.max(0, x - at - 6.2 * cell) / 2);
     const top = Math.min((height - high) / 2, foot - high);
     if (top >= 4) return { x: at, y: top, width: wide, height: high };
   }
@@ -85,7 +87,7 @@ function wide({ x, y, width, height, over }: Room, padded: boolean, flat: boolea
   const columns = flat && !low ? 4 : 3;
   const pad = padded ? padIn(right, foot, hand, key, columns) : [];
   const keys = stack(right, foot, hand, key);
-  const cube = flat ? largestNet({ width, height }, EDGE + side + APART, right, (padded ? pad[0].y - (low ? key + GAP : 0) : keys[0].y)) : { x: (width - middle) / 2, y: 0, width: middle, height };
+  const cube = flat ? largestNet({ width, height }, EDGE + side + CLEAR, right, (padded ? pad[0].y - (low ? key + GAP : 0) : keys[0].y)) : { x: (width - middle) / 2, y: 0, width: middle, height };
 
   const top = over.left * CAPSULE + EDGE;
   const clock = { x: right, y: over.right + EDGE, width: hand, height: 108 };
