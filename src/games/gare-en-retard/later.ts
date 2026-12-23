@@ -274,7 +274,7 @@ export function portrait(r: Renderer, x: number, y: number, s: number, who: numb
 
 const grenier: Picture = {
   spots: {
-    'voir-portraits': { x: 14, y: 56, width: 122, height: 52 }, noms: { x: 14, y: 110, width: 122, height: 44 },
+    'voir-portraits': { x: 14, y: 56, width: 122, height: 52 }, noms: { x: 14, y: 110, width: 122, height: 50 },
     'lire-carnet': { x: 140, y: 112, width: 60, height: 62 }, volets: BLIND, 'lire-reglement': BLIND,
   },
   draw(r, see) {
@@ -712,7 +712,7 @@ const arrivee: Picture = {
       if (Math.abs(x - 184) > 38) person(r, x, 172 + (i % 3) * 4 - hop, 0.98 + (i % 3) * 0.08, see, { coat: coats[i % 6], hair: hairs[(i * 3) % 4], skin: skins[(i * 5 + 1) % 4], arms: i % 3 === 0 ? 'up' : i % 3 === 1 ? 'wave' : 'down' });
     }
     person(r, 186, 184, 1.55, see, { coat: '#e2574c', hair: '#5a2b1e', skin: '#d79f78', arms: 'up' });
-    r.poly([178, 112, 194, 112, 186, 97], ink('#ffc54d'));
+    r.poly([179, 97, 193, 97, 186, 79], ink('#ffc54d')); // a paper hat
     goat(r, 268, 198, 1.2, see, false, false);
     for (let i = 0; i < 60; i++) {
       const t = (grain(i, 12) + see.time * 0.09) % 1;
@@ -773,12 +773,13 @@ const closer: Record<string, Picture> = {
   'pres-barometre': {
     draw(r, see) {
       cloth(r, ink('#5a5238'), LAMP);
-      const [x, y] = [180, 92];
-      r.circle(x + 4, y + 7, 92, faded(DARK, 0.5));
-      r.circle(x, y, 90, ink('#4a2c18'));
-      r.circle(x, y, 82, BRASS);
-      r.circle(x, y, 78, blend(BRASS, DARK, 0.35));
-      r.circle(x, y, 74, PAPER);
+      const [x, y] = [180, 112]; // clear of the capsule on a phone, and of the sheet on a wide screen
+      const u = 0.74;
+      r.circle(x + 4, y + 6, 92 * u, faded(DARK, 0.5));
+      r.circle(x, y, 90 * u, ink('#4a2c18'));
+      r.circle(x, y, 82 * u, BRASS);
+      r.circle(x, y, 78 * u, blend(BRASS, DARK, 0.35));
+      r.circle(x, y, 74 * u, PAPER);
       const still = see.has('se-retourner');
       const notch = 0.21;
       const mark = -0.95;
@@ -786,36 +787,36 @@ const closer: Record<string, Picture> = {
       for (let i = -2; i < 15; i++) {
         const a = angleOf(i);
         const long = i % 5 ? 8 : 13;
-        r.line(x + Math.cos(a) * 68, y + Math.sin(a) * 68, x + Math.cos(a) * (68 - long), y + Math.sin(a) * (68 - long), i % 5 ? 1.4 : 2.4, DARK);
+        r.line(x + Math.cos(a) * 68 * u, y + Math.sin(a) * 68 * u, x + Math.cos(a) * (68 - long) * u, y + Math.sin(a) * (68 - long) * u, i % 5 ? 1.4 : 2.4, DARK);
       }
       const sunk = still ? 7 : 4 + Math.min(1.6, see.time * 0.12);
-      if (still) for (let i = 1; i <= Math.min(7, Math.floor(see.time * 2.2)); i++) r.circle(x + Math.cos(angleOf(i)) * 51, y + Math.sin(angleOf(i)) * 51, 4, ink('#d5533b'));
+      if (still) for (let i = 1; i <= Math.min(7, Math.floor(see.time * 2.2)); i++) r.circle(x + Math.cos(angleOf(i)) * 51 * u, y + Math.sin(angleOf(i)) * 51 * u, 4 * u, ink('#d5533b'));
       // A sun, and the storm that the hand comes near to.
-      r.circle(x + 26, y + 22, 7, ink('#d59a2c'));
-      for (let i = 0; i < 8; i++) r.line(x + 26 + Math.cos(i * 0.785) * 10, y + 22 + Math.sin(i * 0.785) * 10, x + 26 + Math.cos(i * 0.785) * 14, y + 22 + Math.sin(i * 0.785) * 14, 1.6, ink('#d59a2c'));
-      for (const [dx, dy, s] of [[-34, 24, 8], [-25, 20, 10], [-16, 25, 8]]) r.circle(x + dx, y + dy, s, ink('#56607a'));
-      strand(r, [[x - 24, y + 31], [x - 29, y + 39], [x - 23, y + 38], [x - 28, y + 47]], 2.2, ink('#d59a2c'));
+      r.circle(x + 26 * u, y + 22 * u, 7 * u, ink('#d59a2c'));
+      for (let i = 0; i < 8; i++) r.line(x + 26 * u + Math.cos(i * 0.785) * 10 * u, y + 22 * u + Math.sin(i * 0.785) * 10 * u, x + 26 * u + Math.cos(i * 0.785) * 14 * u, y + 22 * u + Math.sin(i * 0.785) * 14 * u, 1.6, ink('#d59a2c'));
+      for (const [dx, dy, s] of [[-34, 24, 8], [-25, 20, 10], [-16, 25, 8]]) r.circle(x + dx * u, y + dy * u, s * u, ink('#56607a'));
+      strand(r, [[-24, 31], [-29, 39], [-23, 38], [-28, 47]].map(([dx, dy]) => [x + dx * u, y + dy * u] as [number, number]), 2, ink('#d59a2c'));
       const [gold, black] = [mark, angleOf(sunk)];
-      r.line(x, y, x + Math.cos(gold) * 62, y + Math.sin(gold) * 62, 4, ink('#d59a2c'));
-      r.circle(x + Math.cos(gold) * 60, y + Math.sin(gold) * 60, 5, ink('#d59a2c'));
-      r.line(x - Math.cos(black) * 16, y - Math.sin(black) * 16, x + Math.cos(black) * 58, y + Math.sin(black) * 58, 5, DARK);
-      r.circle(x, y, 8, BRASS);
-      strand(r, bend([x - 62, y - 14], [x - 54, y - 56], [x - 12, y - 64], 12), 6, [1, 1, 1, 0.35], 2);
+      r.line(x, y, x + Math.cos(gold) * 62 * u, y + Math.sin(gold) * 62 * u, 4, ink('#d59a2c'));
+      r.circle(x + Math.cos(gold) * 60 * u, y + Math.sin(gold) * 60 * u, 5 * u, ink('#d59a2c'));
+      r.line(x - Math.cos(black) * 16 * u, y - Math.sin(black) * 16 * u, x + Math.cos(black) * 58 * u, y + Math.sin(black) * 58 * u, 5, DARK);
+      r.circle(x, y, 8 * u, BRASS);
+      strand(r, bend([x - 62 * u, y - 14 * u], [x - 54 * u, y - 56 * u], [x - 12 * u, y - 64 * u], 12), 5, [1, 1, 1, 0.35], 2);
       vignette(r, DARK, 0.5);
     },
   },
   'pres-autocollants': {
     draw(r) {
       cloth(r, ink('#4a4a50'), LAMP);
-      suitcase(r, 180, 102, 3.1, false);
-      for (const [which, dx, dy] of STICKERS) sticker(r, which, 180 + dx * 3.1, 102 + dy * 3.1 + 6, 2.9);
+      suitcase(r, 180, 110, 2.9, false);
+      for (const [which, dx, dy] of STICKERS) sticker(r, which, 180 + dx * 2.9, 110 + dy * 2.9 + 6, 2.7);
       vignette(r, DARK, 0.45);
     },
   },
   'pres-portraits': {
     draw(r) {
       cloth(r, ink('#4c4152'), LAMP);
-      VIEWS.forEach((view, i) => portrait(r, 57 + i * 82, 92, 2.9, i, view));
+      VIEWS.forEach((view, i) => portrait(r, 60 + i * 80, 98, 2.7, i, view));
       vignette(r, DARK, 0.45);
     },
   },
@@ -852,7 +853,7 @@ const closer: Record<string, Picture> = {
     draw(r, see) {
       shadeDown(r, WORLD.left, WORLD.top, WIDE, TALL, [[0, ink('#1b1417')], [1, ink('#4a2a20')]], 50);
       glow(r, 180, 200, 200, ink('#ff9d55'), 0.4);
-      plumbing(r, 32, 30, 2.02, see.has('vannes'), see);
+      plumbing(r, 58, 72, 1.6, see.has('vannes'), see);
       vignette(r, DARK, 0.4);
     },
   },

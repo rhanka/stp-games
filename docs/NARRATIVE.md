@@ -209,7 +209,7 @@ A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and 
 | `set` | a wheel, a crank or a key turned with the finger | `right: { turns }`, 1 to 6 |
 | `set` and `code` with `right: 'answer'` | the slots of the question: see "Six looks" | the step itself |
 | the same, `control: 'discs'` | round discs that a finger turns, the chosen picture under a mark | an icon for each option |
-| the same, `control: 'taps'` | handles, a quarter of a turn from shut to open; a needle shows what is left once every clue is known | an icon for each slot, `weighs` |
+| the same, `control: 'taps'` | handles, a quarter of a turn from shut to open; a level shows what is left once every clue is known | an icon for each slot, `weighs` |
 | `look` | a picture on the whole sheet | `picture`, `alt` |
 | `move` | a light over a dark picture, until each thing has been seen | `picture`, `alt`, `finds`: `x` and `y` from 0 to 100, and a name |
 | `move`, `how: 'reach'` | a thing that hangs, led by the finger to its place | the same, one find, and `from` |

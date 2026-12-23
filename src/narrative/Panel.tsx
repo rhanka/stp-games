@@ -186,6 +186,12 @@ function Steps({ table, act, open }: Props & { open: Open }) {
       </button>
     );
   };
+  /** Its name would lie over the one of the place just below, which is written at the top. */
+  const crowded = (spot: (typeof spots)[string]) => placed.some(({ step: { id } }) => {
+    const { x, y, width, height } = spots[id];
+    const gap = y - spot.y - spot.height;
+    return y + height > LOW && gap > -4 && gap < 14 && x < spot.x + spot.width && spot.x < x + width;
+  });
   const part = (value: number, whole: number) => `${(value / whole) * 100}%`;
   return (
     <>
@@ -194,7 +200,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
           {placed.map((offer) => {
             const { x, y, width, height } = spots[offer.step.id];
             return (
-              <li key={offer.step.id} class={y + height > LOW ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
+              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
             );
           })}
         </ul>
@@ -372,6 +378,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
     <>
       {ask.look !== 'sentence' && <p>{say(ask.text)}</p>}
       {ask.look === 'dials' ? (move?.control ? <Discs {...parts} control={move.control} /> : <Dials {...parts} />) : isOrder ? <Order {...parts} /> : ask.look === 'beats' ? <Beats {...parts} /> : <Slots {...parts} />}
+      {move?.weighs && ready(play, step) && <Level weighs={move.weighs} ask={ask} answer={answer} />}
       <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}{twice && texts.twice}</p>
       <footer>
         <p class={ready(play, step) ? 'n-ready' : 'n-missing'}>{ready(play, step) ? texts.ready : texts.notReady}{play.timed && <small> {!ready(play, step) ? texts.freeTry : price ? texts.costs(price) : texts.limit}</small>}</p>
@@ -544,6 +551,17 @@ function Discs({ table, act, ask, answer, change, nameOf, control }: AskProps & 
   );
 }
 
+/** What the open taps leave, in tonnes. */
+function Level({ weighs, ask, answer }: { weighs: NonNullable<Move['weighs']>; ask: Question; answer: Answer }) {
+  const left = ask.slots.reduce((sum, { id, options }) => (answer[id] === (options ?? ask.options)?.[0] ? sum : sum - weighs.of[id]), weighs.full);
+  return (
+    <p class="n-level" role="status">
+      <span aria-hidden="true">{Array.from({ length: weighs.full }, (_, index) => <i key={index} class={index < left ? 'n-full' : undefined} />)}</span>
+      {left} t
+    </p>
+  );
+}
+
 function Order({ table, act, ask, answer, change, nameOf }: AskProps) {
   const row = ask.slots.map(({ id }) => answer[id]);
   /** The focus goes with what moves. */
@@ -654,7 +672,7 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
       <p class={lacks ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
-      {gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}
+      {gained.length > 0 && <div class="n-gains">{gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}</div>}
       <button type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button>
     </>
   );

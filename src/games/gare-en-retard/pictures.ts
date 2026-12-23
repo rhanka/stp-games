@@ -287,8 +287,15 @@ const buffet: Picture = {
       for (let i = 0; i < 9; i++) r.line(116 + i * 15, 131, 113 + i * 15.6, 137, 1.4, ink('#5f86a8'));
       CUPS.forEach((which, i) => cup(r, 124 + i * 25, 134 - (i % 2), which, 1.25));
     } else {
-      r.rect(176, 104, 26, 17, PAPER);
-      for (const [dy, k] of [[4, 0], [8.5, 1], [13, 2]]) r.circle(189, 104 + dy, 1.5 + 0.2 * k, DARK);
+      // The note behind the cups: a crescent, a round, a star.
+      r.rect(176, 100, 24, 31, PAPER);
+      r.circle(188, 106.5, 3.4, DARK);
+      r.circle(189.8, 105.6, 3, PAPER);
+      r.circle(188, 116, 3, DARK);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + i * 1.2566;
+        r.poly([188 + Math.cos(a) * 4, 125.5 + Math.sin(a) * 4, 188 + Math.cos(a + 1.6) * 1.8, 125.5 + Math.sin(a + 1.6) * 1.8, 188 + Math.cos(a - 1.6) * 1.8, 125.5 + Math.sin(a - 1.6) * 1.8], DARK);
+      }
     }
     // The fridge.
     r.rect(284, 54, 58, 128, ink('#5a3a2c'), { radius: 7 });
