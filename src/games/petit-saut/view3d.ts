@@ -19,7 +19,7 @@ import { poseHero } from './motion';
 import {
   CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
 } from './rules';
-import { DIVE_DEPTH, HEIGHTS, type Stage } from './stage';
+import { DIVE_DEPTH, HEIGHTS, LAMP, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { BOLD, drawControls, drawRecord, LABEL_SIZE, scatter } from './view';
@@ -389,13 +389,16 @@ export function createView3D(world: World, init: ViewInit): View3D {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
           put(r3, built, x, y, z, backwards, step);
-          // A lamp in front shows what comes through the veil, and which way it goes.
-          if (stage.veil > 0.3) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + 0.3), y + 0.02, z, 0.42, 0.012, tones.glow);
+          drawLamp(r3, item, x, y, z, backwards, 1);
         } else {
           drawFloat(r3, built, item, x, z, backwards, still, i);
         }
       }
     }
+  };
+
+  const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, backwards: boolean, size: number) => {
+    if (stage.veil > LAMP.veil) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
   };
 
   const drawFloat = (r3: Renderer3D, built: Built, item: Item, x: number, z: number, backwards: boolean, still: boolean, i: number) => {
@@ -405,6 +408,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const ridden = !hog.hop && -z === hog.row && Math.abs(hog.x - x) < item.size / 2 + 0.2 && !world.end;
       const bob = still ? 0 : Math.sin(stage.clock * 1.8 + i * 1.7 - z) * 0.012 - (ridden ? 0.05 * Math.max(0, 1 - stage.moment.landed * 3) : 0);
       put(r3, built, x, bob - depth * DIVE_DEPTH, z, backwards);
+      // It goes out with a back that dives.
+      drawLamp(r3, item, x, HEIGHTS.stream, z, backwards, 1 - depth);
     }
     if (!item.dive) return;
     // Bubbles all around before it goes: seen without colours, and long enough to leave.
