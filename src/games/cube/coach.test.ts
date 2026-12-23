@@ -115,7 +115,7 @@ describe('the positions of the lessons', () => {
   });
 
   it('are found even when chance always says the same thing', () => {
-    for (const value of [0, 0.5, 0.999]) for (const step of STEPS) for (const part of [0, 4]) expect(progressOf(lessonCube(() => value, step, part))).toMatchObject({ step, held: true });
+    for (const value of [0, 0.5, 0.999]) for (const step of STEPS) for (const part of [0, 1, 2, 3, 4]) expect(progressOf(lessonCube(() => value, step, part))).toMatchObject({ step, held: true });
   });
 
   it('lift an edge out of the middle without breaking the cross, as the words say', () => {

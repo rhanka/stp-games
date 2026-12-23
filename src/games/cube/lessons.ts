@@ -25,7 +25,7 @@ const TRIES = 400;
 const SURE = 1;
 
 /** A cube at this step, with ivory below, and with as many pieces to do as the part asks for. */
-export function lessonCube(random: () => number, step: Step, part: number): Cube {
+export function lessonCube(random: () => number, step: Step, part: number, isLast = false): Cube {
   const counted = step === 'cross' || step === 'corners' || step === 'middle';
   let best: { cube: Cube; turns: number } | null = null;
   for (let found = 0, tried = 0; found < (part < 2 ? CHOICE : 1) && tried < TRIES; tried++) {
@@ -39,7 +39,7 @@ export function lessonCube(random: () => number, step: Step, part: number): Cube
     const turns = solutionOf(at, (cube) => isPast(cube, step))!.ideas.reduce((sum, { moves }) => sum + moves.filter((move) => !isWhole(move)).length, 0);
     if (!best || turns < best.turns) best = { cube: at, turns };
   }
-  return best?.cube ?? lessonCube(createRandom(SURE), step, part);
+  return best?.cube ?? (isLast ? SOLVED : lessonCube(createRandom(SURE), step, part, true));
 }
 
 /** The first lesson shows a solved cube that turns. The centres stay. */
