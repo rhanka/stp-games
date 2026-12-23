@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, tap as touch } from '../src/core/testing';
+import { withParts } from '../src/core/parts';
 import { ids, LONG_ROUNDS, scriptOf } from './catalogue';
 import { COST } from './cost';
 import type { FullRound, PlayFullRound } from './play';
@@ -77,7 +78,10 @@ afterEach(() => void vi.useRealTimers());
 /** The scripts of the educational games and of the witness, whose round every pull request plays: they know the round from its seed, and never wait for anything that moves by itself. */
 const known: [id: string, game: GameModule, script: PlayFullRound][] = [];
 for (const id of ids.filter((one) => existsSync(scriptOf(one)))) {
-  const { default: game } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
+  const { default: alone } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
+  // With its first part, as the page gives it.
+  const part = alone.meta.parts && ((await import(`../src/games/${id}/parts/${alone.meta.parts.first}.ts`)) as { default: unknown }).default;
+  const game = withParts(alone, () => part);
   if (game.meta.educational || id === WITNESS) known.push([id, game, ((await import(`../src/games/${id}/play.e2e.ts`)) as { default: PlayFullRound }).default]);
 }
 

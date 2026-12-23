@@ -10,7 +10,7 @@ import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
 import { PLATE, TOYS } from './art';
 import { wordCell, wordPaper } from './garden';
 import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
-import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
+import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, skyFor, type Tile } from './stage';
 import { texts } from './texts';
 
 /** Where the bubble is, open or closed: null while the snail goes past, and in the garden. */
@@ -36,10 +36,10 @@ export function createSkies({ paints }: Pick<Room, 'paints'>): Skies {
   };
 }
 export const skyOf = (skies: Skies, { obstacle }: Shown, glow: number): Color => {
-  const sky = obstacle ? SKIES[obstacle] : 'blue';
+  const sky = skyFor(obstacle);
   return sky === 'ink' ? skies.night[Math.round(glow * NIGHTS)] : sky === 'grey' ? skies.rain : skies.day;
 };
-export const grassOf = ({ grass, nightGrass }: Skies, { obstacle }: Shown, glow: number): Color => (obstacle === 'nuit' ? nightGrass[Math.round(glow * NIGHTS)] : grass);
+export const grassOf = ({ grass, nightGrass }: Skies, { obstacle }: Shown, glow: number): Color => (skyFor(obstacle) === 'ink' ? nightGrass[Math.round(glow * NIGHTS)] : grass);
 /** Seconds for each piece, when a word is read again. */
 export const READING = 0.42;
 /** Index on the rail of the piece being read, or -1. */
@@ -268,13 +268,13 @@ function drawTiles(r: Renderer, room: Room, shown: Shown): void {
 export function render2d(r: Renderer, shown: Shown): void {
   const room = roomOf(r.theme);
   const { paints } = room;
-  const { actors, count, glow } = compose(shown, r.reducedMotion);
+  const { actors, count, glow, glowAt } = compose(shown, r.reducedMotion);
   const { obstacle, entering } = shown;
   drawTable(r);
   const horizon = HORIZON;
   const front = screenY(BOARD.front, 0);
   r.rect(0, 0, VIEW.width, horizon + 2, skyOf(skies, shown, glow));
-  if (obstacle !== 'nuit') for (let i = 0; i < HILLS.length; i++) r.poly(HILLS[i], skies.hill);
+  if (skyFor(obstacle) !== 'ink') for (let i = 0; i < HILLS.length; i++) r.poly(HILLS[i], skies.hill);
   r.rect(0, front, VIEW.width, SCENE - front, paints.wood.shade);
   r.rect(0, front, VIEW.width, 3, paints.brass.face);
   r.rect(0, horizon, VIEW.width, front - horizon, grassOf(skies, shown, glow));
@@ -288,7 +288,7 @@ export function render2d(r: Renderer, shown: Shown): void {
     r.rect(0, screenY(ROAD.back, 0), VIEW.width, screenY(ROAD.front, 0) - screenY(ROAD.back, 0), skies.road);
     for (let i = 0; i < 7; i++) r.rect(i * 52 + 6, screenY(0.06, 0) - 1.5, 26, 3, paints.white.face);
   }
-  if (glow > 0) r.circle(screenX(-0.4), screenY(-0.5, 0), 44 * glow, mix(skies.nightGrass[NIGHTS], paints.yellow.face, 0.5));
+  if (glow > 0) r.circle(screenX(glowAt), screenY(-0.5, 0), 44 * glow, mix(skies.nightGrass[NIGHTS], paints.yellow.face, 0.5));
   // From the back to the front, as they stand.
   for (let z = -3; z < 1.5; z += 0.25) {
     for (let i = 0; i < count; i++) {

@@ -51,7 +51,7 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today the pinball has two, its tables, and Écris, et hop ! has one, its stories: no option names that one, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -175,7 +175,7 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 120.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 121.0 |
 | The 3D part | 19.8 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
@@ -203,7 +203,7 @@ The games below are without the 3D part.
 | demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.0 | 13.5 |
 | echecs | 36.3 | 18.7 |
-| ecris-et-hop | 34.9 | 23.6 |
+| ecris-et-hop | 39.9; its part: `histoires` 4.4 | 28.7 |
 | envahisseurs | 26.1 | 23.4 |
 | flipper | 38.2; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.9 | 34.0 |
 | jardin-des-nombres | 8.3 | 5.3 |

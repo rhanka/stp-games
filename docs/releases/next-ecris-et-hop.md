@@ -1,3 +1,3 @@
-What changes: in Écris, et hop !, the closed bubble over the snail has a large question mark in place of the three dots, with the word Indice under it.
-To see in the browser: start Écris, et hop !: the bubble has a question mark that sways slowly, and stands still when the device asks for less movement; touch it, and the thing is there.
-Saved data: nothing new; return to version 0.2.2 without loss.
+What changes: in Écris, et hop !, the closed bubble over the snail has a large question mark in place of the three dots, with the word Indice under it; and there are seven new stories beside the six obstacles, each with its character, its own way for each word, and a small ending. A round takes six different ones, never those of the last round.
+To see in the browser: start Écris, et hop !: the bubble has a question mark that sways slowly, and stands still when the device asks for less movement; write two words for a story such as the giraffe with a cold, and the second one brings its ending; a second round has other stories.
+Saved data: one new entry, `stp-games.ecris-et-hop`, with the names of the stories seen; nothing else changes form, and version 0.2.2 leaves it aside without loss.

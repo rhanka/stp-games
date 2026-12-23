@@ -10,7 +10,7 @@ import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DROP } from './art';
 import { SHELF_Z } from './garden';
 import { boxRects, FRAME, GROUND, METRE, PITCH, RAIL, trayRect, VIEW } from './layout';
-import { BOARD, compose, RIVER, ROAD, type Shown } from './stage';
+import { BOARD, compose, RIVER, ROAD, type Shown, skyFor } from './stage';
 import { createSkies, grassOf, litTile, type Skies, skyOf, tilesOf } from './view';
 
 const TABLE = -0.34;
@@ -77,7 +77,7 @@ export function createView3D(shown: Shown): View3D {
     r3.box(cx, top - TILE - 0.02, cz, right - left - 0.04, 0.06, front - back - 0.04, paints.red.face, 0.02);
   };
 
-  const drawLand = (r3: Renderer3D, glow: number, still: boolean) => {
+  const drawLand = (r3: Renderer3D, glow: number, glowAt: number, still: boolean) => {
     const { room: { paints }, skies, lamplight, valance, fold, beam } = tones;
     const { obstacle } = shown;
     const depth = BOARD.front - BOARD.back;
@@ -108,16 +108,17 @@ export function createView3D(shown: Shown): View3D {
     r3.push();
     r3.material('matte');
     r3.glow(PAINTED);
-    if (obstacle === 'nuit') {
+    const sky = skyFor(obstacle);
+    if (sky === 'ink') {
       for (let i = 0; i < STARS.length; i++) r3.sphere(STARS[i][0], STARS[i][1], BOARD.back, 0.035 + 0.02 * (i % 2), paints.yellow.face);
-    } else if (obstacle !== 'pluie') {
+    } else if (sky !== 'grey') {
       r3.translate(0, 0, BOARD.back - 0.03);
       r3.rotateX(Math.PI / 2);
       // Here y goes towards the player, and z down.
       for (let i = 0; i < CLOUDS.length; i++) r3.cylinder(CLOUDS[i][0], 0.01 + (i % 3) * 0.004, -CLOUDS[i][1], CLOUDS[i][2], 0.04, paints.white.face);
     }
     r3.pop();
-    if (obstacle !== 'nuit') {
+    if (sky !== 'ink') {
       // Painted hills, cut in thin wood.
       for (let i = 0; i < 3; i++) {
         r3.push();
@@ -149,7 +150,7 @@ export function createView3D(shown: Shown): View3D {
       r3.box(0, 0.005, (ROAD.back + ROAD.front) / 2, wide, 0.04, ROAD.front - ROAD.back, skies.road, 0.01);
       for (let i = 0; i < 8; i++) if (Math.abs(-4.2 + i * 1.2) < wide / 2) r3.box(-4.2 + i * 1.2, 0.027, 0.06, 0.6, 0.008, 0.07, paints.white.face);
     }
-    if (glow > 0) r3.cylinder(-0.4, 0.012, -0.6, 1.62 * glow, 0.012, lamplight);
+    if (glow > 0) r3.cylinder(glowAt, 0.012, -0.6, 1.62 * glow, 0.012, lamplight);
   };
 
   return {
@@ -166,10 +167,10 @@ export function createView3D(shown: Shown): View3D {
       const { room, well } = tones;
       const { paints } = room;
       const still = r3.reducedMotion;
-      const { actors, count, glow } = compose(shown, still);
+      const { actors, count, glow, glowAt } = compose(shown, still);
       r3.begin(camera, room.look);
       drawTable(r3, camera, setting);
-      drawLand(r3, glow, still);
+      drawLand(r3, glow, glowAt, still);
       for (let i = 0; i < count; i++) {
         const { toy, x, z, lift, scale, turn, wide, tall } = actors[i];
         if (scale <= 0.01) continue;

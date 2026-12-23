@@ -27,8 +27,14 @@ Object.assign(window, { speechSynthesis: { getVoices: () => [{ lang: 'fr-FR', lo
 vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text; } });
 const { GamePage } = await import('../GamePage');
 const { settings } = await import('../sound/settings');
+const { loadPart } = await import('../games');
 
-const open = (id: string) => act(() => render(h(GamePage, { module: modules[id], games: [] }), page.root as unknown as Element));
+/** As the site does: a game comes with its first part. */
+const open = async (id: string) => {
+  const { parts } = modules[id].meta;
+  if (parts) await loadPart(id, parts.first);
+  await act(() => render(h(GamePage, { module: modules[id], games: [] }), page.root as unknown as Element));
+};
 beforeEach(() => {
   vi.useFakeTimers();
   said.length = 0;

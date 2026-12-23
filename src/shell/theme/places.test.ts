@@ -1,12 +1,15 @@
 // The painted pictures, against the games and against the lists that name them.
 import { expect, it, vi } from 'vitest';
 import cards from 'virtual:cards';
+import { modules } from '../build/modules';
 import { charactersOf, FEATURED, placeOf } from './places';
 
 const names = Object.keys(import.meta.glob('./pictures/*')).map((path) => path.slice('./pictures/'.length));
 const games = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/').at(-2)!);
+/** Parts of a game that the page offers. One that no option names comes with its game, and is never shown: it has no picture. */
+const offered = (id: string) => modules[id].meta.options?.some((option) => option.id === modules[id].meta.parts?.option) ?? false;
 /** Of the games made of parts: `<game>-<part>`. */
-const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((path) => !path.includes('.test.')).map((path) => path.split('/')).map((path) => `${path.at(-3)}-${path.at(-1)!.slice(0, -'.ts'.length)}`);
+const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((path) => !path.includes('.test.')).map((path) => path.split('/')).filter((path) => offered(path.at(-3)!)).map((path) => `${path.at(-3)}-${path.at(-1)!.slice(0, -'.ts'.length)}`);
 const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
