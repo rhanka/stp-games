@@ -23,7 +23,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   mahjong: 'coin-du-feu',
   cascade: 'coin-du-feu',
   'a-sa-place': 'coin-du-feu', // a text to read, in a quiet room
-  // Running water, for the games of skill.
+  // Running water for the games of skill, or a music of their own.
   'petit-saut': 'ruisseau',
   'petit-saut/marche': 'fanfare', // a market has its band, in the rain too
   'bond-par-bond': 'ruisseau', // numbers, but on the stones of a pond

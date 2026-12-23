@@ -95,7 +95,7 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 
 ## The worlds
 
-All five are original compositions, written for this project directly in the score format. No existing work, theme or recording was
+All are original compositions, written for this project directly in the score format. No existing work, theme or recording was
 transcribed or imitated.
 
 | World | Id | Character | Source |
