@@ -269,6 +269,51 @@ it('tries a part again when the connection is back', async () => {
   await until(() => expect(canPlay()).toBe(true));
 });
 
+it('shows what the player has done with each part, level by level, and which one needs a connection', async () => {
+  const { results } = await import('../results/store');
+  const { fr: start } = await import('../startTexts');
+  const kept: Record<string, string> = {};
+  page.storage = () => ({ getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => { kept[key] = value; } }) as Storage;
+  const level = { id: 'niveau', label: 'Niveau', default: 'facile', choices: [{ value: 'facile', label: 'Facile' }, { value: 'moyen', label: 'Moyen' }, { value: 'difficile', label: 'Difficile' }] };
+  loadGame.mockResolvedValue({
+    meta: { ...withStories.meta, options: [...withStories.meta.options!, level] },
+    create() {
+      const round = module.create({} as never);
+      return { ...round, input: (event) => {
+        if (event.type === 'action') (round.outcome as unknown as { value: Outcome }).value = { result: 'won', message: 'Fin', score: 120 };
+      } };
+    },
+  } satisfies GameModule);
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  const cardOf = (label: string) => plain(one('label', label).textContent);
+  expect(cardOf('Une')).toContain(start.untold);
+  // The name of a level is also in the words of a part won there.
+  const pickLevel = (value: string) => act(() => { all('input').find((input) => input.value === value)!.dispatchEvent(new Event('change')); });
+  await pickLevel('moyen');
+  await act(() => { submit(); });
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  expect(results.of('petit', 'a', 'moyen')).toEqual({ best: 120, won: true });
+  expect(JSON.parse(kept['stp-games.results'])).toEqual({ version: 1, results: { petit: { 'a/moyen': { best: 120, won: true } } } });
+
+  await show(null);
+  connection.onLine = false;
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  // The part that is not on this device says so in words, and can still be looked at.
+  expect(cardOf('Deux')).toContain(start.needsConnection);
+  expect(cardOf('Une')).toContain(plain(start.wonAt('Moyen')));
+  await pickLevel('moyen');
+  expect(cardOf('Une')).toContain(plain(start.best(120)));
+  await pickLevel('difficile');
+  expect(cardOf('Une')).not.toContain('120');
+  expect(cardOf('Une')).toContain(plain(start.wonAt('Moyen')));
+  connection.onLine = true;
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  expect(cardOf('Deux')).toContain(start.untold);
+  page.storage = () => { throw new Error('No storage'); };
+});
+
 it('says when the device is full, and when a game does not start', async () => {
   await open('autre');
   await until(() => expect(all('button').length).toBeGreaterThan(1));
