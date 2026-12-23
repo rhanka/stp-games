@@ -1,13 +1,13 @@
 import { defineConfig } from '@playwright/test';
-import { checkSpecs, ids } from './e2e/catalogue';
+import { checkSpecs, played } from './e2e/catalogue';
 import { MINUTES, WORKERS } from './e2e/cost';
-import { requested, runsOnce } from './e2e/selection';
+import { runsOnce } from './e2e/selection';
 
 // The build only uses relative paths. Serving it under a sub-path, as a host may do, proves it.
 const site = 'http://127.0.0.1:4173/stp-games/';
 
 /** Every file of shared tests runs in one job only: the one that plays the witness of e2e/selection.ts. */
-const specs = runsOnce(requested(process.env.E2E_GAMES, ids) ?? ids) ? checkSpecs : ['games.spec.ts'];
+const specs = [...(runsOnce(played.games) ? checkSpecs : played.games.length > 0 ? ['games.spec.ts'] : []), ...(played.short.length > 0 ? ['short.spec.ts'] : [])];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -19,8 +19,8 @@ export default defineConfig({
   retries: 0,
   timeout: 90_000,
   // Shorter than the limit of the CI job, so that the screenshots are still uploaded.
-  // Without E2E_GAMES, every game is played, for as long as it takes: only on a computer, never in a workflow.
-  globalTimeout: process.env.E2E_GAMES ? MINUTES.check * 60_000 : 0,
+  // Without E2E_GAMES or E2E_SHORT, every game is played, for as long as it takes: only on a computer, never in a workflow.
+  globalTimeout: process.env.E2E_GAMES || process.env.E2E_SHORT ? MINUTES.check * 60_000 : 0,
   expect: { timeout: 10_000 },
   reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts']],
   use: {

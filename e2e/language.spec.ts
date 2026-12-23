@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import type { Language } from '../src/core/i18n';
 import { SAME_TITLES } from '../src/shell/sameTitles';
-import { ids } from './catalogue';
+import { ids, inRun } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
 
@@ -85,9 +85,9 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
     });
 
     // Two halves, so that each one ends well within its time on a slow runner.
-    for (const half of [0, 1]) test(`holds the first words of a round of every game, half ${half + 1}`, async ({ page }) => {
+    for (const half of [0, 1]) test(`holds the first words of a round of the games of this run, half ${half + 1}`, async ({ page }) => {
       const wrong: string[] = [];
-      for (const id of ids.filter((_, i) => i % 2 === half)) {
+      for (const id of inRun.filter((_, i) => i % 2 === half)) {
         await page.goto(`./#/jeu/${id}`);
         const start = page.getByRole('button', { name: play, exact: true });
         await expect(start).toBeEnabled();

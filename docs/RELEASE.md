@@ -40,16 +40,22 @@ Every release builds the site, tests what makes the archive (`npm run test:archi
   `proof` names it: run, commit tested, commit released, tree, build. The release then takes about 3 minutes, an estimate.
 - Otherwise, or on any doubt, the release does it all itself, from the archive, in parallel jobs, with **every game of the catalogue**. This takes about 10 minutes, an estimate.
 
-That run must have played the games that can have changed **since the last published version**, and the witness. `e2e/published.ts` finds that version: the one with the latest date of publication, never the highest number, among those
-before this commit whose own release workflow succeeded. The rule is the one of the pull requests ([VISUAL_QA.md](VISUAL_QA.md)): a change outside the directories of the games asks for every game, and so does a version that cannot be found.
+That run must have played what can have changed **since the last published version**, whole or by the short check, and the witness. `e2e/published.ts` finds that version: the one with the latest date of publication, never the highest number, among those
+before this commit whose own release workflow succeeded. The rule is the one of the pull requests ([VISUAL_QA.md](VISUAL_QA.md)); a version that cannot be found asks for every game.
 The notes of the release name the games that were played. Each release is marked as the latest by the workflow itself, since GitHub alone would go by the number.
 
 A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
 
 ### What a release does not check any more, and what catches it
 
-A game whose files have not changed since the last published version, when nothing that the games share has changed either, is not played again: it was played for that version, or for one before it. So a slow or red test of
-one game does not hold another one. What is not seen before such a release: a game that breaks another one without any import, a test that fails only from time to time, a new version of the browser. What catches it:
+With a proof, a game is not played again when no file that it uses has changed since the last published version: it was played for that version, or for one before it. When a file behind every game has changed, such as the shell, four games are
+played whole and the others get the short check. So a slow or red test of one game does not hold another one. What is not seen before such a release:
+
+- a game that breaks another one without any import;
+- a change of a file behind every game that breaks one of the others late in its round, on a desktop or with the keyboard: the short check only opens it by touch and tries a gesture;
+- a test that fails only from time to time, a new version of the browser.
+
+What catches it:
 
 1. the run of every game on `main`, every day at 07:23 UTC, on demand and after a merge if it is left to its end: a red one names the games in its job, and the failed test names the game;
 2. the short check of the archive, for a site that does not open;

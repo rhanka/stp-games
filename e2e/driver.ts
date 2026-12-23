@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import type { FrameReport } from '../src/ergo/ergo';
 import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
@@ -21,6 +22,8 @@ const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
  * generic tap aimed at a round in progress could press one of them: it stays above.
  */
 const END_BUTTONS = 140;
+/** CSS pixels that the message and the buttons of the view can take over and under the box. */
+const AROUND_BOARD = 130;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
@@ -132,6 +135,13 @@ export async function settled(page: Page) {
   await page.evaluate((delay) => new Promise<void>((resolve) => {
     requestAnimationFrame(() => setTimeout(resolve, delay));
   }), SETTLE_MS + 20);
+}
+
+/** The last frame that the ergonomics debugger has recorded. */
+export async function frameReport(page: Page): Promise<FrameReport> {
+  const report = await page.evaluate(() => window.stpErgo?.report() ?? null);
+  if (!report) throw new Error('the ergonomics debugger recorded no frame');
+  return report;
 }
 
 export class Driver {
@@ -545,6 +555,25 @@ export class Driver {
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
     expect.soft(over, `${where}: elements over their neighbour`).toEqual([]);
     expect.soft(cut, `${where}: words cut, or out of their piece`).toEqual([]);
+  }
+
+  /**
+   * The box of the game has its proportions, is whole on the screen, and takes the room that the page gives it: its width, or its height without what
+   * the message and the buttons of the view need (placeBoard.ts).
+   */
+  async expectBoardFits(where: string, view: { width: number; height: number }) {
+    const { board, stage } = await this.page.evaluate(() => {
+      const box = (selector: string) => {
+        const { left, top, right, bottom, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return { left, top, right, bottom, width, height };
+      };
+      return { board: box('.stage .board'), stage: box('.stage') };
+    });
+    const { width, height } = this.page.viewportSize()!;
+    const shown = `${where}: the box of ${Math.round(board.width)} x ${Math.round(board.height)} on a stage of ${Math.round(stage.width)} x ${Math.round(stage.height)}`;
+    expect(board.left >= -1 && board.top >= -1 && board.right <= width + 1 && board.bottom <= height + 1, `${shown} is whole on the screen`).toBe(true);
+    expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown} has the proportions of the game`).toBeLessThan(0.02);
+    expect(board.width >= stage.width * 0.9 || board.height >= stage.height - AROUND_BOARD, `${shown} is as large as it can be`).toBe(true);
   }
 
   async hasEnded() {

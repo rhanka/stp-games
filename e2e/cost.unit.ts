@@ -3,37 +3,47 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import base from '../playwright.config';
 import visual from '../playwright.visual.config';
-import { COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
+import { checkOf, COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, PARALLEL, playSeconds, reportsOf, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
 import { ids, shapeOf } from './catalogue';
 import { split, WITNESS } from './selection';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 const plain = (count: number): GameShape[] => Array.from({ length: count }, (_, i) => ({ id: `game-${i}`, views: 1, script: false }));
 const solid: GameShape = { id: 'solid', views: 2, script: true };
+const all = (...games: GameShape[]) => games.flatMap((game) => [checkOf(game), ...reportsOf(game)]);
 
 test('the time of a step: tests shared between two workers, the longest one last', () => {
-  expect(stepSeconds(plain(1))).toEqual({ check: 31 + 19 / 2, ergonomics: 80, film: 60 + (50 + 25) / 2 });
-  expect(stepSeconds(plain(2)).ergonomics).toBe(120);
+  expect(stepSeconds(all(...plain(1)))).toEqual({ check: 31 + 19 / 2, ergonomics: 80, film: 60 + (50 + 25) / 2 });
+  expect(stepSeconds(all(...plain(2))).ergonomics).toBe(120);
   expect(stepSeconds([])).toEqual({ check: 0, ergonomics: 0, film: 0 });
 });
 
 test('a game with two views and a script fits alone in a job, even with the longest round', () => {
-  expect(fits([solid])).toBe(true);
-  expect(stepSeconds([{ ...solid, long: LONG_ROUND }]).check).toBe(LONG_ROUND + (31 + 19 + 50 + 28) / 2);
-  expect(fits([{ ...solid, long: LONG_ROUND }])).toBe(true);
+  expect(fits(all(solid))).toBe(true);
+  expect(stepSeconds(all({ ...solid, long: LONG_ROUND })).check).toBe(LONG_ROUND + (31 + 19 + 50 + 28) / 2);
+  expect(fits(all({ ...solid, long: LONG_ROUND }))).toBe(true);
 });
 
 test('the tests needed once count in the job that runs them', () => {
   const [plainGame] = plain(1);
-  expect(stepSeconds([{ ...plainGame, once: { check: [10, 6], ergonomics: [4] } }])).toEqual({ check: 31 + (19 + 16) / 2, ergonomics: 82, film: 97.5 });
+  expect(stepSeconds(all({ ...plainGame, once: [10, 6] }))).toEqual({ check: 31 + (19 + 16) / 2, ergonomics: 80, film: 97.5 });
+});
+
+test('the short check takes some seconds for each view, and has no report', () => {
+  const [plainGame] = plain(1);
+  expect(checkOf({ ...plainGame, once: [10, 6] }, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat] });
+  expect(playSeconds([checkOf(solid, true)])).toBe(COST.short.solid + COST.short.flat / 2);
+  expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 3);
 });
 
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
-  const ofJob = (games: string) => games.split(',').map(shapeOf);
   const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
-  for (const run of runs) for (const { games } of split(run.map(shapeOf), steps)) expect(fits(ofJob(games), steps), games).toBe(true);
-  const shared = split(ids.map(shapeOf), steps).filter(({ games }) => ofJob(games).some(({ once }) => once));
-  expect(shared).toHaveLength(1);
+  for (const run of runs) {
+    const jobs = split(run.map((id) => shapeOf(id, ids.length)), ids.filter((id) => !run.includes(id)).map((id) => shapeOf(id, ids.length)), steps);
+    expect(jobs.length).toBeLessThanOrEqual(PARALLEL);
+    for (const { name, seconds } of jobs) expect(seconds * SLOW, name).toBeLessThan((MINUTES.check + MINUTES.ergonomics + MINUTES.film) * 60);
+    expect(jobs.filter(({ games }) => games.split(',').includes(WITNESS))).toHaveLength(1);
+  }
 });
 
 test('the limits of the steps hold within the limit of the job', () => {
@@ -47,7 +57,7 @@ test('the limits of the steps hold within the limit of the job', () => {
 test('a job of the release has the time of its installation, its game check and its upload', () => {
   const [, minutes] = /\n {2}browser:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/release.yml'))!;
   expect(MINUTES.setup + MINUTES.check + MINUTES.upload).toBeLessThanOrEqual(Number(minutes));
-  expect(base.globalTimeout).toBe(process.env.E2E_GAMES ? MINUTES.check * 60_000 : 0);
+  expect(base.globalTimeout).toBe(process.env.E2E_GAMES || process.env.E2E_SHORT ? MINUTES.check * 60_000 : 0);
 });
 
 test('a slow film ends by itself, before any limit of Playwright', () => {
@@ -67,13 +77,13 @@ test('the docs show the sums of the present costs', () => {
     return `| ${name} | ${games.length} | ${jobs.length} | ${longest.seconds} s | ${Math.round(longest.seconds * SLOW)} s | ${minutes(runSeconds(jobs))} min |`;
   };
   const mixed = Array.from({ length: 200 }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 2 : 1, script: i % 3 === 0 }));
-  const steps = stepSeconds(plain(5));
+  const steps = stepSeconds(all(...plain(5)));
   const expected = [
-    row('Pull request, one game', [...plain(1), shapeOf(WITNESS)]),
+    row('Pull request, one game', [...plain(1), shapeOf(WITNESS, 2)]),
     row('Every game, one view each', plain(20)),
     row('Every game, one view each', plain(200)),
     row('Every game, 40 of them with a 3D view, 67 with a script', mixed),
-    `${steps.check} + ${steps.ergonomics} + ${steps.film} = ${playSeconds(plain(5))} s`,
+    `${steps.check} + ${steps.ergonomics} + ${steps.film} = ${playSeconds(all(...plain(5)))} s`,
     `${Object.values(MINUTES).join(' + ')} = ${sum(Object.values(MINUTES))} minutes`,
   ];
   const page = read('docs/VISUAL_QA.md');

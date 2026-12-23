@@ -8,7 +8,7 @@ const sha = (letter: string) => letter.repeat(40);
 const [commit, base, head, merge, tree, other] = ['c', 'b', 'a', 'e', 'd', 'f'].map(sha);
 const site = '1'.repeat(64);
 const repository = 'rhanka/stp-games';
-const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
+const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], short: [], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
 
 const run: Run = {
   id: 1, html_url: `https://github.com/${repository}/actions/runs/1`, path: '.github/workflows/ci.yml', event: 'pull_request', head_branch: 'feature',
@@ -140,6 +140,15 @@ test('a run that did not play every game, or with a job that is not green, prove
   expect(proof({}, { games: ['serpent'] })).toBe(1); // more games than needed
 });
 
+test('the short check is enough only for the games that need no more', () => {
+  const jobs = [...full, { id: 9, name: 'short (3, briques,echecs)', conclusion: 'success' }];
+  expect(proof({ jobs }, { short: ['briques', 'echecs'] })).toBe(1);
+  expect(proof({ jobs }, { short: ['paires'] })).toBe(1); // played whole
+  expect(proof({}, { short: ['briques'] })).toContain('did not play briques');
+  expect(proof({ jobs }, { games: ['paires', 'briques'] })).toContain('did not play briques');
+  expect(proof({ jobs, logs: ({ id }) => log(id === 9 ? other : merge) })).toContain('cannot be read');
+});
+
 test('every job must have played the same commit and the same build as the release', () => {
   const one = (changed: string) => (job: Job) => (job.id === 3 ? changed : log(merge));
   expect(proof({ logs: one(log(other)) })).toContain('cannot be read');
@@ -188,7 +197,7 @@ test('the whole answers of the API are a proof; anything missing or cut is none,
 
 test('CI writes what is read here', () => {
   const ci = readFileSync(join(import.meta.dirname, '../.github/workflows/ci.yml'), 'utf8');
-  expect(ci).toContain('name: play (${{ matrix.shard }}, ${{ matrix.games }})\n');
+  expect(ci).toContain('    name: ${{ matrix.name }}\n');
   // The build that is named is the one that is played.
-  expect(ci).toMatch(/- run: npm run build\n {6}#.*\n {6}- run: node scripts\/site\.mjs\n(?:(?!.*build).*\n)*? {6}- run: npm run e2e\n/);
+  expect(ci).toMatch(/- run: npm run build\n {6}#.*\n {6}- run: node scripts\/site\.mjs\n(?:(?!.*build).*\n)*? {6}- if: matrix\.games \|\| matrix\.short\n {8}run: npm run e2e\n/);
 });

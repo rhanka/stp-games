@@ -1,12 +1,17 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { posix } from 'node:path';
-import { fits, type GameShape, PARALLEL, playSeconds, type Step, STEPS, weightOf } from './cost.ts';
+import { checkOf, fits, type GameShape, PARALLEL, playSeconds, reportsOf, type Step, STEPS, sum, type Unit, type View } from './cost.ts';
+import { gameOf, type Users } from './graph.ts';
 
 /**
  * Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. A game with one view and
  * a short round, because every pull request waits for it: catalogue.unit.ts checks that. The 3D of the common code has view.spec.ts, on chess.
  */
 export const WITNESS = 'sudoku';
+/**
+ * Played whole when a file behind every game changes: together they have a flat board, a scene, two players in turn, an educational game and one that never
+ * stands still. catalogue.unit.ts checks that.
+ */
+export const REPRESENTATIVES: readonly string[] = [WITNESS, 'a-sa-place', 'aligne-4', 'asteroides'];
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
@@ -25,15 +30,25 @@ const MAX_JOBS = 256;
 
 export interface Shard {
   shard: number;
-  /** Comma-separated ids: the value of E2E_GAMES in the job. */
+  /** Of the job: e2e/proof.ts reads it with `playedBy`. */
+  name: string;
+  /** Comma-separated ids played whole: the value of E2E_GAMES in the job. */
   games: string;
+  /** The same for the short check, E2E_SHORT. */
+  short: string;
+  /** Games, or one of their views, such as `echecs:3D`: E2E_ERGONOMICS and E2E_FILMS. */
+  ergonomics: string;
+  films: string;
   count: number;
   /** Longest time that it should play, from cost.ts. */
   seconds: number;
 }
 
 export interface Selection {
+  /** Played whole. */
   games: string[];
+  /** Only by the short check. */
+  short: string[];
   /** Why these games, for the summary of the run. */
   reason: string;
 }
@@ -47,14 +62,30 @@ export function requested(value: string | undefined, ids: readonly string[]): st
   return ids.filter((id) => names.includes(id));
 }
 
+/** A game, with the view to play, null for a game with a single one. */
+export interface Look { id: string; view: View | null }
+/** What a job plays, from its variables. Without any of them, on a computer: every game, whole. */
+export function toPlay(env: Readonly<Record<string, string | undefined>>, ids: readonly string[], viewsOf: (id: string) => readonly (View | null)[]) {
+  const short = requested(env.E2E_SHORT, ids) ?? [];
+  const games = requested(env.E2E_GAMES, ids) ?? (short.length > 0 ? [] : [...ids]);
+  const looks = (value: string | undefined): Look[] => {
+    const all = (value === undefined ? games : ids).flatMap((id) => viewsOf(id).map((view) => ({ id, view })));
+    if (value === undefined) return all;
+    const names = value.split(',').filter(Boolean);
+    const nameOfLook = ({ id, view }: Look) => (view ? `${id}:${view}` : id);
+    const unknown = names.filter((name) => !all.some((look) => nameOfLook(look) === name));
+    if (unknown.length > 0) throw new Error(`Unknown view: ${unknown.join(', ')}`);
+    return all.filter((look) => names.includes(nameOfLook(look)));
+  };
+  return { games, short, ergonomics: looks(env.E2E_ERGONOMICS), films: looks(env.E2E_FILMS) };
+}
+
 export interface Change {
   file: string;
   /** The two versions of a file of VERSIONED. */
   before?: string;
   after?: string;
 }
-
-const gameOf = (file: string) => /^src\/games\/([^/]+)\/./.exec(file)?.[1];
 
 /** The file with the version of the project replaced, or null when another change could hide in it: a key written twice, an unusual layout. */
 function withoutVersion(text: string): string | null {
@@ -84,72 +115,97 @@ export function onlyVersion({ file, before, after }: Change): boolean {
 export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|public)\/|^index\.html$/.test(change.file) || onlyVersion(change);
 
 /**
- * Games whose files are used by other code than their own, read from the relative paths and the `src/games/` paths of the sources. A change
- * of one of them can break anything. Unit tests do not count: they always run, and never reach the browser.
+ * Games of a run, for the files that changed. A file counts for the games that use it, by the graph of the imports (graph.ts):
+ * - a file of a game plays this game whole, and any other one that uses it;
+ * - a file that some games share plays these games whole;
+ * - a file behind every game, such as the shell, plays the REPRESENTATIVES whole, and gives each other game the short check;
+ * - what chooses or proves, a dependency, a workflow, a file that is not known, or no comparison: every game, whole.
+ * `changes` is null when there is no comparison.
  */
-export function commonGames(ids: readonly string[], sources: readonly { file: string; text: string }[]): Set<string> {
-  const common = new Set<string>();
-  for (const { file, text } of sources) {
-    if (/\.(test|unit)\.tsx?$/.test(file)) continue;
-    const own = gameOf(file);
-    const paths = [...text.matchAll(/(['"`])([^\s'"`]+)\1/g), ...text.matchAll(/url\((['"]?)([^\s'")]+)\1\)/g)].map(([, , path]) => path);
-    for (const path of paths) {
-      const target = /^\.\.?(\/|$)/.test(path) ? posix.join(posix.dirname(file), path) : path;
-      const inside = /(?:^|\/)src\/games(?:\/([^/]*)|$)/.exec(target);
-      if (!inside || (own && inside[1] === own)) continue;
-      if (inside[1] && ids.includes(inside[1])) common.add(inside[1]);
-      // A game that reaches the others by a pattern. The shell and the checks do it by design: the catalogue.
-      else if (own) for (const id of ids) common.add(id);
-    }
-  }
-  return common;
-}
-
-/**
- * Games of a run. Only a change that stays inside the directories of some games is limited to them, with the witness, whatever
- * the docs and the version of the project become; anything else, known or not, plays every game. `changes` is null when there is no comparison. `common` comes from commonGames.
- */
-export function select(ids: readonly string[], changes: readonly Change[] | null, common: ReadonlySet<string>): Selection {
-  const every = (why: string): Selection => ({ games: [...ids], reason: `every game: ${why}` });
+export function select(ids: readonly string[], changes: readonly Change[] | null, users: Users): Selection {
+  const every = (why: string): Selection => ({ games: [...ids], short: [], reason: `every game: ${why}` });
   if (!changes?.length) return every('no comparison');
-  const touched = new Set(changes.map(({ file }) => gameOf(file)));
-  const changed = ids.filter((id) => touched.has(id));
+  const whole = new Set([WITNESS]);
+  const why: string[] = [];
+  let common: string | null = null;
   for (const change of changes) {
     const { file } = change;
+    if (HARMLESS.test(file) || onlyVersion(change)) continue;
     const id = gameOf(file);
-    if (id && common.has(id)) return every(`other code uses ${id}`);
-    if (HARMLESS.test(file) || (id && ids.includes(id))) continue;
-    if (onlyVersion(change)) continue;
-    return every(`${file} changed`);
+    if (users.choosing.has(file) || (id !== undefined && !ids.includes(id))) return every(`${file} changed`);
+    const own = ids.filter((game) => game === id || users.games.get(game)!.has(file));
+    if (users.everywhere.has(file) || own.length === ids.length || file.startsWith('public/')) common ??= file;
+    else if (own.length > 0) {
+      for (const game of own) whole.add(game);
+      const text = id && own.length === 1 ? id : `${file} for ${own.join(', ')}`;
+      if (!why.includes(text)) why.push(text);
+    } else if (!users.once.has(file) && !(/^(src|e2e)\//.test(file) && users.files.has(file))) return every(`${file} changed`);
   }
-  return { games: ids.filter((id) => id === WITNESS || touched.has(id)), reason: `changed games: ${changed.join(', ') || 'none'}; the witness` };
+  if (common !== null) {
+    for (const game of REPRESENTATIVES) whole.add(game);
+    why.push(`${common} for every game, most of them by the short check`);
+  }
+  return {
+    games: ids.filter((id) => whole.has(id)), short: common === null ? [] : ids.filter((id) => !whole.has(id)),
+    reason: `changed: ${why.join('; ') || 'no game'}; and the witness`,
+  };
+}
+
+/** The value of E2E_GAMES, or of another list of games or views, in a job. */
+const listOf = (units: readonly Unit[]) => units.map(({ game, view }) => (view ? `${game}:${view}` : game)).join(',');
+
+/** GitHub cuts the longer names. e2e/proof.ts reads the games in them. */
+const MAX_NAME = 100;
+const nameOf = (shard: number, { games, short, ergonomics, films }: Pick<Shard, 'games' | 'short' | 'ergonomics' | 'films'>) =>
+  (games ? `play (${shard}, ${games})` : short ? `short (${shard}, ${short})` : `look (${shard}, ${[...new Set([...films.split(','), ...ergonomics.split(',')])].filter(Boolean).join(', ')})`.slice(0, MAX_NAME));
+/** The games that a job plays, from its name. Null for the other jobs. */
+export function playedBy(name: string): { games: string[]; short: boolean } | null {
+  const [, kind, games] = /^(play|short) \(\d+, ([a-z0-9,-]+)\)$/.exec(name) ?? [];
+  return games ? { games: games.split(','), short: kind === 'short' } : null;
 }
 
 /**
- * Splits the games by cost: the heaviest first, each to the job with the least to do. There are as many jobs as needed for short
- * ones, up to what the account runs at once. Past that, they grow to their limit, and only then come more jobs, which wait.
- * A game that is long by itself has its own job, and does not multiply the others. `steps` are the parts that the jobs run.
+ * Deals the work between parallel jobs: the heaviest piece first, each to the job with the least to do. There are as many jobs as needed for short
+ * ones, up to `places`, what the account runs at once. Past that, they grow to their limit, and only then come more jobs, which wait.
+ * A piece that is long by itself has its own job, and does not multiply the others.
  */
-export function split(games: readonly GameShape[], steps: readonly Step[] = STEPS): Shard[] {
-  if (games.length === 0) return [];
-  const heaviest = [...games].sort((a, b) => weightOf(b, steps) - weightOf(a, steps));
-  const deal = (count: number) => {
-    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as GameShape[] }));
-    for (const game of heaviest) {
+function deal(pieces: readonly (readonly Unit[])[], places: number): Unit[][] {
+  if (pieces.length === 0) return [];
+  const weightOf = (piece: readonly Unit[]) => sum(piece.flatMap(({ tests }) => tests));
+  const heaviest = [...pieces].sort((a, b) => weightOf(b) - weightOf(a));
+  const share = (count: number) => {
+    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as (readonly Unit[])[] }));
+    for (const piece of heaviest) {
       const lightest = jobs.reduce((least, job) => (job.weight < least.weight ? job : least));
-      lightest.own.push(game);
-      lightest.weight += weightOf(game, steps);
+      lightest.own.push(piece);
+      lightest.weight += weightOf(piece);
     }
     return jobs.map(({ own }) => own);
   };
-
+  const long = (own: readonly (readonly Unit[])[]) => own.length > 1 && (playSeconds(own.flat()) > QUICK_SECONDS || nameOf(PARALLEL, listsOf(own.flat())).length > MAX_NAME);
   let count = 1;
-  let jobs = deal(count);
-  while (count < Math.min(PARALLEL, games.length) && jobs.some((own) => own.length > 1 && playSeconds(own, steps) > QUICK_SECONDS)) jobs = deal(++count);
-  while (count < games.length && !jobs.every((own) => fits(own, steps))) {
-    count = Math.min(games.length, count < PARALLEL ? count + 1 : count + PARALLEL);
-    jobs = deal(count);
+  let jobs = share(count);
+  while (count < Math.min(places, pieces.length) && jobs.some(long)) jobs = share(++count);
+  while (count < pieces.length && !jobs.every((own) => fits(own.flat()))) {
+    count = Math.min(pieces.length, count < places ? count + 1 : count + places);
+    jobs = share(count);
   }
-  if (count > MAX_JOBS) throw new Error(`${games.length} games need ${count} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
-  return jobs.map((own, i) => ({ shard: i + 1, games: own.map(({ id }) => id).join(','), count: own.length, seconds: Math.ceil(playSeconds(own, steps)) }));
+  return jobs.map((own) => own.flat());
+}
+
+function listsOf(units: readonly Unit[]) {
+  const some = (step: Step, short?: true) => listOf(units.filter((unit) => unit.step === step && unit.short === short));
+  return { games: some('check'), short: some('check', true), ergonomics: some('ergonomics'), films: some('film') };
+}
+
+/** The jobs of a run: `games` whole, `short` by the short check alone, which has its own jobs. `steps` are the parts that the jobs run. */
+export function split(games: readonly GameShape[], short: readonly GameShape[] = [], steps: readonly Step[] = STEPS): Shard[] {
+  const quick = deal(short.map((game) => [checkOf(game, true)]), PARALLEL);
+  const whole = deal(games.map((game) => [checkOf(game), ...reportsOf(game)].filter(({ step }) => steps.includes(step))), Math.max(1, PARALLEL - quick.length));
+  const jobs = [...whole, ...quick];
+  if (jobs.length > MAX_JOBS) throw new Error(`${games.length + short.length} games need ${jobs.length} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
+  return jobs.map((units, i) => {
+    const lists = listsOf(units);
+    return { shard: i + 1, name: nameOf(i + 1, lists), ...lists, count: new Set(units.map(({ game }) => game)).size, seconds: Math.ceil(playSeconds(units)) };
+  });
 }

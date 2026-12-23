@@ -1,12 +1,12 @@
 // Looks for the run of CI that already played the games of a release, on the very same tree, for release.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
-// COMMIT: the commit to release. GAMES: the games that must have been played; empty for every game. SITE: what scripts/site.mjs says of the build
+// COMMIT: the commit to release. GAMES: the games that must have been played whole; empty for every game. SHORT: those for which the short check is enough. SITE: what scripts/site.mjs says of the build
 // to release; without it, on a computer, the builds are not compared. Writes the address of the run in the output `run`, or nothing, on any doubt: then the
 // release checks everything itself, with the whole catalogue. docs/RELEASE.md says what is trusted.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
 import { changesOf } from './changes.ts';
-import { type Change, requested, trusted } from './selection.ts';
+import { type Change, playedBy, requested, trusted } from './selection.ts';
 
 /** What is read from the API of GitHub. */
 export interface Run {
@@ -55,7 +55,10 @@ export interface Wanted {
   tree: string;
   parents: readonly string[];
   repository: string;
+  /** To be played whole. */
   games: readonly string[];
+  /** To be played whole, or by the short check. */
+  short: readonly string[];
   /** Null: not compared. */
   site: string | null;
   /** What the commit changes in its first parent. Null: unknown. */
@@ -164,12 +167,15 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   if (red) return `the job ${red.name} is ${red.conclusion}`;
   for (const name of ['check', 'browser']) if (!jobs.some((job) => job.name === name)) return `no job ${name}`;
 
-  // The names of the jobs `play` hold their games: a run can have played only some of them.
+  // The names of the jobs hold their games: a run can have played only some of them.
   const plays = jobs.flatMap((job) => {
-    const games = /^play \(\d+, ([a-z0-9,-]+)\)$/.exec(job.name)?.[1].split(',');
-    return games ? [{ job, games }] : [];
+    const played = playedBy(job.name);
+    return played ? [{ job, ...played }] : [];
   });
-  const missing = wanted.games.filter((id) => !plays.some(({ games }) => games.includes(id)));
+  const missing = [
+    ...wanted.games.filter((id) => !plays.some(({ games, short }) => !short && games.includes(id))),
+    ...wanted.short.filter((id) => !plays.some(({ games }) => games.includes(id))),
+  ];
   if (wanted.games.length === 0 || missing.length > 0) return `did not play ${missing.join(', ') || 'any game'}`;
 
   // All the jobs of a run take the same commit. Each one that counts says it, and none may differ.
@@ -186,11 +192,12 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT: commit = '', GAMES, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const { COMMIT: commit = '', GAMES, SHORT, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
   const github = gitHub((path) => execFileSync('gh', ['api', `repos/${repository}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
   let tree = 'unknown';
   let proof: Proof | string;
   const games = requested(GAMES, ids) ?? ids;
+  const short = requested(SHORT, ids) ?? [];
   try {
     if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('COMMIT is not a full commit');
     if (SITE ? !/^[0-9a-f]{64}$/.test(SITE) : GITHUB_ACTIONS) throw new Error('SITE is missing');
@@ -198,13 +205,13 @@ if (process.argv[1] === import.meta.filename) {
     const [header] = execFileSync('git', ['cat-file', 'commit', commit], { encoding: 'utf8' }).split('\n\n');
     tree = /^tree ([0-9a-f]{40})$/m.exec(header)![1];
     const parents = [...header.matchAll(/^parent ([0-9a-f]{40})$/gm)].map(([, sha]) => sha);
-    proof = decide({ commit, tree, parents, repository, games, site: SITE || null, changes: changesOf(parents[0], commit) }, github);
+    proof = decide({ commit, tree, parents, repository, games, short, site: SITE || null, changes: changesOf(parents[0], commit) }, github);
   } catch (error) {
     proof = String(error).split('\n')[0];
   }
   const run = typeof proof === 'string' ? null : proof.run;
   const text = typeof proof === 'string' ? `This release checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
-    : `CI already checked this very tree: the types, the unit tests and ${games.length} games.\n\n${[
+    : `CI already checked this very tree: the types, the unit tests and ${games.length} games whole, ${short.length} by the short check.\n\n${[
       '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${proof.run.html_url}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
       `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${SITE ? `\`${SITE}\`` : 'not compared'} |`,
     ].join('\n')}`;
