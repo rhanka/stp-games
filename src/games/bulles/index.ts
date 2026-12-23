@@ -10,6 +10,7 @@ import { paletteOf } from './palette';
 import {
   createGame, DIFFICULTIES, type Difficulty, type GameEvent, type GameState, isHigh, type Mode, shoot, step, swap, untilTurn,
 } from './rules';
+import { createSounds } from './sounds';
 import { fr as texts } from './texts';
 import { LESSONS, tutorial } from './tutorial';
 import { createView, locateFlat, pointFlat } from './view';
@@ -85,9 +86,11 @@ function create(ctx: GameContext): GameInstance {
   let since = 0;
 
   const fx = createEffects();
+  const sounds = createSounds(ctx.sound);
   let bounced = false;
   const tell = (event: GameEvent) => {
     fx.tell(event);
+    sounds.hear(event);
     const text = announce(event);
     if (text !== null) {
       status.value = text;
@@ -134,6 +137,7 @@ function create(ctx: GameContext): GameInstance {
     return aim.point(place.x, place.y);
   };
   const sync = () => {
+    sounds.play();
     if (notice === 0) status.value = describe(state);
     score.value = state.score;
     const tips = ctx.prepared !== undefined ? '' : state.mode === 'sansfin' ? texts.endlessTip : texts.tips[state.level];

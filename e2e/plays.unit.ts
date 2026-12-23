@@ -1,4 +1,4 @@
-// The full-round scripts of the educational games, played without a browser: the real game, the real script, and a clock that
+// The full-round scripts of the educational games and of the witness, played without a browser: the real game, the real script, and a clock that
 // jumps. It shows that they end in the time they say, and that a round that ends badly fails them.
 import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { advance, createTestContext, tap as touch } from '../src/core/testing';
 import { ids, LONG_ROUNDS, scriptOf } from './catalogue';
 import { COST } from './cost';
 import type { FullRound, PlayFullRound } from './play';
+import { WITNESS } from './selection';
 import { playUntilEnd, RoundEnded } from './touch';
 
 type Shown = (() => string | null) & { textContent?(): Promise<string | null>; isVisible?(): Promise<boolean> };
@@ -73,14 +74,14 @@ async function play({ meta, create }: GameModule, script: PlayFullRound, seed: n
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
-/** The scripts of the educational games: they play from what `fullRound.ts` says, and never wait for anything that moves by itself. */
-const educational: [id: string, game: GameModule, script: PlayFullRound][] = [];
+/** The scripts of the educational games and of the witness, whose round every pull request plays: they know the round from its seed, and never wait for anything that moves by itself. */
+const known: [id: string, game: GameModule, script: PlayFullRound][] = [];
 for (const id of ids.filter((one) => existsSync(scriptOf(one)))) {
   const { default: game } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
-  if (game.meta.educational) educational.push([id, game, ((await import(`../src/games/${id}/play.e2e.ts`)) as { default: PlayFullRound }).default]);
+  if (game.meta.educational || id === WITNESS) known.push([id, game, ((await import(`../src/games/${id}/play.e2e.ts`)) as { default: PlayFullRound }).default]);
 }
 
-test.each(educational)('the script of %s', async (id, game, script) => {
+test.each(known)('the script of %s', async (id, game, script) => {
   let longest = 0;
   for (let seed = 1; seed <= 25; seed++) {
     longest = Math.max(longest, await play(game, script, seed));

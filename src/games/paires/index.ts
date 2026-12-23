@@ -295,6 +295,7 @@ function createGame(ctx: GameContext): GameInstance {
     state = next;
     revealAt[index] = clock;
     const face = getFace(state.cards[index].faceId);
+    ctx.sound?.(state.cards[index].phase === 'matched' ? 'pickup' : 'card');
 
     if (state.phase === 'resolving' && state.firstIndex !== null) {
       resolvingTimer = MISMATCH_VISIBLE_SECONDS;
@@ -384,6 +385,7 @@ function createGame(ctx: GameContext): GameInstance {
       if (resolvingTimer > 0) return;
       resolvingTimer = 0;
       state = resolveMismatch(state);
+      ctx.sound?.('card'); // both turn back, as one: the way is free again
       status.value = turnStatus(state);
       syncScore();
     },

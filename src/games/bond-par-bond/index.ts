@@ -113,7 +113,9 @@ function create(ctx: GameContext): GameInstance {
     return shown.base;
   };
 
+  /** One sound for the whole way: the eye counts the hops. */
   const travel = (path: readonly number[], time: number, then: () => void) => {
+    ctx.sound?.('hop');
     shown.path.length = 0;
     shown.path.push(shown.frogAt, ...path);
     shown.travelled = 0;
@@ -165,6 +167,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (isCrossed(state)) finishCrossing();
     else callBack();
+    ctx.sound?.(isCrossed(state) ? 'step' : (exact || ate) && !shown.called ? 'pickup' : 'tap');
   };
 
   /** Calls "go back" as long as a berry is out of reach, after a hop as after a step back. */
@@ -181,6 +184,7 @@ function create(ctx: GameContext): GameInstance {
 
   /** The frog stretches to where she cannot go. */
   const reach = (side: number) => {
+    ctx.sound?.('tap');
     shown.stretch = 0;
     shown.stretchSide = side;
   };
@@ -203,6 +207,7 @@ function create(ctx: GameContext): GameInstance {
       if (stone !== here + 1) {
         slips++;
         mark('rise', here + 1);
+        ctx.sound?.('tap');
         said.value = texts.nextStone(here);
         return;
       }
@@ -258,6 +263,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const same = shown.chosen === card;
     if (shown.steps > 0) goBack(false);
+    else ctx.sound?.('card');
     release();
     if (same) {
       said.value = texts.start;
@@ -351,8 +357,8 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
-  /** Says what the arrows point at, `before` they moved too. Only the keyboard comes here: a finger sees what it touches. */
-  const tellFocus = (side: -1 | 1, before: string | null) => {
+  /** Says what the arrows point at, and what they pointed at `before`. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = (before: string | null) => {
     const [kind, value] = (shown.focus ?? '').split(':');
     const place = Number(value);
     if (kind === 'card') {
@@ -363,6 +369,9 @@ function create(ctx: GameContext): GameInstance {
       const holds = showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
       if (showsNumber(shown, place)) said.value = texts.atStone(place, place === round.state.at + shown.steps ? 'frog' : holds);
       else if (shown.focus !== before) { // at the end of the row, the arrows went nowhere
+        // The side is the way really gone, whatever the key: from the last stone, or from the frog when no stone was pointed at.
+        const from = before?.startsWith('stone:') ? Number(before.slice(6)) : round.state.at + shown.steps;
+        const side = place < from ? -1 : 1;
         const first = texts.atBlank(side, holds, false);
         said.value = first === said.value ? texts.atBlank(side, holds, true) : first;
       }
@@ -392,7 +401,7 @@ function create(ctx: GameContext): GameInstance {
       } else {
         const before = shown.focus;
         moveFocus(event.action);
-        tellFocus(event.action === 'left' ? -1 : 1, before);
+        tellFocus(before);
       }
       return;
     }

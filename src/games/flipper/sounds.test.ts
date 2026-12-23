@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import type { SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press } from '../../core/testing';
-import type { SimEvent } from './physics';
-import type { Round, RoundEvent } from './rules';
+import { compile, type SimEvent } from './physics';
+import { createRound, type Round, type RoundEvent } from './rules';
 import { createSounds } from './sounds';
-import { game as module } from './testing/parts';
+import { game as module, PARTS } from './testing/parts';
 
 function setup() {
   const heard: SoundEffect[] = [];
@@ -44,6 +44,44 @@ it('gives each flipper its sound when it rises, not while it is held', () => {
   expect(update([])).toEqual(['flip']);
   sim.flippers[0].a = 0;
   expect(update([])).toEqual([]);
+});
+
+it('dives with the ball in the salon of the second table, and splashes for each arm that is pushed back', () => {
+  const { table, sounds } = PARTS['vingt-mille-lieues'];
+  const world = compile(table, 'classic');
+  const round = createRound(world, 3);
+  const { sim } = round;
+  const heard: SoundEffect[] = [];
+  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  const rail = world.rails.find(({ part }) => part.id === 'hatch')!;
+  const [x, y, z] = rail.pts[0];
+  sim.balls.length = 0;
+  sim.add({ x, y, z, rail, v: 34 });
+  let aboard = false;
+  for (let i = 0; i < 600 && !aboard; i++) {
+    round.update();
+    listen();
+    aboard = sim.balls.some((ball) => ball.rail?.part.id === 'salon');
+    expect(heard).toEqual(aboard ? ['dive'] : []);
+  }
+  expect(aboard).toBe(true);
+
+  // The arms, as the rules tell them: the last one ends the step.
+  const events: RoundEvent[] = [];
+  const hits: Partial<SimEvent>[] = [];
+  const tell = createSounds((effect) => heard.push(effect), { sim: { flippers: sim.flippers, events: hits }, events } as unknown as Round, (id) => world.byId[id]?.kind, sounds);
+  heard.length = 0;
+  const arms = table.story[2].goals.map(({ id }) => id);
+  arms.forEach((id, i) => {
+    hits.splice(0, Infinity, { type: 'hit', id });
+    events.splice(0, Infinity, { type: 'goal', id, left: 0 }, ...(i === arms.length - 1 ? [{ type: 'step', step: 3 } as const] : []));
+    tell();
+  });
+  expect(heard).toEqual(['splash', 'splash', 'splash', 'step']);
+});
+
+it('gives sounds of their own only to parts that a table has', () => {
+  for (const { table, sounds = {} } of Object.values(PARTS)) expect(Object.keys(table.parts)).toEqual(expect.arrayContaining(Object.keys(sounds)));
 });
 
 it('follows a real round, where the music grows with the story', () => {

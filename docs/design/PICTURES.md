@@ -20,16 +20,17 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 
 | Files | Size | One | All, for one light |
 | --- | --- | --- | --- |
-| `box-<game>`: the 16 games of today; 6 to come: `bulles`, `envahisseurs`, `labyrinthe`, `verger`, `bond-par-bond`, `asteroides` | 132 x 165 | 3.8 to 8.0 | 87.9 and 42.5 |
-| `hero-echecs`, `hero-petit-saut` | 360 x 400 | 15.1 to 26.4 | 42.5 |
+| `box-<game>`: the 16 games of today; 6 to come: `bulles`, `envahisseurs`, `labyrinthe`, `verger`, `bond-par-bond`, `asteroides` | 132 x 165 | 2.5 to 6.3; `box-flipper` 7.2 | 4.2 on average |
+| `hero-echecs`, `hero-petit-saut` | 360 x 400 | 11.9 to 21.3 | 33.7 by day, 33.3 in the evening |
 | `shelf` | 360 x 100 | 1.9 | 1.9 |
-| `place-table`, `place-garden` | 360 x 840 | 8.7 to 17.9 | 25.2 by day, 28.4 in the evening |
+| `place-table`, `place-garden` | 360 x 840 | 7.7 to 17.0 | 21.2 by day, 26.3 in the evening |
 | `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters | 360 x 840 | 3.9 to 6.0 | 12.5, 14.3 |
-| `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 5.9 to 9.9 | 44.5, 46.8 |
-| `star-full`, `star-empty` | 108 x 108 | 3.4, 4.4 | 7.8 |
+| `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.5 to 7.9 | 34.4, 36.0 |
+| `star-full`, `star-empty` | 108 x 108 | 2.8, 3.6 | 6.4 |
+| `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.7 | 8.2 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
-One light, 22 games: 265 kB by day, 271 in the evening, without `nap`. Both: 398. The start of a game loads one place, one shade and three characters: 34 to 48 kB.
+The build prints what one light weighs, and [LOADING.md](../LOADING.md) keeps the figures. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
 
 ## 3. Nothing of this in the core
 
@@ -38,12 +39,12 @@ size of each picture is known, so nothing jumps.
 
 | When | What | kB |
 | --- | --- | --- |
-| Right after the first display | the featured game, the shelf, the boxes in sight (`loading="lazy"`) | about 55 |
-| Then, by the service worker | the other files of the light in use | 265 to 271 in all |
+| Right after the first display | the featured game, the shelf, the boxes in sight (`loading="lazy"`) | about 42 |
+| Then, by the service worker | the other files of the light in use | 210 to 220 in all |
 | When the light changes, or with a connection and nothing else to load | the files of the other light | about 130 |
 | When an adult turns the educational mode on | `nap`, both lights: it must be there offline | 35 |
 
-Today the catalogue downloads 25 kB of drawings and 162 kB of games. If 265 is too much, leave out in this order: the boxes of coming games (43), the second featured game (16), the garden (21): 185 remain.
+If this is too much, leave out the second featured game first (12), then the garden (14 to 17).
 Limits, checked by the studio for each file and to add to `src/pwa/packs.ts` as a line of its own (`pictures`, 280 kB for one light): box 8, featured game 28, place 18, character 10, star 4.5, `nap` 18.
 
 ## 4. How they are placed
@@ -73,8 +74,12 @@ Limits, checked by the studio for each file and to add to `src/pwa/packs.ts` as 
 SHARP_FROM=/path/to/a/project/with/sharp/package.json node docs/design/pictures/studio/studio.mjs /tmp/pictures box-sudoku
 ```
 
+Quality 48 for a box, 50 for a featured game, a place or a character, 60 for a star, with `preset: 'photo'` and `smartDeblock`. These were chosen on both versions side by side, at two and three pixels for one
+unit of the page: 22% less than quality 62 to 76 without the filter, and no difference to be seen. The next step, if a light comes near its limit again, is AVIF: 31% less at the same likeness, measured on eight of them.
+
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
-letters and the numbers on the pieces. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller.
+letters and the numbers on the pieces. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture.
+They are written with the settings of the studio: quality 48 for the parts, and 24 for the box, full of small things, which looks the same as before and weighs 7% less.
 A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
 
 ## 7. Not verified

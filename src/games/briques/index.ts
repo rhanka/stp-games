@@ -30,7 +30,9 @@ import {
   stepGame,
   stickBallToPaddle,
   type GameState,
+  type Tell,
 } from './rules';
+import { createSounds } from './sounds';
 import { createView3D } from './view3d';
 
 const meta: GameMeta = {
@@ -275,6 +277,11 @@ function createInstance(
 ): GameInstance {
   const state = createGame({ widePaddle: ctx.options.paddle === 'large' });
   const solid = ctx.options.vue === '3d' ? createView3D(state) : null;
+  const sounds = createSounds(ctx.sound);
+  const tell: Tell = (event) => {
+    solid?.tell(event);
+    sounds.hear(event);
+  };
   const status = signal(state.message);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
@@ -294,7 +301,8 @@ function createInstance(
   };
 
   const tryLaunch = (): void => {
-    if (launchBall(state, ctx.random, solid?.tell)) sync();
+    if (launchBall(state, ctx.random, tell)) sync();
+    sounds.play();
   };
 
   return {
@@ -341,7 +349,8 @@ function createInstance(
         const step = Math.max(-maxStep, Math.min(maxStep, delta));
         state.paddleX = clampPaddleX(centre + step - state.paddleWidth / 2, state.paddleWidth);
       }
-      stepGame(state, dt, solid?.tell);
+      stepGame(state, dt, tell);
+      sounds.play();
       solid?.update(dt);
       sync();
     },
