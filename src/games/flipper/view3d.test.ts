@@ -113,9 +113,10 @@ it.each(DRAWN.flatMap((level) => TABLE_NAMES.map((name) => [level, name] as cons
   expect(bare).toEqual([]);
 });
 
-it.each([['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const)('stays under the budget of the level %s, by day and in the evening, for each step of the story', (level, most, moving) => {
+const BUDGET = [['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const;
+it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models), by day and in the evening, for each step of the story: %s', (level, most, moving, name) => {
   for (const theme of [testTheme, darkTestTheme]) {
-    const { view, round } = open();
+    const { view, round } = open(name);
     const r = new RecordingRenderer3D({ width: 360, height: 592, theme, level });
     for (let step = 0; step < 4; step++) {
       round.step = step;
@@ -129,8 +130,8 @@ it.each([['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000,
   }
 });
 
-it('makes no model again from one frame to the next', () => {
-  const { view, step } = open();
+it.each(TABLE_NAMES)('makes no model again from one frame to the next: %s', (name) => {
+  const { view, step } = open(name);
   const scene = openScene();
   const models = () => scene.batches.filter(({ model }) => model).map(({ model }) => model);
   drawn(view, scene);

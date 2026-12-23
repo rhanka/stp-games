@@ -94,7 +94,7 @@ describe('the options', () => {
   it('names three levels, and offers only stories that are ready', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
-    expect(labels('table')).toBeUndefined(); // one story is no choice
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers']);
     expect(meta).toMatchObject({ fingers: 2 });
     expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
     expect(meta.rules.at(-1)).toMatch(/^Au clavier, la touche V/);

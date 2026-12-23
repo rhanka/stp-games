@@ -5,6 +5,8 @@ export default {
   sides: { left: 'coral', right: 'anemone' },
   walls: [
     { p: [[-4, 5], [-4, 8.4], [-3.45, 9.2]] }, //             reef between the lane of Atlantis and the clam
+    { p: [[-2.46, 7.2], [-2.42, 5.9], [-2.75, 5.3], [-3.97, 4.55]] }, // rocks behind the clam: a ball only comes from its front
+    { p: [[-2.35, 1.76], [-2.25, 1.7]] }, //                  last rock of the reef, at the end of the arc
     { p: [[4.2, 4.7], [2.95, 5.55]] }, //                     foot of the ramp: a ball that falls there rolls to the left
   ],
   arcs: [{ c: [0, 5], r: 4, a: [125, 180] }],
@@ -16,9 +18,9 @@ export default {
     lock: { kind: 'rail', max: 9, out: 5,
       path: [[-3.2, 1.9, -1.15], [-4.25, 1.88, 0.1], [-4.6, 1.75, 2.2], [-4.55, 1.55, 4.6], [-4.5, 1.35, 7.2], [-4.45, 1.18, 9.6], [-4.15, 1.02, 11.6],
         [-3.75, 0.62, 13.1], [-3.7, 0.08, 14.3]] },
-    plates: { kind: 'target', p: [[-0.95, 4.86], [0.45, 5.16]] },
+    plates: { kind: 'bumper', at: [-0.25, 4.6], r: 0.68, kick: 4 },
     clam: { kind: 'door', p: [[-3.92, 6.75], [-2.5, 7.3]], opens: 'pearl' },
-    pearl: { kind: 'hole', at: [-3.1, 6.05], r: 0.5, hold: 1.4, out: [0.42, 1], speed: 11, spread: 4, off: true },
+    pearl: { kind: 'hole', at: [-3.15, 6.35], r: 0.56, hold: 1.4, out: [0.42, 1], speed: 11, spread: 4, off: true },
     jelly1: { kind: 'bumper', at: [1, 2.75] },
     jelly2: { kind: 'bumper', at: [2.45, 3.35] },
     jelly3: { kind: 'bumper', at: [1.55, 4.85] },
@@ -31,7 +33,7 @@ export default {
   },
   story: [
     { id: 'monster', goals: [{ id: 'plates', count: [2, 3, 4] }, { id: 'salon', by: 'hatch' }], inOrder: true },
-    { id: 'wonders', goals: [{ id: 'coral', count: [1, 1, 2] }, { id: 'atlantis' }, { id: 'clam' }, { id: 'pearl' }], feel: WATER },
+    { id: 'wonders', goals: [{ id: 'coral' }, { id: 'atlantis' }, { id: 'clam' }, { id: 'pearl' }], feel: WATER },
     { id: 'squid', goals: [{ id: 'arm1' }, { id: 'arm2' }, { id: 'arm3' }, { id: 'arm4' }], on: ['arm1', 'arm2', 'arm3', 'arm4'], feel: WATER },
     { id: 'maelstrom', goals: [{ id: 'maelstrom' }], on: ['swirl', 'maelstrom'], feel: WATER },
   ],
