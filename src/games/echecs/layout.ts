@@ -8,6 +8,8 @@ export const BOARD_TOP = 46;
 export const BOARD_BOTTOM = BOARD_TOP + BOARD;
 /** Part of the view that shows the 3D scene, between the names of the players. */
 export const SCENE_AREA = { x: 0, y: BOARD_TOP - 2, width: BOARD, height: BOARD + 6 };
+/** The board of the seated view, its frame and its pieces, clear of the names. The table around it fills the view. */
+export const SEATED_AREA = { x: 0, y: 40, width: BOARD, height: 336 };
 /** Half of the smallest comfortable touch target. */
 export const REACH = 22;
 

@@ -20,14 +20,22 @@ const run = (playback: Playback) => {
 const CAPTURE: BoardEvent[] = [{ type: 'captured', piece: -1, at: 3 }, { type: 'moved', piece: 1, from: 0, to: 3 }];
 
 describe('playback', () => {
-  it('lifts a piece, carries it across and lands it, in less than half a second', () => {
+  it('lifts a piece, carries it across and lands it with a small rebound, in about half a second', () => {
     const playback = start();
     playback.push([{ type: 'moved', piece: 1, from: 0, to: 2 }]);
     expect(find(playback.pieces, 1)).toMatchObject({ column: 0, lift: 0 });
     const { film, seconds } = run(playback);
     const path = film.map((pieces) => find(pieces, 1)!);
-    expect(seconds).toBeLessThan(0.5);
-    expect(Math.max(...path.map(({ lift }) => lift))).toBeGreaterThan(0.3);
+    expect(seconds).toBeLessThan(0.65);
+    // An arc, highest in the middle of the way, then a rebound that is much lower, in a little dust.
+    const top = path.reduce((best, shown) => (shown.lift > best.lift ? shown : best));
+    expect(top.lift).toBeGreaterThan(0.45);
+    expect(Math.abs(top.column - 1)).toBeLessThan(0.2);
+    const after = path.filter(({ dust }) => dust);
+    expect(after.length).toBeGreaterThan(5);
+    expect(Math.max(...after.map(({ lift }) => lift))).toBeGreaterThan(0.04);
+    expect(Math.max(...after.map(({ lift }) => lift))).toBeLessThan(0.1);
+    for (const { column } of after) expect(column).toBe(2);
     path.forEach(({ column }, i) => expect(column).toBeGreaterThanOrEqual(i ? path[i - 1].column : 0));
     expect(path.at(-1)).toMatchObject({ square: 2, column: 2, row: 0, lift: 0, scale: 1 });
   });
@@ -46,13 +54,31 @@ describe('playback', () => {
     expect([column > 2 && column < 3, row, lift > 0]).toEqual([true, 1, true]);
   });
 
+  it('tips a captured piece over and rolls it off the board, on the side with fewer pieces', () => {
+    const roll = (board: number[], columns: number, at: number) => {
+      const playback = createPlayback(board, columns);
+      playback.push([{ type: 'captured', piece: board[at], at }, { type: 'moved', piece: 1, from: board.indexOf(1), to: at }]);
+      return run(playback).film.flatMap((pieces) => pieces.filter(({ piece }) => piece === board[at]));
+    };
+    const free = roll([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0], 8, 11);
+    expect(free.some(({ tip }) => tip === 1)).toBe(true);
+    expect(Math.min(...free.map(({ column }) => column))).toBeLessThan(-1);
+    expect(Math.max(...free.map(({ roll }) => roll!))).toBeGreaterThan(Math.PI);
+    for (const { row } of free) expect(row).toBe(1);
+    expect(Math.min(...free.map(({ lift }) => lift))).toBeLessThan(-0.3); // down to the table
+    // Two pieces on its left, one on its right: it goes right, over that one.
+    const crowded = roll([1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, -1, 0, 2, 0, 0], 8, 11);
+    expect(Math.max(...crowded.map(({ column }) => column))).toBeGreaterThan(8);
+    expect(Math.max(...crowded.filter(({ column }) => Math.abs(column - 5) < 0.5).map(({ lift }) => lift))).toBeGreaterThan(1.2);
+  });
+
   it('keeps a captured piece until the other one comes near', () => {
     const playback = start();
     playback.push(CAPTURE);
     expect(places(playback.settled)).toEqual(['1@3', '2@4']);
     expect(places(playback.pieces)).toEqual(['-1@3', '1@3', '2@4']);
     const { film } = run(playback);
-    const leaving = film.findIndex((pieces) => (find(pieces, -1)?.scale ?? 0) < 1);
+    const leaving = film.findIndex((pieces) => (find(pieces, -1)?.tip ?? 1) > 0);
     expect(find(film[leaving], 1)!.column).toBeGreaterThan(0.5);
     expect(places(playback.pieces)).toEqual(['1@3', '2@4']);
   });
@@ -72,11 +98,27 @@ describe('playback', () => {
     const playback = start();
     playback.push([{ type: 'promoted', at: 0, piece: 1, into: 5 }, { type: 'placed', piece: -2, at: 7 }, { type: 'ended', reason: 'checkmate', fallen: 3 }]);
     expect(find(playback.pieces, 5)).toBeUndefined();
-    run(playback);
+    const { film } = run(playback);
+    expect(Math.max(...film.map((pieces) => (find(pieces, 1) ?? find(pieces, 5)!).lift))).toBeGreaterThan(0.7); // it rises
+    expect(find(playback.pieces, 5)).toMatchObject({ scale: 1, lift: 0, yaw: 0 });
     expect(places(playback.pieces)).toEqual(['-1@3', '-2@7', '2@4', '5@0']);
     expect(find(playback.pieces, -1)!.fall).toBe(1);
     playback.push([{ type: 'undone' }]);
     expect(find(playback.pieces, -1)!.fall).toBe(0);
+  });
+
+  it('changes a piece as soon as it lands, and lets the check answer from the middle of the change', () => {
+    const playback = start();
+    playback.push([
+      { type: 'captured', piece: -1, at: 3 }, { type: 'moved', piece: 1, from: 0, to: 3 },
+      { type: 'promoted', at: 3, piece: 1, into: 5 }, { type: 'noted', what: 'anything', at: 4, hops: true },
+    ]);
+    const { film, seconds } = run(playback);
+    expect(seconds).toBeLessThan(0.9);
+    const hop = film.findIndex((pieces) => find(pieces, 2)!.lift > 0);
+    expect(find(film[hop], 5)).toBeDefined(); // never before the new piece is seen
+    expect(places(playback.pieces)).toEqual(['2@4', '5@3']);
+    expect(find(playback.pieces, 5)).toMatchObject({ scale: 1, lift: 0, yaw: 0, column: 3 });
   });
 
   it('turns discs over together, and shows the other side from the middle of the turn', () => {
