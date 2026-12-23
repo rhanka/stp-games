@@ -99,7 +99,8 @@ change `status` and `hint`. When a step is done, `hint` shows its `done` sentenc
 
 **Flat view.** Section 3.3 of the design; `plan.mjs` draws the same thing in SVG and shows the order: floor, zones, spots, lamps and arrow, holes, targets, bumpers,
 walls, flippers, ball, ramps at 35 %, ball on a ramp. The solids of `compile` hold every line and arc: draw from them, so that what is seen is what is hit. Lamps and
-arrows: section 7.3, with `arrowAt`, which lot D uses too.
+arrows: section 7.3, with `arrowAt`, which lot D uses too. `flat.ts` holds what a table adds: colours, picture of the floor, things that move. A table without an entry
+gets the plain look, so that it can be played before anybody draws it.
 
 ```ts
 /** Place and direction of the arrow of a goal: 1.3 units before it, on the line from the flippers. */
@@ -107,13 +108,14 @@ export function arrowAt(world: World, goal: string): { x: number; z: number; dx:
 ```
 
 **Tutorial**, five steps from `texts.mjs`. `prepared` is `launcher`, `left`, `right`, `goal` or `push`. `left` and `right` put a ball in the lane at (-3.7, 14.6) or
-(2.9, 14.6) with a speed of 2, in the calm level, so that it rolls onto the flipper; `goal` puts it on the held left flipper with the first goal lit. Actions
+(2.9, 14.6) with a speed of 2, in the calm level, so that it rolls onto the flipper; `goal` puts it at the start of the right flipper with the first goal lit and
+`doigts: 'ensemble'`, so that a touch anywhere within 10 updates reaches the chest. A lost ball comes back. Actions
 reported with `ctx.did`: `launched`, `left`, `right`, `goal`, `pushed`. The targets are the lane of the launcher, the two halves, the goal.
 
 **Cover.** `seed` 3, table `ile-au-tresor`; launches, waits 2.2 s, holds a flipper up: the ball is among the barrels.
 
-**`play.e2e.ts`.** Presses both halves alternately every 0.35 s and launches when needed, at the calm level, for 60 s at most. It ends by the story told or by balls
-lost: both are an end.
+**`play.e2e.ts`.** Presses both halves alternately every 0.35 s and launches when needed, at the quick level: about 40 s over 40 seeds. The calm level gives 110 to
+170 s to a player who does not look, too long for a check. It ends by the story told or by balls lost: both are an end.
 
 **Tests.** One finger can play everything; two fingers are independent; a finger that slides changes flippers; a cancelled finger leaves nothing up; the pull follows
 the finger; the same seed and the same gestures give the same `status`, `score` and `outcome` twice; each option changes what it says; `outcome` stays once set.
