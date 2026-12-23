@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { settled } from '../../../e2e/driver';
 import { changedPixels, crop, decodePng, drawnShare, type Pixels } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
 import { FIELD, GIANT_ROUND, HERO_AREA, ROUNDS } from './fullRound';
@@ -61,6 +62,8 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await expect(page.locator('#end-message')).toHaveText(/Score : [12]\./);
     if (i > 0) continue;
 
+    // The end panel has just appeared, and ignores a press that comes too soon. So does the panel of the pause.
+    await settled(page);
     await page.getByRole('button', { name: 'Options', exact: true }).tap();
     for (const label of GIANT_ROUND.choices) await choose(label);
     await start();
@@ -72,6 +75,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
       await tap(at.x, at.y);
     }
     await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+    await settled(page);
     await page.getByRole('button', { name: 'Quitter la partie', exact: true }).tap();
     await expect(canvas).toHaveCount(0);
   }
