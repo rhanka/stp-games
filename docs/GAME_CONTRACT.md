@@ -164,6 +164,8 @@ meshes, orthographic or perspective camera, moods (linear light, tone curve, bac
 A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
 The canvas of a 3D game covers the whole screen, behind the header and the message; `meta.view` stays the box where the game is laid out.
+Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
+neutral light, where a level face has the colour of the theme.
 When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.
 A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`,
 unless it has a `view`.
@@ -172,7 +174,8 @@ the default. When 3D cannot start on a device, or cannot come back after a lost 
 by itself, without an error message. Until the page is loaded again, games then open in 2D, unless the player chooses 3D again.
 A game with a `view` changes between 2D and 3D inside the round, as Échecs and Dames do. It always has `render` and `render3d`, and the
 shell calls the second one only while `view.shown` is not `2d`. Its `render` calls `clear` only when the view is flat, or under an
-`opacity` below 1. The shell draws the buttons under the canvas, and sends two fingers and the keys of the view to `view.turn`. When 3D
+`opacity` below 1. The shell draws the buttons in the room that the box leaves on the stage, under it or beside it: on a
+phone of 360 x 640 the box is as large as without them. It sends two fingers and the keys of the view to `view.turn`. When 3D
 fails, the same round goes on in 2D, in the same position.
 The choice of 2D or 3D is kept on the device for each game, in the `localStorage` entry `stp-games.view`: `{ version: 1, views }`, where
 `views` gives `2d` or `3d` for the id of a game. The start form and a change inside the round write it. A damaged entry is ignored.

@@ -144,6 +144,10 @@ input(event) {
   `x`, `y`, `z` is the centre of a shape. Cylinders and cones stand along y: turn a group to lay them down.
 - Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob.
   Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
+- Shapes of your own: `r3.mesh(mesh, x, y, z, color)` draws a `Mesh` of `../../gl3d/shapes` with its own origin at that place.
+  `lathe(profile, sides)` turns a profile of `[radius, height]` around the y axis, up one side: a stem, a cup, a lamp. `plate(outline, depth, bevel)`
+  gives a thickness to a flat outline, as for the horse of Échecs. Make each mesh once, never in `render3d`: all its copies in a frame then cost
+  one draw call. `createSolid` knows their exact volume, for the touch.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
 - Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
@@ -153,12 +157,15 @@ input(event) {
 - Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
   the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the three
   others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
-  measure a contrast in a test.
+  measure a contrast in a test. A look without a mood stays `NEUTRAL`.
+- A room: `look.follows` keeps the lights around the eye when the player turns the scene, as when a board turns on its table. `look.lamp` is
+  one lamp in the scene (`at`, `color`, `reach` in metres). A thing that glows by more than 0.5 throws no shadow.
 - Shadows: every opaque shape casts and receives them, and corners go dark by themselves, without a line in the game. They cover what the
   camera shows, up to 48 metres; `look.stage` chooses another box, and a smaller one gives sharper shadows. Glass casts nothing.
   `shadow()` then draws nothing where the real shadows are: keep calling it for far things and for the devices without them.
 - Behind the scene: the backdrop of the mood or `look.backdrop`, else a soft gradient around `look.background` on which `text` and
-  `textSecondary` stay readable. `look.fog` melts the scene into it.
+  `textSecondary` stay readable. `look.fog` melts the scene into it. A backdrop can hold a `window` and up to six `lights`, out of focus, placed
+  in the units of the view. Over a backdrop that is not made from the theme, write each text on a ground of its own: `drawGround` of `board/seat.ts`.
 - A device that cannot run the lights draws the scene with one plain light, and the shell tells the player.
 - `createIsometricCamera` keeps a box in view at any angle: made for boards. `createPerspectiveCamera` takes a distance: made
   for a character. Create the camera with the game, not in `render3d`, because picking needs it too. Both accept an `area` of the view,
@@ -166,14 +173,16 @@ input(event) {
 - Moving a camera: `follow(x, y, z, dt)` in `update` glides, `moveTo` jumps, `turnTo(yaw, pitch)` turns around the target.
   When `r3.reducedMotion` is true, call `moveTo` with the goal in `render3d`: a camera is part of the view, not of the rules.
 - `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
-- Budget: 40 draw calls and 60,000 triangles. A scene uses at most 13 draw calls whatever its size, so count triangles
-  and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
+- Budget: 40 draw calls and 60,000 triangles. The shapes above use at most 13 draw calls whatever the size of the scene, and
+  each different mesh adds one: count triangles and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
 - Whole screen: with a scene, the canvas covers the screen behind the header and the message. The box of `meta.view` keeps its place and its
-  size, and so do the texts, the buttons and the pointer. Around it the scene goes on a little, then melts into what is behind it. A side
+  size, and so do the texts, the buttons and the pointer. Around it the scene goes on a little, then melts into what is behind it; with `look.whole` it goes on to
+  the sides of the screen, as a table does. A side
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
   goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
   buttons there. A pointer can come from outside the view: test the bounds.
-- Quality: three levels, chosen by the time that frames take on the device and kept there. The lowest one has no real shadows, no corners
+- Quality: three levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
+  page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The lowest one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. A game does nothing for it.
 - A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing
   in it moves for nothing.
@@ -228,8 +237,10 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Hidden squares**: from a chair, a piece 1.42 squares tall hides the middle of the square behind it, but never the head of a piece
   0.88 tall. `findOpenSpot` gives the place where a mark on an empty square stays in sight; a touch there means that square.
   A tap that chooses a piece must not also play, even when a mark shows up under the finger: see `squareHeld` in `game.ts`.
-- **Light**: pass `BOARD_LIGHT` to the look: `pushPiece` throws the shadow of a piece on the side away from it, as long as the piece is tall.
-- **Drawing**: `drawTable` lays a table under a seated board. `drawBoard` takes the `rim` of the camera, and asks for the
+- **Light and room**: `seatColors(theme, camera, size, width)` (`seat.ts`) gives the look: the evening in the dark theme, the day in the light one,
+  with the table, the lamp and the window of `places/table.ts`. Take the colours of the things from its `WOODS`, and `SIGNAL` for a square where
+  something can be done. The light stays on the left of the eye; `pushPiece` throws the shadow of a piece away from it on a device without the lights.
+- **Drawing**: `drawTable(r3, camera, size)` lays the table and its things under a seated board, and a bare one under the high camera. `drawBoard` takes the `rim` of the camera, and asks for the
   colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
   draw the piece with its foot on the origin, inside a radius of 0.32, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
