@@ -1,4 +1,5 @@
 /** What moves: the machines on their springs, sparks, flames, wind. It reads the race and never writes in it. All is kept from one frame to the next. */
+import { markRoad } from '../../cities/mark';
 import { bake } from '../../gl3d/bake';
 import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
@@ -353,6 +354,9 @@ const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name
   solid.draw(into);
 }, 0);
 
+const NIGHT = [0, 0, 0.02] as const;
+const HEADLIGHT = [0.75, 0.85, 1] as const;
+
 /** Everything that moves, seen from the kart at `seat`. */
 export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, seat: number, eye: { readonly x: number; readonly z: number }): void {
   const calm = r3.reducedMotion;
@@ -370,7 +374,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     stand(r3, track, kart.s, kart.d, 0);
     const slope = Math.atan(read(track.slope, kart.s));
     r3.rotateX(slope);
-    r3.shadow(0, 0.04, 0, 2.3, 3.3);
+    markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
     r3.scale(SIZE);
@@ -384,7 +388,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (i === seat && !kart.air) {
       // Our own: a light under it, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      r3.halo(0, 0.05, 0.2, 4.4, [red, green, blue, 0.34], true);
+      markRoad(r3, 5, 5, [red, green, blue], 0.4, true);
     }
     if (kart.ride > 0) {
       r3.push();
@@ -423,9 +427,12 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     r3.pop();
     // Headlights, on the road ahead.
     if (gap < 200 && !kart.air) {
-      const [ahead, high] = [wrap(track, kart.s + 6.5), 0.06];
-      placeAt(place, track, ahead, kart.d + pose.nose * 4, high);
-      r3.halo(place.x, place.y, place.z, 6.5, [0.75, 0.85, 1, 0.16], true);
+      const ahead = wrap(track, kart.s + 6.5);
+      r3.push();
+      stand(r3, track, ahead, kart.d + pose.nose * 4, 0);
+      r3.rotateX(Math.atan(read(track.slope, ahead)));
+      markRoad(r3, 4.5, 8, HEADLIGHT, 0.22, true);
+      r3.pop();
     }
   }
   const near = (s: number) => wrap(track, s - mine.s + 12) < 190;
@@ -457,7 +464,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (!near(body.s)) continue;
     r3.push();
     stand(r3, track, body.s, body.d, body.y);
-    r3.shadow(0, 0.03, 0, 2, 2);
+    markRoad(r3, 2.2, 2.2, NIGHT, 0.55);
     if (body.kind === 'pneu') {
       r3.translate(0, 0.75, 0);
       r3.rotateX(-body.s / 0.75);
@@ -486,7 +493,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
 export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track, s: number, order: readonly number[], seat: number): void {
   r3.push();
   stand(r3, track, s, 0, 0);
-  r3.shadow(0, 0.03, 0, 11, 5);
+  markRoad(r3, 11, 5, NIGHT, 0.6);
   model(r3, 'podium');
   const beside = order.includes(seat) ? order : [...order, seat];
   beside.forEach((seat, i) => {

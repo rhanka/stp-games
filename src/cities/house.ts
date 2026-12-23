@@ -236,7 +236,7 @@ export function roof({ m, theme, detail }: Site, front: Front): void {
   const [y0, y1] = [high + 0.25, high + 0.25 + tall];
   for (let i = 0; i < bays; i++) {
     const light = chance(id, i, 13) < lit.share * 1.3;
-    if (!light && theme.night && detail < 2) continue;
+    if (!light && detail < (theme.night ? 2 : 1)) continue;
     const u = (i + 0.5) * (long / bays);
     const quad = (color: Paint, half: number, low: number, up: number, o: number) => m.face(color, out, at(u - half, low, o), at(u + half, low, o), at(u + half, up, o), at(u - half, up, o));
     if (detail > 1) {
