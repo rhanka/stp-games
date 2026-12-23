@@ -9,6 +9,8 @@ export interface Place {
   readonly zoom: number;
 }
 
+const HAIR = 0.01;
+
 /**
  * Draws in a part of a larger box: what a game has laid out for its upright box keeps its own units there. A plain rectangle over the whole
  * width of the drawing goes on to both sides of the box, as `GLRenderer.rect` does on a larger canvas. Keep one object: it allocates nothing.
@@ -40,7 +42,11 @@ export class Framed implements Renderer {
     const { under, zoom, box } = this;
     const [toY, tall] = [this.top + y * zoom, height * zoom];
     if (!options) {
-      if (x <= 0 && x + width >= this.width) under.rect(0, toY, under.width, tall, color);
+      if (x <= 0 && x + width >= this.width) {
+        // Down to the foot of the box, but for a hair, and no lower: `GLRenderer.rect` then takes it for the ground, and carries it on to the edges of the screen.
+        const left = under.height - toY;
+        under.rect(0, toY, under.width, left > 0 && tall > left - HAIR ? left + HAIR : tall, color);
+      }
       else under.rect(this.left + x * zoom, toY, width * zoom, tall, color);
       return;
     }

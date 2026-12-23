@@ -192,7 +192,7 @@ The games below are without the 3D part.
 | mahjong | 15.9 | 14.2 |
 | mot-mystere | 32.5 | 29.0 |
 | paires | 31.4 | 11.3 |
-| petit-saut | 67.0, for a limit of 80 | 65.6 |
+| petit-saut | 69.7, for a limit of 80 | 68.2 |
 | reversi | 24.4 | 7.9 |
 | serpent | 7.9 | 5.0 |
 | solitaire | 39.1 | 18.0 |

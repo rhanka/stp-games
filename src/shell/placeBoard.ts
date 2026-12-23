@@ -133,8 +133,8 @@ export function placeWide(stage: Size, height: number, column: Size | null = nul
   };
 }
 
-/** Pixels of a flat picture that covers the screen, at most: a board alone had about as many, and a slow tablet draws each of them. */
-const MOST_FLAT = 1_600_000;
+/** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */
+const MOST_FLAT = 1_100_000;
 /** Device pixels per CSS pixel of such a picture, never under those of a plain screen. */
 export const flatRatio = ({ width, height }: Size, device: number): number =>
   Math.min(device, Math.max(1, Math.sqrt(MOST_FLAT / (width * height))));

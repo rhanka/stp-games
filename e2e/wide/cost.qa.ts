@@ -7,37 +7,61 @@ import { Driver } from '../driver';
 import { test } from '../fixtures';
 
 const OUTPUT = join('.h2a/shots/wide', process.env.WIDE_NAME ?? 'now');
-/** Few enough for the level not to change while they are counted: the size of the canvas tells it. */
-const FRAMES = 45;
+/** Those that are timed, after those that are not: the shaders and the pictures of the scene come in the first ones. */
+const [FRAMES, BEFORE] = [40, 15];
 
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true });
 
 for (const id of ids) {
   for (const view of viewsOf(id)) {
     const name = view ? `${id}-${view.toLowerCase()}` : id;
-    for (const level of view?.toLowerCase() === '3d' ? ['plain', 'low', 'medium', 'high'] as const : ['plain'] as const) {
+    const solid = view?.toLowerCase() === '3d';
+    for (const level of solid ? ['plain', 'low', 'medium', 'high'] as const : ['plain'] as const) {
       test(`cost:${name}-${level}`, async ({ page }) => {
-        await page.addInitScript(([key, value]) => localStorage.setItem(key, value),
-          [QUALITY_KEY, JSON.stringify({ level, since: Date.now(), last: null, best: null, falls: 0, wait: 0, held: 0 })] as const);
+        await page.addInitScript(([key, value]) => {
+          localStorage.setItem(key, value);
+          // The page is told that its frames come at 60 per second. The level stays the one that is asked for, and the round is the same however long they take.
+          const ask = window.requestAnimationFrame.bind(window);
+          let [real, told] = [0, performance.now()];
+          window.requestAnimationFrame = (run) => ask((now) => {
+            if (now !== real) [real, told] = [now, told + 1000 / 60];
+            run(told);
+          });
+          const draws: { scene: number; flat: number; gl: WebGL2RenderingContext | null } = { scene: 0, flat: 0, gl: null };
+          const { drawElementsInstanced, drawArrays } = WebGL2RenderingContext.prototype;
+          WebGL2RenderingContext.prototype.drawElementsInstanced = function (...args) { draws.scene++; drawElementsInstanced.apply(this, args); };
+          WebGL2RenderingContext.prototype.drawArrays = function (...args) { draws.flat++; draws.gl = this; drawArrays.apply(this, args); };
+          Object.assign(window, { draws });
+        }, [QUALITY_KEY, JSON.stringify({ level, since: Date.now(), last: null, best: null, falls: 0, wait: 0, held: 0 })] as const);
         const driver = new Driver(page, 'phone', id, view);
         await page.goto(`./#/jeu/${id}`);
         if (view) await driver.choose(view);
         await driver.start();
-        const found = await page.evaluate((frames) => new Promise<{ times: number[]; width: number; height: number }>((resolve) => {
+        const found = await page.evaluate(([frames, before, scene]) => new Promise<{ times: number[]; canvas: number[]; draws: number[] }>((resolve) => {
+          const { draws } = window as unknown as { draws: { scene: number; flat: number; gl: WebGL2RenderingContext | null } };
+          const pixel = new Uint8Array(4);
+          const kind = scene ? 'scene' : 'flat';
           const times: number[] = [];
-          let last = 0;
-          requestAnimationFrame(function tick(now) {
-            if (last) times.push(now - last);
+          let [last, seen, drawn, solids, flats] = [0, 0, draws[kind], 0, 0];
+          requestAnimationFrame(function tick() {
+            const { gl } = draws;
+            gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits for the picture: the page alone would go on without it
+            const now = performance.now();
+            if (draws[kind] > drawn) seen++; // a frame that shows the game
+            drawn = draws[kind];
+            if (seen === before) [solids, flats] = [draws.scene, draws.flat];
+            if (seen > before) times.push(now - last);
             last = now;
             if (times.length < frames) return void requestAnimationFrame(tick);
             const { width, height } = document.querySelector('canvas')!;
-            resolve({ times, width, height });
+            resolve({ times, canvas: [width, height], draws: [draws.scene - solids, draws.flat - flats].map((count) => Math.round(count / frames)) });
           });
-        }), FRAMES);
-        const sorted = found.times.slice(5).sort((a, b) => a - b);
+        }), [FRAMES, BEFORE, solid] as const);
+        const sorted = found.times.sort((a, b) => a - b);
+        const round = (value: number) => +value.toFixed(1);
         mkdirSync(OUTPUT, { recursive: true });
         writeFileSync(join(OUTPUT, `cost-${name}-${level}.json`), JSON.stringify({
-          canvas: [found.width, found.height], median: +sorted[sorted.length >> 1].toFixed(1), slow: +sorted[Math.floor(sorted.length * 0.9)].toFixed(1),
+          canvas: found.canvas, draws: found.draws, mean: round(sorted.reduce((sum, time) => sum + time, 0) / sorted.length), median: round(sorted[sorted.length >> 1]), slow: round(sorted[Math.floor(sorted.length * 0.9)]),
         }));
       });
     }

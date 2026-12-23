@@ -3,6 +3,7 @@
  * that exists in 3D is therefore already drawn here. It also holds the texts and the buttons that lie over both views.
  */
 import { mix, withAlpha } from '../../gl/color';
+import { Framed } from '../../gl/framed';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
 import { isHat, wearing } from './art/hats';
@@ -13,8 +14,8 @@ import { isTrail } from './effects';
 import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
-import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPRIGHT, VIEW } from './layout';
+import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
@@ -26,8 +27,6 @@ import { flyAway, type Toss, TOSS_TIME } from './motion';
 import { drawPiece, LABEL, LABEL_LEFT, piecesOf } from './pieces';
 import type { WorldData } from './worlds/world';
 
-/** Front edge of the camera row. */
-const ANCHOR = 360;
 /** Units for one metre of height. */
 const RISE = 34;
 const elevation = (row: Row) => HEIGHTS[row.kind] * RISE;
@@ -168,7 +167,7 @@ const SOFT = { radius: 3 };
 const THIN = { stroke: 1.5 };
 const MIDDLING = { stroke: 2 };
 const WIDE = { stroke: 2.5 };
-const TIMER = { x: 100, y: 14, width: 160, height: 20 } as const;
+const TIMER = { y: 14, width: 160, height: 20 } as const;
 const TIMER_BOX = { radius: 10 };
 const TIMER_EDGE = { radius: 10, stroke: 2 };
 const TIMER_IN = { radius: 6 };
@@ -185,11 +184,11 @@ function label(r: Renderer, text: string, x: number, y: number): void {
   r.text(text, x, y, size, pieces.text, LABEL);
 }
 
-/** The label of the best row, on the right of its ribbon. */
-export function drawRecord(r: Renderer, texts: Texts, record: number, y: number): void {
+/** The label of the best row, on the right of its ribbon, up to `right`. */
+export function drawRecord(r: Renderer, texts: Texts, record: number, y: number, right = VIEW.width - 4): void {
   if (y <= 70 || y >= FIELD_HEIGHT - 10) return;
   const text = texts.record(record);
-  label(r, text, VIEW.width - 4 - labelWidth(r, text) / 2, y);
+  label(r, text, right - labelWidth(r, text) / 2, y);
 }
 
 /** The last tip of each arrow: a button stays where it is. */
@@ -207,12 +206,12 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
   r.poly(tip.points, color);
 }
 
-/** `ground` goes on under the buttons, down to the foot of the screen. The way ahead is of brass, unless the scene has another main button. */
-export function drawPad(r: Renderer, pressed: Direction | null, ground: Color, ahead = true): void {
+/** Upright, `ground` goes on under the buttons, down to the foot of the screen. The way ahead is of brass, unless the scene has another main button. */
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color, ahead = true, layout = UPRIGHT): void {
   const { text } = piecesOf(r.theme);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
+  if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
-    const box = padButton(direction);
+    const box = padButton(direction, layout);
     const y = drawPiece(r, box, ahead && direction === 'up' ? 'brass' : 'ivory', direction === pressed, 5, 16);
     drawArrow(r, box.x + box.width / 2, y, direction, text);
   }
@@ -240,9 +239,10 @@ export function drawMark(r: Renderer, x: number, y: number, unit: number, steps:
 }
 
 /** Time left of something that does not last: a bar at the top, whose last part is the warning. */
-function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
+function drawTimer(r: Renderer, middle: number, left: number, all: number, warn: number): void {
   const pieces = piecesOf(r.theme);
-  const { x, y, width, height } = TIMER;
+  const { y, width, height } = TIMER;
+  const x = middle - width / 2;
   const inner = width - 8;
   r.rect(x, y + 3, width, height, pieces.edge, TIMER_BOX);
   r.rect(x, y, width, height, pieces.plain, TIMER_BOX);
@@ -253,7 +253,8 @@ function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color): void {
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color, layout = UPRIGHT): void {
+  PILL.y = layout.counter;
   const { lanterns, tossed } = world.tally;
   if (world.giant) {
     // A crate instead of the lantern: how many things have flown. In a round of giants that is the score, which the page already shows.
@@ -261,7 +262,7 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
       const { text: ink } = piecesOf(r.theme);
       const text = String(tossed);
       PILL.width = 48 + r.measureText(text, 18, LABEL);
-      PILL.x = VIEW.width - 8 - PILL.width;
+      PILL.x = layout.width - 8 - PILL.width;
       const { x } = PILL;
       const y = drawPiece(r, PILL, 'ivory');
       r.rect(x + 11, y - 8, 17, 17, r.theme.warning, SOFT);
@@ -274,7 +275,7 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
     const { text: ink } = piecesOf(r.theme);
     const text = String(lanterns);
     PILL.width = 48 + r.measureText(text, 18, LABEL);
-    PILL.x = VIEW.width - 8 - PILL.width;
+    PILL.x = layout.width - 8 - PILL.width;
     const { x } = PILL;
     const y = drawPiece(r, PILL, 'ivory');
     r.rect(x + 14, y - 10, 10, 3, ink, CAP);
@@ -283,9 +284,10 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
     r.text(text, x + 34, y, 18, ink, LABEL_LEFT);
   }
   const { flight } = world;
-  if (world.giant && world.tally.hops > 0) drawTimer(r, world.giant.left, world.giant.time, GIANT.warn);
-  if (flight) drawTimer(r, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
-  drawPad(r, pressed, ground);
+  if (world.giant && world.tally.hops > 0) drawTimer(r, layout.width / 2, world.giant.left, world.giant.time, GIANT.warn);
+  if (flight) drawTimer(r, layout.width / 2, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
+  // Upright, the page of the end covers the buttons.
+  if (!layout.wide || !isOver(world)) drawPad(r, pressed, ground, true, layout);
 }
 
 export interface FlatView {
@@ -302,9 +304,15 @@ export interface FlatInit {
   texts: Texts;
   record: number;
   portraits: ReturnType<typeof createPortraits>;
+  /** Default: the upright box. */
+  layout?: () => Layout;
 }
 
-export function createFlatView(world: World, { data, hero, hat, trail, stage, texts, record, portraits }: FlatInit): FlatView {
+/** Height of the land on both sides of the path in a wide box, in units. */
+const BANK_RISE = 26;
+
+export function createFlatView(world: World, { data, hero, hat, trail, stage, texts, record, portraits, layout = () => UPRIGHT }: FlatInit): FlatView {
+  const framed = new Framed();
   let theme: Theme | null = null;
   let tones: Tones;
   let pictures: Pictures;
@@ -426,11 +434,36 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
+  /**
+   * The land beside a row in a wide box, from the edge of the columns to that of the screen. What moves comes out from under it: nothing is seen
+   * sooner than on an upright phone. `spill`: how far it goes on each side.
+   */
+  const drawBanks = (index: number, y: number, spill: number) => {
+    const { side, otherSide } = tones.ground.meadow;
+    for (let way = 0; way < 2; way++) {
+      const edge = way === 0 ? 0 : VIEW.width;
+      const from = way === 0 ? -spill : edge;
+      r.rect(from, y - ROW_DEPTH - BANK_RISE, spill, ROW_DEPTH + 0.5, index % 2 === 0 ? side : otherSide);
+      r.rect(way === 0 ? -5 : edge, y - ROW_DEPTH - BANK_RISE, 5, ROW_DEPTH + 0.5, tones.bank);
+      for (let slot = 0, x = CELL * 0.75; x < spill; slot++, x += CELL * 1.3) {
+        const seed = scatter(index * 2 + way, slot + 40);
+        if (seed % 5 > 2) continue;
+        const { behind, decor } = pictures;
+        const list = seed % 2 === 0 ? behind : decor;
+        const at = way === 0 ? -x : edge + x;
+        const feet = y - BANK_RISE - ROW_DEPTH / 2 + (seed % 7) - 3;
+        shadow(at, feet + 4, 28, 16);
+        drawSprite(r, list[seed % list.length], at, feet);
+      }
+    }
+  };
+
   /** A string of pennants where an effort begins. */
   const drawGate = (y: number) => {
     r.rect(1, y - 34, 4, 44, tones.bank);
     r.rect(VIEW.width - 5, y - 34, 4, 44, tones.bank);
-    r.rect(0, y - 32, VIEW.width, 1.5, tones.bank);
+    const from = layout().wide ? 1 : 0; // on a wide box, a band over the whole width would go on past the posts
+    r.rect(from, y - 32, VIEW.width - 2 * from, 1.5, tones.bank);
     for (let i = 0; i < COLUMNS * 2; i++) {
       const color = i % 3 === 0 ? r.theme.vivid[2] : i % 3 === 1 ? tones.specks.star : r.theme.vivid[3];
       r.rect((i + 0.25) * (CELL / 2), y - 31, CELL / 4, 6, color);
@@ -535,7 +568,9 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
 
   return {
     draw(renderer, at, pressed) {
-      r = renderer;
+      const { wide, flat } = layout();
+      r = wide ? framed.on(renderer, flat) : renderer;
+      const foot = wide ? flat.height : FIELD_HEIGHT;
       camera = at;
       if (r.theme !== theme) {
         theme = r.theme;
@@ -546,7 +581,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       // Drawn with the nearest row it touches: the hero beside a cart rests on the edge of the next row.
       const heroRow = hog.hop ? Math.min(hog.hop.fromRow, hog.hop.toRow) : world.end?.cause === 'cart' ? hog.row - 1 : hog.row;
       const far = Math.min(world.rows.length - 1, Math.ceil(camera + ANCHOR / ROW_DEPTH) + 1);
-      const near = Math.floor(camera - (FIELD_HEIGHT - ANCHOR) / ROW_DEPTH) - 1;
+      const near = Math.floor(camera - (foot - ANCHOR) / ROW_DEPTH) - 1;
       r.clear(tones.sky);
       const { chapters } = world.outline;
       let at2 = chapterAt(world.outline, far);
@@ -577,6 +612,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         } else {
           drawLane(row, index, y);
         }
+        if (wide) drawBanks(index, y + rise, flat.left / flat.zoom + CELL);
         if (record > 0 && index === record) {
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
@@ -618,7 +654,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         const sway = r.reducedMotion ? 0 : 2 * Math.sin(stage.clock * 6);
         drawMark(r, screenX(flight.aim), frontY(flight.toRow) - elevation(rowAt(world, flight.toRow)) - ROW_DEPTH / 2 - 30 + sway, CELL / 16, true);
       }
-      drawControls(r, world, pressed, tones.ground.meadow.base);
+      drawControls(renderer, world, pressed, tones.ground.meadow.base, layout());
     },
   };
 }

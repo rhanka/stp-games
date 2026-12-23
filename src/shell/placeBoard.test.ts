@@ -139,6 +139,6 @@ it('gives the whole stage to a wide box, and says how far the pieces of the page
 
 it('draws a flat picture of the whole screen with as many pixels as a slow tablet can fill, and never fewer than a plain screen has', () => {
   expect(flatRatio({ width: 1280, height: 800 }, 1)).toBe(1);
-  expect(flatRatio({ width: 1280, height: 800 }, 2) ** 2 * 1280 * 800).toBeCloseTo(1_600_000, 0);
+  expect(flatRatio({ width: 1280, height: 800 }, 2) ** 2 * 1280 * 800).toBeCloseTo(1_100_000, 0);
   expect(flatRatio({ width: 1920, height: 1200 }, 1.5)).toBe(1);
 });

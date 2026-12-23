@@ -19,7 +19,7 @@ const WAITING: Readonly<Record<string, number>> = {
   bulles: 0.345, cascade: 0.358, course: 0.345, dames: 0.393, demineur: 0.344,
   'dix-par-boite': 0.344, echecs: 0.388, 'ecris-et-hop': 0.344, envahisseurs: 0.344, flipper: 0.259,
   'jardin-des-nombres': 0.35, labyrinthe: 0.337, mahjong: 0.344, 'mot-mystere': 0.35, paires: 0.376,
-  'petit-saut': 0.337, reversi: 0.396, serpent: 0.284, solitaire: 0.375, sudoku: 0.345, verger: 0.337,
+  reversi: 0.396, serpent: 0.284, solitaire: 0.375, sudoku: 0.345, verger: 0.337,
 };
 
 /** Padding of the page, then the bar with the gap under it: theme/round.css. */

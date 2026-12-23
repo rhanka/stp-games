@@ -29,5 +29,11 @@ it('lets the ground of a drawing go on to both sides of the box', () => {
   const box = createRecordingRenderer({ width: 800, height: 600 });
   const r = new Framed().on(box, { width: 100, height: 300, left: 300, top: 0, zoom: 2 });
   r.rect(0, 250, 100, 50, RED);
-  expect(box.calls[0].args).toEqual([0, 500, 800, 100, RED]);
+  // One that is laid out lower than the box, or that ends a hair above its foot, ends just past it: the canvas goes on from there.
+  r.rect(0, 250, 100, 90, RED);
+  r.rect(0, 250, 100, 49.999, RED);
+  r.rect(0, 250, 100, 20, RED);
+  expect(box.calls.map(({ args }) => [args[0], args[1], args[2]])).toEqual(Array(4).fill([0, 500, 800]));
+  for (const { args } of box.calls.slice(0, 3)) expect(args[3]).toBeCloseTo(100.01, 6);
+  expect(box.calls[3].args[3]).toBe(40);
 });
