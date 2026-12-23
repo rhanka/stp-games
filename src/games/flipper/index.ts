@@ -212,7 +212,6 @@ const module: GameModule = {
     // The ball never stops, and the hands follow it.
     energy: 'lively',
     fingers: 2,
-    draft: true,
     parts: { option: storyOption.id, first: storyOption.default },
     options: [
       ...(READY.length > 1 ? [storyOption] : []), // a single story is no choice
