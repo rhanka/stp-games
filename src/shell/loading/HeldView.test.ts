@@ -16,6 +16,7 @@ const SAID = {
 beforeEach(() => {
   vi.resetModules();
   installPage();
+  Object.defineProperty(document, 'activeElement', { get: () => page.focused });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 afterEach(async () => {
