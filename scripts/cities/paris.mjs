@@ -1,7 +1,8 @@
 /**
- * Paris, from the open data of IGN to src/cities/places/paris.ts. Node, and the Vite of the repository to read our own files:
+ * Paris, from the open data of IGN to src/cities/places/parisLine.ts and parisPlots.ts. Node, and the Vite of the repository to read our own files:
  *   node scripts/cities/paris.mjs <folder of the raw files>
- * The raw files are the layer `batiment` of BD TOPO (WFS of data.geopf.fr, EPSG:2154, GeoJSON). They stay outside the repository.
+ * One raw file, bdtopo-batiment.json: the layer `BDTOPO_V3:batiment` in the box 650150,6862550,651650,6864200 (WFS of data.geopf.fr, EPSG:2154,
+ * GeoJSON). It stays outside the repository.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
