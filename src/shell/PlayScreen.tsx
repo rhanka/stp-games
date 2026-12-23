@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'preact/hooks';
 import type { GameInstance, GameMeta } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
+import type { Voice } from '../voice/voice';
 import { Capsule } from './Capsule';
 import { MESSAGE_ID } from './components';
 import { EndPanel } from './EndPanel';
@@ -16,6 +17,7 @@ import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
 import { placeOf } from './theme/places';
 import { ViewControls } from './ViewControls';
+import { ListenButton, VoicePaper } from './voice/VoiceControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
@@ -23,6 +25,8 @@ interface PlayScreenProps {
   meta: GameMeta;
   session: Session;
   state: RoundState;
+  /** Of a game that speaks. */
+  voice?: Voice | null;
   minutes: RoundRules['minutes'];
   rank: Rank | null;
   onHelp(): void;
@@ -32,9 +36,11 @@ interface PlayScreenProps {
   onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
-  const message = useMessage(game, phase !== 'playing', meta.fingers === 2);
+  const told = !!voice?.paper.value;
+  // The message waits behind the paper.
+  const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
 
   useEffect(() => {
     const pauseWhenHidden = () => {
@@ -73,6 +79,7 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
             <>
               <button type="button" class="g-round" onClick={session.pause}><Icon name="pause" /><span class="visually-hidden">{texts.pause}</span></button>
               <Capsule meta={meta} game={game} onAgain={message.again} />
+              {voice && <ListenButton voice={voice} />}
               <button
                 type="button"
                 class="g-round"
@@ -96,17 +103,18 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
           meta={meta}
           session={session}
           controls={game.view && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
-          onTouch={message.close}
+          onTouch={() => told || message.close()}
           message={(
             <>
               <ViewNews paused={phase === 'paused'} />
-              {phase !== 'ended' && !viewNews.value && <Toast message={message} />}
+              {voice && <VoicePaper voice={voice} />}
+              {phase !== 'ended' && !viewNews.value && !told && <Toast message={message} />}
             </>
           )}
         />
       </div>
       {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />}
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
     </main>
   );
 }

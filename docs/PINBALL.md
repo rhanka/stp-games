@@ -342,7 +342,7 @@ its radius on the floor, never a real light.
 Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done
 shows a tick on the plate of its goal.
 
-**The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: first before the version 0.24.4, then now.
+**The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: first before the version 0.24.5, then now.
 
 | | 1280x800 | 1280x720 | 1920x1080 | 1024x768 | 800x1280 | 768x1024 | 720x1280 | 360x640 | 412x915 | 640x360 | 915x412 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

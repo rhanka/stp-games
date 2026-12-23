@@ -64,7 +64,7 @@ not carry it. On a good device it draws exactly what `SceneRenderer` draws. Unde
 - **The still picture.** The models shown by `still` outside any group are drawn once, with their depth, in a picture a little larger than the canvas. A frame lays it
   down, then draws the rest over it. The camera may push, zoom and move by a few hundredths: the picture is moved with it. Any other move of the eye draws it again in one
   frame: such a camera wants `SceneRenderer`. The picture has four samples for each pixel, and `blitFramebuffer` resolves both its colour and its depth: OpenGL ES 3.0.6,
-  section 4.3.3, allows it for the same format and the same rectangle. The first picture, then the first one in bands, are read back once: after an error, or when they are
+  section 4.3.3, allows it for the same format and the same rectangle. The first picture, then the first one in bands, are read back once, and one more time when the canvas has kept another size for 20 frames: after an error, or when they are
   empty, the device draws everything at each frame. The depth is put back by 0.0006 at most, 3 cm here, so that a shadow stays over the floor: a ball behind a rail stays there.
 - **What the game does.** `r.keeps` says that the picture is there: the pinball then shows at low the scenery on both sides. `look.whole`, `look.stage` and one eye on the whole view, or nothing is kept. `r.under(state, draw)` for what stays where it is without being a
   model: veils, halos of the sun, a floor. It is drawn again when `state` changes, and must not count on moving.

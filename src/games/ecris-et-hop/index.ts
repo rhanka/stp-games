@@ -11,6 +11,7 @@ import { PASS, POP, type Shown } from './stage';
 import { asked, type Texts, texts } from './texts';
 import { onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
+import { taskOf, voice } from './voice';
 import { accentOf, type Lang, type ObstacleId, partsOf, trayOf } from './words';
 
 /** Seconds: the snail and its obstacle come in; the garden before the end. */
@@ -399,6 +400,7 @@ function create(ctx: GameContext): GameInstance {
     score,
     outcome,
     hint,
+    task: () => taskOf(shown),
     input,
     update,
     render: view3d ? (r) => renderOver(r, shown) : (r) => render2d(r, shown),
@@ -414,6 +416,7 @@ const module: GameModule = {
   meta,
   create,
   scene: SceneRenderer,
+  voice,
   cover: {
     seed: 11,
     area: { x: 3, y: 48, size: 330 },

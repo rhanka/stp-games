@@ -128,6 +128,7 @@ a modern edition or a recording, and give its title, composer and dates in the t
 - A call, or anything else that takes the sound away, stops the context: its state is no longer `running` (`interrupted` on an iPhone), and
   `navigator.audioSession`, where it exists, says the same. The round is then paused, also when the first note had not come yet. The system may start the
   context again by itself after the call: it is put back to rest. Only "Reprendre" brings the music back.
+- While the voice of the page speaks, and for 2 s after it, the round is not paused for that: see [VOICE.md](VOICE.md).
 - With all the sound off there is no context, so a page that stays visible during a call knows nothing of it: that round goes on, in silence.
 - When the engine cannot be loaded, or without Web Audio, the round goes on in silence. The next round, or the next return from a pause, tries again.
 
@@ -138,7 +139,8 @@ a modern edition or a recording, and give its title, composer and dates in the t
 - One round button at the top of the page of a game, before the first note, turns everything off, or on again as it was. "Musique" and "Bruitages" are apart in
   "Réglages" on that page, and in the sheet of the pause, right under "Reprendre". The bar of a round has no button of its own: Pause is already there,
   silent at once, and the choices are one touch further.
-- The choices stay on the device, in the `localStorage` entry `stp-games.sound`: `{ version: 1, muted, music, effects }`, three booleans.
+- The choices stay on the device, in the `localStorage` entry `stp-games.sound`: `{ version: 1, muted, music, effects, voice }`, four booleans.
+  `voice` came with 0.24.4: without it the [voice](VOICE.md) is on, and an older version reads the rest.
 - Silence is never lost. An entry that cannot be read, or whose `version` is not 1, means silence, and stays as it is on the device until the player chooses.
   Another tab can add silence, never take it away. When the storage is cleared elsewhere, the open tab writes its choice again.
 - Where the browser has `navigator.audioSession` (Safari), the sound is declared `ambient`: it respects the silent switch of the phone

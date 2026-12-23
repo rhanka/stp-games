@@ -84,6 +84,8 @@ The audio engine, with all its music, is one script that no game has in its list
 and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
+The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
+
 ## Painted pictures
 
 The pictures of [the design](design/PICTURES.md) are in `src/shell/theme/pictures/`. None is in the first load: `catalogue/pictures.ts` asks for the
@@ -154,14 +156,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 118.1 |
+| Page, with its scripts, styles and two fonts | 119.1 |
 | The 3D part | 19.7 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 506.6 |
+| All the games, with these scripts and the 3D part once | 508.5 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -182,9 +184,9 @@ The games below are without the 3D part.
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.3 |
 | echecs | 34.3 | 16.8 |
-| ecris-et-hop | 31.7 | 20.5 |
+| ecris-et-hop | 33.6 | 22.4 |
 | envahisseurs | 24.6 | 21.9 |
-| flipper | 37.1; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.8 | 32.9 |
+| flipper | 37.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.8 | 32.9 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.2 |

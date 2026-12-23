@@ -245,8 +245,11 @@ class Sheets {
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, from, width, to - from);
-    paint();
-    gl.disable(gl.SCISSOR_TEST);
+    try {
+      paint();
+    } finally {
+      gl.disable(gl.SCISSOR_TEST);
+    }
     if (to === height) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sheet.frame);
@@ -286,6 +289,8 @@ export class FluidRenderer extends SceneRenderer {
   private refused = false;
   /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
   private readonly proved = [false, false];
+  /** Frames before the picture is proved again, once: it has another size since the last proof. 0: nothing to prove. */
+  private unproved = 0;
   override readonly coarse = true;
   private sheets: Sheets | null = null;
   private lay: ReturnType<SceneRenderer['link']> | null = null;
@@ -356,7 +361,7 @@ export class FluidRenderer extends SceneRenderer {
     scene.allowed = !this.refused && this.level !== 'high';
     const changed = super.record(draw, theme, reducedMotion);
     // A picture that is on its way must arrive, even when nothing else moves.
-    return changed || (scene.keeps && (this.band < BANDS || this.faded < FADE || this.otherStates()));
+    return changed || (scene.keeps && (this.band < BANDS || this.faded < FADE || this.unproved > 0 || this.otherStates()));
   }
 
   protected override paint(width: number, height: number, place: Placement) {
@@ -396,6 +401,8 @@ export class FluidRenderer extends SceneRenderer {
     if (this.sheets?.forWidth !== width || this.sheets.forHeight !== height) {
       this.drop();
       this.sheets = new Sheets(this.gl, width, height);
+      // The first one is proved at once. The others wait for a size that lasts: a window that is pulled makes one for each frame.
+      this.unproved = this.proved[0] ? SETTLED : 0;
     }
     const sheets = this.sheets!;
     const follows = () => slide(slides[1], sheets.shown.projection, now) && eye.view.every((value, i) => Math.abs(value - sheets.shown.view[i]) < 1e-5);
@@ -427,16 +434,22 @@ export class FluidRenderer extends SceneRenderer {
       // Seen from elsewhere, the last picture has nothing more to say.
       if (!slide(slides[0], sheets.other!.projection, now)) this.faded = FADE;
     }
+    // Without the errors: they can come from anything that was drawn since. A picture that was not copied is empty anyway.
+    if (this.unproved > 0 && --this.unproved === 0) this.look(sheets.shown, width, height, this.gl.NO_ERROR);
   }
 
   /**
    * Throws when the device has refused to copy the picture or its depth, which it says by an error, or not at all: the screen would be black. It
-   * makes the page wait for the graphics card, so it is done once for each way of drawing the picture.
+   * makes the page wait for the graphics card, so it is done once for each way of drawing the picture, and once for each new size.
    */
   private prove(way: 0 | 1, sheet: Sheet, width: number, height: number) {
-    const { gl, proved, slides } = this;
-    if (proved[way]) return;
-    const error = gl.getError();
+    if (this.proved[way]) return;
+    this.look(sheet, width, height, this.gl.getError());
+    if (!this.gl.isContextLost()) this.proved[way] = true;
+  }
+
+  private look(sheet: Sheet, width: number, height: number, error: GLenum) {
+    const { gl, slides } = this;
     const pixel = new Uint8Array(4);
     const read = (x: number, y: number) => gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
@@ -454,7 +467,6 @@ export class FluidRenderer extends SceneRenderer {
     const depth = pixel[0] < 255 || pixel[1] > 0 || pixel[2] < 255;
     if (gl.isContextLost()) return;
     if (error !== gl.NO_ERROR || !color || !depth) throw new Error(`Still picture: error ${error}, colour ${color}, depth ${depth}`);
-    proved[way] = true;
   }
 
   /** The scenery and the eye are those of the picture. */

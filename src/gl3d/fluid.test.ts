@@ -204,6 +204,45 @@ describe('a still picture under the best level', () => {
     }
   });
 
+  it('is proved once more for a new size, when that size lasts', () => {
+    const { frame, renderer } = open(3);
+    const reads = (frames: number, move = 0.1) => Array.from({ length: frames }, () => frame(move).calls).flat().filter((name) => name === 'readPixels').length;
+    const once = reads(1);
+    let moving = 0;
+    for (let i = 1; i < 40; i++) {
+      renderer.resize(100 + i, 200 + i, 2);
+      moving += reads(i % 3 + 1);
+    }
+    expect(moving, 'while the window is pulled').toBe(0);
+    expect(reads(40, 0), 'even when nothing moves in the game').toBe(once);
+    expect(reads(60)).toBe(0);
+  });
+
+  it('is left out when only a new size is refused', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let copies = 0;
+    const { frame, renderer } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3 && ++copies === 2, silent: true, pixels: [0, 0, 0, 0] });
+    frame();
+    renderer.resize(120, 240, 2);
+    for (let i = 0; i < 21; i++) frame(0);
+    expect(frame()).toMatchObject({ screen: 3, laid: false });
+  });
+
+  it('never leaves the canvas cut when a band cannot be drawn', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let cut = false;
+    const { frame, calls } = open(3, { call: 'drawElementsInstanced', when: () => {
+      const last = calls.findLast(({ name, args }) => (name === 'enable' || name === 'disable') && args[0] === 'SCISSOR_TEST');
+      const fails = !cut && last?.name === 'enable' && calls.findLast(({ name }) => name === 'scissor')!.args[0] === 0;
+      cut ||= fails;
+      return fails;
+    } });
+    const { screen } = frame();
+    expect(cut).toBe(true);
+    expect(screen).toBeGreaterThan(0);
+    expect(calls.findLast(({ args }) => args[0] === 'SCISSOR_TEST')!.name).toBe('disable');
+  });
+
   it('is copied whole after its last band, and its samples are kept until then', () => {
     const { frame, state, calls, canvas } = open(3);
     frame();

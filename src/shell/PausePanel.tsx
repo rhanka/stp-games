@@ -15,11 +15,13 @@ interface PausePanelProps {
   meta: GameMeta;
   session: Session;
   minutes: RoundRules['minutes'];
+  /** The game speaks. */
+  voice?: boolean;
   onHelp(): void;
 }
 
 /** A sheet at the foot of the screen, over the round that waits in the dark. */
-export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) {
+export function PausePanel({ meta, session, minutes, voice = false, onHelp }: PausePanelProps) {
   useSettle('pause');
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
@@ -37,7 +39,7 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
-          {worldOf(meta.id) && <SoundChoice hideLegend />}
+          {worldOf(meta.id) && <SoundChoice hideLegend voice={voice} />}
           {session.scene && <ImageSetting game={meta.id} />}
           <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>

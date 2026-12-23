@@ -1,3 +1,4 @@
+import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
 import { partOf } from '../core/parts';
@@ -21,14 +22,18 @@ import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
+import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
 import { worldOf } from './sound/worlds';
+import type { Voice } from '../voice/voice';
 import { createStartForm } from './startForm';
 import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
 import { texts } from './startTexts';
 import { Icon } from './theme/Icon';
+
+const speaks = computed(() => hearsVoice(soundSettings.state.value));
 
 interface GamePageProps {
   module: GameModule;
@@ -42,13 +47,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
   const form = useMemo(() => createStartForm(meta), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
-  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect }), [module, rules]);
+  const spoken = useRef<Voice | null>(null);
+  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, acted: () => spoken.current?.acted() }), [module, rules]);
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   const world = worldOf(meta.id);
   useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
   useEffect(() => followPage(sound), []);
+  // Before the round: the browser needs time to give its voices.
+  useEffect(() => {
+    const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower }) ?? null);
+    return () => voice?.dispose();
+  }, [module, session, meta]);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
   const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
@@ -109,6 +120,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         meta={played}
         session={session}
         state={state}
+        voice={spoken.current}
         minutes={rules.minutes}
         rank={rank}
         onEasier={() => {
@@ -152,6 +164,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           meta={meta}
           helpButton={helpButton}
           characters={plan.pawns}
+          voice={module.voice !== undefined}
           onHelp={() => setHelp(true)}
           notes={(
             <>
@@ -173,7 +186,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
             {module.scene && <ImageSetting game={meta.id} />}
-            {world && <SoundChoice />}
+            {world && <SoundChoice voice={module.voice !== undefined} />}
           </section>
         )}
         <div class="g-dock">
