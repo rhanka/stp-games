@@ -47,6 +47,8 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  // A finger that is still down would act on what a key has begun: the story, the right page or the next one.
+  hands: 'one',
   view: VIEW,
   categories: ['reflexion'],
   // The room is made from the text and from nothing else: only a sentence that is understood puts a thing at its place.
@@ -428,8 +430,6 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'pointer') return touch(event);
     if (event.phase === 'up') return;
-    // One hand at a time: a finger that is still down would act on what the key has begun, the story, the right page or the next one.
-    release();
     if (settle()) return;
     hush();
     press(event.action);

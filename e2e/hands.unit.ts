@@ -1,23 +1,34 @@
 // Two hands on every game, at random: a finger that stays down while keys are pressed, then leaves, and one that is still there when the turn
 // has changed. No exception, up to the end of the round: a game that throws closes the round of the player. And no action of a touch that is
-// over: a second round, the twin, hears the same without the rest of that touch, and stays the same.
+// over: a second round, the twin, hears the same without the rest of that touch, and stays the same: its words, its drawing and its scene, while
+// the finger is still down and once it has left.
 import { afterEach, expect, test, vi } from 'vitest';
-import type { Action, GameModule, InputEvent } from '../src/core/contract';
+import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
 import { withParts } from '../src/core/parts';
 import { createRandom } from '../src/core/random';
 import { createSession } from '../src/core/session';
 import { createRecordingRenderer, STEP } from '../src/core/testing';
+import { INSTANCE_FLOATS } from '../src/gl3d/scene';
+import { RecordingRenderer3D } from '../src/gl3d/testing';
 import { ids } from './catalogue';
 
 const ROUNDS = 12;
 /** Gestures of a round that has no end before. */
 const GESTURES = 400;
+/** The drawings are compared for one gesture in so many, at each of its moments, and the words for every one: a drawing takes longer than the rest. */
+const LOOKS = 4;
 const KEYS: readonly Action[] = ['up', 'down', 'left', 'right', 'primary', 'primary', 'primary', 'primary', 'secondary'];
 /** Seconds between two events: a quick hand, then one that waits for what the key has begun. */
 const WAITS = [[0, 0, 0, 0, 0.1], [0, 0, 0, 0.05, 0.3, 1, 3]] as const;
 
-/** Chance alone does not bring these rounds to their end. Their end was read in the code; Dix par boîte plays it in its own tests. */
-const NO_END_BY_CHANCE = ['bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku'];
+/**
+ * Chance alone does not bring these rounds to their end. Their end was read in the code; À sa place !, Dix par boîte and Écris, et hop ! play it in
+ * their own tests.
+ */
+const NO_END_BY_CHANCE = ['a-sa-place', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku'];
+
+/** The rounds of the games in 3D are long to compute, and two workers share the processor. */
+const TIME = 60_000;
 
 /** A game, with the parts that its rounds need. */
 async function load(id: string): Promise<GameModule> {
@@ -39,9 +50,27 @@ const waysOf = ({ meta: { options = [] } }: GameModule): Record<string, string>[
     choices.filter(({ value }) => value !== usual).map(({ value }) => ({ [id]: value, ...(when && { [when.option]: when.value }) }))),
 ];
 
+/** What the graphics card would receive: every shape with its place and its colours, the models by their names, and the camera. */
+class Scenery extends RecordingRenderer3D {
+  private names: string[] = [];
+  override still(...args: Parameters<RecordingRenderer3D['still']>) {
+    super.still(...args);
+    this.names.push(args[0]);
+  }
+  of(game: Parameters<RecordingRenderer3D['record']>[0]): Buffer {
+    this.names = [];
+    this.record(game);
+    return Buffer.concat([
+      Buffer.from(JSON.stringify([this.names, this.camera!.views.map(({ projection, view }) => [[...projection], [...view]])])),
+      ...this.batches.flatMap(({ data, count }) => (count > 0 ? [Buffer.from(data.buffer, data.byteOffset, count * INSTANCE_FLOATS * 4)] : [])),
+    ]);
+  }
+}
+
 function open(module: GameModule, seed: number, options: Record<string, string>) {
   const session = createSession(module, { seed: () => seed });
   const r = createRecordingRenderer(module.meta.view);
+  const r3 = new Scenery(module.meta.view);
   session.start(options);
   const game = () => {
     const state = session.state.peek();
@@ -54,6 +83,7 @@ function open(module: GameModule, seed: number, options: Record<string, string>)
     },
     get phase() { return session.state.peek().phase; },
     get turn() { return game()?.turn?.peek(); },
+    get robot() { return game()?.robot !== undefined; },
     /** All that is told of the round. */
     words() {
       const now = game();
@@ -64,13 +94,24 @@ function open(module: GameModule, seed: number, options: Record<string, string>)
       const now = game();
       return JSON.stringify([now?.score.peek(), now?.turn?.peek(), now?.outcome.peek()]);
     },
-    drawing() {
+    /** All that is drawn, in 2D and in 3D. */
+    drawing(): Buffer {
       r.reset();
       session.render(r);
-      return JSON.stringify(r.calls);
+      const over = Buffer.from(JSON.stringify(r.calls));
+      const now = game();
+      return now && showsScene(now) ? Buffer.concat([over, r3.of({ render3d: session.render3d })]) : over;
     },
     stop: session.stop,
   };
+}
+
+type Round = ReturnType<typeof open>;
+/** What tells two rounds apart, or null: first the words, which say more than a drawing. */
+function apart(round: Round, twin: Round, looks: boolean): string | null {
+  const [said, other] = [round.words(), twin.words()];
+  if (said !== other) return `${said} and not ${other}`;
+  return !looks || round.drawing().equals(twin.drawing()) ? null : `another drawing, at ${said}`;
 }
 
 function chance(module: GameModule, seed: number) {
@@ -106,6 +147,15 @@ function play(module: GameModule, seed: number, options: Record<string, string>)
       twin?.wait(seconds);
     };
     finger({ type: 'pointer', phase: 'down', ...at });
+    // It has already begun something when the key comes: a piece in hand, an aim, a turn of the table.
+    if (random() < 0.4) {
+      at = place();
+      finger({ type: 'pointer', phase: 'move', ...at });
+    }
+    const compare = (when: string) => {
+      const other = !acted && twin && apart(round, twin, i % LOOKS === 0);
+      if (other) acted = `seed ${seed}, ${JSON.stringify(options)}, gesture ${i}, ${when}: ${other}`;
+    };
     for (let keys = random() < 0.3 ? 0 : 1 + Math.floor(random() * 8); keys > 0; keys--) {
       if (alone && twin) {
         const played = twin.played();
@@ -117,17 +167,17 @@ function play(module: GameModule, seed: number, options: Record<string, string>)
       for (const phase of ['down', 'up'] as const) for (const one of [round, twin]) one?.hear({ type: 'action', action, phase });
       wait();
     }
+    if (!alone) compare('after the keys');
     const slides = random() < 0.2;
     if (slides) {
       at = place();
       finger({ type: 'pointer', phase: 'move', ...at });
+      if (!alone) compare('the finger has moved');
     }
     wait();
     finger({ type: 'pointer', phase: 'up', ...at });
     if (slides) finger({ type: 'swipe', direction: pick(['up', 'down', 'left', 'right']) });
-    const looks = i % 10 === 0;
-    const drawing = looks ? round.drawing() : '';
-    if (!acted && twin && (round.words() !== twin.words() || (looks && drawing !== twin.drawing()))) acted = `seed ${seed}, gesture ${i}: ${round.words()} and not ${twin.words()}`;
+    compare('the finger has left');
   }
   const { phase } = round;
   round.stop();
@@ -136,8 +186,9 @@ function play(module: GameModule, seed: number, options: Record<string, string>)
 }
 
 /**
- * The same with a finger only, in a game for two: the twin loses the one that was down before the turn has changed. Returns the number of
- * these late fingers, and what the first one that has done something has done.
+ * The same with a finger only, in a game for two: the twin loses the one that was down before the turn has changed. Against the computer, that
+ * finger is the one of the same player: it may aim again when it slides, as a mouse that hovers, which is what the twin then hears. Returns the
+ * number of these late fingers, and what the first one that has done something has done.
  */
 function takeTurns(module: GameModule, seed: number, options: Record<string, string>) {
   const { random, pick, place, waits } = chance(module, seed);
@@ -153,14 +204,19 @@ function takeTurns(module: GameModule, seed: number, options: Record<string, str
     const isLate = round.turn !== turn;
     if (isLate) twin.hear({ type: 'pointer', phase: 'cancel', ...at });
     const heard = isLate ? [round] : [round, twin];
+    const compare = (when: string) => {
+      const other = !acted && apart(round, twin, isLate);
+      if (other) acted = `${JSON.stringify(options)}, seed ${seed}, gesture ${i}, ${isLate ? 'late, ' : ''}${when}: ${other}`;
+    };
     // In 3D, a finger that slides may turn the view, whoever plays.
     if (options.vue === '2d' && random() < 0.5) {
       at = place();
-      for (const one of heard) one.hear({ type: 'pointer', phase: 'move', ...at });
+      for (const one of round.robot ? [round, twin] : heard) one.hear({ type: 'pointer', phase: 'move', ...at });
+      if (isLate) compare('the finger has moved');
     }
     for (const one of heard) one.hear({ type: 'pointer', phase: 'up', ...at });
     if (isLate) late++;
-    if (round.words() !== twin.words()) acted = `${JSON.stringify(options)}, seed ${seed}, gesture ${i}: ${round.words()} and not ${twin.words()}`;
+    compare('the finger has left');
   }
   for (const one of [round, twin]) one.stop();
   return { late, acted };
@@ -184,7 +240,7 @@ test.each(ids)('%s goes on when a finger leaves after a key', (id) => {
   const ends = rounds.map(({ phase }) => phase);
   expect(ends).not.toContain('failed');
   if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
-});
+}, TIME);
 
 test.each(ids.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
@@ -194,4 +250,4 @@ test.each(ids.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a
   expect(errors).toEqual([]);
   expect(rounds.flatMap(({ acted }) => acted ?? [])).toEqual([]);
   expect(rounds.reduce((sum, { late }) => sum + late, 0), 'no finger was late').toBeGreaterThan(0);
-});
+}, TIME);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { showsScene } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { STEP, advance, createEar, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
+import { STEP, advance, createEar, createInSession, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import type { Area } from '../../gl3d/types';
 import { shade } from '../../gl3d/moods';
@@ -539,5 +539,82 @@ describe('what the scene tells', () => {
     tap(game, x, y);
     expect(texts(game)).toContain('23');
     expect(texts(game).some((text) => text.startsWith('Glisse la table'))).toBe(false);
+  });
+});
+
+describe('a key while a finger holds something', () => {
+  const picture = (game: SolitaireGame) => {
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    return JSON.stringify([r.calls, scene(game).shapes(), scene(game).camera!.views[0].view, game.status.value, game.score.value]);
+  };
+  const point = (game: SolitaireGame, phase: 'down' | 'move' | 'up', { x, y }: Point) => game.input({ type: 'pointer', phase, x, y });
+  /** A deal where a card of a column goes on another one. */
+  const [seed, move] = (() => {
+    for (let one = 1; ; one++) {
+      const state = dealOf(one, {});
+      for (const from of sourcesOf(state)) {
+        const to = from.pile === 'column' && targetsOf(state, from).find(({ pile }) => pile === 'column');
+        if (to) return [one, { type: 'move', from, to }] as const;
+      }
+    }
+  })();
+
+  it.each(['2d', '3d'])('puts the cards back, and the finger then plays nothing where it is lifted: %s', (vue) => {
+    const layout = vue === '2d' ? flat : solid;
+    const state = dealOf(seed, {});
+    for (const key of ['left', 'up', 'primary', 'secondary'] as const) {
+      const [game, twin] = [0, 1].map(() => createInSession({ meta, create: createGame }, { options: { vue }, seed }));
+      for (const one of [game, twin]) advance(one, 2);
+      const at = grip(layout, state, move.from);
+      const from = game.seen(at.x, at.y);
+      const [home, end] = [layout.positionOf(state, move.from), layout.landingOf(state, move.to, cardsAt(state, move.from)[0])];
+      const [a, b] = [game.seen(home.x + 24, home.y + 33), game.seen(end.x + 24, end.y + 33)];
+      const to = { x: from.x + b.x - a.x, y: from.y + b.y - a.y };
+      const before = picture(game);
+      point(game, 'down', from);
+      for (const t of [0.3, 0.7, 1]) point(game, 'move', { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+      advance(game, 0.2);
+      advance(twin, 0.2);
+      expect(picture(game)).not.toBe(before);
+      for (const one of [game, twin]) {
+        press(one, key);
+        advance(one, 1);
+      }
+      // The cards are home, as if no finger had held them.
+      expect(picture(game)).toBe(picture(twin));
+      point(game, 'move', { x: to.x + 4, y: to.y });
+      point(game, 'up', to);
+      for (const one of [game, twin]) advance(one, 1);
+      expect(picture(game)).toBe(picture(twin));
+      expect(game.score.value).toBe(0);
+      // The same drag, alone, plays.
+      drag(game, from, to);
+      expect(game.status.value).toContain(' sur ');
+    }
+  });
+
+  it('gives up the stock and the turn of the table as well', () => {
+    const [game, twin] = [0, 1].map(() => createInSession({ meta, create: createGame }, { seed }));
+    for (const one of [game, twin]) advance(one, 2);
+    const stock = game.seen(solid.STOCK.x + 24, solid.STOCK.y + 33);
+    point(game, 'down', stock);
+    for (const one of [game, twin]) press(one, 'right');
+    point(game, 'up', stock);
+    for (const one of [game, twin]) advance(one, 1);
+    expect(picture(game)).toBe(picture(twin));
+    const cloth = { x: 180, y: 440 };
+    point(game, 'down', cloth);
+    for (const by of [20, 40, 60]) point(game, 'move', { x: cloth.x + by, y: cloth.y });
+    advance(game, 0.1);
+    const eye = () => scene(game).camera!.views[0].view.join();
+    expect(eye()).not.toBe(scene(twin).camera!.views[0].view.join());
+    press(game, 'left');
+    advance(game, 3);
+    const still = eye();
+    point(game, 'move', { x: cloth.x - 120, y: cloth.y });
+    point(game, 'up', { x: cloth.x - 120, y: cloth.y });
+    advance(game, 1);
+    expect(eye()).toBe(still);
   });
 });

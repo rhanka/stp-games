@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance, Rect, SoundEffect } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, freshObjects, frenchFaults, press, sentencesOf as wordsOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, freshObjects, frenchFaults, press, sentencesOf as wordsOf, tap } from '../../core/testing';
 import { approximate } from '../../ergo/approximate';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound, opening, SECONDS } from './fullRound';
@@ -307,6 +307,7 @@ describe('a mistake', () => {
 });
 
 describe('a finger that was there before a key', () => {
+  const create = (options: Record<string, string>, seed: number) => createInSession(module, { seed, options });
   /** The room is wrong twice: the story is told. The finger has been on a thing of the room since before the check of the keyboard. */
   const told = (seed: number) => {
     const game = create({ niveau: 'histoire' }, seed);
@@ -377,6 +378,28 @@ describe('a finger that was there before a key', () => {
         pointer(game, 'move', 150, 300);
         pointer(game, 'up', ...(slides ? middle(SPOT_RECTS['lit:sur']) : free));
         expect(game.status.value).toBe(opening(state));
+      }
+    }
+  });
+
+  it('lets the round come to its end from the last page, moved and lifted at any time', () => {
+    for (const niveau of LEVELS) {
+      for (const wait of [0, 1, 4]) {
+        const game = create({ niveau }, 3);
+        const taps = fullRound(3, niveau);
+        for (const { x, y, then } of taps.slice(0, -1)) {
+          tap(game, x * VIEW.width, y * VIEW.height);
+          if (then) advance(game, 6);
+        }
+        pointer(game, 'down', ...middle(SPOT_RECTS['lit:sur']));
+        go(game, 'Bouton Vérifier.');
+        press(game, 'primary');
+        expect(game.status.value).toBe(fr.right);
+        advance(game, wait);
+        pointer(game, 'move', 168, 300);
+        pointer(game, 'up', ...middle(CHECK));
+        advance(game, 6);
+        expect(game.outcome.value).toMatchObject({ result: 'won', message: fr.won(5, 5) });
       }
     }
   });

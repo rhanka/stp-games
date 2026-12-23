@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { showsScene } from '../../core/contract';
 import { createRandom, randomInt } from '../../core/random';
-import { STEP, advance, createEar, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
+import { STEP, advance, createEar, createInSession, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { shade } from '../../gl3d/moods';
 import { project } from '../../gl3d/picking';
@@ -475,5 +475,81 @@ describe('what is seen', () => {
     tapCard(game, 0);
     expect(help(game)).toBe(false);
     expect(help(start({ vue: '2d' }))).toBe(false);
+  });
+});
+
+describe('a key while a finger is down', () => {
+  const ARROWS = ['left', 'right', 'up', 'down'] as const;
+  const picture = (game: PairesGame) => {
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    return JSON.stringify([r.calls, scene(game).shapes(), eye(game), game.status.value, game.score.value]);
+  };
+  const point = (game: PairesGame, phase: 'down' | 'move' | 'up', { x, y }: { x: number; y: number }) => game.input({ type: 'pointer', phase, x, y });
+
+  it.each(['2d', '3d'])('leaves the cursor to the keys, and the card that the finger has turned stays so: %s', (vue) => {
+    for (const key of ARROWS) {
+      // The twin has lifted its finger before the key.
+      const [game, twin] = [0, 1].map(() => createInSession({ meta, create: createGame }, { options: { vue }, seed: 1 }));
+      for (const one of [game, twin]) {
+        advance(one, 2);
+        point(one, 'down', one.centre(4));
+      }
+      point(twin, 'up', twin.centre(4));
+      const { value } = game.status;
+      expect(value).toContain(getFace(deckOf(1, 12)[4]).name.slice(1));
+      for (const one of [game, twin]) press(one, key);
+      point(game, 'move', game.centre(0));
+      for (const one of [game, twin]) advance(one, 1);
+      expect(picture(game)).toBe(picture(twin));
+      // Enter turns the card that the arrow has chosen, and not the one under the finger.
+      for (const one of [game, twin]) press(one, 'primary');
+      point(game, 'move', game.centre(11));
+      point(game, 'up', game.centre(11));
+      for (const one of [game, twin]) advance(one, 0.5);
+      expect(picture(game)).toBe(picture(twin));
+      expect(game.status.value).not.toBe(value);
+    }
+  });
+
+  it.each(['2d', '3d'])('leaves the cursor of the next player where it is, when it was there before the turn has changed: %s', (vue) => {
+    const deck = deckOf(1, 12);
+    const game = start({ vue, players: '2' });
+    press(game, 'left'); // the cursor shows
+    tapCard(game, 0);
+    point(game, 'down', game.centre(otherThan(deck, 0)));
+    press(game, 'left');
+    const before = picture(game);
+    advance(game, MISMATCH_VISIBLE_SECONDS + 1);
+    expect([game.turn!.value, game.status.value]).toEqual([1, 'Joueur 2, retourne une carte.']);
+    const still = picture(game);
+    expect(still).not.toBe(before);
+    for (const phase of ['move', 'up'] as const) {
+      point(game, phase, game.centre(11));
+      expect(picture(game)).toBe(still);
+    }
+    // A mouse that hovers takes it again.
+    point(game, 'move', game.centre(11));
+    expect(picture(game)).not.toBe(still);
+  });
+
+  it('ends the turn of the table that the finger was leading', () => {
+    for (const key of [...ARROWS, 'primary', 'secondary'] as const) {
+      const game = createInSession({ meta, create: createGame }, { seed: 1 });
+      advance(game, 2);
+      const before = eye(game);
+      const cloth = { x: 180, y: meta.view.height - 12 };
+      point(game, 'down', cloth);
+      for (const by of [20, 40, 60]) point(game, 'move', { x: cloth.x + by, y: cloth.y });
+      advance(game, 0.1);
+      expect(eye(game)).not.toBe(before);
+      press(game, key);
+      advance(game, 3);
+      const still = eye(game);
+      point(game, 'move', { x: cloth.x - 120, y: cloth.y });
+      point(game, 'up', { x: cloth.x - 120, y: cloth.y });
+      advance(game, 1);
+      expect(eye(game)).toBe(still);
+    }
   });
 });

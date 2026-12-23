@@ -488,6 +488,39 @@ describe('a finger that was down before the turn has changed', () => {
     expect(game.status.value).toBe('1 disque retourné.');
   });
 
+  it('aims again as soon as it slides, once the computer has played, and plays nothing until it is down again', () => {
+    for (const from of [0, 1] as const) {
+      const game = create('ordinateur');
+      tapCell(game, indexOf(2, 4));
+      untilTurn(game, from);
+      finger(game, 'down', indexOf(0, 0)); // the disc of the player still turns, or the computer plays
+      untilTurn(game, 1);
+      untilTurn(game, 0);
+      const [cursor, score, squares] = [cursorCentre(game), game.score.value, renderedBoard(game)];
+      // The turn alone does nothing.
+      advance(game, 1);
+      expect(cursorCentre(game)).toEqual(cursor);
+      for (let index = 0; index < 64; index++) {
+        finger(game, 'move', index);
+        expect(cursorCentre(game)).toEqual(cellCenter(index));
+      }
+      const legal = Array.from({ length: 64 }, (_, index) => index).find((index) => {
+        const other = create('ordinateur');
+        tapCell(other, indexOf(2, 4));
+        untilTurn(other, 1);
+        untilTurn(other, 0);
+        tapCell(other, index);
+        return other.score.value !== score;
+      })!;
+      finger(game, 'move', legal);
+      finger(game, 'up', legal);
+      advance(game, 1);
+      expect([game.turn!.value, game.score.value, renderedBoard(game)]).toEqual([0, score, squares]);
+      tapCell(game, legal);
+      expect(game.score.value).toBeGreaterThan(score!);
+    }
+  });
+
   it('plays nothing either when the computer has answered meanwhile', () => {
     const game = create('ordinateur');
     tapCell(game, indexOf(2, 4));

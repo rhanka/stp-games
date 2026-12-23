@@ -42,6 +42,8 @@ interface Press {
   castles: boolean;
   /** It may still become a turn of the 3D view: nothing answers before the finger is lifted. */
   open: boolean;
+  /** It began before the board was given to the other player: nothing until it is down again. */
+  late: boolean;
 }
 
 export class ChessGame implements GameInstance, Scene {
@@ -207,9 +209,14 @@ export class ChessGame implements GameInstance, Scene {
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
-      this.press = { x, y, piece: -1, wasSelected: false, castles: false, open: false };
+      this.press = { x, y, piece: -1, wasSelected: false, castles: false, open: false, late: false };
       this.markPromotion(x, y);
-      if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
+      if (this.promotion || inside(TAKE_BACK_BUTTON, x, y)) return;
+      if (!this.canPlay) {
+        // With reduced motion nothing is seen moving, and the table has not turned: what is under the finger is what it touched.
+        this.press.late = !(this.in3D && this.reducedMotion);
+        return;
+      }
       if (this.in3D && this.solid.isOpen(x, y, this.isKept)) {
         this.press.open = true;
         this.hover = this.squareUnder(x, y);
@@ -233,7 +240,7 @@ export class ChessGame implements GameInstance, Scene {
     if (!press) return; // hovering mouse
     if (phase === 'move') {
       this.markPromotion(x, y);
-      if (press.open) return;
+      if (press.open || press.late) return;
       if (this.promotion || !this.canPlay) return;
       const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
       if (press.castles && far && this.squareUnder(x, y) !== press.piece) {
@@ -261,6 +268,7 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   private release(press: Press, x: number, y: number, square: number, dragged: boolean): void {
+    if (press.late) return;
     if (inside(TAKE_BACK_BUTTON, press.x, press.y)) {
       // Sliding off the button gives up, as with any button.
       if (inside(TAKE_BACK_BUTTON, x, y)) this.takeBack();
@@ -485,8 +493,12 @@ export class ChessGame implements GameInstance, Scene {
         this.animation = null;
         const { bottom } = this;
         this.turnBoard();
-        // The finger is no longer over what it has touched. In 3D, the table waits for it to leave.
-        if (this.bottom !== bottom && !this.in3D) this.forgetTouch();
+        // The finger is no longer over what it has touched. In 3D, the table waits for it to leave: it is still held, and does nothing.
+        if (this.bottom !== bottom && !(this.in3D && reducedMotion)) {
+          const { press } = this;
+          this.forgetTouch();
+          if (press && this.in3D) this.press = { ...press, late: true };
+        }
       }
     }
     if (this.match.ending) {

@@ -189,8 +189,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - Playable by touch alone and by keyboard alone, at 360 x 640 and on desktop. Touch targets at least 44 CSS px.
 - A game that one hand plays, with a finger or with the keys, declares `meta.hands: 'one'`. Leave it out only when a finger and a key do two things at
   the same time on purpose, such as steering and shooting.
-- A touch that began before the turn of another player, another sector or another customer does nothing after it. `e2e/hands.unit.ts` plays every game
-  with a finger and keys together, and looks for an action of a touch that is over: a key in a game of one hand, a change of `turn` in a game for two.
+- A touch that began before the turn of another player, another sector or another customer does nothing after it. At most, against the computer, it
+  shows its aim again when it slides. `e2e/hands.unit.ts` plays every game with a finger and keys together, and looks for an action or a drawing
+  of a touch that is over: a key in a game of one hand, a change of `turn` in a game for two.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
 - Original names, art, sounds and layouts. No third-party brand in code or UI.

@@ -35,6 +35,8 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  // A finger that is still down would take a piece of the next obstacle after a key.
+  hands: 'one',
   view: VIEW,
   categories: ['reflexion'],
   // The word is the tool: nothing gets the snail past an obstacle but a word that is read, or written, piece by piece.
@@ -270,7 +272,6 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
-      release(); // a finger that is still down would take a piece of the next obstacle
       if (settle()) return;
       if (event.action === 'primary') act((shown.focus ??= { kind: 'piece', index: 0 }));
       else if (event.action === 'secondary') {

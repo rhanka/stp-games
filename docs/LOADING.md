@@ -154,14 +154,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 117.1 |
+| Page, with its scripts, styles and two fonts | 117.2 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 497.4 |
+| All the games, with these scripts and the 3D part once | 497.9 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -171,8 +171,8 @@ The games below are without the 3D part.
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | a-sa-place | 28.3 | 17.1 |
-| aligne-4 | 21.4 | 6.4 |
-| asteroides | 26.5 | 23.8 |
+| aligne-4 | 21.4 | 6.5 |
+| asteroides | 26.5 | 23.9 |
 | bond-par-bond | 23.3 | 11.9 |
 | briques | 10.9 | 8.3 |
 | bulles | 22.0 | 21.1 |
@@ -181,17 +181,17 @@ The games below are without the 3D part.
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.2 |
-| echecs | 34.2 | 16.7 |
+| echecs | 34.3 | 16.8 |
 | ecris-et-hop | 29.8 | 18.5 |
 | envahisseurs | 24.6 | 21.9 |
 | flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
-| mahjong | 15.9 | 14.1 |
+| mahjong | 15.9 | 14.2 |
 | mot-mystere | 32.5 | 29.0 |
 | paires | 31.4 | 11.3 |
 | petit-saut | 67.0, for a limit of 80 | 65.6 |
-| reversi | 24.4 | 7.8 |
+| reversi | 24.4 | 7.9 |
 | serpent | 7.9 | 5.0 |
 | solitaire | 39.1 | 18.0 |
 | sudoku | 14.6 | 11.7 |

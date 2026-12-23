@@ -28,7 +28,10 @@ function create(ctx: GameContext): GameInstance {
   let column = 3;
   let falling: { cell: number; player: Player; y: number; speed: number; heard: boolean } | null = null;
   let thinker: Thinker | null = null; // only during the turn of the computer
-  /** What the finger that is down can still do. One that was there before the turn has changed is `late`: nothing until it is down again. */
+  /**
+   * What the finger that is down can still do. For two, one that was there before the turn has changed is `late`: nothing until it is down again.
+   * Against the computer it is the same player: when it slides it aims, and it plays nothing until it is down again.
+   */
   let finger: 'none' | 'plays' | 'aims' | 'late' = 'none';
   let blocks = false; // the falling piece takes the cell that would make the other side win
   let winners: number[] = [];
@@ -101,7 +104,7 @@ function create(ctx: GameContext): GameInstance {
     }
     player = opponent(player);
     turn.value = player === 1 ? 0 : 1;
-    if (finger !== 'none') finger = 'late';
+    if (finger !== 'none') finger = computer === null ? 'late' : 'aims';
     thinker = player === computer ? createThinker(board, player, level, ctx.random) : null;
     status.value = turnText();
   };
@@ -142,7 +145,7 @@ function create(ctx: GameContext): GameInstance {
       if (phase === 'down') finger = canPlay() ? 'plays' : 'aims';
       const held = finger;
       if (phase === 'up' || phase === 'cancel') finger = 'none';
-      if (phase === 'cancel' || held === 'late') return;
+      if (phase === 'cancel' || held === 'late' || (phase === 'up' && held === 'aims')) return;
       const target = in3D() ? solid.columnAt(event.x, event.y) : columnAt(event.x, event.y);
       if (target !== null) select(target);
       // The finger can slide to another column; leaving the board cancels the move.

@@ -123,8 +123,11 @@ class ReversiGame implements GameInstance {
   private turning: Turning | null = null;
   /** Of a round that is over, until the shell is told. */
   private ending: Outcome | null = null;
-  /** The finger that is down: its release will play. One that was there before the turn has changed is `late`: nothing until it is down again. */
-  private finger: 'none' | 'plays' | 'late' = 'none';
+  /**
+   * The finger that is down: its release will play. For two, one that was there before the turn has changed is `late`: nothing until it is down
+   * again. Against the computer it is the same player: when it slides it aims, and it plays nothing until it is down again.
+   */
+  private finger: 'none' | 'plays' | 'aims' | 'late' = 'none';
   /** What the views read. The same object each time: a frame makes none. */
   private readonly shown: Scene;
   private readonly solid: View3D;
@@ -193,7 +196,7 @@ class ReversiGame implements GameInstance {
   }
 
   private set current(player: Player) {
-    if (player !== this.current && this.finger !== 'none') this.finger = 'late';
+    if (player !== this.current && this.finger !== 'none') this.finger = this.versusComputer ? 'aims' : 'late';
     this.turn.value = player;
   }
 
