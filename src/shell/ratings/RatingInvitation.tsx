@@ -2,7 +2,7 @@ import './ratings.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { GameMeta } from '../../core/contract';
 import { Button } from '../components';
-import { settle } from '../settle';
+import { useSettler } from '../settle';
 import { RatingNews, useRatingChanges } from './changes';
 import { RatingEditor } from './RatingEditor';
 import { ratings } from './store';
@@ -22,6 +22,7 @@ export function RatingInvitation({ meta }: { meta: GameMeta }) {
   const line = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const settle = useSettler();
   useEffect(() => {
     if (offered) shown.add(meta.id);
   }, []);
@@ -32,7 +33,7 @@ export function RatingInvitation({ meta }: { meta: GameMeta }) {
     dialog.current?.showModal();
     settle();
   };
-  // The end panel is under the finger again.
+  // The end panel is under the finger again. Escape closes the dialog without this: see `onClose`.
   const closeEditor = () => {
     dialog.current?.close();
     settle();
@@ -56,7 +57,7 @@ export function RatingInvitation({ meta }: { meta: GameMeta }) {
             </Button>
           </div>
           {/* Closing it, with Escape too, keeps what is typed until the player leaves this panel. */}
-          <dialog class="rating-dialog" ref={dialog} aria-labelledby={id}>
+          <dialog class="rating-dialog" ref={dialog} aria-labelledby={id} onClose={settle}>
             <h2 id={id}>{texts.rateTitle(meta.title)}</h2>
             <RatingEditor
               onSave={(rating) => {

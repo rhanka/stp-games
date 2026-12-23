@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
-import { activate, all, installPage, one, page, submit, tap } from './testPage';
+import { activate, all, installPage, one, page, send, submit, tap } from './testPage';
 
 let shown: Session;
 vi.mock('./GameCanvas', () => ({
@@ -18,6 +18,8 @@ vi.mock('./GameCanvas', () => ({
 installPage();
 const { SETTLE_MS } = await import('./settle');
 const { GamePage } = await import('./GamePage');
+const { App } = await import('./App');
+const { followHash } = await import('./router');
 const { fr } = await import('./ratings/texts');
 
 const module = (id: string): GameModule => ({
@@ -128,4 +130,126 @@ it('guards the rating dialog, and the end screen when the dialog closes', async 
   expect(dialogOpen()).toBe(false);
   await press('Rejouer');
   expect(phase()).toBe('ended');
+});
+
+// Two fingers: number 1 was on the page before the end screen, number 2 is meant for it.
+for (const [browser, named] of [['names the finger of a click', true], ['does not', false]] as const) {
+  it(`judges each finger by its own press, when the browser ${browser}`, async () => {
+    const clicking = (id: number, x: number) => ({ id: named ? id : undefined, x });
+    send(one('canvas'), 'pointerdown', performance.now(), 0, { id: 1, x: 10 });
+    await end();
+    await wait(SETTLE_MS + 50);
+
+    // The old finger leaves after the start of a new press: it does nothing.
+    const again = button('Rejouer');
+    send(button('Options'), 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
+    send(again, 'pointerup', performance.now(), 0, { id: 1, x: 10 });
+    await act(() => send(again, 'click', performance.now(), 1, clicking(1, 10)));
+    expect(phase()).toBe('ended');
+
+    // The new finger answers, although the old one has just been refused.
+    send(button('Options'), 'pointerup', performance.now(), 0, { id: 2, x: 200 });
+    await act(() => send(button('Options'), 'click', performance.now(), 1, clicking(2, 200)));
+    expect(phase()).toBe('idle');
+  });
+
+  it(`answers to a meant press while an older finger stays or leaves, when the browser ${browser}`, async () => {
+    send(one('canvas'), 'pointerdown', performance.now(), 0, { id: 1, x: 10 });
+    await end();
+    await wait(SETTLE_MS + 50);
+    const again = button('Rejouer');
+    send(again, 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
+    send(again, 'pointerup', performance.now(), 0, { id: 2, x: 200 });
+    send(one('canvas'), 'pointerup', performance.now(), 0, { id: 1, x: 10 }); // between the release and its click
+    await act(() => send(again, 'click', performance.now(), 1, { id: named ? 2 : undefined, x: 200 }));
+    expect(phase()).toBe('playing');
+  });
+}
+
+it('guards the end screen when Escape closes the rating dialog', async () => {
+  await end();
+  await wait(SETTLE_MS + 50);
+  await press(fr.rate);
+  await wait(SETTLE_MS + 50);
+  const under = performance.now();
+  await wait(50);
+  await act(async () => { one('dialog').close(); });
+  expect(dialogOpen()).toBe(false);
+  await press('Rejouer', under, performance.now());
+  await press('Rejouer');
+  expect(phase()).toBe('ended');
+  await wait(SETTLE_MS + 50);
+  await press('Rejouer');
+  expect(phase()).toBe('playing');
+});
+
+/** Holds the frames back until the test runs them, as a slow device does. */
+async function withSlowFrames(run: (showFrame: () => Promise<void>) => Promise<void>) {
+  const frames = new Map<number, () => void>();
+  let last = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+    frames.set(++last, callback);
+    return last;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  try {
+    await run(() => act(() => {
+      const waiting = [...frames.values()];
+      frames.clear();
+      for (const callback of waiting) callback();
+    }));
+  } finally {
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  }
+}
+
+it('does not guard the next screen with the frame of a screen already left', () => withSlowFrames(async (showFrame) => {
+  await end();
+  await act(() => activate(button('Rejouer'))); // the keyboard does not wait
+  await wait(1000);
+  await showFrame();
+  await press('Pause');
+  expect(phase()).toBe('paused');
+}));
+
+it('answers at once on a page restored from the cache of the browser', () => withSlowFrames(async (showFrame) => {
+  await end();
+  await wait(1000); // spent on another page, before the frame
+  window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  await showFrame();
+  await press('Rejouer');
+  expect(phase()).toBe('playing');
+}));
+
+it('does not open a card of the catalogue with a second tap on "Autres jeux"', async () => {
+  const go = (hash: string) => act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+  const games = [module('demo')];
+  Object.assign(window, { scrollTo: () => {} });
+  followHash();
+  await show(h(App, { games }));
+  const opened = vi.fn();
+  one('a', 'Démo').addEventListener('click', opened);
+  await act(() => tap(one('a', 'Démo')));
+  expect(opened).toHaveBeenCalledTimes(1); // the first screen of a visit takes the place of nothing
+
+  await go('#/jeu/demo');
+  await wait(2000);
+  await act(() => { submit(); });
+  await wait(2000);
+  await end();
+  await wait(SETTLE_MS + 50);
+  await act(() => tap(one('a', 'Autres jeux')));
+  await go('#/');
+  const card = one('a', 'Démo');
+  opened.mockClear();
+  card.addEventListener('click', opened);
+  await act(() => tap(card));
+  expect(opened).not.toHaveBeenCalled();
+  await wait(SETTLE_MS + 50);
+  await act(() => tap(card));
+  expect(opened).toHaveBeenCalledTimes(1);
 });

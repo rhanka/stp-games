@@ -24,6 +24,7 @@ test.describe('educational mode on a phone', () => {
     await page.goto('./');
     await page.getByRole('link', { name: 'Réglages des parents' }).tap();
     await answer(page).fill('1');
+    await settled(page);
     await page.getByRole('button', { name: 'Valider' }).tap();
     await expect(page.getByText('Nouvel essai dans 5 secondes')).toBeVisible();
     await driver.expectNoOverflow('question for adults');
@@ -36,6 +37,7 @@ test.describe('educational mode on a phone', () => {
 
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(page.getByText('Mode éducatif :')).toBeVisible();
+    await settled(page);
     const cards = page.locator('a.card');
     const everything = await cards.count();
     await page.getByRole('checkbox', { name: 'Jeux éducatifs' }).check();

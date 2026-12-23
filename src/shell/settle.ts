@@ -1,50 +1,100 @@
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 
 /** Milliseconds during which a screen that has just appeared answers no press. */
 export const SETTLE_MS = 400;
 
+interface Press {
+  began: number;
+  ended: number | null;
+  /** Where the finger left, in CSS px. */
+  x: number;
+  y: number;
+}
+
 let shownAt = -Infinity;
-/** The latest press on the page. Its click, if there is one, comes right after its end. */
-let press: { id: number; began: number; ended: number | null } | null = null;
+/** The frame that will show the latest screen, until it comes. */
+let frame: number | null = null;
+/** The presses in progress and the latest ones, by `pointerId`: several fingers can be on the page. */
+const presses = new Map<number, Press>();
 
 /**
  * Call it when a screen takes the place of another one: a player who taps fast still aims at what was there before. A click whose
  * press began before now, or in the next `SETTLE_MS`, does nothing. The keyboard and the screen readers are never held back.
+ * Returns what to call when the screen leaves: a frame that comes later must not guard the next one.
  */
-export function settle() {
+export function settle(): () => void {
+  if (frame !== null) cancelAnimationFrame(frame);
   shownAt = performance.now();
   // The player sees the screen with the next frame, which can be late on a slow device.
-  requestAnimationFrame(() => {
+  const own = requestAnimationFrame(() => {
+    frame = null;
     shownAt = performance.now();
   });
+  frame = own;
+  return () => {
+    if (frame !== own) return; // already shown, or another screen has its own
+    cancelAnimationFrame(own);
+    frame = null;
+  };
 }
 
 /** `settle` each time another screen is shown. Null for a screen that needs no guard. */
 export function useSettle(screen: string | null) {
-  useLayoutEffect(() => {
-    if (screen !== null) settle();
-  }, [screen]);
+  useLayoutEffect(() => (screen === null ? undefined : settle()), [screen]);
+}
+
+/** `settle` for a component that opens and closes something over the screen. */
+export function useSettler(): () => void {
+  const leave = useRef(() => {});
+  useLayoutEffect(() => () => leave.current(), []);
+  return () => {
+    leave.current = settle();
+  };
+}
+
+/** The press that made this click. */
+function pressOf(click: PointerEvent): Press | undefined {
+  const own = presses.get(click.pointerId);
+  if (own) return own;
+  // Some browsers do not say which pointer clicked: it is the one that has just left the same place.
+  const distance = ({ x, y }: Press) => Math.hypot(x - click.clientX, y - click.clientY);
+  return [...presses.values()]
+    .filter(({ ended }) => ended !== null && click.timeStamp - ended <= SETTLE_MS)
+    .sort((a, b) => distance(a) - distance(b) || b.ended! - a.ended!)[0];
 }
 
 /** The times are those of the events, not of their handling: a busy page can handle a press long after the finger. */
 function watch(target: Window) {
   target.addEventListener('pointerdown', (event) => {
-    press = { id: event.pointerId, began: event.timeStamp, ended: null };
+    // The clicks of these presses have come, or never will.
+    for (const [id, { ended }] of presses) if (ended !== null && event.timeStamp - ended > SETTLE_MS) presses.delete(id);
+    presses.set(event.pointerId, { began: event.timeStamp, ended: null, x: event.clientX, y: event.clientY });
   }, { capture: true });
   target.addEventListener('pointerup', (event) => {
-    if (press?.id === event.pointerId) press.ended = event.timeStamp;
+    const press = presses.get(event.pointerId);
+    if (press) Object.assign(press, { ended: event.timeStamp, x: event.clientX, y: event.clientY });
   }, { capture: true });
   target.addEventListener('pointercancel', (event) => {
-    if (press?.id === event.pointerId) press = null; // no click will come
+    presses.delete(event.pointerId); // no click will come
   }, { capture: true });
   target.addEventListener('click', (event) => {
     // A key and most screen readers click without a press: `detail` counts the presses.
-    if (event.detail === 0 || !press || press.began >= shownAt + SETTLE_MS) return;
+    if (event.detail === 0) return;
+    const press = pressOf(event as PointerEvent);
+    if (!press || press.began >= shownAt + SETTLE_MS) return;
     // An old press is not the one of this click, which then comes from a tool that makes clicks alone.
     if (press.ended !== null && event.timeStamp - press.ended > SETTLE_MS) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, { capture: true });
+  target.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    // Back from the cache of the browser: the player already knows this screen, and the fingers of that time are gone.
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    shownAt = -Infinity;
+    presses.clear();
+  });
 }
 
 // From the start, so that a press on the canvas is known when the end screen comes. The browser checks read SETTLE_MS in Node.

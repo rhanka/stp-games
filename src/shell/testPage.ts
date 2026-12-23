@@ -80,7 +80,11 @@ export class FakeElement extends FakeNode {
   }
   querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
   showModal() { this.setAttribute('open', ''); }
-  close() { this.removeAttribute('open'); }
+  /** Also what Escape does. A browser sends the event a little later. */
+  close() {
+    this.removeAttribute('open');
+    queueMicrotask(() => this.dispatchEvent(new Event('close')));
+  }
 }
 
 const HTML = 'http://www.w3.org/1999/xhtml';
@@ -128,14 +132,22 @@ export function choose(label: string) {
 
 export const click = (element: FakeElement) => element.dispatchEvent(new Event('click'));
 
+interface Finger {
+  /** Undefined for the click of a browser that does not say which finger made it. */
+  id?: number;
+  x?: number;
+}
+
 /** An event of the page with its own time, as the finger gives it. It goes through `window` first, then to the element. */
-function send(element: FakeElement, type: string, timeStamp: number, detail: number) {
+export function send(element: FakeElement, type: string, timeStamp: number, detail = type === 'click' ? 1 : 0, finger: Finger = { id: 1 }) {
   let stopped = false;
   const event = Object.defineProperties(new Event(type, { cancelable: true }), {
     timeStamp: { value: timeStamp },
     target: { value: element },
     detail: { value: detail },
-    pointerId: { value: 1 },
+    pointerId: { value: finger.id },
+    clientX: { value: finger.x ?? 0 },
+    clientY: { value: 0 },
     stopImmediatePropagation: { value: () => { stopped = true; } },
   });
   window.dispatchEvent(event);

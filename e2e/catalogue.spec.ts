@@ -45,6 +45,7 @@ test.describe('catalogue on a phone', () => {
     await pin(page, 'Briques du jardin').tap();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(titles(page).nth(1)).toHaveText('Briques du jardin');
+    await settled(page);
 
     await page.getByRole('button', { name: 'Changer l’ordre' }).tap();
     await page.getByRole('button', { name: 'Monter Briques du jardin' }).tap();
