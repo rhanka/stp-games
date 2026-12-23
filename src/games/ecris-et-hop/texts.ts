@@ -16,6 +16,8 @@ export interface Texts {
   obstacles: Readonly<Record<ObstacleId, string>>;
   /** `lang` is the one of the word: a word of the other language is quoted, without an article. */
   helps: (thing: Thing, lang: Lang) => string;
+  /** For a screen reader: the page shows the question alone, and the scene draws the thing. */
+  thinks: (question: string, thing: Thing, lang: Lang) => string;
   appears: (thing: Thing, lang: Lang) => string;
   real: string;
   rare: string;
@@ -52,14 +54,14 @@ export const fr: Texts = {
   summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
   learning: 'Lire et assembler des syllabes, écrire des mots, et relire ce que l’on a écrit.',
   rules: [
-    'Regarde ce qui bloque l’escargot.',
-    'Assemble deux ou trois morceaux pour écrire une chose utile.',
+    'Regarde ce qui bloque l’escargot, et ce qu’il a dans sa bulle.',
+    'Assemble deux ou trois morceaux pour écrire cette chose, ou une autre qui l’aide.',
     ['Touche « Hop ! » : la chose apparaît.', 'Va avec les flèches jusqu’à « Hop ! », puis presse Entrée : la chose apparaît.'],
     'Passe un obstacle sans te tromper de mot : tu gagnes une étoile. Deux étoiles, et c’est gagné !',
     ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
   ],
   optionLevel: 'Niveau',
-  levels: { images: 'Avec des images', libre: 'Image après une erreur', deux: 'Avec plus de morceaux' },
+  levels: { images: 'Image et mot', libre: 'Image seule', deux: 'Image seule, plus de morceaux' },
   optionLang: 'Langue des mots',
   langs: { fr: 'Français', en: 'Anglais' },
   optionView: 'Vue',
@@ -72,6 +74,7 @@ export const fr: Texts = {
     route: 'Longue route ! Sur quoi rouler ?',
   },
   helps: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Ça marche.` : `« ${word} » ! Ça marche.`),
+  thinks: (question, { article, word }, lang) => (lang === 'fr' ? `${question} L’escargot pense à ${article.toLowerCase()} ${word}.` : `${question} L’escargot pense à « ${word} ».`),
   appears: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Mais pour passer ?` : `« ${word} » ! Mais pour passer ?`),
   real: 'Vrai mot, mais je n’ai pas le dessin.',
   rare: 'Ce mot existe, mais il est rare.',
@@ -91,10 +94,10 @@ export const fr: Texts = {
   atButton: (name) => `Bouton ${name}${name.endsWith('!') ? '' : '.'}`,
   won: (words, stars, obstacles) => `L’escargot est arrivé !${stars ? ` ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${obstacles}.` : ''} Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
-    { text: 'Une rivière : pour un bateau, touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
+    { text: 'L’escargot pense à un bateau : touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
     { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' },
     { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' },
-    { text: 'Un mur : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.', tray: 'mur|cor,é,sa,pin,chelle,de,la|1' },
+    { text: 'Il pense à une échelle : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.', tray: 'mur|cor,é,sa,pin,chelle,de,la|1' },
   ],
 };
 
@@ -104,14 +107,14 @@ export const en: Texts = {
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
   learning: 'Reading word parts, building words with them, and reading again what you wrote.',
   rules: [
-    'Look at what stops the snail.',
-    'Join two or three pieces to write something useful.',
+    'Look at what stops the snail, and at what it thinks of.',
+    'Join two or three pieces to write that thing, or another one that helps.',
     ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
     'Pass an obstacle without a wrong word: you earn a star. Two stars win the round!',
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
   optionLevel: 'Level',
-  levels: { images: 'With pictures', libre: 'Picture after a mistake', deux: 'With more pieces' },
+  levels: { images: 'Picture and word', libre: 'Picture only', deux: 'Picture only, more pieces' },
   optionLang: 'Language of the words',
   langs: { fr: 'French', en: 'English' },
   optionView: 'View',
@@ -124,6 +127,7 @@ export const en: Texts = {
     route: 'A long road! What can you ride?',
   },
   helps: ({ article, word }, lang) => (lang === 'en' ? `${article} ${word}! It works.` : `“${capital(word)}”! It works.`),
+  thinks: (question, { article, word }, lang) => (lang === 'en' ? `${question} The snail thinks of ${article.toLowerCase()} ${word}.` : `${question} The snail thinks of “${word}”.`),
   appears: ({ article, word }, lang) => (lang === 'en' ? `${article} ${word}! But to get across?` : `“${capital(word)}”! But to get across?`),
   real: 'A real word, but I cannot draw it.',
   rare: 'This word exists, but it is rare.',
@@ -143,10 +147,10 @@ export const en: Texts = {
   atButton: (name) => `${name} button.`,
   won: (words, stars, obstacles) => `The snail made it!${stars ? ` ${stars} ${stars > 1 ? 'stars' : 'star'} out of ${obstacles}.` : ''} You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
-    { text: 'A river: for a boat, tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
+    { text: 'The snail thinks of a boat: tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
     { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1' },
     { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
-    { text: 'A wall: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,ope,amp,air|1' },
+    { text: 'It thinks of a rope: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,ope,amp,air|1' },
   ],
 };
 

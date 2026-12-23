@@ -1,14 +1,15 @@
 /** What is flat in both views: the letters, the words, the thoughts of the snail and the buttons. Then the flat view. */
+import type { Rect } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { drawTable } from '../../gl/wood';
 import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
 import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
-import { drawFlatToy } from '../../gl3d/toys/toy';
-import { PLATE } from './art';
+import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
+import { PLATE, TOYS } from './art';
 import { wordCell, wordPaper } from './garden';
-import { BUTTONS, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, trayRect, VIEW } from './layout';
-import { BOARD, compose, FRONT, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
+import { BUTTONS, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
 import { texts } from './texts';
 
 const NIGHTS = 8;
@@ -65,15 +66,53 @@ function drawLetters(r: Renderer, room: Room, { pieces }: Shown, tiles: readonly
   }
 }
 
-function drawThought(r: Renderer, room: Room, { outline, obstacle, used, entering }: Shown): void {
-  if (outline.length === 0 || !obstacle || used || entering < 1) return;
-  const width = 18 + outline.length * 62;
-  const x = 8;
-  drawPaper(r, room, x, 26, width, 76, 20);
-  r.circle(screenX(FRONT) - 8, 114, 6, room.paper);
-  r.circle(screenX(FRONT) + 1, 129, 4.4, room.paper);
-  r.circle(screenX(FRONT) + 9, 142, 3.4, room.paper);
-  for (let i = 0; i < outline.length; i++) drawFlatToy(r, outline[i], room.paints, x + 40 + i * 62, 94, { scale: 32, one: room.quietInk });
+const bounds = new Map<Toy, Rect>();
+/** What a flat toy covers, in metres from its foot, y down. */
+export function boundsOf(toy: Toy): Rect {
+  let rect = bounds.get(toy);
+  if (!rect) {
+    const [xs, ys]: number[][] = [[], []];
+    for (const { shape, x, y, width, height, turn } of toy.parts) {
+      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      for (const [px, py] of shape === 'cone' ? [[-1, -1], [1, -1], [0, 1]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        xs.push(x + (px * width * cos - py * height * sin) / 2);
+        ys.push(-y - (px * width * sin + py * height * cos) / 2);
+      }
+    }
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    rect = { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+    bounds.set(toy, rect);
+  }
+  return rect;
+}
+
+/** Around a thing, so that a white one is as clear as a red one. */
+const EDGE = 1.6;
+const thing: FlatPose = { scale: 1 };
+/** The thing as it is, in its own colours, on ivory: at every level, from the first frame of an obstacle, while the snail comes under it, until the right answer. */
+function drawThought(r: Renderer, room: Room, { thought, used }: Shown): void {
+  if (!thought || used) return;
+  const { word, toy: name } = thought.thing;
+  const { x, bottom, margin, alone, over, line } = THOUGHT;
+  const { x: left, y: top, width, height } = thoughtRect(thought.written ? word : null);
+  for (let layer = 0; layer < 2; layer++) {
+    const color = layer ? room.paper : room.paperEdge;
+    const edge = layer ? 0 : 1.5;
+    r.circle(x, 161, 5 + edge, color);
+    r.circle(x + 1, 171, 3 + edge, color);
+  }
+  drawPaper(r, room, left, top, width, height, 18);
+  const toy = TOYS[name];
+  const box = boundsOf(toy);
+  const size = thought.written ? over : alone;
+  thing.scale = (size - 2 * EDGE) / Math.max(box.width, box.height);
+  const footX = x - (box.x + box.width / 2) * thing.scale;
+  const footY = top + margin + size / 2 - (box.y + box.height / 2) * thing.scale;
+  thing.one = room.ink;
+  for (let i = 0; i < 8; i++) drawFlatToy(r, toy, room.paints, footX + EDGE * Math.cos((i * Math.PI) / 4), footY + EDGE * Math.sin((i * Math.PI) / 4), thing);
+  thing.one = undefined;
+  drawFlatToy(r, toy, room.paints, footX, footY, thing);
+  if (thought.written) r.text(word, x, bottom - margin - line / 2 + 1, SAID, room.ink, { weight: 'bold' });
 }
 
 function drawLabel(r: Renderer, room: Room, shown: Shown): void {
@@ -114,8 +153,8 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
     return;
   }
   drawLetters(r, room, shown, tiles, raise);
-  drawThought(r, room, shown);
   drawLabel(r, room, shown);
+  drawThought(r, room, shown);
   if (shown.star) drawStar(r, room, VIEW.width - 38, 58, r.reducedMotion ? 26 : 26 * Math.min(1, shown.passing / 0.3));
   if (echo?.kind === 'backwards') {
     const { picked } = echo;
@@ -215,7 +254,7 @@ export function render2d(r: Renderer, shown: Shown): void {
 }
 
 const pose = { scale: 1, wide: 1, tall: 1 };
-function drawTurned(r: Renderer, room: Room, toy: Parameters<typeof drawFlatToy>[1], x: number, y: number, scale: number, wide: number, tall: number): void {
+function drawTurned(r: Renderer, room: Room, toy: Toy, x: number, y: number, scale: number, wide: number, tall: number): void {
   if (scale <= 0) return;
   pose.scale = scale;
   pose.wide = wide;

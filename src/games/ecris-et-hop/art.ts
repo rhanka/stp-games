@@ -11,11 +11,16 @@ const range = <T>(count: number, make: (i: number) => T): T[] => Array.from({ le
 const tyre = (x: number, size: number, z: number, hub: Paint = 'brass'): readonly Part[] => [wheel('ink', x, size / 2, z, size, 0.2), wheel(hub, x, size / 2, z, size * 0.46, 0.26)];
 const tyres = (xs: readonly number[], size: number, z: number, hub?: Paint): readonly Part[] => xs.flatMap((x) => [...tyre(x, size, z, hub), ...tyre(x, size, -z, hub)]);
 const seat = (paint: Paint, x: number, y: number): Part => block(paint, x, y, 0, 0.36, 0.1, 0.22, 0.05);
-const cycle = (paint: Paint, third: boolean): Toy => createToy(
-  third ? [...tyre(-0.52, 0.5, 0.3), ...tyre(-0.52, 0.5, -0.3)] : tyre(-0.55, 0.66, 0), tyre(0.55, 0.66, 0),
+const cycle = (paint: Paint): Toy => createToy(
+  tyre(-0.55, 0.66, 0), tyre(0.55, 0.66, 0),
   bar(paint, -0.55, 0.34, -0.12, 0.42, 0, 0.09), bar(paint, -0.12, 0.42, 0.38, 0.86, 0, 0.09), bar(paint, -0.28, 0.9, -0.12, 0.42, 0, 0.09),
   bar(paint, -0.24, 0.8, 0.38, 0.86, 0, 0.09), bar('grey', 0.38, 1.02, 0.55, 0.34, 0, 0.08), bar('ink', 0.28, 1.08, 0.56, 1.02, 0, 0.09), seat('ink', -0.3, 0.98),
 );
+/** One turn of a rope, laid in strands of two colours. */
+const coil = (radius: number, z: number, count: number): readonly Part[] => range(count, (i) => {
+  const [a, b] = [i, i + 1].map((k) => (k / count) * 2 * Math.PI);
+  return bar(i % 2 ? 'pine' : 'wood', Math.cos(a) * radius, 0.58 + Math.sin(a) * radius, Math.cos(b) * radius, 0.58 + Math.sin(b) * radius, z, 0.15);
+});
 const fourLegs = (fur: Paint, x: number): readonly Part[] => [-1, 1].flatMap((side) => [rod(fur, x * side, 0.24, 0.2, 0.17, 0.48), rod(fur, x * side, 0.24, -0.2, 0.17, 0.48)]);
 const fruit = (paint: Paint): readonly Part[] => [bar('walnut', 0, 1.02, 0.08, 1.28, 0, 0.09), ball('green', 0.28, 1.2, 0.02, 0.42, 0.2, 0.14, 0.35), ball(paint, 0, 0.5, 0, 1.04, 1, 0.96)];
 const van = (paint: Paint, cab: Paint): readonly Part[] => [
@@ -35,8 +40,8 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
     rod('walnut', 0.4, 0.95, 0, 0.08, 1.2), block('yellow', 0.16, 1.28, 0, 0.44, 0.34, 0.04, 0.02),
   ),
   canoe: createToy(
-    block('orange', 0, 0.27, 0, 1.2, 0.34, 0.52, 0.16), ball('orange', -0.66, 0.42, 0, 0.42, 0.56, 0.4, 0.4), ball('orange', 0.66, 0.42, 0, 0.42, 0.56, 0.4, -0.4),
-    block('walnut', 0, 0.42, 0, 1.08, 0.07, 0.38, 0.03), bar('brass', -0.5, 0.36, 0.36, 1.2, 0.3, 0.07), ball('red', 0.46, 1.3, 0.3, 0.26, 0.4, 0.1, -0.75),
+    block('orange', 0, 0.28, 0, 1.24, 0.38, 0.52, 0.14), [-1, 1].map((side) => bar('orange', side * 0.5, 0.26, side * 0.76, 0.62, 0, 0.26)), block('yellow', 0, 0.3, 0.02, 1.2, 0.08, 0.54, 0.03),
+    bar('walnut', -0.42, 0.3, 0.42, 1.24, 0.34, 0.08), ball('red', 0.5, 1.33, 0.34, 0.3, 0.52, 0.1, -0.73),
   ),
   gift: createToy(
     block('red', 0, 0.42, 0, 0.94, 0.84, 0.86, 0.06), block('red', 0, 0.86, 0, 1.06, 0.2, 0.98, 0.05), block('yellow', 0, 0.49, 0, 0.2, 0.96, 1.02, 0.03),
@@ -51,8 +56,9 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
   rake: createToy(bar('wood', 0.3, 1.66, -0.12, 0.36, 0, 0.1), bar('red', -0.5, 0.4, 0.22, 0.26, 0, 0.13), range(5, (i) => bar('red', -0.46 + i * 0.16, 0.36 - i * 0.03, -0.48 + i * 0.16, 0.1 - i * 0.02, 0, 0.07))),
   ladder: createToy(rod('orange', -0.32, 0.95, 0, 0.13, 1.9), rod('orange', 0.32, 0.95, 0, 0.13, 1.9), range(5, (i) => rod('yellow', 0, 0.26 + i * 0.35, 0, 0.1, 0.62, HALF))),
   rope: createToy(
-    rod('pine', 0, 1.02, 0, 0.13, 1.66), range(4, (i) => ball('brass', 0, 0.56 + i * 0.4, 0, 0.27, 0.24, 0.27)), rod('brass', 0, 0.08, 0, 0.94, 0.16), rod('pine', 0, 0.22, 0, 0.76, 0.14),
-    rod('brass', 0, 0.33, 0, 0.54, 0.1), bar('red', -0.24, 1.88, 0.24, 1.88, 0, 0.12),
+    coil(0.5, 0, 14), coil(0.31, 0.06, 10),
+    [[0.46, 0.62], [0.52, 0.86], [0.42, 1.08], [0.3, 1.28], [0.3, 1.52], [0.42, 1.74]].map(([x, y], i, all) => (i ? bar(i % 2 ? 'pine' : 'wood', all[i - 1][0], all[i - 1][1], x, y, 0.02, 0.15) : [])).flat(),
+    bar('walnut', 0.36, 1.62, 0.42, 1.7, 0.03, 0.2), bar('walnut', -0.24, 0.58, -0.56, 0.58, 0.08, 0.15),
   ),
   fir: createToy(rod('walnut', 0, 0.16, 0, 0.26, 0.32), cone('leaf', 0, 0.68, 0, 1.24, 0.8), cone('green', 0, 1.1, 0, 0.98, 0.7), cone('leaf', 0, 1.48, 0, 0.68, 0.58), ball('brass', 0, 1.8, 0, 0.14)),
   rabbit: createToy(
@@ -61,17 +67,14 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
     ball('white', -0.22, 0.1, 0.3, 0.3, 0.18, 0.4), ball('white', 0.22, 0.1, 0.3, 0.3, 0.18, 0.4),
   ),
   salad: createToy(
-    ball('green', 0, 0.44, 0, 0.8), range(6, (i) => ball(i % 2 ? 'leaf' : 'green', Math.sin(i * 1.05) * 0.46, 0.34, Math.cos(i * 1.05) * 0.4, 0.58, 0.66, 0.5, -Math.sin(i * 1.05) * 0.5)),
-    ball('yellow', 0, 0.76, 0.1, 0.4, 0.3, 0.4),
+    ball('walnut', 0, 0.36, 0, 1.3, 0.72, 1.1), range(6, (i) => ball(i % 2 ? 'leaf' : 'green', -0.5 + i * 0.2, 0.74 + (i % 2) * 0.12, (i % 2) * -0.2, 0.44, 0.56, 0.5, 0.5 - i * 0.2)),
+    ball('red', -0.24, 0.72, 0.4, 0.26), ball('red', 0.28, 0.74, 0.4, 0.26), block('wood', 0, 0.56, 0, 1.36, 0.12, 1.14, 0.06),
   ),
   lamp: createToy(rod('walnut', 0, 0.07, 0, 0.72, 0.14), rod('brass', 0, 0.54, 0, 0.13, 0.86), ball('red', 0, 0.3, 0, 0.42), cone('yellow', 0, 1.2, 0, 1.12, 0.84), rod('orange', 0, 0.82, 0, 1.14, 0.08)),
+  // A piece of the night: only a disc over another one cuts a clean crescent.
   moon: createToy(
-    range(9, (i) => {
-      const turn = 0.62 + (i / 8) * 5.04;
-      const size = 0.16 + 0.42 * Math.sin((i / 8) * Math.PI);
-      return ball('yellow', 0.16 + Math.cos(turn) * 0.52, 0.78 + Math.sin(turn) * 0.6, 0, size, size * 1.06, size * 0.8);
-    }),
-    ball('ink', -0.3, 0.9, 0.2, 0.08, 0.13, 0.06), ball('red', -0.26, 0.64, 0.2, 0.14, 0.06, 0.06), ball('pink', -0.4, 0.72, 0.18, 0.12, 0.09, 0.06),
+    wheel('blue', 0, 0.8, 0, 1.56, 0.2), wheel('yellow', -0.06, 0.78, 0.04, 1.24, 0.2), wheel('blue', 0.24, 0.92, 0.08, 0.98, 0.2), ball('yellow', 0.24, 1.1, 0.18, 0.15, 0.15, 0.06), ball('yellow', 0.46, 0.8, 0.18, 0.11, 0.11, 0.06),
+    ball('ink', -0.42, 0.88, 0.16, 0.09, 0.14, 0.06), ball('red', -0.38, 0.6, 0.16, 0.16, 0.06, 0.06), ball('pink', -0.52, 0.68, 0.15, 0.12, 0.09, 0.06),
   ),
   star: createToy(
     ball('yellow', 0, 0.74, 0, 0.72, 0.72, 0.4), range(5, (i) => cone('yellow', -Math.sin((i * Math.PI * 2) / 5) * 0.46, 0.74 + Math.cos((i * Math.PI * 2) / 5) * 0.46, 0, 0.46, 0.56, (i * Math.PI * 2) / 5)),
@@ -91,7 +94,7 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
     [[-0.36, 1.02], [0, 1.06], [0.36, 1.02], [-0.19, 0.74], [0.19, 0.74], [0, 0.44], [0, 0.18]].map(([x, y], i) => ball('purple', x, y, (i % 2) * 0.12, 0.42)),
     bar('walnut', 0, 1.2, 0, 1.5, 0, 0.09), ball('green', 0.24, 1.36, 0.08, 0.5, 0.3, 0.12, 0.3),
   ),
-  bike: cycle('red', false),
+  bike: cycle('red'),
   moto: createToy(
     tyre(-0.56, 0.62, 0), tyre(0.56, 0.62, 0), block('blue', -0.02, 0.56, 0, 0.8, 0.34, 0.34, 0.12), ball('blue', 0.18, 0.8, 0, 0.52, 0.34, 0.36), block('ink', -0.34, 0.82, 0, 0.56, 0.14, 0.32, 0.06),
     bar('grey', 0.38, 1.02, 0.56, 0.32, 0, 0.1), bar('ink', 0.24, 1.1, 0.46, 1.04, 0, 0.1), ball('yellow', 0.56, 0.88, 0, 0.24), bar('brass', -0.7, 0.34, -0.1, 0.34, 0.2, 0.12),
@@ -99,9 +102,12 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
   truck: createToy(van('yellow', 'red')),
   car: createToy(block('green', 0, 0.42, 0, 1.5, 0.38, 0.8, 0.14), block('green', -0.04, 0.72, 0, 0.84, 0.42, 0.7, 0.14), block('white', -0.04, 0.74, 0, 0.7, 0.26, 0.74, 0.05), ball('yellow', 0.7, 0.44, 0.24, 0.17), tyres([-0.45, 0.45], 0.44, 0.34)),
   bridge: createToy(
-    range(5, (i) => block(i % 2 ? 'wood' : 'pine', -0.92 + i * 0.46, 0.34 + (i === 2 ? 0.2 : i % 2 ? 0.14 : 0), 0, 0.5, 0.14, 1, 0.04, (2 - i) * 0.17)),
-    [-0.92, 0, 0.92].flatMap((x) => [rod('red', x, x ? 0.6 : 0.8, 0.46, 0.13, x ? 0.7 : 0.62), rod('red', x, x ? 0.6 : 0.8, -0.46, 0.13, x ? 0.7 : 0.62)]),
-    [0.46, -0.46].flatMap((z) => [bar('red', -0.92, 0.88, 0, 1.06, z, 0.09), bar('red', 0, 1.06, 0.92, 0.88, z, 0.09)]),
+    range(5, (i) => block(i % 2 ? 'wood' : 'pine', -0.92 + i * 0.46, 0.34 + (i === 2 ? 0.2 : i % 2 ? 0.14 : 0), 0, 0.5, 0.16, 1, 0.04, (2 - i) * 0.17)), [-0.98, 0.98].map((x) => block('grey', x, 0.14, 0, 0.3, 0.28, 1, 0.04)),
+    block('water', 0, 0.05, 0, 1.68, 0.1, 0.96, 0.03),
+    [0.46, -0.46].flatMap((z) => [
+      range(5, (i) => rod('red', -0.92 + i * 0.46, (i === 2 ? 0.2 : i % 2 ? 0.14 : 0) + 0.68, z, 0.11, 0.62)),
+      [bar('red', -0.92, 0.98, 0, 1.2, z, 0.13), bar('red', 0, 1.2, 0.92, 0.98, z, 0.13)],
+    ]).flat(),
   ),
   coat: createToy(
     block('blue', 0, 0.76, 0, 0.8, 1.06, 0.44, 0.12), block('blue', 0, 0.3, 0, 1, 0.34, 0.5, 0.1), bar('blue', -0.42, 1.16, -0.64, 0.62, 0, 0.26), bar('blue', 0.42, 1.16, 0.64, 0.62, 0, 0.26),
@@ -139,17 +145,27 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
   ),
   fish: createToy(ball('orange', 0.08, 0.6, 0, 1.16, 0.78, 0.44), tail('orange', -0.62, 0.6), block('white', 0.16, 0.6, 0, 0.13, 0.7, 0.42, 0.06), ball('yellow', 0.02, 1, 0, 0.44, 0.26, 0.12, 0.3), eye(0.42, 0.7, 0.18, 0.18), ball('red', 0.62, 0.5, 0.06, 0.14, 0.07, 0.14)),
   pie: createToy(
-    rod('grey', 0, 0.12, 0, 1.34, 0.22), rod('brass', 0, 0.28, 0, 1.42, 0.14), ball('red', 0, 0.32, 0, 1.2, 0.3, 1.2), range(3, (i) => bar('pine', -0.5, 0.48, 0.5, 0.48, -0.3 + i * 0.3, 0.09)),
-    range(3, (i) => block('pine', -0.3 + i * 0.3, 0.52, 0, 0.1, 0.07, 1, 0.03)), range(2, (i) => ball('white', -0.16 + i * 0.36, 0.86 + i * 0.16, 0, 0.18, 0.3, 0.1, 0.3)),
+    ball('red', 0, 0.5, 0, 1.24, 0.68, 1.2), range(3, (i) => [bar('pine', -0.52 + i * 0.32, 0.42, -0.24 + i * 0.32, 0.8 - (i === 2 ? 0.16 : 0), 0.56, 0.1), bar('pine', 0.52 - i * 0.32, 0.42, 0.24 - i * 0.32, 0.8 - (i === 2 ? 0.16 : 0), 0.58, 0.1)]).flat(),
+    rod('grey', 0, 0.12, 0, 1.24, 0.24), range(7, (i) => ball('wood', -0.63 + i * 0.21, 0.32, 0.6 - Math.abs(i - 3) * 0.13, 0.26, 0.22, 0.2)), rod('wood', 0, 0.31, 0, 1.46, 0.16),
   ),
-  lake: createToy(rod('leaf', 0, 0.05, 0, 1.7, 0.1), rod('water', 0, 0.09, 0, 1.44, 0.1), ball('white', -0.2, 0.16, 0.3, 0.4, 0.05, 0.08), ball('white', 0.26, 0.16, -0.1, 0.36, 0.05, 0.08), range(3, (i) => rod('leaf', 0.5 + i * 0.12, 0.42 + (i % 2) * 0.1, -0.24, 0.06, 0.7 + (i % 2) * 0.2)), range(3, (i) => ball('walnut', 0.5 + i * 0.12, 0.78 + (i % 2) * 0.2, -0.24, 0.12, 0.28, 0.12))),
-  van: createToy(van('blue', 'white')),
+  lake: createToy(
+    ball('leaf', 0, 0.2, 0, 1.76, 0.5, 1.3), ball('water', 0, 0.26, 0.1, 1.5, 0.42, 1.24), range(3, (i) => ball('white', -0.36 + i * 0.3, 0.2 + (i % 2) * 0.13, 0.74, 0.28, 0.05, 0.06)),
+    range(3, (i) => rod('leaf', 0.5 + i * 0.13, 0.66 + (i % 2) * 0.1, -0.24, 0.06, 0.7 + (i % 2) * 0.2)), range(3, (i) => ball('walnut', 0.5 + i * 0.13, 1.02 + (i % 2) * 0.2, -0.24, 0.12, 0.28, 0.12)),
+  ),
+  van: createToy(
+    block('blue', -0.18, 0.78, 0, 1.2, 1, 0.8, 0.14), block('blue', 0.5, 0.52, 0, 0.6, 0.46, 0.8, 0.12), bar('blue', 0.3, 1.1, 0.62, 0.66, 0, 0.24), block('white', -0.18, 0.56, 0, 1.18, 0.1, 0.82, 0.04),
+    block('cream', -0.42, 0.98, 0, 0.5, 0.32, 0.84, 0.05), bar('cream', 0.16, 0.98, 0.3, 0.92, 0.3, 0.26), block('ink', -0.06, 0.74, 0, 0.03, 0.8, 0.83, 0.01), ball('yellow', 0.74, 0.54, 0.3, 0.17), tyres([-0.46, 0.46], 0.46, 0.34),
+  ),
   train: createToy(
     block('red', -0.44, 0.74, 0, 0.6, 0.9, 0.74, 0.05), block('ink', -0.44, 1.22, 0, 0.76, 0.12, 0.86, 0.04), block('yellow', -0.44, 0.86, 0, 0.34, 0.34, 0.78, 0.04), rod('green', 0.26, 0.62, 0, 0.6, 0.9, HALF),
     ball('brass', 0.72, 0.62, 0, 0.34, 0.34, 0.34), rod('ink', 0.48, 1.08, 0, 0.18, 0.44), rod('brass', 0.48, 1.32, 0, 0.28, 0.1), ball('white', 0.34, 1.6, 0, 0.34, 0.26, 0.26), block('ink', 0, 0.3, 0, 1.4, 0.14, 0.6, 0.03),
     tyres([-0.46, 0.06, 0.5], 0.4, 0.34, 'red'),
   ),
-  trike: cycle('green', true),
+  trike: createToy(
+    tyre(-0.24, 0.46, 0.34, 'red'), tyre(-0.66, 0.46, -0.34, 'red'), tyre(0.5, 0.84, 0, 'red'), bar('walnut', -0.66, 0.24, -0.24, 0.24, 0, 0.09),
+    bar('green', -0.46, 0.3, 0.1, 0.62, 0.1, 0.14), bar('green', 0.1, 0.62, 0.34, 0.98, 0.1, 0.14), bar('grey', 0.3, 1.16, 0.5, 0.42, 0.14, 0.09), bar('ink', 0.14, 1.22, 0.42, 1.16, 0.14, 0.11),
+    bar('green', -0.34, 0.76, -0.3, 0.44, 0.1, 0.12), seat('ink', -0.36, 0.82),
+  ),
 };
 
 const SNAIL = (shell: Paint, body: Paint): Toy => createToy(

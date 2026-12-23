@@ -25,8 +25,9 @@ export interface Shown {
   obstacle: ObstacleId | null;
   /** From 0 to 1: the obstacle grows and the snail comes. */
   entering: number;
-  /** Things thought of by the snail, and the pieces on the tray. */
-  outline: readonly Toy[];
+  /** What the snail thinks of: null once the round is over. */
+  thought: { readonly thing: Thing; readonly written: boolean } | null;
+  /** On the tray. */
   pieces: readonly string[];
   tiles: readonly Tile[];
   /** Where the tiles go. With less movement, they are drawn there at once. */
@@ -58,12 +59,15 @@ export const POP = 0.45;
 /** Where the snail waits, then the one behind it. */
 export const FRONT = -1.7;
 const BEHIND = -3.05;
+/** Near the player, so that the thought has room between the head and the message of the page; then the depth of the way past. */
+const WAIT = 0.85;
+const WAY = 0.1;
 export const RIVER = { left: 0.2, right: 2.1 };
 export const ROAD = { back: -0.6, front: 0.72 };
 /** The front of the board, and its back, where the sky stands. */
 export const BOARD = { back: -2.75, front: 1.15 };
-/** Beside the way: where things that do not help stay, x and z. One for each thing that an obstacle can have: see stage.test.ts. */
-export const SPOTS = [[3, -2.15], [-0.62, -2.15], [-3.1, -2.15], [-1.86, -2.15], [3.1, -0.5]] as const;
+/** Beside the way: where things that do not help stay, x and z. One for each thing that an obstacle can have: see garden.test.ts. None is under the thought. */
+export const SPOTS = [[3.3, -2.25], [3.1, -0.65], [3.1, 0.95], [-3.1, -2.15], [2.18, -2.25]] as const;
 export const SMALL = 0.66;
 
 const part = (time: number, from: number, to: number) => Math.min(1, Math.max(0, (time - from) / (to - from)));
@@ -100,7 +104,7 @@ const HANGS: Partial<Record<ToyName, true>> = { moon: true, star: true, light: t
 
 /** Place of the thing that helps, and of the snail that uses it. */
 const place = { x: 0, z: 0, lift: 0, scale: 1, turn: 0 };
-const rider = { x: FRONT, lift: 0, turn: 0, crawl: 0 };
+const rider = { x: FRONT, z: WAIT, lift: 0, turn: 0, crawl: 0 };
 const bear = { x: 1.2, z: -0.25, lift: 0 };
 const OUT = 4.6;
 
@@ -186,7 +190,7 @@ function pass(obstacle: ObstacleId, toy: ToyName, t: number): void {
 
 /** Toy, x, z and scale, then the spot where it grows, if it is one: it leaves its place to what is written there. */
 const SCENERY: readonly (readonly [Toy, number, number, number, number?])[] = [
-  [FLOWER, 3.3, 0.7, 0.9], [FLOWER, -3.4, 0.85, 0.8], [FLOWER, 2.9, -2.15, 0.8, 0], [BUSH, -3.3, -2.2, 0.9, 2],
+  [FLOWER, 3.3, 0.7, 0.9, 2], [FLOWER, -3.6, -1.1, 0.8], [FLOWER, 2.9, -2.15, 0.8, 0], [BUSH, -3.3, -2.2, 0.9, 3],
 ];
 
 /** By number of rows: every shelf stands on the one under it. */
@@ -227,6 +231,7 @@ export function compose(shown: Shown, still: boolean): Stage {
   bear.z = -0.25;
   bear.lift = 0;
   rider.x = still ? FRONT : mixed(FRONT - 1.7, FRONT, soft(shown.entering));
+  rider.z = used ? mixed(WAIT, WAY, part(passing, 0, POP)) : WAIT;
   rider.lift = rider.turn = 0;
   rider.crawl = shown.entering < 1 && !still ? 1 : 0;
   if (used) pass(obstacle, used.toy, passing);
@@ -255,14 +260,14 @@ export function compose(shown: Shown, still: boolean): Stage {
     add(TOYS[one.thing.toy], SPOTS[one.spot][0], SPOTS[one.spot][1], hop * 0.5, SMALL * (still ? 1 : pop(one.age)));
   }
   if (used && place.scale > 0) add(TOYS[used.toy], place.x, place.z, place.lift, place.scale, place.turn);
-  if (label?.where === 'cloud') add(CLOUD, -0.1, -1.4, 1.9, 1.3 * (still ? 1 : pop(label.age)));
+  if (label?.where === 'cloud') add(CLOUD, 1.9, -1.4, 1.9, 1.3 * (still ? 1 : pop(label.age)));
 
   const stretch = still ? 0 : rider.crawl ? Math.sin(time * 14) * 0.06 : Math.sin(time * 2.2) * 0.012;
   const puzzled = !still && doubt >= 0 && doubt < 0.9 ? Math.sin((doubt / 0.9) * Math.PI) * 0.16 : 0;
-  add(SNAILS[state.passed], rider.x, 0.1, rider.lift, 1, rider.turn + puzzled, 1 + stretch, 1 - stretch);
+  add(SNAILS[state.passed], rider.x, rider.z, rider.lift, 1, rider.turn + puzzled, 1 + stretch, 1 - stretch);
   if (isFollowed(state)) {
     const waits = still ? BEHIND : mixed(BEHIND - 1.7, BEHIND, soft(shown.entering));
-    add(SNAILS[1], waits, 0.1, 0, 1, 0, 1 - (still ? 0 : Math.sin(time * 2) * 0.012));
+    add(SNAILS[1], waits, WAIT, 0, 1, 0, 1 - (still ? 0 : Math.sin(time * 2) * 0.012));
   }
   if (smoke >= 0 && smoke < 0.6 && !still) {
     for (let i = 0; i < 5; i++) {
@@ -277,13 +282,13 @@ const under = { x: 0, z: 0, lift: 0 };
 /** Where the word of a thing is written: under it. */
 export function labelPlace({ label, obstacle }: Shown): typeof under {
   if (label?.where === 'cloud') {
-    under.x = -0.1;
+    under.x = 1.9;
     under.lift = 2.15;
     under.z = -1.4;
   } else if (label && label.where !== 'thing') {
     [under.x, under.z] = SPOTS[label.where.spot];
-    // Under the thing, or over it where the snail would be hidden.
-    under.lift = under.x > 2 ? -0.35 : 1.7;
+    // On the left, lower: under the thought too.
+    under.lift = under.x > 0 ? -0.35 : -0.62;
   }
   else {
     under.x = obstacle === 'pluie' ? FRONT + 0.3 : obstacle === 'nuit' ? 0.3 : obstacle === 'ours' ? -0.35 : 0.5;

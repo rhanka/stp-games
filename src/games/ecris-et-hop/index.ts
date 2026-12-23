@@ -5,14 +5,13 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { TOYS } from './art';
 import { BUTTONS, railRects, rowsOf, SAID, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
-import { type Answer, clear, createRound, drop, hop, isDone, isWon, type Level, MOST, outlined, pick, piecesOf, type Round, start, type State } from './rules';
+import { type Answer, clear, createRound, drop, hop, isDone, isWon, type Level, MOST, pick, piecesOf, type Round, start, type State, thoughtOf } from './rules';
 import { PASS, POP, type Shown } from './stage';
 import { type Texts, texts } from './texts';
 import { onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
-import { accentOf, joined, type Lang, type ObstacleId, partsOf, thingOf, trayOf } from './words';
+import { accentOf, type Lang, type ObstacleId, partsOf, trayOf } from './words';
 
 /** Seconds: the snail and its obstacle come in; the garden before the end. */
 const ENTER = 0.55;
@@ -65,10 +64,13 @@ function create(ctx: GameContext): GameInstance {
   /** Where each tile must go now. */
   const goals = places();
   const shown: Shown = {
-    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, outline: [], pieces: [], tiles: places(), goals,
+    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: thoughtOf(first), pieces: [], tiles: places(), goals,
     focus: null, pressed: null, used: null, passing: 0, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
   };
-  const status = signal(texts.obstacles[first.round.trays[0].obstacle]);
+  const status = signal('');
+  /** The scene draws what this status says: the page shows the question alone, in `hint`. */
+  const written = signal(true);
+  let question = texts.obstacles[first.round.trays[0].obstacle];
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
   /** Stars. */
@@ -91,17 +93,24 @@ function create(ctx: GameContext): GameInstance {
     railRects(word.map((i) => pieces[i])).forEach(({ x, y, width, height }, k) => Object.assign(goals[word[k]], { x: x + width / 2, y: y + height / 2, width, height, set: 1 }));
   };
   const land = () => shown.tiles.forEach((tile, i) => Object.assign(tile, goals[i]));
+  const say = (text: string, drawn = false) => {
+    const { state, used } = shown;
+    status.value = text;
+    written.value = drawn;
+    hint.value = !isDone(state) && state.misses > 0 && !used ? texts.hint : drawn ? question : '';
+  };
+  /** The snail waits for a word. */
+  const ask = () => say(texts.thinks(question, thoughtOf(shown.state).thing, lang), true);
   /** After any change of the round. */
   const refresh = () => {
     const { state } = shown;
     const done = isDone(state);
-    shown.outline = done ? [] : outlined(state).map((word) => TOYS[thingOf(lang, joined(partsOf(word)))!.toy]);
+    shown.thought = done ? null : thoughtOf(state);
     const pieces = done ? [] : piecesOf(state);
     const other = pieces.length !== shown.pieces.length || pieces.some((piece, i) => piece !== shown.pieces[i]);
     shown.pieces = pieces;
     aim();
     if (other) land();
-    hint.value = !done && state.misses > 0 && !shown.used ? texts.hint : '';
   };
 
   // The round ------------------------------------------------------------------------------------------------------
@@ -123,12 +132,16 @@ function create(ctx: GameContext): GameInstance {
       // A thing already used stays there, for the second snail to see.
       if (used) shown.standing.push({ thing: used, spot: shown.standing.length, age: 1, hop: -1 });
       shown.entering = 0.4;
-      status.value = texts.second;
+      question = texts.second;
+      ask();
     } else {
       shown.standing = [];
       shown.entering = 0;
       shown.obstacle = isDone(shown.state) ? null : shown.state.round.trays[shown.state.at].obstacle;
-      status.value = shown.obstacle ? texts.obstacles[shown.obstacle] : texts.arrived;
+      if (shown.obstacle) {
+        question = texts.obstacles[shown.obstacle];
+        ask();
+      } else say(texts.arrived);
     }
     refresh();
   };
@@ -136,7 +149,7 @@ function create(ctx: GameContext): GameInstance {
   const react = (answer: Answer, picked: readonly number[]) => {
     const { kind, word, text, thing, accentAdded } = answer;
     if (kind === 'empty' || kind === 'alone') {
-      status.value = texts[kind];
+      say(texts[kind]);
       if (kind === 'alone') shown.doubt = 0;
       return;
     }
@@ -150,7 +163,7 @@ function create(ctx: GameContext): GameInstance {
       shown.used = thing;
       shown.passing = 0;
       label('thing');
-      status.value = texts.helps(thing, lang);
+      say(texts.helps(thing, lang));
       ctx.did?.('hop');
       return;
     }
@@ -159,11 +172,11 @@ function create(ctx: GameContext): GameInstance {
       const one = { thing, spot: shown.standing.length, age: 0, hop: -1 };
       shown.standing.push(one);
       label(one);
-      status.value = texts.appears(thing, lang);
+      say(texts.appears(thing, lang));
       if (accentAdded) {
         later = status.value;
         laterIn = 2.4;
-        status.value = texts.accent(word);
+        say(texts.accent(word));
       }
     } else if (kind === 'again' && thing) {
       const one = shown.standing.find((standing) => standing.thing === thing);
@@ -171,13 +184,13 @@ function create(ctx: GameContext): GameInstance {
         one.hop = 0;
         label(one);
       }
-      status.value = texts.again;
+      say(texts.again);
     } else if (kind === 'real' || kind === 'rare') {
       label('cloud');
-      status.value = texts[kind];
+      say(texts[kind]);
     } else {
       shown.smoke = 0;
-      status.value = kind === 'backwards' ? texts.backwards : texts.nothing;
+      say(kind === 'backwards' ? texts.backwards : texts.nothing);
     }
   };
 
@@ -194,18 +207,18 @@ function create(ctx: GameContext): GameInstance {
       } else shown.state = after;
       react(answer, picked);
     } else if (target.kind === 'clear') {
-      if (state.picked.length === 0) status.value = texts.empty;
       shown.state = clear(state);
+      if (state.picked.length === 0) say(texts.empty);
+      else ask();
     } else {
       const slot = target.kind === 'slot' ? target.index : state.picked.indexOf(target.index);
       const after = slot >= 0 ? drop(state, slot) : pick(state, target.index);
       if (!after) {
-        if (state.picked.length >= MOST) status.value = texts.full;
+        if (state.picked.length >= MOST) say(texts.full);
         return;
       }
       shown.state = after;
-      const { obstacle } = shown;
-      if (obstacle) status.value = texts.obstacles[obstacle];
+      ask();
       if (slot < 0) {
         // For the tutorial: a word that helps is there, or its beginning.
         const word = after.picked.map((i) => shown.pieces[i]);
@@ -226,7 +239,7 @@ function create(ctx: GameContext): GameInstance {
     shown.entering = 1;
     shown.label = null;
     if (later) {
-      status.value = later;
+      say(later);
       later = '';
     }
     if (shown.echo) {
@@ -264,8 +277,8 @@ function create(ctx: GameContext): GameInstance {
   /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
   const tellFocus = () => {
     const { focus, pieces, state } = shown;
-    if (focus?.kind === 'piece') status.value = texts.atPiece(pieces[focus.index], state.picked.includes(focus.index));
-    else if (focus?.kind === 'go' || focus?.kind === 'clear') status.value = texts.atButton(texts[focus.kind]);
+    if (focus?.kind === 'piece') say(texts.atPiece(pieces[focus.index], state.picked.includes(focus.index)));
+    else if (focus?.kind === 'go' || focus?.kind === 'clear') say(texts.atButton(texts[focus.kind]));
   };
 
   const input = (event: InputEvent) => {
@@ -277,7 +290,7 @@ function create(ctx: GameContext): GameInstance {
       else if (event.action === 'secondary') {
         const { length } = shown.state.picked;
         if (length > 0) act({ kind: 'slot', index: length - 1 });
-        else status.value = texts.empty;
+        else say(texts.empty);
       } else {
         move(event.action);
         tellFocus();
@@ -331,7 +344,7 @@ function create(ctx: GameContext): GameInstance {
       }
     }
     if (later && (laterIn -= dt) <= 0) {
-      status.value = later;
+      say(later);
       later = '';
     }
     if (shown.used) {
@@ -347,10 +360,12 @@ function create(ctx: GameContext): GameInstance {
   };
 
   refresh();
+  ask();
   land();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,
+    written,
     score,
     outcome,
     hint,
