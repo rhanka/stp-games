@@ -167,6 +167,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
       burst(8, DUST, 4, 0.1);
     } else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
     else if (type === 'power') burst(30, hex(LOOKS[kart.pilot].tail), 8, 0.12);
+    else if (type === 'struck') burst(14, hex(LOOKS[what as Kart['pilot']].tail), 5, 0.1);
     else if (type === 'hit') burst(14, WHITE, 5, 0.09);
     else if (type === 'nut') burst(3, hex(0xffe9b0), 3, 0.06);
   }

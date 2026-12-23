@@ -139,7 +139,7 @@ export interface Mind {
 
 export type EventType =
   | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'throw' | 'thrown' | 'lap' | 'finish' | 'pass'
-  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'back';
+  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'struck' | 'back';
 export interface RaceEvent {
   readonly type: EventType;
   /** -1 when no kart is in it. */

@@ -13,7 +13,7 @@ import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
 import { createSteps, SCENES } from './tutorial';
-import { type KartId, LAPS, type Level, LOST, type PilotId, type RaceEvent, stageOf } from './state';
+import { type KartId, LAPS, type Level, LOST, type PilotId, PILOTS, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
 import { createWorld, type Part } from './world';
@@ -42,7 +42,7 @@ const meta: GameMeta = {
   options: [
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
-    { id: 'pilote', label: texts.options.pilot, choices: (['nox', 'vesper', 'bison', 'moka', 'suie', 'remi', 'croc'] as const).map((value) => ({ value, label: texts.pilots[value] })), default: 'nox' },
+    { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: (['lame', 'frelon', 'bulldog', 'comete'] as const).map((value) => ({ value, label: texts.karts[value] })), default: 'lame' },
   ],
 };
@@ -56,7 +56,7 @@ const GREET = { from: -3.6, to: -2.4 };
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
-  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', power: 'dive', nut: 'pop', hit: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
 };
 const smooth = (share: number): number => {
   const x = Math.max(0, Math.min(1, share));
@@ -131,6 +131,11 @@ function create(ctx: GameContext): GameInstance {
     return '';
   }
 
+  function say(words: string, seconds: number): void {
+    banner = words;
+    bannered = seconds;
+  }
+
   function tell(): void {
     for (const event of race.events) {
       if (event.kart === seat) {
@@ -151,11 +156,14 @@ function create(ctx: GameContext): GameInstance {
           ctx.did?.('release');
         }
         if (event.type === 'stage') knock(6 + 5 * (event.amount ?? 1));
-        if (event.type === 'hit') knock(40);
+        if (event.type === 'hit' || event.type === 'struck') {
+          knock(40);
+          say(event.what === 'bison' || event.type === 'struck' ? texts.struck[event.what as keyof typeof texts.struck] : texts.struck.other, 1);
+        }
+        if (event.type === 'parry') say(texts.saved, 1);
         if (event.type === 'back') bannered = 0;
         if (event.type === 'lap' && event.amount === race.laps) {
-          banner = texts.last;
-          bannered = 1.6;
+          say(texts.last, 1.6);
         }
       }
       if (event.type === 'go') ctx.sound?.('warn');
@@ -209,8 +217,7 @@ function create(ctx: GameContext): GameInstance {
       const lap = lapOf(race, mine);
       tension.value = race.time < 0 ? 0 : mine.s > (race.laps - (race.laps === 1 ? 0.4 : 1)) * track.length ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
       if (mine.lost > LOST.said) {
-        banner = texts.turn;
-        bannered = 0.2;
+        say(texts.turn, 0.2);
       }
       if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
       if (mine.finish !== null && race.time > mine.finish + AFTER) {

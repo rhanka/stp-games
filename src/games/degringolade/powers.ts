@@ -23,6 +23,17 @@ export function nextOf(race: Race, seat: number, within: number): number {
   return best;
 }
 
+/** Whether nothing can be done to this kart now. The umbrella takes one blow, whatever it is, and is gone. */
+export function isCovered(race: Race, seat: number, what: string): boolean {
+  const kart = race.karts[seat];
+  if (kart.safe > 0 || kart.ride > 0 || under(kart, 'nox') || under(kart, 'bison')) return true;
+  if (kart.shield <= 0) return false;
+  kart.shield = 0;
+  kart.safe = 0.6;
+  note(race, 'parry', seat, what);
+  return true;
+}
+
 export function usePower(race: Race, seat: number): void {
   const kart = race.karts[seat];
   const { pilot } = kart;
@@ -32,10 +43,13 @@ export function usePower(race: Race, seat: number): void {
   if (pilot === 'moka') {
     // Whatever the one ahead holds; with empty hands there, something for the road.
     const other = nextOf(race, seat, 120);
-    const taken = other < 0 ? null : race.karts[other].gadget;
+    const taken = other < 0 || !race.karts[other].gadget || isCovered(race, other, 'moka') ? null : race.karts[other].gadget;
     kart.gadget = taken ?? 'canette';
     kart.count = 1;
-    if (taken) race.karts[other].gadget = null;
+    if (taken) {
+      race.karts[other].gadget = null;
+      note(race, 'struck', other, 'moka');
+    }
   } else if (pilot === 'suie') {
     // Over the pack.
     giveBoost(race, seat, 'can');
@@ -44,8 +58,10 @@ export function usePower(race: Race, seat: number): void {
     kart.vy = 15;
     kart.safe = Math.max(kart.safe, 1.4);
   } else if (pilot === 'remi') {
-    for (const other of race.karts) {
-      if (other === kart || Math.abs(other.s - kart.s) > BASS || other.safe > 0 || under(other, 'nox')) continue;
+    for (let i = 0; i < race.karts.length; i++) {
+      const other = race.karts[i];
+      if (other === kart || other.finish !== null || Math.abs(other.s - kart.s) > BASS || isCovered(race, i, 'remi')) continue;
+      note(race, 'struck', i, 'remi');
       other.slip = 0.9;
       other.slide = other.charge = other.boost = 0;
       other.vd += (sign(other.d - kart.d) || 1) * 3;
@@ -53,7 +69,10 @@ export function usePower(race: Race, seat: number): void {
     giveBoost(race, seat, 'one');
   } else if (pilot === 'croc') {
     const other = nextOf(race, seat, BITE);
-    if (other >= 0) race.karts[other].vs *= 0.78;
+    if (other >= 0 && !isCovered(race, other, 'croc')) {
+      race.karts[other].vs *= 0.78;
+      note(race, 'struck', other, 'croc');
+    }
     kart.vs = Math.max(kart.vs, LEVELS[race.level].top * 1.5);
     giveBoost(race, seat, 'three');
   } else if (pilot === 'bison') giveBoost(race, seat, 'two');

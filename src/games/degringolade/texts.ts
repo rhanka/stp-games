@@ -14,6 +14,11 @@ export interface Texts {
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
+  /** What the power of each driver does, once its slides have filled it. */
+  powers: Record<PilotId, string>;
+  /** To who has just been hit, by a gadget or by the power of another driver. */
+  struck: Record<'other' | 'bison' | 'moka' | 'remi' | 'croc', string>;
+  saved: string;
   karts: Record<KartId, string>;
   gadgets: Record<GadgetId, string>;
   ready: string;
@@ -50,6 +55,7 @@ const fr: Texts = {
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
+    'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
@@ -57,6 +63,17 @@ const fr: Texts = {
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
+  powers: {
+    nox: 'Fantôme : quatre secondes où rien ne te touche.',
+    vesper: 'Étincelles : six secondes où tes glissades chargent deux fois plus vite.',
+    bison: 'Bélier : cinq secondes à bousculer tous ceux que tu touches.',
+    moka: 'Filou : tu prends le gadget de celui qui est devant.',
+    suie: 'Envol : tu passes par-dessus tout le monde.',
+    remi: 'Grosse basse : tous ceux qui sont près de toi dérapent.',
+    croc: 'Morsure : tu bondis et tu ralentis celui qui est devant.',
+  },
+  struck: { other: 'Touché !', bison: 'Bousculé !', moka: 'Gadget volé !', remi: 'Ça dérape !', croc: 'Mordu !' },
+  saved: 'Paré !',
   karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
   ready: 'Prépare-toi…',
@@ -102,6 +119,7 @@ const en: Texts = {
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
     'The red chevrons on the ground give a boost, and the nuts raise your speed.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
+    'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
@@ -109,6 +127,17 @@ const en: Texts = {
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
+  powers: {
+    nox: 'Ghost: four seconds when nothing can touch you.',
+    vesper: 'Sparks: six seconds when your slides charge twice as fast.',
+    bison: 'Ram: five seconds to knock away everyone you touch.',
+    moka: 'Rascal: you take the gadget of the one ahead.',
+    suie: 'Flight: you go over everybody.',
+    remi: 'Big bass: everyone near you skids.',
+    croc: 'Bite: you leap, and you slow down the one ahead.',
+  },
+  struck: { other: 'Hit!', bison: 'Knocked away!', moka: 'Gadget stolen!', remi: 'You skid!', croc: 'Bitten!' },
+  saved: 'Blocked!',
   karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
   ready: 'Get ready…',

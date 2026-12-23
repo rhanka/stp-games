@@ -3,7 +3,7 @@ import { clamp, DT, length, roll, sign } from './maths';
 import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
-import { under } from './powers';
+import { isCovered, under } from './powers';
 import { between, read, roadAt, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
@@ -53,13 +53,7 @@ function addBody(race: Race, kind: BodyId, at: Mover & { y: number; vy: number }
 /** Under a second lost, and never twice in a row. */
 export function hit(race: Race, seat: number, what: string): boolean {
   const kart = race.karts[seat];
-  if (kart.safe > 0 || kart.ride > 0 || under(kart, 'nox') || under(kart, 'bison')) return false;
-  if (kart.shield > 0) {
-    kart.shield = 0;
-    kart.safe = 0.6;
-    note(race, 'parry', seat, what);
-    return false;
-  }
+  if (isCovered(race, seat, what)) return false;
   kart.stun = 0.62;
   kart.safe = 2.1;
   kart.slide = kart.charge = kart.boost = kart.draft = 0;
