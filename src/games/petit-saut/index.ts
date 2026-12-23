@@ -20,6 +20,9 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  // Carts and logs move, always more of them, and one bump ends the round.
+  energy: 'very-lively',
+  endless: true,
   options: [
     { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: texts.worlds[id] })), default: 'jardin' },
     {
@@ -222,6 +225,7 @@ function create(ctx: GameContext): GameInstance {
     hint,
     input,
     update,
+    atRest: () => !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (chooser) {

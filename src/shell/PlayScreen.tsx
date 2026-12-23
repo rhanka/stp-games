@@ -4,6 +4,7 @@ import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
+import { NextRound } from './limits/TimeText';
 import { expireNews, viewNews } from './openView';
 import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
@@ -121,6 +122,7 @@ function EndPanel({ meta, outcome, session, minutes }: EndPanelProps) {
       <h2 id="end-title">{titles[outcome.result]}</h2>
       <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
       <RoundReward id="end-minutes" minutes={minutes} />
+      <NextRound meta={meta} />
       <RatingInvitation meta={meta} />
       <div class="end-actions">
         <Button tone="primary" onClick={session.restart}>Rejouer</Button>

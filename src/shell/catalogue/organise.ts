@@ -1,6 +1,6 @@
 // Order, groups and search of the catalogue: no DOM here.
 import { CATEGORIES, type Category } from '../../core/categories';
-import type { GameMeta, GameModule } from '../../core/contract';
+import type { Energy, GameMeta, GameModule } from '../../core/contract';
 import { t } from '../learning/texts';
 import { existingGames } from './existingGames';
 import type { Preferences } from './preferences';
@@ -13,6 +13,23 @@ export function categoriesOf(meta: GameMeta): readonly Category[] {
 /** What the game declares, or the shared file; a game without any tag is not educational. */
 export function isEducational(meta: GameMeta): boolean {
   return meta.educational ?? existingGames[meta.id]?.educational ?? false;
+}
+
+/**
+ * What the game declares, or the shared file. Without either, the more careful guess: a game of skill, or one that says nothing
+ * about itself, is lively.
+ */
+export function energyOf(meta: GameMeta): Energy {
+  const known = meta.energy ?? existingGames[meta.id]?.energy;
+  if (known) return known;
+  const categories = categoriesOf(meta);
+  return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
+}
+
+/** The game as it is played with these options: one of them can change its level. The same object when none does. */
+export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
+  const energy = meta.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
+  return energy ? { ...meta, energy } : meta;
 }
 
 const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
@@ -51,10 +68,10 @@ export function matches(meta: GameMeta, query: string): boolean {
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
-/** Three educational games at most: those never played first, then those left aside for the longest time. */
-export function suggestEducational(games: readonly GameModule[], played: Preferences['played']): GameModule[] {
+/** Three of these games at most: those never played first, then those left aside for the longest time. */
+export function suggest(games: readonly GameModule[], played: Preferences['played'], accepts: (meta: GameMeta) => boolean): GameModule[] {
   return games
-    .filter(({ meta }) => isEducational(meta))
+    .filter(({ meta }) => accepts(meta))
     .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
     .slice(0, 3);
 }

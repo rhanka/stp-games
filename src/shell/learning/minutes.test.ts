@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Outcome } from '../../core/contract';
+import { LIMIT_DEFAULTS } from '../limits/limits';
 import {
   CHOICES, DEFAULTS, dayOf, earn, give, inMinutes, MAX_GIFT, onDay, parseState, secondsLeft, serialize, shortage, use,
   type LearningState, type Settings,
@@ -156,7 +157,7 @@ it('keeps the sound fields of a damaged entry, within the limits', () => {
   };
   expect(parseState(JSON.stringify(damaged))).toEqual({
     settings: { on: true, perRound: 5, stock: 30, perDay: 60, code: null },
-    balance: 7200, gift: 0, day: '', used: 0, later: [], errors: 2, failedAt: 0,
+    balance: 7200, gift: 0, day: '', used: 0, later: [], limits: LIMIT_DEFAULTS, errors: 2, failedAt: 0,
   });
   expect(parseState('{"version":1,"settings":{"on":"yes"}}')).toEqual(DEFAULTS);
 });

@@ -20,13 +20,16 @@ const game: GameModule = {
     ],
     players: 1,
     view: VIEW,
+    // The pieces fall faster and faster, and a full well is the only end.
+    energy: 'very-lively',
+    endless: true,
     options: [
       {
         id: 'pace',
         label: 'Rythme',
         choices: [
           { value: 'progressive', label: 'Progressif' },
-          { value: 'calm', label: 'Calme, vitesse constante' },
+          { value: 'calm', label: 'Calme, vitesse constante', energy: 'lively' },
         ],
         default: 'progressive',
       },
