@@ -53,8 +53,12 @@ export class FakeElement extends FakeNode {
   readonly attributes: { name: string; value: string }[] = [];
   readonly localName: string;
   readonly namespaceURI: string;
-  readonly style = {};
-  readonly classList = { add: () => {} };
+  readonly style: Record<string, string> = {};
+  readonly classes = new Set<string>();
+  readonly classList = {
+    add: (name: string) => void this.classes.add(name),
+    toggle: (name: string, on: boolean) => void (on ? this.classes.add(name) : this.classes.delete(name)),
+  };
   // Set as properties by the components, as in a browser.
   value = '';
   checked = false;

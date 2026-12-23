@@ -10,7 +10,7 @@ import { createFit, emptyBox, findStage, Maps } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
-import type { EyeView, Renderer3D, SceneLook, Vec3 } from './types';
+import type { Area, EyeView, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
 const DEFAULT_LIGHT: Vec3 = [-0.45, 0.8, 0.4];
 const DEFAULT_AMBIENT = 0.55;
@@ -60,6 +60,24 @@ export function eyeOf(out: Float64Array, { projection, view }: Pick<EyeView, 'pr
   out[3] = flat ? 0 : 1;
   return out;
 }
+
+/**
+ * Writes in `out` the projection that draws in the rectangle `wide` what `projection` draws in the rectangle `narrow`, with the same
+ * picture in it and more around it. Rectangles are left, bottom, right, top.
+ */
+export function widen(out: Mat4, projection: Mat4, wide: readonly number[], narrow: readonly number[]): void {
+  for (let axis = 0; axis < 2; axis++) {
+    const size = wide[axis + 2] - wide[axis];
+    const scale = (narrow[axis + 2] - narrow[axis]) / size;
+    const shift = (narrow[axis] + narrow[axis + 2] - wide[axis] - wide[axis + 2]) / size;
+    for (let column = 0; column < 16; column += 4) out[column + axis] = projection[column + axis] * scale + projection[column + 3] * shift;
+  }
+  for (let column = 0; column < 16; column += 4) {
+    out[column + 2] = projection[column + 2];
+    out[column + 3] = projection[column + 3];
+  }
+}
+
 const between = new Float64Array(16);
 const inverse = new Float64Array(16);
 
@@ -70,6 +88,17 @@ interface Sent {
   data: Float32Array;
   late: boolean;
 }
+
+/** Where the box of the game lies on the canvas, in pixels. The rest of the canvas is around it. */
+export interface Placement {
+  readonly left: number;
+  readonly top: number;
+  /** Pixels per logical unit. */
+  readonly scale: number;
+}
+
+/** The passage from the scene to what is behind it, outside the box: a share of the smaller side of the box. */
+const PASSAGE = 0.12;
 
 /** Draws a `Scene` on the context of the 2D renderer, which then restores its own program and buffers. */
 export class SceneRenderer {
@@ -86,6 +115,7 @@ export class SceneRenderer {
   /** What `mood` and `behind` were made from. */
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
+  private readonly wide: Mat4 = new Float32Array(16);
   private maps: Maps | null = null;
   private readonly surfaces = surfaceTable();
   private readonly stage = emptyBox();
@@ -114,6 +144,12 @@ export class SceneRenderer {
   setView(view: { width: number; height: number }) {
     this.scene.width = view.width;
     this.scene.height = view.height;
+    this.scene.free = { x: 0, y: 0, ...view };
+  }
+
+  /** What the controls of the page leave, in logical units. */
+  setFree(free: Area) {
+    this.scene.free = free;
   }
 
   /** What the device can afford now. */
@@ -274,7 +310,7 @@ export class SceneRenderer {
   }
 
   /** Clears the canvas and draws the frame of the last `record`. `width` and `height` are the size of the drawing buffer. */
-  draw(width: number, height: number, now: number) {
+  draw(width: number, height: number, now: number, place: Placement) {
     const { gl, scene, buffers } = this;
     const { batches, camera, look, theme } = scene;
     let moved = false;
@@ -304,7 +340,7 @@ export class SceneRenderer {
     }
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    for (let i = 0; i < camera.views.length; i++) this.drawView(camera.views[i], width, height);
+    for (let i = 0; i < camera.views.length; i++) this.drawView(camera.views[i], width, height, place);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
@@ -334,16 +370,27 @@ export class SceneRenderer {
     }
   };
 
-  private drawView(eye: EyeView, width: number, height: number) {
+  private drawView(eye: EyeView, width: number, height: number, place: Placement) {
     const { gl, scene, buffers } = this;
     const { area } = eye;
-    const left = Math.round((area.x / scene.width) * width);
-    const right = Math.round(((area.x + area.width) / scene.width) * width);
-    const top = Math.round((area.y / scene.height) * height);
-    const bottom = Math.round(((area.y + area.height) / scene.height) * height);
-    gl.viewport(left, height - bottom, right - left, bottom - top);
-    this.setEye(this.disc, eye);
-    this.setEye(this.solid, eye);
+    const left = place.left + Math.round(area.x * place.scale);
+    const right = place.left + Math.round((area.x + area.width) * place.scale);
+    const top = place.top + Math.round(area.y * place.scale);
+    const bottom = place.top + Math.round((area.y + area.height) * place.scale);
+    // Where the area touches the side of the box, the scene goes on a little on the rest of the canvas, and melts away there.
+    // Inside the box, for instance above the buttons of the game, it stops sharply.
+    const passage = Math.max(1, Math.round(PASSAGE * Math.min(right - left, bottom - top)));
+    const x0 = area.x > 0 ? left : Math.max(0, left - passage);
+    const x1 = area.x + area.width < scene.width ? right : Math.min(width, right + passage);
+    const y0 = area.y > 0 ? top : Math.max(0, top - passage);
+    const y1 = area.y + area.height < scene.height ? bottom : Math.min(height, bottom + passage);
+    gl.viewport(x0, height - y1, x1 - x0, y1 - y0);
+    widen(this.wide, eye.projection, [x0, height - y1, x1, height - y0], [left, height - bottom, right, height - top]);
+    for (const program of [this.disc, this.solid]) {
+      this.setEye(program, eye, this.wide);
+      gl.uniform4f(program.at.box, left, height - bottom, right, height - top);
+      gl.uniform1f(program.at.melt, 1 / passage);
+    }
 
     const { ranges } = sharedGeometry();
     let current: 'solid' | 'shadow' | 'glass' = 'solid';
@@ -374,11 +421,11 @@ export class SceneRenderer {
     gl.depthMask(true);
   }
 
-  private setEye({ program, at }: Program, eye: EyeView) {
+  private setEye({ program, at }: Program, eye: EyeView, projection: Mat4) {
     const { gl } = this;
     gl.useProgram(program);
     gl.uniformMatrix4fv(at.view, false, eye.view);
-    gl.uniformMatrix4fv(at.projection, false, eye.projection);
+    gl.uniformMatrix4fv(at.projection, false, projection);
     const [x, y, z, w] = eyeOf(this.eye, eye);
     gl.uniform4f(at.eye, x, y, z, w);
   }
@@ -405,6 +452,8 @@ export class SceneRenderer {
       const light = unit(look?.light ?? DEFAULT_LIGHT);
       gl.uniform3f(at.light, light[0], light[1], light[2]);
       gl.uniform1f(at.ambient, look?.ambient ?? DEFAULT_AMBIENT);
+      const [r, g, b] = look?.background ?? theme.background;
+      gl.uniform3f(at.behind, r, g, b);
       return;
     }
     this.setMood();

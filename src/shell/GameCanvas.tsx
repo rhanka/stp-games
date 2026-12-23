@@ -14,21 +14,31 @@ import { NO_VIEW, openView, type OpenedView } from './openView';
 interface GameCanvasProps {
   meta: GameMeta;
   session: Session;
-  /** Drawn over the canvas, in a box of the same size. */
+  /** Drawn over the box of the game. */
   children?: ComponentChildren;
 }
 
-/** Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. */
+/**
+ * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
+ * large as the stage allows. In 2D the canvas has its size; a scene is drawn on the whole screen, behind the header and the message.
+ */
 export function GameCanvas({ meta, session, children }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const element = canvas.current!;
     const container = stage.current!;
+    const box = board.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const frame = () => shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
+    let whole: boolean | null = null; // the canvas covers the screen
+    const frame = () => {
+      // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
+      if (whole === true && !shown.scene) fit();
+      else shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
+    };
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
@@ -51,9 +61,28 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
     const fit = () => {
       const scale = Math.min(container.clientWidth / view.width, container.clientHeight / view.height);
       if (scale <= 0) return;
-      element.style.width = `${view.width * scale}px`;
-      element.style.height = `${view.height * scale}px`;
-      renderer.resize(view.width * scale, view.height * scale, window.devicePixelRatio || 1);
+      const size = { width: view.width * scale, height: view.height * scale };
+      const ratio = window.devicePixelRatio || 1;
+      for (const { style } of shown.scene ? [box] : [box, element]) {
+        style.width = `${size.width}px`;
+        style.height = `${size.height}px`;
+      }
+      if (whole !== shown.scene) {
+        whole = shown.scene;
+        container.classList.toggle('stage-solid', whole); // shell.css spreads the canvas
+        if (whole) element.style.width = element.style.height = '';
+      }
+      if (whole) {
+        const screen = element.getBoundingClientRect();
+        const game = box.getBoundingClientRect();
+        const free = container.getBoundingClientRect();
+        renderer.resize(screen.width, screen.height, ratio, { x: game.left - screen.left, y: game.top - screen.top, width: size.width });
+        renderer.setFree({
+          x: (free.left - game.left) / scale, y: (free.top - game.top) / scale, width: free.width / scale, height: free.height / scale,
+        });
+      } else {
+        renderer.resize(size.width, size.height, ratio);
+      }
       draw();
     };
     const observer = new ResizeObserver(fit);
@@ -69,6 +98,7 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
 
     const input = attachInput({
       canvas: element,
+      box,
       view,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
@@ -104,10 +134,8 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
 
   return (
     <div class="stage" ref={stage}>
-      <div class="board">
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} />
-        {children}
-      </div>
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} />
+      <div class="board" ref={board}>{children}</div>
     </div>
   );
 }

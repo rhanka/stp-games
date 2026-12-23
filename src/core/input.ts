@@ -26,6 +26,8 @@ export function detectSwipe(dx: number, dy: number, seconds: number): Direction 
 
 export interface InputInit {
   canvas: HTMLCanvasElement;
+  /** Element that covers the view of the game, when the canvas is larger. */
+  box?: Element;
   view: { width: number; height: number };
   /** Input is ignored while this returns false. */
   isActive(): boolean;
@@ -38,7 +40,7 @@ export interface InputSource {
   dispose(): void;
 }
 
-export function attachInput({ canvas, view, isActive, send }: InputInit): InputSource {
+export function attachInput({ canvas, box: board = canvas, view, isActive, send }: InputInit): InputSource {
   const held = new Map<string, Action>();
   let pointer: { id: number; x: number; y: number; time: number } | null = null;
   let last = { x: 0, y: 0 }; // latest position of the pointer, in logical units
@@ -46,7 +48,7 @@ export function attachInput({ canvas, view, isActive, send }: InputInit): InputS
   const { signal } = listeners;
 
   const position = (event: PointerEvent) => {
-    const box = canvas.getBoundingClientRect();
+    const box = board.getBoundingClientRect();
     last = {
       x: ((event.clientX - box.left) / box.width) * view.width,
       y: ((event.clientY - box.top) / box.height) * view.height,

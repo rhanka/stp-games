@@ -1,7 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import { buildGeometry, type Geometry, type Shape, SHAPES, triangles } from './geometry';
 import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
-import type { Camera, Renderer3D, SceneLook } from './types';
+import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
 /**
  * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour, then its material, the seed
@@ -57,6 +57,7 @@ const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
 export class Scene implements Renderer3D {
   width: number;
   height: number;
+  free: Area;
   theme: Theme;
   reducedMotion: boolean;
 
@@ -78,6 +79,7 @@ export class Scene implements Renderer3D {
   constructor({ view, theme, reducedMotion }: SceneInit) {
     this.width = view.width;
     this.height = view.height;
+    this.free = { x: 0, y: 0, width: view.width, height: view.height };
     this.theme = theme;
     this.reducedMotion = reducedMotion;
     this.batches = [...Object.values(this.solids), this.shadows, ...Object.values(this.glass)];

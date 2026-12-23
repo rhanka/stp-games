@@ -77,6 +77,11 @@ export interface Renderer3D {
   /** Logical size, equal to `meta.view`. */
   readonly width: number;
   readonly height: number;
+  /**
+   * What the controls of the page leave free, in the same units: it can start below 0 and be larger than the view, because the scene
+   * is drawn on the whole screen. Texts and buttons of the game may go there.
+   */
+  readonly free: Area;
   /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
   readonly reducedMotion: boolean;
 

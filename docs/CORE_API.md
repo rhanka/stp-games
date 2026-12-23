@@ -164,6 +164,11 @@ input(event) {
 - `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
 - Budget: 40 draw calls and 60,000 triangles. A scene uses at most 13 draw calls whatever its size, so count triangles
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
+- Whole screen: with a scene, the canvas covers the screen behind the header and the message. The box of `meta.view` keeps its place and its
+  size, and so do the texts, the buttons and the pointer. Around it the scene goes on a little, then melts into what is behind it. A side
+  of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
+  goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
+  buttons there. A pointer can come from outside the view: test the bounds.
 - Quality: three levels, chosen by the time that frames take on the device and kept there. The lowest one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. A game does nothing for it.
 - A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing

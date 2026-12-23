@@ -20,7 +20,7 @@ it('ignores taps, slow drags and diagonals', () => {
 describe('attached to a round', () => {
   const init = (type: string, fields: object) => Object.assign(new Event(type, { cancelable: true }), fields);
 
-  function setup() {
+  function setup(box?: { left: number; top: number; width: number; height: number }) {
     const page = new EventTarget();
     vi.stubGlobal('window', page);
     vi.stubGlobal('Element', class {});
@@ -39,6 +39,7 @@ describe('attached to a round', () => {
     });
     const source = attachInput({
       canvas: canvas as unknown as HTMLCanvasElement,
+      box: box && { getBoundingClientRect: () => box } as unknown as Element,
       view: { width: 100, height: 100 },
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
@@ -53,6 +54,13 @@ describe('attached to a round', () => {
   }
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('gives positions in the box of the game when the canvas is larger, also around it', () => {
+    const { received, pointer } = setup({ left: 50, top: 100, width: 100, height: 100 });
+    pointer('pointerdown', 100, 125);
+    pointer('pointermove', 25, 200);
+    expect(received).toMatchObject([{ phase: 'down', x: 50, y: 25 }, { phase: 'move', x: -25, y: 100 }]);
+  });
 
   const left = (phase: 'down' | 'up') => ({ type: 'action', action: 'left', phase });
 

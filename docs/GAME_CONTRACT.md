@@ -147,6 +147,8 @@ Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D 
 meshes, orthographic or perspective camera, moods (linear light, tone curve, backdrop, haze), cast shadows, picking from screen to board.
 A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
+The canvas of a 3D game covers the whole screen, behind the header and the message; `meta.view` stays the box where the game is laid out.
+When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.
 A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`.
 Such a game opens in 3D: the default of `vue` is `3d`, and 2D stays one tap away in the options. The choice of the player wins over
 the default. When 3D cannot start on a device, or cannot come back after a lost context, the shell starts the same round again in 2D

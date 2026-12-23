@@ -3,11 +3,11 @@ import { testTheme } from '../core/testing';
 import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
 import { createPerspectiveCamera } from './camera';
-import { orthographic, orbit, perspective } from './matrix';
+import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
 import { GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
-import { eyeOf } from './renderer';
-import type { Renderer3D, SceneLook } from './types';
+import { eyeOf, widen } from './renderer';
+import type { MutableVec3, Renderer3D, SceneLook } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -336,4 +336,65 @@ it('frees everything at the end of the round', () => {
       expect(named(`delete${kind}`).filter(({ args }) => args[0]).length, kind).toBe(created);
     }
   }
+});
+
+it('keeps the picture of the box when the scene goes on around it', () => {
+  const projection = new Float32Array(16);
+  const view = new Float32Array(16);
+  const wide = new Float32Array(16);
+  const both = new Float64Array(16);
+  const at: MutableVec3 = [0, 0, 0];
+  const box = [30, 100, 230, 400];
+  const larger = [0, 64, 266, 436];
+  orbit(view, 0, 0, 0, 0.6, 0.8, 9);
+  const pixel = (matrix: Float32Array, [left, bottom, right, top]: number[], point: readonly [number, number, number]) => {
+    multiply(both, matrix, view);
+    transformPoint(at, both, ...point);
+    return [left + ((at[0] + 1) / 2) * (right - left), bottom + ((at[1] + 1) / 2) * (top - bottom), at[2]];
+  };
+  for (const project of [() => perspective(projection, 0.7, 2 / 3, 1, 50), () => orthographic(projection, 8, 12, 0, 40)]) {
+    project();
+    widen(wide, projection, larger, box);
+    for (const point of [[0, 0, 0], [2, 1, -3], [-4, 0, 2]] as const) {
+      const expected = pixel(projection, box, point);
+      pixel(wide, larger, point).forEach((value, i) => expect(value).toBeCloseTo(expected[i], 2));
+    }
+  }
+});
+
+it('draws the scene and what is behind it around the box of the game, and stops it above the buttons', () => {
+  const { calls, named, renderer } = setup(true);
+  // A canvas of 200 x 400 CSS px, two pixels each; the box of 100 x 200 units is one CSS px per unit, 50 px from the left, 80 from the top.
+  renderer.resize(200, 400, 2, { x: 50, y: 80, width: 100 });
+  calls.length = 0;
+  renderer.frame((r) => {
+    r.rect(0, 150, 100, 50, testTheme.surface); // the ground of the buttons
+    r.rect(0, 20, 100, 30, testTheme.accent); // a band in the middle of the box
+  }, solid);
+  // The area is 100 x 150: the passage is 12 % of 200 pixels. The bottom of the area is inside the box, 80 + 150 CSS px from the top.
+  expect(named('viewport').map(({ args }) => args).slice(2)).toEqual([
+    [0, 0, 400, 800], [100 - 24, 800 - 460, 200 + 48, 300 + 24], [0, 0, 400, 800],
+  ]);
+  const uniform = (name: string) => named('uniform4f').findLast(({ args }) => (args[0] as { uniform?: string }).uniform === name)!.args.slice(1);
+  expect(uniform('box')).toEqual([100, 340, 300, 640]);
+  expect(uniform('view')).toEqual([-50, -80, 200, 400]);
+  const shapes = named('bufferSubData')[0].args[2] as Float32Array;
+  const xs = (rect: number, axis: number) => Array.from({ length: 6 }, (_, i) => shapes[(rect * 6 + i) * 13 + axis]);
+  const range = (values: number[]) => [Math.min(...values), Math.max(...values)].map(Math.round);
+  expect(range(xs(0, 0))).toEqual([-50, 151]);
+  expect(range(xs(0, 1))).toEqual([150, 321]);
+  expect(range(xs(1, 0))).toEqual([-0, 101]);
+});
+
+it('tells the game what the controls leave', () => {
+  const { renderer } = setup(true);
+  const seen: unknown[] = [];
+  const look = (r3: Renderer3D) => {
+    r3.begin(camera);
+    seen.push(r3.free);
+  };
+  renderer.frame(flat, look);
+  renderer.setFree({ x: -10, y: 0, width: 120, height: 200 });
+  renderer.frame(flat, look);
+  expect(seen).toEqual([{ x: 0, y: 0, width: 100, height: 200 }, { x: -10, y: 0, width: 120, height: 200 }]);
 });

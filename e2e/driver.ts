@@ -55,6 +55,8 @@ export class Driver {
   private readonly id: string;
   private readonly view: string | null;
   private readonly canvas: Locator;
+  /** The box of the game. In 3D the canvas is larger: it covers the screen. */
+  private readonly board: Locator;
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
   private readonly endPanel: Locator;
@@ -69,6 +71,7 @@ export class Driver {
     this.view = view;
     this.status = page.locator('.status');
     this.canvas = page.locator('.stage canvas');
+    this.board = page.locator('.stage .board');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
@@ -313,12 +316,12 @@ export class Driver {
   }
 
   private async canvasBox() {
-    const box = await this.canvas.boundingBox();
-    if (!box) throw new Error('The canvas is not displayed');
+    const box = await this.board.boundingBox();
+    if (!box) throw new Error('The box of the game is not displayed');
     return box;
   }
 
   private async look(): Promise<Look> {
-    return { status: await this.status.textContent(), pixels: decodePng(await this.canvas.screenshot()) };
+    return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
   }
 }

@@ -62,10 +62,10 @@ test.describe('educational mode on a phone', () => {
     }, ENTRY);
     await page.reload();
     await driver.start();
-    const canvas = page.locator('.stage canvas');
-    const before = await canvas.boundingBox();
+    const board = page.locator('.stage .board');
+    const before = await board.boundingBox();
     await expect(page.locator('.round-notice')).toHaveText('Tes minutes sont bientôt finies.', { timeout: 20_000 });
-    expect(await canvas.boundingBox(), 'the warning moved the canvas').toEqual(before);
+    expect(await board.boundingBox(), 'the warning moved the board').toEqual(before);
     await driver.expectNoOverflow('round with the warning');
     await picture('warning');
   });

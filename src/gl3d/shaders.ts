@@ -47,12 +47,22 @@ float inside(vec2 at) {
 }
 `;
 
+/** Beyond the box of the game, on a canvas that is larger, the scene melts away: a game models what its own box shows. */
+const MELT = `
+uniform vec4 box;           // left, bottom, right and top of the box of the game, in pixels
+uniform float melt;         // 1 / width of the passage, in pixels
+float meltAt() {
+  vec2 off = max(box.xy - gl_FragCoord.xy, gl_FragCoord.xy - box.zw);
+  return smoothstep(0.0, 1.0, max(off.x, off.y) * melt);
+}
+`;
+
 /** What the light sees. A thing between the light and the box is brought to its side: it still casts its shadow. */
 export const SHADOW_VERTEX = `${INSTANCE}${LIGHT_PLACE}
 void main() {
   vec3 at = lightAxes * place(shapePoint());
-  vec3 box = vec3(at.xy - shadowFrom.xy, max(shadowFrom.z - at.z, 0.0)) * shadowScale;
-  gl_Position = vec4(box * 2.0 - 1.0, 1.0);
+  vec3 seen = vec3(at.xy - shadowFrom.xy, max(shadowFrom.z - at.z, 0.0)) * shadowScale;
+  gl_Position = vec4(seen * 2.0 - 1.0, 1.0);
 }`;
 
 export const SHADOW_FRAGMENT = `#version 300 es
@@ -196,7 +206,7 @@ uniform sampler2D heights;
 uniform sampler2D grain;    // repeats: broad spots, fine ones, large blotches
 uniform vec4 corner;        // of the dark corners: radius in metres, strength, level of the near look, level of the far look
 out vec4 result;
-${LIGHT_PLACE}${HEIGHT_PLACE}${INSIDE}${SCREEN}
+${LIGHT_PLACE}${HEIGHT_PLACE}${INSIDE}${MELT}${SCREEN}
 #if TAPS > 0
 #if TAPS == 8
 const vec2 DISC[8] = vec2[8](vec2(-0.94, -0.40), vec2(0.35, -0.93), vec2(0.90, 0.38), vec2(-0.34, 0.93),
@@ -344,7 +354,10 @@ void main() {
   }
   vec3 shown = develop(rgb);
   float veil = clamp((vDepth - fog.x) * fog.y, 0.0, 1.0);
-  if (veil > 0.0) shown = mix(shown, fogColor.a > 0.0 ? fogColor.rgb : backdropAt(), veil);
+  float gone = meltAt();
+  if (veil > 0.0 && fogColor.a > 0.0) shown = mix(shown, fogColor.rgb, veil);
+  else gone = max(gone, veil);
+  if (gone > 0.0) shown = mix(shown, backdropAt(), gone);
   result = vec4((shown + grit()) * vColor.a, vColor.a);
 }`;
 
@@ -394,11 +407,14 @@ flat in vec4 vColor;
 uniform vec3 light;
 uniform float ambient;
 uniform vec3 fogColor;
+uniform vec3 behind;
 out vec4 result;
+${MELT}
 void main() {
   float lit = min((dot(normalize(vNormal), light) + 1.0) / (light.y + 1.0), 1.0);
   vec3 shade = ambient * vec3(0.93, 0.98, 1.1);
   vec3 rgb = mix(vColor.rgb * mix(shade, vec3(1.0), lit), fogColor, vFog);
+  rgb = mix(rgb, behind, meltAt());
   result = vec4(rgb * vColor.a, vColor.a);
 }`;
 
@@ -425,9 +441,10 @@ in vec2 vPlane;
 flat in vec2 vHalf;
 flat in vec4 vColor;
 out vec4 result;
+${MELT}
 void main() {
   float radius = min(vHalf.x, vHalf.y);
   float d = length(max(abs(vPlane) - vHalf + radius, vec2(0.0))) / radius;
-  float alpha = vColor.a * (1.0 - smoothstep(0.3, 1.0, d));
+  float alpha = vColor.a * (1.0 - smoothstep(0.3, 1.0, d)) * (1.0 - meltAt());
   result = vec4(vColor.rgb * alpha, alpha);
 }`;

@@ -1,6 +1,6 @@
 import { SceneRenderer } from '../gl3d/renderer';
 import { pixelRatioFor } from '../gl3d/quality';
-import type { Renderer3D } from '../gl3d/types';
+import type { Area, Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
 import { link } from './program';
 import type { CircleOptions, Color, RectOptions, Renderer, TextOptions, Theme } from './types';
@@ -13,7 +13,7 @@ layout(location = 1) in vec2 local;
 layout(location = 2) in vec4 box;    // half width, half height, corner radius, stroke width
 layout(location = 3) in vec4 color;
 layout(location = 4) in float kind;
-uniform vec2 view;
+uniform vec4 view; // left and top of the canvas in logical units, then its width and height
 out vec2 vLocal;
 flat out vec4 vBox;
 flat out vec4 vColor;
@@ -23,7 +23,7 @@ void main() {
   vBox = box;
   vColor = color;
   vKind = kind;
-  gl_Position = vec4(position.x / view.x * 2.0 - 1.0, 1.0 - position.y / view.y * 2.0, 0.0, 1.0);
+  gl_Position = vec4((position.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (position.y - view.y) / view.w * 2.0, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -56,6 +56,8 @@ const GLYPH = 2;
 const LAYOUT = [2, 2, 4, 4, 1];
 const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
 const MAX_VERTICES = 6 * 2048;
+/** A rectangle that is not higher is a line. */
+const LINE = 2;
 
 export interface GLRendererInit {
   view: { width: number; height: number };
@@ -74,6 +76,9 @@ export interface GLRendererInit {
   onSimple?(reason: unknown): void;
 }
 
+/** Where the box of a game lies on a larger canvas, in CSS px from its top left corner. Its height follows from its width. */
+export interface BoxOnCanvas { readonly x: number; readonly y: number; readonly width: number }
+
 export class GLRenderer implements Renderer {
   width: number;
   height: number;
@@ -87,9 +92,12 @@ export class GLRenderer implements Renderer {
   private onSimple: ((reason: unknown) => void) | undefined;
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
-  private scale = 1;
-  /** CSS size and pixel ratio of the last `resize`. */
-  private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number] | null = null;
+  scale = 1;
+  /** Pixels of the canvas at the left of the box of the game and above it. */
+  left = 0;
+  top = 0;
+  /** What the last `resize` was given. */
+  private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas] | null = null;
   /** A recorded scene that waits for the first 2D shapes: when both are those of the last frame, nothing is drawn. */
   private waiting = false;
   /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
@@ -132,22 +140,42 @@ export class GLRenderer implements Renderer {
     this.width = view.width;
     this.height = view.height;
     this.scale = this.canvas.width / view.width;
+    this.left = this.top = 0;
     this.lastShapes = null;
     this.scene?.setView(view);
   }
 
-  /** Fits the drawing buffer to a CSS size. A scene has fewer pixels on a slow device. */
-  resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
-    this.fitted = [cssWidth, cssHeight, pixelRatio];
+  /**
+   * Fits the drawing buffer to a CSS size. A scene has fewer pixels on a slow device. The game fills the canvas, or only a `box` of it:
+   * the scene, and what is behind it, then go on around the box.
+   */
+  resize(cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas) {
+    this.fitted = [cssWidth, cssHeight, pixelRatio, box];
     const ratio = this.scene ? pixelRatioFor(this.scene.quality, cssWidth, cssHeight, pixelRatio) : pixelRatio;
     const width = Math.max(1, Math.round(cssWidth * ratio));
     const height = Math.max(1, Math.round(cssHeight * ratio));
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
-    this.scale = width / this.width;
+    const dots = width / cssWidth;
+    const scale = box ? (box.width * dots) / this.width : width / this.width;
+    // On whole pixels, for sharp texts.
+    const left = box ? Math.round(box.x * dots) : 0;
+    const top = box ? Math.round(box.y * dots) : 0;
+    const same = this.canvas.width === width && this.canvas.height === height;
+    if (same && this.scale === scale && this.left === left && this.top === top) return;
+    if (!same) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    this.scale = scale;
+    this.left = left;
+    this.top = top;
     this.lastShapes = null;
     if (!this.gl.isContextLost()) this.atlas.clear();
+  }
+
+  /** What the controls of the page leave to a scene, in logical units. */
+  setFree(free: Area) {
+    this.lastShapes = null;
+    this.scene?.setFree(free);
   }
 
   /**
@@ -207,7 +235,7 @@ export class GLRenderer implements Renderer {
   private drawWaiting() {
     if (!this.waiting) return;
     this.waiting = false;
-    this.scene!.draw(this.canvas.width, this.canvas.height, performance.now());
+    this.scene!.draw(this.canvas.width, this.canvas.height, performance.now(), this);
     this.start2D();
   }
 
@@ -215,7 +243,9 @@ export class GLRenderer implements Renderer {
     const { gl } = this;
     if (this.scene) this.bind();
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.uniform2f(this.uniforms.view, this.width, this.height);
+    const { scale, left, top, canvas } = this;
+    if (this.fitted?.[3]) gl.uniform4f(this.uniforms.view, -left / scale, -top / scale, canvas.width / scale, canvas.height / scale);
+    else gl.uniform4f(this.uniforms.view, 0, 0, this.width, this.height);
     gl.uniform1f(this.uniforms.scale, this.scale);
   }
 
@@ -236,6 +266,15 @@ export class GLRenderer implements Renderer {
   }
 
   rect(x: number, y: number, width: number, height: number, color: Color, options: RectOptions = {}) {
+    const plain = !options.radius && !options.stroke && !options.rotation;
+    const above = y <= 0 ? -this.top / this.scale : y;
+    const below = y + height >= this.height ? (this.canvas.height - this.top) / this.scale : y + height;
+    if (this.fitted?.[3] && plain && x <= 0 && x + width >= this.width && (above < y || below > y + height || height <= LINE)) {
+      // The ground under the buttons of a game, or the line above it, goes on to the sides of a larger canvas.
+      const { scale, canvas } = this;
+      this.box((canvas.width / 2 - this.left) / scale, (above + below) / 2, canvas.width / scale / 2, (below - above) / 2, 0, 0, 0, color);
+      return;
+    }
     this.box(x + width / 2, y + height / 2, width / 2, height / 2, options.radius ?? 0, options.stroke ?? 0, options.rotation ?? 0, color);
   }
 
