@@ -128,9 +128,9 @@ A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by s
 | When | What |
 | --- | --- |
 | After the first display | the list that says in which file each box is, less than 1 kB |
-| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file; at a first visit, the page names it to the worker once that one is there (`keepSeenBoxes`) |
 | The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
-| At the install of the worker | the painter alone. A new version copies the files that have not changed |
+| At the install of the worker | the painter alone, with every file that it imports, even one that games share. A new version copies the files that have not changed |
 
 **With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
 the first display. This is an estimate from the first boxes, not a measure.

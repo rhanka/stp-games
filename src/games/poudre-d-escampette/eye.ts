@@ -93,8 +93,8 @@ export function createEye(ride: Ride): Eye {
       x = near(x, rider.x, 11, dt);
       s = rider.s;
       const ground = slope.ground(rider.x, rider.s);
-      // In a jump, the eye stays lower than the skier: the sky opens.
-      y = near(y, ground + (rider.y - ground) * 0.62, rider.air ? 9 : 16, dt);
+      // In a jump, the eye stays lower than the skier: the sky opens. In a very high one, not so low that the skier leaves the picture.
+      y = near(y, Math.max(ground + (rider.y - ground) * 0.62, rider.y - 1.9), rider.air ? 9 : 16, dt);
       const down = (slope.soil(slope.centre(s - 3), s - 3) - slope.soil(slope.centre(s + 15), s + 15)) / 18;
       dip = near(dip, Math.atan(down) * 0.86, 3.2, dt);
       back = near(back, EYE.back + clamp((speed - 16) * 0.07, -0.6, 1.1) + (rider.air ? 0.9 : 0) + (rider.fall > 0 ? 1.4 : 0) + danger * 4.5 - (waiting ? 1.9 : 0), 3.5, dt);
