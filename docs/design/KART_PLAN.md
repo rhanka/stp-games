@@ -1,5 +1,35 @@
 # Dégringolade ! The build plan
 
+## 0. What the owner changed on 23 December 2026: a kart race, fast, for older players
+
+This page wins over all that follows it, and [KART_LOOK.md](KART_LOOK.md) over every picture of before. **The game becomes an arcade kart race** with the principles of the genre and nothing that belongs to an existing game: no name,
+character, look of an object, track, sound or screen.
+
+| Before | Now |
+| --- | --- |
+| One way down, one minute | **Closed circuits of three laps**, 1 min 30 to 2 min 30. The town goes down, a catapult throws the karts back to the top. The descent stays as a second mode if it costs little |
+| Four furniture cars, 24 m/s | **Seven karts**, 28, 38 and 48 m/s for the three levels, a third more in a boost |
+| A slide with one golden moment | A slide of **three stages**, whose sparks change colour, then a boost when it is let go. The longer, the stronger |
+| Grip that ends at speed | The thumb asks for a curve: 34 m of radius on the wheels, 19 m in a slide, at any speed. A bend is never lost, the slide is a tighter line that also pays |
+| Three things held out on lanes | **Boxes** on the road, taken at full speed: one gadget at a time, a better help for those behind |
+| Coming first is all | **Nuts** to pick up, ten at most: each one adds to the top speed, a hit scatters three. A **cup** of three races with points |
+
+New on the road: a boost at the start for a thumb on time, boost pads, a trick in the air that pays at the landing, slipstream, a shortcut over rough ground that only a boost crosses fast, a tunnel, big jumps, one moving danger
+on each lap.
+
+Kept: rules that are pure, seeded, in steps of 1/60 s, every seat with the same command; things that are bodies and hit each other; a hit costs less than a second; one thumb is enough. **Command**:
+`{ pull: -100..100, slide, use, held }`. A pull past the notch slides, and so does a button of its own. Keys: arrows, `Space` slides, `Enter` uses. The computer has the same karts: it changes its thumb with the gap, and its pace by 4 % at most.
+
+**Order**, each step playable and committed: 1. two key pictures with the renderer of the game; 2. the drive on the first circuit with six rivals, and a series of pictures of a slide with its boost; 3. boxes, gadgets, nuts, the
+danger; 4. pilots and what a hit does to them; 5. cup, best time with its ghost, circuits two and three, one finished before the next; 6. sounds, tutorial, box picture, keyboard, reduced motion, tablet; the descent if there is room.
+
+**Measured on scripted races**: five overtakings at least for a middle player, the share of the time in a boost, the cost of each hit, road marks per second. **Budget**: 40 kB for the game, 60,000 triangles, 40 draw calls, no
+allocation in the frame loop; the picture loses pixels before it loses its lights (`src/gl3d/fluid.ts`, as the pinball).
+
+---
+
+*What follows is the first plan, kept for its reasons.*
+
 What to build, in which order, and when to stop. The reasons are in [KART_DIRECTION.md](KART_DIRECTION.md); the numbers come from the reference model in [kart/model](kart/model), which the lane
 **ports, not reinvents**.
 
