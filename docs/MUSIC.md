@@ -44,7 +44,7 @@ small tune, so that a long rally is not one note repeated.
 | Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
 | Reversi | Jardin d’hiver | Not yet |
-| Dix par boîte | La petite horloge | Not yet |
+| Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
 | Sudoku | La petite horloge | A digit, a pencil mark or a digit taken back, a repeated digit that is shown or a touch without effect, the grid complete |
 | Jardin des nombres | La petite horloge | A tile added, a path taken back, a total too high or a tile too far, a flower |
@@ -83,7 +83,7 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `step` | Three rising notes | A stage is reached |
 | `pop` | A drop of water that ends on a note, which changes each time | Something light goes away: a bubble, fruits, a ship |
 | `warn` | The same note twice, in the middle | A danger that can be seen comes near |
-| `dive` | A note that sinks | The ball goes down in the ship (pinball) |
+| `dive` | A note that sinks, then three bubbles in tune | The ball goes down in the ship (pinball) |
 | `splash` | A short stir of water | An arm lets go (pinball) |
 
 ## The worlds
