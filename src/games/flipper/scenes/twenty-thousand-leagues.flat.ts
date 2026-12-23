@@ -2,7 +2,7 @@
 import { mix, withAlpha } from '../../../gl/color';
 import type { Color } from '../../../gl/types';
 import { type Brush, type FlatTable, PLAIN } from '../flat';
-import { hex, RAD } from '../kit';
+import { hex, RAD, times } from '../kit';
 import { curve, radians, sincos } from '../physics';
 import type { Place } from '../tables/types';
 import { depth, needle } from './twenty-thousand-leagues.dive';
@@ -23,17 +23,17 @@ export function twentyThousandLeaguesFlat(): FlatTable {
   const corals = ['ff6a5a', 'ffab45', 'ee5a9c', 'b57ae8'].map(hex);
   const [sand, blue] = ['cdb684', '0c3a5c'].map(hex);
   // Deeper and deeper, as on the floor in 3D.
-  const depths = Array.from({ length: 7 }, (_, i) => ({
+  const depths = times(7, (i) => ({
     color: i < 2 ? mix(shallow, water, (i + 1) / 2) : mix(water, deep, (i - 1) / 5),
-    ring: Array.from({ length: 40 }, (__, k): Place => {
-      const wave = (times: number, start: number) => sincos(radians(k * 9 * times + start))[0];
+    ring: times(40, (k): Place => {
+      const wave = (waves: number, start: number) => sincos(radians(k * 9 * waves + start))[0];
       const d = 1 + 0.16 * (wave(2, 57) * 0.6 + wave(3, 229) * 0.5 + wave(5, 115) * 0.3);
       const [x, z] = at(-k * 9, 1);
       return [Math.max(-4.96, Math.min(4.96, WHIRL[0] + x * (5.2 - i * 0.6) * d)), Math.min(21.3, WHIRL[1] + 0.8 + z * (9.2 - i * 1.15) * d)];
     }),
   }));
   const way = curve([[4, 0, 13.6], [2.9, 0, 13], [1.75, 0, 11.9], [1.9, 0, 10.2], [2.3, 0, 8.6], [1.5, 0, 7.4], [-0.2, 0, 7], [-1.7, 0, 7.6], [-2.8, 0, 9.1], [-3.1, 0, 10.6], [-2.3, 0, 12.2], [-0.6, 0, 12.75], [1, 0, 13.4]], 0.3);
-  const hull = Array.from({ length: 15 }, (_, i) => {
+  const hull = times(15, (i) => {
     const share = -1 + i / 7;
     return [share * 4.7, 0.62 * Math.max(0, 1 - Math.abs(share) ** 2.5) ** 0.72] as const;
   });

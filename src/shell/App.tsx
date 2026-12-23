@@ -19,6 +19,7 @@ import { QuietNow } from './limits/TimeText';
 import { useOpenings, waitOf } from './limits/Wait';
 import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
+import { texts as pageTexts } from './pageTexts';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
 import { Icon } from './theme/Icon';
 
@@ -27,22 +28,20 @@ function UpdateNotice() {
   if (!updateReady.value) return null;
   return (
     <div class="notice update" role="status">
-      <p>Une nouvelle version est prête. Elle s’appliquera au plus tard au prochain démarrage.</p>
-      <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>Mettre à jour maintenant</Button>
+      <p>{pageTexts.newVersion}</p>
+      <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>{pageTexts.update}</Button>
     </div>
   );
 }
 
 function Install() {
-  if (canInstall()) return <p class="install"><Button onClick={install}>Installer</Button></p>;
+  if (canInstall()) return <p class="install"><Button onClick={install}>{pageTexts.install}</Button></p>;
   if (!needsManualInstall()) return null;
   return (
     <details class="install">
-      <summary>Installer sur iPhone ou iPad</summary>
+      <summary>{pageTexts.installThere}</summary>
       <ol class="rules">
-        <li>Dans Safari, ouvrez le menu Partager.</li>
-        <li>Choisissez « Sur l’écran d’accueil », puis « Ajouter ».</li>
-        <li>Ouvrez l’application une première fois avec une connexion. Les petits jeux fonctionnent ensuite sans.</li>
+        {pageTexts.installSteps.map((step) => <li key={step}>{step}</li>)}
       </ol>
     </details>
   );
@@ -117,8 +116,8 @@ export function App({ games, version }: AppProps) {
   if (card) return <GameEntry key={card.meta.id} card={card} games={listed} />;
   return (
     <main class="page">
-      <h1>Jeu introuvable</h1>
-      <p><a href={catalogueHref}>Voir tous les jeux</a></p>
+      <h1>{pageTexts.unknown}</h1>
+      <p><a href={catalogueHref}>{pageTexts.showAll}</a></p>
     </main>
   );
 }

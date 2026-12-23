@@ -1,4 +1,6 @@
-export type Lang = 'fr' | 'en';
+import type { Language } from '../core/i18n';
+
+export type Lang = Language;
 
 /** What a voice says: one or two short sentences in each language, that name neither the answer nor a piece of a word. docs/VOICE.md, and check.ts. */
 export type Spoken = Readonly<Record<Lang, readonly string[]>>;

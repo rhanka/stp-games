@@ -1,6 +1,7 @@
 /** What is flat in both views: the letters, the words, the thoughts of the snail and the buttons. Then the flat view. */
 import type { Rect } from '../../core/contract';
 import { mix } from '../../gl/color';
+import { drawButton as drawIvory, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawTable } from '../../gl/wood';
 import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
@@ -8,9 +9,13 @@ import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/tabl
 import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
 import { PLATE, TOYS } from './art';
 import { wordCell, wordPaper } from './garden';
-import { AGAIN, againRect, boxRects, BUTTONS, FRAME, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
 import { texts } from './texts';
+
+/** Where the bubble is, open or closed: null while the snail goes past, and in the garden. */
+export const bubbleOf = ({ obstacle, thought, used }: Shown): Rect | null =>
+  (!obstacle || used ? null : thought ? thoughtRect(thought.written ? thought.thing.word : null) : HINT);
 
 const NIGHTS = 8;
 export interface Skies { readonly day: Color; readonly rain: Color; /** From the dark to the light of a lamp. */ readonly night: readonly Color[]; readonly hill: Color; readonly grass: Color; readonly nightGrass: readonly Color[]; readonly road: Color }
@@ -100,22 +105,36 @@ function drawAgain(r: Renderer, { ink, paper, paperEdge }: Room, bubble: Rect): 
   r.poly(tip, ink);
 }
 
+/** From the head of the snail to its bubble. */
+function drawTail(r: Renderer, { paper, paperEdge }: Room): void {
+  for (let layer = 0; layer < 2; layer++) {
+    const color = layer ? paper : paperEdge;
+    const edge = layer ? 0 : 1.5;
+    r.circle(THOUGHT.x, 161, 5 + edge, color);
+    r.circle(THOUGHT.x + 1, 171, 3 + edge, color);
+  }
+}
+
+const LABEL = { weight: 'bold' } as const;
+/** The closed bubble: a button with three dots, that rise one after the other as those of somebody who is about to speak. */
+function drawHint(r: Renderer, room: Room, { focus, pressed, time }: Shown): void {
+  drawTail(r, room);
+  const middle = drawIvory(r, HINT, 'ready', pressed?.kind === 'hint', focus?.kind === 'hint', 24);
+  const ink = inkOf(r.theme, 'ready');
+  for (let i = 0; i < 3; i++) r.circle(THOUGHT.x + (i - 1) * 17, middle - 13 - (r.reducedMotion ? 0 : 5 * Math.max(0, Math.sin(time * 3 - i * 0.8))), 5, ink);
+  r.text(texts.idea, THOUGHT.x, middle + 15, SAID, ink, LABEL);
+}
+
 /** Around a thing, so that a white one is as clear as a red one. */
 const EDGE = 1.6;
 const thing: FlatPose = { scale: 1 };
-/** The thing as it is, in its own colours, on ivory: at every level, from the first frame of an obstacle, while the snail comes under it, until the right answer. */
-function drawThought(r: Renderer, room: Room, { thought, used }: Shown): void {
-  if (!thought || used) return;
+/** The thing as it is, in its own colours, on ivory: at every level, from the hint until the right answer. */
+function drawThought(r: Renderer, room: Room, { thought }: Shown, bubble: Rect): void {
+  if (!thought) return;
   const { word, toy: name } = thought.thing;
   const { x, bottom, margin, alone, over, line } = THOUGHT;
-  const bubble = thoughtRect(thought.written ? word : null);
   const { x: left, y: top, width, height } = bubble;
-  for (let layer = 0; layer < 2; layer++) {
-    const color = layer ? room.paper : room.paperEdge;
-    const edge = layer ? 0 : 1.5;
-    r.circle(x, 161, 5 + edge, color);
-    r.circle(x + 1, 171, 3 + edge, color);
-  }
+  drawTail(r, room);
   drawPaper(r, room, left, top, width, height, 18);
   const toy = TOYS[name];
   const box = boundsOf(toy);
@@ -170,7 +189,9 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
   }
   drawLetters(r, room, shown, tiles, raise);
   drawLabel(r, room, shown);
-  drawThought(r, room, shown);
+  const bubble = bubbleOf(shown);
+  if (bubble === HINT) drawHint(r, room, shown);
+  else if (bubble) drawThought(r, room, shown, bubble);
   if (shown.star) drawStar(r, room, VIEW.width - 38, 58, r.reducedMotion ? 26 : 26 * Math.min(1, shown.passing / 0.3));
   if (echo?.kind === 'backwards') {
     const { picked } = echo;
@@ -186,8 +207,8 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
   if (focus?.kind === 'piece') {
     const { x, y, width, height } = tiles[focus.index];
     drawFocus(r, room, x - width / 2, y - height / 2, width, height, 9);
-  } else if (focus?.kind === 'thought' && shown.thought && !shown.used) {
-    const { x, y, width, height } = thoughtRect(shown.thought.written ? shown.thought.thing.word : null);
+  } else if (focus?.kind === 'thought' && bubble) {
+    const { x, y, width, height } = bubble;
     drawFocus(r, room, x, y, width, height, 18);
   }
 }

@@ -5,9 +5,10 @@ import { drawGame } from './draw';
 import { buttonAt, type ButtonId } from './layout';
 import {
   clearScore, COLUMNS, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
-  removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
+  removeAndSettle, rotatePiece, type Clears, type Grid, type Piece,
 } from './rules';
 import { CLEAR_TIME, DROP_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
+import { texts } from './texts';
 
 /** Durations in seconds. */
 export const LOCK_DELAY = 0.5;
@@ -30,20 +31,16 @@ export interface CascadeInstance extends GameInstance {
   isHeld(button: ButtonId): boolean;
 }
 
-const KIND_NAMES: Record<Kind, string> = { leaf: 'feuilles', drop: 'gouttes', sun: 'soleils', stone: 'pierres' };
-
-const points = (count: number): string => `${count} ${count > 1 ? 'points' : 'point'}`;
-
 /** Fits one line at 360 px, about 38 characters. `newLevel` is null when the level did not change. */
 export function describeClears({ rows, groups }: Clears, chain: number, gained: number, newLevel: number | null): string {
-  const gain = `+${points(gained)}.`;
-  if (chain > 1) return `${newLevel ? `Niveau ${newLevel}. ` : ''}Chaîne ×${chain} : ${gain}`;
-  if (newLevel) return `Niveau ${newLevel} : ${gain}`;
+  const gain = (what: string) => texts.gain(what, texts.points(gained));
+  if (chain > 1) return `${newLevel ? `${texts.levelNow(newLevel)}. ` : ''}${gain(texts.chain(chain))}`;
+  if (newLevel) return gain(texts.levelNow(newLevel));
   const parts: string[] = [];
-  if (rows.length > 0) parts.push(`${rows.length} ${rows.length > 1 ? 'lignes' : 'ligne'}`);
-  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${KIND_NAMES[groups[0].kind]}`);
-  else if (groups.length > 1) parts.push(`${groups.length} groupes`);
-  return `${parts.join(' et ')} : ${gain}`;
+  if (rows.length > 0) parts.push(texts.rows(rows.length));
+  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${texts.kinds[groups[0].kind]}`);
+  else if (groups.length > 1) parts.push(texts.groups(groups.length));
+  return gain(parts.join(texts.and));
 }
 
 const ACTION_BUTTONS: Record<Exclude<Action, 'secondary'>, ButtonId> = {
@@ -70,7 +67,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   const supply = createSupply(ctx.random);
   /** `update` cannot see the renderer, and `render` must not change the timing. Absent outside a browser. */
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const status = signal('Place la première pièce.');
+  const status = signal(texts.first);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   const state: CascadeState = {
@@ -121,7 +118,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
       state.piece = piece;
       enter('fall');
     } else {
-      status.value = 'Le puits est plein.';
+      status.value = texts.full;
       ctx.sound?.('error');
       releaseAll();
       enter('over');
@@ -133,7 +130,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     const clears = findClears(state.grid);
     if (!clears) {
       // The report of a chain stays on screen until the next landing.
-      if (state.chain === 0) status.value = 'Forme une ligne ou un groupe de 5.';
+      if (state.chain === 0) status.value = texts.aim;
       const before = high;
       high = state.grid.slice(0, HIGH_ROWS * COLUMNS).some(Boolean);
       spawn();
@@ -349,7 +346,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         if (state.time >= settleTime(Math.max(...state.falls))) resolve();
       } else if (state.time >= OVER_TIME) {
         const total = score.value ?? 0;
-        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Tu as ${points(total)}.` };
+        outcome.value = { result: 'finished', score: total, message: texts.finished(texts.points(total)) };
       }
     },
     // A new piece, still at the top, that nobody is moving.

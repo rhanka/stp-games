@@ -19,7 +19,7 @@ import { type Place, store } from './store';
 import { en as english, texts, turnWords } from './texts';
 import { drawFlat, drawOver, type Eye, flatEye, type Shown } from './view';
 import { createView3D } from './view3d';
-import { type Message, spokenOf, voice } from './voice';
+import { goal, type Message, spokenOf, voice } from './voice';
 
 const { options: names } = texts;
 /** Of a finger, before it is sure that it turns something. */
@@ -121,7 +121,7 @@ function create(ctx: GameContext): GameInstance {
   solid?.fit(layout.cube);
 
   // What is said.
-  const message = signal<Message>((t) => t.goal);
+  const message = signal<Message>(goal);
   const keys = signal('');
   const lines = computed(() => message.value(texts));
   const aside = signal(learns); // the scene writes it itself
@@ -353,8 +353,8 @@ function create(ctx: GameContext): GameInstance {
   };
   const startPuzzle = () => {
     setCube(puzzle(random, PUZZLES[Math.min(round, PUZZLES.length - 1)]));
-    const goal = PUZZLES[round];
-    say((t) => t.puzzle(goal));
+    const count = PUZZLES[round];
+    say((t) => t.puzzle(count));
   };
 
   /** After a turn of the player, or one shown by the coach. */

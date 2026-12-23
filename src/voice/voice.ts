@@ -3,6 +3,7 @@
  * file, as a game in 3D brings its renderer: `voice` in src/core/contract.ts. docs/VOICE.md has the rules, and the traps of the browsers.
  */
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
+import { language } from '../core/i18n';
 import type { Session } from '../core/session';
 import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
@@ -49,9 +50,6 @@ export interface Voice {
   dispose(): void;
 }
 
-/** The language of the page, which is also that of the browser once the page speaks both. */
-const pageLang = (): Lang => (document.documentElement.lang?.startsWith('en') ? 'en' : 'fr');
-
 /** Android writes "fr_FR". */
 const tagOf = (lang: string) => lang.replace('_', '-').toLowerCase();
 
@@ -63,7 +61,17 @@ export function pickVoice(voices: readonly SpeechSynthesisVoice[], lang: Lang, p
   return near.find((voice) => voice.default) ?? near[0];
 }
 
-/** How many rounds of each game have explained themselves. A damaged entry counts for nothing. */
+/** The speech of the device may throw at any call. The words are on the paper: the round goes on without the sound. */
+function attempt<T>(call: () => T): T | undefined {
+  try {
+    return call();
+  } catch (error) {
+    console.warn('The voice of this device has failed.', error);
+    return undefined;
+  }
+}
+
+/** How many rounds of each game have been explained aloud. A damaged entry counts for nothing. */
 function readHeard(): Record<string, number> {
   try {
     const { version, heard } = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') ?? {};
@@ -75,9 +83,9 @@ function readHeard(): Record<string, number> {
 }
 
 export function createVoice({ id, start, session, allowed, lower }: VoiceInit): Voice {
-  const lang = pageLang();
+  const lang = language;
   const words = texts[lang];
-  const synth: SpeechSynthesis | undefined = window.speechSynthesis;
+  const synth: SpeechSynthesis | undefined = attempt(() => window.speechSynthesis);
   const listeners = new AbortController();
   const { signal: listening } = listeners;
 
@@ -93,55 +101,73 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
 
   /** What speaks now. Kept: a browser can forget an utterance that nobody holds, and then never tells its end. */
   let now: SpeechSynthesisUtterance | null = null;
-  /** Asked for before the browser has given its voices. */
-  let waiting: readonly string[] | null = null;
+  /** From the first sentence to the end of the last one: the music is lowered. */
+  let speaking = false;
+  /** Asked for before the browser has given its voices: what to say then, if the player has not acted. */
+  let waiting: (() => void) | null = null;
   let watch: ReturnType<typeof setTimeout> | undefined;
 
   const stop = () => {
     waiting = null;
     clearTimeout(watch);
-    if (!now) return;
+    if (!speaking) return;
+    speaking = false;
     now = null;
-    synth?.cancel(); // never `pause`: Android ends the sentence, and other browsers keep it for later
+    attempt(() => synth?.cancel()); // never `pause`: Android ends the sentence, and other browsers keep it for later
     lower(false);
   };
-  /** One sentence after the other, each one short: Chrome cuts what lasts about fifteen seconds. */
-  const speak = (sentences: readonly string[]) => {
+  /** One sentence after the other, each one short: Chrome cuts what lasts about fifteen seconds. `heard`: the device has really begun. */
+  const speak = (sentences: readonly string[], later: () => void, heard?: () => void) => {
     stop();
     if (!synth || !allowed.peek()) return;
     const voice = chosen.peek();
     if (!voice) {
-      if (!known.peek()) waiting = sentences;
+      if (!known.peek()) waiting = later;
       return;
     }
     // What another page of the site has left.
-    if (synth.speaking || synth.pending) synth.cancel();
+    attempt(() => { if (synth.speaking || synth.pending) synth.cancel(); });
+    speaking = true;
     lower(true);
+    let begun = false;
+    const begins = () => {
+      if (!begun) heard?.();
+      begun = true;
+    };
     const say = (index: number) => {
       if (index === sentences.length) return stop();
-      const mine = (now = new SpeechSynthesisUtterance(sentences[index]));
-      Object.assign(mine, { voice, lang: voice.lang, rate: RATE });
-      // A sentence that was cut also tells its end, later: it is not the one of now any more.
-      mine.onend = () => { if (now === mine) say(index + 1); };
-      mine.onerror = () => { if (now === mine) stop(); };
       clearTimeout(watch);
       watch = setTimeout(stop, longest(sentences[index]));
-      synth.speak(mine);
+      const given = attempt(() => {
+        const mine = (now = new SpeechSynthesisUtterance(sentences[index]));
+        Object.assign(mine, { voice, lang: voice.lang, rate: RATE });
+        // A sentence that was cut also tells its end, later: it is not the one of now any more.
+        mine.onstart = () => { if (now === mine) begins(); };
+        mine.onend = () => {
+          if (now !== mine) return;
+          begins(); // a browser can forget to say that it has begun
+          say(index + 1);
+        };
+        mine.onerror = () => { if (now === mine) stop(); };
+        synth.speak(mine);
+        return true;
+      });
+      if (!given) stop();
     };
     say(0);
   };
 
   const readList = () => {
-    const voices = synth?.getVoices() ?? [];
+    const voices = attempt(() => synth?.getVoices()) ?? [];
     if (voices.length === 0) return;
     batch(() => {
       list.value = voices;
       known.value = true;
     });
-    if (waiting) speak(waiting);
+    waiting?.();
   };
   readList(); // it also asks for them: Chrome gives nothing the first time
-  synth?.addEventListener?.('voiceschanged', readList, { signal: listening });
+  attempt(() => synth?.addEventListener?.('voiceschanged', readList, { signal: listening }));
   const lastLook = setTimeout(() => {
     readList();
     known.value = true;
@@ -156,14 +182,15 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
 
   let round = 0;
   let acts = 0;
-  /** `aloud`: the player has asked for the voice, or has started the round with a finger, not with a key or a screen reader. */
-  const show = (sentences: readonly string[], aloud: boolean) => {
+  /** `told` gives the words of the moment. `aloud`: the player has asked for the voice, or has started the round with a finger, not with a key or a screen reader. */
+  const show = (told: () => readonly string[], aloud: boolean, heard?: () => void) => {
+    const sentences = told();
     acts = 0;
     batch(() => {
       silent.value = !aloud || why.peek() !== null;
       paper.value = sentences;
     });
-    if (aloud) speak(sentences);
+    if (aloud) speak(sentences, () => show(told, true, heard), heard);
     else stop();
   };
   const close = () => {
@@ -175,12 +202,14 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     const heard = readHeard();
     const count = heard[id] ?? 0;
     if (count >= ROUNDS) return close();
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
-    } catch {
-      // Nothing to keep it in: every round explains itself.
-    }
-    show(start[lang], pressed);
+    // Counted once the device speaks: a round started by a key, or without a voice, leaves the next ones their explanation.
+    show(() => start[lang], pressed, () => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
+      } catch {
+        // Nothing to keep it in: every round explains itself.
+      }
+    });
   };
 
   // Signals run their effects at once: inside the gesture that starts the round, as an iPhone wants for the first sound.
@@ -204,10 +233,11 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     why,
     listen() {
       const state = session.state.peek();
-      if (state.phase === 'playing') show((state.game.task?.() ?? start)[lang], true);
+      if (state.phase === 'playing') show(() => (state.game.task?.() ?? start)[lang], true);
     },
     close,
     acted() {
+      waiting = null;
       if (paper.peek() && ++acts >= LAST_ACT) close();
     },
     dispose() {

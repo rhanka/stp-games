@@ -4,31 +4,16 @@ import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { padAt, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
-import { fr, type Texts } from './texts';
+import { texts } from './texts';
 import { drawScene } from './view';
 import { createView3D } from './view3d';
 
-const texts: Texts = fr;
-
 const meta: GameMeta = {
   id: 'labyrinthe',
-  title: 'Labyrinthe de lucioles',
-  summary: 'Guide une luciole dans un jardin de haies : ramasse les lumières et évite les phalènes éveillées.',
-  learning: 'S’orienter dans un labyrinthe, garder une direction en tête et reconnaître les habitudes de chacun.',
-  rules: [
-    [
-      'Glisse le doigt ou touche une flèche du bas : la luciole garde la direction jusqu’au prochain carrefour.',
-      'Utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
-    ],
-    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a deux vagues en Facile, trois en Moyen et en Difficile.',
-    'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
-    'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi. Mais elle s’ennuie vite : après quelques secondes au-dessus d’une lumière, elle s’envole au loin, et tu peux la ramasser tranquillement.',
-    'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
-    'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
-    'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles. Elle s’ennuie aussi : après quelques secondes, elle s’envole au loin et laisse la place libre.',
-    'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Juste avant leur réveil, leurs ailes tremblent. Puis elles repartent dans leur sens.',
-    'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
   // One way at a time: a finger that rests would turn the firefly once more after an arrow.
   hands: 'one',
@@ -39,17 +24,17 @@ const meta: GameMeta = {
   options: [
     {
       id: 'niveau',
-      label: 'Niveau',
+      label: texts.level,
       choices: [
-        { value: 'facile', label: 'Facile' },
-        { value: 'moyen', label: 'Moyen' },
-        { value: 'difficile', label: 'Difficile' },
+        { value: 'facile', label: texts.levels.easy },
+        { value: 'moyen', label: texts.levels.medium },
+        { value: 'difficile', label: texts.levels.hard },
       ],
       default: 'facile',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.view,
       choices: [
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },

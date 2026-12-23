@@ -1,4 +1,5 @@
-/** Every sentence of the game but those to read, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+/** Every sentence of the game but those to read, in French and in English with the same keys. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Level, State } from './rules';
 import { capital, furnitureWords, isFeminine, type Lang, placeWords, type Spot, the, type Thing } from './words';
@@ -127,7 +128,7 @@ export const en: Texts = {
   optionView: 'View',
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} of ${pages}.`,
-  task: 'Read, and put each thing in its place.',
+  task: 'Read, and put things where they go.',
   only: 'One thing only: find it, and place it.',
   alone: (thing) => `Only one: ${the(thing, 'en')} is back.`,
   chosen: (thing) => `${capital(the(thing, 'en'))}: where does it go?`,
@@ -162,7 +163,7 @@ export const en: Texts = {
   ],
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });
 
 /** The line over the text of this page, or none. */
 export const taskOf = ({ task, only }: Texts, { at, pages }: Pick<State, 'at' | 'pages'>): string => (pages[at].level === 'indices' ? only : at === 0 ? task : '');

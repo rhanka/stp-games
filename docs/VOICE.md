@@ -4,24 +4,33 @@ An educational game can say aloud what is to be done, for a child who does not r
 
 ## What the player gets
 
-- A round started with a finger or a mouse says two short sentences. A paper shows the same words, and a touch closes it. This happens in the first three rounds of a game
-  (`localStorage`, `stp-games.voice`: `{ version: 1, heard: { <game>: rounds } }`), then only with the button.
-- "Écouter", in the bar of the round, 48 px, also by keyboard, says **the task of this moment**, from its beginning, as often as wanted.
-- It stops at once on a pause, a hidden page, the end, the way out, a touch on the paper, and the second act on the scene: the first one may follow the explanation. A touch on the bubble of Écris, et hop ! is an act like another.
+- A round started with a finger or a mouse says two short sentences. A paper shows the same words, and a touch closes it. This happens until three rounds of a game
+  were explained aloud (`localStorage`, `stp-games.voice`: `{ version: 1, heard: { <game>: rounds } }`), then only with the button. A round counts once the device tells that the first
+  sentence has begun: one started by a key, without a voice or with the voice off does not.
+- "Écouter", in the bar of the round, 48 px, also by keyboard, says **the task of this moment**, from its beginning, as often as wanted. Asked before the browser has given its voices, it says the task of the moment when they come, and nothing if the player has acted.
+- It stops at once on a pause, a hidden page, the end, the way out, a touch on the paper, and the second act on the scene: the first one may follow the explanation. A touch on the bubble of Écris, et hop !, closed or open, is an act like another.
 - "Voix", in the settings and in the pause, turns it off; the button of the whole sound too ([MUSIC.md](MUSIC.md)). The words are still shown. Music and effects go down to a quarter while it speaks.
 - **A screen reader**: no page can know that one is there. A round started by a key, or by a click without a press (`detail` 0, as most screen readers do), shows the paper in a live
   region and does not speak. Some screen readers on a touch screen imitate a press: then both can speak, and "Voix" ends it.
-- The language is that of the page (`<html lang>`): French today, English by itself once the page is in English.
+- The language is that of the page (`language` in `src/core/i18n.ts`): English sentences are read by an English voice of the device, French ones by a French voice. A device with no voice in the
+  language of the page says nothing: the paper shows the words, and says why.
 
 ## Add it to a game
 
 1. In `src/games/<id>/voice.ts`: `export const voice = { create: createVoice, start }` and `taskOf(state)`, both `Spoken`: one or two sentences in `fr` and in `en`.
 2. In `index.ts`: `voice` in the module, `task: () => taskOf(state)` in the instance. The import brings the voice (2 kB) with the game, not with the page. The game never speaks by
    itself: the shell asks, so two sentences never meet.
-3. In a test, `spokenFaults(spoken, answers)` of `src/voice/check.ts`: 64 letters at most, no figures, no lone letter, no quotes, not the answer. A device says "é" or "chel" badly: never
-   make it read a piece of a word. Write numbers in letters.
-4. Look at the paper on a phone: it takes the place of the message, and up to 52 px of the top of the box. Nothing to touch there. On a wide screen it is at the left, and
-   narrower on a phone held sideways: see `.g-paper` in `src/shell/theme/round.css`.
+3. In a test, `spokenFaults(spoken, answers)` of `src/voice/check.ts`: 64 letters at most, no figures, no lone letter, no quotes, not the answer. The exception is a help that the
+   game shows at that moment: in Écris, et hop !, "Écouter" names the thing once the bubble is open, if its word is in the language of the voice, and it is never said by itself. A device says "é" or "chel" badly: never
+   make it read a piece of a word. Write numbers in letters. Say "choisis", not "touche": the player may have a keyboard.
+4. Look at the paper on a phone: it is at the top of the stage, whatever the place of the message. Where the box leaves 208 px or more at its left, as on a tablet held flat or a phone
+   held sideways, it is there, beside the game (`paperBeside` in `src/shell/placeBoard.ts`). On a screen held upright it covers up to 54 px of the top of the box, and up to about 110 px
+   in a game whose view has buttons: nothing to touch there. `src/shell/voice/paper.test.ts` computes the boxes for Écris, et hop ! from the real rules, and `e2e/voice.spec.ts` looks at
+   them on a tablet. With a text at 200 % on a phone of 360 px, the paper is whole but covers the thought and the rail until it is touched.
+
+## When the speech fails
+
+Every call to the speech of the device can throw. The page then goes on as without a voice: the paper stays, the music comes back, and the round is not stopped (`attempt` in `src/voice/voice.ts`).
 
 ## The browsers, read on 23 December 2026
 
@@ -40,6 +49,7 @@ An educational game can say aloud what is to be done, for a child who does not r
 The site takes a sound that the system takes away for a call, and pauses the round. The speech of the device may do the same to the page that speaks. The rule, in `src/shell/sound/sound.ts`:
 
 - **While our voice speaks, and for 2 s after its end** (`AFTER_VOICE`), a sound taken away does not pause the round. The music is only silent.
+- These 2 s end with the round, its pause and the way out: the next round never gets them.
 - The music comes back when the system starts the context again. The site also asks for it at the end of the voice and 2 s later, and at every touch.
 - **At the end of these 2 s**, if the context is still `interrupted`, or `navigator.audioSession.state` says so, something else has the sound: the round is paused, as for any call. A context
   that is only `suspended` waits for a touch, without a pause: nothing says that somebody else has the sound.

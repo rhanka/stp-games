@@ -1,0 +1,247 @@
+/** The step of a game that needs 60 pictures per second, chosen in its first frames and kept for each game. */
+import { costOf, type ImageChoice, type Level, type Meter, pageStore, QUALITY_KEY, type Store } from './quality';
+
+/**
+ * From the richest to the lightest: first the scenery is kept in a still picture, then the canvas loses pixels, then the lights go. `ratio`: share of
+ * the pixels of the level on each side. `cost`: what a frame takes there, beside the first step; only its order of size counts.
+ */
+export const STEPS: readonly { level: Level; ratio: number; cost: number }[] = [
+  { level: 'high', ratio: 1, cost: 1 },
+  { level: 'medium', ratio: 1, cost: 0.42 },
+  { level: 'medium', ratio: 0.8, cost: 0.32 },
+  { level: 'low', ratio: 0.8, cost: 0.24 },
+  { level: 'low', ratio: 0.62, cost: 0.17 },
+  { level: 'plain', ratio: 0.62, cost: 0.12 },
+];
+const LAST = STEPS.length - 1;
+const EASY = STEPS.findIndex(({ level }) => level === 'low');
+
+/** Milliseconds between two turns of a screen: 60 per second, unless it was seen to be slower. */
+const TURN = 1000 / 60;
+/** The slowest screen that is believed: one that saves its battery. */
+const LONGEST_TURN = 34;
+/** In turns: a frame that keeps the pace, with a little room, and what the next step should need. */
+const SLOW = 1.14;
+const WANTED = 0.93;
+/** The first frames build the shaders and the still picture. */
+const WARM_UP = 4;
+const WARM_TIME = 400;
+/** Frames of the first look at a step, then of the others. The two longest ones of them never count: every device stumbles. */
+const FIRST = 8;
+const NEXT = 30;
+/** Milliseconds that are enough for a look, when the frames are so long that they do not come. */
+const LONG_LOOK = 600;
+/** Frames that prove a step during a round, those that are enough when it ends, and their average, in turns, that leaves room for a step above. */
+const PROOF = 240;
+const SHORT = 60;
+const FAST = 1.032;
+/** Rounds between two tries of the step above, at most. */
+const MOST_WAIT = 32;
+
+interface Kept {
+  step: number;
+  /** Rounds before the next try of the step above, then those that will follow it if it fails. */
+  wait: number;
+  next: number;
+  /** The last round that was long enough was fluid. */
+  room: boolean;
+}
+
+/** Turns of the screen that are watched. One that comes on time is enough to know its pace. */
+const TURNS = 24;
+let turn = TURN;
+let watch = 0;
+
+/**
+ * Learns the pace of the screen while no frame is drawn: 50 turns per second on some of them, 30 when the device saves its battery. A device that
+ * draws a picture for each turn cannot do better, whatever its step is. The shortest time counts: a busy page makes the others longer.
+ */
+export function watchScreen() {
+  if (typeof requestAnimationFrame !== 'function') return;
+  const mine = ++watch;
+  let [last, count, shortest] = [0, 0, Infinity];
+  const look = (now: number) => {
+    if (mine !== watch) return;
+    if (last > 0 && now - last > 4) {
+      shortest = Math.min(shortest, now - last);
+      count++;
+    }
+    last = now;
+    if (count < TURNS) requestAnimationFrame(look);
+    else turn = shortest > LONGEST_TURN ? TURN : Math.max(TURN, shortest);
+  };
+  requestAnimationFrame(look);
+}
+// The game is loaded on its first page, where nothing moves.
+watchScreen();
+
+export const keyOf = (name: string) => `${QUALITY_KEY}.${name}`;
+const read = (store: Store | null, key: string) => {
+  try {
+    return JSON.parse(store?.getItem(key) ?? 'null') as Record<string, unknown> | null;
+  } catch {
+    return null;
+  }
+};
+const stepOf = (level: unknown) => Math.max(0, STEPS.findIndex((step) => step.level === level));
+/** For this visit, when the device refuses to store anything. */
+const visit = new Map<string, Kept>();
+
+export class FluidMeter implements Meter {
+  image?: ImageChoice;
+  private readonly key: string;
+  private readonly kept: Kept;
+  private at: number;
+  /** The step above is tried in this round. */
+  private trying = false;
+  private before = { wait: 0, next: 1 };
+  private seen = 0;
+  private warm = 0;
+  /** Of the look that goes on. */
+  private count = 0;
+  private sum = 0;
+  private longest = 0;
+  private second = 0;
+  /** Frames in a row that came sooner than the screen was believed to turn. */
+  private early = 0;
+  /** The work of these frames, where it is known: a frame of 20 ms waits for the second turn of the screen, and seems to take 33. */
+  private worked = 0;
+  private looks = 0;
+  /** Of the round. */
+  private frames = 0;
+  private total = 0;
+
+  /** `most`: the level of a round that goes on in a new view. */
+  constructor(name = 'game', most?: Level, private readonly store: Store | null = pageStore()) {
+    this.key = keyOf(name);
+    const { step, wait, next, room } = read(store, this.key) ?? visit.get(this.key) ?? {};
+    // Nothing is taken from the other games: they may have stopped at a step for reasons of their own, and a slow device is found out in a second.
+    this.kept = typeof step === 'number' && STEPS[step]
+      ? { step, wait: Number(wait) || 0, next: Number(next) || 1, room: room === true }
+      : { step: 0, wait: 0, next: 1, room: false };
+    this.at = Math.max(this.kept.step, stepOf(most));
+  }
+
+  /** The place in `STEPS`. */
+  get step(): number {
+    return this.image === 'belle' ? 0 : this.image === 'fluide' ? Math.max(EASY, this.at) : this.at;
+  }
+
+  get level(): Level {
+    return STEPS[this.step].level;
+  }
+
+  get ratio(): number {
+    return STEPS[this.step].ratio;
+  }
+
+  begin(): boolean {
+    const { kept, step } = this;
+    this.end();
+    this.at = kept.step;
+    // Half of the way at once, until a try fails: a step that comes from a bad moment is forgotten in a few rounds. Only a step that is seen is proved.
+    const goal = Math.max(kept.next > 1 ? kept.step - 1 : kept.step >> 1, this.image === 'fluide' ? EASY : 0);
+    if (kept.wait > 0) kept.wait--;
+    else if (goal < kept.step && this.image !== 'belle' && kept.room) {
+      this.at = goal;
+      this.trying = true;
+      this.before = { wait: kept.wait, next: kept.next };
+      // As if it had failed, until it is proved: a page closed in the middle of it does not try again at once.
+      kept.next = Math.min(MOST_WAIT, kept.next * 2);
+      kept.wait = kept.next;
+    }
+    this.save();
+    this.restart();
+    return this.step !== step;
+  }
+
+  add(interval: number, work?: number): boolean {
+    watch++; // the page is no longer at rest
+    if (!(interval > 0) || this.image === 'belle') return false;
+    this.early = interval < 0.75 * turn ? this.early + 1 : 0;
+    if (this.early > 2) turn = TURN;
+    const cost = costOf(interval, work);
+    this.seen++;
+    if (this.seen <= WARM_UP && this.warm < WARM_TIME) {
+      this.warm += interval;
+      return false;
+    }
+    this.frames++;
+    this.total += cost;
+    this.count++;
+    this.sum += cost;
+    this.second = Math.max(this.second, Math.min(this.longest, cost));
+    this.longest = Math.max(this.longest, cost);
+    this.worked += Math.min(interval, work ?? interval);
+    const ripe = this.count >= (this.looks === 0 ? FIRST : NEXT) || (this.count > 3 && this.sum - this.longest - this.second >= LONG_LOOK);
+    if (!ripe) return false;
+    const mean = (this.sum - this.longest - this.second) / (this.count - 2);
+    const worked = this.worked / this.count;
+    this.looks++;
+    this.count = this.sum = this.longest = this.second = this.worked = 0;
+    if (mean <= SLOW * turn) {
+      if (this.trying && this.frames >= PROOF) this.pass();
+      return false;
+    }
+    return this.lower(Math.min(mean, worked));
+  }
+
+  /** At once to the first step that can do, instead of one slow look after the other. */
+  private lower(work: number): boolean {
+    const { step } = this;
+    if (step === LAST) return false;
+    const { kept } = this;
+    kept.room = false;
+    if (this.trying) {
+      this.trying = false;
+      this.at = kept.step;
+      this.save();
+    } else {
+      const share = (WANTED * turn) / work;
+      let to = step + 1;
+      while (to < LAST && STEPS[to].cost > STEPS[step].cost * share) to++;
+      this.at = kept.step = to;
+      kept.wait = kept.next;
+      this.save();
+    }
+    this.restart();
+    return true;
+  }
+
+  /** The better step stays. */
+  private pass() {
+    this.trying = false;
+    Object.assign(this.kept, { step: this.at, wait: 0, next: 1 });
+    this.save();
+  }
+
+  end() {
+    const { kept } = this;
+    if (this.frames >= SHORT) {
+      const mean = this.total / this.frames;
+      if (this.trying && mean <= SLOW * turn) this.pass();
+      kept.room = mean < FAST * turn;
+      this.save();
+    } else if (this.trying) {
+      Object.assign(kept, this.before); // too short to tell
+      this.save();
+    }
+    if (this.frames > 0) watchScreen();
+    this.trying = false;
+    this.at = Math.max(this.at, this.kept.step);
+    this.frames = this.total = 0;
+  }
+
+  private restart() {
+    this.seen = this.warm = this.count = this.sum = this.longest = this.second = this.worked = this.looks = this.frames = this.total = 0;
+  }
+
+  private save() {
+    try {
+      if (!this.store) throw new Error('no store');
+      this.store.setItem(this.key, JSON.stringify(this.kept));
+    } catch {
+      visit.set(this.key, this.kept);
+    }
+  }
+}

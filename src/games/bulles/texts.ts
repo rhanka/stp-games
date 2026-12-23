@@ -1,4 +1,5 @@
 /** Every text of the game, twice, with the same keys. French is in use. A status has 45 characters at most and a tip 55, for the shell. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Difficulty, Failure, Mode } from './rules';
 
@@ -148,7 +149,7 @@ const shotsEn = some('shot', 'shots');
 
 export const en: Texts = {
   title: 'Lagoon Bubbles',
-  summary: 'With Lontra the otter, aim the slingshot and give the lagoon back the little creatures held by the reef.',
+  summary: 'With Lontra the otter, aim the slingshot and give the lagoon its little creatures back from the reef.',
   learning: 'Estimate an angle and a rebound, foresee a fall and choose the right moment.',
   rules: [
     'Drag your finger to aim, then let go to shoot. A tap on a place shoots straight at it.',
@@ -239,3 +240,5 @@ export const en: Texts = {
     { text: 'Shoot at the crabs: then the tide rises.', keys: 'Press Enter: then the tide rises.' },
   ],
 };
+
+export const texts = spoken({ fr, en });

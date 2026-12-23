@@ -31,11 +31,13 @@ const isLow = ({ width, height }: Box) => width > 2.1 * height;
 
 function wide(free: Box, padded: boolean, told: boolean): Layout {
   const key = isLow(free) ? 86 : 58;
-  const height = free.height - 8;
   const low = isLow(free);
+  // On a phone on its side, the message of the page lies over the top of the scene: the cube, which has room under it, goes down. A lesson has none.
+  const head = low && !told ? 42 : 4;
+  const height = free.height - (head > 4 ? 22 : 8);
   const middle = Math.min(height * 1.02, free.width * 0.52);
   const side = Math.min(low ? 380 : 300, (free.width - middle) / 2 - 10);
-  const cube = { x: free.x + (free.width - middle) / 2, y: free.y + 4, width: middle, height };
+  const cube = { x: free.x + (free.width - middle) / 2, y: free.y + head, width: middle, height };
   const left = cube.x - side - 4;
   const right = cube.x + middle + 4;
   const row = (x: number, y: number) => (_: unknown, i: number): Box => ({ x, y: y + i * (key + 2 * GAP), width: side, height: key });

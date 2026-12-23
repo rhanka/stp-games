@@ -2,6 +2,7 @@
  * Every sentence of the game. Those of the lessons are written to be said too: 64 letters at most, no figure, no letter of a turn
  * (docs/VOICE.md). Two at most are shown together: a list of sentences is what the paper shows and what the voice says.
  */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Kind, Step } from './method';
 import type { LessonId } from './lessons';
@@ -29,7 +30,6 @@ export interface Texts {
   turns: (count: number, most?: number) => string;
   best: (time: string) => string;
   time: (seconds: number) => string;
-  goal: Say;
   back: Say;
   looking: Say;
   looked: Say;
@@ -99,7 +99,7 @@ export const fr: Texts = {
     look: 'Départ du chrono', marks: 'Signes sur les couleurs', quiet: 'Discrets', strong: 'Bien visibles', pad: 'Boutons des tours', hidden: 'Cachés', visible: 'Affichés', now: 'Au premier tour', later: 'Après 15 s pour observer', view: 'Vue',
   },
   colors: ['prune', 'corail', 'ambre', 'ivoire', 'ciel', 'vert'],
-  buttons: { undo: 'Défaire', help: 'Et maintenant ?', again: 'Revoir', next: 'À moi', pass: 'Passer', ready: 'Reprendre à zéro' },
+  buttons: { undo: 'Défaire', help: 'Et maintenant ?', again: 'Revoir', next: 'À moi', pass: 'Passer', ready: 'Recommencer' },
   clock: 'Temps',
   turns: (count, most) => (most === undefined ? `${count} ${count > 1 ? 'tours' : 'tour'}` : `${count} sur ${most} ${most > 1 ? 'tours' : 'tour'}`),
   best: (time) => `Record : ${time}`,
@@ -107,7 +107,6 @@ export const fr: Texts = {
     const whole = Math.floor(seconds);
     return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, '0')}`;
   },
-  goal: ['Donne une seule couleur à chaque face.', 'Glisse sur le cube pour tourner une rangée.'],
   back: ['Voici ton cube, comme tu l’avais laissé.'],
   looking: ['Observe le cube, et tourne tout le cube si tu veux.', 'Le temps part à ton premier tour.'],
   looked: ['L’observation est finie : le temps part.'],
@@ -282,7 +281,6 @@ export const en: Texts = {
   turns: (count, most) => (most === undefined ? `${count} ${count === 1 ? 'turn' : 'turns'}` : `${count} of ${most} ${most > 1 ? 'turns' : 'turn'}`),
   best: (time) => `Best: ${time}`,
   time: fr.time,
-  goal: ['Give each face a single colour.', 'Slide on the cube to turn a row.'],
   back: ['Here is your cube, as you left it.'],
   looking: ['Look at the cube: turn all of it.', 'The clock starts at your first turn.'],
   looked: ['The time to look is over: the clock starts.'],
@@ -427,7 +425,6 @@ export const en: Texts = {
   ],
 };
 
-/** French is in use: the one place to change for the language of the page. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });
 /** The names of the turns, for the page and for the voice. */
 export const turnWords = (t: Pick<Texts, 'turn'>, name: string): string => t.turn[name[0]][name[1] === '2' ? 2 : name[1] === '\'' ? 1 : 0];

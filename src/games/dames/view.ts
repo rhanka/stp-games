@@ -4,7 +4,8 @@ import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { drawDisc, drawFrame, drawInset, drawMarkBox, drawMarkDot, drawSquare, drawTable, woodsOf } from '../../gl/wood';
 import { drawGround } from '../../gl3d/board/seat';
-import { type Side, WHITE, columnOf, isKing, rowOf, squareAtCell } from './rules';
+import { type Side, columnOf, isKing, rowOf, squareAtCell } from './rules';
+import { texts } from './texts';
 
 export const CELL = 33;
 export const VIEW = { width: 336, height: 432 };
@@ -172,7 +173,7 @@ const TAKEN_SIZE = 9;
 /** What a player has taken, once there is something: nothing is written over the table for a zero. */
 function drawTaken(r: Renderer, bar: PlayerBar, y: number, room: number): void {
   if (bar.captures === 0) return;
-  const text = `Prises : ${bar.captures}`;
+  const text = texts.taken(bar.captures);
   drawGround(r, 0, y - 11, 38 + r.measureText(text, 14), 22, room);
   drawPiece(r, bar.side, 14, y, TAKEN_SIZE);
   r.text(text, 30, y, 14, room > 0.5 ? r.theme.text : woodsOf(r.theme).ink, { align: 'left' });
@@ -272,5 +273,3 @@ export function drawDragged(r: Renderer, { board, dragged }: Scene): void {
   if (dragged) drawPiece(r, board[dragged.square], dragged.x, dragged.y, PIECE_RADIUS + 3);
 }
 
-/** Name of a side in the plural, used by every message. */
-export const sideName = (side: Side): string => (side === WHITE ? 'blancs' : 'noirs');

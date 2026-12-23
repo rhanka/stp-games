@@ -5,6 +5,30 @@ import { wood } from './chess.mjs';
 const { abs, min, max, floor, sin, cos, PI, atan2 } = Math;
 const ell = (x, y, z, a, b, c) => (len3(x / a, y / b, z / c) - 1) * min(a, b, c);
 const INK = lin('#1a1e2a');
+/** The snail on the pieces of its word. */
+const snail = (first, rest, wrap, decal) => ({ bg: ['#5a9fd0', '#3274ab'], cam: [0.3, 1.75, 5.5, 0.03, 1.02, 0, 33], build: async () => {
+  // The letters of the pieces of the game: a child reads them before the ones of a title.
+  const letters = (t) => texture(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><text x="100" y="131" font-family="Noto Sans, sans-serif" font-weight="700" font-size="86" text-anchor="middle" fill="#2b1d14">${t}</text></svg>`, 160, 160);
+  const g = [await letters(first), await letters(rest)], B = [[-0.68, 0.41], [0.45, 0.68]];
+  return {
+    put: (x, y, z, put) => {
+      for (let i = 0; i < 2; i++) { put(sdBox(x - B[i][0], y - 0.36, z - 0.1, B[i][1], 0.32, 0.5, 0.08), 10 + i); put(sdBox(x - B[i][0], y - 0.05, z - 0.1, B[i][1] - 0.02, 0.05, 0.48, 0.04), 1); }
+      const w = z - 0.1;
+      put(smin(smin(ell(x + 0.12, y - 0.79, w, 0.98, 0.13, 0.27), sdCap(x, y, w, 0.5, 0.85, 0, 0.7, 1.36, 0.06, 0.14), 0.16), ell(x - 0.74, y - 1.47, w - 0.08, 0.25, 0.23, 0.22), 0.08), 2);
+      const r = len2(x + 0.32, y - 1.36); put(sdBox2(r, w, 0.58, 0.27, 0.12), r < 0.13 || (r > 0.26 && r < 0.4) ? 4 : 3);
+      for (const s of [-1, 1]) {
+        const ex = 0.74 + s * 0.17; put(sdCap(x, y, w, 0.74 + s * 0.1, 1.62, 0.06, ex, 1.96, 0.1, 0.045), 2); put(len3(x - ex, y - 2.03, w - 0.12) - 0.135, 5); put(len3(x - ex - 0.012, y - 2.035, w - 0.2) - 0.078, 6); put(len3(x - ex + 0.02, y - 2.07, w - 0.268) - 0.022, 5);
+        put(len3(x - 0.74 - s * 0.17, y - 1.42, w - 0.235) - 0.045, 7);
+      }
+      put(max(len2(len2(x - 0.74, y - 1.47) - 0.1, w - 0.29) - 0.016, y - 1.43), 6);
+    },
+    paint: (m, x, y, z, nx, ny, nz) => {
+      if (m >= 10) { const i = m - 10, base = lin('#fbefd6'); if (nz > 0.7) decal(g[i], (x - B[i][0]) / 1.12 + 0.5, 0.5 - (y - 0.4) / 1.12, base, 0.34); else setC(base, 0.34); return; }
+      setC(m === 1 ? lin('#d8333f') : m === 2 ? lin('#f5b930') : m === 3 ? lin('#d8333f') : m === 4 ? lin('#fbefd6') : m === 5 ? [1, 1, 1] : m === 6 ? INK : lin('#ef7f8f'), m === 3 || m === 4 ? 0.6 : 0.4); if (m === 2) C.wrap = 0.3;
+    },
+  };
+} });
+
 export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => ({
   // Margot the goose, in the blue teapot on wheels
   course: { bg: ['#b5473c', '#95342c'], cam: [0.5, 1.75, 5.5, 0.06, 0.86, 0, 33], build: () => ({
@@ -167,28 +191,9 @@ export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => (
     paint: (m, x, y, z) => { setC(m === 1 ? lin('#2f72b8') : m === 2 ? BRASS : m === 3 ? lin('#d79f5e') : m === 4 ? lin('#f8ead0') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#f0892b') : m === 9 ? lin('#d8333f') : lin('#2f63b8'), m >= 9 ? 0.75 : 0.4, m === 2 ? 0.25 : 0); if (m === 3 || m === 4) C.wrap = 0.35; },
   }) },
   // the snail crawls over the word that two wooden pieces have just made
-  'ecris-et-hop': { bg: ['#5a9fd0', '#3274ab'], cam: [0.3, 1.75, 5.5, 0.03, 1.02, 0, 33], build: async () => {
-    // The letters of the pieces of the game: a child reads them before the ones of a title.
-    const letters = (t) => texture(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><text x="100" y="131" font-family="Noto Sans, sans-serif" font-weight="700" font-size="86" text-anchor="middle" fill="#2b1d14">${t}</text></svg>`, 160, 160);
-    const g = [await letters('ba'), await letters('teau')], B = [[-0.68, 0.41], [0.45, 0.68]];
-    return {
-      put: (x, y, z, put) => {
-        for (let i = 0; i < 2; i++) { put(sdBox(x - B[i][0], y - 0.36, z - 0.1, B[i][1], 0.32, 0.5, 0.08), 10 + i); put(sdBox(x - B[i][0], y - 0.05, z - 0.1, B[i][1] - 0.02, 0.05, 0.48, 0.04), 1); }
-        const w = z - 0.1;
-        put(smin(smin(ell(x + 0.12, y - 0.79, w, 0.98, 0.13, 0.27), sdCap(x, y, w, 0.5, 0.85, 0, 0.7, 1.36, 0.06, 0.14), 0.16), ell(x - 0.74, y - 1.47, w - 0.08, 0.25, 0.23, 0.22), 0.08), 2);
-        const r = len2(x + 0.32, y - 1.36); put(sdBox2(r, w, 0.58, 0.27, 0.12), r < 0.13 || (r > 0.26 && r < 0.4) ? 4 : 3);
-        for (const s of [-1, 1]) {
-          const ex = 0.74 + s * 0.17; put(sdCap(x, y, w, 0.74 + s * 0.1, 1.62, 0.06, ex, 1.96, 0.1, 0.045), 2); put(len3(x - ex, y - 2.03, w - 0.12) - 0.135, 5); put(len3(x - ex - 0.012, y - 2.035, w - 0.2) - 0.078, 6); put(len3(x - ex + 0.02, y - 2.07, w - 0.268) - 0.022, 5);
-          put(len3(x - 0.74 - s * 0.17, y - 1.42, w - 0.235) - 0.045, 7);
-        }
-        put(max(len2(len2(x - 0.74, y - 1.47) - 0.1, w - 0.29) - 0.016, y - 1.43), 6);
-      },
-      paint: (m, x, y, z, nx, ny, nz) => {
-        if (m >= 10) { const i = m - 10, base = lin('#fbefd6'); if (nz > 0.7) decal(g[i], (x - B[i][0]) / 1.12 + 0.5, 0.5 - (y - 0.4) / 1.12, base, 0.34); else setC(base, 0.34); return; }
-        setC(m === 1 ? lin('#d8333f') : m === 2 ? lin('#f5b930') : m === 3 ? lin('#d8333f') : m === 4 ? lin('#fbefd6') : m === 5 ? [1, 1, 1] : m === 6 ? INK : lin('#ef7f8f'), m === 3 || m === 4 ? 0.6 : 0.4); if (m === 2) C.wrap = 0.3;
-      },
-    };
-  } },
+  // The two pieces of a boat, as the game cuts the word in each language.
+  'ecris-et-hop': snail('ba', 'teau', wrap, decal),
+  'ecris-et-hop-en': snail('b', 'oat', wrap, decal),
   // a cat under the table, a present on it
   'a-sa-place': { bg: ['#7a72c8', '#554d9e'], cam: [0.3, 1.8, 5.5, 0.03, 1.06, 0, 33], build: () => ({
     put: (x, y, z, put) => {

@@ -13,7 +13,7 @@ const named = (t: Texts, colors: readonly number[]) => colors.map((color) => t.c
 /** Every message that a round can show, alone or with the other sentence of its kind. */
 const all: Spoken[] = [
   voice.start,
-  ...(['goal', 'back', 'looking', 'looked', 'solved', 'done', 'puzzleDone', 'puzzleOver', 'puzzleFar', 'daily'] as const).map((key) => spokenOf((t) => t[key])),
+  ...(['back', 'looking', 'looked', 'solved', 'done', 'puzzleDone', 'puzzleOver', 'puzzleFar', 'daily'] as const).map((key) => spokenOf((t) => t[key])),
   ...(['taken', 'nothing', 'wrongWay', 'wrongLayer', 'around', 'takeBack', 'shown', 'near'] as const).map((key) => spokenOf((t) => [t[key]])),
   ...STEPS.flatMap((step) => [0, 1, 2, 3, 4].map((right) => spokenOf((t) => t.where(step, right)))),
   ...LESSONS.flatMap((id) => (['watch', 'alone'] as const).map((part) => spokenOf((t) => t.lesson[id][part]))),

@@ -1,5 +1,6 @@
 // Every text of the time limits, in French and in English. Texts for a child say "tu", texts for an adult say "vous".
 import type { Energy } from '../../core/energy';
+import { spoken } from '../../core/i18n';
 import type { Amount, LimitReason, Preset } from './limits';
 
 const minutesFr = (count: number) => `${count} ${count < 2 ? 'minute' : 'minutes'}`;
@@ -145,135 +146,135 @@ const fr = {
 
 export type LimitTexts = typeof fr;
 
-export const texts: Readonly<Record<'fr' | 'en', LimitTexts>> = {
-  fr,
-  en: {
-    minutes: minutesEn,
-    clock: clockEn,
+const en: LimitTexts = {
+  minutes: minutesEn,
+  clock: clockEn,
 
-    stopped: 'The round stops here. You did not lose it.',
+  stopped: 'The round stops here. You did not lose it.',
 
-    last: {
-      game: 'Last round of this game for today.',
-      together: 'Last round of this game for today.',
-      break: 'Last round before the break.',
-      evening: 'Last round of this game for this evening.',
-    },
-    left: {
-      game: (minutes) => `You have about ${minutesEn(minutes)} of this game left for today.`,
-      together: (minutes) => `You have about ${minutesEn(minutes)} of very lively games left for today.`,
-      break: (minutes) => `You have about ${minutesEn(minutes)} left before a break.`,
-    },
-    leftEvening: (time) => `This game is open until ${clockEn(time)}.`,
-    leftGift: (minutes) => `You have about ${minutesEn(minutes)} given by an adult left.`,
-    long: 'You have been playing for a good while. A little break feels good: the game will wait for you.',
+  last: {
+    game: 'Last round of this game for today.',
+    together: 'Last round of this game for today.',
+    break: 'Last round before the break.',
+    evening: 'Last round of this game for this evening.',
+  },
+  left: {
+    game: (minutes) => `You have about ${minutesEn(minutes)} of this game left for today.`,
+    together: (minutes) => `You have about ${minutesEn(minutes)} of very lively games left for today.`,
+    break: (minutes) => `You have about ${minutesEn(minutes)} left before a break.`,
+  },
+  leftEvening: (time) => `This game is open until ${clockEn(time)}.`,
+  leftGift: (minutes) => `You have about ${minutesEn(minutes)} given by an adult left.`,
+  long: 'You have been playing for a good while. A little break feels good: the game will wait for you.',
 
-    wait: {
-      closed: 'Closed for now:',
-      minutes: 'Earn minutes',
-      from: (time) => `From ${clockEn(time)}`,
-      tomorrow: 'Tomorrow',
-    },
-    now: {
-      break: (time) => `The lively games are having a break, until ${clockEn(time)}.`,
-      evening: (time) => `It is quiet time: the lively games come back at ${clockEn(time)}.`,
-      night: (time) => `The games are resting for the night. They come back at ${clockEn(time)}.`,
-    },
+  wait: {
+    closed: 'Closed for now:',
+    minutes: 'Earn minutes',
+    from: (time) => `From ${clockEn(time)}`,
+    tomorrow: 'Tomorrow',
+  },
+  now: {
+    break: (time) => `The lively games are having a break, until ${clockEn(time)}.`,
+    evening: (time) => `It is quiet time: the lively games come back at ${clockEn(time)}.`,
+    night: (time) => `The games are resting for the night. They come back at ${clockEn(time)}.`,
+  },
 
-    closed: {
-      title: {
-        game: 'That’s all for today',
-        together: 'That’s all for today',
-        break: 'Time for a break',
-        evening: 'Time for the calm games',
-      },
-      night: 'The games are resting for the night',
-      game: (game) => `You had a good time with this game today. ${game} will wait for you until tomorrow.`,
-      together: (game) => `You had a good time with the very lively games today. ${game} will wait for you until tomorrow.`,
-      break: (game, time) => `You played well. ${game} will be ready for you from ${clockEn(time)}.`,
-      evening: (game, time, tomorrow) => `${game} will be ready for you ${tomorrow ? 'tomorrow ' : ''}from ${clockEn(time)}.`,
-      minutes: (perRound) => `You will need minutes too: a real round of an educational game adds ${perRound}.`,
-      idea: {
-        game: 'It is also a good time to move around, drink some water or look outside.',
-        together: 'It is also a good time to move around, drink some water or look outside.',
-        break: 'Go and have a glass of water, and tell someone about your game.',
-        evening: 'It is a good time to read, draw or rest.',
-      },
-      games: 'These calm games are open',
+  closed: {
+    title: {
+      game: 'That’s all for today',
+      together: 'That’s all for today',
+      break: 'Time for a break',
+      evening: 'Time for the calm games',
     },
+    night: 'The games are resting for the night',
+    game: (game) => `You had a good time with this game today. ${game} will wait for you until tomorrow.`,
+    together: (game) => `You had a good time with the very lively games today. ${game} will wait for you until tomorrow.`,
+    break: (game, time) => `You played well. ${game} will be ready for you from ${clockEn(time)}.`,
+    evening: (game, time, tomorrow) => `${game} will be ready for you ${tomorrow ? 'tomorrow ' : ''}from ${clockEn(time)}.`,
+    minutes: (perRound) => `You will need minutes too: a real round of an educational game adds ${perRound}.`,
+    idea: {
+      game: 'It is also a good time to move around, drink some water or look outside.',
+      together: 'It is also a good time to move around, drink some water or look outside.',
+      break: 'Go and have a glass of water, and tell someone about your game.',
+      evening: 'It is a good time to read, draw or rest.',
+    },
+    games: 'These calm games are open',
+  },
 
-    energy: { calm: 'Calm', lively: 'Lively', 'very-lively': 'Very lively' },
-    about: {
-      calm: 'The game waits. You can stop at any moment.',
-      lively: 'The game moves on by itself.',
-      'very-lively': 'The game moves on by itself, and makes you want to start again.',
-    },
-    title: 'Play time',
-    intro: 'Time limits for the lively games, with or without the educational mode.',
-    on: 'Turn on the time limits',
-    proposals: 'These minutes are our careful choices, not a medical rule. The decision is yours.',
-    guide: 'A guide: Quebec advises less than one hour of leisure screen time a day from 2 to 5, and no more than two hours from 6 to 12, all screens together.',
-    presets: 'Ready choice',
-    preset: { flexible: 'Flexible', balanced: 'Balanced', strict: 'Firm' },
-    custom: 'Your settings follow none of the three choices.',
-    bed: 'Bedtime',
-    noBed: 'Leave it out',
-    calmToo: 'In the evening, close the calm games too',
-    adjust: 'Adjust, and see the time of each game',
-    summary: {
-      goVery: (minutes) => `Very lively games: ${minutesEn(minutes)} in one go at most.`,
-      goLively: (minutes) => `Lively games: ${minutesEn(minutes)} in one go at most.`,
-      rest: (minutes) => `Then a break of ${minutesEn(minutes)}. The calm games stay open.`,
-      very: (minutes) => `Each very lively game: ${minutesEn(minutes)} a day at most.`,
-      lively: (minutes) => `Each lively game: ${minutesEn(minutes)} a day at most.`,
-      together: (minutes) => `All very lively games together: ${minutesEn(minutes)} a day at most.`,
-      evening: (from, to) => `No lively or very lively games from ${clockEn(from)}, one hour before bedtime, to ${clockEn(to)}.`,
-      night: (from, to) => `No games from ${clockEn(from)}, one hour before bedtime, to ${clockEn(to)}.`,
-      none: 'No general limit: the time is only counted.',
-      calm: 'Calm games: no limit of length, only a kind word after 30 minutes.',
-      own: (count) => (count === 1 ? 'One game has its own setting.' : `${count} games have their own setting.`),
-    },
+  energy: { calm: 'Calm', lively: 'Lively', 'very-lively': 'Very lively' },
+  about: {
+    calm: 'The game waits. You can stop at any moment.',
+    lively: 'The game moves on by itself.',
+    'very-lively': 'The game moves on by itself, and makes you want to start again.',
+  },
+  title: 'Play time',
+  intro: 'Time limits for the lively games, with or without the educational mode.',
+  on: 'Turn on the time limits',
+  proposals: 'These minutes are our careful choices, not a medical rule. The decision is yours.',
+  guide: 'A guide: Quebec advises less than one hour of leisure screen time a day from 2 to 5, and no more than two hours from 6 to 12, all screens together.',
+  presets: 'Preset',
+  preset: { flexible: 'Flexible', balanced: 'Balanced', strict: 'Strict' },
+  custom: 'Your settings follow none of the three choices.',
+  bed: 'Bedtime',
+  noBed: 'Leave it out',
+  calmToo: 'In the evening, close the calm games too',
+  adjust: 'Adjust, and see the time of each game',
+  summary: {
+    goVery: (minutes) => `Very lively games: ${minutesEn(minutes)} in one go at most.`,
+    goLively: (minutes) => `Lively games: ${minutesEn(minutes)} in one go at most.`,
+    rest: (minutes) => `Then a break of ${minutesEn(minutes)}. The calm games stay open.`,
+    very: (minutes) => `Each very lively game: ${minutesEn(minutes)} a day at most.`,
+    lively: (minutes) => `Each lively game: ${minutesEn(minutes)} a day at most.`,
+    together: (minutes) => `All very lively games together: ${minutesEn(minutes)} a day at most.`,
+    evening: (from, to) => `No lively or very lively games from ${clockEn(from)}, one hour before bedtime, to ${clockEn(to)}.`,
+    night: (from, to) => `No games from ${clockEn(from)}, one hour before bedtime, to ${clockEn(to)}.`,
+    none: 'No general limit: the time is only counted.',
+    calm: 'Calm games: no limit of length, only a kind word after 30 minutes.',
+    own: (count) => (count === 1 ? 'One game has its own setting.' : `${count} games have their own setting.`),
+  },
 
-    page: {
-      title: 'Adjust the play time',
-      back: 'Back to the settings',
-      amounts: 'General limits',
-      amount: {
-        goVery: 'In one go, very lively games',
-        goLively: 'In one go, lively games',
-        rest: 'Length of the break that follows',
-        very: 'A day, for each very lively game',
-        lively: 'A day, for each lively game',
-        together: 'A day, for all very lively games together',
-        morning: 'Open again in the morning',
-      },
-      none: 'No limit',
-      how: [
-        'Only the time really played counts, without the pauses. The page “How to play” does not count.',
-        'The limit is looked at between two rounds: a round that has started goes to its end.',
-        'The child is told before the last round, never during it.',
-        'The time in one go starts again from zero when the lively games are left alone for as long as a break.',
-        'With the educational mode, the strictest rule applies.',
-      ],
-      endless: (games) => `Games without a real end (${games}): the round lasts five more minutes at most, then stops at a quiet moment. It does not count as lost.`,
-      games: 'Game by game',
-      gamesHelp: 'A change of energy applies to the time to come. At a constant speed, Cascade is a lively game.',
-      today: (time) => `Today: ${time}`,
-      level: 'Energy',
-      proposed: (level) => `${level} (proposed)`,
-      perDay: 'A day',
-      byLevel: (minutes) => `By energy (${minutes === null ? 'no limit' : minutesEn(minutes)})`,
-      week: 'The last seven days',
-      weekHelp: 'The time is counted only while the limits are on. The minutes given by an adult are included.',
-      day: 'Day',
-      time: 'Time',
-      most: 'Games',
-      date: (time) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(time),
-      nothing: 'No games',
-      little: 'less than a minute',
+  page: {
+    title: 'Adjust the play time',
+    back: 'Back to the settings',
+    amounts: 'General limits',
+    amount: {
+      goVery: 'In one go, very lively games',
+      goLively: 'In one go, lively games',
+      rest: 'Length of the break that follows',
+      very: 'A day, for each very lively game',
+      lively: 'A day, for each lively game',
+      together: 'A day, for all very lively games together',
+      morning: 'Open again in the morning',
     },
+    none: 'No limit',
+    how: [
+      'Only the time really played counts, without the pauses. The page “How to play” does not count.',
+      'The limit is looked at between two rounds: a round that has started goes to its end.',
+      'The child is told before the last round, never during it.',
+      'The time in one go starts again from zero when the lively games are left alone for as long as a break.',
+      'With the educational mode, the strictest rule applies.',
+    ],
+    endless: (games) => `Games without a real end (${games}): the round lasts five more minutes at most, then stops at a quiet moment. It does not count as lost.`,
+    games: 'Game by game',
+    gamesHelp: 'A change of energy applies to the time to come. At a constant speed, Cascade is a lively game.',
+    today: (time) => `Today: ${time}`,
+    level: 'Energy',
+    proposed: (level) => `${level} (proposed)`,
+    perDay: 'A day',
+    byLevel: (minutes) => `By energy (${minutes === null ? 'no limit' : minutesEn(minutes)})`,
+    week: 'The last seven days',
+    weekHelp: 'The time is counted only while the limits are on. The minutes given by an adult are included.',
+    day: 'Day',
+    time: 'Time',
+    most: 'Games',
+    date: (time) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(time),
+    nothing: 'No games',
+    little: 'less than a minute',
   },
 };
 
-/** The texts in the language of the interface: French for now. */
-export const t = (): LimitTexts => fr; // not `texts.fr`: the build then leaves the other language out of the page
+/** Both, for the tests. */
+export const texts = { fr, en };
+
+/** The texts in the language of the page. */
+export const t = (): LimitTexts => spoken({ fr, en });

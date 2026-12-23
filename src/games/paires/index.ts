@@ -19,9 +19,9 @@ import {
   resolveMismatch,
   totalAttempts,
   type CardRect,
-  type FaceDef,
   type MemoryState,
 } from './rules';
+import { texts } from './texts';
 import { HIDES_AT, SHOWS_AT, createView3D } from './view3d';
 
 /** As wide as a phone, and no higher than what leaves its line to the message, over the buttons of the view, at 360 x 640. */
@@ -29,17 +29,10 @@ const VIEW = { width: 360, height: 484 } as const;
 
 const meta: GameMeta = {
   id: 'paires',
-  title: 'Paires',
-  summary: 'Retourne les cartes et trouve toutes les paires identiques en lisant les mots.',
-  learning: 'Apprendre les mots des plantes, des animaux et des objets, et exercer sa mémoire visuelle.',
-  rules: [
-    'Retourne deux cartes à la fois pour trouver les paires identiques.',
-    'Si les cartes sont identiques, tu gagnes la paire et tu rejoues.',
-    "Sinon, les cartes se retournent ; à deux joueurs, c'est au tour de l'autre joueur.",
-    ['', 'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.'],
-    'En 3D, fais glisser la table ou une carte déjà retournée pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où.',
-    ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: '1-2',
   // A card turns as soon as it is touched. A finger that rests would then take the cursor from the arrows, or go on turning the table.
   hands: 'one',
@@ -47,26 +40,26 @@ const meta: GameMeta = {
   options: [
     {
       id: 'grid',
-      label: 'Grille',
+      label: texts.grid,
       choices: [
-        { value: '12', label: '12 cartes' },
-        { value: '16', label: '16 cartes' },
-        { value: '24', label: '24 cartes' },
+        { value: '12', label: texts.cards(12) },
+        { value: '16', label: texts.cards(16) },
+        { value: '24', label: texts.cards(24) },
       ],
       default: '12',
     },
     {
       id: 'players',
-      label: 'Joueurs',
+      label: texts.players.label,
       choices: [
-        { value: '1', label: '1 joueur' },
-        { value: '2', label: '2 joueurs' },
+        { value: '1', label: texts.players.one },
+        { value: '2', label: texts.players.two },
       ],
       default: '1',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.view,
       choices: [
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },
@@ -75,20 +68,6 @@ const meta: GameMeta = {
     },
   ],
 };
-
-function capitalize(value: string): string {
-  return value.length === 0 ? value : value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-/** "de la pomme", "du chat", "de l'étoile" — partitive agreeing with the face name. */
-function pairPhrase(face: FaceDef): string {
-  if (/^[aeiouâéèêàh]/i.test(face.name)) return `de l'${face.name}`;
-  return face.article === 'la' ? `de la ${face.name}` : `du ${face.name}`;
-}
-
-function pairWord(count: number): string {
-  return count > 1 ? 'paires' : 'paire';
-}
 
 /** Largest size at or below `base` whose measured width fits `maxWidth`. */
 function fitTextSize(
@@ -127,7 +106,7 @@ function drawHeader(r: Renderer, state: MemoryState): void {
   const pillY = 8;
   const pillHeight = 44;
   if (state.playerCount === 1) {
-    const label = `Essais : ${state.attempts[0]} · Paires : ${state.matchedPairs}/${state.pairCount}`;
+    const label = texts.count(state.attempts[0], state.matchedPairs, state.pairCount);
     drawPlate(r, 12, pillY, r.width - 24, pillHeight, 12);
     r.text(label, r.width / 2, pillY + pillHeight / 2 - 1, fitTextSize(r, label, r.width - 48, 16, 'bold'), ivory.mark, {
       baseline: 'middle',
@@ -142,13 +121,13 @@ function drawHeader(r: Renderer, state: MemoryState): void {
       drawPlate(r, x, pillY, pillWidth, pillHeight, 12);
       r.rect(x, pillY, pillWidth, pillHeight, active ? ACTIVE : ivory.edge, { radius: 12, stroke: active ? 4 : 2 });
       drawPlayerToken(r, player, x + 24, pillY + pillHeight / 2, 10, active ? 1 : 0.4);
-      const name = `Joueur ${player + 1}`;
+      const name = texts.player(player + 1);
       r.text(name, x + 42, pillY + 16, fitTextSize(r, name, pillWidth - 52, 14, 'bold'), ivory.mark, {
         align: 'left',
         baseline: 'middle',
         weight: 'bold',
       });
-      const count = `${state.pairs[player]} ${pairWord(state.pairs[player])}`;
+      const count = texts.pairs(state.pairs[player]);
       r.text(count, x + 42, pillY + 34, fitTextSize(r, count, pillWidth - 52, 12), ivory.mark, {
         align: 'left',
         baseline: 'middle',
@@ -275,9 +254,7 @@ function drawCard(
 }
 
 function turnStatus(state: MemoryState): string {
-  return state.playerCount === 2
-    ? `Joueur ${state.currentPlayer + 1}, retourne une carte.`
-    : 'Retourne une carte pour continuer.';
+  return state.playerCount === 2 ? texts.turn(state.currentPlayer + 1) : texts.goOn;
 }
 
 /** With the middle of a card as it is seen now, for the tests. */
@@ -319,7 +296,7 @@ export function createGame(ctx: GameContext): PairesGame {
   const hear = (effect: SoundEffect, after: number) => ctx.sound?.(effect, inFlat() || reducedMotion ? 0 : after);
 
   const status = signal<string>(
-    playerCount === 2 ? 'Joueur 1, retourne une carte.' : 'Retourne une carte pour commencer.',
+    playerCount === 2 ? texts.turn(1) : texts.start,
   );
   const score = signal<number | null>(playerCount === 1 ? 0 : null);
   const outcome = signal<Outcome | null>(null);
@@ -343,7 +320,7 @@ export function createGame(ctx: GameContext): PairesGame {
     if (state.phase === 'resolving' && state.firstIndex !== null) {
       resolvingTimer = MISMATCH_VISIBLE_SECONDS;
       const firstFace = getFace(state.cards[state.firstIndex].faceId);
-      status.value = `Pas pareil : ${firstFace.name} et ${face.name}.`;
+      status.value = texts.different(firstFace.name, face.name);
     } else if (state.cards[index].phase === 'matched') {
       if (state.phase === 'finished') {
         const result = outcomeFor(state);
@@ -357,14 +334,14 @@ export function createGame(ctx: GameContext): PairesGame {
       } else {
         status.value =
           playerCount === 2
-            ? `Paire ${pairPhrase(face)} ! Joueur ${state.currentPlayer + 1} rejoue.`
-            : `Bravo, paire ${pairPhrase(face)} trouvée !`;
+            ? texts.foundBy(face.name, state.currentPlayer + 1)
+            : texts.found(face.name);
       }
     } else {
       status.value =
         playerCount === 2
-          ? `${capitalize(face.name)} ! Joueur ${state.currentPlayer + 1} : même carte.`
-          : `${capitalize(face.name)} ! Trouve la même carte.`;
+          ? texts.seenBy(face.name, state.currentPlayer + 1)
+          : texts.seen(face.name);
     }
     syncScore();
   };

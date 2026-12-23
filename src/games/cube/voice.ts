@@ -7,4 +7,11 @@ import { en, fr, type Say, type Texts } from './texts';
 export type Message = (t: Texts) => Say;
 export const spokenOf = (message: Message): Spoken => ({ fr: message(fr), en: message(en) });
 
-export const voice = { create: createVoice, start: spokenOf(({ goal }) => goal) };
+const START: Spoken = {
+  fr: ['Donne une seule couleur à chaque face.', 'Glisse sur le cube pour tourner une rangée.'],
+  en: ['Give each face a single colour.', 'Slide on the cube to turn a row.'],
+};
+/** The first words of a round, on the paper too. */
+export const goal: Message = (t) => (t === en ? START.en : START.fr);
+
+export const voice = { create: createVoice, start: START };
