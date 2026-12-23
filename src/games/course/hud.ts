@@ -1,5 +1,6 @@
 /** Texts, map and buttons, the same over both views. */
 import { withAlpha } from '../../gl/color';
+import { drawButton, faceOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { FIELD_HEIGHT, type Pad, padBox, PADS, VIEW } from './layout';
 import { paletteOf } from './palette';
@@ -107,29 +108,22 @@ function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Reado
   const { theme } = r;
   for (let i = 0; i < PADS.length; i++) {
     const pad = PADS[i];
-    const { x, y, width, height } = BOXES[i];
-    const down = pressed[pad];
-    const full = pad === 'bonus' && bonus !== null;
-    const top = down ? y + 3 : y;
-    const face = down ? theme.inverse : full ? theme.accent : theme.raised;
-    const ink = down ? theme.textInverse : full ? theme.accentText : theme.text;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 14 });
-    r.rect(x, top, width, height - 3, face, { radius: 14 });
-    if (!full && !down) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 14, stroke: 1.5 });
+    const { x, width } = BOXES[i];
+    const look = pad !== 'bonus' ? 'ready' : bonus !== null ? 'strong' : 'flat';
+    const { face, ink } = faceOf(theme, look);
     const cx = x + width / 2;
-    const cy = top + (height - 3) / 2;
+    const cy = drawButton(r, BOXES[i], look, pressed[pad], false, 16);
     if (pad === 'left' || pad === 'right') {
       const hand = pad === 'left' ? -1 : 1;
       r.line(cx - hand * 13, cy, cx + hand * 4, cy, 6, ink);
       r.poly([cx + hand * 18, cy, cx + hand * 2, cy - 14, cx + hand * 2, cy + 14], ink);
     } else if (pad === 'drift') {
       drawDrift(r, cx, cy - 9, ink);
-      r.text(texts.drift, cx, cy + 20, 13, ink, { weight: 'bold' });
+      r.text(texts.drift, cx, cy + 18, 13, ink, { weight: 'bold' });
     } else {
-      const paint = bonus ? ink : theme.textMuted;
-      if (bonus) drawBonus(r, bonus, cx, cy - 9, paint, face);
-      else drawLantern(r, cx, cy - 9, paint);
-      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 20, 13, bonus || down ? ink : theme.textSecondary, { weight: 'bold' });
+      if (bonus) drawBonus(r, bonus, cx, cy - 9, ink, face);
+      else drawLantern(r, cx, cy - 9, ink);
+      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 18, 13, ink, { weight: 'bold' });
     }
   }
 }

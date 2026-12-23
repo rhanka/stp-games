@@ -23,6 +23,10 @@ export interface Texts {
   paces: { calme: string; vif: string };
   worlds: Record<WorldId, string>;
   blocked: string;
+  /** Under a kite: status, and the help when it takes the hero. */
+  flying: string;
+  landing: string;
+  kite: string;
   /** Helps of the moment, shown by the shell: 60 characters at most. */
   hint: Words;
   chooseHint: Words;
@@ -70,7 +74,8 @@ export interface Texts {
   /** The same for a hat or a trail. */
   wearing: (name: string, open: boolean) => string;
   record: (row: number) => string;
-  outcome: (init: { splash: boolean; rows: number; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
+  /** The page writes the score, which is the number of rows: the message does not. */
+  outcome: (init: { splash: boolean; moved: boolean; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
 }
 
 /** Name of a reward in the words of a language. */
@@ -94,6 +99,7 @@ export const fr: Texts = {
     'Sur l’herbe, la neige ou le quai, rien ne presse : prends le temps de regarder.',
     'Le voyage a des chapitres : un effort, puis une pause. La vitesse monte très doucement.',
     'Un rebond te lance par-dessus la rangée suivante.',
+    'Parfois, un cerf-volant t’emporte : va à gauche et à droite pour suivre les lanternes, puis il te pose sur une case sûre.',
     ...WORLDS.map(({ texts }) => texts.fr.twist),
     'Le score est la rangée la plus lointaine atteinte.',
     'Rangées, lanternes et petites missions te font avancer sur le chemin : héros, chapeaux, traînées et objets pour ta maison.',
@@ -104,6 +110,9 @@ export const fr: Texts = {
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: names('fr'),
   blocked: 'Passage fermé : essaie un autre côté.',
+  flying: 'Tu voles ! Gauche, droite.',
+  landing: 'Atterrissage sur la case marquée.',
+  kite: 'Le cerf-volant t’emporte : suis les lanternes !',
   hint: ['Touche le décor pour sauter.', 'Presse Entrée pour sauter.'],
   chooseHint: ['Glisse pour choisir, puis touche Jouer.', 'Gauche, droite : choisir. Bas : autre page. Entrée : jouer.'],
   ideas: {
@@ -147,7 +156,7 @@ export const fr: Texts = {
     frole: 'Frôle 6 fois ce qui roule', glace: 'Village : 5 lanternes sur la glace', droit: '10 rangées sans pas de côté', voile: '15 rangées de nuit ou de brume',
     tapis: 'Port : traverse 8 tapis', chaine: '2 rebonds de suite', etroit: '12 rangées de passage étroit', plongeurs: 'Vallée : 8 rivières à plongeurs',
     chapitres: '2 chapitres en une balade', foule: '12 rangées dans la foule', champignons: 'Jardin : rebondis 10 fois', loin: 'Rangée 40 en une balade',
-    'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
+    ciel: '6 lanternes en cerf-volant', 'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
   },
   step: (number, all) => `Étape ${number} sur ${all}`,
   left: (prints) => `encore ${prints}`,
@@ -164,9 +173,9 @@ export const fr: Texts = {
   wearing: (name, open) => (open ? `${name} : c’est mis.` : `${name} : pas encore.`),
   showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore prêt.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
+  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
     splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
-    rows === 0 ? 'La balade commence à peine.' : `Tu as traversé ${rows} rangée${rows > 1 ? 's' : ''}.`,
+    !moved && 'La balade commence à peine.',
     lanterns > 0 && `Lanternes : ${lanterns}.`,
     record && `Nouveau record ${record} !`,
     opened.length > 0 && `Nouveau : ${opened.join(', ')} !`,
@@ -186,6 +195,7 @@ export const en: Texts = {
     'On grass, snow or the quay there is no hurry: take the time to look.',
     'The journey has chapters: an effort, then a rest. The speed grows very gently.',
     'A spring throws you over the next row.',
+    'Now and then a kite takes you away: go left and right to follow the lanterns, then it puts you down on a safe cell.',
     ...WORLDS.map(({ texts }) => texts.en.twist),
     'The score is the furthest row reached.',
     'Rows, lanterns and small missions take you along the path: heroes, hats, trails and things for your house.',
@@ -196,6 +206,9 @@ export const en: Texts = {
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: names('en'),
   blocked: 'Closed: try another side.',
+  flying: 'You are flying! Left, right.',
+  landing: 'Landing on the marked cell.',
+  kite: 'The kite takes you away: follow the lanterns!',
   hint: ['Tap the scene to hop.', 'Press Enter to hop.'],
   chooseHint: ['Slide to choose, then tap Play.', 'Left, right: choose. Down: next page. Enter: play.'],
   ideas: { calm: 'Quiet rest', river: 'Wide river', road: 'Long road', springs: 'Chain of springs', narrow: 'Narrow passage', crowd: 'A crowd' },
@@ -235,7 +248,7 @@ export const en: Texts = {
     rivieres: '3 rivers without a stop', balade: '4 lanterns in one outing', rebonds: 'Bounce 6 times', elan: '8 rows without a stop', frole: '6 near misses',
     glace: 'Village: 5 lanterns on the ice', droit: '10 rows without a side step', voile: '15 rows of night or mist', tapis: 'Harbour: cross 8 belts',
     chaine: '2 bounces in a row', etroit: '12 rows of narrow passage', plongeurs: 'Valley: 8 rivers with divers', chapitres: '2 chapters in one outing',
-    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', 'rivieres-6': '5 rivers without a stop',
+    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', ciel: '6 lanterns under a kite', 'rivieres-6': '5 rivers without a stop',
     'balade-8': '8 lanterns in one outing',
   },
   step: (number, all) => `Step ${number} of ${all}`,
@@ -252,9 +265,9 @@ export const en: Texts = {
   advance: (done, goal) => `${done} of ${goal}`,
   showing: (name, open) => (open ? `${name}: ready to hop.` : `${name}: not open yet.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
+  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
     splash ? 'Splash! All is well.' : 'A well earned little rest.',
-    rows === 0 ? 'The walk has only just begun.' : `You crossed ${rows} row${rows > 1 ? 's' : ''}.`,
+    !moved && 'The walk has only just begun.',
     lanterns > 0 && `Lanterns: ${lanterns}.`,
     record && `New record ${record}!`,
     opened.length > 0 && `New: ${opened.join(', ')}!`,

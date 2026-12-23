@@ -53,8 +53,8 @@ function createColors(theme: Theme): Colors {
     ground: p.path,
     chequer: p.pathAlt,
     shaded: p.shade(p.pathAlt, 0.3),
-    slab: p.shade(mix(theme.pieces[1], theme.pieces[4], 0.35), 0.35),
-    trunk: p.shade(theme.pieces[1], 0.5),
+    slab: p.shade(mix(theme.vivid[1], theme.vivid[4], 0.35), 0.35),
+    trunk: p.shade(theme.vivid[1], 0.5),
     glowBright: p.light(p.glow, 0.45),
     wingGlass: withAlpha(mix(theme.background, theme.inverse, theme.dark ? 0.75 : 0.12), 0.55),
   };

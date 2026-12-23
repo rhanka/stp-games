@@ -8,9 +8,9 @@ import { shuffled } from '../../core/random';
 import { createTouch } from '../../core/touch';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { CUSTOMERS } from './art';
-import { AREAS, BUTTONS, type Target, targetAt, VIEW } from './layout';
+import { AREAS, BUTTONS, type Target, targetAt, VIEW, WAYS } from './layout';
 import {
-  BOX, COUNTED, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY,
+  BOX, COUNTED, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY, undoExchange,
 } from './rules';
 import { createScene, flights, settleScene, updateScene } from './scene';
 import { texts } from './texts';
@@ -66,16 +66,13 @@ function prepare(text: string): State {
   return state;
 }
 
-/** Keyboard: neighbours of each target. */
-const ROWS: readonly (readonly Target[])[] = [['boxes', 'loose'], ['pile', 'one', 'five'], ['pack', 'open', 'give']];
-
 function create(ctx: GameContext): GameInstance {
   const level = parseLevel(ctx.options.niveau);
   const day = makeDay(ctx.random, level);
   const customers = shuffled(ctx.random, CUSTOMERS.map((_, i) => i));
   const first = ctx.prepared ? prepare(ctx.prepared) : startDay(day, LEVELS[level].form, LEVELS[level].hardest);
   const shown: Shown = {
-    star: false, state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
+    star: false, state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, undoable: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
     called: false, focus: null, pressed: null, time: 0,
   };
   const status = signal(texts.order);
@@ -89,8 +86,8 @@ function create(ctx: GameContext): GameInstance {
   let idle = 0;
   let stuck = false;
   let toTake: State['counter'] | null = null;
-  /** Things put on the counter, for the key that takes back the last one. */
-  const history: ('box' | 'loose')[] = [];
+  /** What was done for this customer, for "Annuler": a box, a marble or five of them put on the counter, a box packed or opened. */
+  const history: ('box' | 'loose' | 'five' | 'pack' | 'open')[] = [];
 
   /** Writes the bubble again: the order of now, and those to come. */
   const tell = () => {
@@ -98,7 +95,9 @@ function create(ctx: GameContext): GameInstance {
     shown.next = texts.next(nextOrders(shown.state));
   };
 
-  const refreshHint = () => {
+  /** The help of the moment, and whether something can be taken back. */
+  const refresh = () => {
+    shown.undoable = history.length > 0;
     const { state } = shown;
     const { order } = shown;
     const { stock, counter } = state;
@@ -148,7 +147,7 @@ function create(ctx: GameContext): GameInstance {
         status.value = texts.waiting;
       }
     }
-    refreshHint();
+    refresh();
   };
 
   const changed = (state: State) => {
@@ -166,12 +165,12 @@ function create(ctx: GameContext): GameInstance {
       if (!after) {
         status.value = waits ? texts.waiting : count === BOX ? texts.noBox : stock.loose < count ? texts.fewMarbles : texts.counterFull;
         stuck ||= stock.loose < count && count < BOX;
-        refreshHint();
+        refresh();
         return;
       }
       flights.put(scene, state, count);
       changed(after);
-      for (let i = 0; i < (count === 5 ? 5 : 1); i++) history.push(count === BOX ? 'box' : 'loose');
+      history.push(count === BOX ? 'box' : count === 5 ? 'five' : 'loose');
       status.value = texts.order;
       if (count === BOX) ctx.did?.('box');
       else if (total(after.counter) === shown.order) ctx.did?.('count');
@@ -184,8 +183,9 @@ function create(ctx: GameContext): GameInstance {
       }
       flights.takeBack(scene, state, what);
       changed(after);
-      const last = history.lastIndexOf(what);
-      if (last >= 0) history.splice(last, 1);
+      const last = history.findLastIndex((done) => done === what || (done === 'five' && what === 'loose'));
+      // One marble of the five: four are left to take back, one by one.
+      if (last >= 0) history.splice(last, 1, ...(history[last] === 'five' ? Array.from({ length: 4 }, () => 'loose' as const) : []));
       status.value = texts.takenBack;
     } else if (target === 'pack') {
       const after = pack(state);
@@ -200,7 +200,7 @@ function create(ctx: GameContext): GameInstance {
         phase = 'thanks';
         timer = 0.8;
         shown.called = false;
-      }
+      } else history.push('pack');
     } else if (target === 'open') {
       const after = open(state);
       if (!after) {
@@ -210,10 +210,37 @@ function create(ctx: GameContext): GameInstance {
       flights.open(scene, stock);
       changed(after);
       status.value = texts.opened;
+      history.push('open');
       ctx.did?.('open');
-    } else if (waits || total(counter) === 0) status.value = waits ? texts.waiting : texts.order;
+    } else if (target === 'undo') undo();
+    else if (waits || total(counter) === 0) status.value = waits ? texts.waiting : texts.order;
     else answer();
-    refreshHint();
+    refresh();
+  };
+
+  /** Takes the last thing back. */
+  const undo = () => {
+    const last = history.at(-1);
+    if (last === 'box' || last === 'loose') act(last === 'box' ? 'boxes' : 'loose');
+    else if (last) {
+      const { state, scene } = shown;
+      const steps = [state];
+      for (let i = 0; i < (last === 'five' ? 5 : 1); i++) {
+        const after = last === 'five' ? takeBack(steps[i], 'loose') : undoExchange(steps[i], last);
+        // Marbles touched on the counter came back to the tray in the meantime.
+        if (!after) {
+          status.value = texts.trayFull;
+          return;
+        }
+        steps.push(after);
+      }
+      if (last === 'pack') flights.open(scene, state.stock);
+      else if (last === 'open') flights.pack(scene, state.stock);
+      else for (const step of steps.slice(0, -1)) flights.takeBack(scene, step, 'loose');
+      changed(steps.at(-1)!);
+      history.pop();
+      status.value = texts.takenBack;
+    } else status.value = phase === 'waiting' ? texts.waiting : texts.order;
   };
 
   const answer = () => {
@@ -223,6 +250,7 @@ function create(ctx: GameContext): GameInstance {
     const { state: after, result } = give(state);
     shown.state = after;
     if (result === 'exact') {
+      history.length = 0;
       score.value = after.stars;
       shown.star = after.stars > state.stars;
       shown.mistake = null;
@@ -252,7 +280,7 @@ function create(ctx: GameContext): GameInstance {
       : plain && result === 'tens' ? texts.tens
       : plain && result === 'ones' ? texts.ones
       : texts.other(given, asked);
-    refreshHint();
+    refresh();
   };
 
   /** Takes the marbles off the counter after the frame around ten of them. */
@@ -282,19 +310,7 @@ function create(ctx: GameContext): GameInstance {
   const touch = createTouch<Target>(targetAt);
 
   const moveFocus = (action: 'up' | 'down' | 'left' | 'right') => {
-    if (!shown.focus) {
-      shown.focus = 'pile';
-      return;
-    }
-    const row = ROWS.findIndex((targets) => targets.includes(shown.focus!));
-    const column = ROWS[row].indexOf(shown.focus);
-    if (action === 'left' || action === 'right') {
-      const { length } = ROWS[row];
-      shown.focus = ROWS[row][(column + (action === 'left' ? length - 1 : 1)) % length];
-    } else {
-      const next = ROWS[row + (action === 'up' ? -1 : 1)];
-      if (next) shown.focus = next[Math.min(next.length - 1, column)];
-    }
+    shown.focus = shown.focus ? WAYS[shown.focus][action] : 'pile';
   };
 
   /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
@@ -311,11 +327,8 @@ function create(ctx: GameContext): GameInstance {
       if (event.phase === 'up') return;
       if (settle() || outcome.value) return;
       if (event.action === 'primary') act((shown.focus ??= 'pile'));
-      else if (event.action === 'secondary') {
-        const last = history.at(-1);
-        if (last) act(last === 'box' ? 'boxes' : 'loose');
-        else status.value = phase === 'waiting' ? texts.waiting : texts.order;
-      } else {
+      else if (event.action === 'secondary') act('undo');
+      else {
         moveFocus(event.action);
         tellFocus();
       }
@@ -342,7 +355,7 @@ function create(ctx: GameContext): GameInstance {
     if (shown.doubt >= 0) shown.doubt += dt;
     if (phase === 'order' && !stuck && (idle += dt) >= STUCK) {
       stuck = true;
-      refreshHint();
+      refresh();
     }
     if (phase !== 'thanks' && phase !== 'delivery') return;
     timer -= dt;
@@ -351,7 +364,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   tell();
-  refreshHint();
+  refresh();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,

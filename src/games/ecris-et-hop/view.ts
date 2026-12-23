@@ -1,8 +1,9 @@
 /** What is flat in both views: the letters, the words, the thoughts of the snail and the buttons. Then the flat view. */
 import { mix } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
+import { drawTable } from '../../gl/wood';
 import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
-import { drawButton, drawFlatPlanks, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
+import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import { PLATE } from './art';
 import { wordCell, wordPaper } from './garden';
@@ -125,8 +126,8 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
     drawArrow(r, room.paints.red.face, from, from + (to - from) * way, RAIL.y + RAIL.height + 1);
   }
   const ready = state.picked.length > 0 && !echo;
-  drawButton(r, room, BUTTONS.clear, texts.clear, { dim: !ready, focused: focus?.kind === 'clear', pressed: pressed?.kind === 'clear' });
-  drawButton(r, room, BUTTONS.go, texts.go, { tone: 'main', icon: 'go', dim: !ready, size: 22, focused: focus?.kind === 'go', pressed: pressed?.kind === 'go' });
+  drawButton(r, BUTTONS.clear, texts.clear, { dim: !ready, focused: focus?.kind === 'clear', pressed: pressed?.kind === 'clear' });
+  drawButton(r, BUTTONS.go, texts.go, { tone: 'main', icon: 'go', dim: !ready, size: 22, focused: focus?.kind === 'go', pressed: pressed?.kind === 'go' });
   if (focus?.kind === 'piece') {
     const { x, y, width, height } = tiles[focus.index];
     drawFocus(r, room, x - width / 2, y - height / 2, width, height, 9);
@@ -181,8 +182,7 @@ export function render2d(r: Renderer, shown: Shown): void {
   const { paints } = room;
   const { actors, count, glow } = compose(shown, r.reducedMotion);
   const { obstacle, entering } = shown;
-  r.clear(room.planks[0]);
-  drawFlatPlanks(r, room);
+  drawTable(r);
   const horizon = HORIZON;
   const front = screenY(BOARD.front, 0);
   r.rect(0, 0, VIEW.width, horizon + 2, skyOf(skies, shown, glow));

@@ -71,17 +71,59 @@ function spread(index: number, base: number): number {
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 
-/** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
+/** What `within` has stopped waiting for, and that still runs. */
+const left = new Set<Promise<unknown>>();
+/** Milliseconds for the last call of what was left: longer than one action, see actionTimeout in playwright.config.ts. */
+export const LAST_CALL = 12_000;
+
+/**
+ * Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out.
+ * The limit ends the wait and not the work, which goes on with the page: `endLeft` ends it.
+ */
 export async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message())), milliseconds);
+    timer = setTimeout(() => {
+      const done = () => void left.delete(work);
+      left.add(work);
+      work.then(done, done);
+      reject(new Error(message()));
+    }, milliseconds);
   });
   try {
     return await Promise.race([work, limit]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * To call before the page closes. Ends what `within` has left: its next call of the page is refused, and the one that runs is waited for.
+ *
+ * Without it, a script that was cut goes on taking pictures while the page closes. Playwright then answers a picture with the handle of an
+ * element that it has just thrown away: "Object with guid handle@... was not bound in the connection", an error that nothing can catch, and
+ * that fails the test. Every loop of a script comes back to one of these four calls. A page that is frozen has no answer to give: the wait
+ * stops at LAST_CALL.
+ */
+export async function endLeft(page: Pick<Page, 'evaluate' | 'waitForTimeout'> & { touchscreen: Pick<Page['touchscreen'], 'tap'>; keyboard: Pick<Page['keyboard'], 'press'> }) {
+  if (left.size === 0) return;
+  const { evaluate, waitForTimeout, touchscreen, keyboard } = page;
+  const { tap } = touchscreen;
+  const { press } = keyboard;
+  const refuse = () => Promise.reject(new Error('The test has ended: what its time limit has cut goes no further'));
+  Object.assign(page, { evaluate: refuse, waitForTimeout: refuse });
+  touchscreen.tap = refuse;
+  keyboard.press = refuse;
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, LAST_CALL); });
+  // What was left can itself leave something.
+  const ended = async () => { while (left.size > 0) await Promise.allSettled(left); };
+  await Promise.race([ended(), limit]);
+  clearTimeout(timer);
+  // The last measures of the test still ask the page.
+  Object.assign(page, { evaluate, waitForTimeout });
+  touchscreen.tap = tap;
+  keyboard.press = press;
 }
 
 /** Waits until the screen on show answers to a press, as a player who reads it does: see src/shell/settle.ts. */

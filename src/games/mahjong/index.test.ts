@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import { BRASS } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import { createRandom } from '../../core/random';
 import { type Ink, marksOf } from './art';
@@ -406,8 +407,8 @@ describe('when no pair is left', () => {
       expect(game.status.value).toBe(fr.stuck);
       advance(game, 30);
       expect(game.outcome.value).toBeNull(); // no defeat, no hurry
-      const { accent } = createRecordingRenderer().theme;
-      expect(drawn(game).filter((call) => call.method === 'rect' && call.args[4] === accent).length).toBe(4);
+      // Of brass: its edge is drawn under the button and around it.
+      expect(drawn(game).filter((call) => call.method === 'rect' && call.args[4] === BRASS.day.edge).length).toBe(4);
       tap(game, ...middleOf('shuffle'));
       expect(game.status.value).toBe(fr.shuffled);
       tap(game, ...middleOf('hint'));

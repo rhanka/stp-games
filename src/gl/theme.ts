@@ -1,4 +1,5 @@
 import type { Color, Theme } from './types';
+import { vividOf } from './vivid';
 
 /**
  * Resolves the design system CSS variables to numbers. The browser does the parsing,
@@ -21,7 +22,10 @@ export function readTheme(dark: boolean): Theme {
     return [r / 255, g / 255, b / 255, a / 255];
   };
 
-  probe.style.fontFamily = 'var(--st-font-sans)';
+  const family = (name: string): string => {
+    probe.style.fontFamily = `var(--st-${name})`;
+    return getComputedStyle(probe).fontFamily;
+  };
   const theme: Theme = {
     dark,
     background: color('surface-default'),
@@ -40,11 +44,15 @@ export function readTheme(dark: boolean): Theme {
     warning: color('feedback-warning'),
     error: color('feedback-error'),
     info: color('feedback-info'),
+    // Blue, orange, red, teal, green, yellow, purple, pink: the theme has its own order.
     pieces: [
-      color('data-category1'), color('data-category2'), color('data-category3'), color('data-category4'),
-      color('data-category5'), color('data-category6'), color('data-category7'), color('data-category8'),
+      color('data-category1'), color('data-category8'), color('data-category2'), color('data-category7'),
+      color('data-category3'), color('data-category4'), color('data-category5'), color('data-category6'),
     ],
-    fontFamily: getComputedStyle(probe).fontFamily,
+    vivid: vividOf(dark),
+    fontFamily: family('font-sans'),
+    titleFamily: family('semantic-game-font-display'),
+    labelFamily: family('semantic-game-font-label'),
   };
   probe.remove();
   return theme;

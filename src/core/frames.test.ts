@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from './contract';
+import type { GameModule, Outcome, SoundEffect } from './contract';
 import { followSession } from './frames';
 import { createSession } from './session';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function setup({ endOn }: { endOn: 'input' | 'update' }) {
+function setup({ endOn, ready }: { endOn: 'input' | 'update'; ready?: () => boolean }) {
   let pending: FrameRequestCallback | null = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     pending = callback;
@@ -24,19 +24,23 @@ function setup({ endOn }: { endOn: 'input' | 'update' }) {
   const end = () => { outcome.value = { result: 'finished', message: 'Fini' }; };
   const module: GameModule = {
     meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 } },
-    create: () => ({
+    create: ({ sound }) => ({
       status: signal(''), score: signal(null), outcome,
       input: () => { if (endOn === 'input') end(); },
-      update: () => { if (endOn === 'update') end(); },
+      update: () => {
+        sound?.('hop');
+        if (endOn === 'update') end();
+      },
       render: () => {},
       dispose: () => {},
     }),
   };
-  const session = createSession(module);
+  const heard: SoundEffect[] = [];
+  const session = createSession(module, { sound: (effect) => heard.push(effect) });
   const drawn: (string | undefined)[] = [];
-  const stop = followSession(session, () => drawn.push(outcome.peek()?.result));
+  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready);
   session.start({});
-  return { session, drawn, frame, stop, waiting: () => pending !== null };
+  return { session, drawn, heard, frame, stop, waiting: () => pending !== null };
 }
 
 it('draws the final state once when an input ends the round', () => {
@@ -66,4 +70,25 @@ it('stops the frames during a pause', () => {
   expect(drawn).toHaveLength(2);
   stop();
   expect(waiting()).toBe(false);
+});
+
+it('goes on without a picture while the renderer is late, and still draws the state that ends the round', () => {
+  let ready = true;
+  const { session, drawn, heard, frame, waiting } = setup({ endOn: 'input', ready: () => ready });
+  frame();
+  ready = false;
+  for (let i = 0; i < 5; i++) {
+    const before = heard.length;
+    frame();
+    // The effects come with the game: they do not wait for the picture.
+    expect(heard.length).toBeGreaterThan(before);
+  }
+  expect(drawn).toEqual([undefined]);
+  expect(waiting()).toBe(true);
+  ready = true;
+  frame();
+  expect(drawn).toEqual([undefined, undefined]);
+  ready = false;
+  session.input({ type: 'action', action: 'primary', phase: 'down' });
+  expect(drawn).toEqual([undefined, undefined, 'finished']);
 });

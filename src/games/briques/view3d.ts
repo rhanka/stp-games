@@ -99,16 +99,18 @@ interface Colors {
 }
 
 const WHITE: Color = [1, 1, 1, 1];
+/** The garden around the bed, by day and in the evening. */
+const MEADOW: readonly [Color, Color] = [[0.72, 0.82, 0.62, 1], [0.13, 0.2, 0.12, 1]];
 
 function createColors(theme: Theme): Colors {
-  const { dark, background, surface, raised, text, accent, pieces } = theme;
+  const { dark, background, surface, raised, text, accent, vivid: pieces } = theme;
   const lawn = mix(surface, pieces[4], dark ? 0.22 : 0.35);
   const wood = mix(raised, pieces[1], dark ? 0.34 : 0.55);
   const ink = dark ? background : text;
   const ball = dark ? theme.inverse : text;
   return {
     // The light comes from the far left, so that the front of a box is darker than its top.
-    look: { background: mix(background, pieces[4], 0.12), light: [-0.45, 0.8, -0.4] },
+    look: { background: dark ? MEADOW[1] : MEADOW[0], light: [-0.45, 0.8, -0.4] },
     lawn,
     stripe: mix(lawn, dark ? text : raised, dark ? 0.05 : 0.14),
     wood,
@@ -129,7 +131,7 @@ function createColors(theme: Theme): Colors {
 }
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; tone: number }
-/** `tone` of a spark off the frame, instead of an index in `theme.pieces`. */
+/** `tone` of a spark off the frame, instead of an index in `theme.vivid`. */
 const WOOD = -1;
 /** The same for a spark off the paddle. */
 const PADDLE_TONE = -2;

@@ -47,19 +47,16 @@ function said(module: GameModule, kind: InputKind, options: Record<string, strin
 const rounds = ({ meta }: GameModule) => [{}, ...(meta.options ?? []).flatMap(({ id, choices, default: usual }) =>
   choices.filter(({ value }) => value !== (id === 'vue' ? '2d' : usual)).map(({ value }) => ({ [id]: value })))];
 
-/** Dames says "vous". The start of a race is called to all the karts. */
-const FORMAL = new Set(['dames']);
-const CALLED = ['À vos roulettes…', 'Partez !'];
 /** A single sign is a drawing. */
-const faults = ({ meta: { id } }: Pick<GameModule, 'meta'>, texts: unknown) =>
-  frenchFaults(texts, { formal: FORMAL.has(id) }).filter((text) => text.length > 1 && !(id === 'course' && CALLED.includes(text)));
+const faults = (texts: unknown) =>
+  frenchFaults(texts).filter((text) => text.length > 1);
 
 describe.each(modules.map((module) => [module.meta.id, module] as const))('%s', (_, module) => {
   it('speaks the French of the site, and says nothing of the keyboard on a touch screen', () => {
-    for (const options of rounds(module)) expect(faults(module, said(module, 'touch', options))).toEqual([]);
+    for (const options of rounds(module)) expect(faults(said(module, 'touch', options))).toEqual([]);
     const { title, learning, options = [], tutorial = [] } = module.meta;
     const labels = options.map(({ label, choices }) => [label, choices.map((choice) => choice.label)]);
-    expect(faults(module, [{ keys: said(module, 'keys') }, title, learning, labels, tutorial.map(({ text, keys }) => ({ text, keys }))])).toEqual([]);
+    expect(faults([{ keys: said(module, 'keys') }, title, learning, labels, tutorial.map(({ text, keys }) => ({ text, keys }))])).toEqual([]);
   });
 
   it('tells how to play with the keyboard once a key is pressed', () => {
@@ -83,7 +80,7 @@ it('has a side without keys for every text of the two languages', () => {
 
 it('speaks the French of the site in the texts that no first moment shows', () => {
   const shown = 'Plateau : flèches et Entrée.'; // of Verger, as above
-  const found = modules.flatMap((module) => faults(module, languages[`../games/${module.meta.id}/texts.ts`]?.fr));
+  const found = modules.flatMap((module) => faults(languages[`../games/${module.meta.id}/texts.ts`]?.fr));
   expect(found).toEqual([shown]);
 });
 

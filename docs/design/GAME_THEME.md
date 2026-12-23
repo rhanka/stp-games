@@ -24,10 +24,11 @@ New roles, `--st-semantic-game-*`, on `:root`. The design system has none like t
 | `ivory-text` `ivory-textSoft` | `#2c1a0f` `#63432a` | `#2c1a0f` `#5a3c25` | writing on ivory |
 | `brass-light` `brass-dark` `brass-edge` `brass-text` | `#ffe08c` `#f1b043` `#a4661a` `#2c1a0f` | `#ffd781` `#e8a23a` `#865010` `#2c1a0f` | Play, chosen |
 | `mark-fill` `mark-rim` | `#45b8f0` `#12303f` | the same | places where a piece can go, in a scene |
+| `frame-light` `-face` `-edge` `-shade` | `#a8744c` `#6b3f27` `#331a0d` `rgb(20 7 0 / .5)` | `#6f4a33` `#3f2417` `#140a05` `rgb(0 0 0 / .6)` | frame of wood around a flat board and around a page for the adults |
 | `focus-line` `focus-halo` | `#fffdf8` `#12306b` | the same | focus: a white line, a blue halo |
 | `drop` | `rgb(38 20 6 / .42)` | `rgb(0 0 0 / .55)` | shadow of a piece |
 
-Existing roles, given a value inside `.g-theme`: the present components follow, and the canvases, which read `document.body`, do not change.
+Existing roles, given a value on `:root`: the present components follow, and so do the canvases, which read `document.body`.
 
 | Role | Day | Evening |
 |---|---|---|
@@ -36,7 +37,7 @@ Existing roles, given a value inside `.g-theme`: the present components follow, 
 | `border-subtle` `-strong` `-interactive` | `#dcc79c` `#93692f` `#8a4b0c` | `#4a3423` `#9b7a4f` `#f1b043` |
 | `action-primary` `-primaryText` | `#8a4b0c` `#fffaf0` | `#f1b043` `#2c1a0f` |
 | `feedback-success` `-warning` `-error` `-info` | `#2c6b34` `#8a4b0c` `#a5281b` `#1d5c86` | `#7fc487` `#f1b043` `#f2917f` `#8cc6ec` |
-| `data-category1` to `8`, from lot 4 | `#1f66a3` `#b23a22` `#2f7a45` `#9a6206` `#6d4a9e` `#b13468` `#1c7577` `#7c4526` | `#6db3ea` `#f08a72` `#7dc48a` `#f0bd52` `#b79be6` `#f08db4` `#5fc4c4` `#d1996f` |
+| `data-category1` to `8` | `#1f66a3` `#b23a22` `#2f7a45` `#9a6206` `#6d4a9e` `#b13468` `#1c7577` `#7c4526` | `#6db3ea` `#f08a72` `#7dc48a` `#f0bd52` `#b79be6` `#f08db4` `#5fc4c4` `#d1996f` |
 
 **Contrast** by the WCAG formula, at the worst end of a gradient. Text needs 4.5, shapes need 3.
 
@@ -86,6 +87,24 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 | `g-mark` | five of 56 | my rating: native radio buttons under the stars | `Rating`: its stars are under 44 |
 | `g-switch`, `g-stepper`, `g-gauge`, `g-card`, `g-ideas` | 68 x 36; two `g-round` of 44; 14 high; radius 16; discs of 60 | settings of the parents, waiting, a break | `Switch`, `NumberInput`, `ProgressBar`: an edge |
 
+### Flat boards
+
+What a 2D view is made of is in `src/gl/wood.ts`: the same table, woods and pieces as in the 3D views, seen from above. A board is never a pale rectangle on white: it is a hollow in a frame, on planks. A thing that stands out has a light edge above and a dark one below; a hole has the contrary. The page puts a flat canvas in a wooden tray (`theme/round.css`).
+
+| Drawing | Use |
+|---|---|
+| `drawTable`, `drawFrame`, `drawInset`, `drawHollow` | the planks, a frame around a box, the shadow inside of it, a tray to put things in |
+| `drawSquare`, `felt`, `feltDark` | maple and walnut for chess and draughts, cloth for Reversi and Solitaire |
+| `drawDisc`, `drawSign`, `drawTile`, `drawPlate` | ivory, ebony, red and yellow pieces; a sign on each side (ring, cross, point, diamond), so that colour never speaks alone; tiles, plates for a text |
+| `drawMarkBox`, `drawMarkDot`, `drawMarkRing` | where one can play: the blue of `mark-fill` in its dark rim, as in 3D |
+| `drawAlarmSquare` | a king in check: a red square with an edge of ivory, because no red shows on both maple and walnut |
+| `drawButton` of `src/gl/ivory.ts` | the buttons in a canvas: ivory, or brass for what is chosen or the one action |
+| `Theme.vivid`, `skyOf` of `src/gl/vivid.ts` | bricks, flowers, cars: lighter than `data-category*`, which are made for ivory; the air above a garden, blue in both lights |
+
+`src/gl/wood.test.ts` keeps the contrast in both lights: a text on wood 4.5, a piece on its ground 3, by its face or by the edge around it.
+
+**Pages for the adults**, the time that is up and the rules: a sheet of paper in the same frame, on the wall of the room; buttons of ivory and brass, hollow fields.
+
 ## 5. Screens
 
 **Catalogue**, from the top:
@@ -101,7 +120,7 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 
 **Play.** The scene fills the screen. Over it, at y 12: Pause, `g-capsule` in the middle, Rules. The name of the game is a hidden `h1`.
 - *Whose turn*: two tokens of 40 in the capsule. They have the colours of the pieces of the game (white and brown, or the two discs of Reversi and of Aligne 4), blue and orange without pieces, at 3 or more on the dark disc. The one who plays has this disc and a brass ring, the other is at 55 %; a hidden status says "À toi de jouer, avec les blancs." A game without turns shows its score, in Gabarito 22. A round told in steps (`chapter`) shows the step in the place of the name: "Le fortin 2/4".
-- *Message*: a toast above the bottom row or over the board, never on it: it has two lines at most, then in 15/18, in a room of 52 kept for it; a help that does not fit comes after its sentence. It leaves after 3.4 s (6 s above 40 letters) or at the next touch of the board; a touch of the capsule shows it again, so nothing is lost with time.
+- *Message*: a toast above the bottom row or over the board, never on it, not even while it comes, from above: it has two lines at most, then in 15/18, in a room of 52 kept for it; a sentence and its help have a line each, and when one of them is over 36 letters the help comes after its sentence. It leaves after 3.4 s (6 s above 40 letters) or at the next touch of the board; a touch of the capsule shows it again, so nothing is lost with time.
 - *Two thumbs* (`fingers: 2`): the lower half belongs to them. The game goes down to the foot of the screen and has no bottom row: "2D / 3D" stands under Rules, 48 x 72, one over the other, and the toast is at the top left, beside the table on a wide screen. A touch closes it only after 3.4 s, as the thumbs never stop.
 - *Bottom row*, y 580: turn left at x 12, turn right at 72, "Vue de base" between them and "2D / 3D" (100 wide, at 248) when the view has moved; or the actions of the game as two chips of 150. To take back a move is "Annuler" in every game: "Reprendre" is the word of the pause. The scene keeps its important part between y 68 and 518.
 - *Pause*: the scene darkens; at the bottom, a panel with a pawn asleep on its edge: Play "Reprendre", two chips "Musique" and "Bruitages", each with its icon and a tick when it is on, then slabs of 52 "Recommencer", "Comment jouer", "Quitter la partie".
@@ -118,7 +137,7 @@ Press 80 ms. Release, choose, open: 420 ms on a spring (`game-motion-easing`). T
 
 ## 7. With the design system
 
-Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. What is missing there is in `ds-proposal/README.md`, with a theme in its own format (`ds-proposal/packages/theme-games/`, the same values as the sheet of the app): an edge and a pressed state for `Button`, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, tags that can be read in the evening. Only the variables that are read go online: the filter of the build (`src/shell/build/variables.ts`, lot 1) makes 1.5 kB of the 22.3 kB of `sent-tech.css`, and 1.9 of the 27.2 of the theme.
+Kept: its layers, names, spacing, density `lg` (48), form behaviour, and the layout of the parents pages. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. What is missing there is in `ds-proposal/README.md`, with a theme in its own format (`ds-proposal/packages/theme-games/`, the same values as the sheet of the app): an edge and a pressed state for `Button`, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, tags that can be read in the evening. Only the variables that are read go online: the filter of the build (`src/shell/build/variables.ts`, lot 1) makes 1.5 kB of the 22.3 kB of `sent-tech.css`, and 1.9 of the 27.2 of the theme.
 
 ## 8. Not verified
 

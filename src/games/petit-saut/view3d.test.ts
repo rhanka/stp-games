@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
+import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
@@ -8,8 +9,10 @@ import { HERO_AREA } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { progress } from './progress';
+import { createWorld, ensureRows } from './rules';
+import { createStage } from './stage';
 import { fr } from './texts';
-import { sightAt } from './view3d';
+import { createView3D, sightAt } from './view3d';
 import { WORLDS, worldOf } from './worlds';
 
 /** Every test plays the second round of a visit: the heroes were shown already. */
@@ -118,6 +121,24 @@ describe('3D view', () => {
     }
   });
 
+  it.each(['pixels', 'doux'] as const)('stays within the budget far along the course, where it is crowded: %s', (look) => {
+    for (const data of WORLDS) {
+      for (let seed = 1; seed <= 2; seed++) {
+        const world = createWorld(createRandom(seed), 'calme', data.course);
+        ensureRows(world, 430);
+        const stage = createStage(world, () => 'herisson');
+        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+        const r3 = createRecordingRenderer3D(meta.view);
+        for (let row = 5; row < 400; row += 9) {
+          world.hog.row = row;
+          world.time = row * 1.7;
+          for (let i = 0; i < 40; i++) view.follow(0.1);
+          expect(r3.record({ render3d: view.draw } as unknown as GameInstance).stats().triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(look === 'doux' ? 49_500 : 40_000);
+        }
+      }
+    }
+  });
+
   it.each(['pixels', 'doux'])('stays within the budget during whole rounds, at both paces: %s', (aspect) => {
     let most = 0;
     for (const monde of WORLDS.map(({ id }) => id)) {
@@ -190,6 +211,26 @@ describe('3D view', () => {
     const settled = middle(true);
     expect(gliding).not.toBe(settled);
     expect(middle(true)).toBe(settled);
+  });
+
+  it('brings a milestone out of the ground once it is in the box of the game: over it, the page has its message', () => {
+    let numbers = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = create(seed);
+      let step = 0;
+      play(game, 30, () => {
+        if (step++ % 6 > 0) return;
+        const r = createRecordingRenderer(meta.view);
+        scene(game);
+        game.render(r);
+        for (const { method, args } of r.calls) {
+          if (method !== 'text' || !/^\d+0$/.test(args[0]) || args[1] > VIEW.width / 2) continue;
+          numbers++;
+          expect(args[2] - args[3], args[0]).toBeGreaterThan(10);
+        }
+      });
+    }
+    expect(numbers).toBeGreaterThan(100);
   });
 
   it('draws the buttons and the milestones over the scene, without a clear', () => {

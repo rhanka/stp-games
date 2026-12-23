@@ -1,9 +1,10 @@
 /** What both views share: the state shown, the bubble of the customer and the buttons. Then the flat view. */
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
+import { drawFrame, drawHollow, drawTable, drawTile, woodsOf } from '../../gl/wood';
 import { BOLD, LEFT, outline, rounded } from '../../gl3d/toys/options';
 import { createRoomOf, type Paint, type Room } from '../../gl3d/toys/paints';
-import { type ButtonLook, drawButton, drawFlatPlanks, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
+import { type ButtonLook, drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import { CUSTOMERS } from './art';
 import {
@@ -28,6 +29,8 @@ export interface Shown {
   mistake: Result | null;
   /** The ten loose marbles that make a box, framed for a moment. */
   ghost: boolean;
+  /** Something can be taken back. */
+  undoable: boolean;
   /** The order just served gave a star. */
   star: boolean;
   /** Index in `CUSTOMERS`, and how much of the way to the stall is done, from 0 to 1. */
@@ -108,8 +111,8 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
   const ones = order % BOX;
   if (counted) {
     const { counter } = state;
-    // For the player who needs the count, ten loose marbles are a ten.
-    const n = state.misses >= COUNTED ? total(counter) : 0;
+    // In the table, ten loose marbles are a ten.
+    const n = total(counter);
     const first = x + 138;
     const second = x + 202;
     const top = y + 38;
@@ -119,9 +122,9 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
     r.text(texts.given, x + 14, top + 40, 13, ink, LEFT);
     r.text(String(tens), first, top + 20, 16, ink, BOLD);
     r.text(String(ones), second, top + 20, 16, ink, BOLD);
-    r.text(String(n ? Math.floor(n / BOX) : counter.boxes), first, top + 40, 16, ink, BOLD);
-    r.text(String(n ? n % BOX : counter.loose), second, top + 40, 16, ink, BOLD);
-    // Ten loose marbles or more: the boxes and the marbles are not the tens and the ones any more, and no column is wrong by itself.
+    r.text(String(Math.floor(n / BOX)), first, top + 40, 16, ink, BOLD);
+    r.text(String(n % BOX), second, top + 40, 16, ink, BOLD);
+    // Ten loose marbles or more: the boxes and the marbles of the counter are not the tens and the ones any more, and no column is wrong by itself.
     if (!mistake || counter.loose >= BOX) return;
     if (counter.boxes !== tens) r.rect(first - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (counter.loose !== ones) r.rect(second - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
@@ -173,25 +176,26 @@ function drawTally(r: Renderer, room: Room, shown: Shown): void {
 
 /** Written again for each button. */
 const look: ButtonLook = {};
-function drawKey(r: Renderer, room: Room, { pressed, focus, called }: Shown, name: keyof typeof BUTTONS, dim: boolean): void {
+function drawKey(r: Renderer, { pressed, focus, called }: Shown, name: keyof typeof BUTTONS, dim: boolean): void {
   look.pressed = pressed === name;
   look.focused = focus === name;
   look.dim = dim;
   look.called = name === 'pack' && called;
   look.size = name === 'one' || name === 'five' ? 15 : 16;
   look.tone = name === 'give' ? 'main' : 'plain';
-  look.icon = name === 'give' ? 'go' : 'none';
-  drawButton(r, room, BUTTONS[name], texts[name], look);
+  look.icon = name === 'give' ? 'go' : name === 'undo' ? 'back' : 'none';
+  drawButton(r, BUTTONS[name], texts[name], look);
 }
 
 function drawControls(r: Renderer, room: Room, shown: Shown): void {
   const { state: { stock, counter }, pressed, focus } = shown;
   const waits = orderOf(shown.state) === null;
-  drawKey(r, room, shown, 'one', waits || stock.loose < 1);
-  drawKey(r, room, shown, 'five', waits || stock.loose < 5);
-  drawKey(r, room, shown, 'pack', stock.loose < BOX);
-  drawKey(r, room, shown, 'open', stock.boxes === 0 || stock.loose >= BOX);
-  drawKey(r, room, shown, 'give', total(counter) === 0);
+  drawKey(r, shown, 'undo', !shown.undoable);
+  drawKey(r, shown, 'one', waits || stock.loose < 1);
+  drawKey(r, shown, 'five', waits || stock.loose < 5);
+  drawKey(r, shown, 'pack', stock.loose < BOX);
+  drawKey(r, shown, 'open', stock.boxes === 0 || stock.loose >= BOX);
+  drawKey(r, shown, 'give', total(counter) === 0);
   const target = pressed ?? focus;
   if (target === 'pile' || target === 'boxes' || target === 'loose') {
     const { x, y, width, height } = AREAS[target];
@@ -269,8 +273,8 @@ export function render2d(r: Renderer, shown: Shown): void {
   const { paints } = room;
   const { state: { stock, counter }, scene } = shown;
   const still = r.reducedMotion;
-  r.clear(room.planks[0]);
-  drawFlatPlanks(r, room);
+  const { pale, frame, felt, maple, brass } = woodsOf(r.theme);
+  drawTable(r);
 
   const { x, lift, lean, wide, tall } = customerPose(shown, still);
   figure.wide = wide;
@@ -278,22 +282,19 @@ export function render2d(r: Renderer, shown: Shown): void {
   drawFlatToy(r, CUSTOMERS[shown.customer], paints, x + lean * 24, CUSTOMER.y - lift * 32, figure);
 
   r.rect(COUNTER.x - 12, COUNTER.y + 6, COUNTER.width + 24, COUNTER.height, room.veil);
-  r.rect(COUNTER.x - 12, COUNTER.y, COUNTER.width + 24, COUNTER.height, paints.wood.shade);
-  r.rect(COUNTER.x - 12, COUNTER.y, COUNTER.width + 24, COUNTER.height - 6, paints.pine.face);
-  r.rect(COUNTER.x - 12, COUNTER.y, COUNTER.width + 24, 2.5, paints.brass.face);
+  drawTile(r, COUNTER.x - 12, COUNTER.y, COUNTER.width + 24, COUNTER.height, pale, 0, 6);
+  r.rect(COUNTER.x - 12, COUNTER.y, COUNTER.width + 24, 2.5, brass);
   drawFrames(r, room, GIVEN_PLACES, GIVEN_CELL, 21);
   drawHoles(r, room, GIVEN_PLACES, 8.4);
-  r.rect(PILE.x + 2, PILE.y + 4, PILE.width - 2, PILE.height, room.veil, rounded(10));
-  r.rect(PILE.x, PILE.y, PILE.width - 2, PILE.height, paints.walnut.face, rounded(10));
-  r.rect(PILE.x + 3, PILE.y + 3, PILE.width - 8, PILE.height - 6, paints.leaf.face, rounded(8));
-  r.rect(9, 119, 146, 90, paints.wood.face, rounded(6));
+  drawFrame(r, PILE.x + 3, PILE.y + 3, PILE.width - 8, PILE.height - 6, frame, 3);
+  drawHollow(r, PILE.x + 3, PILE.y + 3, PILE.width - 8, PILE.height - 6, felt, 8);
+  drawHollow(r, 9, 119, 146, 90, maple);
   for (let i = 0; i < PILE_PLACES.length; i++) {
     drawNest(r, room, PILE_PLACES[i], 0.88);
     drawNest(r, room, GIVEN_BOXES[i], GIVEN_SCALE * 0.94);
   }
   r.rect(TRAY_RECT.x + 2, TRAY_RECT.y + 4, TRAY_RECT.width, TRAY_RECT.height, room.veil, rounded(12));
-  r.rect(TRAY_RECT.x, TRAY_RECT.y, TRAY_RECT.width, TRAY_RECT.height, paints.wood.shade, rounded(12));
-  r.rect(TRAY_RECT.x, TRAY_RECT.y, TRAY_RECT.width, TRAY_RECT.height - 4, paints.wood.face, rounded(12));
+  drawTile(r, TRAY_RECT.x, TRAY_RECT.y, TRAY_RECT.width, TRAY_RECT.height, pale, 12, 4);
   drawFrames(r, room, TRAY_PLACES, TRAY_CELL, 32);
   drawHoles(r, room, TRAY_PLACES, 12.4);
 

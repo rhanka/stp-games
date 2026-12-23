@@ -1,6 +1,8 @@
 /** The 2D view: the whole hedge maze from above, plus the controls shared with the 3D view. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { skyOf } from '../../gl/vivid';
 import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
   cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
@@ -48,7 +50,7 @@ export interface Palette {
 export function createPalette(theme: Theme): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
-  const [blue, orange, , , green, yellow, purple] = theme.pieces;
+  const [blue, orange, , , green, yellow, purple] = theme.vivid;
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
   // Garden colours of our own, told apart by pattern and wing shape first,
@@ -95,7 +97,7 @@ export function createPalette(theme: Theme): Palette {
   return {
     shade,
     light,
-    dusk: mix(theme.background, blue, theme.dark ? 0.08 : 0.22),
+    dusk: mix(skyOf(theme.dark), theme.dark ? dark : theme.vivid[6], theme.dark ? 0.3 : 0.16),
     shadow: withAlpha(dark, 0.28),
     hedge: [shade(green, 0.24), shade(green, 0.32), shade(green, 0.4)] as const,
     hedgeDark: shade(green, 0.58),
@@ -104,8 +106,8 @@ export function createPalette(theme: Theme): Palette {
     pathAlt: mix(ground, green, 0.12),
     glow,
     glowLight: light(glow, 0.5),
-    petal: light(theme.pieces[7], 0.35),
-    petalDark: shade(theme.pieces[7], 0.25),
+    petal: light(theme.vivid[7], 0.35),
+    petalDark: shade(theme.vivid[7], 0.25),
     fireflyBody,
     fireflyFace: light(orange, 0.65),
     fireflyDark: shade(fireflyBody, 0.45),
@@ -397,21 +399,17 @@ function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null): vo
   const { theme } = r;
   r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, p.dusk);
   for (const direction of PAD) {
-    const { x, y, width, height } = padButton(direction);
-    const main = direction === 'up';
-    const down = direction === pressed;
-    const top = down ? y + 3 : y;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 12 });
-    r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, { radius: 12 });
-    if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 12, stroke: 1.5 });
-    const cx = x + width / 2;
-    const cy = top + (height - 3) / 2;
+    const box = padButton(direction);
+    const kept = direction === world.player.desired;
+    const look = kept ? 'strong' : 'ready';
+    const cx = box.x + box.width / 2;
+    const cy = drawButton(r, box, look, direction === pressed, false, 16);
     const [hx, hy] = HEADING[direction];
-    const color = main ? theme.accentText : theme.text;
+    const color = inkOf(theme, look);
     r.line(cx - hx * 11, cy - hy * 11, cx + hx * 4, cy + hy * 4, 5, color);
     r.poly([cx + hx * 14, cy + hy * 14, cx + hx * 2 - hy * 10, cy + hy * 2 + hx * 10, cx + hx * 2 + hy * 10, cy + hy * 2 - hx * 10], color);
     // The kept turn stays marked under its arrow.
-    if (direction === world.player.desired) r.circle(cx, cy + 19, 3.5, main ? theme.accentText : theme.accent);
+    if (kept) r.circle(cx, cy + 19, 3.5, color);
   }
 }
 

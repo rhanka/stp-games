@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, inkOf } from '../../gl/ivory';
+import { drawFrame, drawHollow, drawPlate, drawTable, woodsOf } from '../../gl/wood';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
   TOOLBAR_HEIGHT,
@@ -148,12 +150,12 @@ export function revealedBackground(theme: Theme): Color {
 
 /**
  * Background of a covered cell: the raised surface tinted toward the
- * theme success green, so a covered cell reads clearly apart from the
+ * green of the lawns, so a covered cell reads clearly apart from the
  * pale revealed background in light and dark themes alike (the grass
  * blades on top carry the same distinction by shape).
  */
 export function coveredBackground(theme: Theme): Color {
-  return mix(theme.raised, theme.success, 0.32);
+  return mix(theme.raised, theme.vivid[4], theme.dark ? 0.42 : 0.58);
 }
 
 /**
@@ -179,6 +181,9 @@ function drawUncoverIcon(r: Renderer, cx: number, cy: number, color: Color): voi
   r.circle(cx - 1.5, cy - 2, 6, color, { stroke: 3 });
   r.line(cx + 2.5, cy + 2.5, cx + 8, cy + 8, 3.5, color);
 }
+
+/** The flag on ivory, in both lights. */
+const FLAG: Color = [0.7, 0.2, 0.12, 1];
 
 /** Flag on a pole: the mark tool icon, also used on marked cells. */
 function drawFlagIcon(r: Renderer, cx: number, cy: number, color: Color, flagColor: Color, reach: number): void {
@@ -268,7 +273,8 @@ function drawHedgehog(r: Renderer, cx: number, cy: number, size: number, awake: 
 /** Cursor frame, drawn before the cell it surrounds so no fill or text can cover it. */
 function drawCursorFrame(r: Renderer, x: number, y: number, size: number): void {
   const grow = 3;
-  r.rect(x - grow, y - grow, size + grow * 2, size + grow * 2, r.theme.accent, { radius: 11, stroke: 3.5 });
+  const { mark } = woodsOf(r.theme);
+  r.rect(x - grow, y - grow, size + grow * 2, size + grow * 2, mark, { radius: 11, stroke: 3.5 });
   const d = 4.5;
   const corners: readonly (readonly [number, number])[] = [
     [x - grow, y - grow],
@@ -277,7 +283,7 @@ function drawCursorFrame(r: Renderer, x: number, y: number, size: number): void 
     [x + size + grow, y + size + grow],
   ];
   for (const [cornerX, cornerY] of corners) {
-    r.poly([cornerX, cornerY - d, cornerX + d, cornerY, cornerX, cornerY + d, cornerX - d, cornerY], r.theme.accent);
+    r.poly([cornerX, cornerY - d, cornerX + d, cornerY, cornerX, cornerY + d, cornerX - d, cornerY], mark);
   }
 }
 
@@ -775,49 +781,36 @@ class DemineurGame implements GameInstance {
     segments.forEach(({ tool, label }, index) => {
       const x = TOOLBAR_X + index * (SEGMENT_WIDTH + SEGMENT_GAP);
       const active = this.tool === tool;
-      const ink = active ? theme.accentText : theme.text;
-      r.rect(x, TOOLBAR_Y, SEGMENT_WIDTH, TOOLBAR_HEIGHT, active ? theme.accent : theme.raised, { radius: 12 });
-      r.rect(x, TOOLBAR_Y, SEGMENT_WIDTH, TOOLBAR_HEIGHT, active ? theme.accent : theme.borderStrong, {
-        radius: 12,
-        stroke: active ? 3 : 2,
-      });
+      const look = active ? 'strong' : 'ready';
+      const ink = inkOf(theme, look);
       // Pressed look only while the finger is inside this very segment:
       // lifting anywhere else cancels, and the highlight says so.
       const pressed =
         this.pointer !== null &&
         this.pointer.downSegment === tool &&
         segmentAt(this.pointer.x, this.pointer.y) === tool;
-      if (pressed) {
-        r.rect(
-          x,
-          TOOLBAR_Y,
-          SEGMENT_WIDTH,
-          TOOLBAR_HEIGHT,
-          withAlpha(active ? theme.accentText : theme.accent, 0.25),
-          { radius: 12 },
-        );
-      }
+      const middle = drawButton(r, { x, y: TOOLBAR_Y, width: SEGMENT_WIDTH, height: TOOLBAR_HEIGHT }, look, pressed, false, 14);
       const iconX = x + SEGMENT_WIDTH / 2;
-      const iconY = TOOLBAR_Y + 16;
+      const iconY = middle - 9;
       if (tool === 'uncover') drawUncoverIcon(r, iconX, iconY, ink);
       else drawFlagIcon(r, iconX, iconY, ink, ink, 11);
       const labelSize = fitTextSize(r, label, SEGMENT_WIDTH - 16, 15, MIN_TEXT_SIZE);
-      r.text(label, x + SEGMENT_WIDTH / 2, TOOLBAR_Y + 38, labelSize, ink, {
+      r.text(label, x + SEGMENT_WIDTH / 2, middle + 13, labelSize, ink, {
         baseline: 'middle',
         weight: 'bold',
       });
     });
 
     const counterText = texts.counter(remainingMarks(this.board));
-    r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.raised, { radius: 12 });
-    r.rect(COUNTER_X, TOOLBAR_Y, COUNTER_WIDTH, TOOLBAR_HEIGHT, theme.borderStrong, { radius: 12, stroke: 2 });
-    drawFlagIcon(r, COUNTER_X + 19, TOOLBAR_Y + TOOLBAR_HEIGHT / 2, theme.text, theme.accent, 11);
+    const { ivory } = woodsOf(theme);
+    drawPlate(r, COUNTER_X + 6, TOOLBAR_Y + 4, COUNTER_WIDTH - 6, TOOLBAR_HEIGHT - 8, 10);
+    drawFlagIcon(r, COUNTER_X + 21, TOOLBAR_Y + TOOLBAR_HEIGHT / 2 - 1, ivory.mark, FLAG, 11);
     r.text(
       counterText,
       COUNTER_X + 38,
-      TOOLBAR_Y + TOOLBAR_HEIGHT / 2,
+      TOOLBAR_Y + TOOLBAR_HEIGHT / 2 - 1,
       fitTextSize(r, counterText, COUNTER_WIDTH - 46, 15, MIN_TEXT_SIZE),
-      theme.text,
+      ivory.mark,
       { align: 'left', baseline: 'middle', weight: 'bold' },
     );
   }
@@ -914,17 +907,13 @@ class DemineurGame implements GameInstance {
     const aimlessBoardPress =
       this.pointer !== null && this.pointer.downSegment === 'board' && this.pointer.aim === null;
 
-    r.clear(theme.background);
+    const woods = woodsOf(theme);
+    drawTable(r);
     this.drawToolbar(r);
 
     const pad = 6;
-    r.rect(layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, theme.surface, {
-      radius: 16,
-    });
-    r.rect(layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, theme.border, {
-      radius: 16,
-      stroke: 2,
-    });
+    drawFrame(r, layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, woods.frame, 6, 12);
+    drawHollow(r, layout.left - pad, layout.top - pad, layout.width + pad * 2, layout.height + pad * 2, woods.walnut, 7);
 
     const revealedBg = revealedBackground(theme);
     const coveredBg = coveredBackground(theme);
@@ -937,7 +926,13 @@ class DemineurGame implements GameInstance {
 
       const revealed = this.board.revealed[index];
       r.rect(rect.x, rect.y, rect.size, rect.size, revealed ? revealedBg : coveredBg, { radius: 9 });
-      r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.borderStrong, 0.55), { radius: 9, stroke: 1.5 });
+      if (revealed) {
+        // Earth, lower than the grass around it.
+        r.rect(rect.x + 1, rect.y, rect.size - 2, 3, woods.shades[1], { radius: 1.5 });
+      } else {
+        r.rect(rect.x + 4, rect.y + 1.5, rect.size - 8, 1.6, woods.shine, { radius: 0.8 });
+        r.rect(rect.x + 1.5, rect.y + rect.size - 4.5, rect.size - 3, 4.5, woods.shades[1], { radius: 2.2 });
+      }
       if (aiming === index) {
         r.rect(rect.x, rect.y, rect.size, rect.size, withAlpha(theme.accent, 0.25), { radius: 9 });
       }

@@ -18,6 +18,7 @@ vi.mock('../gl/renderer', () => ({
     resize(...args: unknown[]) { calls.push({ name: 'resize', args }); }
     setFree(...args: unknown[]) { calls.push({ name: 'setFree', args }); }
     frame(...args: unknown[]) { calls.push({ name: 'frame', args }); }
+    ready() { return true; }
     newRound() { calls.push({ name: 'newRound', args: [] }); }
     level = 'medium';
     dispose() {}

@@ -1,6 +1,11 @@
-import type { TextOptions } from './types';
+import type { TextOptions, Theme } from './types';
 
 type Weight = NonNullable<TextOptions['weight']>;
+export type Families = Pick<Theme, 'fontFamily' | 'titleFamily' | 'labelFamily'>;
+
+/** The CSS font of a weight. The title font has one weight, 400: bold, the browser would thicken it. */
+export const fontOf = (families: Families, weight: Weight, size: number): string =>
+  `${weight === 'bold' || weight === 'label' ? 700 : 400} ${size}px ${families[weight === 'title' ? 'titleFamily' : weight === 'label' ? 'labelFamily' : 'fontFamily']}`;
 
 export interface Slot { x: number; y: number }
 
@@ -50,7 +55,7 @@ const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.
 const split = (value: string): string[] =>
   segmenter ? Array.from(segmenter.segment(value), (part) => part.segment) : [...value];
 
-/** Glyphs drawn from the system fonts with a 2D canvas, then uploaded on demand to one texture. */
+/** Glyphs drawn from the fonts of the system and of the theme with a 2D canvas, then uploaded on demand to one texture. */
 export class GlyphAtlas {
   readonly texture: WebGLTexture;
   private readonly gl: WebGL2RenderingContext;
@@ -59,11 +64,15 @@ export class GlyphAtlas {
   private readonly glyphs = new Map<string, Glyph | null>();
   private readonly advances = new Map<string, number>();
   private readonly verticals = new Map<Weight, { cap: number; ascent: number; descent: number }>();
-  private family: string;
+  private families: Families;
+  /** A font of the theme that comes later than the first text: what was drawn without it is forgotten. */
+  private stale = false;
+  private readonly onFonts = () => void (this.stale = true);
 
-  constructor(gl: WebGL2RenderingContext, family: string) {
+  constructor(gl: WebGL2RenderingContext, families: Families) {
     this.gl = gl;
-    this.family = family;
+    this.families = families;
+    document.fonts?.addEventListener('loadingdone', this.onFonts);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SCRATCH;
     this.context = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -77,12 +86,21 @@ export class GlyphAtlas {
     this.clear();
   }
 
-  setFamily(family: string) {
-    if (family === this.family) return;
-    this.family = family;
+  /** Before a frame. Returns true when the texts have to be drawn again, even the same ones. */
+  setFamilies(families: Families): boolean {
+    const same = (['fontFamily', 'titleFamily', 'labelFamily'] as const).every((name) => families[name] === this.families[name]);
+    this.families = families;
+    if (same && !this.stale) return false;
+    this.stale = false;
     this.advances.clear();
     this.verticals.clear();
     this.clear();
+    return true;
+  }
+
+  dispose() {
+    document.fonts?.removeEventListener('loadingdone', this.onFonts);
+    this.gl.deleteTexture(this.texture);
   }
 
   /** Forgets every glyph. Pending quads must be drawn first. */
@@ -154,6 +172,6 @@ export class GlyphAtlas {
   }
 
   private setFont(size: number, weight: Weight) {
-    this.context.font = `${weight === 'bold' ? 700 : 400} ${size}px ${this.family}`;
+    this.context.font = fontOf(this.families, weight, size);
   }
 }

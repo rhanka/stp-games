@@ -21,13 +21,13 @@ export const fr = {
   reload: 'Recharger la page',
   update: 'Mettre à jour maintenant',
   largeGame: 'Ce grand jeu se télécharge une fois. Il se joue ensuite sans connexion, et se retire à la fin de la liste des jeux.',
-  notHere: 'Pas de connexion, et ce jeu n’est pas encore sur cet appareil. Reconnectez-vous, ou choisissez un autre jeu.',
-  partNotHere: 'Pas de connexion, et ce choix n’est pas encore sur cet appareil. Reconnectez-vous, ou faites un autre choix.',
+  notHere: 'Pas de connexion, et ce jeu n’est pas encore sur cet appareil. Reconnecte-toi, ou choisis un autre jeu.',
+  partNotHere: 'Pas de connexion, et ce choix n’est pas encore sur cet appareil. Reconnecte-toi, ou fais un autre choix.',
   offline: 'La connexion s’est interrompue. Ce qui est déjà téléchargé est gardé.',
   replaced: 'Le site a changé depuis l’ouverture de cette page : ce jeu a besoin de la nouvelle version.',
-  full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Vous pouvez retirer un grand jeu à la fin de la liste des jeux.`,
-  broken: 'Ce jeu n’a pas pu démarrer. Rechargez la page pour réessayer.',
-  brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessayez, ou rechargez la page.',
+  full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Tu peux retirer un grand jeu à la fin de la liste des jeux.`,
+  broken: 'Ce jeu n’a pas pu démarrer. Recharge la page pour réessayer.',
+  brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
 
   // Catalogue
   toDownload: (total: number) => `À télécharger : ${taille(total)}`,
@@ -42,7 +42,7 @@ export const fr = {
   part: (stored: number, total: number) => `${taille(stored)} sur ${taille(total)}`,
   remove: 'Retirer',
   removeGame: (game: string) => `Retirer ${game}`,
-  removed: (game: string) => `${game} est retiré de cet appareil. Vos notes et vos réglages restent.`,
+  removed: (game: string) => `${game} est retiré de cet appareil. Tes notes et tes réglages restent.`,
 };
 
 export type Texts = typeof fr;

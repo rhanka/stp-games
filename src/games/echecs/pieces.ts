@@ -6,6 +6,7 @@
  * Black on a wide angular foot marked with a diamond.
  */
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { woodsOf } from '../../gl/wood';
 import { BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, kindOf, type Kind } from './rules';
 
 type Shape =
@@ -141,6 +142,7 @@ export function drawPiece(r: Renderer, piece: number, cx: number, cy: number, si
   const scale = size / 100;
   const { body, details } = DRAWINGS[kindOf(piece)];
   const foot = isWhite ? WHITE_FOOT : BLACK_FOOT;
+  r.rect(cx - 30 * scale, cy + 30 * scale, 62 * scale, 16 * scale, woodsOf(r.theme).shades[1], { radius: 8 * scale });
   for (const shapes of [body, foot]) for (const shape of shapes) drawShape(r, shape, cx, cy, scale, OUTLINE, outline);
   for (const shapes of [body, foot]) for (const shape of shapes) drawShape(r, shape, cx, cy, scale, 0, fill);
   for (const shape of details) drawShape(r, shape, cx, cy, scale, 0, outline);

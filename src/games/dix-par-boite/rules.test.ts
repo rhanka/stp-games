@@ -19,7 +19,10 @@ const expectGood = (day: Day, level: Level) => {
   const orders = day.events.filter(({ kind }) => kind === 'order').map(({ n }) => n);
   expect(new Set(orders).size).toBe(orders.length);
   orders.forEach((n, i) => expect(within(n, ordersAt(rule, i, orders.length))).toBe(true));
-  if (level !== '20') {
+  // The number of the name of the level is asked for at most once, by the last customer: always at 20 and at 100.
+  expect(orders.slice(0, -1).every((n) => n < Number(level))).toBe(true);
+  if (level === '20') expect(orders.at(-1)).toBe(20);
+  else {
     // The numbers grow at each order, up to the one of the name of the level, or close to it: only that one is a round number.
     const top = Number(level);
     orders.forEach((n, i) => expect(n).toBeGreaterThan(i ? orders[i - 1] : 0));
