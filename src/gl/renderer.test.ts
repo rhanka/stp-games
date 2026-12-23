@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
+import { SceneRenderer } from '../gl3d/renderer';
 import { GLRenderer } from './renderer';
 
 /** Position, place in the box, box, colour, kind. */
@@ -19,7 +20,7 @@ function setup(context: object | null) {
   const onLost = vi.fn();
   const onRestore = vi.fn();
   const create = (scene = false) => new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, scene, onLost, onRestore,
+    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, scene: scene ? SceneRenderer : undefined, onLost, onRestore,
   });
   return { canvas, create, onLost, onRestore };
 }

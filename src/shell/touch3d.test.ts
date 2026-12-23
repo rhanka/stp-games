@@ -17,6 +17,7 @@ import { kindOf, squareFrom } from '../games/echecs/rules';
 import { GLRenderer } from '../gl/renderer';
 import { columnX, rowZ } from '../gl3d/board/board';
 import { multiply, transformPoint } from '../gl3d/matrix';
+import { SceneRenderer } from '../gl3d/renderer';
 import type { MutableVec3 } from '../gl3d/types';
 import { placeBoard } from './placeBoard';
 
@@ -116,7 +117,7 @@ function look({ view }: Board, game: Game, [width, height]: readonly [number, nu
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext: () => gl });
   const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view, theme: darkTestTheme, reducedMotion: false, scene: true, onLost: () => {}, onRestore: () => {},
+    view, theme: darkTestTheme, reducedMotion: false, scene: SceneRenderer, onLost: () => {}, onRestore: () => {},
   });
   renderer.resize(width, height, 2, box);
   renderer.frame((r) => game.render(r), game.view.shown.peek() === '2d' ? undefined : (r3) => game.render3d(r3));

@@ -122,7 +122,12 @@ export interface GameCover {
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
 }
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance; cover?: GameCover }
+export interface GameModule {
+  meta: GameMeta;
+  create(ctx: GameContext): GameInstance;
+  cover?: GameCover;
+  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+}
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
@@ -176,7 +181,8 @@ Commit messages are in English and carry no attribution to an AI or an agent.
 
 Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
 meshes, orthographic or perspective camera, moods (linear light, tone curve, backdrop, haze), cast shadows, picking from screen to board.
-A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
+A game with a `render3d` gives the shared renderer in its module, `scene: SceneRenderer`: this import loads it with the game, since it is not in
+the page ([LOADING.md](LOADING.md)). A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
 The canvas of a 3D game covers the whole screen, behind the header and the message; `meta.view` stays the box where the game is laid out.
 Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the

@@ -8,6 +8,7 @@ import { signal } from '@preact/signals';
 import type { GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import type { Color, Renderer } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
+import { SceneRenderer } from '../../gl3d/renderer';
 import {
   BALL_RADIUS,
   HEIGHT,
@@ -357,6 +358,6 @@ function createInstance(
   };
 }
 
-const gameModule: GameModule = { meta, create: createInstance };
+const gameModule: GameModule = { meta, create: createInstance, scene: SceneRenderer };
 export default gameModule;
 

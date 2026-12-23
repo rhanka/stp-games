@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
 import { type GameModule, showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
+import { SceneRenderer } from '../gl3d/renderer';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
@@ -83,6 +84,10 @@ for (const [path, module] of Object.entries(modules)) {
       expect(game.atRest!(), 'in the middle of a move').toBe(false);
     });
 
+    it.runIf(module.scene)('draws a scene, since it brings the 3D renderer', () => {
+      expect(variants.some((options) => module.create(createTestContext({ meta, options })).render3d)).toBe(true);
+    });
+
     it.runIf(meta.tutorial)('has a tutorial that the real game completes', () => {
       expect(checkTutorial(module)).toEqual([]);
     });
@@ -104,6 +109,8 @@ for (const [path, module] of Object.entries(modules)) {
           expect(JSON.stringify(r.calls)).toBe(first);
           expect(r.calls.length).toBeGreaterThan(0);
           if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
+          // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
+          if (game.render3d) expect(module.scene, 'a game with a scene gives the 3D renderer').toBe(SceneRenderer);
           if (showsScene(game)) {
             // The 2D calls lie over the scene: a clear would erase it.
             expect(r.calls.some((call) => call.method === 'clear')).toBe(false);

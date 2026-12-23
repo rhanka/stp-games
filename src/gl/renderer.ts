@@ -1,5 +1,4 @@
-import { SceneRenderer } from '../gl3d/renderer';
-import { pixelRatioFor } from '../gl3d/quality';
+import type { SceneRenderer } from '../gl3d/renderer';
 import type { Area, Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
 import { link } from './program';
@@ -63,8 +62,8 @@ export interface GLRendererInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
-  /** Adds the depth buffer and the 3D renderer that `frame` needs to draw a scene. */
-  scene?: boolean;
+  /** The 3D renderer that `frame` needs to draw a scene, given by the game: it is not in the page. It adds the depth buffer. */
+  scene?: typeof SceneRenderer;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
   /**
@@ -113,7 +112,7 @@ export class GLRenderer implements Renderer {
 
   /** Throws when WebGL2 is not available or the scene cannot be built, and then leaves nothing on the context. */
   constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene === true });
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene !== undefined });
     if (!gl) throw new Error('WebGL2 is not available');
     this.canvas = canvas;
     this.gl = gl;
@@ -126,7 +125,7 @@ export class GLRenderer implements Renderer {
     this.onSimple = init.onSimple;
     try {
       this.setup();
-      if (init.scene) this.scene = new SceneRenderer(gl, init);
+      if (init.scene) this.scene = new init.scene(gl, init);
       this.tellSimple();
     } catch (error) {
       this.release();
@@ -152,7 +151,7 @@ export class GLRenderer implements Renderer {
    */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas) {
     this.fitted = [cssWidth, cssHeight, pixelRatio, box];
-    const ratio = this.scene ? pixelRatioFor(this.scene.quality, cssWidth, cssHeight, pixelRatio) : pixelRatio;
+    const ratio = this.scene?.pixelRatioFor(cssWidth, cssHeight, pixelRatio) ?? pixelRatio;
     const width = Math.max(1, Math.round(cssWidth * ratio));
     const height = Math.max(1, Math.round(cssHeight * ratio));
     const dots = width / cssWidth;

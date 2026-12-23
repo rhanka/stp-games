@@ -6,7 +6,7 @@ import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
 import { EVENING, GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
-import { eyeOf, headingOf, widen } from './renderer';
+import { eyeOf, headingOf, SceneRenderer, widen } from './renderer';
 import { lathe } from './shapes';
 import type { MutableVec3, Renderer3D, SceneLook } from './types';
 
@@ -52,7 +52,7 @@ function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fake
   const getContext = vi.fn(() => gl);
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
   const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: VIEW, theme: testTheme, reducedMotion: false, scene, onLost: () => {}, onRestore: () => {}, onSimple,
+    view: VIEW, theme: testTheme, reducedMotion: false, scene: scene ? SceneRenderer : undefined, onLost: () => {}, onRestore: () => {}, onSimple,
   });
   renderer.resize(100, 200, 2);
   const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));

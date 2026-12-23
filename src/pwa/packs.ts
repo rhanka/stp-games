@@ -75,6 +75,18 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
   }));
 }
 
+/**
+ * The 3D part: the shared 3D renderer, its shaders, and all that they need beside the page. The games in 3D import it, so it is in the list of
+ * each of them. The build stops when the page itself loads it.
+ */
+export function findScene(bundle: Bundle): string[] {
+  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/gl3d/renderer.ts')));
+  if (!start) return [];
+  const core = findCore(bundle);
+  if (core.has(start)) throw new Error(`The page loads the 3D renderer, in ${start}`);
+  return [...reach(bundle, [start], false, core)];
+}
+
 /** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
 export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
@@ -90,8 +102,11 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
 }
 
 const KB = 1000;
-/** Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS. */
-export const LIMITS = { core: 130 * KB, light: 40 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+/**
+ * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
+ * `scene` is the 3D part, counted once: neither in the page nor in the games that need it.
+ */
+export const LIMITS = { core: 130 * KB, scene: 20 * KB, light: 40 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -117,11 +132,12 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>) =>
   [...findCore(bundle).add('index.html')].reduce((total, path) => total + sizeIn(sizes, path), 0);
 
 /**
- * The table of the sizes. A limit that is exceeded stops the build. The limit of a game applies to all that it needs beside the page, with
- * what it shares with others; what several games share is also shown apart, once.
+ * The table of the sizes. A limit that is exceeded stops the build. The limit of a game applies to all that it needs beside the page and the
+ * 3D part, which has its own, with what it shares with others; what several games share is also shown apart, once.
  */
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
+  scene: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -131,9 +147,10 @@ export function checkBudgets(
     if (limit !== undefined && size > limit) wrong.push(`${name.trim()}: ${size} bytes, over the limit of ${limit}`);
     return `${name.padEnd(28)} ${kB(size).padStart(8)}${limit === undefined ? '' : ` / ${limit / KB}`} kB${note}`;
   };
-  const all = [...packs.values()].flat();
+  const beside = (files: readonly string[]) => files.filter((path) => !scene.includes(path));
+  const all = [...packs.values()].flatMap(beside);
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), line('pictures', sum(later))];
+  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), line('pictures', sum(later))];
   const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
   if (images.length > 0) {
     // A device shows one light at a time, but keeps both.
@@ -147,13 +164,13 @@ export function checkBudgets(
   }
   table.push(line('shared by several games', sum(shared)));
   for (const { id, weight = 'light' } of games) {
-    const files = packs.get(id)!;
+    const files = beside(packs.get(id)!);
     const own = sum(files.filter((path) => !shared.has(path)));
     const limit = weight === 'light' && Object.hasOwn(OWN_LIMITS, id) ? OWN_LIMITS[id] : LIMITS[weight];
     table.push(line(`${id} (${weight})`, sum(files), limit, `, ${kB(own)} of its own`));
     for (const path of files) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
   }
-  table.push(line('all the games, once', sum(new Set(all))));
+  table.push(line('all the games, once', sum(new Set([...scene, ...all]))));
   if (wrong.length > 0) throw new Error(`Too large to download:\n${wrong.join('\n')}`);
   return table.join('\n');
 }
@@ -162,10 +179,10 @@ export function checkBudgets(
  * Written in the page: a page always knows the files of its own version, even once the site has another one.
  * A file that several games share is described once.
  */
-export function packsMeta(packs: readonly Pack[]): string {
+export function packsMeta(packs: readonly Pack[], scene: readonly string[] = []): string {
   const files = new Map(packs.flatMap((pack) => pack.files.map((file) => [file[0], file] as const)));
   const places = new Map([...files.keys()].map((path, index) => [path, index]));
-  const list: PackList = { files: [...files.values()], games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
+  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
   const content = JSON.stringify(list).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
   return `<meta name="packs" content='${content}'>`;
 }
