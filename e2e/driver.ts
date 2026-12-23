@@ -293,10 +293,7 @@ export class Driver {
    * pixels most of the time of the check. Blank everywhere: the game did not draw at its new size.
    */
   async expectPartsDrawn(where: string) {
-    await this.expectDrawnIn((await this.board.boundingBox())!, where);
-  }
-
-  private async expectDrawnIn({ x, y, width, height }: Box, where: string) {
+    const { x, y, width, height } = (await this.board.boundingBox())!;
     const spots = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75], [0.5, 0.15], [0.5, 0.85], [0.15, 0.5], [0.85, 0.5]];
     for (const [across, down] of spots) {
       const clip = { x: x + across * width - PART / 2, y: y + down * height - PART / 2, width: PART, height: PART };
@@ -621,14 +618,19 @@ export class Driver {
     expect(panel.height, `${shown}: the texts have their room`).toBeGreaterThanOrEqual(height * 0.4);
   }
 
-  /** The picture of a story is drawn, without what the page writes over it, which would pass for a drawing. */
+  /**
+   * The picture of a story is drawn, without what the page writes over it, which would pass for a drawing. Three questions and no more: on a slow runner that
+   * draws in software, each one waits for the frame that goes on, up to five seconds.
+   */
   async expectSceneDrawn(where: string) {
     const over = (visibility: '' | 'hidden') => this.page.evaluate((value) => {
       for (const element of document.querySelectorAll<HTMLElement>('.play-bar, .n-panel')) element.style.visibility = value;
+      const { x, y, width, height } = document.querySelector('.stage')!.getBoundingClientRect();
+      return { x, y, width, height };
     }, visibility);
-    await over('hidden');
+    const clip = await over('hidden');
     try {
-      await this.expectDrawnIn((await this.page.locator('.stage').boundingBox())!, where);
+      if (drawnShare(decodePng(await this.page.screenshot({ clip }))) <= 0.005) throw new Error(`${where}: the picture is blank`);
     } finally {
       await over('');
     }
