@@ -89,7 +89,7 @@ export async function settled(page: Page) {
 }
 
 export class Driver {
-  /** The longest time that expectInputHasEffect can take, in milliseconds. */
+  /** The longest time that expectInputHasEffect can take, and expectDrawn too, in milliseconds. */
   readonly effectLimit: number;
   /** What the player did, in order. The visual QA reads and empties it. */
   readonly actions: string[] = [];
@@ -200,9 +200,30 @@ export class Driver {
     }
   }
 
+  /**
+   * Looks until something is drawn. A slow runner took 6.2 s for one look: a look that takes most of the time says nothing about the
+   * canvas, and the failure says so. The canvas is blank when it was still seen blank in the second half of the time.
+   */
   async expectDrawn() {
-    // A share of 0.5 % is already a few small shapes. Without the message: its shadow on a blank canvas is not a drawing.
-    await expect.poll(async () => drawnShare((await this.look('without the message')).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+    const start = Date.now();
+    const inSeconds = (milliseconds: number) => `${(milliseconds / 1000).toFixed(1)} s`;
+    let looks = 0;
+    for (;;) {
+      const asked = Date.now();
+      const failure = () => {
+        const last = Date.now() - asked;
+        if (last > this.effectLimit / 2) return `the look at the canvas is too slow: not done after ${inSeconds(last)}, with ${looks} done before it`;
+        return `the canvas is blank: seen ${looks} times in ${inSeconds(asked - start)}`;
+      };
+      const left = start + this.effectLimit - asked;
+      if (left <= 0) throw new Error(failure());
+      // Without the message: its shadow on a blank canvas is not a drawing. No other limit: that of Playwright would not say what was slow.
+      const { pixels } = await within(left, this.look('without the message', 0), failure);
+      // A share of 0.5 % is already a few small shapes.
+      if (drawnShare(pixels) > 0.005) return;
+      looks++;
+      await this.page.waitForTimeout(250);
+    }
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
@@ -563,15 +584,16 @@ export class Driver {
   /**
    * The status and the box of the game. The message lies beside the box on a phone, but its shadow falls on it, and it goes over it on a wide
    * screen: the comparisons of pixels that it would disturb ask for a box without it, and say why. All else sees it.
+   * `timeout` is for each step, in milliseconds, 0 for none: that of the configuration by default.
    */
-  private async look(message: 'as it is' | 'without the message' = 'as it is'): Promise<Look> {
+  private async look(message: 'as it is' | 'without the message' = 'as it is', timeout?: number): Promise<Look> {
     if (message === 'as it is') return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
     const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
       document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
       return status.textContent;
-    }, shown ? '' : 'hidden');
+    }, shown ? '' : 'hidden', { timeout });
     const status = await showMessage(false);
-    const pixels = decodePng(await this.board.screenshot());
+    const pixels = decodePng(await this.board.screenshot({ timeout }));
     await showMessage(true);
     return { status, pixels };
   }
