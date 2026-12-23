@@ -10,6 +10,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   // A light clockwork, for words, numbers and ways to find.
   sudoku: 'horloge',
   demineur: 'horloge',
+  'un-chat-par-jardin': 'jardin',
   'mot-mystere': 'horloge',
   'jardin-des-nombres': 'horloge',
   labyrinthe: 'horloge',
