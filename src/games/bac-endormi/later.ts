@@ -1,11 +1,86 @@
-/** The crossing, the feast and what is looked at closer: loaded while the round goes, and kept offline with the game. */
+/** The oven, the crossing, the feast and what is looked at closer: loaded while the round goes, and kept offline with the game. */
 import type { Color, Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, type Lit, oval, planks, ridge, shadeAcross, shadeDown, strand, vignette, water, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
-import { bell, BLACK_WATER, COLOURS, DARK, DEEP, duck, DUSK, EMBER, ferry, garland, IRON, lily, PAPER, player, reeds, RIM, sign, sky, wall, WIDE } from './pictures';
+import { bank, bell, BLACK_WATER, CLOTHS, COLOURS, DARK, DEEP, duck, DUSK, EMBER, farBank, ferry, flags, garland, IRON, lily, OFF, PAPER, player, reeds, RIM, river, sign, sky, wall, WIDE } from './pictures';
 
-// 1. On board, then the other bank
+// 1. The oven, on board, then the other bank
+
+const four: Picture = {
+  spots: {
+    gants: { x: 160, y: 78, width: 54, height: 74 },
+    mat: { x: 256, y: 58, width: 80, height: 122 },
+  },
+  draw(r, see) {
+    const HORIZON = 116;
+    sky(r, HORIZON, see);
+    farBank(r, HORIZON);
+    river(r, HORIZON, see);
+    bank(r, 150);
+    garland(r, [120, 50], [296, 40], 16, 8, 5, OFF);
+    garland(r, [296, 40], [520, 60], 18, 8, 5, OFF);
+    // The oven: a dome of bricks, and its fire.
+    oval(r, 78, 182, 92, 9, [0, 0, 0, 0.45]);
+    const [cx, base] = [78, 182];
+    for (let row = 0; row < 16; row++) {
+      const y = base - row * 7.4;
+      const half = 80 * Math.sqrt(Math.max(0.02, 1 - ((row * 7.4) / 115) ** 2));
+      for (let i = -9; i < 9; i++) {
+        const x = cx + (i + (row % 2) / 2) * 10;
+        if (x + 10 < cx - half || x > cx + half) continue;
+        const [from, to] = [Math.max(x, cx - half), Math.min(x + 9.3, cx + half)];
+        if (to <= from) continue;
+        const light = Math.max(0, 1 - Math.hypot(x - cx, y - 150) / 70);
+        r.rect(from, y - 6.7, to - from, 6.4, blend(blend(ink('#7a4a3a'), ink('#2a1d24'), 0.25 + 0.5 * ((x - cx + half) / (2 * half)) + 0.15 * grain(row * 20 + i, 9)), EMBER, light * 0.4));
+      }
+    }
+    oval(r, cx, 152, 32, 27, ink('#241419'));
+    r.rect(cx - 32, 152, 64, 30, ink('#241419'));
+    const flicker = 0.85 + 0.15 * Math.sin(see.time * 6) * Math.sin(see.time * 3.7);
+    glow(r, cx, 168, 105, ink('#ff8a3c'), 0.6 * flicker);
+    for (let i = 0; i < 9; i++) {
+      const high = 14 + 16 * grain(i, 71) * (0.75 + 0.25 * Math.sin(see.time * 5 + i * 2));
+      const x = cx - 22 + i * 5.5;
+      r.poly([x - 5, 178, x + 5, 178, x + 1.5 * Math.sin(see.time * 4 + i), 178 - high], ink(i % 2 ? '#ffb84d' : '#ff7f3a', 0.9));
+    }
+    r.rect(cx - 27, 176, 54, 5, ink('#3a2018'), { radius: 2 });
+    r.rect(cx - 48, 180, 96, 8, ink('#6b4a40'), { radius: 1 });
+    r.rect(cx + 18, 40, 16, 40, ink('#4c302d'));
+    for (let i = 0; i < 5; i++) r.circle(cx + 28 + Math.sin(see.time * 0.5 + i) * 6 + i * 4, 30 - i * 15, 8 + i * 4, [0.75, 0.68, 0.75, 0.10]);
+    // The gloves on their peg.
+    r.rect(180, 60, 12, 124, ink('#59402f'));
+    r.line(180.5, 60, 180.5, 184, 1.2, faded(RIM, 0.8));
+    if (!see.has('gants')) {
+      r.line(178, 88, 200, 84, 6, ink('#d9ab70'));
+      r.line(178, 87, 200, 83, 1.2, ink('#ffe6b8'));
+      strand(r, [[192, 86], [180, 102]], 1.2, PAPER);
+      strand(r, [[192, 86], [200, 104]], 1.2, PAPER);
+      for (const [x, tilt] of [[178, 0.12], [201, -0.12]] as const) {
+        oval(r, x, 122, 9.5, 18, ink('#a24838'), tilt);
+        oval(r, x - 2, 121, 6, 14, ink('#cb6a50'), tilt);
+        oval(r, x + 9, 119, 3.8, 9, ink('#a24838'), tilt - 0.5);
+        r.rect(x - 8.5, 102, 17, 7, PAPER, { radius: 2 });
+      }
+    } else r.circle(186, 87, 3.2, DARK);
+    // The mast.
+    r.line(262, 190, 262, -40, 5, ink('#4d382c'));
+    r.line(260.4, 190, 260.4, -40, 1, faded(RIM, 0.8));
+    if (see.has('mat')) flags(r, 265, 58, 54, 27, see);
+    else {
+      strand(r, bend([264, 40], [274, 110], [266, 160]), 1, PAPER);
+      r.rect(280, 160, 60, 22, ink('#53392a'), { radius: 2 });
+      // In no useful order: the clues give it, never the crate.
+      ['feuille', 'soleil', 'vague', 'oiseau'].forEach((which, i) => {
+        r.rect(282 + i * 14, 138 + (i % 2) * 3, 13, 26, ink(CLOTHS[which]), { radius: 2 });
+        r.rect(282 + i * 14, 138 + (i % 2) * 3, 4, 26, [1, 0.9, 0.75, 0.18], { radius: 2 });
+        sign(r, which, 288.5 + i * 14, 150 + (i % 2) * 3, 4.6, which === 'oiseau' ? ink('#26304d') : ink('#fff0cf'));
+      });
+      planks(r, 278, 162, 64, 22, ink('#7a5539'), 3);
+    }
+    vignette(r, DEEP);
+  },
+};
 
 /** On board: the river goes by, crooked as long as the weight is badly shared. */
 function deck(r: Renderer, see: Seen, horizon: number) {
@@ -285,5 +360,5 @@ const closer: Record<string, Picture> = {
   },
 };
 
-const later: Later = { avant, arriere, fete, ...closer };
+const later: Later = { four, avant, arriere, fete, ...closer };
 export default later;

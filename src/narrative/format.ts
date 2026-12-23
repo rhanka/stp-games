@@ -43,6 +43,8 @@ export interface Staging {
   rest?: { scene: string; text: Text };
   /** What the hand does, by step. */
   moves?: Record<string, Move>;
+  /** Written by the build, never by hand: the steps after which the texts of the later file are needed. */
+  cut?: string[];
 }
 
 export interface Clock {
@@ -81,9 +83,22 @@ export interface Move {
   alt?: Text;
   /** For `move`: what the light must find in the picture. `x` and `y` go from 0 to 100. */
   finds?: { x: number; y: number; name: Text }[];
+  /** For `move`: the thing goes to the place found instead of a light, by the hand (`reach`) or thrown from `from` (`throw`). */
+  how?: 'reach' | 'throw';
+  from?: { x: number; y: number };
   /** For `listen`: the sequence, which is also shown. */
-  notes?: ('long' | 'short' | 'rest')[];
+  notes?: (Tone | 'rest')[];
+  /** For `listen`: a light and not a sound. */
+  watch?: true;
+  /** For the options of a question in `beats`, in their order. Without it: long, then short. */
+  tones?: Tone[];
+  /** For taps: what is left once the open ones have emptied theirs, shown when all the clues are known. */
+  weighs?: { full: number; of: Record<string, number> };
+  /** For a question in `dials`: discs or handles that a finger turns, in the place of the drums. The icons are those of the options, or of the slots. */
+  control?: 'discs' | 'taps';
 }
+
+export type Tone = 'long' | 'short' | 'low' | 'middle' | 'high';
 
 export interface Quest extends Named { readonly start?: Condition; readonly done: Condition }
 

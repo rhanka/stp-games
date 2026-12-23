@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readOwn, readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCore, findLater, findLaters, findPacks, findPainter, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCore, findLater, findLaters, findPacks, findPainter, findParts, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -134,6 +134,22 @@ it('counts apart what a game shows later, which the page asks for by itself', ()
   expect(() => findLaters(foreign, ['b'])).toThrow('the code of the game a later');
 });
 
+it('counts a story in one language, and tells a page the files of its own', () => {
+  const story = (language: string, rest = '') => chunk({ facadeModuleId: `/home/me/stp-games/src/games/a/scenario.json?language=${language}${rest}` });
+  const told: Bundle = { ...bundle, 'assets/fr-aaaaaaaa.js': story('fr'), 'assets/en-aaaaaaaa.js': story('en'), 'assets/frrest-aaaaaaaa.js': story('fr', '&rest'), 'assets/enrest-aaaaaaaa.js': story('en', '&rest') };
+  const stories = findStories(told);
+  expect([...stories.values()].sort()).toEqual(['en', 'en', 'fr', 'fr']);
+  expect(findLaters(told, ['a']).get('a, texts later')).toEqual(['assets/frrest-aaaaaaaa.js', 'assets/enrest-aaaaaaaa.js']);
+  const files = ['a', 'fr', 'en'];
+  const sizes = new Map([['a', 1000], ['fr', 3000], ['en', 2000]]);
+  const languages = new Map([['fr', 'fr'], ['en', 'en']] as const);
+  expect(checkBudgets(1, [{ id: 'a' }], new Map([['a', files]]), sizes, [], [], undefined, [], undefined, languages)).toContain('4.0 / 40 kB');
+  const packs = [{ id: 'a', files: files.map((path) => [path, path, 1] as const), only: { fr: ['fr'], en: ['en'] } }];
+  const content = /content='([^']*)'/.exec(packsMeta(packs))![1];
+  const namesIn = (language: 'fr' | 'en') => readPacks(content, language)![0].files.map(([path]) => path);
+  expect([namesIn('fr'), namesIn('en')]).toEqual([['a', 'fr'], ['a', 'en']]);
+});
+
 it('accepts a size at the limit and stops the build above it', () => {
   const packs = new Map([['a', ['assets/a.js']], ['b', ['assets/b.js', 'assets/b.bin']]]);
   const games = [{ id: 'a' }, { id: 'b', weight: 'large' as const }];
@@ -224,7 +240,7 @@ it('counts the painted pictures light by light, each one within the limit of its
 it('counts the boxes that the games draw apart from the painted pictures, file by file', () => {
   const check = (shelf = 9000, painter = 5000) => {
     const sizes = new Map([['assets/_virtual_shelf-cartes-2-fr-aB_-1234.js', shelf], ['assets/_virtual_shelf-calcul-aB_-1234.js', 700], ['assets/solidPainter-aB_-1234.js', painter], ['assets/box-a-aB_-1234.webp', 4000]]);
-    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()], [], new Map(), [], new Map(), ['assets/solidPainter-aB_-1234.js']).replace(/ +/g, ' ');
+    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()], [], new Map(), [], new Map(), new Map(), ['assets/solidPainter-aB_-1234.js']).replace(/ +/g, ' ');
   };
   expect(check()).toContain('\n painted, by day 4.0 / 280 kB\n');
   expect(check()).toContain('\nboxes drawn by the games 9.7 kB\n their painter 5.0 / 6 kB\n shelf-cartes-2-fr 9.0 / 15 kB\n shelf-calcul 0.7 / 15 kB\n');
