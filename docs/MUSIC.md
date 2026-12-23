@@ -40,9 +40,10 @@ small tune, so that a long rally is not one note repeated.
 | Games | World | Effects |
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
+| Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
-| Aligne 4, Reversi | Jardin d’hiver | Not yet |
+| Reversi | Jardin d’hiver | Not yet |
 | Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe, Dix par boîte | La petite horloge | Not yet |
 | Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
 | Bond par bond, Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
