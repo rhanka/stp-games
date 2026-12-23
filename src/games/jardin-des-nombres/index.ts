@@ -205,6 +205,8 @@ export function layoutButton(r: Renderer, rect: ButtonRect, label: string, icon:
   };
 }
 
+/** In the place of the sum, as long as no tile is chosen. */
+const FIRST_STEP = 'Au moins deux tuiles qui se touchent';
 /** Under the buttons. */
 const HELP_LINES: readonly Words[] = [
   ['Glisse pour tracer un chemin,', 'Flèches : tracer un chemin.'],
@@ -270,8 +272,8 @@ function createGame(ctx: GameContext): GameInstance {
 
   function targetStatus(): string {
     return operationOf(level) === 'mult'
-      ? `Cible : ${target}. Produit des voisines.`
-      : `Cible : ${target}. Somme des voisines.`;
+      ? `Cible : ${target}. Multiplie au moins 2 tuiles qui se touchent.`
+      : `Cible : ${target}. Ajoute au moins 2 tuiles qui se touchent.`;
   }
 
   function setupTarget(): void {
@@ -635,7 +637,7 @@ function createGame(ctx: GameContext): GameInstance {
     } else if (phase === 'fall') {
       r.text('De nouvelles tuiles tombent.', VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else if (pathTiles.length === 0) {
-      r.text('Touche des tuiles voisines', VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
+      r.text(FIRST_STEP, VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else {
       const layout = layoutEquation(r, board, pathTiles, level, target);
       const overshoot = currentValue() > target;
