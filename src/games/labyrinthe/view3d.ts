@@ -27,7 +27,7 @@ const LAWN = 1.1;
 /** Height of the heart of a light to gather: a moth flies over it. */
 export const LIGHT_HEIGHT = 0.235;
 /** Height of those who fly: low enough for the ground to tell which cell they are in, high enough to show over the hedge in front. */
-const FLIGHT = { firefly: 0.2, moth: 0.31 };
+const FLIGHT = { firefly: 0.23, moth: 0.34 };
 /** Those who fly lean towards the eye: their whole outline shows, and it needs no more width for it. */
 const LEAN = 0.45;
 /** How far the shadow of a hedge falls, to the right and towards the player: the light comes from the far left. */
@@ -60,7 +60,7 @@ function createColors(theme: Theme): Colors {
     slab: p.shade(mix(theme.vivid[1], theme.vivid[4], 0.35), 0.35),
     trunk: p.shade(theme.vivid[1], 0.5),
     glowBright: p.light(p.glow, 0.45),
-    pool: withAlpha(p.glow, theme.dark ? 0.6 : 1),
+    pool: withAlpha(p.glow, theme.dark ? 0.9 : 1),
     spark: withAlpha(p.glow, theme.dark ? 0.25 : 0.24),
   };
 }
@@ -137,10 +137,10 @@ export function createView3D(world: World): View3D {
           r3.translate(x, LIGHT_HEIGHT + bob, z);
           r3.scale(pulse);
           r3.glow(0.4);
-          r3.cone(0, 0.05, 0, 0.09, 0.1, colors.glow);
+          r3.cone(0, 0.055, 0, 0.108, 0.11, colors.glow);
           r3.push();
           r3.rotateX(Math.PI);
-          r3.cone(0, 0.05, 0, 0.09, 0.1, colors.glowBright);
+          r3.cone(0, 0.055, 0, 0.108, 0.11, colors.glowBright);
           r3.pop();
           r3.pop();
         }
@@ -267,8 +267,8 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
 function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: number): void {
   const pose = playerPose(world, r3.reducedMotion);
   // Its light tells where it is, not its size. The hedges stop it.
-  r3.halo(x, HEIGHTS.glow, z, 1.7, withAlpha(c.pool, c.pool[3] * pose.light), true);
-  r3.shadow(x, HEIGHTS.blob, z, 0.26, 0.26);
+  r3.halo(x, HEIGHTS.glow, z, 1.95, withAlpha(c.pool, c.pool[3] * pose.light), true);
+  r3.shadow(x, HEIGHTS.blob, z, 0.34, 0.34);
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
     r3.cylinder(x, 0.03, z, 0.17 + fraction * 0.13, 0.02, withAlpha(c.petal, 0.6));

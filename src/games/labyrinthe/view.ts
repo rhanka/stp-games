@@ -157,13 +157,13 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
 }
 
 /** How far the light of the firefly shows on the ground, in cells. */
-const GLOW_REACH = 0.62;
+const GLOW_REACH = 0.67;
 const GLOW_STEPS = 14;
 
 /** The light on the ground, under the hedges: it says where the firefly is, better than its size would. */
 function drawGlow(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
   const c = cellCentre(layout, world.player.x, world.player.y);
-  const color = withAlpha(p.glow, (r.theme.dark ? 0.06 : 0.14) * playerPose(world, r.reducedMotion).light);
+  const color = withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.18) * playerPose(world, r.reducedMotion).light);
   for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * GLOW_REACH * (i / GLOW_STEPS) ** 1.5, color);
 }
 
@@ -177,7 +177,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout):
   if (world.bonusTimeLeft > 0) {
     // A dashed ring, shorter as the bonus fades: the timer without words, in the colour of the flower.
     const fraction = world.bonusTimeLeft / world.config.flowerTime;
-    const radius = cell * 0.29;
+    const radius = cell * 0.31;
     for (let i = 0; i < 14; i++) {
       if (i / 14 >= fraction) continue;
       const a1 = (i / 14) * Math.PI * 2;
@@ -255,7 +255,7 @@ export function drawHud(r: Renderer, p: Palette, world: World): void {
     // The player's own figure: with its light for a life that is left, pale and with its wings folded for one that is lost.
     if (alive) r.circle(cx, 14, 9.5, withAlpha(p.glow, 0.45));
     else r.opacity(0.4);
-    CAST.player.flat(new Pen(r, cx, 14, 66, HEADING.up), p, alive ? LIFE : LOST_LIFE);
+    CAST.player.flat(new Pen(r, cx, 14, 44, HEADING.up), p, alive ? LIFE : LOST_LIFE);
     if (!alive) r.opacity(1);
   }
   if (world.bonusTimeLeft > 0) {
@@ -318,7 +318,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
       if (!world.lights[cell]) continue;
       const c = cellCentre(layout, col, row);
       const pulse = r.reducedMotion ? 1 : 1 + 0.18 * Math.sin(world.time * 3 + scatter(col, row));
-      const radius = layout.cell * 0.135 * pulse;
+      const radius = layout.cell * 0.155 * pulse;
       for (const [reach, alpha] of [[1.6, 0.08], [1.2, 0.1], [0.8, 0.14]] as const) r.circle(c.x, c.y, radius * reach, withAlpha(p.glow, alpha));
       star4(r, c.x, c.y, radius, r.reducedMotion ? 0.4 : 0.4 + world.time * 0.4 + scatter(row, col) * 0.02, p.glow);
       r.circle(c.x, c.y, radius * 0.22, p.glowLight);

@@ -20,9 +20,11 @@ export interface CastColors {
   mothBody: Record<MothKind, Color>;
   /** For the pale marks of the wings. */
   mothWingLight: Record<MothKind, Color>;
-  /** For the dark marks of the wings and their edge. */
+  /** For the dark marks of the wings. */
   mothWingDark: Record<MothKind, Color>;
   mothBodyLight: Record<MothKind, Color>;
+  /** The thin edge of the wings, and the feelers: against the ground, so pale on a dark one. */
+  mothEdge: Record<MothKind, Color>;
 }
 /** The colours of a figure, with those that it takes from the garden. */
 export type FigureColors = CastColors & { glow: Color; glowLight: Color; ink: Color };
@@ -51,7 +53,7 @@ export interface Figure<P extends Pose> {
   /** Ahead is -z, as for everything in 3D. The origin is at the height where it flies. */
   solid(r3: Renderer3D, colors: FigureColors, pose: P): void;
 }
-export const REACH = 0.29;
+export const REACH = 0.32;
 
 export interface Cast {
   colors(theme: Theme): CastColors;
@@ -78,6 +80,8 @@ export class Pen {
   x = (right: number, ahead: number): number => this.cx + (ahead * this.ahead[0] - right * this.ahead[1]) * this.cell;
   y = (right: number, ahead: number): number => this.cy + (ahead * this.ahead[1] + right * this.ahead[0]) * this.cell;
 
+  sized = (size: number): Pen => new Pen(this.r, this.cx, this.cy, this.cell * size, this.ahead);
+
   poly(points: readonly Point2[], color: Color): void {
     this.r.poly(points.flatMap(([right, ahead]) => [this.x(right, ahead), this.y(right, ahead)]), color);
   }
@@ -91,6 +95,17 @@ export class Pen {
     this.r.line(this.x(right, ahead), this.y(right, ahead), this.x(toRight, toAhead), this.y(toRight, toAhead), width * this.cell, color);
   }
 }
+
+/** The same figure, so many times larger in both views. */
+const sized = <P extends Pose>(figure: Figure<P>, size: number): Figure<P> => ({
+  flat: (pen, colors, pose) => figure.flat(pen.sized(size), colors, pose),
+  solid(r3, colors, pose) {
+    r3.push();
+    r3.scale(size);
+    figure.solid(r3, colors, pose);
+    r3.pop();
+  },
+});
 
 const SIDES = [-1, 1] as const;
 const CIRCLE = Array.from({ length: 20 }, (_, i): Point2 => [Math.cos((i / 20) * 2 * Math.PI), Math.sin((i / 20) * 2 * Math.PI)]);
@@ -249,7 +264,7 @@ const SHAPES: Record<MothKind, MothShape> = {
   roamer: {
     wings: [
       { right: 0.01, ahead: -0.02, angle: -0.85, length: 0.21, width: 0.095 },
-      { right: 0.01, ahead: 0.03, angle: 0.62, length: 0.25, width: 0.105 },
+      { right: 0.01, ahead: 0.03, angle: 0.52, length: 0.25, width: 0.105 },
     ],
     spots: [[1, 0.5, 0.12, 0.02], [1, 0.77, -0.08, 0.029], [0, 0.72, 0, 0.026]],
     body: [0.024, 0.11],
@@ -266,18 +281,18 @@ const SHAPES: Record<MothKind, MothShape> = {
     body: [0.032, 0.1],
   },
 };
-/** Width of the dark edge around a wing, on both sides together. In 3D, a small picture loses a part of it. */
-const EDGE = { flat: 0.014, solid: 0.026 };
+/** Width of the edge around a wing, on both sides together. In 3D, a small picture loses a part of it. */
+const EDGE = { flat: 0.018, solid: 0.026 };
 
 const moth = (kind: MothKind): Figure<MothPose> => {
   const { wings, spots, bars = [], pale, body: [wide, long] } = SHAPES[kind];
   return {
     flat(pen, c, { open, beat, awake }) {
-      const [wingColor, dark, light, body] = [c.mothWing[kind], c.mothWingDark[kind], c.mothWingLight[kind], c.mothBody[kind]];
+      const [wingColor, dark, light, body, edge] = [c.mothWing[kind], c.mothWingDark[kind], c.mothWingLight[kind], c.mothBody[kind], c.mothEdge[kind]];
       const lift = open * (0.22 + 0.4 * beat);
       const narrow = Math.cos(lift);
       for (const side of SIDES) {
-        for (const wing of wings) flatWing(pen, wing, side, turnOf(wing, open), lift, dark, EDGE.flat);
+        for (const wing of wings) flatWing(pen, wing, side, turnOf(wing, open), lift, edge, EDGE.flat);
         wings.forEach((wing, index) => {
           const angle = turnOf(wing, open);
           const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -288,19 +303,19 @@ const moth = (kind: MothKind): Figure<MothPose> => {
           if (index === wings.length - 1) for (const [along, bar] of bars) pen.line(...at(along, bar / 2 - 0.012), ...at(along, 0.012 - bar / 2), 0.024, light);
         });
       }
-      for (const side of SIDES) pen.line(side * 0.01, long * 0.8, side * 0.055, long * 0.8 + 0.07, 0.012, dark);
+      for (const side of SIDES) pen.line(side * 0.01, long * 0.8, side * 0.055, long * 0.8 + 0.07, 0.012, edge);
       pen.oval(0, -long * 0.25, wide * 0.85, long * 0.85, body);
       pen.oval(0, long * 0.3, wide, long * 0.42, c.mothBodyLight[kind]);
       pen.dot(0, long * 0.78, wide * 0.8, body);
       if (awake) for (const side of SIDES) pen.dot(side * wide * 0.55, long * 0.78 + 0.012, 0.009, light);
     },
     solid(r3, c, { open, beat, awake }) {
-      const [wingColor, dark, light, body] = [c.mothWing[kind], c.mothWingDark[kind], c.mothWingLight[kind], c.mothBody[kind]];
+      const [wingColor, dark, light, body, edge] = [c.mothWing[kind], c.mothWingDark[kind], c.mothWingLight[kind], c.mothBody[kind], c.mothEdge[kind]];
       for (const side of SIDES) {
         wings.forEach((wing, index) => {
           openWing(r3, wing, side, turnOf(wing, open), open * (0.15 + 0.28 * beat));
           const height = 0.012 + 0.007 * index;
-          solidWing(r3, wing, height - 0.005, dark, EDGE.solid);
+          solidWing(r3, wing, height - 0.005, edge, EDGE.solid);
           solidWing(r3, wing, height, wingColor);
           for (const [on, along, across, radius] of spots) {
             if (on === index) r3.cylinder(along * wing.length, height + 0.004, -side * across * wing.width, radius, 0.006, pale ? light : dark);
@@ -313,7 +328,7 @@ const moth = (kind: MothKind): Figure<MothPose> => {
       ball(r3, 0.01, -long * 0.3, wide, wide, long * 0.42, c.mothBodyLight[kind]);
       ball(r3, 0.006, -long * 0.78, wide * 0.8, wide * 0.8, wide * 0.8, body);
       if (awake) for (const side of SIDES) r3.sphere(side * wide * 0.55, 0.02, -long * 0.78 - 0.014, 0.01, light);
-      feelers(r3, -long * 0.8, 0.075, dark);
+      feelers(r3, -long * 0.8, 0.075, edge);
     },
   };
 };
@@ -329,11 +344,11 @@ export const FIREFLIES: Cast = {
     // (never the yellow of the lights), deep teal for the lurker (never the green of the hedges).
     const mothWing: Record<MothKind, Color> = {
       keeper: mix(mix(green, yellow, 0.5), bright, 0.18),
-      tracker: mix(mix(blue, purple, 0.45), bright, 0.12),
+      tracker: mix(mix(blue, purple, 0.45), bright, theme.dark ? 0.3 : 0.12),
       roamer: mix(mix(purple, yellow, 0.2), bright, 0.35),
       lurker: mix(mix(blue, green, 0.5), bright, 0.25),
     };
-    const mothBody = each((kind) => mix(mothWing[kind], dark, 0.45));
+    const mothBody = each((kind) => mix(mothWing[kind], dark, theme.dark ? 0.28 : 0.45));
     const fireflyBody = mix(orange, dark, 0.3);
     return {
       fireflyBody,
@@ -346,10 +361,12 @@ export const FIREFLIES: Cast = {
       mothWingLight: each((kind) => mix(mothWing[kind], bright, 0.38)),
       mothWingDark: each((kind) => mix(mothWing[kind], dark, 0.55)),
       mothBodyLight: each((kind) => mix(mothBody[kind], bright, 0.3)),
+      mothEdge: each((kind) => (theme.dark ? mix(mothWing[kind], bright, 0.65) : mix(mothWing[kind], dark, 0.6))),
     };
   },
-  player: firefly,
-  moths: { keeper: moth('keeper'), tracker: moth('tracker'), roamer: moth('roamer'), lurker: moth('lurker') },
+  // Three quarters of a corridor for the firefly, as much for each moth: as large as they can be with room on both sides.
+  player: sized(firefly, 1.5),
+  moths: { keeper: sized(moth('keeper'), 1.11), tracker: moth('tracker'), roamer: sized(moth('roamer'), 1.05), lurker: sized(moth('lurker'), 1.09) },
 };
 
 /** Those who play now. */

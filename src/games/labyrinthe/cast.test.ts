@@ -56,15 +56,15 @@ describe('those who fly in the garden', () => {
     }
   });
 
-  it('draws the player over half of a corridor, and every moth a little wider, but far from both hedges', () => {
-    const spread = { open: 1, beat: 0, light: 1, awake: true };
+  it('draws the player over three quarters of a corridor, and every moth about as wide', () => {
+    const spread = { open: 1, light: 1, awake: true };
     for (const measure of [flat, solid]) {
-      const [player, ...moths] = FIGURES.map(([, figure]) => measure(figure, spread).width / CORRIDOR);
-      expect(player).toBeGreaterThan(0.42);
-      expect(player).toBeLessThan(0.55);
+      const [player, ...moths] = FIGURES.map(([, figure]) => Math.max(...[-1, -0.5, 0].map((beat) => measure(figure, { ...spread, beat }).width)) / CORRIDOR);
+      expect(player).toBeGreaterThan(0.7);
+      expect(player).toBeLessThan(0.78);
       for (const moth of moths) {
-        expect(moth).toBeGreaterThan(player);
-        expect(moth).toBeLessThan(0.75);
+        expect(moth).toBeGreaterThan(0.66);
+        expect(moth).toBeLessThan(player + 0.02);
       }
     }
   });
