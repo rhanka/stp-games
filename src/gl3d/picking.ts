@@ -7,6 +7,8 @@ const matrix = new Float64Array(16);
 const inverse = new Float64Array(16);
 const near: MutableVec3 = [0, 0, 0];
 const far: MutableVec3 = [0, 0, 0];
+const from: MutableVec3 = [0, 0, 0];
+const ray: MutableVec3 = [0, 0, 0];
 const hit: MutableVec3 = [0, 0, 0];
 
 const contains = (area: Area, x: number, y: number) =>
@@ -18,10 +20,10 @@ function eyeAt({ views }: Camera, x: number, y: number): EyeView | null {
 }
 
 /**
- * Writes in `out` the point of the horizontal plane at `height` metres that is drawn at `x`, `y`.
- * Returns false, and leaves `out` alone, outside the scene or above the horizon.
+ * Writes the ray that goes into the scene at `x`, `y`: its start, on the near plane, and its whole length, down to the far one.
+ * Returns false, and leaves both alone, outside the scene.
  */
-export function pickGround(camera: Camera, x: number, y: number, out: MutableVec3, height = 0): boolean {
+export function pickRay(camera: Camera, x: number, y: number, start: MutableVec3, along: MutableVec3): boolean {
   const eye = eyeAt(camera, x, y);
   if (!eye) return false;
   multiply(matrix, eye.projection, eye.view);
@@ -30,11 +32,24 @@ export function pickGround(camera: Camera, x: number, y: number, out: MutableVec
   const clipY = 1 - ((y - eye.area.y) / eye.area.height) * 2;
   transformPoint(near, inverse, clipX, clipY, -1);
   transformPoint(far, inverse, clipX, clipY, 1);
-  const along = (height - near[1]) / (far[1] - near[1]);
+  for (let i = 0; i < 3; i++) {
+    start[i] = near[i];
+    along[i] = far[i] - near[i];
+  }
+  return true;
+}
+
+/**
+ * Writes in `out` the point of the horizontal plane at `height` metres that is drawn at `x`, `y`.
+ * Returns false, and leaves `out` alone, outside the scene or above the horizon.
+ */
+export function pickGround(camera: Camera, x: number, y: number, out: MutableVec3, height = 0): boolean {
+  if (!pickRay(camera, x, y, from, ray)) return false;
+  const along = (height - from[1]) / ray[1];
   if (!(along >= 0 && along <= 1)) return false;
-  out[0] = near[0] + (far[0] - near[0]) * along;
+  out[0] = from[0] + ray[0] * along;
   out[1] = height;
-  out[2] = near[2] + (far[2] - near[2]) * along;
+  out[2] = from[2] + ray[2] * along;
   return true;
 }
 
@@ -65,9 +80,14 @@ export function pickCell(camera: Camera, x: number, y: number, grid: Grid): numb
  * (near) to 1 (far). Returns false when it is out of sight. Serves to draw a text over the scene with the 2D renderer.
  */
 export function project(camera: Camera, x: number, y: number, z: number, out: MutableVec3, view = 0): boolean {
-  const { projection, view: toEye, area } = camera.views[view];
-  multiply(matrix, projection, toEye);
-  const w = transformPoint(out, matrix, x, y, z);
+  const eye = camera.views[view];
+  multiply(matrix, eye.projection, eye.view);
+  return projectWith(matrix, eye.area, x, y, z, out);
+}
+
+/** The same for many points: `toScreen` is the projection of the eye times its view, multiplied once. */
+export function projectWith(toScreen: Float64Array, area: Area, x: number, y: number, z: number, out: MutableVec3): boolean {
+  const w = transformPoint(out, toScreen, x, y, z);
   const visible = w > 0 && Math.abs(out[0]) <= 1 && Math.abs(out[1]) <= 1 && Math.abs(out[2]) <= 1;
   out[0] = area.x + ((out[0] + 1) / 2) * area.width;
   out[1] = area.y + ((1 - out[1]) / 2) * area.height;
