@@ -1,15 +1,17 @@
+import type { Words } from '../../core/words';
+
 /** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
 export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: readonly string[];
+  rules: readonly Words[];
   optionLevel: string;
   levels: { a: string; b: string; c: string };
   optionView: string;
   start: string;
   chosen: (hops: number) => string;
-  stepByStep: string;
+  stepByStep: Words;
   exact: (stone: number) => string;
   startCounted: (stone: number) => string;
   off: (stone: number) => string;
@@ -35,8 +37,7 @@ export interface Texts {
   undo: string;
   restart: string;
   won: (crossings: number) => string;
-  tutorial: readonly string[];
-  tutorialKeys: readonly string[];
+  tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
 
 export const fr: Texts = {
@@ -44,9 +45,10 @@ export const fr: Texts = {
   summary: 'Choisis les bons bonds pour que la rainette traverse l’étang et passe par toutes les baies.',
   learning: 'Compter à partir d’un nombre, prévoir où l’on arrive, et voir qu’une distance se fait de plusieurs façons.',
   rules: [
-    'Choisis une carte : elle dit combien de cailloux la rainette saute.',
-    'Touche le caillou où elle va arriver.',
+    'Choisis une carte : elle dit combien de cailloux la rainette saute.',
+    ['Touche le caillou où elle va arriver.', 'Montre avec les flèches le caillou où elle va arriver, puis presse Entrée.'],
     'Passe par toutes les baies, puis arrête-toi sur le drapeau.',
+    ['', 'Au clavier : flèches et Entrée pour choisir une carte, Retour arrière pour revenir.'],
   ],
   optionLevel: 'Niveau',
   levels: { a: 'Jusqu’à 10, pas à pas', b: 'Jusqu’à 20', c: 'Jusqu’à 30, avec des reculs' },
@@ -55,20 +57,20 @@ export const fr: Texts = {
   chosen: (hops) => {
     const count = Math.abs(hops);
     const what = `${count} ${count > 1 ? 'bonds' : 'bond'}`;
-    return hops < 0 ? `${what} en arrière : où arrives-tu ?` : `${what} : où arrives-tu ?`;
+    return hops < 0 ? `${what} en arrière : où arrives-tu ?` : `${what} : où arrives-tu ?`;
   },
-  stepByStep: 'Touche les cailloux un à un.',
-  exact: (stone) => `Oui, ${stone} ! Bien vu.`,
+  stepByStep: ['Touche les cailloux un à un.', 'Un à un : flèche droite, puis Entrée.'],
+  exact: (stone) => `Oui, ${stone} ! Bien vu.`,
   startCounted: (stone) => `Le ${stone} est le départ, pas un bond.`,
   off: (stone) => `Tu arrives sur ${stone}. Regarde les bonds.`,
   nextStone: (before) => `Après ${before}, c’est ${before + 1}.`,
-  berry: 'Une baie !',
+  berry: 'Une baie !',
   missed: (berries) => (berries > 1 ? `Il reste ${berries} baies. Annule un bond.` : 'Il reste une baie. Annule un bond.'),
-  tooFar: 'Trop loin : essaie une autre carte.',
-  beyond: 'Trop loin : arrête-toi au drapeau.',
+  tooFar: 'Trop loin : essaie une autre carte.',
+  beyond: 'Trop loin : arrête-toi au drapeau.',
   undone: (stone) => `Retour sur ${stone}.`,
   crossing: (index, total) => `Traversée ${index} sur ${total}.`,
-  plan: 'Combien de cailloux jusqu’à la baie ?',
+  plan: 'Combien de cailloux jusqu’à la baie ?',
   atCard: (hops, place, total) => {
     const count = Math.abs(hops);
     return `${count} ${count > 1 ? 'bonds' : 'bond'}${hops < 0 ? ' en arrière' : ''}, carte ${place} sur ${total}.`;
@@ -83,16 +85,11 @@ export const fr: Texts = {
   atButton: (name) => `Bouton ${name}.`,
   undo: 'Annuler',
   restart: 'Recommencer',
-  won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
+  won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
   tutorial: [
-    'La carte 3 fait sauter trois cailloux : touche-la.',
-    'La rainette est sur 2 : touche le caillou 5.',
-    'La rainette a mangé la baie : joue les autres cartes.',
-  ],
-  tutorialKeys: [
-    'Au clavier : flèches jusqu’à la carte 3, puis Entrée.',
-    'Au clavier : flèche droite jusqu’au 5, puis Entrée.',
-    'Flèches et Entrée, et Retour arrière pour revenir.',
+    { text: 'La carte 3 fait sauter trois cailloux : touche-la.', keys: 'Au clavier : flèches jusqu’à la carte 3, puis Entrée.' },
+    { text: 'La rainette est sur 2 : touche le caillou 5.', keys: 'Au clavier : flèche droite jusqu’au 5, puis Entrée.' },
+    { text: 'La rainette a mangé la baie : joue les autres cartes.', keys: 'Flèches et Entrée, et Retour arrière pour revenir.' },
   ],
 };
 
@@ -102,8 +99,9 @@ export const en: Texts = {
   learning: 'Counting on from a number, foreseeing where you land, and seeing that a distance can be made in several ways.',
   rules: [
     'Choose a card: it says how many stones the frog hops.',
-    'Tap the stone where she will land.',
+    ['Tap the stone where she will land.', 'Point with the arrows at the stone where she will land, then press Enter.'],
     'Land on every berry, then stop on the flag.',
+    ['', 'Keyboard: arrows and Enter to choose a card, Backspace to go back.'],
   ],
   optionLevel: 'Level',
   levels: { a: 'Up to 10, step by step', b: 'Up to 20', c: 'Up to 30, with steps back' },
@@ -114,7 +112,7 @@ export const en: Texts = {
     const what = `${count} ${count > 1 ? 'hops' : 'hop'}`;
     return hops < 0 ? `${what} back: where will you land?` : `${what}: where will you land?`;
   },
-  stepByStep: 'Tap the stones one by one.',
+  stepByStep: ['Tap the stones one by one.', 'One by one: right arrow, then Enter.'],
   exact: (stone) => `Yes, ${stone}! Well spotted.`,
   startCounted: (stone) => `${stone} is the start, not a hop.`,
   off: (stone) => `You land on ${stone}. Watch the hops.`,
@@ -142,14 +140,9 @@ export const en: Texts = {
   restart: 'Start again',
   won: (crossings) => `${['Three', 'Four', 'Five'][crossings - 3]} crossings! You can count on from any number.`,
   tutorial: [
-    'Card 3 hops three stones: tap it.',
-    'The frog is on 2: tap stone 5.',
-    'The frog ate the berry: play the other cards.',
-  ],
-  tutorialKeys: [
-    'Keyboard: arrows to card 3, then Enter.',
-    'Keyboard: right arrow to 5, then Enter.',
-    'Arrows and Enter, and Backspace to go back.',
+    { text: 'Card 3 hops three stones: tap it.', keys: 'Keyboard: arrows to card 3, then Enter.' },
+    { text: 'The frog is on 2: tap stone 5.', keys: 'Keyboard: right arrow to 5, then Enter.' },
+    { text: 'The frog ate the berry: play the other cards.', keys: 'Arrows and Enter, and Backspace to go back.' },
   ],
 };
 

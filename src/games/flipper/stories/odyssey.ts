@@ -3,8 +3,8 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'L’Odyssée', from: 'D’après Homère',
   steps: {
-    winds: { name: 'Le sac des vents', goal: 'Ouvre le sac où dorment les vents.', done: 'Les vents sont lâchés ! Ils poussent la balle.' },
-    cyclops: { name: 'La grotte du Cyclope', goal: 'Pousse le rocher, puis entre et ressors vite.', done: 'Libre ! Ne lui dis pas ton nom.' },
+    winds: { name: 'Le sac des vents', goal: 'Ouvre le sac où dorment les vents.', done: 'Les vents sont lâchés ! Ils poussent la balle.' },
+    cyclops: { name: 'La grotte du Cyclope', goal: 'Pousse le rocher, puis entre et ressors vite.', done: 'Libre ! Ne lui dis pas ton nom.' },
     strait: { name: 'Le détroit', goal: 'Prends le radeau, puis passe entre les rochers.', done: 'Voici Ithaque. Personne ne te reconnaît…' },
     axes: { name: 'Les douze haches', goal: 'Une flèche, à travers les douze haches.' },
   },

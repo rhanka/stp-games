@@ -25,7 +25,7 @@ const meta: GameMeta = {
     'Touche une carte pour l’envoyer à sa meilleure place, ou fais-la glisser où tu veux.',
     'Touche la pioche pour retourner des cartes. Quand elle est vide, touche-la pour la refaire.',
     'Annuler revient en arrière autant de fois que tu veux, et Indice propose un coup.',
-    'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.',
+    ['', 'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.'],
   ],
   players: 1,
   categories: ['cartes', 'reflexion'],

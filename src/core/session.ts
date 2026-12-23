@@ -82,6 +82,8 @@ export interface Session {
   readonly state: ReadonlySignal<SessionState>;
   /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
   readonly blocked: ReadonlySignal<string | null>;
+  /** Number of the round, one more at each `start` that the policy allows. */
+  round(): number;
   /** Starts a round, and ends the current one if needed. */
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
@@ -127,6 +129,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
   let roundSeed = 0;
+  let round = 0;
   let current: GameInstance | null = null;
   let startedAt = 0;
   let activeSeconds = 0;
@@ -237,6 +240,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       state.value = { phase: 'refused', message };
       return;
     }
+    round++;
     activeSeconds = 0;
     unspent = 0;
     actedSeconds = 0;
@@ -269,6 +273,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     scene: module.scene,
     state,
     blocked,
+    round: () => round,
     start,
     restart: () => start(options),
     change(changes) {

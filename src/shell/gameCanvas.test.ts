@@ -18,6 +18,8 @@ vi.mock('../gl/renderer', () => ({
     resize(...args: unknown[]) { calls.push({ name: 'resize', args }); }
     setFree(...args: unknown[]) { calls.push({ name: 'setFree', args }); }
     frame(...args: unknown[]) { calls.push({ name: 'frame', args }); }
+    newRound() { calls.push({ name: 'newRound', args: [] }); }
+    level = 'medium';
     dispose() {}
   },
 }));
@@ -54,6 +56,9 @@ Object.defineProperties(FakeElement.prototype, {
 });
 const { GameCanvas } = await import('./GameCanvas');
 
+/** The canvas of the last `open`, closed and opened again in the same session. */
+let again: () => Promise<void>;
+
 async function open(vue: '2d' | '3d', controls?: string, fingers?: 2) {
   const module: GameModule = {
     meta: {
@@ -69,10 +74,15 @@ async function open(vue: '2d' | '3d', controls?: string, fingers?: 2) {
   const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
   session.start({});
   calls.length = 0;
-  await act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
+  const mount = () => act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
+  await mount();
+  again = async () => {
+    await act(() => render(null, page.root as unknown as Element));
+    await mount();
+  };
   const [stage] = page.root.querySelectorAll('div');
   const [board, message, buttons] = stage.querySelectorAll('div');
-  return { stage, board, message, buttons, canvas: one('canvas') };
+  return { stage, board, message, buttons, canvas: one('canvas'), session };
 }
 const last = (name: string) => calls.findLast((call) => call.name === name)?.args;
 afterEach(() => act(() => render(null, page.root as unknown as Element)));
@@ -142,6 +152,23 @@ it('shows a flat board as a card on the table, and a scene without edge', async 
   const { stage, canvas } = await open('3d');
   expect(stage.classes.has('stage-flat')).toBe(false);
   expect(canvas.style.clipPath).toBe('inset(0)');
+});
+
+it('tells the renderer about each new round, and not about the help opened in the middle of one', async () => {
+  const { session } = await open('3d');
+  const count = () => calls.filter(({ name }) => name === 'newRound').length;
+  expect(count()).toBe(1);
+  expect(calls.findIndex(({ name }) => name === 'newRound')).toBeLessThan(calls.findIndex(({ name }) => name === 'frame'));
+  session.pause();
+  await again();
+  expect(count()).toBe(1);
+  expect(events.level).toBe('medium'); // no better than what it was
+  session.change({ vue: '3d' }); // still the same round
+  await again();
+  expect(count()).toBe(1);
+  session.restart();
+  await again();
+  expect(count()).toBe(2);
 });
 
 it('gives the whole screen to two thumbs, in 2D and in 3D, with the box at the foot of it and the buttons in a corner', async () => {

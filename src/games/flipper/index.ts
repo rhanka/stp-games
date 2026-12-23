@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
+import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createHands, waits } from './hands';
 import type { TablePart } from './part';
@@ -7,7 +8,7 @@ import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
 import { createSounds } from './sounds';
 import { READY } from './tables/ready';
-import { COMMON_FR as TEXTS } from './texts';
+import { texts as TEXTS } from './texts';
 import { createView2D, VIEW } from './view2d';
 import { createView3D } from './view3d';
 
@@ -89,7 +90,7 @@ function create(ctx: GameContext): GameInstance {
   const stepText = () => story.steps[table.story[round.step].id];
   const statusNow = () => {
     if (news.left > 0) return news.text;
-    if (!round.told && waits(sim)) return TEXTS.status.ready(total - round.balls + 1, total);
+    if (!round.told && waits(sim)) return worded(TEXTS.status.ready(total - round.balls + 1, total));
     return TEXTS.status.step(stepText().name, doneNow(), round.total);
   };
   const doneNow = () => round.total - round.left.reduce((sum, { count }) => sum + count, 0);

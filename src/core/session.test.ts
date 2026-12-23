@@ -323,3 +323,15 @@ it('plays the sounds of the game, except those of the last seconds of a stopped 
   expect(updates).toBeGreaterThan(100);
   expect(heard.length).toBeLessThanOrEqual(62);
 });
+
+it('numbers the rounds: one more at each start, and not when the game is created again in the same round', () => {
+  const { session } = setup();
+  expect(session.round()).toBe(0);
+  session.start({});
+  session.change({});
+  session.pause();
+  session.resume();
+  expect(session.round()).toBe(1);
+  session.restart();
+  expect(session.round()).toBe(2);
+});

@@ -18,6 +18,7 @@
  */
 import { signal } from '@preact/signals';
 import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { withAlpha, mix } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import {
@@ -198,6 +199,12 @@ export function layoutButton(r: Renderer, rect: ButtonRect, label: string, icon:
   };
 }
 
+/** Under the buttons. */
+const HELP_LINES: readonly Words[] = [
+  ['Glisse pour tracer un chemin,', 'Flèches : tracer un chemin.'],
+  ['ou touche les tuiles une à une.', 'Entrée : choisir · Retour arrière : annuler.'],
+];
+
 const meta: GameModule['meta'] = {
   id: 'jardin-des-nombres',
   title: 'Jardin des nombres',
@@ -210,8 +217,7 @@ const meta: GameModule['meta'] = {
     'Additionne les tuiles pour atteindre la cible, ou multiplie-les au niveau Multiplication.',
     'Quand le total égale la cible, les tuiles fleurissent et de nouvelles tuiles tombent.',
     'Termine dix cibles pour finir la partie, sans compte à rebours.',
-    'Boutons Indice, Annuler et Effacer ou flèches, Entrée, Retour arrière au clavier.',
-    'Retour arrière sans tuile choisie : indice.',
+    ['Trois boutons t’aident : Indice, Annuler et Effacer.', 'Au clavier : flèches, Entrée et Retour arrière ; sans tuile choisie, Retour arrière donne un indice.'],
   ],
   players: 1,
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
@@ -630,7 +636,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     drawButton(r, BUTTON_HINT, 'Indice', 'hint');
     drawButton(r, BUTTON_UNDO, 'Annuler', 'undo');
     drawButton(r, BUTTON_CLEAR, 'Effacer', 'clear');
-    const helpLines = ['Flèches ou glisser : tracer un chemin.', 'Entrée : choisir · Retour arrière : annuler.'];
+    const helpLines = HELP_LINES.map(worded);
     for (const [index, line] of helpLines.entries()) {
       r.text(line, VIEW_WIDTH / 2, HELP_Y + index * HELP_LINE_GAP, fitSize(r, line, 14, VIEW_WIDTH - 24), theme.textSecondary);
     }

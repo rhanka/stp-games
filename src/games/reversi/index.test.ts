@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { optionApplies } from '../../core/options';
 import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { inputKind } from '../../core/words';
 import gameModule, {
   AI_SLICES_PER_UPDATE,
   BOARD_LEFT,
@@ -36,10 +37,10 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
 
 /** Runs the game until the human turn comes back, so the next scripted tap lands on a live turn. */
 function awaitHumanTurn(game: ReturnType<typeof gameModule.create>): void {
-  for (let chunk = 0; chunk < 60 && game.status.value !== 'À vous de jouer.' && !game.outcome.value; chunk++) {
+  for (let chunk = 0; chunk < 60 && game.status.value !== 'À toi de jouer.' && !game.outcome.value; chunk++) {
     advance(game, 0.5);
   }
-  expect(game.status.value).toBe('À vous de jouer.');
+  expect(game.status.value).toBe('À toi de jouer.');
 }
 
 /** The settled board as drawn: one character per square, read back from the rendered discs. */
@@ -97,6 +98,11 @@ describe('render', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
+    inputKind.value = 'keys';
+    game.render(r);
+    texts.push(...r.texts().slice(texts.length).filter((text) => !texts.includes(text)));
+    inputKind.value = 'mouse';
+    expect(texts).toContain('Touche une case marquée pour jouer.');
     expect(texts).toContain('Disque point');
     expect(texts).toContain('Disque losange');
     expect(texts.filter((text) => text === '2')).toHaveLength(2);
@@ -240,7 +246,7 @@ describe('computer opponent', () => {
       // The computer placed a disc and flipped at least one: six discs on the board in total.
       const yours = game.score.value ?? -1;
       expect(yours).toBeLessThan(4);
-      expect(game.status.value).toContain('À vous de jouer');
+      expect(game.status.value).toContain('À toi de jouer');
       expect(game.outcome.value).toBeNull();
     }
   });
@@ -404,7 +410,7 @@ describe('full rounds', () => {
     for (let chunk = 0; chunk < 1200 && !game.outcome.value; chunk++) {
       advance(game, 0.25);
       seen.add(game.status.value);
-      if (game.status.value === 'À vous de jouer.') {
+      if (game.status.value === 'À toi de jouer.') {
         press(game, 'secondary');
         press(game, 'primary');
         seen.add(game.status.value);

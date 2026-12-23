@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createControls } from './controls';
 import { drawHud } from './hud';
@@ -82,7 +83,7 @@ function create(ctx: GameContext): GameInstance {
   const waves = waveCount(game.night);
   const title = () => texts.announce(game.waveIndex + 1, waves, texts.waves[game.wave.name]);
   const status = signal(title());
-  const hint = signal(ctx.prepared === undefined ? texts.hints.move : '');
+  const hint = signal(ctx.prepared === undefined ? worded(texts.hints.move) : '');
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   let notice = 0;
@@ -116,9 +117,9 @@ function create(ctx: GameContext): GameInstance {
   const advise = () => {
     if (ctx.prepared !== undefined) return;
     if (game.phase === 'winning' || game.phase === 'losing') hint.value = '';
-    else if (game.gauge === game.rules.gauge) hint.value = texts.hints.full;
-    else if (game.giant) hint.value = texts.hints.giant;
-    else if (game.waveIndex === 0) hint.value = game.ships.some(({ blow }) => blow > 0) || game.puffs.length > 0 ? texts.hints.dodge : texts.hints.move;
+    else if (game.gauge === game.rules.gauge) hint.value = worded(texts.hints.full);
+    else if (game.giant) hint.value = worded(texts.hints.giant);
+    else if (game.waveIndex === 0) hint.value = worded(game.ships.some(({ blow }) => blow > 0) || game.puffs.length > 0 ? texts.hints.dodge : texts.hints.move);
     else hint.value = '';
   };
 

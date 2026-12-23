@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
@@ -99,12 +100,13 @@ function create(ctx: GameContext): GameInstance {
     if (at === told || news > 0) return;
     told = at;
     const { idea, also } = outline.chapters[at];
-    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
+    help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
   };
 
   const counter = createCounter();
   const status = signal(describe());
-  const hint = signal(chooser ? texts.chooseHint : texts.hint);
+  const help = signal<Words>(chooser ? texts.chooseHint : texts.hint);
+  const hint = computed(() => worded(help.value));
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -136,7 +138,7 @@ function create(ctx: GameContext): GameInstance {
     for (const reward of rewards) opened.push(nameOf(texts, reward));
     const told = [...rewards.map((reward) => texts.rewardOpen(nameOf(texts, reward))), ...missions.map(({ id }) => texts.missionDone(texts.missions[id]))];
     if (told.length === 0 || world.end) return;
-    hint.value = told[0];
+    help.value = told[0];
     news = NEWS_TIME;
   }
 
@@ -170,7 +172,7 @@ function create(ctx: GameContext): GameInstance {
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
     ({ hero, hat, trail } = current);
-    hint.value = chooser?.hint ?? texts.hint;
+    help.value = chooser?.hint ?? texts.hint;
     status.value = describe();
   }
 
@@ -181,7 +183,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     status.value = describe();
-    hint.value = chooser!.hint;
+    help.value = chooser!.hint;
   }
 
   function hop(direction: Direction): void {

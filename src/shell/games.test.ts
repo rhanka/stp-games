@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
 import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
+import { rulesFor } from '../core/words';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { toCard } from './build/card';
 import { modules, partNames } from './build/modules';
-
 
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
@@ -37,7 +37,8 @@ for (const [directory, module] of Object.entries(modules)) {
   describe(directory, () => {
     it('has complete metadata', () => {
       expect(meta.id).toBe(directory);
-      for (const text of [meta.title, meta.summary, meta.learning, ...meta.rules]) expect(text.trim()).not.toBe('');
+      for (const text of [meta.title, meta.summary, meta.learning, ...rulesFor(meta.rules, 'mouse')]) expect(text.trim()).not.toBe('');
+      for (const kind of ['touch', 'keys'] as const) expect(rulesFor(meta.rules, kind).length).toBeGreaterThan(0);
       expect(meta.rules.length).toBeGreaterThan(0);
       expect(Math.min(meta.view.width, meta.view.height)).toBeGreaterThan(0);
       for (const option of meta.options ?? []) {
