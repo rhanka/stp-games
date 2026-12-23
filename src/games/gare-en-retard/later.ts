@@ -446,7 +446,7 @@ function station(r: Renderer, x: number, y: number, s: number, tilt: number, see
 
 /** Where nobody expected to be. */
 const nuages: Picture = {
-  spots: { 'se-retourner': { x: 128, y: 132, width: 104, height: 48 } },
+  spots: { 'se-retourner': { x: 200, y: 132, width: 104, height: 48 } },
   draw(r, see) {
     night(r, see, 150);
     moon(r, 74, 66, 17);

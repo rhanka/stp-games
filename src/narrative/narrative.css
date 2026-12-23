@@ -934,7 +934,7 @@
   }
 
   .n-foot {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) fit-content(55%); /* the bag is whole: the places take a second line */
     align-items: center;
     padding: .375rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
     border: 0;
@@ -948,6 +948,10 @@
 
   .n-row {
     justify-content: end;
+  }
+
+  .n-panel .n-place {
+    flex: none;
   }
 
   .n-panel .n-hand {
@@ -1258,6 +1262,10 @@
 @media (max-height: 27em) and (min-aspect-ratio: 1/1) {
   .n-foot {
     grid-template-columns: minmax(0, 1fr) fit-content(62%);
+  }
+
+  .n-panel .n-place {
+    flex: 1 0 auto;
   }
 
   .n-spots .n-label {
