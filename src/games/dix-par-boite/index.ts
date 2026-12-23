@@ -347,6 +347,9 @@ function create(ctx: GameContext): GameInstance {
     idle = 0;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
+      // A key ends the touch: a finger that is still down would act for the next customer, or after the last one.
+      touch.cancel();
+      shown.pressed = null;
       if (settle() || outcome.value) return;
       if (event.action === 'primary') act((shown.focus ??= 'pile'));
       else if (event.action === 'secondary') act('undo');
