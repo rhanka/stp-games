@@ -1,5 +1,5 @@
 /** A sea front, a broken pier, a port, a tunnel, and the wet sand: in full sun. */
-import { BEACH, BEACH_GAP } from '../../../cities/places/beach';
+import { BEACH, BEACH_GAP, BEACH_ZONES } from '../../../cities/places/beach';
 import { SUNNY } from '../../../cities/themes/seaside';
 import { paint } from '../solid';
 import type { Part } from '../world';
@@ -19,6 +19,7 @@ const part: Part = {
     line: 0,
     ramps: [],
     fork: { at: (BEACH_GAP.from - 2 - RAMP.long) / LAP, ...RAMP, from: BEACH_GAP.right, water: [RAMP.long + 2, BEACH_GAP.to - BEACH_GAP.from], back: -4.4 },
+    sand: [BEACH_ZONES.wet / LAP, BEACH_ZONES.dry / LAP],
     cuts: [],
     // One just before the ramp: who takes it flies over the water at any speed.
     pads: [[0.07, 0.5], [0.186, -0.4], [0.2615, 0.55], [0.304, 0], [0.586, 0.5], [0.668, -0.5], [0.786, 0], [0.857, 0.5], [0.925, 0]],

@@ -39,6 +39,8 @@ export interface Circuit {
   readonly throws?: readonly [from: number, to: number];
   readonly tunnel?: readonly [from: number, to: number];
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
+  /** Shares of the lap where the left half of the road is wet sand, fast and slippery, and the right half dry sand, heavy, where a wheel holds. */
+  readonly sand?: readonly [from: number, to: number];
   /** Rough ground open on one side, inside a bend. */
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
   /** Pads: share of the lap and place across, from -1 to 1. */
@@ -68,6 +70,7 @@ export interface Track {
   readonly wayZ: Float64Array;
   readonly throws: readonly [number, number] | null;
   readonly fork: (Fork & { readonly s: number }) | null;
+  readonly sand: readonly [number, number] | null;
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
   readonly pads: readonly { readonly s: number; readonly d: number }[];
   readonly boxes: readonly number[];
@@ -168,6 +171,7 @@ export function buildTrack(circuit: Circuit): Track {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
     throws: circuit.throws ? [place(circuit.throws[0]), place(circuit.throws[1])] : null,
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
+    sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
     pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: across * (half[place(at)] - PAD.half) })),
     boxes: circuit.boxes.map(place),
@@ -210,6 +214,10 @@ export function slopeAt(track: Track, s: number, d = 0): number {
   const lift = liftAt(track, s, d);
   return read(track.slope, s) + (lift > 0 ? (lift - liftAt(track, s - 0.2, d)) / 0.2 : 0);
 }
+/** What the ground takes from the curve of a wheel and gives to its speed, as shares. */
+const [ROAD, WET, DRY] = [{ grip: 1, pace: 1 }, { grip: 0.7, pace: 1.05 }, { grip: 1, pace: 0.94 }] as const;
+export const soilAt = (track: Track, s: number, d: number): { readonly grip: number; readonly pace: number } =>
+  !track.sand || !between(wrap(track, s), track.sand[0], track.sand[1]) ? ROAD : d < 0 ? WET : DRY;
 /** Whether there is no road there, only water. */
 export const isWater = (track: Track, s: number, d: number): boolean =>
   track.fork !== null && d > track.fork.from && between(wrap(track, s - track.fork.s), track.fork.water[0], track.fork.water[0] + track.fork.water[1]);

@@ -7,7 +7,7 @@ import { type Path, pathOf } from '../path';
 import { type Landmark, type Place, piecesOf, type Plot } from '../place';
 import { crowd, every, lamps, marks, type Site } from '../street';
 import { BEACH_KNOTS } from './beachLine';
-import { boat, hut, palm, parasol, pine, rock, watchTower } from './seaBricks';
+import { boat, hut, lighthouse, palm, parasol, pavilion, pine, rock, watchTower } from './seaBricks';
 
 const path: Path = pathOf(BEACH_KNOTS);
 /** Where each part of the lap begins, in metres. */
@@ -88,7 +88,12 @@ function ground(site: Site): void {
       const sand = zone === 'wet' || zone === 'dry';
       m.use(zone === 'wet' ? 'satin' : 'matte');
       const paint = sand ? mix(nature(site, 'wet'), nature(site, 'sand'), zone === 'dry' ? 0.75 : 0.1) : zone === 'mole' || zone === 'port' ? nature(site, 'stone') : zone === 'dunes' ? nature(site, 'track') : road.coat[0];
-      across(dim(paint, 0.98 + chance(Math.round(s / 6)) * 0.04), 0, 0);
+      const tone = 0.98 + chance(Math.round(s / 6)) * 0.04;
+      if (zone === 'wet') { // by the waves it is dark and shines; the other half is dry
+        strip(dim(paint, tone), -edge(s, -1), 0, -edge(end, -1), 0, 0);
+        m.use('matte');
+        strip(dim(nature(site, 'sand'), tone), 0, edge(s, 1), 0, edge(end, 1), 0);
+      } else across(dim(paint, tone), 0, 0);
       // The marks of the wheels in the sand.
       if (sand && detail > 1) for (const d of [-4.4, -2.7, 2.2, 3.9]) strip(dim(paint, 0.9), d, d + 0.45, d, d + 0.45, 0.02);
     }
@@ -282,20 +287,6 @@ function far(site: Site): void {
   for (let i = 0; i < 9; i++) boat(m, [-420 + i * 110 + chance(i) * 60, 0, -190 - chance(i, 2) * 220], chance(i, 3) * 6.3, 0, i, 1.6, true, site.theme.shops.stripes);
 }
 
-function lighthouse({ m, detail, glows, theme }: Site, [x, y, z]: V): void {
-  const red = pick(theme.shops.stripes, 0);
-  const sides = detail > 1 ? 14 : 8;
-  const profile = [[7, -4], [6.4, 0.6], [3.1, 0.6], [2.85, 4], [2.6, 8], [2.35, 12], [2.1, 16], [2.9, 16.2], [2.9, 16.7]] as const;
-  m.base = [x, y + 8, z];
-  m.use('satin');
-  m.turn((ring) => (ring < 2 ? dim(theme.trim, 0.72) : ring % 2 ? red : theme.trim), [x, y, z], profile, sides);
-  m.use('enamel', 1.4);
-  m.turn(hex(0xffe9a8), [x, y, z], [[1.35, 16.7], [1.35, 18.6]], sides);
-  m.use('satin');
-  m.turn(red, [x, y, z], [[1.9, 18.6], [0.25, 20.4], [0, 21.4]], sides);
-  glows.push({ at: [x, y + 17.6, z], size: 9, paint: hex(0xffe0a0), strength: 0.5 });
-}
-
 const count = piecesOf(path.length);
 const middles = Array.from({ length: count }, (_, i) => { const s = Math.round(((i + 0.5) * path.length) / count); return { s, x: path.x[s], z: path.z[s] }; });
 const inside = middles.map(({ s }) => zoneAt(s) === 'tunnel');
@@ -306,19 +297,6 @@ const sees = middles.map((one, i) => middles.flatMap((other, j) => {
   if ((inside[i] || inside[j]) && apart > 6) return [];
   return Math.hypot(one.x - other.x, one.z - other.z) < 430 ? [j] : [];
 }));
-/** At the end of the pier: a round hall on posts, open to the sea. */
-function pavilion({ m, detail, theme }: Site, [x, y, z]: V): void {
-  const sides = detail > 1 ? 12 : 8;
-  const paint = pick(theme.shops.stripes, 0.3);
-  m.base = [x, y, z];
-  m.use('wood');
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; m.bar(dim(theme.nature?.wood ?? theme.trim, 0.6), [x + Math.sin(a) * 9, -2, z + Math.cos(a) * 9], [x + Math.sin(a) * 9, y, z + Math.cos(a) * 9], 0.6); }
-  m.use('satin');
-  m.turn((ring) => (ring === 1 ? theme.nature?.wood ?? theme.trim : theme.trim), [x, y, z], [[11, -0.6], [11, 0], [7.4, 0], [7.4, 1]], sides);
-  for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2; m.bar(theme.trim, [x + Math.sin(a) * 7.3, y + 1, z + Math.cos(a) * 7.3], [x + Math.sin(a) * 7.3, y + 4.6, z + Math.cos(a) * 7.3], 0.35); }
-  m.turn((ring, side) => (ring === 0 ? theme.trim : side % 2 ? theme.trim : paint), [x, y, z], [[8.6, 4.6], [8.6, 5.1], [6.6, 7.6], [2.4, 9.6], [2, 11], [0, 12.6]], sides);
-}
-
 const everywhere = middles.flatMap((_, i) => (inside[i] ? [] : [i]));
 const landmarks: Landmark[] = [{ name: 'lighthouse', x: 466, y: 2.4, z: -216, from: everywhere }, { name: 'pavilion', x: 211, y: 3, z: -213, from: everywhere }];
 

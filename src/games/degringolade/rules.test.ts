@@ -246,6 +246,20 @@ describe('two ways', () => {
     expect(middle.swam).toBeLessThan(fast.swam);
   });
 
+  it('slides wide and fast on the wet sand, and holds on the dry one', () => {
+    const on = (d: number) => {
+      const race = createRace({ circuit: 'plage', level: 'normal', seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
+      race.time = 5;
+      const [kart] = race.karts;
+      Object.assign(kart, { s: beach.sand![0] + 78, d, vs: 36 });
+      for (let i = 0; i < 20; i++) step(race, [{ ...none(), pull: 60 }]);
+      return { curve: kart.curve, speed: Math.hypot(kart.vs, kart.vd) };
+    };
+    const [wet, dry] = [on(-6), on(2)];
+    expect(wet.curve).toBeLessThan(dry.curve * 0.85);
+    expect(wet.speed).toBeGreaterThan(dry.speed);
+  });
+
   it('is raced to its end by the computer at the three speeds, which falls now and then at most', () => {
     for (const level of ['nuit', 'normal', 'fou'] as const) {
       const race = createRace({ circuit: 'plage', level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });

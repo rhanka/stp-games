@@ -8,7 +8,7 @@ import paris from './parts/paris';
 import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, (value) => ({ paris, plage })[value]);
+const module = withParts(game, (value) => (value === 'plage' ? plage : paris));
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {

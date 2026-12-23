@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { between, type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, type Track, VERGE, wrap } from './track';
+import { between, type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -153,6 +153,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     wanted = level.hold * bend + sign(pull) * far * (0.35 + 0.65 * far) * TURN.wheels * make.turn;
     if (kart.ride > 0) wanted += 0.7 * (bend - level.hold * bend) - (kart.vd / Math.max(speed, 5)) * 0.03;
   }
+  const soil = soilAt(track, at, kart.d);
+  if (!kart.air) wanted *= soil.grip;
   if (kart.slip > 0) wanted *= 0.25;
   if (kart.air) wanted = level.hold * bend + (wanted - level.hold * bend) * 0.35;
   kart.curve += (wanted - kart.curve) * Math.min(1, (kart.slide !== 0 ? 11 : 15) * DT);
@@ -172,6 +174,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     push *= 2.6;
   } else if (rough && !kart.air) goal *= 0.52;
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
+  goal *= soil.pace;
   if (loose) goal *= 0.4;
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
