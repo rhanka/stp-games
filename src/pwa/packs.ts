@@ -167,7 +167,7 @@ export function findPainter(bundle: Bundle): string[] {
   return start ? [...reach(bundle, [start], true, findShell(bundle))] : [];
 }
 
-const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/door.ts')));
 
 /** The audio engine, without its music, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {

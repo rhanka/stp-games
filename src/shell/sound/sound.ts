@@ -3,7 +3,7 @@
  * a gesture of the player, with some sound on, and never while the round is paused, the page hidden or the phone busy with a call.
  */
 import { effect } from '@preact/signals';
-import type { Engine, WorldId } from '../../audio/engine';
+import type { Engine, WorldId } from '../../audio/door';
 import type { GameContext, Outcome } from '../../core/contract';
 import { insist } from '../../pwa/update';
 import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
@@ -283,5 +283,5 @@ export const sound = createSound({
     return new AudioContext({ latencyHint: 'interactive' });
   },
   taken: () => audioSessionOf()?.state === 'interrupted',
-  load: async () => (await insist(() => import('../../audio/engine'))).createEngine,
+  load: async () => (await insist(() => import('../../audio/door'))).createEngine,
 });
