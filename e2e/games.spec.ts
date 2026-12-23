@@ -1,12 +1,11 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
-import { ids } from './catalogue';
+import { ids, played as lists } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
-import { requested, runsOnce, WITNESS } from './selection';
+import { runsOnce, WITNESS } from './selection';
 
-/** E2E_GAMES limits a run to some games: see selection.ts. */
-const played = requested(process.env.E2E_GAMES, ids) ?? ids;
+const played = lists.games;
 
 async function playable(driver: Driver) {
   // The two checks of the inputs can take 48 s each on the phone, and the two looks at the canvas 24 s each: more than the 90 s of the

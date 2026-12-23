@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import type { FrameReport } from '../src/ergo/ergo';
 import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
@@ -13,6 +14,8 @@ const SCREENSHOTS = 'e2e-output/screenshots';
 
 /** Fewer changed pixels than this is noise, not a move. */
 const VISIBLE_CHANGE = 50;
+/** CSS pixels of a side of a part that expectPartsDrawn looks at. */
+const PART = 64;
 
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
@@ -21,6 +24,8 @@ const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
  * generic tap aimed at a round in progress could press one of them: it stays above.
  */
 const END_BUTTONS = 140;
+/** CSS pixels that the message and the buttons of the view can take over and under the box. */
+const AROUND_BOARD = 130;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
@@ -132,6 +137,13 @@ export async function settled(page: Page) {
   await page.evaluate((delay) => new Promise<void>((resolve) => {
     requestAnimationFrame(() => setTimeout(resolve, delay));
   }), SETTLE_MS + 20);
+}
+
+/** The last frame that the ergonomics debugger has recorded. */
+export async function frameReport(page: Page): Promise<FrameReport> {
+  const report = await page.evaluate(() => window.stpErgo?.report() ?? null);
+  if (!report) throw new Error('the ergonomics debugger recorded no frame');
+  return report;
 }
 
 export class Driver {
@@ -274,6 +286,20 @@ export class Driver {
     }
     const name = `${this.device} › ${this.id}${this.view ? ` in ${this.view}` : ''}`;
     if (longest > SLOW_LOOK) console.log(`${name}: slow look at the canvas ${inSeconds(longest)}`);
+  }
+
+  /**
+   * A few small parts of the box, until one of them is drawn: on a tablet, a look at the whole canvas costs four times as much as on a phone, and reading its
+   * pixels most of the time of the check. Blank everywhere: the game did not draw at its new size.
+   */
+  async expectPartsDrawn(where: string) {
+    const { x, y, width, height } = (await this.board.boundingBox())!;
+    const spots = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75], [0.5, 0.15], [0.5, 0.85], [0.15, 0.5], [0.85, 0.5]];
+    for (const [across, down] of spots) {
+      const clip = { x: x + across * width - PART / 2, y: y + down * height - PART / 2, width: PART, height: PART };
+      if (drawnShare(decodePng(await this.page.screenshot({ clip }))) > 0.005) return;
+    }
+    throw new Error(`${where}: the canvas is blank in ${spots.length} parts of ${PART} px`);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
@@ -547,6 +573,25 @@ export class Driver {
     expect.soft(cut, `${where}: words cut, or out of their piece`).toEqual([]);
   }
 
+  /**
+   * The box of the game has its proportions, is whole on the screen, and takes the room that the page gives it: its width, or its height without what
+   * the message and the buttons of the view need (placeBoard.ts).
+   */
+  async expectBoardFits(where: string, view: { width: number; height: number }) {
+    const { board, stage } = await this.page.evaluate(() => {
+      const box = (selector: string) => {
+        const { left, top, right, bottom, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return { left, top, right, bottom, width, height };
+      };
+      return { board: box('.stage .board'), stage: box('.stage') };
+    });
+    const { width, height } = this.page.viewportSize()!;
+    const shown = `${where}: the box of ${Math.round(board.width)} x ${Math.round(board.height)} on a stage of ${Math.round(stage.width)} x ${Math.round(stage.height)}`;
+    expect(board.left >= -1 && board.top >= -1 && board.right <= width + 1 && board.bottom <= height + 1, `${shown} is whole on the screen`).toBe(true);
+    expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown} has the proportions of the game`).toBeLessThan(0.02);
+    expect(board.width >= stage.width * 0.9 || board.height >= stage.height - AROUND_BOARD, `${shown} is as large as it can be`).toBe(true);
+  }
+
   async hasEnded() {
     return this.endPanel.isVisible();
   }
@@ -554,6 +599,11 @@ export class Driver {
   async nextInput() {
     await this.replayIfEnded();
     await this.inputs[this.turn++ % this.inputs.length].run();
+  }
+
+  /** The same input, in the round that goes on: nothing once it is over. */
+  async nextInputOfRound() {
+    if (!(await this.hasEnded())) await this.inputs[this.turn++ % this.inputs.length].run();
   }
 
   /** The generic inputs whose effect can be timed: a tap or a key, not a swipe. */

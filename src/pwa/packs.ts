@@ -200,8 +200,7 @@ export const LIMITS = { core: 130 * KB, scene: 20 * KB, sound: 14 * KB, light: 4
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
- * Petit Saut is featured on the home page and must stay playable offline, so it cannot be `large`. With the four worlds and the two powers
- * still to come, it weighs 72.2 kB.
+ * Petit Saut is featured on the home page and must stay playable offline, so it cannot be `large`.
  */
 export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB };
 
