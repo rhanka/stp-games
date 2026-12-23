@@ -27,6 +27,8 @@ const SURE = 8;
 const QUARTER = Math.PI / 2;
 /** How much the speed of a finger that leaves counts, in seconds. */
 const FLICK = 0.09;
+/** Seconds. A shorter swipe is one quarter, however far it goes: a hand that is sure of itself goes across the whole cube. */
+const QUICK = 0.35;
 const SNAP = 15;
 const JOY = 1.4;
 const PAUSE = 1.3;
@@ -96,7 +98,7 @@ const seedOfDay = (day: string) => [...day].reduce((sum, letter) => (sum * 31 + 
  */
 let leaving: number | null = null;
 
-interface Drag { x: number; y: number; hit: ReturnType<Eye['pick']>; turning: null | { move: Omit<Move, 'quarters'>; ux: number; uy: number; perUnit: number }; angle: number; speed: number; last: number }
+interface Drag { x: number; y: number; hit: ReturnType<Eye['pick']>; turning: null | { move: Omit<Move, 'quarters'>; ux: number; uy: number; perUnit: number }; angle: number; speed: number; last: number; time: number }
 
 function create(ctx: GameContext): GameInstance {
   const { options } = ctx;
@@ -534,7 +536,7 @@ function create(ctx: GameContext): GameInstance {
         // The layer turns around the axis that is square to the face and to the way of the finger.
         const around = [normal[1] * way[2] - normal[2] * way[1], normal[2] * way[0] - normal[0] * way[2], normal[0] * way[1] - normal[1] * way[0]];
         const axis = around.findIndex((v) => v !== 0) as Move['axis'];
-        turning = { move: { axis, layers: 1 << (at[axis] + 1) }, ux: vx / length, uy: vy / length, perUnit: around[axis] / (length * 1.5) };
+        turning = { move: { axis, layers: 1 << (at[axis] + 1) }, ux: vx / length, uy: vy / length, perUnit: around[axis] / (length * (solid ? 1.5 : 1.9)) };
       }
     } else {
       const sideways = Math.abs(dx) >= Math.abs(dy);
@@ -563,7 +565,8 @@ function create(ctx: GameContext): GameInstance {
       drag.y += turning.uy * sure;
     }
     const { ux, uy, perUnit, move } = drag.turning;
-    drag.angle = ((x - drag.x) * ux + (y - drag.y) * uy) * perUnit;
+    // Half a circle at most: further, the finger is out of the cube, and a whole circle would be nothing.
+    drag.angle = Math.max(-2 * QUARTER, Math.min(2 * QUARTER, ((x - drag.x) * ux + (y - drag.y) * uy) * perUnit));
     s.spin = { move, angle: drag.angle, held: true };
   };
   const letGo = (counts: boolean) => {
@@ -571,7 +574,8 @@ function create(ctx: GameContext): GameInstance {
     drag = null;
     if (!last?.turning) return;
     const { move } = last.turning;
-    const quarters = counts ? Math.round((last.angle + Math.max(-1, Math.min(1, last.speed * FLICK))) / QUARTER) : 0;
+    const most = last.time < QUICK ? 1 : 2;
+    const quarters = counts ? Math.max(-most, Math.min(most, Math.round((last.angle + Math.max(-1, Math.min(1, last.speed * FLICK))) / QUARTER))) : 0;
     const whole = ((quarters % 4) + 4) % 4;
     if (whole === 0) {
       s.spin = { move, angle: last.angle - quarters * QUARTER, held: false };
@@ -638,7 +642,7 @@ function create(ctx: GameContext): GameInstance {
       s.focus = s.chosen = null;
       if (keys.value) keys.value = '';
       touch.down(x, y);
-      drag = touch.target === null && !(slow && s.spin) ? { x, y, hit: eye.pick(x, y), turning: null, angle: 0, speed: 0, last: 0 } : null;
+      drag = touch.target === null && !(slow && s.spin) ? { x, y, hit: eye.pick(x, y), turning: null, angle: 0, speed: 0, last: 0, time: 0 } : null;
     } else if (phase === 'move') {
       touch.move(x, y);
       slide(x, y);
@@ -661,6 +665,7 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     s.time += dt;
     if (drag?.turning) {
+      drag.time += dt;
       // A finger that stops before it leaves has no speed.
       drag.speed += ((drag.angle - drag.last) / dt - drag.speed) * Math.min(1, dt * 18);
       drag.last = drag.angle;

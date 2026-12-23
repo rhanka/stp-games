@@ -78,6 +78,21 @@ describe('the finger', () => {
     expect(look()).toBe(start);
   });
 
+  it.each([[1, 0], [0, 1], [-1, 0], [0, -1]])('takes a quick swipe across the middle for a turn: %d, %d', (dx, dy) => {
+    const game = open();
+    const before = colorsOf(game);
+    const at = (t: number) => ({ x: 180 + dx * 90 * t, y: 260 + dy * 90 * t });
+    game.input({ type: 'pointer', phase: 'down', ...at(-1) });
+    for (const t of [-0.5, 0, 0.5, 1]) {
+      advance(game, 1 / 60);
+      game.input({ type: 'pointer', phase: 'move', ...at(t) });
+    }
+    advance(game, 0.1);
+    game.input({ type: 'pointer', phase: 'up', ...at(1) });
+    advance(game, 1);
+    expect(colorsOf(game)).not.toBe(before);
+  });
+
   it('turns the whole cube beside it, which is not a turn', () => {
     const game = open();
     slide(game, 30, 400, 90, 0);
