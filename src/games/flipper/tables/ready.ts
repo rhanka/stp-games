@@ -6,4 +6,5 @@ export const READY: readonly { readonly value: string; readonly label: string }[
   { value: 'ile-au-tresor', label: 'L’Île au trésor' },
   { value: 'vingt-mille-lieues', label: 'Vingt mille lieues sous les mers' },
   { value: 'tour-du-monde', label: 'Le Tour du monde en 80 jours' },
+  { value: 'odyssee', label: 'L’Odyssée' },
 ];
