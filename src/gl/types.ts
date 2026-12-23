@@ -76,6 +76,8 @@ export interface Renderer {
   /** Logical size of the box: `meta.view`, or the stage of a screen held flat for a game with `meta.wide`. */
   readonly width: number;
   readonly height: number;
+  /** CSS pixels of a logical unit on this screen, 1 when missing: `readable` of readable.ts keeps texts and buttons large enough with it. */
+  readonly pixels?: number;
   /** True when the player asked for reduced motion: draw the end state of animations. */
   readonly reducedMotion: boolean;
   /** Multiplies every colour that follows in this frame, from 0 to 1. For a drawing that appears over a scene. */

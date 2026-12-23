@@ -1,0 +1,11 @@
+{
+  "round": {
+    "seconds": 130,
+    "from": "measured: 96 s in one full round on a computer busy with other work, opening included, and a third more for a slower runner"
+  },
+  "known": {
+    "cut": "the third part and the title over the levels: the row of the parts scrolls sideways under the finger, and that title is for screen readers",
+    "canvas-target": "signs of the speed and of the clock; they are not to be touched",
+    "shape-contrast": "lanes, chalets and flags of the slope: snow on snow, which nobody has to read; the skier has a dark edge"
+  }
+}

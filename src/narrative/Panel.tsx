@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PanelProps } from '../core/contract';
 import { tied } from '../core/words';
 import { clockOf } from './clock';
-import type { Answer, Question, Step } from './format';
-import type { Sheet, Table } from './game';
+import type { SoundEffect } from '../core/contract';
+import type { Answer, Move, Question, Step, Tone } from './format';
+import { latest, type Sheet, type Table } from './game';
 import { type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { VIEW } from './picture';
@@ -20,6 +21,8 @@ export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) =>
 
 const BACK = ['ArrowUp', 'ArrowLeft'];
 const ON = ['ArrowDown', 'ArrowRight'];
+/** Units of the picture for one arrow key. */
+const STEP = 12;
 
 function Panel({ table, act }: Props) {
   const { play: { value: play }, sheet: { value: sheet }, ended } = table;
@@ -46,6 +49,15 @@ function Panel({ table, act }: Props) {
     opener.current = null;
     if (id) [...(root.current?.querySelectorAll<HTMLElement>('button') ?? [])].find((button) => button.dataset?.id === id)?.focus();
   }, [opened]);
+  // A new text is read from its first line, whatever button was pressed under it.
+  const read = useRef(-1);
+  const { turn } = table.said.value;
+  useLayoutEffect(() => {
+    if (opened || read.current === turn) return;
+    read.current = turn;
+    const body = root.current?.querySelector('.n-body');
+    if (body) body.scrollTop = 0;
+  });
   // The button that was pressed can leave with its place: the keyboard stays in the panel.
   const inside = useRef(false);
   useLayoutEffect(() => {
@@ -71,8 +83,7 @@ function Panel({ table, act }: Props) {
     event.preventDefault();
     if (searching) {
       const { x, y } = table.light.peek();
-      const far = 12;
-      const [dx, dy] = [event.key === 'ArrowLeft' ? -far : event.key === 'ArrowRight' ? far : 0, event.key === 'ArrowUp' ? -far : event.key === 'ArrowDown' ? far : 0];
+      const [dx, dy] = [event.key === 'ArrowLeft' ? -STEP : event.key === 'ArrowRight' ? STEP : 0, event.key === 'ArrowUp' ? -STEP : event.key === 'ArrowDown' ? STEP : 0];
       return act(() => table.moveLight(x + dx, y + dy));
     }
     const within = (sheet && root.current!.querySelector('.n-sheet')) || root.current!;
@@ -81,8 +92,17 @@ function Panel({ table, act }: Props) {
     controls[(at + step + controls.length) % controls.length]?.focus();
   };
 
+  const waits = table.waits.value;
+  if (waits) {
+    return (
+      <div class="n-panel n-coming" style={table.colours} data-own-keys>
+        <p role="status">{waits === 'coming' ? texts.nextComing : texts.nextNotCome}</p>
+        {waits === 'failed' && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}
+      </div>
+    );
+  }
   return (
-    <div ref={root} class={`n-panel${table.hand.value ? ' n-holding' : ''}${sheet ? ' n-covered' : ''}${search || (sheet?.kind === 'gesture' && sheet.gesture.kind === 'look') ? ' n-closer' : ''}`} data-own-keys onKeyDown={onKeyDown} onFocusIn={() => { inside.current = true; }} onFocusOut={({ relatedTarget }) => { if (relatedTarget) inside.current = false; }}>
+    <div ref={root} style={table.colours} class={`n-panel${table.hand.value ? ' n-holding' : ''}${sheet ? ' n-covered' : ''}${search || (sheet?.kind === 'gesture' && sheet.gesture.kind === 'look') ? ' n-closer' : ''}`} data-own-keys onKeyDown={onKeyDown} onFocusIn={() => { inside.current = true; }} onFocusOut={({ relatedTarget }) => { if (relatedTarget) inside.current = false; }}>
       <div class="n-body" inert={opened}>
         <Told table={table} />
         <Steps table={table} act={act} open={open} />
@@ -150,7 +170,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
   const { play: { value: play }, hand: { value: hand } } = table;
   void table.lacks.value; // the picture that comes brings the places of its steps
   const spots = table.pictures[sceneOf(play).picture ?? '']?.spots ?? {};
-  const all = offers(play);
+  const all = latest(offers(play), spots);
   // In the order of the picture.
   const order = Object.keys(spots);
   const placed = all.filter(({ step }) => spots[step.id]).sort((a, b) => order.indexOf(a.step.id) - order.indexOf(b.step.id));
@@ -177,6 +197,12 @@ function Steps({ table, act, open }: Props & { open: Open }) {
       </button>
     );
   };
+  /** Its name would lie over the one of the place just below, which is written at the top. */
+  const crowded = (spot: (typeof spots)[string]) => placed.some(({ step: { id } }) => {
+    const { x, y, width, height } = spots[id];
+    const gap = y - spot.y - spot.height;
+    return y + height > LOW && gap > -4 && gap < 14 && x < spot.x + spot.width && spot.x < x + width;
+  });
   const part = (value: number, whole: number) => `${(value / whole) * 100}%`;
   return (
     <>
@@ -185,7 +211,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
           {placed.map((offer) => {
             const { x, y, width, height } = spots[offer.step.id];
             return (
-              <li key={offer.step.id} class={y + height > LOW ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
+              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
             );
           })}
         </ul>
@@ -341,7 +367,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const [answer, setAnswer] = useState<Answer>(() => drafts.get(step.id) ?? firstOf());
   const [tried, setTried] = useState(false);
   function firstOf(): Answer {
-    if (ask.look === 'dials') return Object.fromEntries(ask.slots.map((slot) => [slot.id, optionsOf(play, ask, slot)[0]]));
+    if (ask.look === 'dials') return Object.fromEntries(ask.slots.map((slot, at) => [slot.id, optionsOf(play, ask, slot)[ask.once ? at : 0]]));
     return isOrder ? Object.fromEntries(ask.slots.map(({ id }, at) => [id, ask.options![at]])) : {};
   }
   const change = (next: Answer) => {
@@ -356,18 +382,25 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const full = ask.slots.every(({ id }) => answer[id] !== undefined);
   const price = priceOf(play, step.id, clockOf(scenario).penalty.answer);
   const { value: pause } = table.pause;
-  const parts: AskProps = { table, act, ask, answer, change, nameOf };
+  const waited = useRef(false);
+  if (pause > 0) waited.current = true;
+  const move = scenario.play?.moves?.[step.id];
+  const twice = ask.once === true && new Set(Object.values(answer)).size < Object.values(answer).length;
+  const parts: AskProps = { table, act, move, ask, answer, change, nameOf };
   return (
     <>
       {ask.look !== 'sentence' && <p>{say(ask.text)}</p>}
-      {ask.look === 'dials' ? <Dials {...parts} /> : isOrder ? <Order {...parts} /> : ask.look === 'beats' ? <Beats {...parts} /> : <Slots {...parts} />}
-      <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}</p>
+      {ask.look === 'dials' ? (move?.control ? <Discs {...parts} control={move.control} /> : <Dials {...parts} />) : isOrder ? <Order {...parts} /> : ask.look === 'beats' ? <Beats {...parts} /> : <Slots {...parts} />}
+      {move?.weighs && ready(play, step) && <Level weighs={move.weighs} ask={ask} answer={answer} />}
+      <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}{twice && texts.twice}</p>
+      {/* The wait of the button, for who does not see it: every ten seconds, then its end. */}
+      <p class="visually-hidden" role="status">{pause > 0 ? texts.waits(Math.ceil(pause / 10) * 10) : waited.current && texts.tryIt}</p>
       <footer>
         <p class={ready(play, step) ? 'n-ready' : 'n-missing'}>{ready(play, step) ? texts.ready : texts.notReady}{play.timed && <small> {!ready(play, step) ? texts.freeTry : price ? texts.costs(price) : texts.limit}</small>}</p>
         <button
           type="button"
           class="n-button n-main"
-          disabled={!full}
+          disabled={!full || twice}
           aria-disabled={pause > 0}
           onClick={() => {
             if (pause > 0) return;
@@ -382,7 +415,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   );
 }
 
-interface AskProps extends Props { ask: Question; answer: Answer; change(answer: Answer): void; nameOf(option: string): string }
+interface AskProps extends Props { move?: Move; ask: Question; answer: Answer; change(answer: Answer): void; nameOf(option: string): string }
 
 /** Units of a finger, in CSS px, for one notch of a dial. */
 const NOTCH = 26;
@@ -443,6 +476,107 @@ function Dials({ table, act, ask, answer, change, nameOf }: AskProps) {
   );
 }
 
+/** Degrees that a finger turns a handle for its next state, or a disc for its next picture. */
+const FULL = 360;
+
+/** Discs with a picture for each option, the chosen one under the mark; or the handles of taps, a quarter of a turn from shut to open. */
+function Discs({ table, act, ask, answer, change, nameOf, control }: AskProps & { control: 'discs' | 'taps' }) {
+  const grip = useRef<{ slot: string; angle: number } | null>(null);
+  const [slip, setSlip] = useState(0); // of the disc under the finger, in degrees
+  const moved = useRef(false); // since the finger is down
+  const angleOf = (event: TargetedPointerEvent<HTMLElement>) => {
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    return (Math.atan2(event.clientY - top - height / 2, event.clientX - left - width / 2) * 180) / Math.PI;
+  };
+  return (
+    <div class={`n-discs n-${control}`}>
+      {ask.slots.map((slot) => {
+        const options = optionsOf(table.play.peek(), ask, slot);
+        const at = options.indexOf(answer[slot.id]);
+        const isTap = control === 'taps';
+        const step = isTap ? 90 : FULL / options.length;
+        const turn = (by: number) => {
+          const next = isTap ? Math.min(options.length - 1, Math.max(0, at + by)) : (at + by + options.length) % options.length;
+          if (next === at) return;
+          change({ ...answer, [slot.id]: options[next] });
+          act(() => table.sound('flip'));
+        };
+        const name = slot.label ? say(slot.label) : '';
+        const shown = (isTap ? at : -at) * step + (grip.current?.slot === slot.id ? slip : 0);
+        return (
+          <div key={slot.id} class="n-disc">
+            <span class="n-slot">{name}</span>
+            <div
+              class="n-face"
+              role="spinbutton"
+              tabIndex={0}
+              aria-label={name}
+              aria-valuenow={at}
+              aria-valuetext={nameOf(answer[slot.id])}
+              onKeyDown={(event) => {
+                const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : isTap && (event.key === 'Enter' || event.key === ' ') ? (at ? -1 : 1) : 0;
+                if (!by) return;
+                event.stopPropagation();
+                event.preventDefault();
+                turn(by);
+              }}
+              onPointerDown={(event) => {
+                grip.current = { slot: slot.id, angle: angleOf(event) };
+                moved.current = false;
+                setSlip(0);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (grip.current?.slot !== slot.id) return;
+                const by = ((angleOf(event) - grip.current.angle + 540) % FULL) - 180;
+                if (Math.abs(by) > 8) moved.current = true;
+                if (Math.abs(by) < step / 2) return setSlip(by);
+                grip.current.angle += Math.sign(by) * step;
+                setSlip(by - Math.sign(by) * step);
+                turn(isTap ? Math.sign(by) : -Math.sign(by));
+              }}
+              onPointerUp={() => {
+                grip.current = null;
+                setSlip(0);
+                if (!moved.current) turn(isTap && at ? -1 : 1); // a touch does the next thing
+              }}
+              onPointerCancel={() => {
+                grip.current = null;
+                setSlip(0);
+              }}
+            >
+              <svg viewBox="-60 -60 120 120" aria-hidden="true">
+                <circle r="56" class="n-rim" />
+                <g transform={`rotate(${shown})`} class={grip.current?.slot === slot.id ? undefined : 'n-settles'}>
+                  <circle r="50" class="n-drum" />
+                  {isTap
+                    ? <g transform="translate(-36 -36) scale(3)"><path d={table.icons[slot.id]} class="n-handle" /></g>
+                    : options.map((option, index) => (
+                      <g key={option} transform={`rotate(${index * step}) translate(-12 -46)`}><path d={table.icons[option]} class="n-mark" /></g>
+                    ))}
+                </g>
+                {!isTap && <path d="M-7 -60H7L0 -50Z" class="n-pin" />}
+              </svg>
+            </div>
+            <strong>{nameOf(answer[slot.id])}</strong>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What the open taps leave, in tonnes. */
+function Level({ weighs, ask, answer }: { weighs: NonNullable<Move['weighs']>; ask: Question; answer: Answer }) {
+  const left = ask.slots.reduce((sum, { id, options }) => (answer[id] === (options ?? ask.options)?.[0] ? sum : sum - weighs.of[id]), weighs.full);
+  return (
+    <p class="n-level" role="status">
+      <span aria-hidden="true">{Array.from({ length: weighs.full }, (_, index) => <i key={index} class={index < left ? 'n-full' : undefined} />)}</span>
+      {left} t
+    </p>
+  );
+}
+
 function Order({ table, act, ask, answer, change, nameOf }: AskProps) {
   const row = ask.slots.map(({ id }) => answer[id]);
   /** The focus goes with what moves. */
@@ -476,13 +610,16 @@ function Order({ table, act, ask, answer, change, nameOf }: AskProps) {
   );
 }
 
-/** Each stroke is seen and heard at once. The first option is the long one. */
-function Beats({ table, act, ask, answer, change, nameOf }: AskProps) {
+const HEARD: Readonly<Record<Tone, SoundEffect>> = { long: 'bump', short: 'tap', low: 'low', middle: 'middle', high: 'high' };
+
+/** Each stroke is seen and heard at once. */
+function Beats({ table, act, move, ask, answer, change, nameOf }: AskProps) {
+  const tones = move?.tones ?? ['long', 'short'];
   const next = ask.slots.find(({ id }) => answer[id] === undefined);
   const options = ask.options ?? [];
   return (
     <div class="n-beats">
-      <ol>{ask.slots.map(({ id }) => <li key={id} class={answer[id] === undefined ? '' : `n-beat-${options.indexOf(answer[id])}`}><span class="visually-hidden">{answer[id] === undefined ? texts.choose : nameOf(answer[id])}</span></li>)}</ol>
+      <ol>{ask.slots.map(({ id }) => <li key={id} class={answer[id] === undefined ? '' : `n-tone n-${tones[options.indexOf(answer[id])]}`}><span class="visually-hidden">{answer[id] === undefined ? texts.choose : nameOf(answer[id])}</span></li>)}</ol>
       <div class="n-options">
         {options.map((option, index) => (
           <button
@@ -493,10 +630,10 @@ function Beats({ table, act, ask, answer, change, nameOf }: AskProps) {
             onClick={() => {
               if (!next) return;
               change({ ...answer, [next.id]: option });
-              act(() => table.sound(index === 0 ? 'bump' : 'tap'));
+              act(() => table.sound(HEARD[tones[index]]));
             }}
           >
-            {nameOf(option)}
+            <i class={`n-tone n-${tones[index]}`} aria-hidden="true" />{nameOf(option)}
           </button>
         ))}
         <button type="button" class="n-button" onClick={() => change({})}>{texts.erase}</button>
@@ -539,7 +676,19 @@ function Slots({ table, act, ask, answer, change, nameOf }: AskProps) {
 function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   const { value: lacks } = table.lacks;
   if (lacks && gesture.kind === 'search') {
-    return <><p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>{lacks === 'failed' && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}</>;
+    return (
+      <>
+        <p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>
+        {lacks === 'failed' && (
+          <>
+            {/* Without a connection, the words tell what there was to find, and the story goes on. */}
+            <p>{say(gesture.alt)}</p>
+            <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>
+            <button type="button" class="n-button" onClick={() => act(table.complete)}>{texts.goOn}</button>
+          </>
+        )}
+      </>
+    );
   }
   if (gesture.kind === 'turn') return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen') return <Listen table={table} act={act} gesture={gesture} />;
@@ -550,7 +699,7 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
       <p class={lacks ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
-      {gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}
+      {gained.length > 0 && <div class="n-gains">{gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}</div>}
       <button type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button>
     </>
   );
@@ -617,7 +766,7 @@ function Turn({ table, act, gesture }: Props & { gesture: Extract<Gesture, { kin
 }
 
 /** Milliseconds of each note, silence included. */
-const LASTS = { long: 900, short: 450, rest: 500 } as const;
+const LASTS = { long: 900, short: 450, rest: 500, low: 600, middle: 600, high: 600 } as const;
 
 function Listen({ table, act, gesture }: Props & { gesture: Extract<Gesture, { kind: 'listen' }> }) {
   const [at, setAt] = useState(-1);
@@ -631,16 +780,16 @@ function Listen({ table, act, gesture }: Props & { gesture: Extract<Gesture, { k
       return;
     }
     const note = notes[at];
-    if (note !== 'rest') table.sound(note === 'long' ? 'bump' : 'tap');
+    if (note !== 'rest') table.sound(gesture.watch ? 'flip' : HEARD[note]);
     const timer = setTimeout(() => setAt(at + 1), LASTS[note]);
     return () => clearTimeout(timer);
   }, [at]);
   return (
     <>
       {gesture.text && <p>{say(gesture.text)}</p>}
-      <ol class="n-notes">{notes.map((note, index) => <li key={index} class={`n-note-${note}${index === at ? ' n-now' : ''}`}>{note !== 'rest' && <span class="visually-hidden">{note === 'long' ? texts.long : texts.short}</span>}</li>)}</ol>
+      <ol class={gesture.watch ? 'n-notes n-watch' : 'n-notes'}>{notes.map((note, index) => <li key={index} class={`n-tone n-${note}${index === at ? ' n-now' : ''}`}>{note !== 'rest' && <span class="visually-hidden">{texts.tones[note]}</span>}</li>)}</ol>
       <div class="n-options">
-        <button type="button" class={heard ? 'n-button' : 'n-button n-main'} onClick={() => setAt(0)}>{texts.listen}</button>
+        <button type="button" class={heard ? 'n-button' : 'n-button n-main'} onClick={() => setAt(0)}>{gesture.watch ? texts.watch : texts.listen}</button>
         {heard && <button type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button>}
       </div>
     </>
@@ -650,6 +799,11 @@ function Listen({ table, act, gesture }: Props & { gesture: Extract<Gesture, { k
 function Search({ table, act, gesture }: Props & { gesture: Extract<Gesture, { kind: 'search' }> }) {
   const found = table.found.value;
   const all = found.length === gesture.finds.length;
+  const { how } = gesture;
+  const keys = how === 'throw' ? texts.throwKeys : how ? texts.reachKeys : texts.searchKeys;
+  /** The pull of a throw, for who does not see it, and how the last one went. Empty in the air, so that the same words are said again. */
+  const { x, y } = table.light.value;
+  const pull = how === 'throw' && !table.flying.value && `${table.misses.value ? texts.tooFar(table.over.value) : ''} ${texts.aim(Math.round(x / STEP), Math.round(y / STEP))}`;
   const next = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (all) next.current?.focus();
@@ -658,9 +812,11 @@ function Search({ table, act, gesture }: Props & { gesture: Extract<Gesture, { k
     <>
       <p class="visually-hidden">{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
-      <p class="n-hint">{texts.searchKeys}</p>
-      <p class="n-count" role="status">{texts.found(found.length, gesture.finds.length)}{found.length > 0 && ` : ${found.map((index) => say(gesture.finds[index].name)).join(', ')}`}</p>
-      {all ? <button ref={next} type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button> : <div tabIndex={0} class="n-guide" aria-label={texts.searchKeys} />}
+      <p class="n-hint">{how === 'throw' && table.misses.value > 0 && !all ? texts.missed : keys}</p>
+      <p class="n-count" role="status">{how ? (all ? say(gesture.finds[0].name) : pull) : <>{texts.found(found.length, gesture.finds.length)}{found.length > 0 && ` : ${found.map((index) => say(gesture.finds[index].name)).join(', ')}`}</>}</p>
+      {all ? <button ref={next} type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button> : how === 'throw'
+        ? <button type="button" class="n-button n-main n-guide" disabled={table.flying.value} onClick={() => act(table.throwIt)}>{texts.throwIt}</button>
+        : <div tabIndex={0} class="n-guide" aria-label={keys} />}
     </>
   );
 }

@@ -128,9 +128,9 @@ A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by s
 | When | What |
 | --- | --- |
 | After the first display | the list that says in which file each box is, less than 1 kB |
-| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file; at a first visit, the page names it to the worker once that one is there (`keepSeenBoxes`) |
 | The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
-| At the install of the worker | the painter alone. A new version copies the files that have not changed |
+| At the install of the worker | the painter alone, with every file that it imports, even one that games share. A new version copies the files that have not changed |
 
 **With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
 the first display. This is an estimate from the first boxes, not a measure.
@@ -164,18 +164,19 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them, except the 3D part, which has its own. Every game shares the colours (0.1 kB): a request for that file does not tell
+What a game shares with others counts in the limit of each of them, except the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | The 3D part, which the games in 3D share | 20 kB |
+| The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
 | Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
-| Small game | 40 kB |
+| Small game, a story counted in one language | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
@@ -219,6 +220,7 @@ The games below are without the 3D part.
 | course | 21.6 | 18.8 |
 | cube | 30.1 | 24.3 |
 | dames | 31.2 | 13.0 |
+| degringolade | 39.8; its part: `paris` 8.5 | 31.8 |
 | demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.1 | 13.5 |
 | echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
@@ -231,6 +233,7 @@ The games below are without the 3D part.
 | mot-mystere | 33.3 | 29.6 |
 | paires | 30.5 | 12.5 |
 | petit-saut | 75.5, for a limit of 80 | 71.2 |
+| poudre-d-escampette | 39.6; its parts: `descente` 4.2, `jour` 3.6, `libre` 4.5 | 32.1 |
 | reversi | 23.3 | 8.8 |
 | serpent | 9.0 | 5.9 |
 | solitaire | 37.7 | 18.7 |

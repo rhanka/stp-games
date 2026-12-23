@@ -115,7 +115,8 @@ function Slabs({ option, waiting, ...props }: ChoiceProps & { waiting: boolean }
 }
 
 /** Two or three choices side by side, or more on several lines. */
-export function Chips({ option, note, hideLegend = false, ...props }: ChoiceProps & { note?: string | null; hideLegend?: boolean }) {
+export function Chips({ option, note: given, hideLegend = false, ...props }: ChoiceProps & { note?: string | null; hideLegend?: boolean }) {
+  const note = given ?? option.choices.find(({ value }) => value === props.value)?.says;
   const noteId = `${option.id}-note`;
   return (
     <fieldset class={needsLines(option) ? 'g-chips g-many' : 'g-chips'} aria-describedby={note ? noteId : undefined}>

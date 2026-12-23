@@ -5,6 +5,10 @@ const LETTERS: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7
 export const MODES = {
   major: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
+  /** Minor with a bright sixth: funk. */
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  /** Major with the low third and the low seventh beside its own: boogie, shuffle. */
+  blues: [0, 2, 4, 3, 5, 7, 9, 10, 11],
 } as const;
 export type Mode = keyof typeof MODES;
 
@@ -17,6 +21,7 @@ const QUALITIES: Readonly<Record<string, readonly number[]>> = {
   maj7: [0, 4, 7, 11],
   sus4: [0, 5, 7],
   add9: [0, 4, 7, 14],
+  6: [0, 4, 7, 9],
 };
 
 export const pitchClass = (pitch: number) => ((pitch % 12) + 12) % 12;

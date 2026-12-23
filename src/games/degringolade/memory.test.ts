@@ -1,0 +1,56 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+});
+
+it('reads a race back where it was, within a hand', () => {
+  const trace = createTrace();
+  const at = (time: number) => ({ s: -40 + 41 * time, d: 5 * Math.sin(time), y: Math.max(0, 3 * Math.sin(time * 2)) });
+  for (let i = 0; i < 60 * 100; i++) trace.step(i / 60, at(i / 60));
+  const read = readTrace(trace.text);
+  const mark = { s: 0, d: 0, y: 0 };
+  for (let time = 3; time < 99; time += 1.7) {
+    expect(read(mark, time)).toBe(true);
+    expect(Math.abs(mark.s - at(time).s)).toBeLessThan(1);
+    expect(Math.abs(mark.d - at(time).d)).toBeLessThan(0.3);
+  }
+  expect(read(mark, 101)).toBe(false);
+  expect(JSON.stringify(trace.text).length).toBeLessThan(6000);
+});
+
+it('keeps one best race for each circuit and speed', () => {
+  const best = { time: 90, kart: 'lame', pilot: 'nox', trace: 'abc' } as const;
+  expect(bestOf('paris', 'normal')).toBeNull();
+  saveBest('paris', 'normal', best);
+  saveBest('paris', 'fou', { ...best, time: 80 });
+  expect(bestOf('paris', 'normal')).toEqual(best);
+  expect(bestOf('paris', 'fou')?.time).toBe(80);
+  saveBest('paris', 'fou', { ...best, time: 30 }, 1);
+  expect(bestOf('paris', 'fou')?.time).toBe(80);
+  expect(bestOf('paris', 'fou', 1)?.time).toBe(30);
+});
+
+it('drops an entry with one wrong field, and keeps the others', () => {
+  const good = { time: 90, kart: 'lame', pilot: 'nox', trace: '000' };
+  for (const wrong of ['{"kart":"avion"}', '{"pilot":"personne"}', '{"kart":"toString"}', '{"time":1e999}', '{"time":-1}', '{"time":"9"}', '{"trace":"00"}', '{"trace":"0 0"}', '{"trace":7}']) {
+    const bad = JSON.stringify(good).slice(0, -1) + ',' + wrong.slice(1);
+    store.set(KEY, `{"version":1,"best":{"paris/normal":${bad},"paris/nuit":null,"paris/fou":${JSON.stringify(good)}}}`);
+    expect(bestOf('paris', 'normal'), wrong).toBeNull();
+    expect(bestOf('paris', 'nuit')).toBeNull();
+    expect(bestOf('paris', 'fou')).toEqual(good);
+  }
+});
+
+it('forgets what it cannot read, and never stops a race', () => {
+  store.set(KEY, '{"version":1,"best":{"paris/normal":{"time":"x"}}}');
+  expect(bestOf('paris', 'normal')).toBeNull();
+  store.set(KEY, '{');
+  expect(bestOf('paris', 'normal')).toBeNull();
+  vi.stubGlobal('localStorage', undefined);
+  expect(bestOf('paris', 'normal')).toBeNull();
+  expect(() => saveBest('paris', 'normal', { time: 1, kart: 'lame', pilot: 'nox', trace: '' })).not.toThrow();
+});
