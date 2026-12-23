@@ -8,7 +8,7 @@ import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
 import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
 import { PLATE, TOYS } from './art';
-import { wordCell, wordPaper } from './garden';
+import { measured, wordCell, wordPaper } from './garden';
 import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, skyFor, type Tile } from './stage';
 import { texts } from './texts';
@@ -18,21 +18,23 @@ export const bubbleOf = ({ obstacle, thought, used }: Shown): Rect | null =>
   (!obstacle || used ? null : thought ? thoughtRect(thought.written ? thought.thing.word : null) : HINT);
 
 const NIGHTS = 8;
-export interface Skies { readonly day: Color; readonly rain: Color; /** From the dark to the light of a lamp. */ readonly night: readonly Color[]; readonly hill: Color; readonly grass: Color; readonly nightGrass: readonly Color[]; readonly road: Color }
+export interface Skies { readonly day: Color; readonly rain: Color; /** From the dark to the light of a lamp. */ readonly night: readonly Color[]; readonly hill: Color; readonly grass: Color; readonly nightGrass: readonly Color[]; readonly road: Color; /** The ground under a lamp. */ readonly lit: Color }
 const steps = (from: Color, to: Color) => Array.from({ length: NIGHTS + 1 }, (_, i) => mix(from, to, i / NIGHTS));
 /** Colours of the landscape: painted wood, the same by day and in the evening. */
 export function createSkies({ paints }: Pick<Room, 'paints'>): Skies {
   const day = mix(mix(paints.water.face, paints.blue.face, 0.25), paints.white.face, 0.42);
   const night = mix(paints.ink.face, paints.blue.face, 0.26);
   const grass = mix(paints.green.face, paints.leaf.face, 0.35);
+  const nightGrass = steps(mix(grass, night, 0.66), mix(grass, night, 0.22));
   return {
     day,
     rain: mix(mix(paints.blue.face, paints.grey.face, 0.6), paints.white.face, 0.3),
     night: steps(night, mix(paints.ink.face, paints.blue.face, 0.62)),
     hill: mix(paints.leaf.face, day, 0.4),
     grass,
-    nightGrass: steps(mix(grass, night, 0.66), mix(grass, night, 0.22)),
+    nightGrass,
     road: mix(paints.grey.face, paints.ink.face, 0.35),
+    lit: mix(nightGrass[NIGHTS], paints.yellow.face, 0.5),
   };
 }
 export const skyOf = (skies: Skies, { obstacle }: Shown, glow: number): Color => {
@@ -72,25 +74,19 @@ function drawLetters(r: Renderer, room: Room, { pieces }: Shown, tiles: readonly
   }
 }
 
-const bounds = new Map<Toy, Rect>();
 /** What a flat toy covers, in metres from its foot, y down. */
-export function boundsOf(toy: Toy): Rect {
-  let rect = bounds.get(toy);
-  if (!rect) {
-    const [xs, ys]: number[][] = [[], []];
-    for (const { shape, x, y, width, height, turn } of toy.parts) {
-      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-      for (const [px, py] of shape === 'cone' ? [[-1, -1], [1, -1], [0, 1]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        xs.push(x + (px * width * cos - py * height * sin) / 2);
-        ys.push(-y - (px * width * sin + py * height * cos) / 2);
-      }
+export const boundsOf = measured((toy): Rect => {
+  const [xs, ys]: number[][] = [[], []];
+  for (const { shape, x, y, width, height, turn } of toy.parts) {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    for (const [px, py] of shape === 'cone' ? [[-1, -1], [1, -1], [0, 1]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      xs.push(x + (px * width * cos - py * height * sin) / 2);
+      ys.push(-y - (px * width * sin + py * height * cos) / 2);
     }
-    const [left, top] = [Math.min(...xs), Math.min(...ys)];
-    rect = { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
-    bounds.set(toy, rect);
   }
-  return rect;
-}
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+});
 
 /** Beside the bubble, when something else would help too: an arrow that turns. */
 function drawAgain(r: Renderer, { ink, paper, paperEdge }: Room, bubble: Rect): void {
@@ -288,7 +284,7 @@ export function render2d(r: Renderer, shown: Shown): void {
     r.rect(0, screenY(ROAD.back, 0), VIEW.width, screenY(ROAD.front, 0) - screenY(ROAD.back, 0), skies.road);
     for (let i = 0; i < 7; i++) r.rect(i * 52 + 6, screenY(0.06, 0) - 1.5, 26, 3, paints.white.face);
   }
-  if (glow > 0) r.circle(screenX(glowAt), screenY(-0.5, 0), 44 * glow, mix(skies.nightGrass[NIGHTS], paints.yellow.face, 0.5));
+  if (glow > 0) r.circle(screenX(glowAt), screenY(-0.5, 0), 44 * glow, skies.lit);
   // From the back to the front, as they stand.
   for (let z = -3; z < 1.5; z += 0.25) {
     for (let i = 0; i < count; i++) {

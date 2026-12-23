@@ -4,8 +4,17 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, wheel }: Kit, { BALLOONS, snore, SUN }: Props): Book => {
+export const first = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, [BALLOONS,,,, snore, SUN]: Props): Book => {
   const toys: Record<string, Toy> = {
+    // For the ghost: see start.ts.
+    lantern: createToy(
+      rod('red', 0, 0.08, 0, 0.85, 0.15), rod('yellow', 0, 0.55, 0, 0.6, 0.8), range(4, (i) => rod('red', [-0.35, 0.35, 0, 0][i], 0.55, [0, 0, 0.35, -0.35][i], 0.07, 0.8)), cone('red', 0, 1.15, 0, 1, 0.35), ball('orange', 0, 0.55, 0.25, 0.25, 0.4, 0.2),
+      bar('ink', -0.25, 1.25, 0, 1.5, 0, 0.06), bar('ink', 0, 1.5, 0.25, 1.25, 0, 0.06),
+    ),
+    teddy: createToy(
+      ball('wood', 0, 0.5, 0, 0.85, 0.9, 0.7), ball('pine', 0, 0.5, 0.2, 0.55, 0.6, 0.4), ball('wood', 0, 1.2, 0.02, 0.8, 0.7, 0.65), [-1, 1].map((s) => [ball('wood', s * 0.3, 1.5, 0, 0.3), ball('pink', s * 0.3, 1.5, 0.1, 0.15), ball('wood', s * 0.45, 0.65, 0.2, 0.25, 0.45, 0.25, s * 0.9), ball('wood', s * 0.3, 0.15, 0.25, 0.35, 0.3, 0.4)]).flat(2),
+      ball('ink', -0.15, 1.25, 0.3, 0.1), ball('ink', 0.15, 1.25, 0.3, 0.1), ball('pine', 0, 1.05, 0.3, 0.3, 0.25, 0.15), ball('ink', 0, 1.1, 0.4, 0.1, 0.1, 0.1), ball('red', 0, 0.85, 0.35, 0.35, 0.15, 0.1),
+    ),
     clock: createToy(
       bar('ink', -0.3, 0.15, -0.4, 0.02, 0, 0.1), bar('ink', 0.3, 0.15, 0.4, 0.02, 0, 0.1), wheel('red', 0, 0.6, 0, 1.1, 0.4), wheel('white', 0, 0.6, 0.04, 0.85, 0.4), bar('ink', 0, 0.6, 0, 0.9, 0.25, 0.07), bar('ink', 0, 0.6, 0.2, 0.5, 0.25, 0.07),
       ball('brass', -0.35, 1.2, 0, 0.45, 0.35, 0.4, 0.6), ball('brass', 0.35, 1.2, 0, 0.45, 0.35, 0.4, -0.6), rod('ink', 0, 1.25, 0, 0.07, 0.25), ball('ink', 0, 1.4, 0, 0.15),
@@ -63,8 +72,8 @@ export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createTo
       {
         id: 'dragon',
         trays: {
-          fr: tray('dragon', 'ré veil clo che flû te nou nours', 'clo-che flû-te ré-veil', 'nou-nours', 'té *ré *chéré', 'lan'),
-          en: tray('dragon', 'cl dr fl l ock um ute amp', 'dr-um cl-ock fl-ute', 'l-amp', 'lock flock clamp *lute *amp', 'orse'),
+          fr: tray('ré veil clo che flû te nou nours', 'clo-che flû-te ré-veil', 'nou-nours', 'té *ré *chéré', 'lan'),
+          en: tray('cl dr fl l ock um ute amp', 'dr-um cl-ock fl-ute', 'l-amp', 'lock flock clamp *lute *amp', 'orse'),
         },
         told: { fr: ['Un dragon dort sur le pont !', 'Comment le réveiller ?', 'Il bâille… et l’escargot s’endort !'], en: ['A dragon sleeps on the bridge!', 'How to wake it up?', 'It yawns… and the snail nods off!'] },
         play() {
@@ -88,8 +97,8 @@ export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createTo
       {
         id: 'pirate',
         trays: {
-          fr: tray('pirate', 'cha peau bon net per ru que', 'bon-net cha-peau per-ru-que', '', 'peau bon net que chaque *ru *percha *rucha', 'lan'),
-          en: tray('pirate', 'h c w b at ap ig', 'h-at c-ap w-ig', 'c-at', 'big bat bath chat what at chap', 'idge'),
+          fr: tray('cha peau bon net per ru que', 'bon-net cha-peau per-ru-que', '', 'peau bon net que chaque *ru *percha *rucha', 'lan'),
+          en: tray('h c w b at ap ig', 'h-at c-ap w-ig', 'c-at', 'big bat bath chat what at chap', 'idge'),
         },
         told: { fr: ['Le pirate a froid à la tête !', 'Que mettre dessus ?', 'Le perroquet lui chipe tout !'], en: ['The pirate’s head is cold!', 'What can he wear?', 'The parrot steals it!'] },
         play() {
@@ -109,8 +118,8 @@ export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createTo
       {
         id: 'fete',
         trays: {
-          fr: tray('fete', 'gâ teau tar te gau fre nou nours', 'tar-te gâ-teau gau-fre', 'nou-nours', 'té gâte *frété *têteau', 'chel'),
-          en: tray('fete', 'c p b l ake ie un', 'p-ie b-un c-ake', 'l-ake', 'bake lie pun', 'orse'),
+          fr: tray('gâ teau tar te gau fre nou nours', 'tar-te gâ-teau gau-fre', 'nou-nours', 'té gâte *frété *têteau', 'chel'),
+          en: tray('c p b l ake ie un', 'p-ie b-un c-ake', 'l-ake', 'bake lie pun', 'orse'),
         },
         told: { fr: ['C’est l’anniversaire du cochon !', 'Que manger ?', 'Miam ! Il croque aussi l’assiette !'], en: ['It is the pig’s birthday!', 'What can he eat?', 'Yum! He eats the plate too!'] },
         play() {
@@ -132,8 +141,8 @@ export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createTo
       {
         id: 'bonhomme',
         trays: {
-          fr: tray('bonhomme', 'pa ra sol fri go gla ce', 'fri-go gla-ce pa-ra-sol', '', 'ce sol race rapace *para *râpa *frira *fripa *glacera', 'chel'),
-          en: tray('bonhomme', 'f sn fr c an ow idge', 'f-an sn-ow fr-idge', '', 'can cow an *ow *franc', 'orse'),
+          fr: tray('pa ra sol fri go gla ce', 'fri-go gla-ce pa-ra-sol', '', 'ce sol race rapace *para *râpa *frira *fripa *glacera', 'chel'),
+          en: tray('f sn fr c an ow idge', 'f-an sn-ow fr-idge', '', 'can cow an *ow *franc', 'orse'),
         },
         told: { fr: ['Le bonhomme de neige fond !', 'Que lui apporter ?', 'Brrr ! Maintenant, il a trop froid !'], en: ['The snowman is melting!', 'What can cool him?', 'Brrr! Now he is too cold!'] },
         play() {

@@ -4,12 +4,15 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, part, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel }: Kit, { BOOT, SEA, SUN }: Props): Book => {
+export const second = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part,, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel]: Kit, [, BOOT, SEA,,, SUN]: Props): Book => {
   const lemon = (paint: 'yellow' | 'green') => createToy(ball(paint, 0, 0.5, 0, 1.2, 0.9, 0.9), ball(paint, -0.6, 0.5, 0, 0.3, 0.25, 0.25), ball(paint, 0.6, 0.5, 0, 0.3, 0.25, 0.25), ball('leaf', 0.5, 0.9, 0, 0.45, 0.2, 0.15, 0.5), ball('white', -0.3, 0.7, 0.35, 0.25, 0.15, 0.1, 0.4));
   /** Salt or pepper: what falls out of it is of the colour of its top. */
   const shaker = (top: 'grey' | 'red', letter: readonly ReturnType<typeof block>[]) => createToy(rod('white', 0, 0.5, 0, 0.7, 0.9), ball(top, 0, 1, 0, 0.8, 0.55, 0.8), range(3, (i) => ball('ink', -0.2 + i * 0.2, 1.2 - (i % 2) * -0.04, 0.1, 0.08)), rod(top, 0, 0.08, 0, 0.8, 0.15), letter);
 
   const toys: Record<string, Toy> = {
+    // For the chick and the ghost: see start.ts.
+    balloon: createToy(bar('ink', 0, 0, 0.05, 0.6, 0, 0.035), ball('red', 0, 1.15, 0, 1, 1.15, 1), cone('red', 0, 0.55, 0, 0.2, 0.15)),
+    candle: createToy(rod('brass', 0, 0.06, 0, 0.95, 0.1), rod('cream', 0, 0.55, 0, 0.4, 0.9), rod('ink', 0, 1.05, 0, 0.05, 0.15), ball('orange', 0, 1.3, 0, 0.35, 0.55, 0.3), ball('yellow', 0, 1.25, 0.06, 0.2, 0.35, 0.25), bar('brass', 0.45, 0.1, 0.6, 0.25, 0, 0.1)),
     horse: createToy(
       ball('walnut', 0.1, 0.8, 0, 1.1, 0.6, 0.6), [[-0.3, 0.15], [-0.3, -0.15], [0.45, 0.15], [0.45, -0.15]].map(([x, z]) => [rod('walnut', x, 0.35, z, 0.2, 0.7), rod('ink', x, 0.07, z, 0.23, 0.15)]).flat(), bar('walnut', -0.3, 0.9, -0.6, 1.4, 0, 0.35),
       ball('walnut', -0.7, 1.4, 0, 0.6, 0.35, 0.35, 0.5), ball('cream', -0.9, 1.3, 0, 0.25, 0.25, 0.3), range(4, (i) => ball('ink', -0.45 + i * 0.09, 1.6 - i * 0.2, 0, 0.25, 0.25, 0.2)), eye(-0.7, 1.5, 0.15, 0.15), cone('walnut', -0.55, 1.7, 0.08, 0.15, 0.25), bar('ink', 0.6, 0.9, 0.7, 0.45, 0, 0.15),
@@ -102,8 +105,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'chevalier',
         trays: {
-          fr: tray('chevalier', 'cor de che val plan la pin', 'cor-de che-val plan-che', 'la-pin', 'cor de décor delà val plan la lâche pin *cordela *dèche', 'nou'),
-          en: tray('chevalier', 'r h pl b ope orse ank', 'r-ope h-orse pl-ank', '', 'hope bank rank *hank *ankh', 'oup'),
+          fr: tray('cor de che val plan la pin', 'cor-de che-val plan-che', 'la-pin', 'cor de décor delà val plan la lâche pin *cordela *dèche', 'nou'),
+          en: tray('r h pl b ope orse ank', 'r-ope h-orse pl-ank', '', 'hope bank rank *hank *ankh', 'oup'),
         },
         told: { fr: ['Le chevalier est coincé dans la boue !', 'Qui peut l’aider ?', 'Oh ! Ses bottes sont restées là !'], en: ['The knight is stuck in the mud!', 'What can help him?', 'Oh! His boots are still there!'] },
         play() {
@@ -124,8 +127,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'cuisinier',
         trays: {
-          fr: tray('cuisinier', 'ci tron to ma te poi vre', 'ci-tron poi-vre to-ma-te', '', 'ma te cite *ci *mate *toma', 'nours'),
-          en: tray('cuisinier', 's l c alt ime orn oat', 's-alt l-ime c-orn', 'c-oat', 'slime limes corns coats oat oats *scorn *lorn *clime *alt *alts', 'idge'),
+          fr: tray('ci tron to ma te poi vre', 'ci-tron poi-vre to-ma-te', '', 'ma te cite *ci *mate *toma', 'nours'),
+          en: tray('s l c alt ime orn oat', 's-alt l-ime c-orn', 'c-oat', 'slime limes corns coats oat oats *scorn *lorn *clime *alt *alts', 'idge'),
         },
         told: { fr: ['La soupe n’a aucun goût !', 'Que mettre dedans ?', 'C’est si bon que l’escargot s’y baigne !'], en: ['The soup has no taste!', 'What can go into it?', 'So good that the snail takes a bath in it!'] },
         play() {
@@ -158,8 +161,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'cerfvolant',
         trays: {
-          fr: tray('cerfvolant', 'col le ru ban fi cel nou nours', 'col-le ru-ban fi-cel-le', 'nou-nours', 'col le file celle *ru *ban *fi', 'gla'),
-          en: tray('cerfvolant', 'gl t str c ue ape ing', 'gl-ue t-ape str-ing', '', 'cue cape ape *ting *glueing *cueing', 'arf'),
+          fr: tray('col le ru ban fi cel nou nours', 'col-le ru-ban fi-cel-le', 'nou-nours', 'col le file celle *ru *ban *fi', 'gla'),
+          en: tray('gl t str c ue ape ing', 'gl-ue t-ape str-ing', '', 'cue cape ape *ting *glueing *cueing', 'arf'),
         },
         told: { fr: ['Le jouet du renard est cassé !', 'Avec quoi le réparer ?', 'Oh ! Le renard s’envole avec !'], en: ['The fox’s toy is broken!', 'What can mend it?', 'Oh! The fox flies away with it!'] },
         play() {
@@ -180,8 +183,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'lettre',
         trays: {
-          fr: tray('lettre', 'pi geon a vion fu sée bou gie', 'fu-sée pi-geon a-vion', 'bou-gie', '*pi *api *agie', 'nours'),
-          en: tray('lettre', 'pl b v c ane ird an', 'v-an b-ird pl-ane', '', 'plan can an *bane *ban *vane *cane', 'orse'),
+          fr: tray('pi geon a vion fu sée bou gie', 'fu-sée pi-geon a-vion', 'bou-gie', '*pi *api *agie', 'nours'),
+          en: tray('pl b v c ane ird an', 'v-an b-ird pl-ane', '', 'plan can an *bane *ban *vane *cane', 'orse'),
         },
         told: { fr: ['Une lettre doit partir très loin !', 'Qui la porte ?', 'Déjà la réponse : un gros bisou !'], en: ['A letter must go far away!', 'What can carry it?', 'Here is the answer: a big kiss!'] },
         play() {
@@ -206,8 +209,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'baleine',
         trays: {
-          fr: tray('baleine', 'su cre mas que ci tron bal lon', 'su-cre ci-tron mas-que', 'bal-lon', 'su que bal *mas *ci *crémas *tronque', 'gie'),
-          en: tray('baleine', 'm l s t ask ilk ime', 'm-ask l-ime m-ilk', '', 'masks milks mime slime limes silk task tasks time times ask asks *mimes *ilk *ilks', 'ig'),
+          fr: tray('su cre mas que ci tron bal lon', 'su-cre ci-tron mas-que', 'bal-lon', 'su que bal *mas *ci *crémas *tronque', 'gie'),
+          en: tray('m l s t ask ilk ime', 'm-ask l-ime m-ilk', '', 'masks milks mime slime limes silk task tasks time times ask asks *mimes *ilk *ilks', 'ig'),
         },
         told: { fr: ['La baleine a le hoquet !', 'Qu’est-ce qui l’arrête ?', 'Hic ! C’est l’escargot qui l’a !'], en: ['The whale has the hiccups!', 'What can stop them?', 'Hic! Now the snail has them!'] },
         play() {
@@ -233,8 +236,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'robot',
         trays: {
-          fr: tray('robot', 'pi le pri se so leil nou nours', 'pi-le pri-se so-leil', 'nou-nours', 'le se sole *pi *pisé *lèse', 'gie'),
-          en: tray('robot', 'pl s k b ug un ey', 'k-ey s-un pl-ug', 'b-un', 'plugs keys bug bugs buns bunk sunk *plunk *unplug', 'orse'),
+          fr: tray('pi le pri se so leil nou nours', 'pi-le pri-se so-leil', 'nou-nours', 'le se sole *pi *pisé *lèse', 'gie'),
+          en: tray('pl s k b ug un ey', 'k-ey s-un pl-ug', 'b-un', 'plugs keys bug bugs buns bunk sunk *plunk *unplug', 'orse'),
         },
         told: { fr: ['Le robot ne bouge plus !', 'Que lui donner ?', 'Il danse… et ne s’arrête plus !'], en: ['The robot does not move!', 'What does it need?', 'It dances… and cannot stop!'] },
         play() {
@@ -258,8 +261,8 @@ export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createT
       {
         id: 'train',
         trays: {
-          fr: tray('train', 'char bon ca fé dra peau cha', 'ca-fé char-bon dra-peau', 'cha-peau', 'char bon peau *cadra *cacha', 'gie'),
-          en: tray('train', 'c t fl b oal ea ag', 't-ea c-oal fl-ag', '', 'tag flea beat bag eat', 'ouse'),
+          fr: tray('char bon ca fé dra peau cha', 'ca-fé char-bon dra-peau', 'cha-peau', 'char bon peau *cadra *cacha', 'gie'),
+          en: tray('c t fl b oal ea ag', 't-ea c-oal fl-ag', '', 'tag flea beat bag eat', 'ouse'),
         },
         told: { fr: ['La locomotive est trop fatiguée !', 'Comment la faire partir ?', 'Oups ! Elle a oublié son wagon !'], en: ['The engine is too tired!', 'What can make it go?', 'Oops! It forgot its wagon!'] },
         play() {

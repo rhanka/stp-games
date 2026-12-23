@@ -7,6 +7,7 @@ import { add, arc, bounce, done, ended, fret, give, joy, light, part, rider, sce
 import { things, tray } from '../words';
 import { DOT, steam } from './shared';
 
+/** The balloon, the candle, the crane, the lantern and the teddy bear are among the toys of the part, for the weight of this one: the game always opens both books together. */
 const toys: Record<string, Toy> = {
   scarf: createToy(
     rod('red', 0, 1, 0, 0.85, 0.3), rod('yellow', 0, 1, 0, 0.9, 0.09), block('red', -0.2, 0.5, 0.35, 0.3, 0.85, 0.1, 0.04, -0.1), block('red', 0.2, 0.6, 0.4, 0.3, 0.65, 0.1, 0.04, 0.15),
@@ -20,7 +21,6 @@ const toys: Record<string, Toy> = {
     rod('red', 0, 0.05, 0, 1.25, 0.1), rod('white', 0, 0.5, 0, 0.85, 0.8), rod('red', 0, 0.55, 0, 0.88, 0.15), rod('walnut', 0, 0.9, 0, 0.7, 0.05),
     bar('white', 0.4, 0.7, 0.7, 0.65, 0, 0.1), bar('white', 0.7, 0.65, 0.4, 0.3, 0, 0.1), steam(-0.1, 1.1),
   ),
-  balloon: createToy(bar('ink', 0, 0, 0.05, 0.6, 0, 0.035), ball('red', 0, 1.15, 0, 1, 1.15, 1), cone('red', 0, 0.55, 0, 0.2, 0.15)),
   basket: createToy(
     rod('wood', 0, 0.35, 0, 1, 0.6), range(3, (i) => rod(i % 2 ? 'walnut' : 'pine', 0, 0.15 + i * 0.2, 0, 1.05, 0.08)), rod('walnut', 0, 0.65, 0, 1.1, 0.1),
     range(8, (i) => { const [a, b] = [i, i + 1].map((k) => (k / 8) * Math.PI); return bar(i % 2 ? 'pine' : 'walnut', Math.cos(a) * 0.5, 0.65 + Math.sin(a) * 0.7, Math.cos(b) * 0.5, 0.65 + Math.sin(b) * 0.7, 0, 0.1); }),
@@ -28,19 +28,6 @@ const toys: Record<string, Toy> = {
   kite: createToy(
     block('red', 0, 1.05, 0, 0.8, 0.8, 0.05, 0.02, Math.PI / 4), block('yellow', 0, 1.05, 0.02, 0.45, 0.45, 0.06, 0.02, Math.PI / 4), bar('walnut', 0, 0.5, 0, 1.6, 0.05, 0.05),
     bar('blue', 0, 0.5, 0.15, 0.25, 0, 0.05), bar('blue', 0.15, 0.25, 0, 0.04, 0, 0.05), ball('green', 0.15, 0.25, 0, 0.25, 0.15, 0.08, 0.5), ball('green', 0, 0.06, 0, 0.25, 0.15, 0.08, -0.5),
-  ),
-  crane: createToy(
-    block('ink', -0.4, 0.15, 0, 0.9, 0.3, 0.7, 0.1), block('yellow', -0.4, 0.5, 0, 0.7, 0.5, 0.6, 0.06), block('blue', -0.25, 0.55, 0.02, 0.3, 0.25, 0.6, 0.03), bar('yellow', -0.5, 0.7, 0.5, 1.75, 0, 0.15), rod('ink', 0.5, 1.35, 0, 0.05, 0.6),
-    bar('grey', 0.5, 1.05, 0.5, 0.95, 0, 0.1),
-  ),
-  candle: createToy(rod('brass', 0, 0.06, 0, 0.95, 0.1), rod('cream', 0, 0.55, 0, 0.4, 0.9), rod('ink', 0, 1.05, 0, 0.05, 0.15), ball('orange', 0, 1.3, 0, 0.35, 0.55, 0.3), ball('yellow', 0, 1.25, 0.06, 0.2, 0.35, 0.25), bar('brass', 0.45, 0.1, 0.6, 0.25, 0, 0.1)),
-  teddy: createToy(
-    ball('wood', 0, 0.5, 0, 0.85, 0.9, 0.7), ball('pine', 0, 0.5, 0.2, 0.55, 0.6, 0.4), ball('wood', 0, 1.2, 0.02, 0.8, 0.7, 0.65), [-1, 1].map((s) => [ball('wood', s * 0.3, 1.5, 0, 0.3), ball('pink', s * 0.3, 1.5, 0.1, 0.15), ball('wood', s * 0.45, 0.65, 0.2, 0.25, 0.45, 0.25, s * 0.9), ball('wood', s * 0.3, 0.15, 0.25, 0.35, 0.3, 0.4)]).flat(2),
-    ball('ink', -0.15, 1.25, 0.3, 0.1), ball('ink', 0.15, 1.25, 0.3, 0.1), ball('pine', 0, 1.05, 0.3, 0.3, 0.25, 0.15), ball('ink', 0, 1.1, 0.4, 0.1, 0.1, 0.1), ball('red', 0, 0.85, 0.35, 0.35, 0.15, 0.1),
-  ),
-  lantern: createToy(
-    rod('red', 0, 0.08, 0, 0.85, 0.15), rod('yellow', 0, 0.55, 0, 0.6, 0.8), range(4, (i) => rod('red', [-0.35, 0.35, 0, 0][i], 0.55, [0, 0, 0.35, -0.35][i], 0.07, 0.8)), cone('red', 0, 1.15, 0, 1, 0.35), ball('orange', 0, 0.55, 0.25, 0.25, 0.4, 0.2),
-    bar('ink', -0.25, 1.25, 0, 1.5, 0, 0.06), bar('ink', 0, 1.5, 0.25, 1.25, 0, 0.06),
   ),
 };
 
@@ -77,8 +64,8 @@ export const start: Book = {
     {
       id: 'girafe',
       trays: {
-        fr: tray('girafe', 'é char pe sou ti sa ne', 'sou-pe é-char-pe ti-sa-ne', '', 'ne sa sou char sape *pesa *pêne *écharné *soupesa *tisa *satî *satine', 'gie'),
-        en: tray('girafe', 'sc s t m arf oup ea ouse', 't-ea s-oup sc-arf', 'm-ouse', 'sea seat seam team meat teas east eat eats scarfs *mouses *souse', 'ird'),
+        fr: tray('é char pe sou ti sa ne', 'sou-pe é-char-pe ti-sa-ne', '', 'ne sa sou char sape *pesa *pêne *écharné *soupesa *tisa *satî *satine', 'gie'),
+        en: tray('sc s t m arf oup ea ouse', 't-ea s-oup sc-arf', 'm-ouse', 'sea seat seam team meat teas east eat eats scarfs *mouses *souse', 'ird'),
       },
       told: { fr: ['La girafe a un rhume !', 'Que lui donner ?', 'Atchoum ! L’escargot s’envole !'], en: ['The giraffe has a cold!', 'What can help her?', 'Achoo! The snail flies away!'] },
       play() {
@@ -107,8 +94,8 @@ export const start: Book = {
     {
       id: 'oisillon',
       trays: {
-        fr: tray('oisillon', 'é chel le bal lon pa nier', 'bal-lon pa-nier é-chel-le', '', 'le bal balle pale nier *pa *épale *palonnier', 'gla'),
-        en: tray('oisillon', 'st k cr ch air ite ane', 'k-ite cr-ane st-air', 'ch-air', 'air', 'orse'),
+        fr: tray('é chel le bal lon pa nier', 'bal-lon pa-nier é-chel-le', '', 'le bal balle pale nier *pa *épale *palonnier', 'gla'),
+        en: tray('st k cr ch air ite ane', 'k-ite cr-ane st-air', 'ch-air', 'air', 'orse'),
       },
       told: { fr: ['Un oisillon est tombé du nid !', 'Comment remonter ?', 'La maman couve… l’escargot !'], en: ['A chick fell from its nest!', 'How can it go up?', 'Its mum sits on… the snail!'] },
       play() {
@@ -136,8 +123,8 @@ export const start: Book = {
       id: 'fantome',
       sky: 'ink',
       trays: {
-        fr: tray('fantome', 'bou gie nou nours lan ter ne', 'bou-gie nou-nours lan-ter-ne', '', 'ne terne *ter *bouter', 'chel'),
-        en: tray('fantome', 'l b st c amp ear ar', 'l-amp st-ar b-ear', 'c-ar', 'bar camp clear ear arc stamp clamp *amp *earl', 'idge'),
+        fr: tray('bou gie nou nours lan ter ne', 'bou-gie nou-nours lan-ter-ne', '', 'ne terne *ter *bouter', 'chel'),
+        en: tray('l b st c amp ear ar', 'l-amp st-ar b-ear', 'c-ar', 'bar camp clear ear arc stamp clamp *amp *earl', 'idge'),
       },
       told: { fr: ['Un fantôme a peur du noir !', 'Que lui apporter ?', 'Bouh ! Il se fait peur tout seul !'], en: ['A ghost is afraid of the dark!', 'What can help it?', 'Boo! It scares itself!'] },
       play() {

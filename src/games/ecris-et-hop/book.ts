@@ -4,13 +4,13 @@
  */
 import type { Toy } from '../../gl3d/toys/toy';
 import { TOYS } from './art';
-import { type Lang, OBSTACLES, type Thing, THINGS, type Tray, TRAYS } from './words';
+import { type Lang, OBSTACLES, type Pieces, type Thing, THINGS, TRAYS } from './words';
 
 export interface Story {
   readonly id: string;
   /** Without it, the day. */
   readonly sky?: 'ink' | 'grey';
-  readonly trays: Readonly<Record<Lang, Tray>>;
+  readonly trays: Readonly<Record<Lang, Pieces>>;
   /** What happens, what is asked, and how it ends. */
   readonly told: Readonly<Record<Lang, readonly [happens: string, asks: string, ends: string]>>;
   /** Puts the characters and their things on the stage of now: see `scene` in stage.ts. */
@@ -33,7 +33,7 @@ export function openBook(...books: readonly Book[]): readonly string[] {
     Object.assign(TOYS, toys);
     for (const lang of ['fr', 'en'] as const) {
       THINGS[lang].push(...things[lang]);
-      TRAYS[lang].push(...more.map(({ trays }) => trays[lang]));
+      TRAYS[lang].push(...more.map(({ id, trays }) => ({ obstacle: id, ...trays[lang] })));
     }
     for (const story of more) stories.set(story.id, story);
   }
