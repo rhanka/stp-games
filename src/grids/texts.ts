@@ -21,6 +21,7 @@ const fr = {
   undone: 'C’est annulé.',
   nothing: 'Rien à annuler.',
   mistake: 'Regarde ce qui est entouré : quelque chose n’y est pas à sa place.',
+  only: 'Ici, tout le reste est écarté : il n’en reste qu’un.',
   notYet: 'Il reste une erreur : l’indice la montre.',
 };
 
@@ -44,6 +45,7 @@ const en: typeof fr = {
   undone: 'Taken back.',
   nothing: 'Nothing to take back.',
   mistake: 'Look at what is circled: something there is out of place.',
+  only: 'Everything else is ruled out here: only one is left.',
   notYet: 'One mistake is left: the hint shows it.',
 };
 

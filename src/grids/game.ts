@@ -443,12 +443,16 @@ class GridRound<P extends Puzzle> implements GameInstance {
     const { game, puzzle, sheet, count } = this;
     const { solution } = puzzle;
     this.helped = true;
+    const whole = (1 << count) - 1;
     const mistakes: { at: number; mask: number }[] = [];
     solution.forEach((value, at) => {
-      if ((sheet.values[at] >= 0 && sheet.values[at] !== value) || sheet.without[at] & bit(value)) mistakes.push({ at, mask: (1 << count) - 1 });
+      if ((sheet.values[at] >= 0 && sheet.values[at] !== value) || sheet.without[at] & bit(value)) mistakes.push({ at, mask: whole });
     });
+    // The player has ruled out everything but one.
+    const only = game.marks || count === 2 ? -1 : sheet.values.findIndex((value, at) => value < 0 && isOne(whole & ~sheet.without[at]));
     const found: Hint | null = mistakes.length > 0
       ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: texts.mistake }
+      : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
       : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without));
     if (!found) return;
     this.showHint(found);
@@ -833,7 +837,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
   fit(shape: GameShape): void {
     this.giveUp();
     const { marks, texts: { brushes } } = this.game;
-    this.layout = layoutFor(shape, marks ? [...brushes].reverse() : brushes);
+    const words = marks ? [...brushes].reverse() : brushes;
+    this.layout = layoutFor(shape, this.brushCount === 2 ? words : [], this.brushCount);
     this.solid.fit(this.layout);
   }
 
