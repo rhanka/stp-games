@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
-import { mix, withAlpha } from '../../gl/color';
-import type { Color } from '../../gl/types';
+import { withAlpha } from '../../gl/color';
+import { drawDisc, drawHole, drawMarkRing, drawSign, drawTable, woodsOf } from '../../gl/wood';
 import { createThinker, type Level, type Thinker } from './computer';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, ROWS, winningCells, type Player } from './rules';
 import { replay, tutorial } from './tutorial';
@@ -129,27 +129,31 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const render = (r: Renderer) => {
-    const { theme } = r;
-    r.clear();
-    if (canPlay()) {
-      r.rect(column * CELL + 1, 0, CELL - 2, VIEW.height, withAlpha(theme.accent, 0.14), { radius: 8 });
-      drawPiece(r, centreX(column), TOP / 2, player);
+    const { pale, hole, shine, shades, seam } = woodsOf(r.theme);
+    drawTable(r);
+    if (canPlay()) drawPiece(r, centreX(column), TOP / 2, player);
+    // The board: a thick plate of light wood, with a slit over each column.
+    r.rect(0, TOP - 4, VIEW.width, ROWS * CELL + 4, pale.light, { radius: 10 });
+    r.rect(0, TOP - 2.5, VIEW.width, ROWS * CELL + 2.5, pale.face, { radius: 10 });
+    r.rect(0, TOP + ROWS * CELL - 4, VIEW.width, 4, pale.edge, { radius: 2 });
+    for (let i = 0; i < ROWS * 2; i++) {
+      const y = TOP + 13 + i * (CELL / 2) + ((i * 5) % 7);
+      const from = ((i * 41) % 9) * 12 + 6;
+      r.rect(from, y, VIEW.width - 6 - ((i * 23) % 7) * 14 - from, 1, shades[0]);
     }
-    r.rect(0, TOP, VIEW.width, ROWS * CELL, withAlpha(mix(theme.surface, theme.accent, 0.3), 0.45), { radius: 12 });
-    r.rect(0, TOP, VIEW.width, ROWS * CELL, theme.borderStrong, { radius: 12, stroke: 1.5 });
+    for (let i = 1; i < COLUMNS; i++) r.rect(i * CELL - 0.5, TOP + 6, 1, ROWS * CELL - 14, seam);
+    if (canPlay()) r.rect(column * CELL + 2, TOP - 1, CELL - 4, ROWS * CELL - 3, shine, { radius: 8 });
 
     board.forEach((cell, index) => {
       const x = centreX(index % COLUMNS);
       const y = centreY(Math.floor(index / COLUMNS));
-      r.circle(x, y, RADIUS, theme.background);
+      drawHole(r, x, y, RADIUS + 0.5, pale);
       const moving = falling?.cell === index && !r.reducedMotion;
-      if (cell === 0 || moving) {
-        r.circle(x, y, RADIUS, theme.borderStrong, { stroke: 1 });
-        return;
-      }
+      if (cell === 0 || moving) return;
       const wins = winners.includes(index);
-      drawPiece(r, x, y, cell, winners.length > 0 && !wins ? 0.35 : 1);
-      if (wins) r.circle(x, y, RADIUS + 4, theme.text, { stroke: 3 });
+      drawPiece(r, x, y, cell);
+      if (wins) drawMarkRing(r, x, y, RADIUS + 2);
+      else if (winners.length > 0) r.circle(x, y, RADIUS + 0.5, withAlpha(hole, 0.6));
     });
     if (falling && !r.reducedMotion) drawPiece(r, centreX(falling.cell % COLUMNS), falling.y, falling.player);
   };
@@ -158,16 +162,11 @@ function create(ctx: GameContext): GameInstance {
 }
 
 /** The mark tells the sides apart without the colour. */
-function drawPiece(r: Renderer, x: number, y: number, player: Player, alpha = 1) {
-  const fill: Color = withAlpha(r.theme.pieces[player - 1], alpha);
-  const mark = withAlpha(r.theme.background, alpha);
-  r.circle(x, y, RADIUS, fill);
-  if (player === 1) {
-    r.circle(x, y, 10, mark, { stroke: 4 });
-  } else {
-    r.line(x - 7, y - 7, x + 7, y + 7, 4, mark);
-    r.line(x + 7, y - 7, x - 7, y + 7, 4, mark);
-  }
+function drawPiece(r: Renderer, x: number, y: number, player: Player) {
+  const { red, yellow } = woodsOf(r.theme);
+  const tone = player === 1 ? red : yellow;
+  drawDisc(r, x, y - 1, RADIUS - 1, tone, false);
+  drawSign(r, x, y - 0.5, RADIUS - 1, player === 1 ? 'ring' : 'cross', tone);
 }
 
 const module: GameModule = {

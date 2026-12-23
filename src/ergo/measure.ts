@@ -1,4 +1,5 @@
 /** Real font metrics, read from a 2D canvas the way the glyph atlas of the renderer does it: one character at a time. */
+import type { Families } from '../gl/atlas';
 import type { MeasureText, TextMetrics, Weight } from './shapes';
 
 const REFERENCE = 100;
@@ -6,14 +7,18 @@ const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter('fr') : null;
 const split = (value: string): string[] =>
   segmenter ? Array.from(segmenter.segment(value), (part) => part.segment) : [...value];
 
-export function createMeasure(family: string): MeasureText {
+/** The same choice as `fontOf` in src/gl/atlas.ts: this chunk imports nothing but types from the app. */
+const fontOf = ({ fontFamily, titleFamily, labelFamily }: Families, weight: Weight) =>
+  `${weight === 'bold' || weight === 'label' ? 700 : 400} ${REFERENCE}px ${weight === 'title' ? titleFamily : weight === 'label' ? labelFamily : fontFamily}`;
+
+export function createMeasure(families: Families): MeasureText {
   const context = document.createElement('canvas').getContext('2d')!;
   const known = new Map<string, globalThis.TextMetrics>();
   const measure = (char: string, weight: Weight) => {
     const key = weight + char;
     let metrics = known.get(key);
     if (!metrics) {
-      context.font = `${weight === 'bold' ? 700 : 400} ${REFERENCE}px ${family}`;
+      context.font = fontOf(families, weight);
       metrics = context.measureText(char);
       known.set(key, metrics);
     }

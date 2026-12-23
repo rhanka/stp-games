@@ -1,8 +1,9 @@
 /** What both views share: the state shown, the ruler, the cards' figures and the buttons. Then the flat view. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
+import { drawTable } from '../../gl/wood';
 import { createRoomOf, type Paint, type Room } from '../../gl3d/toys/paints';
-import { drawButton, drawFlatPlanks, drawFocus, drawHand, drawPaper } from '../../gl3d/toys/table';
+import { drawButton, drawFocus, drawHand, drawPaper } from '../../gl3d/toys/table';
 import { drawFlatToy, type Toy } from '../../gl3d/toys/toy';
 import { berry, duck, flagPole, frog, frogBlinks, frogHops, hook, lily, reed } from './art';
 import { cardRect, RESTART, RULER, STONE_GAP, stoneX, UNDO, VIEW, WATER_Y } from './layout';
@@ -234,8 +235,8 @@ const round = (shown: Shown) => shown.round.state;
 function drawControls(r: Renderer, room: Room, shown: Shown, places: Places): void {
   const { pressed, focus, called } = shown;
   const first = round(shown).played.length === 0 && shown.steps === 0;
-  drawButton(r, room, UNDO, texts.undo, { icon: 'back', pressed: pressed === 'undo', focused: focus === 'undo', called, dim: first });
-  drawButton(r, room, RESTART, texts.restart, { icon: 'again', pressed: pressed === 'restart', focused: focus === 'restart', dim: first });
+  drawButton(r, UNDO, texts.undo, { icon: 'back', pressed: pressed === 'undo', focused: focus === 'undo', called, dim: first });
+  drawButton(r, RESTART, texts.restart, { icon: 'again', pressed: pressed === 'restart', focused: focus === 'restart', dim: first });
   const { hand } = round(shown).crossing;
   for (let card = 0; card < hand.length; card++) {
     if (round(shown).played.includes(card) || !isRaised(shown, card) || !places.cardRing) continue;
@@ -270,8 +271,7 @@ export function render2d(r: Renderer, shown: Shown): void {
   const { scroll, time } = shown;
   const { crossing, played } = round(shown);
   const still = r.reducedMotion;
-  r.clear(room.planks[0]);
-  drawFlatPlanks(r, room);
+  drawTable(r);
 
   // The pond in its wooden frame.
   r.rect(-6, POND_TOP - 6, VIEW.width + 12, POND_BOTTOM - POND_TOP + 18, room.veil);

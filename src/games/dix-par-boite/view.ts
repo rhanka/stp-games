@@ -1,9 +1,10 @@
 /** What both views share: the state shown, the bubble of the customer and the buttons. Then the flat view. */
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
+import { drawTable } from '../../gl/wood';
 import { BOLD, LEFT, outline, rounded } from '../../gl3d/toys/options';
 import { createRoomOf, type Paint, type Room } from '../../gl3d/toys/paints';
-import { type ButtonLook, drawButton, drawFlatPlanks, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
+import { type ButtonLook, drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import { CUSTOMERS } from './art';
 import {
@@ -173,7 +174,7 @@ function drawTally(r: Renderer, room: Room, shown: Shown): void {
 
 /** Written again for each button. */
 const look: ButtonLook = {};
-function drawKey(r: Renderer, room: Room, { pressed, focus, called }: Shown, name: keyof typeof BUTTONS, dim: boolean): void {
+function drawKey(r: Renderer, { pressed, focus, called }: Shown, name: keyof typeof BUTTONS, dim: boolean): void {
   look.pressed = pressed === name;
   look.focused = focus === name;
   look.dim = dim;
@@ -181,17 +182,17 @@ function drawKey(r: Renderer, room: Room, { pressed, focus, called }: Shown, nam
   look.size = name === 'one' || name === 'five' ? 15 : 16;
   look.tone = name === 'give' ? 'main' : 'plain';
   look.icon = name === 'give' ? 'go' : 'none';
-  drawButton(r, room, BUTTONS[name], texts[name], look);
+  drawButton(r, BUTTONS[name], texts[name], look);
 }
 
 function drawControls(r: Renderer, room: Room, shown: Shown): void {
   const { state: { stock, counter }, pressed, focus } = shown;
   const waits = orderOf(shown.state) === null;
-  drawKey(r, room, shown, 'one', waits || stock.loose < 1);
-  drawKey(r, room, shown, 'five', waits || stock.loose < 5);
-  drawKey(r, room, shown, 'pack', stock.loose < BOX);
-  drawKey(r, room, shown, 'open', stock.boxes === 0 || stock.loose >= BOX);
-  drawKey(r, room, shown, 'give', total(counter) === 0);
+  drawKey(r, shown, 'one', waits || stock.loose < 1);
+  drawKey(r, shown, 'five', waits || stock.loose < 5);
+  drawKey(r, shown, 'pack', stock.loose < BOX);
+  drawKey(r, shown, 'open', stock.boxes === 0 || stock.loose >= BOX);
+  drawKey(r, shown, 'give', total(counter) === 0);
   const target = pressed ?? focus;
   if (target === 'pile' || target === 'boxes' || target === 'loose') {
     const { x, y, width, height } = AREAS[target];
@@ -269,8 +270,7 @@ export function render2d(r: Renderer, shown: Shown): void {
   const { paints } = room;
   const { state: { stock, counter }, scene } = shown;
   const still = r.reducedMotion;
-  r.clear(room.planks[0]);
-  drawFlatPlanks(r, room);
+  drawTable(r);
 
   const { x, lift, lean, wide, tall } = customerPose(shown, still);
   figure.wide = wide;

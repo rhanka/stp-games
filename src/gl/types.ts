@@ -28,13 +28,17 @@ export interface Theme {
   readonly error: Color;
   readonly info: Color;
   /**
-   * Eight categorical colours for pieces: --st-semantic-data-category1 to 8, in order
-   * blue, orange, red, teal, green, yellow, purple, pink in the light theme.
-   * Always pair one with a shape, a letter or a pattern.
+   * Eight colours for pieces and signs on ivory or on paper, from --st-semantic-data-category1 to 8, in this order: blue, orange (a brown by day),
+   * red, teal, green, yellow (a gold by day), purple, pink. Always pair one with a shape, a letter or a pattern.
    */
   readonly pieces: readonly [Color, Color, Color, Color, Color, Color, Color, Color];
+  /** The same eight hues, lighter, for the things of a scene on a ground of its own: grass, sky, water. */
+  readonly vivid: readonly [Color, Color, Color, Color, Color, Color, Color, Color];
   /** CSS font family list used by `text`. */
   readonly fontFamily: string;
+  /** Those of the weights 'title' and 'label': the two fonts of the games theme. */
+  readonly titleFamily: string;
+  readonly labelFamily: string;
 }
 
 export interface RectOptions {
@@ -56,8 +60,11 @@ export interface TextOptions {
   align?: 'left' | 'center' | 'right';
   /** Vertical anchor of `y`. Default 'middle'. */
   baseline?: 'top' | 'middle' | 'bottom';
-  /** Default 'normal'. */
-  weight?: 'normal' | 'bold';
+  /**
+   * Default 'normal'. 'title' and 'label' are written with the fonts of the games theme: the first one for a name or a result, never for a
+   * sentence, the second one for what is touched, the scores and the numbers.
+   */
+  weight?: 'normal' | 'bold' | 'title' | 'label';
 }
 
 /**

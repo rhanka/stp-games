@@ -108,11 +108,11 @@ describe('two players', () => {
   it('guides a capture square by square and allows going back', () => {
     const state = createState(board([32, MAN], [28, -MAN], [19, -MAN], [40, MAN], [1, -MAN]), WHITE);
     const game = new DamesGame(context(DUO), state);
-    expect(game.status.value).toBe('Aux blancs : prenez 2 pièces.');
+    expect(game.status.value).toBe('Aux blancs : prends 2 pièces.');
     expect(game.sources()).toEqual([31]);
 
     tapSquare(game, 39);
-    expect(game.status.value).toContain('Jouez une pièce encadrée.');
+    expect(game.status.value).toContain('Joue une pièce encadrée.');
     tapSquare(game, 31);
     expect(game.targets()).toEqual([{ square: 22, victim: 27 }]);
     expect(game.status.value).toContain('Prise 1 sur 2');
@@ -213,10 +213,10 @@ describe('touch where nothing can be done', () => {
   const down = (game: DamesGame, square: number) => game.input({ type: 'pointer', phase: 'down', ...game.centre(square) });
 
   it.each([
-    ['an empty square', {}, 22, 'Jouez une de vos pièces blanches.'],
-    ['a piece of the computer', {}, 17, 'Jouez une de vos pièces blanches.'],
+    ['an empty square', {}, 22, 'Joue une de tes pièces blanches.'],
+    ['a piece of the computer', {}, 17, 'Joue une de tes pièces blanches.'],
     ['a blocked piece', {}, 42, 'Cette pièce est bloquée.'],
-    ['an empty square, two players', DUO, 22, 'Jouez une pièce blanche.'],
+    ['an empty square, two players', DUO, 22, 'Joue une pièce blanche.'],
   ])('answers on press: %s', (_, options, square, status) => {
     const game = new DamesGame(context(options));
     expect(draw(game).texts()).not.toContain('?');
@@ -229,7 +229,7 @@ describe('touch where nothing can be done', () => {
     expect(draw(game).texts()).toContain('?'); // as long as the sentence
     expect([game.targets(), game.state.turn, game.outcome.value]).toEqual([[], WHITE, null]);
     tapSquare(game, 31);
-    expect(game.status.value).toBe('Choisissez la case.');
+    expect(game.status.value).toBe('Choisis la case.');
     expect(draw(game).texts()).not.toContain('?');
   });
 
@@ -245,7 +245,7 @@ describe('touch where nothing can be done', () => {
   it('points to the framed pieces when a capture is due', () => {
     const game = new DamesGame(context(DUO), createState(board([32, MAN], [28, -MAN], [1, -MAN]), WHITE));
     tapSquare(game, 0);
-    expect(game.status.value).toBe('Jouez une pièce encadrée.');
+    expect(game.status.value).toBe('Joue une pièce encadrée.');
   });
 
   it('marks a forbidden square, answers to the keyboard, and stays still with reduced motion', () => {
@@ -261,7 +261,7 @@ describe('touch where nothing can be done', () => {
 
     const keyboard = new DamesGame(context({}));
     for (const action of ['up', 'up', 'primary'] as const) press(keyboard, action); // from square 33 to square 23
-    expect(keyboard.status.value).toBe('Jouez une de vos pièces blanches.');
+    expect(keyboard.status.value).toBe('Joue une de tes pièces blanches.');
     press(keyboard, 'left');
     expect(keyboard.status.value).toBe('Case 22 : vide.');
     expect(draw(keyboard).texts()).not.toContain('?');
@@ -274,8 +274,8 @@ describe('end of a round', () => {
 
   it.each([
     [DUO, 'finished', 'Les blancs gagnent.', 'Les blancs gagnent : les noirs n’ont plus de pièce.'],
-    [{}, 'won', 'Vous gagnez.', 'Vous gagnez : l’ordinateur n’a plus de pièce.'],
-    [{ side: 'noirs' }, 'lost', 'L’ordinateur gagne.', 'L’ordinateur gagne : vous n’avez plus de pièce.'],
+    [{}, 'won', 'Tu gagnes.', 'Tu gagnes : l’ordinateur n’a plus de pièce.'],
+    [{ side: 'noirs' }, 'lost', 'L’ordinateur gagne.', 'L’ordinateur gagne : tu n’as plus de pièce.'],
   ])('sets the outcome after the slide, the capture and a pause: %o', (options, result, status, message) => {
     const game = new DamesGame(context(options), last());
     if (game.ready()) {
@@ -351,7 +351,7 @@ describe('against the computer', () => {
     }
     expect(steps * STEP).toBeLessThan(0.3);
     untilReady(game);
-    expect(game.status.value).toMatch(/^Ordinateur : \d+-\d+\. À vous de jouer\.$/);
+    expect(game.status.value).toMatch(/^Ordinateur : \d+-\d+\. À toi de jouer\.$/);
   });
 
   it('spreads the longest search over many steps', () => {
@@ -461,11 +461,12 @@ describe('render', () => {
       } else if (call.method === 'text') {
         const [value, x, , size, , options] = call.args;
         const width = r.measureText(value, size, options);
-        expect(options?.align === 'right' ? x - width >= 0 : x + width <= VIEW.width).toBe(true);
+        const left = options?.align === 'left' ? x : options?.align === 'right' ? x - width : x - width / 2;
+        expect(left >= 0 && left + width <= VIEW.width).toBe(true);
       }
     }
     // The text at the bottom must not reach the button.
-    expect(38 + r.measureText('Prises : 20', 14)).toBeLessThan(BACK_BUTTON.x);
+    expect(30 + r.measureText('Prises : 20', 14)).toBeLessThan(BACK_BUTTON.x);
   });
 });
 

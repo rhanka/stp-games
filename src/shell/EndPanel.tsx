@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
 import { RoundReward } from './learning/MinutesText';
@@ -29,9 +29,9 @@ interface EndPanelProps {
  */
 export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: EndPanelProps) {
   useSettle('end');
-  // The panel takes the focus, not its first button: a key still pressed must not start a new round.
+  // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
-  useEffect(() => panel.current?.focus(), []);
+  useLayoutEffect(() => panel.current?.focus(), []);
   const [easier, setEasier] = useState(false);
   const { result, score, message } = outcome;
   const won = result === 'won' && rank !== null;

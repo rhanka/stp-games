@@ -4,6 +4,7 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 
 /** What a full-round script receives: a 360 x 640 touch screen, the game page open, no round started. */
 export interface FullRound {
+  /** A loop has a `tap` or a `page.waitForTimeout` at each turn: there a script that was cut stops, see `endLeft` in driver.ts. */
   page: Page;
   /** The status line above the canvas. */
   status: Locator;

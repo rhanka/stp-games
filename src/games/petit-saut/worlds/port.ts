@@ -441,6 +441,7 @@ export const port: WorldData = {
   },
   light: {
     sun: [-0.8, 0.75, -0.35], ambient: 0.63, sky: 0xc6e9f2, fog: { near: 21, far: 36 }, shadow: 0x1f3358, shadowStrength: 0.32, glow: 0xffe08a,
+    beam: { rim: 0x1f2d52, body: 0xffe27a },
   },
   veil: 0xdfeaf0,
   ground: {

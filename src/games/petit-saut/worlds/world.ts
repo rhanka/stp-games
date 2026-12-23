@@ -63,6 +63,8 @@ export interface WorldData {
     shadowStrength: number;
     /** The light of the lanterns. */
     glow: number;
+    /** On a ground as pale as the light itself, a lamp is a beam of this body, in this rim. */
+    beam?: { rim: number; body: number };
     /** A night does not get darker with the dark theme. */
     night?: boolean;
   };

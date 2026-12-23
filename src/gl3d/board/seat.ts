@@ -62,8 +62,36 @@ export function createArc(camera: BoardCamera, size: BoardSize): Arc {
   };
 }
 
+/** Seconds that the line of help stays when the player does not turn the board, the last ones to fade. */
+export const HELP_TIME = 6;
+const HELP_FADE = 0.4;
+
+export interface Help {
+  /** Counts the seconds during which the line was shown. */
+  update(dt: number): void;
+  /** `opacity` is that of what is drawn over the scene now. */
+  draw(r: Renderer, opacity: number): void;
+}
+
+/** The line that says how to turn around the board. It leaves by itself. */
+export function createHelp(text: string, y: number): Help {
+  let shown = 0;
+  return {
+    update(dt) {
+      shown += dt;
+    },
+    draw(r, opacity) {
+      if (shown >= HELP_TIME) return;
+      const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - shown) / HELP_FADE);
+      if (left < 1) r.opacity(opacity * left);
+      drawHelp(r, text, y);
+      if (left < 1) r.opacity(opacity);
+    },
+  };
+}
+
 /** One line on the table, for the first moments of a round. */
-export function drawHelp(r: Renderer, text: string, y: number): void {
+function drawHelp(r: Renderer, text: string, y: number): void {
   const width = Math.min(r.width, r.measureText(text, 12) + 16);
   r.rect((r.width - width) / 2, y - 10, width, 20, withAlpha(r.theme.raised, GROUND), { radius: 10 });
   r.text(text, r.width / 2, y, 12, r.theme.text);
