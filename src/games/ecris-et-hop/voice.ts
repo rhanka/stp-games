@@ -4,9 +4,10 @@ import { createVoice } from '../../voice/voice';
 import { isDone, type State, thoughtOf } from './rules';
 import type { ObstacleId } from './words';
 
+// "Choisis", not "touche": the same words for a finger, a mouse and the keys.
 const START: Spoken = {
-  fr: ['Aide l’escargot : écris ce qu’il a dans sa bulle.', 'Touche les morceaux du mot, puis le grand bouton.'],
-  en: ['Help the snail: write what is in its bubble.', 'Touch the pieces of the word, then the big button.'],
+  fr: ['Aide l’escargot : écris ce qu’il a dans sa bulle.', 'Choisis les morceaux du mot, puis le grand bouton.'],
+  en: ['Help the snail: write what is in its bubble.', 'Choose the pieces of the word, then the big button.'],
 };
 
 const PROBLEM: Readonly<Record<ObstacleId, Readonly<Record<keyof Spoken, string>>>> = {
@@ -18,11 +19,11 @@ const PROBLEM: Readonly<Record<ObstacleId, Readonly<Record<keyof Spoken, string>
   route: { fr: 'L’escargot a une longue route à faire.', en: 'The snail has a long way to go.' },
 };
 const NEXT: Spoken = {
-  fr: ['Écris ce qu’il a dans sa bulle.', 'Continue le mot, puis touche le grand bouton.'],
-  en: ['Write what is in its bubble.', 'Go on with the word, then touch the big button.'],
+  fr: ['Écris ce qu’il a dans sa bulle.', 'Continue le mot, puis choisis le grand bouton.'],
+  en: ['Write what is in its bubble.', 'Go on with the word, then choose the big button.'],
 };
 /** Every box is full. The word may still be wrong: nothing here says so. */
-const FULL = { fr: 'Relis ton mot, puis touche le grand bouton.', en: 'Read your word again, then touch the big button.' };
+const FULL = { fr: 'Relis ton mot, puis choisis le grand bouton.', en: 'Read your word again, then choose the big button.' };
 const PASSING: Spoken = { fr: ['Bravo ! L’escargot passe.'], en: ['Well done! The snail gets past.'] };
 const ARRIVED: Spoken = { fr: ['L’escargot est arrivé ! Regarde son jardin.'], en: ['The snail is home! Look at its garden.'] };
 

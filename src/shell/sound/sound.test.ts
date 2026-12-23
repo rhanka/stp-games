@@ -415,3 +415,29 @@ it('stays silent when the page is hidden, or the round paused, during an interru
     expect(await told(() => sound.go()), how).toEqual(['go']);
   }
 });
+
+it.each(['rest', 'finish', 'close'] as const)('keeps what it excuses to the round of the voice: %s', async (leave) => {
+  for (const order of ['before', 'after']) {
+    const { sound, context, onCut, told, start } = await speaking();
+    const stop = () => { if (leave === 'finish') sound.finish('won'); else sound[leave](); };
+    // The voice and the round stop together, in any order.
+    if (order === 'before') sound.lower(false);
+    stop();
+    if (order === 'after') sound.lower(false);
+    if (leave === 'rest') await told(() => sound.go());
+    else await start();
+    onCut.mockClear();
+    expect(await told(() => context.move('interrupted')), order).toEqual(['rest cut']);
+    expect(onCut, order).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+    expect(onCut, order).toHaveBeenCalledOnce();
+  }
+});
+
+it('leaves no timer behind once the round of the voice is over', async () => {
+  const { sound } = await speaking();
+  sound.lower(false);
+  sound.rest();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(vi.getTimerCount()).toBe(0);
+});

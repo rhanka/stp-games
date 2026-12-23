@@ -163,6 +163,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           meta={meta}
           helpButton={helpButton}
           characters={plan.pawns}
+          voice={module.voice !== undefined}
           onHelp={() => setHelp(true)}
           notes={(
             <>

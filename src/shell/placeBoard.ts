@@ -25,6 +25,10 @@ export const TOAST = 50;
 export const MESSAGE = TOAST + GAP;
 /** What the box leaves to the message at the least, on a stage higher than wide. src/ergo/check.ts counts with it. */
 export const ROOM = TOAST + 2;
+/** The narrowest paper of a voice beside a box: on a phone of 640 x 360 held sideways, whose box leaves 206 px. */
+const PAPER = 200;
+/** The room of that paper at the left of the box, down to the foot of the stage, or null: it is then at the top of the stage, over the sky of the scene. */
+export const paperBeside = ({ left }: Pick<Placed, 'left'>): number | null => (left - GAP >= PAPER ? left - GAP : null);
 /** Narrower than this, a message is not beside a box: it is over it. */
 const ASIDE = 240;
 /** The same for the messages in their usual writing: two lines hold the longest one on a phone of 320 px, whose stage has this width. */

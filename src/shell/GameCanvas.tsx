@@ -10,7 +10,7 @@ import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
-import { type Placed, type Size, placeBoard, placeForHands, TOAST } from './placeBoard';
+import { type Placed, type Size, paperBeside, placeBoard, placeForHands, TOAST } from './placeBoard';
 
 interface GameCanvasProps {
   meta: GameMeta;
@@ -116,6 +116,9 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       said.style.top = `${message.top}px`;
       said.style.height = `${message.height}px`;
       said.style.width = message.width === undefined ? '' : `${message.width}px`;
+      const beside = paperBeside(placed);
+      said.classList.toggle('stage-beside', beside !== null);
+      said.style.setProperty('--g-beside', beside === null ? '' : `${beside}px`);
       said.classList.toggle('stage-low', message.height < TOAST);
       said.classList.toggle('stage-aside', !hands && message.width !== undefined);
       return placed;

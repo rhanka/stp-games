@@ -190,6 +190,12 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     else regain(); // refused without a gesture: the next one tries again
   };
 
+  /** The round ends, rests or is left: what is excused in it does not reach the next one. */
+  const forgive = () => {
+    clearTimeout(excuse);
+    excuse = undefined;
+  };
+
   const setVolumes = (now: SoundSettings) => {
     const part = lowered ? UNDER : 1;
     engine?.setVolumes(hearsMusic(now) ? LEVELS.music * part : 0, hearsEffects(now) ? LEVELS.effects * part : 0);
@@ -223,10 +229,12 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     },
     rest() {
       going = false;
+      forgive();
       silence(false);
     },
     finish(result) {
       going = false;
+      forgive();
       round = null;
       if (!awake) return;
       if (running) engine?.finish(result);
@@ -234,6 +242,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     },
     close() {
       going = false;
+      forgive();
       if (round?.opened) engine?.close();
       round = null;
       if (awake) sleep(AFTER.leaving);
@@ -245,8 +254,8 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       if (lowered === on) return;
       lowered = on;
       setVolumes(settings.state.peek());
-      clearTimeout(excuse);
-      excuse = on ? undefined : setTimeout(endExcuse, AFTER_VOICE);
+      forgive();
+      if (!on && going) excuse = setTimeout(endExcuse, AFTER_VOICE); // the voice can also stop just after its round
       if (!on) regain();
     },
     touch() {

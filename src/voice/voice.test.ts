@@ -16,6 +16,7 @@ class Utterance {
   text: string;
   voice: SpeechSynthesisVoice | null = null;
   lang = '';
+  onstart: (() => void) | null = null;
   onend: (() => void) | null = null;
   onerror: (() => void) | null = null;
   constructor(text: string) { this.text = text; }
@@ -38,6 +39,7 @@ class FakeSpeech extends EventTarget {
     this.queue.push(utterance);
     this.said.push(utterance.text);
     this.most = Math.max(this.most, this.queue.length);
+    utterance.onstart?.();
   }
   cancel = vi.fn(() => {
     for (const { onerror } of this.queue.splice(0)) setTimeout(() => onerror?.(), 0);
@@ -67,7 +69,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open({ lang = 'fr', api = true, storage = true, task = true } = {}) {
+function open({ lang = 'fr', api = true, storage = true, task = true, tasks = TASK } = {}) {
   const localStorage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => void entries.set(key, value) };
   const window = Object.assign(new EventTarget(), { speechSynthesis: api ? speech : undefined });
   Object.defineProperty(window, 'localStorage', { get: () => { if (!storage) throw new Error('No storage'); return localStorage; } });
@@ -77,7 +79,7 @@ function open({ lang = 'fr', api = true, storage = true, task = true } = {}) {
   const outcome = signal<Outcome | null>(null);
   const module: GameModule = {
     meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, energy: 'calm', view: { width: 1, height: 1 } },
-    create: () => ({ status: signal(''), score: signal(null), outcome, task: task ? () => TASK : undefined, input: () => {}, update: () => {}, render: () => {}, dispose: () => {} }),
+    create: () => ({ status: signal(''), score: signal(null), outcome, task: task ? () => tasks : undefined, input: () => {}, update: () => {}, render: () => {}, dispose: () => {} }),
   };
   let voice: Voice | null = null;
   const session = createSession(module, { acted: () => voice?.acted() });
@@ -140,6 +142,70 @@ it('speaks by itself in the first three rounds of a game, then only with its but
   expect([speech.said, voice.paper.value]).toEqual([[], null]);
   voice.listen();
   expect([speech.said, voice.paper.value]).toEqual([TASK.fr, TASK.fr]);
+});
+
+it('counts a round only once the device has really spoken', () => {
+  const count = () => JSON.parse(entries.get(STORAGE_KEY) ?? '{"heard":{}}').heard.demo ?? 0;
+  const later = [voiceOf('fr-FR')];
+  for (const [how, quiet] of Object.entries<(all: ReturnType<typeof open>) => void>({
+    'a key': ({ start }) => start(0),
+    'the voice off': ({ allowed, start }) => { allowed.value = false; start(); },
+    'no voice': ({ start }) => { speech.voices = []; start(); },
+    'a speech that does nothing': ({ start }) => { speech.deaf = true; start(); vi.advanceTimersByTime(10_000); },
+    'a speech that throws': ({ start }) => { speech.speak = () => { throw new Error('speak'); }; start(); },
+    'the button, after a key': ({ start, voice }) => { start(0); voice.listen(); },
+  })) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    speech = new FakeSpeech();
+    speech.voices = how === 'no voice' ? [] : later;
+    const all = open();
+    quiet(all);
+    expect([how, count(), all.voice.paper.value !== null]).toEqual([how, 0, true]);
+    all.voice.dispose();
+  }
+  speech = new FakeSpeech();
+  const { start } = open();
+  start();
+  expect(count()).toBe(0); // the voices are not there yet
+  speech.give(...later);
+  expect([speech.said, count()]).toEqual([['Regarde.'], 1]);
+  speech.end();
+  speech.end();
+  expect(count()).toBe(1);
+  vi.restoreAllMocks();
+});
+
+it.each(['getVoices', 'cancel', 'speak', 'second speak', 'utterance', 'speaking', 'addEventListener', 'all of it'])('goes on without the sound when the device throws: %s', (what) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const fail = () => { throw new Error(what); };
+  if (what === 'getVoices') speech.getVoices = fail;
+  if (what === 'cancel') speech.cancel = vi.fn(fail);
+  if (what === 'speak') speech.speak = fail;
+  if (what === 'speaking') Object.defineProperty(speech, 'speaking', { get: fail });
+  if (what === 'addEventListener') speech.addEventListener = fail;
+  const { voice, session, start, lowered } = open();
+  if (what === 'utterance') vi.stubGlobal('SpeechSynthesisUtterance', fail);
+  if (what === 'all of it') Object.defineProperty(window, 'speechSynthesis', { get: fail });
+  const mine = what === 'all of it' ? createVoice({ id: 'demo', start: START, session, allowed: signal(true), lower: (on) => void lowered.push(on) }) : voice;
+  opened.push(mine);
+  start();
+  if (what === 'second speak') {
+    speech.speak = fail;
+    speech.end();
+  }
+  expect(mine.paper.value).toEqual(START.fr);
+  mine.listen();
+  expect(mine.paper.value).toEqual(TASK.fr);
+  vi.advanceTimersByTime(60_000);
+  expect([mine.paper.value, session.state.value.phase]).toEqual([TASK.fr, 'playing']);
+  mine.close();
+  expect(mine.paper.value).toBeNull();
+  // Each time that the music went down, it came back.
+  expect(lowered.filter((on) => on).length).toBe(lowered.filter((on) => !on).length);
+  expect(lowered.at(-1) ?? false).toBe(false);
+  session.stop();
+  expect(warn).toHaveBeenCalled();
+  warn.mockRestore();
 });
 
 it('takes a damaged entry, or no storage, for a first round', () => {
@@ -231,6 +297,24 @@ it('waits for the voices that the browser gives late, but not after the player h
   other.session.pause();
   speech.give(voiceOf('fr-FR'));
   expect([speech.said, other.voice.why.value]).toEqual([[], null]);
+});
+
+it('says the task of the moment when the voices come after the request, or nothing once the player has acted', () => {
+  speech.voices = [];
+  const tasks: { fr: string[]; en: string[] } = { fr: ['Avant.'], en: ['Before.'] };
+  const { voice, start } = open({ tasks });
+  start();
+  voice.listen();
+  tasks.fr = ['Maintenant.']; // the scene has gone on by itself
+  speech.give(voiceOf('fr-FR'));
+  expect([speech.said, voice.paper.value]).toEqual([['Maintenant.'], ['Maintenant.']]);
+
+  Object.assign(speech, { voices: [], said: [], queue: [] });
+  const other = open();
+  other.start();
+  act(other.session);
+  speech.give(voiceOf('fr-FR'));
+  expect([speech.said, other.lowered, other.voice.paper.value]).toEqual([[], [], START.fr]);
 });
 
 it('gives the music back when the browser does not begin, or forgets the end', () => {

@@ -266,8 +266,15 @@ button.g-capsule {
   font: 400 .9375rem/1.125rem var(--st-font-sans);
 }
 
-/* The words of the voice, in the place of the message: over the sky of the scene at the most, and at the left of a wide screen, beside the box.
-   A game that speaks keeps what is to be touched under it: docs/VOICE.md. */
+/* The words of the voice, at the top of the stage, whatever the place of the message: its band is too low for them, and under a box it is near the
+   buttons. Beside the box when it leaves room at its left, as on any screen held flat: placeBoard.ts. Else over the sky of the scene, and a game
+   that speaks keeps what is to be touched under it: docs/VOICE.md. */
+.stage .stage-message:has(.g-paper) {
+  top: 0 !important; /* over what GameCanvas.tsx writes for the message */
+  height: auto !important;
+  align-content: start;
+}
+
 .g-told {
   display: contents;
 }
@@ -278,7 +285,7 @@ button.g-capsule {
   max-width: min(100%, 26rem);
   min-height: 2.75rem;
   margin: 0;
-  padding: .375rem 2.25rem .375rem .75rem;
+  padding: 6px 36px 6px 12px; /* not larger with the text: the words need the room */
   border: 0;
   border-radius: .75rem;
   background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
@@ -286,9 +293,15 @@ button.g-capsule {
   color: var(--st-semantic-game-ivory-text);
   font: 700 .9375rem/1.1875rem var(--st-semantic-game-font-label);
   text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
+}
+
+.stage-beside .g-paper {
+  justify-self: start;
+  max-width: min(17rem, var(--g-beside));
 }
 
 .g-paper > span,
@@ -302,19 +315,21 @@ button.g-capsule {
 
 .g-paper > svg {
   position: absolute;
-  top: .625rem;
-  right: .625rem;
-  width: 1.125rem;
-  height: 1.125rem;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
 }
 
-@media (min-aspect-ratio: 1) {
+/* Five lines over the thought of Écris, et hop ! on the smallest phone. */
+@media (max-width: 359px) {
   .g-paper {
-    position: absolute;
-    top: 0;
-    left: 0;
-    /* Beside the thought of Écris, et hop !, with the button at its left: the height of the screen gives its place, from the middle. */
-    max-width: min(17rem, 50% + 1rem - 24vh);
+    font-size: .875rem;
+    line-height: 1.0625rem;
+  }
+
+  .g-paper > small {
+    line-height: 1.0625rem;
   }
 }
 

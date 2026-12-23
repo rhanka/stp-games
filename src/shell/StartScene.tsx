@@ -21,11 +21,13 @@ interface SceneProps {
   notes?: ComponentChildren;
   /** The three characters of the levels are there: their shadows fall on the ground. */
   characters?: boolean;
+  /** The game speaks. */
+  voice?: boolean;
   children?: ComponentChildren;
 }
 
 /** The place of a game: the same while it loads and once it is ready, so that nothing jumps. */
-export function StartScene({ meta, onHelp, helpButton, notes, characters = false, children }: SceneProps) {
+export function StartScene({ meta, onHelp, helpButton, notes, characters = false, voice = false, children }: SceneProps) {
   const place = placeOf(meta.id);
   return (
     <div class="g-scene">
@@ -36,7 +38,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
       />
       <div class="g-bar">
         <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
-        {worldOf(meta.id) && <SoundButton />}
+        {worldOf(meta.id) && <SoundButton voice={voice} />}
         <PinButton meta={meta} wide />
         {onHelp && (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
