@@ -7,6 +7,8 @@ import { categoryLabels, FOR_TWO, isEducational } from './organise';
 
 const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
 
+export const playersOf = (meta: CardMeta) => players[meta.players];
+
 /** An open book. Always next to its word. */
 export const EducationalIcon = () => (
   <svg class="educational-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -20,7 +22,7 @@ export function GameTags({ meta }: { meta: CardMeta }) {
     <span class="game-tags">
       {isEducational(meta) && <Tag><EducationalIcon />{t().tag}</Tag>}
       <DownloadTag id={meta.id} />
-      <Tag>{players[meta.players]}</Tag>
+      <Tag>{playersOf(meta)}</Tag>
       {categoryLabels(meta).filter((label) => label !== FOR_TWO).map((label) => <Tag key={label}>{label}</Tag>)}
     </span>
   );

@@ -120,11 +120,6 @@
   --s: #dfa422;
 }
 
-/* Seen when the page is pulled past one of its ends. */
-body:has(.g-theme) {
-  background: var(--st-semantic-game-room-shade);
-}
-
 :root[data-color-mode="dark"] .g-theme {
   --st-semantic-surface-default: #22150d;
   --st-semantic-surface-subtle: #2b1c12;

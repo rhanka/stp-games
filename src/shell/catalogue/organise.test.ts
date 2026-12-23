@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
-import { arrange, categoryLabels, isEducational, matches, normalise, suggestEducational } from './organise';
+import { arrange, categoryLabels, isEducational, labelsOf, lastPlayed, matches, normalise, pickFeatured, ROW_LIMIT, shelves, suggestEducational } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -80,4 +80,52 @@ it('suggests three educational games, the least recently played first', () => {
   const some = ['d', 'c', 'b', 'a', 'e'].map((id) => game(id, id.toUpperCase(), { educational: id !== 'a' }));
   expect(suggestEducational(some, { b: 9, d: 5 }).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
   expect(suggestEducational(some.slice(3, 4), {})).toEqual([]);
+});
+
+describe('the first page', () => {
+  const rows = (some: GameModule[], preferences: Partial<Preferences> = {}, starsOf?: (id: string) => number) =>
+    shelves(some, { ...DEFAULTS, ...preferences }, starsOf).map(({ title, games }) => [title, ...games.map(({ meta }) => meta.id)]);
+  const many = (count: number, category: 'reflexion' | 'adresse') =>
+    Array.from({ length: count }, (_, index) => game(`${category[0]}${index}`, `${category} ${String(index).padStart(3, '0')}`, { categories: [category] }));
+
+  it('has one shelf for each category, and one for the small ones together, each game once in it', () => {
+    const some = [...many(3, 'reflexion'), game('m', 'Mésange', { categories: ['memoire', 'cartes'] }), game('c', 'Canard', { categories: ['calcul'] })];
+    expect(rows(some)).toEqual([['Réflexion', 'r0', 'r1', 'r2'], ['Mémoire, calcul, cartes', 'c', 'm']]);
+    expect(labelsOf(some)).toEqual(['Réflexion', 'Mémoire', 'Calcul', 'Cartes']);
+    expect(rows([])).toEqual([]);
+  });
+
+  it('puts the pinned games first, in the order of the player, and leaves them in their category', () => {
+    expect(rows(many(3, 'reflexion'), { pinned: ['r2', 'gone', 'r0'] })).toEqual([['Épinglés', 'r2', 'r0'], ['Réflexion', 'r0', 'r1', 'r2']]);
+  });
+
+  it('follows the order chosen by the player inside each shelf', () => {
+    const some = many(3, 'reflexion');
+    expect(rows(some, { sort: 'recent', played: { r1: 5 } })).toEqual([['Réflexion', 'r1', 'r0', 'r2']]);
+    expect(rows(some, { sort: 'rating' }, (id) => (id === 'r2' ? 4 : 0))).toEqual([['Réflexion', 'r2', 'r0', 'r1']]);
+    expect(rows(some, { sort: 'category' })).toEqual([['Réflexion', 'r0', 'r1', 'r2']]);
+  });
+
+  it('stays short with 200 games: a shelf shows the first ones, and says how many there are', () => {
+    const [first, second] = shelves([...many(150, 'reflexion'), ...many(50, 'adresse')], DEFAULTS);
+    expect([first.games.length, first.total, first.more]).toEqual([ROW_LIMIT, 150, 'Réflexion']);
+    expect([second.games.length, second.total, second.more]).toEqual([ROW_LIMIT, 50, 'Adresse']);
+    expect(shelves(many(ROW_LIMIT, 'adresse'), DEFAULTS)[0].more).toBeNull();
+  });
+
+  it('features another game each week, the same on every device', () => {
+    const some = many(3, 'reflexion');
+    const monday = Date.UTC(2026, 11, 21);
+    const day = 86_400_000;
+    const at = (time: number) => pickFeatured(some, time)!.meta.id;
+    expect(at(monday)).toBe(at(monday + 7 * day - 1));
+    expect(new Set([0, 7, 14].map((days) => at(monday + days * day))).size).toBe(3);
+    expect(pickFeatured([...some].reverse(), monday)!.meta.id).toBe(at(monday));
+    expect(pickFeatured([], monday)).toBeUndefined();
+  });
+
+  it('finds the last game played, unless it is gone or none was', () => {
+    expect(lastPlayed(games, { z: 1, e: 2, gone: 9 })!.meta.id).toBe('e');
+    expect(lastPlayed(games, {})).toBeUndefined();
+  });
 });

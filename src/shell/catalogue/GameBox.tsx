@@ -1,0 +1,45 @@
+import { useId } from 'preact/hooks';
+import { t } from '../learning/texts';
+import { library } from '../library';
+import { StarsShown } from '../ratings/Stars';
+import { ratings } from '../ratings/store';
+import { texts as ratingTexts } from '../ratings/texts';
+import { gameHref } from '../router';
+import { Icon, Pawn, StarIcon } from '../theme/Icon';
+import { bandOf } from './bands';
+import type { CardMeta } from './card';
+import { Cover } from './Cover';
+import { GameTags } from './GameTags';
+import { isEducational } from './organise';
+import { PinButton } from './PinButton';
+
+/**
+ * The box of a game, on a shelf or in the search. The pin sits in a corner of its own, wider than its button: a finger that misses the
+ * button there does nothing, rather than opening the game.
+ */
+export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: boolean, button: HTMLElement): void }) {
+  const rating = ratings.get(meta.id);
+  const id = useId();
+  return (
+    <li class="g-spot">
+      <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={`${id}-more`} style={{ '--g-band': bandOf(meta.id) }}>
+        <Cover id={meta.id} print />
+        <h3 id={`${id}-title`}>
+          {meta.title}
+          {meta.players !== 1 && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
+        </h3>
+        <span class="g-badges" aria-hidden="true">
+          {rating && <span class="g-badge"><StarIcon />{rating.stars}</span>}
+          {isEducational(meta) && <span class="g-badge" title={t().tag}><Icon name="rules" /></span>}
+          {library.isLarge(meta.id) && library.state(meta.id).value.phase !== 'ready' && <span class="g-badge"><Icon name="install" /></span>}
+        </span>
+        <span class="visually-hidden" id={`${id}-more`}>
+          {rating && <StarsShown stars={rating.stars} label={ratingTexts.mine} />}
+          <span>{meta.summary}</span>
+          <GameTags meta={meta} />
+        </span>
+      </a>
+      <span class="g-corner"><PinButton meta={meta} onToggle={onToggle} /></span>
+    </li>
+  );
+}

@@ -57,7 +57,7 @@ test.describe('without a worker', () => {
     await button(page, 'Retirer Serpent').tap();
     await expect(page.getByText('Serpent est retiré de cet appareil.')).toBeVisible();
     await page.reload();
-    await expect(page.locator('a.card[href="#/jeu/serpent"]')).toContainText('À télécharger');
+    await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('À télécharger');
   });
 });
 

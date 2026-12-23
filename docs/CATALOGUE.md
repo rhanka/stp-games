@@ -1,7 +1,24 @@
 # Catalogue
 
-The code is in `src/shell/catalogue/`. `Shelf.tsx` is the list on the first page, `GameIntro.tsx` the picture and the pin button
-on the page of a game.
+The code is in `src/shell/catalogue/`, the look in `src/shell/theme/` (values and pieces in `games.css`, wood and light in `scenery.css`): see
+[the design](design/GAME_THEME.md).
+
+| Screen | Code | What it shows |
+| --- | --- | --- |
+| First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The game of the week, the last game played, the shelves |
+| Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
+| Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
+
+## Shelves
+
+- The pinned games, then one shelf for each category. Categories with fewer than three games share one.
+- A shelf shows 12 games at most, then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
+- The order chosen in the search is also the one inside each shelf.
+- A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
+  the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.
+- Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
+- The game of the week is the number of the week modulo the number of games: no server is asked.
+- The colour of a box is in `bands.ts`. A game that is not there gets one of the same colours, always the same.
 
 ## Pictures
 
@@ -34,7 +51,7 @@ A game with both views is always shown in 2D, whatever its default: `cover.ts` s
 
 The pictures of all the games are one file, about 25 kB compressed for 16 games. It is requested at the start, and the catalogue does not wait for it.
 One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
-other picture once 8 ms are spent. It is drawn again when the theme changes. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
+other picture once 8 ms are spent. It is drawn again when the theme changes, except on a box: a box keeps the deep colours of the evening, tinted with its own. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
 
 ### True to the game
 
@@ -59,7 +76,7 @@ game declares wins over that file. After a change of the layout of one of these 
 ## Educational games
 
 A game that teaches while playing declares `meta.educational: true`, with one sentence of reason in a comment. A game without the tag
-is not educational. The tag is shown with an icon and a word on the card and on the page of the game, "Jeux éducatifs" keeps only
+is not educational. The tag is shown with an icon and a word on the card and on the page of the game, "Jeux éducatifs", on the first page and in the search, keeps only
 these games, and the search finds them by the word. What the tag changes for the player is in [LEARNING_MODE.md](LEARNING_MODE.md).
 
 ## Offline
@@ -69,7 +86,7 @@ how a large one is removed, is in [LOADING.md](LOADING.md).
 
 ## Pins, sort and search
 
-- Pinned games come first, whatever the sort, and are not repeated below. Their order changes with two buttons per game, in a list opened
+- In the search, pinned games come first, whatever the sort, and are not repeated below. Their order changes with two buttons per game, in a list opened
   by "Changer l’ordre": the same gesture by touch, mouse, keyboard and screen reader. There is no drag and drop.
 - The search ignores accents, case and punctuation. Every word must be found in the title, summary, learning or categories.
   The search and the filter are never stored.

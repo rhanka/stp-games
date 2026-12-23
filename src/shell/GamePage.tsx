@@ -14,7 +14,7 @@ import { useClock } from './learning/useClock';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
-import { catalogueHref } from './router';
+import { listHref } from './router';
 import { createStartForm } from './startForm';
 
 interface GamePageProps {
@@ -90,7 +90,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
 
   return (
     <main class="page">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
+      <p><a class="back" href={listHref.value}>Tous les jeux</a></p>
       <h1>{meta.title}</h1>
       <p class="lead">{meta.summary}</p>
       <GameIntro meta={meta} />

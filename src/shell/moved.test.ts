@@ -75,7 +75,7 @@ it('shows the announcement above the list of games', async () => {
   const games = [{ meta: { id: 'a-game' } } as GameModule];
   const catalogue = App({ games }) as VNode;
   const page = (catalogue.type as FunctionComponent)(catalogue.props) as VNode<{ children: ComponentChildren[] }>;
-  const parts = page.props.children.filter((child) => isValidElement(child)) as VNode<Record<string, unknown>>[];
+  const parts = page.props.children.filter((child) => isValidElement(child)) as VNode<Record<string, unknown>>[]; // the notes, given the address, then the shelves
   const notice = parts.findIndex(({ props }) => props.address === address);
   const list = parts.findIndex(({ type }) => type === Shelf);
   expect(notice).toBeGreaterThan(-1);

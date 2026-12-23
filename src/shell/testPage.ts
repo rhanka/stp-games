@@ -53,7 +53,7 @@ export class FakeElement extends FakeNode {
   readonly attributes: { name: string; value: string }[] = [];
   readonly localName: string;
   readonly namespaceURI: string;
-  readonly style = {};
+  readonly style = { setProperty: () => {} };
   readonly classList = { add: () => {} };
   // Set as properties by the components, as in a browser.
   value = '';

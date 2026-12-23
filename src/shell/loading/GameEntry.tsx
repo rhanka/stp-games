@@ -6,7 +6,7 @@ import { GameIntro } from '../catalogue/GameIntro';
 import { Button } from '../components';
 import { GamePage } from '../GamePage';
 import { library } from '../library';
-import { catalogueHref } from '../router';
+import { listHref } from '../router';
 import { openings } from './opening';
 import { texts } from './texts';
 
@@ -40,7 +40,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   };
   return (
     <main class="page">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
+      <p><a class="back" href={listHref.value}>Tous les jeux</a></p>
       <h1>{meta.title}</h1>
       <p class="lead">{meta.summary}</p>
       <GameIntro meta={meta} />

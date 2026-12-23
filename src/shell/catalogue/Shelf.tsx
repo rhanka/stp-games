@@ -3,160 +3,102 @@ import '../ratings/ratings.css';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
 import { t } from '../learning/texts';
-import { StarsShown } from '../ratings/Stars';
 import { ratings } from '../ratings/store';
-import { texts } from '../ratings/texts';
-import { gameHref } from '../router';
-import type { CardMeta, GameCard } from './card';
-import { Cover } from './Cover';
-import { EducationalIcon, GameTags } from './GameTags';
-import { arrange } from './organise';
-import { PinButton } from './PinButton';
+import { texts as ratingTexts } from '../ratings/texts';
+import { searchHref } from '../router';
+import type { GameCard } from './card';
+import { GameBox } from './GameBox';
+import { shelves, type ShelfRow } from './organise';
 import { PinOrder } from './PinOrder';
-import { preferences, type Sort } from './preferences';
-import { educationalOnly, query } from './query';
+import { rowPlace, useFirstPagePlace } from './place';
+import { preferences } from './preferences';
+import { category, resetSearch } from './query';
+import { texts } from './texts';
 
-const sortLabels: Record<Sort, string> = { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie', rating: texts.sort };
-
-/** The games of the catalogue, with the search, the sort, the pins and what is kept on the device. */
+/** The shelves of the first page, and what is kept on the device. */
 export function Shelf({ games }: { games: readonly GameCard[] }) {
-  const { state } = preferences;
-  const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
-  const { groups, count } = arrange(games, query.value, state.value, educationalOnly.value, starsOf);
-  const searching = query.value.trim() !== '' || educationalOnly.value;
+  const rows = shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0);
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
   const shelf = useRef<HTMLDivElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-  const toggled = useRef<string | null>(null);
+  const pressed = useRef<{ game: string; button: HTMLElement; top: number } | null>(null);
   const id = useId();
+  useFirstPagePlace();
 
-  // A game that is pinned or unpinned changes places: the focus follows its button, without scrolling.
+  // The shelf of the pins comes, grows or goes above the button just pressed: the page follows, so that nothing moves under the finger.
   useLayoutEffect(() => {
-    if (toggled.current === null) return;
-    shelf.current?.querySelector<HTMLElement>(`[data-pin="${toggled.current}"]`)?.focus({ preventScroll: true });
-    toggled.current = null;
+    if (pressed.current === null) return;
+    const { game, button, top } = pressed.current;
+    pressed.current = null;
+    if (button.isConnected) window.scrollBy(0, button.getBoundingClientRect().top - top);
+    else shelf.current?.querySelector<HTMLElement>(`[data-pin="${game}"]`)?.focus({ preventScroll: true });
   });
 
-  const card = ({ meta }: GameCard) => (
-    <ShelfCard
-      key={meta.id}
-      meta={meta}
-      onToggle={(pinned) => {
-        toggled.current = meta.id;
-        setNews(`${meta.title} : ${pinned ? 'épinglé' : 'épingle retirée'}.`);
-      }}
-    />
-  );
+  const onToggle = (game: GameCard) => (pinned: boolean, button: HTMLElement) => {
+    pressed.current = { game: game.meta.id, button, top: button.getBoundingClientRect().top };
+    setNews((pinned ? texts.isPinned : texts.isUnpinned)(game.meta.title));
+  };
 
   return (
     <div class="shelf" ref={shelf}>
-      <div class="tools" role="search">
-        <label for={`${id}-search`}>Rechercher</label>
-        <input
-          ref={search}
-          id={`${id}-search`}
-          type="search"
-          autocomplete="off"
-          enterkeyhint="search"
-          value={query.value}
-          onInput={(event) => {
-            query.value = event.currentTarget.value;
-          }}
-        />
-        <label for={`${id}-sort`}>Trier par</label>
-        <select id={`${id}-sort`} value={state.value.sort} onChange={(event) => preferences.setSort(event.currentTarget.value as Sort)}>
-          {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </div>
-      <div class="count-line">
-        <p class="count" role="status">
-          {count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`}
-        </p>
-        <label class="only">
-          <input
-            type="checkbox"
-            checked={educationalOnly.value}
-            onChange={(event) => {
-              educationalOnly.value = event.currentTarget.checked;
-            }}
-          />
-          <EducationalIcon />
-          {t().filter}
-        </label>
-      </div>
       <p class="visually-hidden" role="status">{news}</p>
-
-      {count === 0 && (
-        <div class="nothing">
-          <p>
-            {educationalOnly.value
-              ? t().noEducationalGame
-              : `Aucun jeu ne correspond à « ${query.value.trim()} ». Essayez un mot plus court, ou une catégorie comme « mémoire ».`}
-          </p>
-          <Button
-            onClick={() => {
-              query.value = '';
-              educationalOnly.value = false;
-              search.current?.focus();
-            }}
-          >
-            Voir tous les jeux
-          </Button>
-        </div>
-      )}
-
-      {groups.map((group) => {
-        const canOrder = group.id === 'pinned' && group.games.length > 1 && !searching;
+      {rows.map((row) => {
+        const canOrder = row.id === 'pinned' && row.games.length > 1;
         return (
-          <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
-            <div class={groups.length > 1 || group.id !== 'all' ? 'group-head' : 'group-head visually-hidden'}>
-              <h2 id={`${id}-${group.id}`}>{group.title}</h2>
-              {canOrder && <Button onClick={() => setOrdering(!ordering)}>{ordering ? 'Terminé' : 'Changer l’ordre'}</Button>}
+          <section key={row.id} class="g-niche" aria-labelledby={`${id}-${row.id}`}>
+            <div class="g-head">
+              <h2 class="g-heading" id={`${id}-${row.id}`}>{row.title}</h2>
+              {canOrder && <button type="button" class="g-chip" onClick={() => setOrdering(!ordering)}>{ordering ? texts.orderDone : texts.order}</button>}
+              {row.more !== null && (
+                <a
+                  class="g-chip"
+                  href={searchHref}
+                  onClick={() => {
+                    resetSearch();
+                    category.value = row.more;
+                  }}
+                >
+                  {texts.seeAll(row.total)}
+                  <span class="visually-hidden"> : {row.title}</span>
+                </a>
+              )}
             </div>
-            {canOrder && ordering
-              ? <PinOrder games={group.games} announce={setNews} />
-              : <ul class="cards">{group.games.map(card)}</ul>}
+            {canOrder && ordering ? <PinOrder games={row.games} announce={setNews} /> : <Row row={row} onToggle={onToggle} />}
           </section>
         );
       })}
 
-      <details class="kept">
-        <summary>Vos choix restent sur cet appareil</summary>
-        <p>Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.</p>
-        <p>{t().notErasedHere}</p>
-        {ratings.list().length > 0 && <p>{texts.notErasedHere}</p>}
-        <Button
-          onClick={() => {
-            preferences.erase();
-            setOrdering(false);
-            setNews('Vos choix sont effacés de cet appareil.');
-          }}
-        >
-          Effacer mes choix
-        </Button>
-      </details>
+      <div class="g-panel g-end">
+        <details class="kept">
+          <summary>{texts.kept}</summary>
+          <p>{texts.keptDetail}</p>
+          <p>{t().notErasedHere}</p>
+          {ratings.list().length > 0 && <p>{ratingTexts.notErasedHere}</p>}
+          <Button
+            onClick={() => {
+              preferences.erase();
+              setOrdering(false);
+              setNews(texts.erased);
+            }}
+          >
+            {texts.erase}
+          </Button>
+        </details>
+      </div>
     </div>
   );
 }
 
-function ShelfCard({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: boolean): void }) {
-  const rating = ratings.get(meta.id);
-  const id = useId();
+/** A shelf, which scrolls sideways and keeps its place. */
+function Row({ row, onToggle }: { row: ShelfRow; onToggle(game: GameCard): (pinned: boolean, button: HTMLElement) => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  const place = rowPlace(row.id);
+  useLayoutEffect(() => {
+    if (place.get() > 0) list.current!.scrollLeft = place.get();
+  }, []);
   return (
-    <li>
-      <a class="card" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={`${id}-more`}>
-        <Cover id={meta.id} />
-        <div class="card-text">
-          <h3 id={`${id}-title`}>{meta.title}</h3>
-          <div class="card-more" id={`${id}-more`}>
-            {rating && <StarsShown stars={rating.stars} label={texts.mine} />}
-            <span>{meta.summary}</span>
-            <GameTags meta={meta} />
-          </div>
-        </div>
-      </a>
-      <PinButton meta={meta} onToggle={onToggle} />
-    </li>
+    <ul class="g-row" ref={list} onScroll={(event) => place.note(event.currentTarget)}>
+      {row.games.map((game) => <GameBox key={game.meta.id} meta={game.meta} onToggle={onToggle(game)} />)}
+    </ul>
   );
 }

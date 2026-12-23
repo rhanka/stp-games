@@ -105,7 +105,8 @@ export class Driver {
   }
 
   get card() {
-    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
+    // A game can be on several shelves.
+    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`).first();
   }
 
   async openCatalogue(address = './') {
@@ -300,17 +301,26 @@ export class Driver {
     await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
   }
 
+  /**
+   * A shelf and a line of choices go on past the edge, and scroll sideways: they are the ones that must fit, not what is in them.
+   * The board of the first page is a picture that the edge cuts.
+   */
   async expectNoOverflow(where: string) {
     const width = this.page.viewportSize()!.width;
-    const { content, outside } = await this.page.evaluate((limit) => ({
-      content: document.documentElement.scrollWidth,
-      outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas')]
-        .filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.width > 0 && (box.left < -1 || box.right > limit + 1);
-        })
-        .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
-    }), width);
+    const { content, outside } = await this.page.evaluate((limit) => {
+      const scrolls = (element: Element) => /auto|scroll/.test(getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth;
+      const lines = [...document.querySelectorAll('body *')].filter(scrolls);
+      return {
+        content: document.documentElement.scrollWidth,
+        outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas'), ...lines]
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 || (box.left >= -1 && box.right <= limit + 1)) return false;
+            return !element.closest('.g-table') && !lines.some((line) => line !== element && line.contains(element));
+          })
+          .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
+      };
+    }, width);
     expect.soft(content, `${where}: width of the content`).toBeLessThanOrEqual(width);
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
   }

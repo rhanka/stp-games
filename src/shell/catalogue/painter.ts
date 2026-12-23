@@ -34,8 +34,8 @@ function sharedRenderer(view: { width: number; height: number }): GLRenderer | n
   return shared;
 }
 
-/** Draws a picture at the size of `target`. Returns false when it could not. */
-export function paint(picture: Picture, target: HTMLCanvasElement): boolean {
+/** Draws a picture at the size of `target`, in the colours of the day or of the evening. Returns false when it could not. */
+export function paint(picture: Picture, target: HTMLCanvasElement, evening = dark.peek()): boolean {
   const { view, area } = picture;
   const size = Math.round(target.clientWidth * Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   const renderer = size > 0 ? sharedRenderer(view) : null;
@@ -45,7 +45,7 @@ export function paint(picture: Picture, target: HTMLCanvasElement): boolean {
     if (renderer.theme.dark !== dark.peek()) renderer.theme = readTheme(dark.peek());
     renderer.setView(view);
     renderer.resize(view.width * scale, view.height * scale, 1);
-    if (!renderer.frame((r) => drawPicture(r, picture, dark.peek()))) return false;
+    if (!renderer.frame((r) => drawPicture(r, picture, evening))) return false;
     // The copy happens before the browser clears the WebGL canvas, which it does between two frames.
     target.width = target.height = size;
     target.getContext('2d')!.drawImage(source, area.x * scale, area.y * scale, size, size, 0, 0, size, size);

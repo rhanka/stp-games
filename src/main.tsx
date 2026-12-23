@@ -1,6 +1,7 @@
 import '@sentropic/design-system-themes/css/sent-tech.css';
 import './shell/shell.css';
 import './shell/theme/games.css';
+import './shell/theme/scenery.css';
 import { render } from 'preact';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
