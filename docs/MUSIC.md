@@ -43,10 +43,30 @@ small tune, so that a long rally is not one note repeated.
 | Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
 | Aligne 4, Reversi | Jardin d’hiver | Not yet |
-| Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
-| Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
+| Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
+| Sudoku, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
+| Solitaire | Au coin du feu | A card that moves, one that joins its family, no place, everything visible |
+| Paires | Au coin du feu | A card that turns, a pair |
+| Tuiles jumelles | Au coin du feu | A tile picked, a pair when it meets, tiles that come back, a shuffle, a blocked tile |
+| Cascade | Au coin du feu | Not yet |
 | Bond par bond, Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
 | Course | La fanfare des lampions | Not yet |
+
+What each effect says. A game takes two to five of them, for what the player does or has to notice, never for each step of a long movement: an automatic
+finish or an opened meadow is one sound. In the games that teach (`meta.educational`, and all those of letters and numbers), a mistake is a `tap`, short and neutral, never `error`.
+
+| Effect | Sound | Says |
+| --- | --- | --- |
+| `tap` | A light knock, the shortest | Something is touched, or a touch changes nothing |
+| `move` | One wooden piece set down | A piece, a tile or a mark is in its place |
+| `capture` | Two pieces that meet | A piece is taken |
+| `card` | A short rustle | A card turns or moves, tiles are shuffled, grass opens |
+| `hop` | A small glide up | Something jumps |
+| `pickup` | Two rising notes | A success: a pair, a card in its family, a lantern |
+| `error` | Two low, round notes | Not there, or not now |
+| `flip` | A dull knock, the softest | A flipper |
+| `bump` | A note that changes each time | A bumper |
+| `step` | Three rising notes | A stage is reached |
 
 ## The worlds
 
