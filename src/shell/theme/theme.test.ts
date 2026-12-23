@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import icons from './icons.svg?raw';
 import css from './games.css?raw';
+import scenery from './scenery.css?raw';
 
 const code = import.meta.glob<string>('../**/*.tsx', { query: '?raw', import: 'default', eager: true });
 
@@ -47,4 +48,18 @@ it.each(['day', 'evening'])('keeps the contrasts of the design, by %s', (light) 
   ];
   for (const [ink, ground] of text) expect(contrast(value(ink), value(ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
   for (const ground of ['game-ivory-dark', 'surface-default']) expect(contrast(value('game-ivory-ring'), value(ground)), `ring on ${ground}`).toBeGreaterThanOrEqual(3);
+});
+
+it('counts a shelf that is not laid out as high as the same one laid out, so that a pin moves nothing under the finger', () => {
+  const rem = (source: string, rule: string, property: string) => {
+    const body = source.split(`\n${rule} {\n`)[1].split('}')[0];
+    return Number(new RegExp(`(?:^|\\s)${property}: (?:auto |[\\d.]+rem minmax\\()?(-?[\\d.]+)rem`).exec(body)![1]);
+  };
+  const head = rem(scenery, '.g-head', 'min-height');
+  const row = 2 * rem(css, '.g-row', 'padding') + rem(css, '.g-row', 'margin');
+  const box = 9.5 + rem(css, '.g-box', 'grid-template-rows');
+  // On every shelf, not only on those that wait: the second one becomes the third, and has to know its height.
+  expect(rem(scenery, '.g-niche', 'contain-intrinsic-size')).toBe(head + row + box);
+  expect(css).toContain('grid-template-rows: 9.5rem minmax(2.5rem, auto);');
+  expect(scenery.match(/contain-intrinsic-size:/g)).toHaveLength(1);
 });
