@@ -2,7 +2,7 @@
  * Hats, and how they sit on a head. A hat is drawn on its own, five cubes wide, its foot on the ground. Its colours are digits, so
  * that they never meet the letters of a hero. See model.ts for how to read the drawings.
  */
-import { HERO_IDS, type HeroId } from '../heroes';
+import type { HeroId } from '../heroes';
 import { HAT_IDS, type HatId } from '../path';
 import { HERO_ART, type HeroArt } from './heroes';
 import type { Paint, Part } from './model';
@@ -128,7 +128,13 @@ export const HATS: Readonly<Record<HatId, Twin>> = {
 };
 
 /** Column of the head under the middle of a hat, and how much the hat grows. The height is read from the drawing of the hero. */
-const HEADS: Readonly<Record<HeroId, { column: number; on?: 'head'; size: number; sink?: number }>> = {
+export interface Head {
+  readonly column: number;
+  readonly on?: 'head';
+  readonly size: number;
+  readonly sink?: number;
+}
+const HEADS: Readonly<Record<HeroId, Head>> = {
   herisson: { column: 4, size: 1, sink: 1 },
   lapin: { column: 5, on: 'head', size: 0.82 },
   tortue: { column: 7, on: 'head', size: 0.72 },
@@ -151,18 +157,16 @@ const move = (part: Part, [x, y, z]: readonly [number, number, number]): Part =>
   return [kind, color, px + x, py + y, pz + z, ...rest] as unknown as Part;
 };
 
-/** By number: a text key would be one more object for each picture. */
-const known = new Map<number, HeroArt>();
+const known = new Map<HeroArt, (HeroArt | undefined)[]>();
 
-/** A hero with a hat in the place of its own hat or flower. The same object comes back for the same pair. */
-export function wearing(hero: HeroId, hat: HatId | null): HeroArt {
-  const art = HERO_ART[hero];
+/** A drawing with a hat in the place of its own hat or flower. The same object comes back for the same pair. */
+export function crowned(art: HeroArt, { column, on, sink = 0 }: Head, hat: HatId | null): HeroArt {
   if (!hat) return art;
-  const key = HERO_IDS.indexOf(hero) * HAT_IDS.length + HAT_IDS.indexOf(hat);
-  let found = known.get(key);
+  let hats = known.get(art);
+  if (!hats) known.set(art, (hats = []));
+  let found = hats[HAT_IDS.indexOf(hat)];
   if (!found) {
     const { rig, paint } = art;
-    const { column, on, sink = 0 } = HEADS[hero];
     const up = topAt(on && rig.head ? rig.head.cubes : rig.body.cubes, column) - sink;
     const left = column - (WIDE - 1) / 2;
     const pivot = [(left + WIDE / 2 - rig.columns / 2) * CUBE, up * CUBE, 0] as const;
@@ -173,9 +177,11 @@ export function wearing(hero: HeroId, hat: HatId | null): HeroArt {
     const { soft, cubes } = HATS[hat];
     const top: Rig['top'] = { pivot, on, soft: soft.map((part) => move(part, pivot)), cubes: cubes.map(place) };
     found = { paint: { ...paint, ...HAT_PAINT }, rig: { ...rig, top } };
-    known.set(key, found);
+    hats[HAT_IDS.indexOf(hat)] = found;
   }
   return found;
 }
+
+export const wearing = (hero: HeroId, hat: HatId | null): HeroArt => crowned(HERO_ART[hero], HEADS[hero], hat);
 
 export const hatSize = (hero: HeroId): number => HEADS[hero].size;

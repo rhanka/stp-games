@@ -3,7 +3,7 @@ import { settled } from '../../../e2e/driver';
 import { allowed, ANSWER, follow, gameClock, LAST_LIMIT, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import { changedPixels, crop, decodePng, drawnShare, type Pixels } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
-import { type Area, FIELD, HERO_AREA, LONGEST_WAIT, ROUNDS } from './fullRound';
+import { type Area, FIELD, GIANT_ROUND, HERO_AREA, LONGEST_WAIT, ROUNDS } from './fullRound';
 
 const expect = shortly.configure({ timeout: ANSWER });
 /** The scene is looked at in as many columns and rows. */
@@ -14,7 +14,7 @@ const share = (a: Pixels, b: Pixels) => changedPixels(a, b) / (a.width * a.heigh
 /**
  * Two rounds in 3D: the garden with the hedgehog in big pixels, then another world with another hero in the soft look. Each one
  * hops onto the first lane and waits there until the hero takes a break. That wait is limited in the time of the game, not of the clock:
- * a slow browser slows the game down.
+ * a slow browser slows the game down. Between them, some hops as a giant, left from the pause.
  *
  * What a script can see of a picture: every part of the scene is drawn, it is not the 2D view that replaces a broken 3D, the hero
  * stands where it should, a hop moves the scene, and another world does not look like the first one. Whether it is pretty or well
@@ -22,7 +22,7 @@ const share = (a: Pixels, b: Pixels) => changedPixels(a, b) / (a.width * a.heigh
  */
 const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   test.setTimeout(TEST_LIMIT);
-  /** For both rounds. */
+  /** For all the rounds. */
   const last = Date.now() + LAST_LIMIT;
   const board = page.locator('.stage .board');
   // Drawn in software by a busy computer, one picture was seen to take more than the 10 s of an action.
@@ -35,11 +35,6 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
 
   const scenes: Pixels[] = [];
   for (const [i, { choices, hero, hops }] of ROUNDS.entries()) {
-    if (i > 0) {
-      // The end panel has just appeared, and ignores a press that comes too soon.
-      await settled(page);
-      await page.getByRole('button', { name: 'Réglages', exact: true }).tap();
-    }
     for (const label of choices) await choose(label);
     await start();
     // The shell goes on in 2D when 3D fails, with this news and no error.
@@ -71,6 +66,24 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await expect(page.getByRole('heading', { name: 'Partie terminée', exact: true })).toBeVisible();
     // The first lane, or the row before it when the hop ends in the water.
     await expect(page.locator('#end-message')).toHaveText(/Score\s: [12]\./);
+    if (i > 0) continue;
+
+    // The end panel has just appeared, and ignores a press that comes too soon. So does the panel of the pause.
+    await settled(page);
+    await page.getByRole('button', { name: 'Réglages', exact: true }).tap();
+    for (const label of GIANT_ROUND.choices) await choose(label);
+    await start();
+    await expect(status).toHaveText(GIANT_ROUND.hops[0].when);
+    // The creature takes much more room than the hero did in the same place.
+    await expect.poll(async () => share(scene, await look()), { message: 'no giant is seen', timeout: ANSWER }).toBeGreaterThan(0.03);
+    for (const { when, tap: at } of GIANT_ROUND.hops) {
+      await expect(status).toHaveText(when);
+      await tap(at.x, at.y);
+    }
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+    await settled(page);
+    await page.getByRole('button', { name: 'Quitter la partie', exact: true }).tap();
+    await expect(board).toHaveCount(0);
   }
 };
 

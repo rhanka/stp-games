@@ -42,6 +42,8 @@ const STYLES: Readonly<Record<HeroId, Style>> = {
 };
 
 const TURN = Math.PI * 2;
+/** Seconds that a giant needs to settle. */
+const HEAVY = 0.32;
 const wave = (t: number) => Math.sin(Math.PI * t);
 /** Out and back several times, calm at both ends. */
 const wiggle = (t: number, times: number) => Math.sin(TURN * times * t) * wave(t);
@@ -72,6 +74,62 @@ export function poseHero(pose: Pose, hero: HeroId, moment: Moment): void {
   } else if (waited > PATIENCE) {
     const t = ((waited - PATIENCE) % EVERY) / GESTURE;
     if (t < 1) wait(pose, hero, t);
+  }
+}
+
+/** A giant: heavy, round, and glad. Wings, claws or paws open in the air. */
+export function poseGiant(pose: Pose, { air, landed }: Moment, clock: number): void {
+  resetPose(pose);
+  const { body, head, limb } = pose;
+  if (air >= 0) {
+    const up = wave(air);
+    body.pitch = 0.14 * Math.cos(Math.PI * air);
+    limb.roll = -0.95 * up;
+    head.pitch = -0.16 * up;
+    pose.tall = 1 + 0.12 * up;
+  } else if (landed < HEAVY) {
+    const t = landed / HEAVY;
+    pose.tall = 1 - 0.2 * Math.cos(t * Math.PI * 1.5) * (1 - t);
+    limb.roll = 0.2 * (1 - t);
+  } else {
+    pose.tall = 1 + 0.02 * Math.sin(clock * 3);
+    head.yaw = 0.16 * Math.sin(clock * 1.3);
+  }
+  pose.wide = 1 / Math.sqrt(pose.tall);
+}
+
+/** Seconds of each phase of a toy that flies away: three bounces, a rest, then it goes. */
+const BOUNCES = [[0.85, 2.3], [0.45, 0.75], [0.25, 0.22]] as const;
+const ROLLING = 1.55;
+const REST = 0.2;
+const FADE = 0.35;
+export const TOSS_TIME = ROLLING + REST + FADE;
+
+export interface Toss {
+  /** From 0 to 1 on the way to its place. */
+  way: number;
+  lift: number;
+  /** Radians: whole turns, so that it settles on its wheels. */
+  turn: number;
+  size: number;
+}
+
+/** Writes how a thing flies `age` seconds after it was sent away. Calm: it only shrinks where it stands. */
+export function flyAway(toss: Toss, age: number, spins: number, calm: boolean): void {
+  toss.way = toss.lift = toss.turn = 0;
+  if (calm) {
+    toss.size = 1 - clamp01(age / 0.6);
+    return;
+  }
+  toss.size = 1 - clamp01((age - ROLLING - REST) / FADE);
+  const t = clamp01(age / ROLLING);
+  toss.way = 1 - (1 - t) ** 2;
+  toss.turn = TURN * spins * smooth(clamp01(age / (BOUNCES[0][0] + BOUNCES[1][0])));
+  let start = 0;
+  for (let i = 0; i < BOUNCES.length; i++) {
+    const [time, height] = BOUNCES[i];
+    if (age >= start && age < start + time) toss.lift = height * wave((age - start) / time);
+    start += time;
   }
 }
 
