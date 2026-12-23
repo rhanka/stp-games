@@ -1,7 +1,8 @@
 // The real build, in memory: the shape of the files depends on the bundler, so a made-up list of files cannot show that it is right.
 import { build, type Rolldown } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { type Bundle, checkBudgets, findCore, findLater, findPacks, type GameWeight, transferSize } from './packs';
+import { gamesAsked } from '../../e2e/asked';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, type GameWeight, transferSize } from './packs';
 
 const games: GameWeight[] = Object.keys(import.meta.glob('../games/*/index.ts')).map((path) => ({ id: path.split('/')[2] }));
 
@@ -25,12 +26,17 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const core = findCore(plan(files));
   expect([...owners.keys()].filter((path) => core.has(path))).toEqual([]);
 
+  // Opening one game asks for the code of no other one, although some of its files are in several lists.
+  const page = 'https://games.example/stp/';
+  const lists = [...packs].map(([id, list]) => ({ id, files: list.map((path) => [`./${path}`, '', 1] as const) }));
+  for (const [id, list] of packs) expect(gamesAsked(lists, list.map((path) => page + path), page)).toEqual([id]);
+
   // A limit that is exceeded throws. A game that says it is large has a higher one: the build itself checks it.
   const sizes = new Map(Object.values(files).map((file) => {
     const content = file.type === 'chunk' ? file.code : file.source;
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
-  checkBudgets([...core].reduce((sum, path) => sum + sizes.get(path)!, 0), games, packs, sizes, findLater(plan(files), packs));
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs));
 });
 
 it('refuses a build that puts two games in the same file', { timeout: 60_000 }, async () => {

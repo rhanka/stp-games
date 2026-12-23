@@ -119,7 +119,7 @@ export function createLibrary() {
       await (await device.caches.open(gamesCache(device.base))).put(url, response);
     } catch (error) {
       if (error instanceof Error && error.name === 'QuotaExceededError') throw new Failure('full');
-      console.error(error);
+      console.warn('This file is not kept on the device.', error);
     }
   }
 

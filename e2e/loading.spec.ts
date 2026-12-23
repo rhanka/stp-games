@@ -1,6 +1,7 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import type { Page } from '@playwright/test';
 import { readPacks } from '../src/pwa/pack';
+import { gamesAsked } from './asked';
 import { Driver } from './driver';
 import { expect, test } from './fixtures';
 
@@ -19,14 +20,16 @@ test.describe('without a worker', () => {
     await expect(page.locator('a.card').first()).toBeVisible();
     await expect(page.locator('.cover .cover-drawn').first()).toBeVisible();
     const packs = await packsOf(page);
-    const loaded = () => packs.filter(({ files }) => files.some(([path]) => asked.includes(new URL(path, page.url()).href))).map(({ id }) => id);
+    const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
+    const ofGames = files(packs);
+    const loaded = () => [...new Set(asked)].filter((url) => ofGames.has(url)).sort();
     expect(packs.length).toBeGreaterThan(10);
-    expect(loaded()).toEqual([]);
+    expect(loaded()).toEqual([]); // not even a file that the games share
     const driver = new Driver(page, 'phone', 'serpent');
     await driver.openFromCatalogue();
     await driver.start();
-    expect(loaded()).toContain('serpent');
-    expect(loaded().length).toBeLessThan(packs.length / 2); // some games share a file
+    expect(gamesAsked(packs, asked, page.url())).toEqual(['serpent']);
+    expect(loaded()).toEqual([...files(packs.filter(({ id }) => id === 'serpent'))].sort());
   });
 
   test('a large game shows its size, is downloaded once asked, and can be removed', async ({ page }) => {

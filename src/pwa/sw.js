@@ -17,7 +17,7 @@
  * - Activate: nothing is deleted. Another tab may still show an older version, and load one of its games: this worker answers it
  *   from the older caches. The names of these files hold a hash of their content, so a page can only get its own version.
  * - Clean: a page that has been open for a moment asks for it. The older files are deleted only if that page is the only window
- *   of the site, shows this very version, and no newer version is on its way.
+ *   of the site, shows this very version, and no newer version is on its way. The page is told whether it was done, and asks again.
  *
  * Recovering from a bad deployment
  * 1. Publish a corrected build, or the previous one again. The browser itself looks for a new sw.js each time the
@@ -99,21 +99,25 @@ async function activate() {
   await self.registration.unregister();
 }
 
-/** `script` is the address of the main script of the page that asks. Its name changes with each version of the page or of a game. */
+/**
+ * `script` is the address of the main script of the page that asks. Its name changes with each version of the page or of a game.
+ * False when it is refused for now.
+ */
 async function clean(script, asking) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   // Another window can need the files of an older version. So can this one, if it is an old page.
-  if (!urls.has(script) || windows.some(({ id, url }) => url.startsWith(BASE) && id !== asking?.id)) return;
+  if (!urls.has(script) || windows.some(({ id, url }) => url.startsWith(BASE) && id !== asking?.id)) return false;
   const names = await siteCaches();
   const wanted = new Set(Object.entries(GAMES).flatMap(([id, files]) => [keptMark(id), ...absolute(files).map(([url]) => url)]));
   const games = names.includes(GAMES_CACHE) ? await caches.open(GAMES_CACHE) : null;
   const stale = games ? (await games.keys()).filter(({ url }) => !wanted.has(url)) : [];
   // Asked last: what a newer version has already stored must stay.
-  if (self.registration.installing || self.registration.waiting) return;
+  if (self.registration.installing || self.registration.waiting) return false;
   await Promise.all([
     ...names.filter((name) => name !== CACHE && name !== GAMES_CACHE).map((name) => caches.delete(name)),
     ...stale.map((request) => games.delete(request, { ignoreVary: true })),
   ]);
+  return true;
 }
 
 /** A file of this version, or one that a page of an older version still needs, or a large game. */
@@ -139,7 +143,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'apply-update') event.waitUntil(self.skipWaiting());
-  if (typeof event.data?.clean === 'string' && !RETIRED) event.waitUntil(clean(event.data.clean, event.source));
+  if (typeof event.data?.clean === 'string' && !RETIRED) {
+    event.waitUntil(clean(event.data.clean, event.source).then((done) => event.ports?.[0]?.postMessage(done)));
+  }
   // A page reloads by itself once for each version. A retired worker stays silent: no open page is reloaded for it.
   if (event.data === 'version' && !RETIRED) event.ports[0].postMessage(VERSION);
 });

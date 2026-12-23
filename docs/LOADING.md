@@ -39,7 +39,8 @@ A new version can be applied in one tab while another one plays, shows a tutoria
    renderers can load anything (`src/pwa/lazy.test.ts`).
 2. **A game being loaded, or chosen later in an old tab, finds the files of its version.** Applying a version deletes nothing. The new worker
    answers the old tab from the caches of the old version. Older files go only when a page asks for it 10 seconds after its start,
-   is the only window of the site, shows the version of the worker, and no other version is on its way.
+   is the only window of the site, shows the version of the worker, and no other version is on its way. A page that was refused asks again
+   when it is visible again or back on the catalogue, at most once a minute.
 3. **Versions never mix.** The files have a hash of their content in their name, and are requested by that name only. When a file cannot be found, the game
    does not start and the page offers the new version.
 
@@ -51,14 +52,20 @@ The same holds for a small game when the first visit is cut short by a deploymen
 
 An update also downloads the changed files of the large games kept on the device. If one is missing, the previous version stays in use.
 
+## Without a worker
+
+A browser can have no service worker, refuse it, block it (`register` then gives no registration), or never finish its install. The games then load
+from the network, and nothing is kept for offline play. None of these cases writes an error in the console (`src/pwa/client.test.ts`).
+
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them.
+What a game shares with others counts in the limit of each of them. Every game shares the colours (0.1 kB): a request for that file does not tell
+which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
-| Page, with its scripts and styles, without icons and pictures | 130 kB |
+| Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | Small game | 40 kB |
 | Large game | 8 MB, and 2 MB for one file |
 

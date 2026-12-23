@@ -90,6 +90,16 @@ export const LIMITS = { core: 130 * KB, light: 40 * KB, large: 8000 * KB, file: 
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);
 
+function sizeIn(sizes: ReadonlyMap<string, number>, path: string): number {
+  const size = sizes.get(path);
+  if (size === undefined) throw new Error(`The size of ${path} is not known`); // it would pass under every limit
+  return size;
+}
+
+/** The page itself, index.html, with the files that it loads. `sizes` are those of the published files: the list of the games is in the page. */
+export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>) =>
+  [...findCore(bundle).add('index.html')].reduce((total, path) => total + sizeIn(sizes, path), 0);
+
 /**
  * The table of the sizes. A limit that is exceeded stops the build. The limit of a game applies to all that it needs beside the page, with
  * what it shares with others; what several games share is also shown apart, once.
@@ -98,11 +108,7 @@ export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
-  const sizeOf = (path: string) => {
-    const size = sizes.get(path);
-    if (size === undefined) throw new Error(`The size of ${path} is not known`); // it would pass under every limit
-    return size;
-  };
+  const sizeOf = (path: string) => sizeIn(sizes, path);
   const sum = (files: Iterable<string>) => [...files].reduce((total, path) => total + sizeOf(path), 0);
   const kB = (size: number) => (size / KB).toFixed(1);
   const line = (name: string, size: number, limit?: number, note = '') => {

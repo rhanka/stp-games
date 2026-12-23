@@ -1,7 +1,8 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
+import { gamesAsked } from '../../e2e/asked';
 import { readPacks } from './pack';
-import { type Bundle, checkBudgets, findCore, findLater, findPacks, LIMITS, packsMeta, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, packsMeta, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -75,6 +76,22 @@ it('accepts a size at the limit and stops the build above it', () => {
   expect(() => checkBudgets(1, [{ id: 'b', weight: 'large' }], new Map([['b', ['1', '2', '3', '4', '5']]]), new Map(['1', '2', '3', '4', '5'].map((name) => [name, LIMITS.file])))).toThrow('b (large)');
 });
 
+it('tells which games were asked for by the files of their own, not by those that games share', () => {
+  const page = 'https://games.example/stp/';
+  const file = (name: string) => [`./assets/${name}.js`, '', 1] as const;
+  const packs = [{ id: 'a', files: [file('colours'), file('a')] }, { id: 'b', files: [file('colours'), file('b')] }];
+  const asked = (...names: string[]) => gamesAsked(packs, names.map((name) => `${page}assets/${name}.js`), `${page}#/jeu/a`);
+  expect(asked('index')).toEqual([]);
+  expect(asked('index', 'colours', 'a')).toEqual(['a']); // the colours are in both lists
+  expect(asked('colours', 'a', 'b')).toEqual(['a', 'b']);
+});
+
+it('counts index.html with what the page loads, and refuses a size that is not known', () => {
+  const sizes = new Map([['assets/index-aaaaaaaa.js', 100], ['assets/core-aaaaaaaa.js', 20], ['assets/index-aaaaaaaa.css', 3], ['assets/a-aaaaaaaa.js', 5000]]);
+  expect(() => coreSize(bundle, sizes)).toThrow('The size of index.html');
+  expect(coreSize(bundle, sizes.set('index.html', 4000))).toBe(4123);
+});
+
 it('counts text once compressed, and the rest as it is', () => {
   const data = new Uint8Array(1000);
   expect(transferSize('assets/a.js', data)).toBeLessThan(100);
@@ -92,8 +109,8 @@ it('writes the list in the page so that it can be read again', () => {
 });
 
 it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {
-  const publish = async () => {
-    const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': '<head>\n  </head>' };
+  const publish = async (body = '', output = bundle) => {
+    const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': `<head>\n  </head>${body}` };
     for (const name of Object.keys(bundle)) site[name] ??= name;
     const fs = memory(site);
     const read = fs.readFile;
@@ -102,7 +119,7 @@ it('publishes the page, the worker and the table of the sizes at the end of a bu
     const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
     (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
     const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
-    await handler.call({ fs }, { dir: 'dist' }, bundle);
+    await handler.call({ fs }, { dir: 'dist' }, output);
     return { site, table: info.mock.calls[0][0] as string };
   };
   const { site, table } = await publish();
@@ -117,4 +134,9 @@ it('publishes the page, the worker and the table of the sizes at the end of a bu
     './assets/late-aaaaaaaa.png', './assets/later-aaaaaaaa.js', './assets/b-aaaaaaaa.css', './assets/model-aaaaaaaa.bin', './assets/b-aaaaaaaa.js',
   ]);
   expect((await publish()).site).toEqual(site);
+
+  // The page counts as it is published, whether or not the bundler lists it.
+  const { 'index.html': _, ...withoutPage } = bundle;
+  const heavy = Array.from({ length: LIMITS.core / 5 }, (_, index) => Math.sin(index + 1).toString(36)).join('');
+  for (const output of [bundle, withoutPage]) await expect(publish(heavy, output)).rejects.toThrow('core');
 });

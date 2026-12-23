@@ -59,8 +59,79 @@ it('asks once for the older files to be deleted, a moment after the start, and o
     await vi.advanceTimersByTimeAsync(CLEAN_AFTER - 1);
     expect(registration.active.postMessage).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2 * CLEAN_AFTER);
-    expect(registration.active.postMessage.mock.calls).toEqual([[{ clean: 'https://games.example/assets/index-1.js' }]]);
+    expect(registration.active.postMessage.mock.calls.map(([message]) => message)).toEqual([{ clean: 'https://games.example/assets/index-1.js' }]);
   } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('asks again for the cleanup when it was refused, at most once a minute, until it is done', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const settle = async () => {
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve)); // real message ports
+  };
+  try {
+    const registration = new FakeRegistration();
+    const worker = (registration.active = new FakeWorker());
+    const answers = [false, null, true]; // refused, no answer, done
+    const asked = vi.fn();
+    worker.postMessage.mockImplementation((message: object, [port]: MessagePort[]) => {
+      asked(message);
+      const answer = answers.shift();
+      if (answer !== null) port.postMessage(answer);
+    });
+    const { CLEAN_AFTER, followUpdates, lookForUpdate, LOOK_EVERY } = await follow(registration);
+    await followUpdates({ mayReload: () => false, script: 'index-1.js' });
+    const look = async (after: number) => {
+      await vi.advanceTimersByTimeAsync(after);
+      lookForUpdate();
+      await settle();
+      return asked.mock.calls.length;
+    };
+    expect(await look(CLEAN_AFTER - 1)).toBe(0);
+    expect(await look(1)).toBe(1);
+    expect(await look(1000)).toBe(1);
+    expect(await look(LOOK_EVERY)).toBe(2);
+    expect(await look(LOOK_EVERY)).toBe(3);
+    expect(await look(LOOK_EVERY)).toBe(3);
+    expect(asked).toHaveBeenLastCalledWith({ clean: 'index-1.js' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const neverReady = () => Object.assign(new FakeRegistration(), { installing: new FakeWorker(), update: vi.fn(async () => {}) });
+it.each<[string, object]>([
+  ['no worker', {}],
+  ['a blocked worker, which gives no registration', { serviceWorker: { register: async () => undefined } }],
+  ['a refused worker', { serviceWorker: { register: async () => { throw new DOMException('refused', 'SecurityError'); } } }],
+  ['a registration that never ends', { serviceWorker: { register: () => new Promise(() => {}) } }],
+  ['a worker that never becomes ready', { serviceWorker: { register: async () => neverReady() } }],
+])('works with %s, without an error in the console', async (_, navigator) => {
+  vi.useFakeTimers();
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const reload = vi.fn();
+    vi.stubGlobal('navigator', navigator);
+    vi.stubGlobal('location', { reload });
+    const { applyUpdate, CLEAN_AFTER, followUpdates, lookNow, tryUpdate, updateReady } = await import('./update');
+    const ended = vi.fn();
+    void followUpdates({ mayReload: () => true, script: 'index-1.js' }).then(ended);
+    await vi.advanceTimersByTimeAsync(2 * CLEAN_AFTER);
+    lookNow();
+    tryUpdate();
+    await vi.advanceTimersByTimeAsync(2 * CLEAN_AFTER);
+    expect(ended).toHaveBeenCalledTimes(_ === 'a registration that never ends' ? 0 : 1);
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(_ === 'a refused worker' ? 1 : 0);
+    expect(updateReady.value).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    applyUpdate(() => true); // the button of the player still loads the page again
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    error.mockRestore();
+    warn.mockRestore();
     vi.useRealTimers();
   }
 });

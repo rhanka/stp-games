@@ -287,9 +287,12 @@ describe('games', () => {
     await next.run('install');
     await next.run('activate');
     const before = next.caches.paths(base);
+    const answer = vi.fn();
+    const ports = [{ postMessage: answer }];
     const nothing = async (message: object) => {
-      await next.run('message', message);
+      await next.run('message', { ...message, ports });
       expect(next.caches.paths(base)).toEqual(before);
+      expect(answer).toHaveBeenLastCalledWith(false); // the page asks again later
     };
     await nothing({ ...script('assets/index-aaaaaaa1.js'), source: windows[0] });
     windows.push({ id: 'other', url: `${base}#/jeu/small` });
@@ -302,8 +305,10 @@ describe('games', () => {
     }
     // A page of another site of the same origin does not count.
     windows.push({ id: 'elsewhere', url: 'https://rhanka.github.io/other/' });
-    await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: windows[0] });
+    await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: windows[0], ports });
     expect(next.caches.paths(base)).not.toContain('assets/small-aaaaaaa1.js');
+    expect(answer).toHaveBeenLastCalledWith(true);
+    expect(answer).toHaveBeenCalledTimes(5);
   });
 
   it('keeps an interrupted download for later', async () => {
