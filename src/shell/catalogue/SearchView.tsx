@@ -2,6 +2,7 @@ import './catalogue.css';
 import '../ratings/ratings.css';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../learning/texts';
+import { useOpenings } from '../limits/Wait';
 import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { catalogueHref, route } from '../router';
@@ -27,6 +28,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
   const field = useRef<HTMLInputElement>(null);
   const toggled = useRef<string | null>(null);
   const id = useId();
+  useOpenings();
 
   useEffect(() => {
     // Whoever comes for one category, or back from a game, already has a list: the keyboard of the phone would hide it.

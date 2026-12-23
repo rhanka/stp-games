@@ -1,4 +1,5 @@
 import { learning } from '../learning/store';
+import { closureOf } from '../limits/closure';
 import { gameHref, searchHref } from '../router';
 import { Icon, Pawn } from '../theme/Icon';
 import type { GameCard } from './card';
@@ -9,8 +10,9 @@ import { texts } from './texts';
 
 /** The name of the site, the search, and the game of the week with its board on the table. */
 export function Hero({ games }: { games: readonly GameCard[] }) {
-  // While the minutes are counted, the first game offered is one that is always open.
-  const open = learning.state.value.settings.on ? games.filter(({ meta }) => isEducational(meta)) : games;
+  // The first game offered is an open one, and while the minutes are counted, one that never needs any.
+  const state = learning.state.value;
+  const open = games.filter(({ meta }) => (isEducational(meta) || !state.settings.on) && closureOf(state, meta, Date.now()) === null);
   const meta = pickFeatured(open.length > 0 ? open : games, Date.now())?.meta;
   return (
     <header class="g-hero">

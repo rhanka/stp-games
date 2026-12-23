@@ -17,6 +17,7 @@ import { MinutesLeft } from './learning/MinutesText';
 import { ParentsPage } from './learning/ParentsPage';
 import { t } from './learning/texts';
 import { QuietNow } from './limits/TimeText';
+import { useOpenings, waitOf } from './limits/Wait';
 import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
@@ -74,13 +75,7 @@ function Notes({ address, games }: { address: string | null; games: readonly Gam
       <MinutesLeft />
       <QuietNow />
       {!address && <Install />}
-      {last && (
-        <a class="g-slab g-last" href={gameHref(last.id)} style={{ '--g-band': bandOf(last.id) }}>
-          <Cover key={last.id} id={last.id} print />
-          <span><small>{texts.last}</small><strong>{last.title}</strong></span>
-          <span class="g-round g-go" aria-hidden="true"><Icon name="play" /></span>
-        </a>
-      )}
+      {last && <LastGame key={last.id} meta={last} />}
       {games.length > 0 && (
         <div class="g-quick">
           <a class="g-chip" href={searchHref} onClick={showEducational}><Icon name="rules" />{t().filter}</a>
@@ -88,6 +83,17 @@ function Notes({ address, games }: { address: string | null; games: readonly Gam
         </div>
       )}
     </div>
+  );
+}
+
+function LastGame({ meta }: GameCard) {
+  useOpenings();
+  return (
+    <a class="g-slab g-last" href={gameHref(meta.id)} style={{ '--g-band': bandOf(meta.id) }}>
+      <Cover id={meta.id} print />
+      <span><small>{waitOf(meta) ?? texts.last}</small><strong>{meta.title}</strong></span>
+      <span class="g-round g-go" aria-hidden="true"><Icon name="play" /></span>
+    </a>
   );
 }
 

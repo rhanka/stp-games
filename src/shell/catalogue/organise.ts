@@ -138,7 +138,7 @@ export interface ShelfRow extends Group {
 }
 
 /** Beyond this, a row is too long to look through with the thumb: the rest is one touch away, in the search. */
-export const ROW_LIMIT = 12;
+export const ROW_LIMIT = 24;
 /** A category with fewer games shares its row. */
 const ROW_LEAST = 3;
 

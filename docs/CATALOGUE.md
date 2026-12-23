@@ -13,11 +13,13 @@ The code is in `src/shell/catalogue/`, the look in `src/shell/theme/` (values an
 ## Shelves
 
 - The pinned games, then one shelf for each category. Categories with fewer than three games share one.
-- A shelf shows 12 games at most, then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
+- A shelf shows 24 games at most, then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
 - The order chosen in the search is also the one inside each shelf.
 - A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
   the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
+- A game closed by the [time limits](TIME_LIMITS.md) or by the [educational mode](LEARNING_MODE.md) says so on its box, with the time when it
+  opens again. Its page gives the reason, and other games to play.
 - The game of the week is the number of the week modulo the number of games: no server is asked.
 - The colour of a box is in `bands.ts`. A game that is not there gets one of the same colours, always the same.
 
@@ -28,8 +30,8 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
 - The level is the option with the values `facile`, `moyen`, `difficile` (or `easy`, `medium`, `hard`), else the first one with three choices, else
   the first one. Three labels of 11 letters at most stand on the table as pawns. Longer ones, or another number, are slabs.
 - The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away.
-- When the level does not apply, it keeps its place and says why: "Chacun son tour" when two people play (the option waits for the value
-  `ordinateur`), "Un seul niveau" otherwise. Nothing moves under the finger.
+- When two people play (the levels wait for the value `ordinateur`), the level keeps its place and says "Chacun son tour". A size of grid that has
+  one level only shows none: there is nothing to choose.
 - While a game loads, the same scene is on screen, with the progress in place of the choices.
 - Every choice is a native radio button. They all stay above "Jouer" from 536 CSS px of height; on a lower screen, the page scrolls.
 - The texts of this screen are in `startTexts.ts`, in French and in English.

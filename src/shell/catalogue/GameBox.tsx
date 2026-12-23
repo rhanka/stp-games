@@ -1,6 +1,7 @@
 import { useId } from 'preact/hooks';
 import { t } from '../learning/texts';
 import { library } from '../library';
+import { waitOf, WaitSign } from '../limits/Wait';
 import { StarsShown } from '../ratings/Stars';
 import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
@@ -20,10 +21,12 @@ import { PinButton } from './PinButton';
 export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: boolean, button: HTMLElement): void }) {
   const rating = ratings.get(meta.id);
   const id = useId();
+  const wait = waitOf(meta); // read here: with the same properties, a component is not drawn again when its list is
   return (
     <li class="g-spot">
       <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={`${id}-more`} style={{ '--g-band': bandOf(meta.id) }}>
         <Cover id={meta.id} print />
+        {wait !== null && <WaitSign wait={wait} />}
         <h3 id={`${id}-title`}>
           {meta.title}
           {meta.players !== 1 && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}

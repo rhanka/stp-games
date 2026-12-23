@@ -3,6 +3,7 @@ import '../ratings/ratings.css';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
 import { t } from '../learning/texts';
+import { useOpenings } from '../limits/Wait';
 import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
@@ -24,6 +25,7 @@ export function Shelf({ games }: { games: readonly GameCard[] }) {
   const pressed = useRef<{ game: string; button: HTMLElement; top: number } | null>(null);
   const id = useId();
   useFirstPagePlace();
+  useOpenings();
 
   // The shelf of the pins comes, grows or goes above the button just pressed: the page follows, so that nothing moves under the finger.
   useLayoutEffect(() => {
