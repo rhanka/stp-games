@@ -182,7 +182,7 @@ cover: {
 },
 ```
 
-- Write it in `box.ts` beside `index.ts`, as `export function box(kit: BoxKit)`: a file of this name is left out of what the player downloads.
+- Write it in `box.ts` beside `index.ts`, as an exported function of any name, given to `cover.box`: a file of this name is left out of what the player downloads.
 - One subject, large, that says the game: two or three things, not the whole table. Three colours at most, and a ground that no neighbour on the shelf has.
 - It must be read at 104 px wide. The name of the game is written under it, not on it.
 - Look at it beside painted boxes with `npm run boxes` ([CATALOGUE.md](CATALOGUE.md)), and keep it under 1 kB.
