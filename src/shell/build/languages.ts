@@ -12,6 +12,8 @@ const ALL_WORDS = 'virtual:words';
 const SPOKEN = /^export const (\w+) = (.*)spoken\(\{ fr, en \}\);$/m;
 /** The other games keep both languages in their own script: a round then needs no other file. */
 const OURS = /\/src\/(?:shell|games)\/[^?]*\.tsx?$/;
+/** What such a file has beside its texts would be lost: a file with more, as that of the chess, stays whole in the script of its game. */
+const MORE = /^export (?!type\b|interface\b|const (?:fr|en)\b|const \w+ = .*spoken\(\{ fr, en \}\);$)/m;
 const ASKED = /\?language=(fr|en)$/;
 const CARDS = 'virtual:cards';
 
@@ -23,9 +25,12 @@ export const withoutTexts = (code: string, name: string): string => {
 /** The source with one language, as its default export. */
 export const inOneLanguage = (code: string, language: string): string => code.replace(SPOKEN, () => `export default ${language};`);
 
-async function filesOfTexts(directory: string): Promise<string[]> {
+async function filesOfTexts(directory: string, alone = false): Promise<string[]> {
   const files = (await readdir(directory, { recursive: true })).map((file) => file.replaceAll('\\', '/')).filter((file) => /\.tsx?$/.test(file) && !/\.test\.ts$/.test(file)).sort();
-  const spoken = await Promise.all(files.map(async (file) => SPOKEN.test(await readFile(`${directory}/${file}`, 'utf8'))));
+  const spoken = await Promise.all(files.map(async (file) => {
+    const code = await readFile(`${directory}/${file}`, 'utf8');
+    return SPOKEN.test(code) && !(alone && MORE.test(code));
+  }));
   return files.filter((_, index) => spoken[index]);
 }
 
@@ -38,7 +43,7 @@ export async function wordsOf(src: string): Promise<Map<string, string[]>> {
   for (const { name: game } of (await readdir(`${src}/games`, { withFileTypes: true })).filter((entry) => entry.isDirectory())) {
     const files = await readdir(`${src}/games/${game}`);
     if (!files.includes('parts')) continue;
-    const texts = await filesOfTexts(`${src}/games/${game}`);
+    const texts = await filesOfTexts(`${src}/games/${game}`, true);
     const named = (list: readonly string[]) => list.map((file) => `games/${game}/${file}`);
     found.set(game, named(texts.filter((file) => !file.includes('/'))));
     for (const part of (await readdir(`${src}/games/${game}/parts`)).sort()) {

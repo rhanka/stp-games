@@ -137,3 +137,14 @@ those of a tablet with a graphics card.
 It keeps its upright box, and its line in the list of `wide.test.ts`: that test measures the box, and its 2D view is a tall table that takes 26 % of a screen of 16:9, whatever
 the camera is. In 3D it already had the whole screen, and there it has a camera of its own, low behind the flippers: the table takes 45.6 % of 1280 x 800, 40.9 % of 1280 x 720 and
 47.4 % of 1024 x 768, where it took 31.5, 28.3 and 37.8 %. `src/games/flipper/room.test.ts` holds these shares; section 3.2 of `docs/PINBALL.md` says how it was chosen.
+
+### Escape games
+
+| Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |
+| --- | ---: | ---: | ---: |
+| The part of the picture where things are touched | 52.2 | 58.2 | 51.0 |
+
+- **The picture fills the screen**: `frameIn` in `src/narrative/picture.ts` makes it as large as it can be with all that is touched in sight, and the drawing goes on up to
+  the edges. The field is `SAFE`, where every step lies; `Framed` keeps the units of the drawings.
+- **At the sides**: the place and the clock under the pause, the things, the notebook and the help in the corner at the lower right, the text at the lower left.
+- **Fair play**: a player alone, and nothing to see at the edges that the text does not say.

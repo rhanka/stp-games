@@ -6,6 +6,7 @@ import { ImageSetting } from './ImageSetting';
 import { MinutesLeft } from './learning/MinutesText';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
+import { saved } from './saved';
 import { useSettle } from './settle';
 import { SoundChoice } from './sound/SoundControls';
 import { worldOf } from './sound/worlds';
@@ -28,6 +29,10 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
   const first = useRef<HTMLButtonElement>(null);
   // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
   useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
+  const restart = () => {
+    saved.forgetRound(meta.id);
+    session.restart();
+  };
   return (
     <>
       <div class="g-veil" />
@@ -41,7 +46,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
           {minutes.limited.value && <MinutesLeft />}
           {worldOf(meta.id) && <SoundChoice hideLegend voice={voice} />}
           {session.scene && <ImageSetting game={meta.id} />}
-          <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
+          <button type="button" class="g-slab" onClick={restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
           <details>

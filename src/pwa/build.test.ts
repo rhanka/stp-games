@@ -69,20 +69,21 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, findUnread(plan(files), [...games.map(({ id }) => id), ...parts.keys()], sizes));
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, new Map(), findUnread(plan(files), [...games.map(({ id }) => id), ...parts.keys()], sizes));
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
 
   // The story of a part is in its own file, and nowhere else: neither in the page nor in what the game always loads.
   for (const { meta: { id, parts: named } } of modules.filter((module) => module.meta.parts)) {
-    expect([...parts.keys()]).toContain(`${id}/${named!.first}`);
+    for (const value of named!.only ?? [named!.first]) expect([...parts.keys()]).toContain(`${id}/${value}`);
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
 
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
   for (const [name, list] of [['flipper', packs.get('flipper')!], ...parts] as const) {
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
-    expect(words, name).toHaveLength(name === 'flipper' ? 4 : 2); // the game comes with its first part
+    // The game comes with its first part. The texts of the chess and of its school stay in their script.
+    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name.startsWith('flipper/') ? 2 : 0);
   }
   const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));
   const both = told(packs.get('flipper')!);

@@ -1,13 +1,24 @@
 import cards from 'virtual:cards';
 import words from 'virtual:words';
 import type { GameModule } from '../core/contract';
-import { language } from '../core/i18n';
+import { language, tell } from '../core/i18n';
 import { withParts } from '../core/parts';
 import { insist } from '../pwa/update';
 import type { GameCard } from './catalogue/card';
 
 const loaders = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default' });
 const partLoaders = import.meta.glob('../games/*/parts/*.ts', { import: 'default' });
+const storyLoaders = import.meta.glob('../games/*/scenario.json', { query: '?language=fr', import: 'default' });
+const storyLoadersInEnglish = import.meta.glob('../games/*/scenario.json', { query: '?language=en', import: 'default' });
+const laterLoaders = import.meta.glob('../games/*/later.ts', { import: 'default' });
+/** What games show only once a round has begun, on its way or in memory, by game. */
+const laters = new Map<string, Promise<unknown>>();
+function loadLater(id: string): Promise<unknown> {
+  const coming = laters.get(id) ?? insist(laterLoaders[`../games/${id}/later.ts`]);
+  laters.set(id, coming);
+  coming.catch(() => laters.delete(id)); // the next call asks again
+  return coming;
+}
 /** The parts in memory, by `<game>/<value>`. */
 const parts = new Map<string, unknown>();
 
@@ -26,11 +37,17 @@ export async function loadPart(id: string, value: string): Promise<void> {
 }
 
 /**
- * Loads the code of a game with its first part, whose files must be there: see loading/opening.ts. Its card completes its metadata, with the
+ * Loads the code of a game with its first part, and its story in one language, whose files must be there: see loading/opening.ts. Its card completes its metadata, with the
  * categories, the tag and the energy of the older games.
  */
 export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   await loadWords(meta.id);
-  const [module] = await Promise.all([insist(loaders[`../games/${meta.id}/index.ts`]), meta.parts && loadPart(meta.id, meta.parts.first)]);
-  return withParts({ ...module, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
+  const story = (language === 'en' ? storyLoadersInEnglish : storyLoaders)[`../games/${meta.id}/scenario.json`];
+  // Before the game, whose metadata come from it: src/shell/build/stories.ts.
+  if (story) tell(`${meta.id}/scenario`, await insist(story));
+  const [module] = await Promise.all([insist(loaders[`../games/${meta.id}/index.ts`]), meta.parts?.first !== undefined && loadPart(meta.id, meta.parts.first)]);
+  // Asked for ahead, and never waited for here: the game says it when the player comes to it first.
+  const later = laterLoaders[`../games/${meta.id}/later.ts`] && (() => loadLater(meta.id));
+  void later?.();
+  return withParts({ ...module, later, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }

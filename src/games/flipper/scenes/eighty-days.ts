@@ -112,7 +112,7 @@ function london(w: Pen) {
     w.lathe(0, 1.4, 0, [[0.47, 0], [0.42, 0.25], [0.27, 0.46], [0.1, 0.55], [0.1, 0.72], [0, 0.84]], 16);
   });
   for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed), size);
-  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [37, 1.6, 1.1], [0.5, 2.7, 0.7]].slice(0, 7 - 2 * w.cut)) place(w, a, z, () => tree(w, a, '4f8a34'), size);
+  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [0.5, 2.7, 0.7]].slice(0, 6 - w.cut)) place(w, a, z, () => tree(w, a, '4f8a34'), size);
 }
 function india(w: Pen) {
   const [marble, rose] = [hex('f6ecd9'), hex('cf6f52')];
@@ -162,7 +162,7 @@ function ocean(w: Pen) {
   place(w, ...LIGHTHOUSE, () => lighthouse(w));
 }
 function winter(w: Pen) {
-  for (const [a, z, size, seed] of [[250, -1.7, 1.75, 4], [238, -1.4, 1.35, 7], [287, -1.6, 1.6, 9], [300, -0.8, 1.1, 5], [272, -2.1, 1.3, 2]]) place(w, a, z, () => peak(w, seed, SNOW), size);
+  for (const [a, z, size, seed] of [[250, -1.7, 1.75, 4], [238, -1.4, 1.35, 7], [287, -1.6, 1.6, 9], [300, -0.8, 1.1, 5]]) place(w, a, z, () => peak(w, seed, SNOW), size);
   for (let i = 0; i < [14, 9, 4][w.cut]; i++) place(w, 230 + ((i * 31) % 75), 2.6 * ((i * 0.62) % 1), () => fir(w, i, SNOW));
 }
 /** It is far: on a weak device, what stands on it is as light as on the weakest one. */
@@ -496,7 +496,7 @@ const hand = (r: Renderer3D) => r.box(0, 0.4, 0, 0.12, 1, 0.05, INK, 0);
 /** Seconds that a slow device may need to draw its still picture again. */
 const SETTLES = 2;
 /** The planet for the low camera of a wide screen: its place, its size. */
-const SMALL = [4.4, -1.55, -0.15, 0.4] as const;
+const SMALL = [9.5, -1.58, 0.6, 0.45] as const;
 
 export function eightyDays(world: World): Scenery {
   const { byId } = world;
