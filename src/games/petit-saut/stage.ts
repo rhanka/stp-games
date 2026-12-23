@@ -18,6 +18,12 @@ export const DIVE_DEPTH = 0.62;
 const SPLASH_TOP = 0.14;
 /** From this much of the veil, everything that comes has a lamp in front, which also shows the way it goes. In metres: from its edge, and radius. */
 export const LAMP = { veil: 0.3, ahead: 0.3, radius: 0.42 } as const;
+/**
+ * The same lamp on a pale ground: a beam as far as that, in steps, wider and wider. A disc with a rim would be a coin to take. In metres:
+ * the middle of a step from the edge of what comes, half of its length and half of its width. `RIM` is around it.
+ */
+export const BEAM = [0, 1, 2, 3].map((step) => ({ at: 0.1 + 0.165 * step, long: 0.0825, wide: 0.13 + 0.075 * step }));
+export const RIM = 0.06;
 /** Height on which the hero stands. */
 export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_TOP : HEIGHTS[row.kind]);
 

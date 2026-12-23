@@ -15,7 +15,7 @@ import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
 import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
-import { HEADING, HEIGHTS, LAMP, SKY, type Stage } from './stage';
+import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
@@ -373,23 +373,40 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
     const cue = cueOf(lane, world.time);
     for (const item of lane.items) {
-      const x = screenX(itemX(lane, item, world.time));
-      const reach = (item.size / 2 + LAMP.ahead + LAMP.radius) * CELL;
-      if (x < -reach || x > VIEW.width + reach) continue;
-      const feet = y - ROW_DEPTH / 2;
-      if (item.cargo) {
-        drawLamp(item, lane, x, feet, 1);
-        shadow(x, feet + 5, item.size * CELL, 30);
-        if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
-        drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
-      } else {
-        drawFloat(item, lane, x, feet, index);
+      // What goes out on one side comes back on the other: its lamp is there before it.
+      for (let turn = -1; turn <= 1; turn++) {
+        const x = screenX(itemX(lane, item, world.time) + turn * lane.loop);
+        const reach = (item.size / 2 + LAMP.ahead + LAMP.radius) * CELL;
+        if (x < -reach || x > VIEW.width + reach) continue;
+        const feet = y - ROW_DEPTH / 2;
+        if (item.cargo) {
+          drawLamp(item, lane, x, feet, 1);
+          shadow(x, feet + 5, item.size * CELL, 30);
+          if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
+          drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
+        } else {
+          drawFloat(item, lane, x, feet, index);
+        }
       }
     }
   };
 
   const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
-    if (stage.veil > LAMP.veil) r.circle(x + headingOf(lane, world.time) * (item.size / 2 + LAMP.ahead) * CELL, feet, LAMP.radius * CELL * size, tones.glow);
+    if (stage.veil <= LAMP.veil) return;
+    const way = headingOf(lane, world.time);
+    const { beam } = tones;
+    if (!beam) {
+      r.circle(x + way * (item.size / 2 + LAMP.ahead) * CELL, feet, LAMP.radius * CELL * size, tones.glow);
+      return;
+    }
+    // The whole rim, then the light in it.
+    for (const more of [RIM, 0]) {
+      for (const { at, long, wide } of BEAM) {
+        const across = (long + more) * CELL * size;
+        const high = (wide + more) * CELL * size;
+        r.rect(x + way * (item.size / 2 + at * size) * CELL - across, feet - high, 2 * across, 2 * high, more ? beam.rim : beam.body);
+      }
+    }
   };
 
   const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {

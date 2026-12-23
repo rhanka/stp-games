@@ -2,7 +2,7 @@ import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { GameModule } from '../../core/contract';
 import type { Library } from '../../pwa/library';
 import type { GameCard } from '../catalogue/card';
-import { loadGame } from '../games';
+import { hasPart, loadGame, loadPart } from '../games';
 import { library } from '../library';
 
 export type Opening =
@@ -13,17 +13,30 @@ export type Opening =
   | { phase: 'open'; module: GameModule }
   /** The files are there but the game does not start. */
   | { phase: 'broken' };
+/** The same for a part of a game, which goes to the round by itself: src/core/parts.ts. */
+export type PartOpening = 'waiting' | 'loading' | 'open' | 'broken';
 
 /**
  * Opens the games one by one. The code of a game runs only once all its files are on the device or have just come from the server,
  * each one checked: a file cannot be missing halfway. What a page has opened stays open until it is closed.
+ * A game comes with its first part. The others are opened in the same way, when the player chooses them.
  */
-export function createOpenings(games: Pick<Library, 'ensure' | 'isLarge' | 'isReady'>, load: (card: GameCard) => Promise<GameModule>) {
+export function createOpenings(
+  games: Pick<Library, 'ensure' | 'isLarge' | 'isReady'>, load: (card: GameCard) => Promise<GameModule>,
+  parts: { has(id: string, value: string): boolean; load(id: string, value: string): Promise<void> },
+) {
   const states = new Map<string, Signal<Opening>>();
   const stateOf = (id: string) => {
     if (!states.has(id)) states.set(id, signal<Opening>({ phase: 'loading' }));
     return states.get(id)!;
   };
+  const partStates = new Map<string, Signal<PartOpening>>();
+  const partOf = (id: string, value: string) => {
+    const name = `${id}/${value}`;
+    if (!partStates.has(name)) partStates.set(name, signal<PartOpening>(parts.has(id, value) ? 'open' : 'loading'));
+    return partStates.get(name)!;
+  };
+  /** By id of a game, or by `<game>/<value>`. */
   const running = new Map<string, Promise<void>>();
 
   async function run(card: GameCard, asked: boolean) {
@@ -48,12 +61,30 @@ export function createOpenings(games: Pick<Library, 'ensure' | 'isLarge' | 'isRe
     }
   }
 
-  const start = (card: GameCard, asked: boolean) => {
-    const { id } = card.meta;
-    const work = running.get(id) ?? run(card, asked).finally(() => running.delete(id));
-    running.set(id, work);
+  async function runPart(id: string, value: string) {
+    const state = partOf(id, value);
+    if (state.peek() === 'open') return;
+    state.value = 'loading';
+    if (!(await games.ensure(`${id}/${value}`))) {
+      state.value = 'waiting';
+      return;
+    }
+    try {
+      await parts.load(id, value);
+      state.value = 'open';
+    } catch (error) {
+      console.error(error);
+      state.value = 'broken';
+    }
+  }
+
+  /** Two callers share one attempt. */
+  const once = (name: string, begin: () => Promise<void>) => {
+    const work = running.get(name) ?? begin().finally(() => running.delete(name));
+    running.set(name, work);
     return work;
   };
+  const start = (card: GameCard, asked: boolean) => once(card.meta.id, () => run(card, asked));
 
   return {
     state: (id: string): ReadonlySignal<Opening> => stateOf(id),
@@ -61,7 +92,10 @@ export function createOpenings(games: Pick<Library, 'ensure' | 'isLarge' | 'isRe
     enter: (card: GameCard) => start(card, false),
     /** The player asks for the game. */
     ask: (card: GameCard) => start(card, true),
+    part: (id: string, value: string): ReadonlySignal<PartOpening> => partOf(id, value),
+    /** The player has chosen this part. */
+    askPart: (id: string, value: string) => once(`${id}/${value}`, () => runPart(id, value)),
   };
 }
 
-export const openings = createOpenings(library, loadGame);
+export const openings = createOpenings(library, loadGame, { has: hasPart, load: loadPart });

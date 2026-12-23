@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
+import { rulesFor } from '../core/words';
 import { MinutesLeft } from './learning/MinutesText';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
@@ -37,7 +38,7 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
           <details>
             <summary class="g-slab"><Icon name="rules" />{texts.ruleList}</summary>
-            <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+            <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
           </details>
         </div>
       </section>

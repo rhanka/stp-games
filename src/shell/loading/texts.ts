@@ -12,6 +12,7 @@ export const fr = {
   size: taille,
   // Page of a game
   loading: 'Le jeu se charge…',
+  loadingPart: 'Ce choix se charge…',
   progress: (done: number, total: number) => `${taille(done)} sur ${taille(total)}`,
   download: (total: number) => `Télécharger (${taille(total)})`,
   resume: (missing: number) => `Reprendre (${taille(missing)} restants)`,
@@ -21,10 +22,12 @@ export const fr = {
   update: 'Mettre à jour maintenant',
   largeGame: 'Ce grand jeu se télécharge une fois. Il se joue ensuite sans connexion, et se retire à la fin de la liste des jeux.',
   notHere: 'Pas de connexion, et ce jeu n’est pas encore sur cet appareil. Reconnectez-vous, ou choisissez un autre jeu.',
+  partNotHere: 'Pas de connexion, et ce choix n’est pas encore sur cet appareil. Reconnectez-vous, ou faites un autre choix.',
   offline: 'La connexion s’est interrompue. Ce qui est déjà téléchargé est gardé.',
   replaced: 'Le site a changé depuis l’ouverture de cette page : ce jeu a besoin de la nouvelle version.',
   full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Vous pouvez retirer un grand jeu à la fin de la liste des jeux.`,
   broken: 'Ce jeu n’a pas pu démarrer. Rechargez la page pour réessayer.',
+  brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessayez, ou rechargez la page.',
 
   // Catalogue
   toDownload: (total: number) => `À télécharger : ${taille(total)}`,
@@ -47,6 +50,7 @@ export type Texts = typeof fr;
 export const en: Texts = {
   size,
   loading: 'Loading the game…',
+  loadingPart: 'Loading this choice…',
   progress: (done, total) => `${size(done)} of ${size(total)}`,
   download: (total) => `Download (${size(total)})`,
   resume: (missing) => `Resume (${size(missing)} left)`,
@@ -56,10 +60,12 @@ export const en: Texts = {
   update: 'Update now',
   largeGame: 'This large game is downloaded once. You can then play it offline, and remove it at the end of the list of games.',
   notHere: 'No connection, and this game is not on this device yet. Connect again, or choose another game.',
+  partNotHere: 'No connection, and this choice is not on this device yet. Connect again, or make another choice.',
   offline: 'The connection was lost. What is already downloaded is kept.',
   replaced: 'The site has changed since this page was opened: this game needs the new version.',
   full: (missing) => `There is not enough room left on this device: ${size(missing)} are needed. You can remove a large game at the end of the list of games.`,
   broken: 'This game could not start. Reload the page to try again.',
+  brokenPart: 'This choice could not be opened. Try again, or reload the page.',
 
   toDownload: (total) => `To download: ${size(total)}`,
   coming: 'Downloading',

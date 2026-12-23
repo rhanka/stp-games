@@ -1,6 +1,6 @@
 import type { Logger, Plugin } from 'vite';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, findScene, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, findParts, findScene, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -32,14 +32,15 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
 
 const inPage = (path: string) => `./${encodeURI(path)}`;
 
-/** Reads the files of each game in `directory`, and writes their list in the page. `scene` names those of the 3D part. */
+/** Reads the files of each game and of each part in `directory`, and writes their list in the page. `scene` names those of the 3D part. */
 export async function writePacks(
   fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>, scene: readonly string[] = [],
 ): Promise<Pack[]> {
-  const packs = await Promise.all(games.map(async ({ id, weight }): Promise<Pack> => ({
+  const packs = await Promise.all([...files].map(async ([id, list]): Promise<Pack> => ({
     id,
-    ...(weight === 'large' && { large: true }),
-    files: await Promise.all(files.get(id)!.map(async (path) => {
+    ...(games.some((game) => game.id === id && game.weight === 'large') && { large: true }),
+    ...(id.includes('/') && { part: true }),
+    files: await Promise.all(list.map(async (path) => {
       const data = await fs.readFile(`${directory}/${path}`);
       return [inPage(path), await integrityOf(data), data.length] as const;
     })),
@@ -54,11 +55,11 @@ export async function writePacks(
 /**
  * Writes `sw.js` for the files found in `directory`. The list comes from the disk, not from the bundler, so it also
  * holds the files copied from `public/`. The version is a hash of the worker and of every file: same build, same version.
- * The files that only large games need are listed apart: the worker keeps them only for a game that the player has downloaded.
+ * The files that only large games and parts need are listed apart: the worker keeps them only for what the player has downloaded.
  */
 export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = []): Promise<void> {
-  const small = new Set(packs.flatMap(({ large, files }) => (large ? [] : files.map(([path]) => path))));
-  const large = packs.filter((pack) => pack.large).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
+  const small = new Set(packs.flatMap(({ large, part, files }) => (large || part ? [] : files.map(([path]) => path))));
+  const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const paths = (await listFiles(fs, directory)).filter((path) => isStored(path) && !apart.has(`./${encodeURI(path)}`));
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
@@ -100,7 +101,7 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const later = findLater(bundle as unknown as Bundle, files);
-        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene)}`);
+        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games))}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs);
       },

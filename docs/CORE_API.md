@@ -29,6 +29,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - In a game with a `view`, while its scene can be shown, some inputs go to `view.turn` and never to `input`: two fingers, Shift with a
   direction, Home (base view) and V (2D or 3D). A second finger first sends `cancel` for the first one.
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
+- With `meta.fingers: 2`, a second finger plays at the same time, and each event of a pointer carries `finger`, 0 or 1: the first free number
+  when the finger comes down, the same until it leaves. One finger must still be enough. A `view` can then go from 3D to 2D, but never turns.
+  The whole screen feels the thumbs, in 2D too, and positions beside the view are sent as they are. The box of the view stands at the foot of the
+  screen, and what is drawn over it is seen up to the top: the button of the view and the messages lie there.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
@@ -47,6 +51,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   a message has two lines at most, for which the shell keeps 52 px out of the box of the game on a phone held upright.
 - A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
   then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
+- A game whose round is told in steps gives `chapter`, the name of the step and its count: the capsule shows them with the score, in the place of the
+  name of the game. A `status` that begins with this name is then only for the screen readers. `src/games/flipper/` is an example.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
 - An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
   has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must
@@ -64,6 +70,12 @@ A game can declare `meta.categories` and `cover`, the round shown on its picture
 A game imports its modules statically and never loads a file by itself. `meta.weight` says whether it comes with the app or is downloaded on
 demand: see [LOADING.md](LOADING.md).
 
+What only one choice of an option needs goes to a part: `parts: { option: 'table', first: 'ile-au-tresor' }` and one file for each choice,
+`parts/<value>.ts`, with a default export. `create` finds it in `ctx.part`, whose type is `unknown`: the game gives it its own. `first` is the
+default of the option; it comes with the game, and the tutorial and the cover use it. In a test, `withParts(module, get)` of
+`src/core/parts.ts` gives a game its parts, and `src/shell/build/modules.ts` has every game with all of them.
+`src/games/flipper/` is an example.
+
 ## Help and tutorial
 
 The shell shows every help text, over the scene and against the box of the game. Do not draw small help texts in the canvas.
@@ -78,7 +90,7 @@ The shell shows every help text, over the scene and against the box of the game.
 | `text` | One French sentence, 60 characters at most |
 | `keys` | The same gesture with the keyboard, same limits, shown on wide screens only |
 | `start` | New game: `options`, `seed` (1 by default) and `prepared`. Without it, the current game goes on |
-| `target` | Rectangle outlined over the canvas, in logical units |
+| `target` | Rectangle outlined over the canvas, in logical units. In 3D, `target3d(target)` of the game says where this place is seen now; the outline follows it at each frame. Without it, the rectangle is the same in both views |
 | `action` | Completes the step when the game reports it. Without it, the player reads and presses "Suivant" |
 
 The game receives two optional members in its context, only during a tutorial:
@@ -157,6 +169,19 @@ input(event) {
   `lathe(profile, sides)` turns a profile of `[radius, height]` around the y axis, up one side: a stem, a cup, a lamp. `plate(outline, depth, bevel)`
   gives a thickness to a flat outline, as for the horse of Échecs. Make each mesh once, never in `render3d`: all its copies in a frame then cost
   one draw call. `createSolid` knows their exact volume, for the touch.
+- Curved shapes: `tube(points, radius, sides)`, `lump(seed, detail, amount)` for rocks and bushes, and `sheet(at, columns, rows)` for sails and
+  leaves, in `../../gl3d/surfaces`. They are meshes too.
+- Scenery and models: `r3.still(name, bake, draw, state)` calls `draw(r)` once, with the same calls as a frame on the renderer `r` that it gives, then
+  shows the result by one call, wherever the group is. `bake` comes from `../../gl3d/bake`. This is the way to 100,000 triangles that do not move, and
+  to a cart of forty shapes that does. Another `state` draws it again: never for a move. **In a frame with a model, only models throw real shadows, and
+  those shadows stay where they are** until a model, `look.stage` or the number `look.shadows` changes: give a `stage`, and call `shadow()` under
+  what moves, which then draws everywhere. Show the scenery outside any group: its shadows are kept in maps of their own, and only those of the other
+  models are drawn again. `createRecordingRenderer3D` sees every shape of a model.
+- The renderer lives as long as the page of the game, through every round. Two models with one name are one model: give `look.set` a word for what the names belong
+  to, such as the table and the level. Another word forgets the models and the meshes of before and frees them; the same one keeps them, so a new round makes
+  nothing again. Make a mesh once for the module, not once for each round: ten rounds would leave ten of them.
+- `r3.level` says what the device can afford: `high`, `medium`, `low` or `plain`. Only a scene of many triangles needs it, to draw fewer of them at the last two.
+  It never goes up during a view, and goes down in the frame where the lights and the size of the picture do. Put it in `look.set` when the models depend on it.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
 - Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
@@ -168,10 +193,11 @@ input(event) {
   others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
   measure a contrast in a test. A look without a mood stays `NEUTRAL`.
 - A room: `look.follows` keeps the lights around the eye when the player turns the scene, as when a board turns on its table. `look.lamp` is
-  one lamp in the scene (`at`, `color`, `reach` in metres). A thing that glows by more than 0.5 throws no shadow.
+  one lamp in the scene (`at`, `color`, `reach` in metres), `look.lamps` two of them, whose numbers may change at each frame. A thing that glows by more than 0.5 throws no shadow.
 - Shadows: every opaque shape casts and receives them, and corners go dark by themselves, without a line in the game. They cover what the
   camera shows, up to 48 metres; `look.stage` chooses another box, and a smaller one gives sharper shadows. Glass casts nothing.
   `shadow()` then draws nothing where the real shadows are: keep calling it for far things and for the devices without them.
+- `halo(x, y, z, size, color, flat)` adds a soft disc of light, turned to the eye or lying flat: a spark, a flash, the light of a lamp in the air.
 - Behind the scene: the backdrop of the mood or `look.backdrop`, else a soft gradient around `look.background` on which `text` and
   `textSecondary` stay readable. `look.fog` melts the scene into it. A backdrop can hold a `window` and up to six `lights`, out of focus, placed
   in the units of the view. Over a backdrop that is not made from the theme, write each text on a ground of its own: `drawGround` of `board/seat.ts`.
@@ -194,7 +220,7 @@ input(event) {
   page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. The last one has the plain colours of the shapes under a soft light. A level goes down by one
   when 30 frames, after the first 10, take more than 19 ms on average, or when 45 in a row take more than 20 ms. For the third one, both
-  limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this.
+  limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this, unless it has tens of thousands of triangles: see `r3.level`.
 - Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
   pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept

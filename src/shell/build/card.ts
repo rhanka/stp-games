@@ -5,7 +5,7 @@ import { existingGames } from '../catalogue/existingGames';
 
 /** The categories, the tag and the energy of an older game come from the shared file; what a game declares wins. */
 export function toCard({ meta }: GameModule): GameCard {
-  const { id, title, summary, learning, players, endless, weight } = meta;
+  const { id, title, summary, learning, players, endless, weight, parts, draft } = meta;
   const known = existingGames[id];
   const energy = meta.energy ?? known?.energy;
   return {
@@ -16,6 +16,8 @@ export function toCard({ meta }: GameModule): GameCard {
       ...(energy && { energy }),
       ...(endless && { endless }),
       ...(weight && { weight }),
+      ...(parts && { parts }),
+      ...(draft && { draft }),
     },
   };
 }

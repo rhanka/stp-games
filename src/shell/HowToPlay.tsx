@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import type { GameMeta, GameModule, Rect } from '../core/contract';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract';
 import { createTutorial, type Tutorial } from '../core/tutorial';
+import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { Icon } from './theme/Icon';
@@ -42,7 +43,7 @@ function RulesScreen({ meta, playLabel, onPlay, onLeave }: HelpActions & { meta:
   return (
     <main class="page">
       <h1 ref={title} tabIndex={-1}>{meta.title} : comment jouer</h1>
-      <ol class="rules rules-only">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ol>
+      <ol class="rules rules-only">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ol>
       <div class="actions">
         <Button tone="primary" onClick={onPlay}>{playLabel}</Button>
         <Button onClick={onLeave}>Fermer</Button>
@@ -94,12 +95,12 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
             {step && <span class="visually-hidden">{position}. </span>}
             {text}
           </p>
-          {waiting && step?.keys && <p class="keys">{step.keys}</p>}
+          {waiting && step?.keys && inputKind.value !== 'touch' && <p class="keys">{step.keys}</p>}
         </Message>
         {/* The sentence of the step takes the place of the status, which stays available to screen readers. */}
         {'game' in state && <p class="visually-hidden" role="status">{state.game.status}</p>}
         <GameCanvas meta={meta} session={session}>
-          {waiting && step?.target && <Target target={step.target} view={meta.view} />}
+          {waiting && step?.target && <Target key={index} target={step.target} view={meta.view} game={state.game} />}
         </GameCanvas>
         <div class="end-actions">
           {step ? (
@@ -127,18 +128,25 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
   );
 }
 
-function Target({ target, view }: { target: Rect; view: GameMeta['view'] }) {
-  const share = (value: number, total: number) => `${(value / total) * 100}%`;
-  return (
-    <div
-      class="target"
-      aria-hidden="true"
-      style={{
-        left: share(target.x, view.width),
-        top: share(target.y, view.height),
-        width: share(target.width, view.width),
-        height: share(target.height, view.height),
-      }}
-    />
-  );
+/** In 3D the thing is seen elsewhere, and the player can change the view: the frame then follows it. */
+function Target({ target, view, game }: { target: Rect; view: GameMeta['view']; game: GameInstance }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const { style } = frame.current!;
+    const put = (side: 'left' | 'top' | 'width' | 'height', value: number, total: number) => {
+      style[side] = `${(value / total) * 100}%`;
+    };
+    let next = 0;
+    const follow = () => {
+      const { x, y, width, height } = game.target3d?.(target) ?? target;
+      put('left', x, view.width);
+      put('top', y, view.height);
+      put('width', width, view.width);
+      put('height', height, view.height);
+      if (game.target3d) next = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(next);
+  }, [target, view, game]);
+  return <div class="target" ref={frame} aria-hidden="true" />;
 }

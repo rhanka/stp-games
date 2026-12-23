@@ -39,6 +39,7 @@ it('writes the message in the room that the board leaves to it: two lines, and t
   const [, edge] = /padding-bottom: ([.\d]+)rem;/.exec(block('.stage .stage-message'))!;
   expect(16 * (2 * Number(padding) + 2 * Number(line) + Number(edge))).toBeLessThanOrEqual(TOAST);
   expect(block('.g-toast .g-more')).toContain(`/${line}rem `); // the help has the same lines
+  expect(game).not.toMatch(/\.g-toast[^{}]*\{[^}]*display: inline;/); // each on its own line, never in one run of text
   // A short one, in the writing of the theme.
   const [, tall] = /min-height: ([.\d]+)rem;/.exec(/\n\.g-toast \{([^}]*)\}/.exec(game)![1])!;
   expect(16 * (Number(tall) + Number(edge))).toBeLessThanOrEqual(TOAST);
