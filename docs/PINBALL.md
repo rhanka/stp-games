@@ -392,23 +392,27 @@ why the lot of the engine starts with `still` (section 8).
 from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the lower side of the plates, and gives sharp edges to the boxes at 2. A scene asks
 `w.cut` for the rest: at 1, nothing stands outside the frame but the ground, the sea and the sky; at 2, the small things of the floor go too. Never cut: the
 flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball has 28, 17 or 16 sides, those that wait and the
-pearls fewer. At plain nothing glows, so the lamps have their full colours there.
+pearls fewer. The discs of the trail and of the lamps are piles of thin circles: six of 16 sides, four of 12 at 1, three of 10 at 2, each a little stronger, so that
+they give as much light. At plain nothing glows, so the lamps have their full colours there.
 
 The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes in a round only if the renderer itself goes
 down a level, in that very frame: the lights and the size of the picture change there anyway. The level comes back between two rounds only, and the next round makes the
 models of its own cut. `look.set` names the cut, so the renderer frees those of the other one. High and medium share theirs: only the shadows are drawn again.
 `levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
 
-**The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, two
-balls roll all the time, one goes up the ramp and through its ride, the other keeps the bumpers busy, and the most balls wait (Easy has five). `view3d.test.ts` draws every update of
-it at each level, and compares the worst picture with the limits. The size of the screen and the theme change nothing in these counts. The worst pictures:
+**The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, and the
+most balls wait (Easy has five). Two balls roll all the time. One goes up the ramp and through its ride; the other stays on the floor, never slower than 26 units/s, so its trail is
+always whole (the view draws the trail of the first ball only). The view gets enough hits for its 40 sparks to fly in every picture, and the lamps of the lanes are lit. The last goals
+of a step are reached together: four arms still fall, with four green lamps, when the whirlpool begins. This is more than a round can show. `view3d.test.ts` draws every update of three
+such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The size of the screen
+and the theme change nothing in these counts. The worst pictures:
 
 | | All triangles | Outside the models | Draw calls |
 | --- | --- | --- | --- |
-| Treasure Island: high, low, plain | 94,977, 35,856, 24,486 | 9,392, 5,026, 3,610 | 36 |
-| Twenty Thousand Leagues: high, low, plain | 97,910, 44,242, 23,976 | 8,386, 5,434, 3,750 | 39, 37, 39 |
+| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 36 |
+| Twenty Thousand Leagues: high, low, plain | 99,388, 44,654, 24,190 | 8,986, 5,418, 3,510 | 39, 37, 39 |
 
-Treasure Island in one still picture, before two balls were counted, 360 x 640, software rendering on two cores:
+Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
 | | High | Medium | Low | Plain |
 | --- | --- | --- | --- | --- |
@@ -613,7 +617,7 @@ turquoise of the shallows to the dark blue around the whirlpool. The plates are 
 hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
 depth, in 3D and in 2D: the lagoon, the wonders, the deep. Both views ask `twenty-thousand-leagues.dive.ts` for it, so the needle and the blue go down together during the ride, and up
 together at the end; a test follows both through a whole story. A shut shell shows nothing of its pearl in either view. With reduced motion the dive has no middle: the light changes
-once. 97,910 triangles in the worst picture, in front of the arms, after the far corals, the fish and the beads were made lighter: 7.6 tells how it is found. 14.7 kB of the 15 of a table.
+once. 99,388 triangles in the worst picture, when the arms fall and the whirlpool begins, after the far corals, the fish, the beads and the limbs of the squid were made lighter: 7.6 tells how it is found. 14.7 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,

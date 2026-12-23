@@ -2,7 +2,7 @@
 import type { Color } from '../../gl/types';
 import { plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { arcOf, dim, hex, type Pen, VEIL } from './kit';
+import { arcOf, cutOf, dim, hex, type Pen, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
 import { middle, type Round } from './rules';
@@ -37,7 +37,7 @@ const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -
 const disc = (count: number) => arcOf([0, 0], 1, 0, 360 - 360 / count, count - 1);
 const SIZE = 0.34;
 /** Lit glasses, made once for every round: one mesh for the arrows, and its dark edge. */
-const [GLASS, EDGE] = [0.84, 1.2].map((k) => plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0.006));
+const [GLASS, EDGE] = [0.84, 1.2].map((k) => topOf(plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0)));
 
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
@@ -56,13 +56,14 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
     if (on <= 0.02) return;
     for (let i = 0; i < 3; i++) halo[i] = color[i];
-    halo[3] = 0.12 * on;
+    const { mesh, strong } = VEILS[cutOf(r.level)];
+    halo[3] = 0.12 * on * strong;
     r.push();
     r.translate(x, 0.07, z);
     r.scale(size * HALO, 1, size * HALO);
     r.material('matte');
     r.glow(0.4);
-    r.mesh(VEIL, 0, 0, 0, halo);
+    r.mesh(mesh, 0, 0, 0, halo);
     r.pop();
   };
   const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number) => {

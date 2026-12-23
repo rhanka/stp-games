@@ -10,7 +10,7 @@ import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
 import {
-  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, plankRamp, RAD, rocks, times, TURN, VEIL, wireRail,
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
 } from '../kit';
 import { arch, ENDED, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
@@ -785,14 +785,15 @@ export function treasureIsland(world: World): Scenery {
       r.scale(1 + 0.35 * smooth(told / 0.6), 1, 1 + 0.35 * smooth(told / 0.6));
       show.gold(r);
       r.pop();
-      GATE[3] = 0.2 * glow;
+      const veil = VEILS[cut];
+      GATE[3] = 0.2 * glow * veil.strong;
       r.push();
       r.translate(CAVE.x, 0.42, CAVE.z + 0.34);
       r.rotateX(0.9);
       r.scale(0.64, 1, 0.98);
       r.material('matte');
       r.glow(0.8);
-      r.mesh(VEIL, 0, 0, 0, GATE);
+      r.mesh(veil.mesh, 0, 0, 0, GATE);
       r.pop();
       const flight = since(view, 1);
       if (flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {

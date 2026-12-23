@@ -9,7 +9,7 @@ import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { createMachine, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEIL } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
@@ -176,7 +176,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       machine.still(w);
       lamps.still(w);
     };
-    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut] };
+    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
   };
   let made: ReturnType<typeof make> | null = null;
 
@@ -336,13 +336,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
         glint[0] = red;
         glint[1] = green;
         glint[2] = blue;
-        glint[3] = 0.16 * (1 - i / (TRAIL + 1));
+        glint[3] = 0.16 * (1 - i / (TRAIL + 1)) * made.veil.strong;
         r.push();
         r.translate(at.x, 0.08, at.z);
         r.scale(0.62 - 0.045 * i);
         r.material('matte');
         r.glow(0.6);
-        r.mesh(VEIL, 0, 0, 0, glint);
+        r.mesh(made.veil.mesh, 0, 0, 0, glint);
         r.pop();
       }
       r.push();

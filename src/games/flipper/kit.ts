@@ -58,7 +58,7 @@ const KEPT = [1, 0.6, 0.4] as const;
 export const fewer = (count: number, cut: Cut, least = 3) => (cut && count > least ? Math.max(least, Math.round(count * KEPT[cut])) : count);
 
 /** A plate without its lower side, which nobody sees, nor the triangles that a cut of 0 leaves as thin as a line. */
-function topOf(mesh: Mesh): Mesh {
+export function topOf(mesh: Mesh): Mesh {
   const { vertices: v, indices } = mesh;
   const kept: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
@@ -286,20 +286,24 @@ export function rocks(w: Pen, places: readonly Place[], color: Color, small: num
   }), chance(0, 6));
 }
 
-/** A disc of veils on each other, flat, of radius 1: a glow that also shows on a light floor, where a halo adds nothing. `VEILS` times its alpha in the middle. */
-function veils(): Mesh {
+/** Discs on each other, flat, of radius 1 at most. */
+function veils(sides: number, rings: number): Mesh {
   const points: number[] = [];
   const indices: number[] = [];
-  for (let k = 0; k < VEILS; k++) for (let i = 0; i < 16; i++) {
-    const [a, radius] = [(-i * TURN) / 16, 1 - k / VEILS];
+  for (let k = 0; k < rings; k++) for (let i = 0; i < sides; i++) {
+    const [a, radius] = [(-i * TURN) / sides, 1 - k / rings];
     points.push(Math.cos(a) * radius, 0, Math.sin(a) * radius);
-    if (i > 1) indices.push(k * 16, k * 16 + i - 1, k * 16 + i);
+    if (i > 1) indices.push(k * sides, k * sides + i - 1, k * sides + i);
   }
   return soup(points, points.map((_, axis) => (axis % 3 === 1 ? 1 : 0)), indices);
 }
-export const VEILS = 6;
-/** One for every round and every lamp. */
-export const VEIL = veils();
+/** How much of the floor they cover, one by one. */
+const covered = (sides: number, rings: number) => times(rings, (k) => (1 - k / rings) ** 2).reduce((sum, area) => sum + area) * (sides / 2) * Math.sin(TURN / sides);
+/**
+ * A glow that also shows on a light floor, where a halo adds nothing: for the lamps and the trail. For each cut, one mesh for every round: 84, 40 and
+ * 24 triangles, more than twenty times in a busy picture. `strong`: multiplies its alpha, so that fewer discs give as much light.
+ */
+export const VEILS = ([[16, 6], [12, 4], [10, 3]] as const).map(([sides, rings]) => ({ mesh: veils(sides, rings), strong: covered(16, 6) / covered(sides, rings) }));
 
 /** Walls along places, with a round post at each corner. `top`: a line of another colour in their upper side. */
 export function wall(w: Pen, places: readonly Place[], height: number, thick: number, material: Material, color: Color, { top, seed = 1 }: { top?: Color; seed?: number } = {}) {

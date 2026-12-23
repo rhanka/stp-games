@@ -7,7 +7,7 @@ import { hex } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
-import { apart, drawn, DRAWN, onFloor, openScene } from './testing/space';
+import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
 import { solidView } from './testing/parts';
 import { tell } from './testing/story';
 
@@ -117,19 +117,29 @@ it.each(DRAWN.flatMap((level) => TABLE_NAMES.map((name) => [level, name] as cons
 const BUDGET = [['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const;
 /** What is free for the table on a phone of 360 x 640, on one of 412 x 915 and on a screen of 1280 x 800, by day and in the evening. */
 const SCREENS = [{ x: 0, y: 36, width: 360, height: 556 }, { x: 0, y: -135, width: 360, height: 727 }, { x: -348, y: 0, width: 1055, height: 592 }].flatMap((free) => [testTheme, darkTestTheme].map((theme) => ({ free, theme })));
-it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models) through a whole story with two balls, on each screen: %s', (level, most, moving, name) => {
+it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models) through whole stories with two balls, a full trail and all the sparks, on each screen: %s', (level, most, moving, name) => {
   const screens = SCREENS.map(({ free, theme }) => Object.assign(new RecordingRenderer3D({ width: 360, height: 592, theme, level }), { free }));
   const worst = { triangles: 0, outside: 0, drawCalls: 0 };
-  const steps = new Set<string>();
+  const [steps, seen] = [new Set<string>(), { balls: 0, lamps: 0 }];
   let updates = 0;
-  tell(TABLES[name], solidView, (view, { step, told }) => {
+  // Three stories: the steps begin with the second ball on its ramp, on its ride or on its way back.
+  for (const last of [290, 330, 370]) tell(TABLES[name], solidView, (view, { step, told, since }) => {
     // The screens take turns: each one sees every tenth of a second.
-    const { triangles, still, drawCalls } = record(view, screens[updates++ % screens.length]).stats();
+    const r = record(view, screens[updates++ % screens.length]);
+    const { triangles, still, drawCalls } = r.stats();
+    // Every picture counts them, the worst one too: nothing is added by hand.
+    const { discs, bubbles, sparks, balls, lamps } = loose(r);
+    if (since >= 8) expect([sparks, bubbles || discs]).toEqual([40, bubbles ? 16 : 8]);
+    seen.balls = Math.max(seen.balls, balls);
+    seen.lamps = Math.max(seen.lamps, lamps);
     worst.triangles = Math.max(worst.triangles, triangles);
     worst.outside = Math.max(worst.outside, triangles - still);
     worst.drawCalls = Math.max(worst.drawCalls, drawCalls);
     steps.add(told ? 'told' : String(step));
-  });
+  }, 'calm', last);
+  // Two balls, each seen through what covers it. Where no ramp leaves the floor, the second one rolls down there too.
+  expect(seen.balls).toBeGreaterThanOrEqual(name === 'earth-to-moon' ? 3 : 4);
+  expect(seen.lamps).toBeGreaterThanOrEqual(8);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
   expect(worst.triangles).toBeLessThanOrEqual(most);
