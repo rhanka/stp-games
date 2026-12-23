@@ -134,6 +134,59 @@ describe('keyboard', () => {
   });
 });
 
+describe('a finger and a key together', () => {
+  it.each<Way>(['doigt', 'barre'])('a key still down works on after the finger has left, steering with “%s”', (way) => {
+    for (const end of ['up', 'cancel'] as const) {
+      const { controls, finger, key } = stage(way, 'bord');
+      key('up', 'down');
+      key('right', 'down');
+      finger('down', 4, 6);
+      expect(controls.helm.hammer).toBe('around');
+      finger(end, 4, 6);
+      expect(controls.helm).toMatchObject({ goal: null, held: false, turn: 1, thrust: true, fire: false, hammer: 'hand' });
+      key('right', 'up');
+      key('up', 'up');
+      expect(controls.helm).toMatchObject({ turn: 0, thrust: false });
+    }
+  });
+
+  it('a key released under the finger is over, and the finger still down after the last key works on', () => {
+    const { controls, finger, key } = stage('doigt', 'bord');
+    key('up', 'down');
+    finger('down', 4, 6);
+    key('up', 'up');
+    finger('up', 4, 6);
+    expect(controls.helm).toMatchObject({ goal: { x: 4, y: 6 }, thrust: false, hammer: 'around' });
+    finger('down', 4, 6);
+    key('left', 'down');
+    expect(controls.helm).toMatchObject({ goal: null, turn: -1 });
+    key('left', 'up');
+    expect(controls.helm).toMatchObject({ goal: { x: 4, y: 6 }, held: true, turn: 0, hammer: 'around' });
+  });
+
+  it('a key that was held during the launch by the finger works at once', () => {
+    const { game, controls, finger, key } = stage();
+    key('right', 'down');
+    finger('down', 5, 9);
+    finger('up', 5, 9);
+    expect(game.phase).toBe('play');
+    expect(controls.helm).toMatchObject({ turn: 1, thrust: false });
+  });
+});
+
+it.each(['up', 'move'] as const)('a finger at rest beyond an edge does not send the tug on one more turn: %s', (phase) => {
+  const { game, controls, finger, run } = stage('doigt', 'bord');
+  finger('down', 11.5, 9);
+  while (game.ship.x > 5) run(0.1);
+  expect(controls.helm.goal!.x).toBeCloseTo(1.5, 5);
+  // A finger is never quite still.
+  finger(phase, 11.4, 9.1);
+  expect(controls.helm.goal!.x).toBeCloseTo(1.5, 5);
+  // One that goes elsewhere is followed.
+  if (phase === 'move') finger('move', 8, 9);
+  if (phase === 'move') expect(controls.helm.goal).toMatchObject({ x: 8, y: 9 });
+});
+
 it('finds under the finger the place that each view shows there', () => {
   const eye = createEye();
   const point: MutableVec3 = [0, 0, 0];

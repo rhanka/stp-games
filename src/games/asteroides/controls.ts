@@ -7,6 +7,8 @@ export type Way = 'doigt' | 'barre';
 /** Logical units of slide for the fastest turn, and those that do not count. */
 const FULL_SLIDE = 46;
 const DEAD_SLIDE = 5;
+/** Logical units that a finger at rest can shake. */
+const SHAKE = 14;
 
 /** Turn asked by a slide of the finger, from -1 to 1. */
 export function steerBar(slide: number): number {
@@ -40,6 +42,8 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
   let pressed = false;
   /** This finger chooses the way of the launch: it steers only once lifted and put down again. */
   let aiming = false;
+  /** The last goal given by the finger, and where the finger was: the rules move a goal through an edge, with the tug. */
+  const given = { goalX: 0, goalY: 0, x: 0, y: 0 };
 
   const readKeys = () => {
     helm.goal = null;
@@ -49,10 +53,17 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
     helm.thrust = keys.up;
     helm.fire = keys.primary;
   };
+  const anyKey = () => keys.left || keys.right || keys.up || keys.primary;
+
+  /** The tug has gone through an edge with its goal, and the finger has stayed where it was: it does not ask for one more turn. */
+  const followed = (x: number, y: number) => helm.held && helm.goal !== null
+    && Math.abs(helm.goal.x - given.goalX) + Math.abs(helm.goal.y - given.goalY) > 1 && Math.hypot(x - given.x, y - given.y) < SHAKE;
 
   const release = () => {
     helm.held = false;
-    if (way === 'barre') {
+    // A key that is still down has the helm again.
+    if (anyKey()) readKeys();
+    else if (way === 'barre') {
       helm.turn = 0;
       helm.thrust = false;
       // Left alone, the tug only strikes what comes in front.
@@ -68,12 +79,16 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
       if (aiming) aimAt(game, place.x, place.y);
       return;
     }
-    if (aiming) return;
+    if (aiming || followed(x, y)) return;
     helm.hammer = 'around';
     helm.fire = false;
     helm.held = true;
     if (way === 'doigt') {
       helm.goal = place;
+      given.goalX = place.x;
+      given.goalY = place.y;
+      given.x = x;
+      given.y = y;
       helm.turn = 0;
       helm.thrust = false;
     } else {
@@ -107,6 +122,8 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
           keys[action] = false;
         }
         if (down || helm.hammer === 'hand') readKeys();
+        // The last key has left, and the finger is still there.
+        if (!down && touch && !anyKey()) point(touch.at.x, touch.at.y);
         return;
       }
       const { phase, x, y } = event;
