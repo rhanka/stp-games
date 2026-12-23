@@ -8,7 +8,7 @@
   --n-soft: #cfc3ad;
   --n-lamp: #f3bd62;
   --n-glass: rgb(11 16 26 / .84);
-  --n-solid: #111826;
+  --n-solid: rgb(17 24 38 / .996); /* A sheet that hides all makes some browsers leave out the wrong part of the picture. */
   --n-raised: #1f2939;
   --n-line: rgb(255 232 190 / .24);
   background: #0b101a;
@@ -23,6 +23,7 @@
   isolation: isolate;
   gap: 0;
   padding: 0;
+  overflow: clip; /* the focus never scrolls the picture */
 }
 
 .play-told .play-bar {
@@ -297,6 +298,7 @@
   background: var(--n-solid);
   font-size: 1rem;
   line-height: 1.35;
+  pointer-events: none; /* what is under it can still be touched */
 }
 
 .n-holding .n-told {
@@ -395,7 +397,24 @@
   gap: 1rem;
 }
 
+/* What does not fit scrolls: nothing is squeezed. */
+.n-sheet > * {
+  flex-shrink: 0;
+}
+
+/* Its name and its cross stay in sight while the rest scrolls. */
+.n-sheet header {
+  position: sticky;
+  top: -.75rem;
+  z-index: 1;
+  margin: -.75rem -1rem 0;
+  padding: .75rem 1rem .25rem;
+  background: var(--n-solid);
+}
+
 .n-sheet h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.25rem;
 }
 
@@ -871,6 +890,12 @@
     pointer-events: auto;
   }
 
+  .n-sheet header {
+    top: -1rem;
+    margin: -1rem -1.5rem 0;
+    padding: 1rem 1.5rem .25rem;
+  }
+
   .n-covered:not(.n-closer)::before {
     position: fixed;
     inset: 0;
@@ -888,6 +913,12 @@
     max-height: 45dvh;
     padding: .625rem 1.25rem .875rem;
     translate: -50% 0;
+  }
+
+  :is(.n-look, .n-search) header {
+    top: -.625rem;
+    margin: -.625rem -1.25rem 0;
+    padding: .625rem 1.25rem 0;
   }
 
   .n-closer :is(.n-body, .n-foot) {
@@ -962,5 +993,128 @@
   0%,
   100% {
     visibility: visible;
+  }
+}
+
+/* Very large text on a narrow screen, or a page enlarged as much: nothing is held in place, all of it scrolls. In em, so that the choice of the
+   browser counts. */
+@media (max-width: 18em) and (max-aspect-ratio: 1/1) {
+  .play-told .stage {
+    height: min(66.67vw, 34dvh);
+  }
+
+  .play-told .play-bar {
+    gap: .25rem;
+  }
+
+  .play-told .play-bar > :not(.g-capsule) {
+    flex: none;
+    width: clamp(44px, 14vw, 3rem);
+    height: clamp(44px, 14vw, 3rem);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .play-told .play-bar .g-capsule {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: .125rem .5rem;
+  }
+
+  /* Under the bar, whose buttons would hide the cross; and under the picture when it is the picture that counts. */
+  .n-sheet {
+    inset: 3.75rem 0 0;
+  }
+
+  /* A long word stays whole. */
+  .n-sheet h2 {
+    font-size: 1.1rem;
+  }
+
+  .n-look,
+  .n-search {
+    top: max(3.75rem, min(66.67vw, 34dvh));
+  }
+
+  .n-panel {
+    display: block;
+    overflow: auto;
+  }
+
+  .n-body {
+    overflow: visible;
+  }
+
+  .n-panel .n-hand {
+    position: static;
+  }
+
+  .n-holding .n-told {
+    min-height: 0;
+  }
+
+  .n-row,
+  .n-sheet footer {
+    flex-wrap: wrap;
+  }
+
+  .n-panel .n-place {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .n-dials {
+    gap: .25rem;
+  }
+
+  .n-dial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .n-dials .n-slot {
+    font-size: max(.5rem, 4.4vw);
+  }
+
+  .n-panel .n-penalty {
+    font-size: 1.125rem;
+    white-space: nowrap;
+  }
+
+  .n-sheet footer {
+    position: static;
+  }
+
+  .n-order li {
+    flex-wrap: wrap;
+  }
+}
+
+/* The same on its side, and a small phone on its side: the names go up, away from the text, and the places take several lines. */
+@media (max-height: 27em) and (min-aspect-ratio: 1/1) {
+  .n-foot {
+    grid-template-columns: minmax(0, 1fr) fit-content(62%);
+  }
+
+  .n-spots .n-label {
+    top: 0;
+  }
+
+  /* Under the bar, whose buttons would hide the cross. */
+  .n-sheet:not(.n-look, .n-search) {
+    top: 4rem;
+    max-height: calc(100dvh - 4.5rem);
+    translate: -50% 0;
+  }
+
+  /* What is in the hand takes the place of the text. */
+  .n-holding .n-told {
+    display: none;
+  }
+
+  .n-panel .n-hand {
+    right: 34vw;
+    left: 1.25rem;
+    max-width: none;
   }
 }
