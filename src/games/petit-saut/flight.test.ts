@@ -167,6 +167,7 @@ describe('the kite', () => {
       }
       for (; seen < 20 && [fr.flying, fr.landing].includes(game.status.value); advance(game, 0.05)) {
         if (game.status.value !== fr.landing) continue;
+        expect(game.hint!.value).not.toBe(fr.ideas.calm); // the chapter waits for the ground
         seen++;
         if (vue === '3d') createRecordingRenderer3D(meta.view).record(game);
         const r = createRecordingRenderer(meta.view);

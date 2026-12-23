@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signal } from '@preact/signals';
-import { createRoundMessage, READ, READ_LONG, toldBy } from './message';
+import { createRoundMessage, LINE, READ, READ_LONG, toldBy } from './message';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -126,6 +126,19 @@ it('says a help that does not fit under its sentence after it, so that a message
   expect(message.shown.value).toBeNull();
   message.again();
   expect(message.shown.value?.status).toContain('31 bulles');
+});
+
+it('shows a sentence and its help together only when each has its own line', () => {
+  const shown = (status: string, hint: string) => {
+    const message = createRoundMessage();
+    message.tell(say(status, undefined, hint));
+    return message.shown.value;
+  };
+  expect(shown('Prairie devant : un endroit sûr.', 'Pause tranquille')).toMatchObject({ status: 'Prairie devant : un endroit sûr.', hint: 'Pause tranquille' });
+  // Short enough for two lines, but not for a line each.
+  expect(shown('Tuile reposée.', 'Une tuile claire a un côté dégagé et rien au-dessus.')).toMatchObject({ status: 'Tuile reposée.', hint: '' });
+  expect(shown('a'.repeat(LINE + 1), 'Pause tranquille')?.hint).toBe('');
+  expect(shown('a'.repeat(LINE), 'b'.repeat(LINE))?.hint).not.toBe('');
 });
 
 it('shows nothing for a game that says nothing, even when it is asked', () => {

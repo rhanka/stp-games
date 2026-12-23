@@ -118,14 +118,14 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
 /** Letters that one line of the toast holds on the narrowest phone, in the writing of the theme. */
 const ONE_LINE = 30;
 
-/** The message of the moment. A long one is written smaller, on two lines. The status says the same to the screen readers. */
+/** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. The status says the same to the screen readers. */
 function Toast({ message }: { message: RoundMessage }) {
   const told = message.shown.value;
   if (!told) return null;
   const { status, hint } = told;
   return (
     <div class={hint || status.length > ONE_LINE ? 'g-toast g-long' : 'g-toast'} aria-hidden="true">
-      {status && <p>{status}</p>}{hint && status && ' '}
+      {status && <p>{status}</p>}
       {hint && <p class="g-more">{hint}</p>}
     </div>
   );
