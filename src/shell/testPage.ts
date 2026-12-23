@@ -198,6 +198,7 @@ export function installPage() {
     createElementNS: (namespace: string, name: string) => new FakeElement(name, namespace),
     createTextNode: (text: string) => new FakeText(text),
   });
+  Object.defineProperty(document, 'activeElement', { get: () => page.focused });
   vi.stubGlobal('document', document);
   const window = Object.assign(new EventTarget(), { matchMedia: () => media });
   Object.defineProperty(window, 'localStorage', { get: () => page.storage() });

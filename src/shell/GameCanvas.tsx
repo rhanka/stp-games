@@ -291,7 +291,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} onPointerDown={onTouch} />
       <div class="board" ref={board}>
         {children}
-        <HeldView session={session} onEnd={() => canvas.current?.focus({ preventScroll: true })} />
+        <HeldView session={session} onFreed={() => canvas.current?.focus({ preventScroll: true })} />
       </div>
       <div class="stage-message" ref={band}>{message}</div>
       <div class="stage-controls" ref={beside}>{controls}</div>

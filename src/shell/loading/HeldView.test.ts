@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameView, LateView, ShownView } from '../../core/contract';
 import type { Session } from '../../core/session';
+import { SILENCE } from '../../pwa/library';
 import { all, click, installPage, one, page } from '../testPage';
 
 const SAID = {
@@ -31,36 +32,75 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     const { viewNews } = await import('../openView');
     const late = signal(first);
     const ask = vi.fn();
-    const onEnd = vi.fn();
-    const view: GameView = { shown: signal<ShownView>('2d'), moved: signal(false), turn() {}, show() {}, late, ask };
-    const session = { state: signal({ phase: 'playing', game: { view } }) } as unknown as Session;
+    const onFreed = vi.fn();
+    const shown = signal<ShownView>(first?.held ? '2d' : 'both');
+    // What a game does: src/games/flipper/index.ts.
+    const show = (next: '2d' | '3d') => {
+      late.value = null;
+      shown.value = next;
+    };
+    const roundOf = (view: GameView) => ({ phase: 'playing', game: { view } });
+    const view: GameView = { shown, moved: signal(false), turn() {}, show, late, ask };
+    const state = signal<unknown>(roundOf(view));
+    const session = { state } as unknown as Session;
     const Both = () => {
       useLateNews(view);
-      return h(HeldView, { session, onEnd });
+      return h(HeldView, { session, onFreed });
     };
     await act(() => render(h(Both, {}), page.root as unknown as Element));
     const wait = (time: number) => act(() => { vi.advanceTimersByTime(time); });
     const tell = (next: LateView | null) => act(() => { late.value = next; });
-    return { ask, onEnd, viewNews, wait, tell, text: () => page.root.textContent };
+    const go = (next: ShownView) => act(() => { shown.value = next; });
+    /** Another round, whose view is there. */
+    const change = () => act(() => { state.value = roundOf({ ...view, late: signal(null) }); });
+    return { ask, onFreed, viewNews, shown, wait, tell, go, change, text: () => page.root.textContent };
   }
 
   it('says that the view of a held round is on its way, then that it has not come, with a button to try again', async () => {
-    const { ask, onEnd, viewNews, wait, tell, text } = await setup({ phase: 'coming', held: true });
+    const { ask, onFreed, viewNews, wait, tell, text } = await setup({ phase: 'coming', held: true });
     expect(text()).toBe(''); // most often it is there before anybody could read
     await wait(700);
     expect(text()).toBe(said.loading);
     await tell({ phase: 'failed', held: true });
     expect(text()).toContain(said.failed);
     expect(ask).not.toHaveBeenCalled();
+    one('button', said.again).focus();
     await act(() => { click(one('button', said.again)); });
     expect(ask).toHaveBeenCalledTimes(1);
     await tell({ phase: 'coming', held: true });
     expect(text()).toBe(said.loading);
-    expect(onEnd).not.toHaveBeenCalled();
+    expect(page.focused?.textContent).toBe(said.loading); // the button has gone, the focus stays in the notice
+    expect(onFreed).not.toHaveBeenCalled();
     await tell(null);
     expect(text()).toBe('');
-    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onFreed).toHaveBeenCalledTimes(1);
     expect(viewNews.value).toBeNull();
+  });
+
+  it('gives a request that hangs its time, then the button; an answer that still comes is taken', async () => {
+    const { ask, onFreed, wait, tell, text } = await setup({ phase: 'coming', held: true });
+    await wait(SILENCE - 1);
+    expect(text()).toBe(said.loading);
+    await wait(1);
+    expect(text()).toContain(said.failed);
+    await act(() => { click(one('button', said.again)); });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(text()).toBe(said.loading);
+    await wait(SILENCE);
+    expect(text()).toContain(said.failed);
+    await tell(null);
+    expect(text()).toBe('');
+    expect(onFreed).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the focus alone when the player was elsewhere, goes to another round or leaves', async () => {
+    const { onFreed, tell, change } = await setup({ phase: 'failed', held: true });
+    await tell(null);
+    await tell({ phase: 'failed', held: true });
+    one('button', said.again).focus();
+    await change();
+    await act(() => render(null, page.root as unknown as Element));
+    expect(onFreed).not.toHaveBeenCalled();
   });
 
   it('says it in the news of the view when the round goes on in 3D', async () => {
@@ -75,5 +115,21 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     await wait(700);
     await tell(null);
     expect(viewNews.value).toBeNull();
+  });
+
+  it('takes the news away once the player changes the view', async () => {
+    const { viewNews, go } = await setup({ phase: 'failed', held: false });
+    await go('3d');
+    viewNews.value = said.stays;
+    await go('both');
+    expect(viewNews.value).toBeNull();
+  });
+
+  it('stays in 3D when the request hangs, and says it', async () => {
+    const { viewNews, shown, wait } = await setup({ phase: 'coming', held: false });
+    await wait(SILENCE - 1);
+    expect([shown.value, viewNews.value]).toEqual(['both', said.loading]);
+    await wait(1);
+    expect([shown.value, viewNews.value]).toEqual(['3d', said.stays]);
   });
 });
