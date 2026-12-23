@@ -22,7 +22,8 @@ import {
   rowOf,
 } from './rules';
 import type { Board, LegalMove, Player } from './rules';
-import { BOARD_LEFT, BOARD_TOP, CELL_SIZE, SIGNS, type Scene, type Turning, VIEW_HEIGHT, VIEW_WIDTH, cellCenter, drawFlat } from './view';
+import { texts } from './texts';
+import { BOARD_LEFT, BOARD_TOP, CELL_SIZE, type Scene, type Turning, VIEW_HEIGHT, VIEW_WIDTH, cellCenter, drawFlat } from './view';
 import { type View3D, createView3D, pieceOf } from './view3d';
 
 type Phase = 'play' | 'animating' | 'passing' | 'ai-wait' | 'ai-search' | 'ended';
@@ -38,45 +39,37 @@ const AI_WAIT_SECONDS = 0.06;
 
 const meta: GameMeta = {
   id: 'reversi',
-  title: 'Reversi',
-  summary: "Place tes disques, retourne ceux de l'adversaire et termine avec le plus de disques.",
-  learning: "Anticipation spatiale : prévoir les lignes, les coins et la mobilité de l'adversaire.",
-  rules: [
-    "Chaque joueur place un disque sur une case vide qui retourne au moins un disque adverse.",
-    "Les disques sont retournés en ligne droite : horizontale, verticale ou diagonale.",
-    "Si un joueur n'a aucun coup possible, il passe son tour.",
-    "La partie se termine quand les deux joueurs sont bloqués : le plus de disques l'emporte.",
-    ['', 'Au clavier : flèches pour viser, Entrée pour jouer, X pour aller au coup légal suivant.'],
-    'En 3D, fais glisser la table pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où.',
-    ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: '1-2' as const,
   hands: 'one',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
       id: 'mode',
-      label: 'Adversaire',
+      label: texts.opponent.label,
       choices: [
-        { value: 'ordinateur', label: 'L’ordinateur' },
-        { value: 'duo', label: 'À deux sur cet appareil' },
+        { value: 'ordinateur', label: texts.opponent.computer },
+        { value: 'duo', label: texts.opponent.two },
       ],
       default: 'ordinateur',
     },
     {
       id: 'niveau',
-      label: 'Niveau de l’ordinateur',
+      label: texts.level.label,
       choices: [
-        { value: 'facile', label: 'Facile' },
-        { value: 'moyen', label: 'Moyen' },
-        { value: 'difficile', label: 'Difficile' },
+        { value: 'facile', label: texts.level.easy },
+        { value: 'moyen', label: texts.level.medium },
+        { value: 'difficile', label: texts.level.hard },
       ],
       default: 'facile',
       when: { option: 'mode', value: 'ordinateur' },
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.view,
       choices: [
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },
@@ -89,7 +82,7 @@ const meta: GameMeta = {
 const NONE: readonly LegalMove[] = [];
 
 class ReversiGame implements GameInstance {
-  readonly status = signal('À toi de jouer.');
+  readonly status = signal(texts.yourTurn);
   readonly score = signal<number | null>(2);
   readonly outcome = signal<Outcome | null>(null);
 
@@ -209,26 +202,22 @@ class ReversiGame implements GameInstance {
   }
 
   private playerLabel(player: Player): string {
-    if (!this.versusComputer) return `Joueur ${player + 1}`;
-    return player === 0 ? 'Toi' : 'Ordinateur';
+    if (!this.versusComputer) return texts.player(player);
+    return player === 0 ? texts.you : texts.computer;
   }
 
   private turnStatus(player: Player): string {
-    if (!this.versusComputer) {
-      return `Au tour du Joueur ${player + 1} · ${SIGNS[player].toLowerCase()}.`;
-    }
-    return player === 0 ? 'À toi de jouer.' : "L'ordinateur réfléchit...";
+    if (!this.versusComputer) return texts.turn(player);
+    return player === 0 ? texts.yourTurn : texts.thinking;
   }
 
   private passStatus(passer: Player): string {
-    if (!this.versusComputer) return `Joueur ${passer + 1} passe : aucun coup.`;
-    return passer === 0 ? 'Tu passes : aucun coup.' : 'Ordinateur passe : aucun coup.';
+    if (!this.versusComputer) return texts.passes(passer);
+    return passer === 0 ? texts.youPass : texts.computerPasses;
   }
 
   private flipStatus(mover: Player, count: number): string {
-    const noun = count === 1 ? 'disque' : 'disques';
-    if (this.versusComputer && mover === 1) return `L'ordinateur retourne ${count} ${noun}.`;
-    return count === 1 ? '1 disque retourné.' : `${count} disques retournés.`;
+    return this.versusComputer && mover === 1 ? texts.computerFlips(count) : texts.flipped(count);
   }
 
   private setBoard(board: Board): void {
@@ -294,17 +283,17 @@ class ReversiGame implements GameInstance {
         outcomeScore = undefined;
         message =
           first === second
-            ? `Match nul : ${first} partout.`
-            : `Joueur ${first > second ? 1 : 2} gagne : ${first} à ${second}.`;
+            ? texts.draw(first)
+            : texts.wins(first > second ? 0 : 1, first, second);
       } else if (first > second) {
         result = 'won';
-        message = `Victoire : ${first} à ${second}.`;
+        message = texts.youWin(first, second);
       } else if (first < second) {
         result = 'lost';
-        message = `Défaite : ${first} à ${second}.`;
+        message = texts.youLose(first, second);
       } else {
         result = 'draw';
-        message = `Match nul : ${first} partout.`;
+        message = texts.draw(first);
       }
       this.ending = outcomeScore === undefined ? { result, message } : { result, score: outcomeScore, message };
       this.status.value = message;
@@ -379,7 +368,7 @@ class ReversiGame implements GameInstance {
   private tryHumanMove(index: number): void {
     if (!this.isHumanTurn) return;
     if (!this.commitMove(this.current, index)) {
-      this.status.value = 'Coup illégal : case non marquée.';
+      this.status.value = texts.illegal;
     }
   }
 
@@ -403,7 +392,7 @@ class ReversiGame implements GameInstance {
       this.commitMove(this.current, best);
       return;
     }
-    this.status.value = 'Coup illégal : case non marquée.';
+    this.status.value = texts.illegal;
   }
 
   /** The legal square whose middle is the nearest, up to the size of a square. */

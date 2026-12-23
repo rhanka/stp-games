@@ -17,6 +17,9 @@ const LOOK_BACK = 5000;
 /** A gap that long is a pause, not a frame. */
 const PAUSE = 1000;
 
+/** In the language of the page. */
+const WORDS = { fr: ['images/s', 'plus longue', 'scène'], en: ['pictures/s', 'longest', 'scene'] } as const;
+
 /** Numbers of the frames drawn until now, in milliseconds. */
 export function createCount() {
   const times: number[] = [];
@@ -56,6 +59,7 @@ export function startCount(source: CountedSource): void {
     const page = document.querySelector('.stage canvas')?.getBoundingClientRect();
     const ratio = page && page.width > 0 ? ` (x${(width / page.width).toFixed(2)})` : '';
     const small = seen.scene?.small;
-    box.textContent = `${perSecond} images/s   plus longue ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small && small.width < width ? `, scène ${small.width} x ${small.height}` : ''}`;
+    const [rate, worst, scene] = WORDS[document.documentElement.lang === 'en' ? 'en' : 'fr'];
+    box.textContent = `${perSecond} ${rate}   ${worst} ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small && small.width < width ? `, ${scene} ${small.width} x ${small.height}` : ''}`;
   }, EVERY);
 }

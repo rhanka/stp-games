@@ -16,9 +16,9 @@ const SUIT = {
 };
 const RED = '#b51f2a', INK = '#0b111c';
 export const cardFace = (rank, suit, w = 230, h = 322) => {
-  const c = suit === 'heart' || suit === 'diamond' ? RED : INK, fig = { V: 'V', D: 'D', R: 'R' }[rank];
+  const c = suit === 'heart' || suit === 'diamond' ? RED : INK, fig = { V: 'V', D: 'D', R: 'R', J: 'V', Q: 'D', K: 'R' }[rank]; // the letters of a pack in French, then in English
   const s = (x, y, k) => `<path transform="translate(${x - 100 * k} ${y - 100 * k}) scale(${k})" d="${SUIT[suit]}" fill="${c}"/>`;
-  const crown = { R: '<path d="M-52-52l-10-40 32 20 30-30 30 30 32-20-10 40z" fill="#e0a93b"/>', D: '<path d="M-44-56q4-30 22-26 8-22 22-22t22 22q18-4 22 26z" fill="#e0a93b"/><circle cx="0" cy="-84" r="7" fill="#c22f35"/>', V: '<path d="M-50-48q0-44 54-44 40 0 48 30l-30 14z" fill="#2f6f62"/><path d="M34-84q30-30 40-10-14 22-34 22z" fill="#e0a93b"/>' }[rank] ?? '';
+  const crown = { R: '<path d="M-52-52l-10-40 32 20 30-30 30 30 32-20-10 40z" fill="#e0a93b"/>', D: '<path d="M-44-56q4-30 22-26 8-22 22-22t22 22q18-4 22 26z" fill="#e0a93b"/><circle cx="0" cy="-84" r="7" fill="#c22f35"/>', V: '<path d="M-50-48q0-44 54-44 40 0 48 30l-30 14z" fill="#2f6f62"/><path d="M34-84q30-30 40-10-14 22-34 22z" fill="#e0a93b"/>' }[fig] ?? '';
   const body = fig ? `<g transform="translate(${w / 2 + 8} ${h * 0.62}) scale(.98)"><path d="M-60 96q0-66 60-66t60 66z" fill="${c}"/><path d="M-60 96q0-66 60-66l0 66z" fill="#fff" opacity=".14"/><circle r="50" cx="0" cy="-10" fill="#f3d3a4"/>${crown}<circle cx="-16" cy="-12" r="6" fill="${INK}"/><circle cx="16" cy="-12" r="6" fill="${INK}"/><path d="M-13 10q13 13 26 0" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></g>` : s(w / 2 + 6, h * 0.64, 0.74);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fffaf0"/><rect x="1.5" y="1.5" width="${w - 3}" height="${h - 3}" rx="17" fill="none" stroke="#b9a988" stroke-width="4"/><text x="${rank === '10' ? 60 : 50}" y="92" font-family="Gabarito Black, Gabarito" font-weight="900" font-size="${rank === '10' ? 92 : 104}" ${rank === '10' ? 'letter-spacing="-6"' : ''} text-anchor="middle" fill="${c}">${rank}</text>${s(w - 48, 54, 0.36)}${body}</svg>`;
 };
@@ -56,6 +56,14 @@ const apple = (x, y, z, put) => { const r = len2(x, z); put(len2(r - 0.13, (y - 
 const applePaint = (m, x, y) => { if (m === 30) setC(mixC(lin('#d6323a'), lin('#e9893c'), smooth(0.45, 0.66, y) * 0.5), 0.55); else if (m === 31) setC(lin('#5b3a24'), 0.1); else setC(lin('#4f9a4f'), 0.3); };
 const DISC = (x, y, z, R, h, k) => sdBox2(len2(x, z), y, R, h, k);
 
+/** Two figures, with the letters of the language, and an ace. */
+const solitaire = (king, queen) => ({ bg: ['#2f6b4a', '#235539'], cam: [0, 4.1, 5.0, 0, 0.1, 0.02, 33], build: async () => { const f = [await texture(cardFace(king, 'heart'), 230, 322), await texture(cardFace(queen, 'spade'), 230, 322), await texture(cardFace('A', 'diamond'), 230, 322)]; const back = await texture(cardBack(), 230, 322); const cards = [[-0.6, 0.02, 0.1, 0.3, f[0]], [0.0, 0.075, -0.04, 0.02, f[1]], [0.62, 0.13, 0.12, -0.28, f[2]]]; return {
+    put: (x, y, z, put) => {
+      cards.forEach(([cx, cy, cz, a], i) => { const [u, v] = rot(x - cx, z - cz, -a); const bend = 0.05 * u * u; put(extrude(sdBox2(u, v, 0.56, 0.785, 0.09), y - cy - 0.015 - bend, 0.012, 0.006) * 0.95, 10 + i); });
+      for (let i = 0; i < 1; i++) put(sdBox(x - 0.72, y - 0.08, z + 1.55, 0.56, 0.08, 0.785, 0.03), 20);
+    },
+    paint: (m, x, y, z, nx, ny) => { if (m === 20) { if (ny > 0.6) decal(back, (x - 0.72) / 1.12 + 0.5, (z + 1.55) / 1.57 + 0.5, [0.95, 0.9, 0.82], 0.25); else setC(mixC([0.92, 0.87, 0.78], [0.6, 0.55, 0.48], (0.5 + 0.5 * sin(y * 260)) * 0.6), 0); return; } const [cx, , cz, a, t] = cards[m - 10], [u, v] = rot(x - cx, z - cz, -a); decal(t, u / 1.12 + 0.5, v / 1.57 + 0.5, [0.95, 0.9, 0.82], 0.16); C.wrap = 0.2; },
+  }; } });
 const SCENES = {
   echecs: { bg: ['#2f7566', '#1f5a50'], cam: [0, 1.75, 5.2, 0, 0.82, 0, 33], build: () => ({
     put: (x, y, z, put) => {
@@ -153,13 +161,8 @@ const SCENES = {
     put: (x, y, z, put) => { for (const key in map) { const [i, j] = key.split(',').map(Number); const lift = j >= 3 ? 0.16 : 0; put(sdBox(x - i * 0.52, y - 0.27 - j * 0.52 - lift, z, 0.25, 0.25, 0.25, 0.07), 10 + names.indexOf(map[key])); } },
     paint: (m, x, y, z, nx, ny, nz) => { const n = names[m - 10], base = lin(col[n]); if (nz > 0.7) { const lift = y > 1.68 ? 0.16 : 0; const i = Math.round(x / 0.52), j = floor((y - lift) / 0.52); decal(g[n], (x - i * 0.52) / 0.42 + 0.5, 0.5 - (y - lift - 0.27 - j * 0.52) / 0.42, base, 0.5); } else setC(base, 0.5); },
   }; } },
-  solitaire: { bg: ['#2f6b4a', '#235539'], cam: [0, 4.1, 5.0, 0, 0.1, 0.02, 33], build: async () => { const f = [await texture(cardFace('R', 'heart'), 230, 322), await texture(cardFace('D', 'spade'), 230, 322), await texture(cardFace('A', 'diamond'), 230, 322)]; const back = await texture(cardBack(), 230, 322); const cards = [[-0.6, 0.02, 0.1, 0.3, f[0]], [0.0, 0.075, -0.04, 0.02, f[1]], [0.62, 0.13, 0.12, -0.28, f[2]]]; return {
-    put: (x, y, z, put) => {
-      cards.forEach(([cx, cy, cz, a], i) => { const [u, v] = rot(x - cx, z - cz, -a); const bend = 0.05 * u * u; put(extrude(sdBox2(u, v, 0.56, 0.785, 0.09), y - cy - 0.015 - bend, 0.012, 0.006) * 0.95, 10 + i); });
-      for (let i = 0; i < 1; i++) put(sdBox(x - 0.72, y - 0.08, z + 1.55, 0.56, 0.08, 0.785, 0.03), 20);
-    },
-    paint: (m, x, y, z, nx, ny) => { if (m === 20) { if (ny > 0.6) decal(back, (x - 0.72) / 1.12 + 0.5, (z + 1.55) / 1.57 + 0.5, [0.95, 0.9, 0.82], 0.25); else setC(mixC([0.92, 0.87, 0.78], [0.6, 0.55, 0.48], (0.5 + 0.5 * sin(y * 260)) * 0.6), 0); return; } const [cx, , cz, a, t] = cards[m - 10], [u, v] = rot(x - cx, z - cz, -a); decal(t, u / 1.12 + 0.5, v / 1.57 + 0.5, [0.95, 0.9, 0.82], 0.16); C.wrap = 0.2; },
-  }; } },
+  solitaire: solitaire('R', 'D'),
+  'solitaire-en': solitaire('K', 'Q'),
   paires: { bg: ['#c0607c', '#a34763'], cam: [0, 2.1, 5.0, 0, 0.72, 0, 33], build: async () => { const f = await texture(butterfly('#3f7fc4', '#f0a92c'), 230, 322), b = await texture(cardBack(230, 322, '#25456f', '#2f5a91', '#e0a93b'), 230, 322); const cards = [[-0.66, 0.05, 0.12, 0.42, f, -0.14], [0.66, 0.05, 0.12, -0.42, f, 0.14]]; return {
     put: (x, y, z, put) => {
       // two cards leaning, one lying in front

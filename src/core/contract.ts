@@ -118,7 +118,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
   written?: ReadonlySignal<boolean>;
-  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never the answer
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`

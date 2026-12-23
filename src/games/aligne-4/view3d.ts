@@ -14,6 +14,7 @@ import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { DEPTH, DISCS, type DiscColors, HEAD, RADIUS, SIDE, drawDisc3D, drawGrid } from './pieces3d';
 import { COLUMNS, ROWS, type Player } from './rules';
+import { texts } from './texts';
 import { CELL, FOOT, type Scene, VIEW } from './view';
 
 const SIZE = { columns: COLUMNS, rows: 1 };
@@ -85,7 +86,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
     arrives: true,
   });
   const arc = createArc(camera, SIZE);
-  const help = createHelp('Glisse la table pour tourner autour de la grille.', HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   const foot: MutableVec3 = [0, 0, 0];
   const head: MutableVec3 = [0, 0, 0];
   let theme: Theme | null = null;

@@ -8,7 +8,7 @@ import {
 } from './board';
 import type { Motion, Spot } from './motion';
 import { type Board, isFree, type Round } from './rules';
-import { fr } from './texts';
+import { texts } from './texts';
 import type { Kind } from './tiles';
 
 /** Everything a view shows. */
@@ -291,7 +291,7 @@ function drawAction(r: Renderer, button: Button, round: Round, pressed: boolean,
   // When no pair is left, the two ways out stand out.
   const wayOut = round.stuck && button !== 'hint' && isUseful(button, round.board);
   const look = wayOut ? 'strong' : isUseful(button, round.board) ? 'ready' : 'flat';
-  const label = fr.buttons[button];
+  const label = texts.buttons[button];
   const size = 14;
   if (button === 'undo') {
     drawUndo(r, box, look, pressed, focused, size, undefined, label);

@@ -17,6 +17,7 @@ import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { COLORS, HEIGHT, RADIUS, drawDisc3D } from './pieces3d';
 import { type Player, SIZE as SIDE, columnOf, rowOf } from './rules';
+import { texts } from './texts';
 import { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, type Scene, VIEW_HEIGHT, VIEW_WIDTH, drawCards } from './view';
 
 const VIEW = { width: VIEW_WIDTH, height: VIEW_HEIGHT };
@@ -69,7 +70,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
   });
   const playback = createPlayback(sceneNow().board.map((cell) => (cell === null ? 0 : pieceOf(cell))), SIDE);
   const arc = createArc(camera, SIZE);
-  const help = createHelp('Glisse la table pour tourner autour du plateau.', HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   let theme: Theme | null = null;
   let colors: SeatColors;

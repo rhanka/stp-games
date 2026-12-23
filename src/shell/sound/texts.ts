@@ -1,4 +1,6 @@
-/** Every text about the sound, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
+/** Every text about the sound, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
+
 export const fr = {
   title: 'Son',
   mute: 'Couper le son',
@@ -17,4 +19,4 @@ export const en: typeof fr = {
   voice: 'Voice',
 };
 
-export const texts = fr;
+export const texts = spoken({ fr, en });

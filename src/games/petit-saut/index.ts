@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { spoken } from '../../core/i18n';
 import { worded, type Words } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Look } from './art/twin';
@@ -12,7 +13,7 @@ import { isWorldOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
-import { fr as texts, nameOf } from './texts';
+import { texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
 import { worldOf, WORLDS } from './worlds';
@@ -75,7 +76,7 @@ function create(ctx: GameContext): GameInstance {
   // A world of the path that is still closed: the round takes place in the garden, and says so.
   const closed = !isWorldOpen(progress.current, wanted.id);
   const data = closed ? WORLDS[0] : wanted;
-  const words = data.texts.fr;
+  const words = spoken(data.texts);
   const giants = ctx.options.jeu === 'geant';
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
   // The camp changes them, before the first hop only.

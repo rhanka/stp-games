@@ -4,7 +4,7 @@ import type { PlayFullRound } from '../../../e2e/play';
 import { tied } from '../../core/words';
 import { fullRound, SECONDS } from './fullRound';
 
-/** Six obstacles and eleven words. A tap that does not do its work gives another word, and another sentence. */
+/** Six obstacles, one hint and eleven words. A tap that does not do its work gives another word, and another sentence. */
 const play: PlayFullRound = async ({ page, status, start, tap }) => {
   test.setTimeout(TEST_LIMIT);
   // The first round of a test gets this seed: see e2e/fixtures.ts.
@@ -14,12 +14,13 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   // Counted in the time of the game: a slow browser plays more slowly, and is given the time it needs.
   const look = limitPlay(await gameClock(page), allowed(SECONDS));
   const until = (come: () => Promise<boolean>) => follow(look, come, (milliseconds) => page.waitForTimeout(milliseconds));
-  const says = (text: string) => until(async () => tied((await status.textContent())?.trim() ?? '') === tied(text));
+  const says = (good: (text: string) => boolean) => until(async () => good(tied((await status.textContent())?.trim() ?? '')));
   for (const [turn, next] of taps.entries()) {
     await tap(next.x, next.y);
     if (turn === taps.length - 1) break; // the end itself tells about the last touch
-    await says(next.says);
-    if (next.then) await says(next.then);
+    // A word that helps is said exactly; in front of a snail, its bubble can have opened by itself.
+    if (next.then) await says((text) => text === tied(next.says));
+    await says((text) => text.startsWith(tied(next.begins)));
   }
   await until(() => page.locator('.end').isVisible());
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible({ timeout: ANSWER });

@@ -1,9 +1,10 @@
 /** The 2D view: the board from above, on the table, and the two plates that count the discs. */
-import { worded, type Words } from '../../core/words';
+import { worded } from '../../core/words';
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { drawDisc as drawRound, drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawPlate, drawSign, drawTable, woodsOf } from '../../gl/wood';
 import { type Board, type LegalMove, type Player, columnOf, opponent, rowOf } from './rules';
+import { texts } from './texts';
 
 export const VIEW_WIDTH = 360;
 export const VIEW_HEIGHT = 460;
@@ -49,9 +50,6 @@ export interface Scene {
 /** Around the plate of who plays and of who wins, on ivory in both lights. */
 const BRASS_EDGE: Color = [0.64, 0.4, 0.1, 1];
 const WINS: Color = [0.17, 0.42, 0.2, 1];
-/** Names match the drawn symbols: a centre point, and a diamond. */
-export const SIGNS = ['Point', 'Losange'] as const;
-
 function ellipsePoints(cx: number, cy: number, rx: number, ry: number): number[] {
   const points: number[] = [];
   const steps = 24;
@@ -97,13 +95,10 @@ export function drawCards(r: Renderer, { counts, turn, winner, ended, names }: S
     if (winner === player || (!ended && turn === player)) r.rect(x + 2, y, CARD.width - 4, CARD.height - 2.5, winner === player ? WINS : BRASS_EDGE, RIM);
     drawDisc(r, x + 27, y + CARD.height / 2 - 1, 16, player);
     r.text(names[player], x + 50, y + 18.5, 14, mark, LEFT_BOLD);
-    r.text(player === 0 ? 'Disque point' : 'Disque losange', x + 50, y + 36.5, 12, mark, LEFT);
+    r.text(texts.discs[player], x + 50, y + 36.5, 12, mark, LEFT);
     r.text(String(counts[player]), x + CARD.width - 16, y + 26, 22, mark, RIGHT_BOLD);
   }
 }
-
-/** Under the board. */
-const HELP: Words = ['Touche une case marquée pour jouer.', 'Flèches + Entrée · X : coup légal suivant.'];
 
 export function drawFlat(r: Renderer, scene: Scene): void {
   const { board, legal, cursor, lastMove, turn, turning, elapsed } = scene;
@@ -169,5 +164,5 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     const centre = cellCenter(cursor);
     drawMarkBox(r, centre.x - CELL_SIZE / 2 + 2, centre.y - CELL_SIZE / 2 + 2, CELL_SIZE - 4, CELL_SIZE - 4);
   }
-  r.text(worded(HELP), VIEW_WIDTH / 2, BOARD_TOP + BOARD_SIZE + 19.5, 12, woods.ink);
+  r.text(worded(texts.helpFlat), VIEW_WIDTH / 2, BOARD_TOP + BOARD_SIZE + 19.5, 12, woods.ink);
 }

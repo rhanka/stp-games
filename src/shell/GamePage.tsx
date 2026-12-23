@@ -103,7 +103,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         module={module}
         view={options.vue}
         part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
-        playLabel={inRound ? 'Reprendre' : 'Jouer'}
+        playLabel={inRound ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
