@@ -1,9 +1,11 @@
 // A small game that is only a list of pixels: a sprite that the gestures move, and another one that moves by itself.
 import type { Page } from '@playwright/test';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { Driver } from './driver';
 import type { Pixels } from './pixels';
-import { expectAnswer, TURNS } from './twins';
+import { expectAnswer, holdTime, TURNS } from './twins';
+
+afterEach(() => vi.unstubAllGlobals());
 
 const SIZE = 60;
 interface Fault {
@@ -102,4 +104,44 @@ test('another round that begins by itself is no answer, although its picture dif
 
 test('two rounds that differ by themselves are told, and prove nothing', async () => {
   expect(await answer({ chance: true, deaf: true })).toContain('Two rounds of the same seed are not the same');
+});
+
+test('the speed of the device is held with the time of the round', () => {
+  let real = 1000;
+  let frames: ((now: number) => void)[] = [];
+  const turn = () => {
+    real += 250; // a slow runner
+    const due = frames;
+    frames = [];
+    for (const run of due) run(real);
+  };
+  vi.stubGlobal('window', { requestAnimationFrame: (run: (now: number) => void) => frames.push(run) });
+  vi.stubGlobal('localStorage', { clear: () => {}, setItem: () => {} });
+  vi.stubGlobal('performance', { now: () => real });
+  vi.stubGlobal('crypto', { getRandomValues: (array: Uint32Array) => array });
+  holdTime({ frame: 100, image: 'image' });
+  real = 2000;
+  expect(performance.now()).toBe(2000); // no round yet
+
+  crypto.getRandomValues(new Uint32Array(1));
+  const told: number[] = [];
+  const measured: number[] = [];
+  window.requestAnimationFrame(function look(now) {
+    told.push(now);
+    measured.push(performance.now());
+    window.requestAnimationFrame(look);
+  });
+  for (let i = 0; i < 20; i++) turn();
+  expect(new Set(told)).toEqual(new Set([2000]));
+  expect(measured.at(-1)! - measured[0]).toBeLessThan(1);
+  void window.stpTime!.pass(3, 0);
+  for (let i = 0; i < 20; i++) turn();
+  // The game goes on, and the device seems as quick as before.
+  expect(told.at(-1)).toBe(2300);
+  expect(measured.at(-1)! - measured[0]).toBeLessThan(1);
+  // A wait for the end of a share of the frame ends.
+  const until = performance.now() + 12;
+  let readings = 0;
+  while (performance.now() < until) readings++;
+  expect(readings).toBeGreaterThan(1000);
 });
