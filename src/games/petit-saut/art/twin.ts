@@ -15,11 +15,15 @@ export interface Twin {
 const SMALL = 0.13;
 const TINY = 0.081;
 
-const thrifty = (part: Part): Part => {
+/** In the far rows, a ball up to this size goes the same way, and a detail smaller than `SPECK` is left out: it is three pixels wide. */
+const FAR_SMALL = 0.24;
+const SPECK = 0.13;
+
+const thrifty = (part: Part, small = SMALL): Part => {
   if (part[0] !== 'ball') return part;
   const [, color, x, y, z, rx, ry, rz] = part;
   const most = Math.max(rx, ry, rz);
-  if (most > SMALL) return part;
+  if (most > small) return part;
   if (most < TINY) return ['box', color, x, y, z, rx * 1.75, ry * 1.75, rz * 1.75];
   const axis = rz < rx && rz < ry ? 'z' : rx < ry && rx < rz ? 'x' : 'y';
   const [radius, half] = axis === 'z' ? [(rx + ry) / 2, rz] : axis === 'x' ? [(ry + rz) / 2, rx] : [(rx + rz) / 2, ry];
@@ -27,7 +31,26 @@ const thrifty = (part: Part): Part => {
 };
 
 export const build = (twin: Twin, look: Look): Model =>
-  compile(look === 'doux' ? twin.soft.map(thrifty) : mergeVoxels(readVoxels(twin.cubes)));
+  compile(look === 'doux' ? twin.soft.map((part) => thrifty(part)) : mergeVoxels(readVoxels(twin.cubes)));
+
+const extent = (part: Part): number =>
+  part[0] === 'box' ? Math.max(part[5], part[6], part[7]) : part[0] === 'ball' ? Math.max(part[5], part[6], part[7]) * 2 : Math.max(part[5] * 2, part[6]);
+
+/** Corners rounded by less than this are not seen far away, and they cost nine times the box. */
+const FAR_CORNERS = 0.13;
+/** Nor is the roundness of a rod thinner than this. */
+const FAR_ROD = 0.11;
+const square = (part: Part): Part => {
+  if (part[0] === 'box' && (part[8] ?? 0) < FAR_CORNERS) return [part[0], part[1], part[2], part[3], part[4], part[5], part[6], part[7]];
+  if (part[0] !== 'can' || part[5] > FAR_ROD) return part;
+  const [, color, x, y, z, radius, length, axis = 'y'] = part;
+  const wide = radius * 1.8;
+  return ['box', color, x, y, z, axis === 'x' ? length : wide, axis === 'y' ? length : wide, axis === 'z' ? length : wide];
+};
+
+/** The same thing for the far rows, with the same outline and fewer triangles. The cubes are cheap enough as they are. */
+export const buildFar = (twin: Twin, look: Look, near: Model): Model =>
+  look === 'doux' ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => square(thrifty(part, FAR_SMALL)))) : near;
 
 type Pivot = readonly [x: number, y: number, z: number];
 

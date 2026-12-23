@@ -2,9 +2,11 @@
  * What both views need besides the rules: where the hero stands on its way, how long it has waited, and the small effects.
  * It moves in `update` only, so drawing twice gives the same picture.
  */
+import { chapterAt, isAbout } from './chapters';
 import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
+import type { TrailId } from './path';
 import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
@@ -19,6 +21,9 @@ export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_T
 
 /** On the screen: x to the right, y down. */
 export const HEADING: Readonly<Record<Direction, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+/** Specks of each hop with a trail, both colours together. */
+const TRAIL_COUNT = 4;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -41,12 +46,14 @@ export interface Stage {
   readonly clock: number;
   /** From 0 to 1 while the hero goes forward without a stop. */
   readonly rush: number;
+  /** From 0 to 1 while the far rows are hidden. */
+  readonly veil: number;
   update(dt: number): void;
   /** Writes `place` and `moment` for a picture. With `still`, every motion is shown at its end. */
   look(still: boolean): void;
 }
 
-export function createStage(world: World, hero: () => HeroId): Stage {
+export function createStage(world: World, hero: () => HeroId, trail: () => TrailId | null = () => null): Stage {
   const effects = createEffects();
   const place: Place = { x: 0, row: 0, ground: 0, lift: 0, under: 0 };
   const moment: Moment = { air: -1, landed: 9, waited: 0, end: -1, water: false, push: 1 };
@@ -56,6 +63,7 @@ export function createStage(world: World, hero: () => HeroId): Stage {
   let waited = 0;
   let clock = 0;
   let rush = 0;
+  let veil = 0;
 
   const look = (still: boolean) => {
     const { hog, end } = world;
@@ -118,6 +126,9 @@ export function createStage(world: World, hero: () => HeroId): Stage {
     get rush() {
       return rush;
     },
+    get veil() {
+      return veil;
+    },
     look,
     update(dt) {
       const { hog, tally, end } = world;
@@ -126,6 +137,10 @@ export function createStage(world: World, hero: () => HeroId): Stage {
       waited = hog.hop || end || hog.bump !== null ? 0 : waited + dt;
       const forward = hog.hop !== null && hog.facing === 'up';
       rush += ((forward ? 1 : 0) - rush) * (1 - Math.exp(-(forward ? 7 : 2.5) * dt));
+      const { chapters } = world.outline;
+      // It comes and goes slowly, so that the eye gets used to it.
+      const goal = isAbout(chapters[chapterAt(world.outline, hog.row)], 'veil') ? 1 : 0;
+      if (!end) veil += Math.min(dt * 0.6, Math.max(-dt * 0.6, goal - veil));
       const row = rowAt(world, hog.row);
       const ground = standingOn(row);
       if (tally.landings !== seen.landings) {
@@ -138,6 +153,10 @@ export function createStage(world: World, hero: () => HeroId): Stage {
             effects.burst('dust', hog.x, ground, -hog.row, row.ice ? 7 : 5, 0.9);
           }
         }
+      }
+      if (tally.hops !== seen.hops && trail()) {
+        effects.burst('trail', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.5);
+        effects.burst('wake', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.6);
       }
       if (tally.springs !== seen.springs) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 8, 1.5);
       if (tally.lanterns !== seen.lanterns) effects.burst('star', hog.x, ground + 0.5, -hog.row, 8, 1.3);
