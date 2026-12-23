@@ -354,12 +354,13 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 ## A game that teaches
 
 `src/core/teacher.ts` holds the form of what a game tells a teacher, and nothing else: types, no code in the bundle. `moment()` gives the position in a form that
-the game can read back, the last moves, whose turn it is, the step of the lesson, the last mistake and the next idea. `src/games/echecs/school.ts` is an example.
+the game can read back, the last moves with the piece by name, whose turn it is, the step of the lesson, the sentence on the screen, the last mistake and the next idea
+with the squares lit for it. `src/games/echecs/school.ts` is an example.
 
 - **A fact, never an opinion.** Each `Fact` has a `kind` from a closed list of the game, what it is about, and its `basis`: the rules, a proof by every case, a calculation
-  that can be wrong further on, or an author. The sentences are written beside, one for each kind (`schoolTexts.ts`): "le pion peut prendre ta tour", not "mauvais coup".
+  that can be wrong further on. The sentences are written beside, one for each kind (`schoolTexts.ts`): "le pion peut prendre ta tour", not "mauvais coup".
 - **Nothing is given away by accident.** `lesson.told` goes from 0 to 3 with each help that the pupil asks for, and `next` never holds more than that.
-- The game names and draws its own `Ref`: `{ kind: 'move', id: 'd4d8' }` in chess, a turn of a face in a cube.
+- The game names and draws its own `Ref`: `{ kind: 'move', id: 'd4d8' }` in chess.
 - The key changes with the state: what was prepared for another key is not said any more.
 - **The lights and the text say the same.** A lesson writes its sentence over the board (`written`), and the status says it whole, with the squares that are lit.
 - `chapter` shows the lesson and its step in the bar. The place where the pupil stopped stays on the device, in an entry of the game.

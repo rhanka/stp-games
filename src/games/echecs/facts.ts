@@ -159,7 +159,7 @@ export function judge(match: Match, goal: Goal, left: number, before: number): V
     }
     case 'fork': {
       if (!left) {
-        const missed = missedBy(match);
+        const missed = missedBy(match, goal.gain, before);
         return missed.length ? wrong('left', missed) : wrong('late');
       }
       const targets = targetsOf(position, to).map((square) => piece(position, square));
@@ -168,13 +168,14 @@ export function judge(match: Match, goal: Goal, left: number, before: number): V
   }
 }
 
-/** What the last move could have taken instead. */
-function missedBy(match: Match): Ref[] {
+/** What the last move could have taken instead, to be `needed` points ahead. Never what it has just taken. */
+function missedBy(match: Match, needed: number, before: number): Ref[] {
   const { position } = match;
   const { move } = match.last!;
   position.unmake(move);
   const { gain, move: better } = prize(position);
-  const refs = gain ? [piece(position, moveTo(better))] : [];
+  const enough = (material(position) - before) * position.turn + gain >= needed;
+  const refs = enough && moveTo(better) !== moveTo(move) ? [piece(position, moveTo(better))] : [];
   position.make(move);
   return refs;
 }
@@ -188,7 +189,7 @@ export function solve(match: Match, goal: Goal, left: number, before: number): {
     const refs = verdict.fact.refs.slice(1);
     match.takeBack();
     if (verdict.result === 'wrong') continue;
-    const worth = verdict.result === 'done' ? Infinity : refs.reduce((sum, { id }) => sum + (id[0].toLowerCase() === 'k' ? 10 : VALUES[LETTERS.indexOf(id[0].toUpperCase())] ?? 0), 0);
+    const worth = verdict.result === 'done' ? 1000 + (verdict.fact.value ?? 0) : refs.reduce((sum, { id }) => sum + (id[0].toLowerCase() === 'k' ? 10 : VALUES[LETTERS.indexOf(id[0].toUpperCase())] ?? 0), 0);
     if (!best || worth > best.worth) best = { move, verdict, worth };
   }
   return best;

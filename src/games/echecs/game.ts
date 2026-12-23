@@ -31,8 +31,8 @@ const MIN_THINKING_STEPS = 14;
 export const MAX_THINKING_STEPS = 17;
 /** Positions visited per step: under 1 ms on a desktop computer, a few milliseconds on a phone. */
 export const POSITIONS_PER_STEP = 3000;
-/** Positions that a lesson looks at in one go for its help: a mate with two rooks needs no more. */
-const HELP_POSITIONS = 60_000;
+/** Steps that a lesson takes for the help of a long mate, a third of a second: a mate with two rooks needs no more. */
+const HELP_STEPS = 20;
 /** A finger that moves further than this drags the piece. */
 const DRAG_DISTANCE = 7;
 
@@ -150,10 +150,10 @@ export class ChessGame implements GameInstance, Scene {
       show: (move) => this.play(move),
       undo: () => this.takeBack(),
       reply: () => this.startThinking(),
-      best: () => {
+      seek: () => {
         const search = new Search(match, this.level, () => 0);
-        search.run(HELP_POSITIONS);
-        return search.best;
+        let steps = 0;
+        return () => (search.run(POSITIONS_PER_STEP) || ++steps >= HELP_STEPS ? search.best : 0);
       },
       leave: (message) => {
         this.solid.camera.endChange();

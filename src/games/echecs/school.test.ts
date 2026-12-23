@@ -37,7 +37,10 @@ const to = (game: ChessGame & { school: School }, step: number) => {
 };
 /** Asks for the three helps, then plays the move that is shown. */
 const solveOnce = (game: ChessGame & { school: School }) => {
-  for (let help = 0; help < 3 && game.school.buttons[0]; help++) button(game, 0);
+  for (let help = 0; help < 3 && game.school.buttons[0]; help++) {
+    button(game, 0);
+    advance(game, 0.6); // a long mate is worked out over several frames
+  }
   const { from, to: goal } = game.school.arrow!;
   play(game, squareName(from) + squareName(goal));
   advance(game, 1);
@@ -54,7 +57,7 @@ describe('a lesson', () => {
   it('shows, helps, then lets the pupil find', () => {
     const game = start('tour');
     expect(game.chapter!.value).toEqual({ name: 'La tour', count: '1/6' });
-    expect(game.school.text).toBe('La tour va tout droit, aussi loin que la voie est libre. D’ici, elle a 14 cases.');
+    expect(game.school.text).toBe('La tour est en d4 : colonne d, rangée 4. Elle va tout droit, ici vers 14 cases.');
     expect(game.school.lit).toHaveLength(14);
     expect(game.status.value).toContain('Cases éclairées : d8, d7, d6, d5, a4');
     touch(game, 'd4'); // only something to look at
@@ -140,6 +143,7 @@ describe('a lesson', () => {
           while (!game.focus!.onButton) press(game, 'down');
           if (game.focus!.button !== 0) press(game, 'left');
           press(game, 'primary');
+          advance(game, 0.6);
         }
         expect(school.arrow, `${school.chapter.count} ${game.match.position.toFen()}`).not.toBeNull();
         const { from, to: goal } = school.arrow!;
@@ -229,8 +233,8 @@ describe('the words', () => {
   const move = { kind: 'move', id: 'd5d4' } as const;
   const said = [
     ...Object.values(texts.steps), ...Object.values(texts.ideas), ...texts.hints, texts.over, texts.unaided(2, 3), texts.replied(pieces[1], 1),
-    ...(Object.keys(texts.facts) as (keyof typeof texts.facts)[]).map((kind) => factText({ kind, refs: kind === 'escape' || kind === 'move' ? [move, pieces[0]] : pieces, value: 1 })),
-    factText({ kind: 'one-target', refs: [pieces[0]] }), factText({ kind: 'exits', refs: [] }),
+    ...(Object.keys(texts.facts) as (keyof typeof texts.facts)[]).map((kind) => factText({ kind, refs: kind === 'escape' || kind === 'move' ? [move, pieces[0]] : pieces, value: 1 }, 'take')),
+    factText({ kind: 'one-target', refs: [pieces[0]] }, 'fork'), factText({ kind: 'exits', refs: [] }, 'mate'),
   ];
   it('are the French of the site, and hold in two lines', () => {
     expect(frenchFaults(said)).toEqual([]);
@@ -253,6 +257,39 @@ describe('the words', () => {
   });
 });
 
+it('works out a long mate over several frames, and drops it when the pupil plays', () => {
+  const game = start('echelle');
+  to(game, 6);
+  button(game, 0);
+  game.update(1 / 60);
+  expect([game.school.moment().lesson!.told, game.school.moment().next]).toEqual([0, null]);
+  advance(game, 0.4);
+  expect(game.school.moment()).toMatchObject({ lesson: { told: 1 }, next: { kind: 'where', basis: 'search' } });
+
+  const other = start('echelle');
+  to(other, 6);
+  button(other, 0);
+  play(other, 'a1a4');
+  advance(other, 1);
+  expect([other.school.phase, other.school.moment().lesson!.told]).toEqual(['try', 0]);
+});
+
+it('gives a teacher all that the second help shows', () => {
+  for (const id of LESSON_IDS) for (let step = 1; step <= LESSONS[id].length; step++) {
+    if (LESSONS[id][step - 1].part !== 'alone') continue;
+    store.keep(id, step - 1);
+    const game = start(id);
+    for (let help = 0; help < 2; help++) {
+      button(game, 0);
+      advance(game, 0.5);
+    }
+    const { next, said, lesson } = game.school.moment();
+    expect([lesson!.told, next!.kind, said], `${id} ${step}`).toEqual([2, 'aim', game.school.spoken]);
+    expect(game.school.text.length).toBeGreaterThan(20);
+    expect(next!.refs.slice(1).map(({ kind, id: name }) => (kind === 'piece' ? name.slice(1) : name))).toEqual(game.school.lit.map(squareName));
+  }
+});
+
 it('lights the squares and the arrow in 3D too', () => {
   const game = start('tour', { vue: '3d' });
   advance(game, 1);
@@ -268,7 +305,7 @@ it('tells its moment as plain data that the game can read back', () => {
   play(game, 'd5b4');
   const moment = game.school.moment();
   expect(JSON.parse(JSON.stringify(moment))).toMatchObject({ turn: 'none', lesson: { id: 'fourchette', step: 3, of: 6, goal: 'fork' }, mistake: { kind: 'one-target', basis: 'rule' }, next: null });
-  expect(moment.recent).toEqual([{ kind: 'move', id: 'd5b4' }]);
+  expect(moment.recent).toEqual([{ move: { kind: 'move', id: 'd5b4' }, piece: 'ton cavalier' }]);
   expect(moment.state).toBe(game.match.position.toFen());
   expect(moveFrom(game.match.last!.move)).toBe(squareFrom('d5'));
 });

@@ -38,4 +38,5 @@ LADDER="10 9" SECONDS=50 FROM=0 nice -n 15 npx vitest run --reporter=verbose src
 ```
 
 `FROM` is the number of the first game: give the next one to go on. The first seeds are 1000 for the starts and 5000 for the rungs. Without `LADDER`, the test plays 60 games
-between each pair of the lower half, with fixed seeds, in a few seconds.
+between each pair of the lower half, with fixed seeds, in a few seconds. Rungs 6 to 10 are too slow for that: the suite only checks that their first answers on four positions
+have not changed, and their strength is measured by hand.

@@ -56,6 +56,65 @@ describe('the positions of the school', () => {
     }
   });
 
+  it('wins a piece with the queen, by the rook in a8 when the knight is saved', () => {
+    const { fen, goal } = LESSONS.fourchette[4] as Exercise;
+    const match = new Match(fen);
+    const before = material(match.position);
+    match.play(match.legal.find((move) => text(move) === 'd2d5')!);
+    const best = Object.fromEntries(match.legal.map((reply) => {
+      match.play(reply);
+      const { move, verdict } = solve(match, goal, 0, before)!;
+      match.takeBack();
+      return [text(reply), `${text(move)} ${verdict.fact.value}`];
+    }));
+    // Every reply of Black. The rook that moves away leaves the knight.
+    expect(best).toEqual({
+      a8b8: 'd5h5 3', a8c8: 'd5h5 3', a8d8: 'd5d8 5', a8e8: 'd5h5 3', a8f8: 'd5h5 3',
+      g8f8: 'd5a8 5', g8h8: 'd5a8 5', a7a6: 'd5a8 5', a7a5: 'd5a8 5', g7g6: 'd5a8 5', g7g5: 'd5a8 5', h7h6: 'd5a8 5',
+      h5f6: 'd5a8 5', h5f4: 'd5a8 5', h5g3: 'd5a8 5',
+    });
+  });
+
+  it('says only what is true of the position', () => {
+    const at = (id: 'tour' | 'parer' | 'couloir' | 'fourchette', step: number) => new Match(LESSONS[id][step].fen);
+    const takes = (match: Match, from: string) => match.movesFrom(squareFrom(from)).filter((move) => match.position.board[moveTo(move)]).map(text).sort();
+    expect(takes(at('tour', 2), 'd4')).toEqual(['d4d6', 'd4g4']);
+    expect(takes(at('tour', 5), 'a4')).toEqual(['a4a7', 'a4g4']);
+    // "il ne peut aller qu'en f8 ou en h8"
+    const locked = new Match(LESSONS.couloir[0].fen.replace(' w ', ' b '));
+    expect(locked.movesFrom(squareFrom('g8')).map(text).sort()).toEqual(['g8f8', 'g8h8']);
+    expect(at('couloir', 3).position.board[squareFrom('h7')]).toBe(0);
+    // The harvest follows from the fork: the king was in check, went to g7, and the queen can be taken for nothing.
+    const fork = at('fourchette', 0);
+    fork.play(fork.legal.find((move) => text(move) === 'e4f6')!);
+    expect(fork.check).toBe(true);
+    fork.play(fork.legal.find((move) => text(move) === 'g8g7')!);
+    expect(fork.position.toFen().split(' ')[0]).toBe(LESSONS.fourchette[1].fen.split(' ')[0]);
+    expect(exchange(fork.position, squareFrom('d5')).gain).toBe(9);
+  });
+
+  it('never says that a piece could be taken when it has just been taken, or when it was not enough', () => {
+    for (const [name, { fen, goal }] of exercises) {
+      if (goal.do !== 'fork') continue;
+      const match = new Match(fen);
+      const before = material(match.position);
+      match.play(solve(match, goal, 1, before)!.move);
+      for (const reply of match.legal) {
+        match.play(reply);
+        for (const move of match.legal) {
+          match.play(move);
+          const { fact } = judge(match, goal, 0, before);
+          match.takeBack();
+          if (fact.kind !== 'left') continue;
+          const square = squareFrom(fact.refs[0].id.slice(1));
+          expect(moveTo(move), name).not.toBe(square);
+          expect(material(match.position) - before + exchange(match.position, square).gain, name).toBeGreaterThanOrEqual(goal.gain);
+        }
+        match.takeBack();
+      }
+    }
+  });
+
   it('plays the moves that are shown', () => {
     for (const id of LESSON_IDS) for (const step of LESSONS[id]) {
       expect(new Match(step.fen).position.toFen()).toBe(step.fen);

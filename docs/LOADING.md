@@ -184,7 +184,7 @@ The games below are without the 3D part.
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.3 |
-| echecs | 36.1; its part: `apprendre` 7.9 | 18.6 |
+| echecs | 36.2; its part: `apprendre` 8.2 | 18.6 |
 | ecris-et-hop | 33.5 | 22.3 |
 | envahisseurs | 24.6 | 21.9 |
 | flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |

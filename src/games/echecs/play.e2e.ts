@@ -31,7 +31,7 @@ const begin = async ({ choose, start, status }: FullRound) => {
   await choose('Apprendre');
   await choose('La tour');
   await start();
-  await expect(status).toContainText('La tour va tout droit');
+  await expect(status).toContainText('La tour est en d4');
 };
 const COUNT = '.g-capsule-name';
 

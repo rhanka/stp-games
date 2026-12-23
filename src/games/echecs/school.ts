@@ -1,10 +1,10 @@
 /** Runs a lesson: which position, what is said and lit, which buttons. The board belongs to the game, the truth to facts.ts, the words to schoolTexts.ts. */
 import type { Renderer } from '../../gl/types';
 import type { Basis, Moment, Ref, Teachable, Told } from '../../core/teacher';
-import { type Fact, type Goal, type Kind, fact, judge, material, moved, piece, reachOf, solve, targetsOf } from './facts';
+import { type Fact, type Goal, type Kind, fact, judge, material, moved, piece, place, reachOf, solve, targetsOf } from './facts';
 import { LESSONS, LESSON_IDS, type LessonId, type Step } from './lessons';
 import { BLACK, isCastle, moveFrom, moveTo, squareFrom, squareName, type Match, type Move } from './rules';
-import { factText, texts } from './schoolTexts';
+import { factText, pieceName, texts } from './schoolTexts';
 import { drawArrow, drawLesson, drawLight } from './schoolView';
 import type { Store } from './store';
 import { lessonNames } from './texts';
@@ -20,8 +20,8 @@ export interface SchoolBoard {
   undo(): void;
   /** The other side plays its best answer, then `replied` is called. */
   reply(): void;
-  /** The best move of the calculation, for a goal that is too far for the rules alone. */
-  best(): Move;
+  /** Starts the calculation of the best move, for a goal that is too far for the rules alone. Each call goes on for one frame: 0 until it is known. */
+  seek(): () => Move;
   /** The pupil has had enough. */
   leave(message: string): void;
 }
@@ -33,6 +33,7 @@ export interface SchoolButton { readonly label: string; readonly act: Act; reado
 
 /** Seconds before a move of the lesson is played: the position is seen first. */
 const BEFORE_MOVE = 0.7;
+const MATE: Goal = { do: 'mate', moves: 1 };
 /** Moves of the pupil in an exercise. */
 export const movesOf = (goal: Goal): number => (goal.do === 'mate' ? goal.moves : goal.do === 'fork' ? 2 : 1);
 
@@ -58,6 +59,8 @@ export class School implements Teachable<Kind>, Lesson {
   private waited = 0;
   private toShow: Move = 0;
   private idea: { key: string; move: Move; aims: readonly Ref[]; basis: Basis } | null = null;
+  /** A help that waits for the calculation. */
+  private seeking: { readonly look: () => Move; readonly key: string; readonly told: Told; readonly quiet: boolean } | null = null;
 
   constructor(private readonly board: SchoolBoard, private readonly store: Store, chosen: string | undefined) {
     this.id = LESSON_IDS.find((id) => id === chosen) ?? store.next();
@@ -109,6 +112,7 @@ export class School implements Teachable<Kind>, Lesson {
 
   private enter(at: number): void {
     this.at = at;
+    this.seeking = null;
     const { step, board } = this;
     board.set(step.fen);
     this.say(texts.steps[step.say]);
@@ -148,8 +152,9 @@ export class School implements Teachable<Kind>, Lesson {
     this.text = this.text.replace('{n}', String(this.lit.length));
   }
 
-  /** True when it has just shown a move. */
+  /** Once a frame. True when it has just shown something. */
   update(dt: number): boolean {
+    if (this.seeking) return this.seek(this.seeking);
     if (!this.toShow || (this.waited += dt) < BEFORE_MOVE) return false;
     const move = this.toShow;
     this.toShow = 0;
@@ -195,6 +200,7 @@ export class School implements Teachable<Kind>, Lesson {
     if (this.told > 1) this.help(this.told, true);
   }
   private hint(): void {
+    if (this.seeking) return;
     this.unaided = false;
     this.help((this.told + 1) as Told);
   }
@@ -204,6 +210,10 @@ export class School implements Teachable<Kind>, Lesson {
     const { step } = this;
     const idea = this.think();
     if (step.part === 'watch') return;
+    if (idea === 'far') {
+      this.seeking = { look: this.board.seek(), key: this.key, told, quiet };
+      return;
+    }
     if (!idea) {
       // Every move was looked at.
       this.told = 3;
@@ -212,43 +222,62 @@ export class School implements Teachable<Kind>, Lesson {
     }
     this.told = told;
     const from = moveFrom(idea.move);
+    const { aims } = idea;
     const say = (text: string, lit: readonly number[], arrow: School['arrow'] = null) => this.say(quiet ? this.text : text, lit, arrow);
-    if (told === 1) say(factText(this.nextIdea!), [from]);
-    else if (told === 2) say(texts.ideas[step.goal.do === 'fork' && !idea.aims.length ? 'take' : step.goal.do], [...(quiet ? [from] : []), ...this.idealSquares(step.goal, idea.aims)]);
-    else say(factText(this.nextIdea!), [], { from, to: moveTo(idea.move) });
+    // The fork is made: what is left is to take.
+    const text = factText(this.nextIdea!, step.goal.do === 'fork' && this.board.match.last ? 'take' : step.goal.do);
+    if (told === 1) say(text, [from]);
+    else if (told === 2) say(text, [...(quiet ? [from] : []), ...squaresOf(aims)]);
+    else say(text, [], { from, to: moveTo(idea.move) });
   }
 
   /** What is worth a look for this goal: from the rules, never the answer itself. */
-  private idealSquares(goal: Goal, aims: readonly Ref[]): number[] {
+  private idealSquares(goal: Goal, aims: readonly Ref[]): Ref[] {
     const { match } = this.board;
     const { position, legal } = match;
-    if (goal.do === 'fork' && aims.length) return aims.map(({ id }) => squareFrom(id.slice(1)));
-    if (goal.do === 'fork' || goal.do === 'take') return [...new Set(legal.map(moveTo))].filter((square) => position.board[square]);
-    if (goal.do === 'mate') return around(match, true);
-    return [position.kingSquare(goal.do === 'check' ? BLACK : match.turn)];
+    if (aims.length) return [...aims];
+    if (goal.do === 'fork' || goal.do === 'take') return [...new Set(legal.map(moveTo))].filter((square) => position.board[square]).map((square) => piece(position, square));
+    if (goal.do === 'mate') return around(match, true).map(place);
+    return [piece(position, position.kingSquare(goal.do === 'check' ? BLACK : match.turn))];
   }
 
-  /** The next move, worked out once for each position. */
+  private get key(): string {
+    return this.board.match.position.toFen();
+  }
+  private seek({ look, key, told, quiet }: NonNullable<School['seeking']>): boolean {
+    // The pupil has played in the meantime.
+    if (this.phase !== 'try' || this.key !== key) {
+      this.seeking = null;
+      return false;
+    }
+    const move = look();
+    if (!move) return false;
+    this.seeking = null;
+    this.idea = { key, move, aims: this.idealSquares(MATE, []), basis: 'search' };
+    this.help(told, quiet);
+    return true;
+  }
+
+  /** The next move, worked out once for each position. 'far': only the calculation can tell. */
   private think() {
     const { step, board } = this;
     const { match } = board;
     if (step.part === 'watch' || match.turn === BLACK || match.ending) return null;
-    const key = match.position.toFen();
+    const { key } = this;
     if (this.idea?.key === key) return this.idea;
     const { goal } = step;
     const close = solve(match, goal, this.left - 1, this.before);
     // A mate that is further than the rules can look at is found by the calculation.
-    const far = close?.verdict.result === 'on' && goal.do === 'mate' && goal.moves > 2;
-    const move = far ? board.best() : close?.move;
-    if (!move) return (this.idea = null);
-    const aims = goal.do === 'fork' ? close!.verdict.fact.refs.slice(1) : [];
-    this.idea = { key, move, aims, basis: far ? 'search' : goal.do === 'mate' ? 'proof' : 'rule' };
+    if (!close) return (this.idea = null);
+    if (close.verdict.result === 'on' && goal.do === 'mate' && goal.moves > 2) return 'far';
+    const aims = this.idealSquares(goal, goal.do === 'fork' ? close.verdict.fact.refs.slice(1) : []);
+    this.idea = { key, move: close.move, aims, basis: goal.do === 'mate' ? 'proof' : 'rule' };
     return this.idea;
   }
   /** The next idea, no further than what has been told. */
   private get nextIdea(): Fact | null {
     const idea = this.phase === 'try' && this.told ? this.think() : null;
-    if (!idea) return null;
+    if (!idea || idea === 'far') return null;
     const mover = piece(this.board.match.position, moveFrom(idea.move));
     const [kind, refs] = ([['where', [mover]], ['aim', [mover, ...idea.aims]], ['move', [moved(idea.move), mover]]] as const)[this.told - 1];
     return fact(kind, refs, undefined, idea.basis, this.told);
@@ -260,7 +289,7 @@ export class School implements Teachable<Kind>, Lesson {
     if (step.part === 'watch') return;
     this.left--;
     const { result, fact: seen } = judge(board.match, step.goal, this.left, this.before);
-    const said = factText(seen);
+    const said = factText(seen, step.goal.do);
     if (result === 'on') {
       this.phase = 'wait';
       this.say(said, squaresOf(seen.refs));
@@ -295,13 +324,14 @@ export class School implements Teachable<Kind>, Lesson {
 
   moment(): Moment<Kind> {
     const { step, board: { match }, told, mistake, phase } = this;
-    const state = match.position.toFen();
+    const state = this.key;
     return {
       key: `${this.id}/${this.at}/${phase}/${told}/${state}`,
       state,
-      recent: match.history.slice(-6).map(({ move }) => moved(move)),
+      recent: match.history.slice(-6).map(({ move, piece: mover }) => ({ move: moved(move), piece: pieceName(mover) })),
       turn: phase === 'try' ? 'pupil' : phase === 'wait' ? 'other' : 'none',
       lesson: { id: this.id, step: this.at + 1, of: LESSONS[this.id].length, goal: step.part === 'watch' ? 'watch' : step.goal.do, told },
+      said: this.spoken,
       mistake,
       next: this.nextIdea,
     };
