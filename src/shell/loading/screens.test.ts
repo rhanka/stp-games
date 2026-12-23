@@ -9,12 +9,14 @@ import type { Session } from '../../core/session';
 import type { Pack } from '../../pwa/pack';
 import { FakeCaches } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
-import { all, click, installPage, one, page, submit } from '../testPage';
+import { all, choose, click, installPage, one, page, submit } from '../testPage';
 
 let shown: Session;
 vi.mock('../GameCanvas', () => ({ GameCanvas: ({ session }: { session: Session }) => { shown = session; return h('canvas', {}); } }));
 const loadGame = vi.fn();
-vi.mock('../games', () => ({ loadGame }));
+const loadPart = vi.fn();
+const loaded = new Set<string>();
+vi.mock('../games', () => ({ loadGame, loadPart, hasPart: (id: string, value: string) => loaded.has(`${id}/${value}`) }));
 
 const base = 'https://games.example/';
 const card = (id: string): GameCard => ({ meta: { id, title: `Jeu ${id}`, summary: 'Un résumé.', learning: 'Un savoir.', players: 1 } });
@@ -34,6 +36,7 @@ const digest = async (content: string) => `sha256-${btoa(String.fromCharCode(...
 const content = 'x'.repeat(2_000_000);
 const packs: Pack[] = [
   { id: 'petit', files: [['./assets/petit.js', await digest('petit'), 5]] },
+  { id: 'petit/b', part: true, files: [['./assets/conte.js', await digest('conte'), 5]] },
   { id: 'grand', large: true, files: [['./assets/grand.js', await digest('grand'), 5], ['./assets/grand.bin', await digest(content), content.length]] },
   { id: 'autre', large: true, files: [['./assets/autre.js', await digest('autre'), 5]] },
 ];
@@ -53,6 +56,9 @@ beforeEach(async () => {
   vi.stubGlobal('navigator', connection);
   vi.stubGlobal('location', { hash: '#/jeu/petit', reload: vi.fn() });
   loadGame.mockReset().mockResolvedValue(module);
+  loaded.clear();
+  loaded.add('petit/a');
+  loadPart.mockReset().mockImplementation(async (id: string, value: string) => void loaded.add(`${id}/${value}`));
   caches = new FakeCaches();
   fetch = vi.fn(async (url: string) => served(url));
   const { library } = await import('../library');
@@ -207,6 +213,60 @@ it('gives the reload up when the game opens before the page goes', async () => {
   await act(() => { window.dispatchEvent(new Event('online')); });
   await until(() => expect(one('button', 'Jouer')).toBeDefined());
   expect(window.stop).toHaveBeenCalledOnce();
+});
+
+/** The small game with two stories: the second one is a part to load. */
+const withStories: GameModule = {
+  ...module,
+  meta: {
+    ...module.meta, parts: { option: 'conte', first: 'a' },
+    options: [{ id: 'conte', label: 'Histoire', default: 'a', choices: [{ value: 'a', label: 'Une' }, { value: 'b', label: 'Deux' }] }],
+  },
+};
+const pick = (label: string) => act(() => choose(label));
+const canPlay = () => one('button', 'Jouer').getAttribute('disabled') === null;
+
+it('loads a part when the player chooses it, and starts the round once it is there', async () => {
+  loadGame.mockResolvedValue(withStories);
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${base}assets/petit.js`]);
+
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Deux');
+  await until(() => expect(text()).toContain(fr.partNotHere));
+  expect(canPlay()).toBe(false);
+  shown = undefined as unknown as Session;
+  await act(() => { submit(); });
+  expect(shown).toBeUndefined();
+  await pick('Une'); // the first one is always there
+  await until(() => expect(canPlay()).toBe(true));
+  expect(text()).not.toContain(fr.partNotHere);
+
+  fetch.mockImplementation(async (url) => served(url));
+  await pick('Deux');
+  await until(() => expect(canPlay()).toBe(true));
+  expect(loadPart.mock.calls).toEqual([['petit', 'b']]);
+  expect(caches.paths(base)).toEqual(expect.arrayContaining(['assets/conte.js', 'kept/petit/b']));
+  await act(() => { submit(); });
+  expect(shown.state.value.phase).toBe('playing');
+  fetch.mockClear();
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  await press('Rejouer');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('tries a part again when the connection is back', async () => {
+  loadGame.mockResolvedValue(withStories);
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Deux');
+  await until(() => expect(text()).toContain(fr.partNotHere));
+  expect(one('button', fr.retry)).toBeDefined();
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(canPlay()).toBe(true));
 });
 
 it('says when the device is full, and when a game does not start', async () => {

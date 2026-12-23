@@ -8,8 +8,8 @@ import type { Material } from '../gl3d/materials';
 import { backdropOf, moodOf, shade } from '../gl3d/moods';
 import { WOODS } from '../gl3d/places/table';
 import { RecordingRenderer3D } from '../gl3d/testing';
+import { modules } from './build/modules';
 
-const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 const solid = Object.values(modules).filter(({ meta, create }) =>
   create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
 

@@ -223,6 +223,28 @@ it('removes a game with its files, except those of another kept game', async () 
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
+it('keeps a part once it has come, apart from the list of the games, and removes it with its game', async () => {
+  const list = [packs[0], packs[1], { ...(await pack('big/two', false, 'assets/other.js', 'assets/shared.js')), part: true as const }];
+  const { library, caches, state, paths } = await setup({ list });
+  expect([library.ids(true), library.ids(false), library.smallTotal.value]).toEqual([['big'], ['small'], 5]);
+  expect(state('big/two')).toEqual({ phase: 'absent', missing: 18 });
+  await library.ensure('big');
+  expect(await library.ensure('big/two')).toBe(true);
+  expect(paths()).toEqual(['assets/big.js', 'assets/model.bin', 'assets/other.js', 'assets/shared.js']);
+  expect(caches!.paths(base)).toEqual([...paths(), 'kept/big', 'kept/big/two'].sort());
+  await library.remove('big');
+  expect(caches!.paths(base)).toEqual([]);
+  expect(state('big/two')).toEqual({ phase: 'absent', missing: 18 });
+});
+
+it('gives a part to the round when the device is full, without saying that it is kept', async () => {
+  const caches = new FakeCaches();
+  const { library } = await setup({ caches, list: [{ ...packs[0], id: 'game/two', part: true }] });
+  caches.refuse = Object.assign(new Error(), { name: 'QuotaExceededError' });
+  expect(await library.ensure('game/two')).toBe(true);
+  expect(caches.paths(base)).toEqual([]);
+});
+
 it('sees what the worker and another tab have stored or removed, and never removes a file of the app', async () => {
   const { library, caches, state } = await setup();
   const app = await caches!.open(`stp-games ${base} 123`);

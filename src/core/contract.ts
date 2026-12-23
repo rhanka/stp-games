@@ -36,6 +36,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
+  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
@@ -71,6 +72,7 @@ export interface GameOption {
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
+  part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
 }

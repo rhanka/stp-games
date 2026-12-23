@@ -6,7 +6,7 @@ import { readPacks } from '../../pwa/pack';
 import { FakeCaches, publish, serve, start, template, type FakeWindow, type Files, type Games } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
 
-vi.mock('../games', () => ({ loadGame: () => { throw new Error('Given by each tab'); } }));
+vi.mock('../games', () => ({ loadGame: () => { throw new Error('Given by each tab'); }, loadPart: vi.fn(), hasPart: vi.fn() }));
 const { createOpenings } = await import('./opening');
 
 const base = 'https://family.example/stp-games/';
@@ -18,12 +18,14 @@ const filesOf = (version: 1 | 2): Files => ({
   [`assets/index-0000000${version}.js`]: `page ${version}`,
   [`assets/small-0000000${version}.js`]: `small ${version}`,
   [`assets/rules-0000000${version}.js`]: `rules ${version}`,
+  [`assets/tale-0000000${version}.js`]: `tale ${version}`,
   [`assets/large-0000000${version}.js`]: `large ${version}`,
   [`assets/track-0000000${version}.js`]: `track ${version}`,
   'assets/model-00000000.bin': 'model',
 });
 const gamesOf = (version: 1 | 2): Games => ({
   small: { files: [`assets/small-0000000${version}.js`, `assets/rules-0000000${version}.js`] },
+  'small/tale': { files: [`assets/tale-0000000${version}.js`] },
   large: { weight: 'large', files: [`assets/large-0000000${version}.js`, `assets/track-0000000${version}.js`, 'assets/model-00000000.bin'] },
 });
 const site = { 1: await publish(filesOf(1), template, gamesOf(1)), 2: await publish(filesOf(2), template, gamesOf(2)) };
@@ -80,9 +82,17 @@ class Browser {
       }
       return { code: code.sort() } as unknown as GameModule;
     });
-    const openings = createOpenings(library, load);
+    const parts = new Map<string, string>();
+    const openings = createOpenings(library, load, {
+      has: (id, value) => parts.has(`${id}/${value}`),
+      load: async (id, value) => {
+        const response = await this.read(new URL(packs.find((pack) => pack.id === `${id}/${value}`)!.files[0][0], base).href);
+        if (!response.ok) throw new TypeError('Failed to fetch dynamically imported module');
+        parts.set(`${id}/${value}`, await response.text());
+      },
+    });
     return {
-      library, openings, load,
+      library, openings, load, parts,
       codeOf: (id: string) => {
         const opening = openings.state(id).peek();
         return opening.phase === 'open' ? (opening.module as unknown as { code: string[] }).code : opening.phase;
@@ -188,6 +198,40 @@ it('opens a game that is already in memory without any file, and only once', asy
   expect(tab.load).toHaveBeenCalledOnce();
 });
 
+it('asks for a part only when it is chosen, then keeps it without a connection, in the next version too', async () => {
+  const tab = await browser.open(1);
+  await tab.openings.enter(card('small'));
+  expect(browser.caches.paths(base)).not.toContain('assets/tale-00000001.js');
+  expect(tab.openings.part('small', 'tale').value).toBe('loading');
+  expect(browser.asked).toEqual([]);
+  await Promise.all([tab.openings.askPart('small', 'tale'), tab.openings.askPart('small', 'tale')]);
+  expect([tab.openings.part('small', 'tale').value, tab.parts.get('small/tale')]).toEqual(['open', 'tale 1']);
+  expect(browser.asked).toEqual(['assets/tale-00000001.js']);
+
+  // The new version brings the part with it: nothing is asked any more, even once the server is gone.
+  browser.deploy(2);
+  const next = await browser.applyElsewhere();
+  tab.close();
+  await next.clean();
+  expect(browser.caches.paths(base).filter((path) => path.includes('tale'))).toEqual(['assets/tale-00000002.js', 'kept/small/tale']);
+  for (const path of Object.keys(browser.server)) delete browser.server[path];
+  browser.asked = [];
+  await next.openings.askPart('small', 'tale');
+  expect([next.openings.part('small', 'tale').value, next.parts.get('small/tale')]).toEqual(['open', 'tale 2']);
+  expect(browser.asked).toEqual([]);
+});
+
+it('says that a part has not come, and opens it at the next attempt', async () => {
+  const tab = await browser.open(1);
+  const part = tab.openings.part('small', 'tale');
+  browser.onRead = () => Promise.reject(new TypeError('Failed to fetch'));
+  await tab.openings.askPart('small', 'tale');
+  expect([part.value, tab.library.state('small/tale').value]).toMatchObject(['waiting', { phase: 'failed', reason: 'offline' }]);
+  browser.onRead = async () => {};
+  await tab.openings.askPart('small', 'tale');
+  expect(part.value).toBe('open');
+});
+
 it('deletes the older files once the old tab is closed, and only then', async () => {
   const tab = await browser.open(1);
   await tab.library.ensure('large');
@@ -221,7 +265,7 @@ it('opens the small games of a first visit from the server, then without a conne
 
 it('says that a game does not start when its files are there and its code fails, then tries again', async () => {
   const openings = createOpenings({ ensure: async () => true, isLarge: () => false, isReady: async () => true }, vi.fn()
-    .mockRejectedValueOnce(new Error('faulty')).mockResolvedValue({}));
+    .mockRejectedValueOnce(new Error('faulty')).mockResolvedValue({}), { has: () => false, load: async () => {} });
   await openings.enter(card('small'));
   expect(openings.state('small').value.phase).toBe('broken');
   await openings.enter(card('small'));

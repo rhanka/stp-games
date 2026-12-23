@@ -47,6 +47,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
+  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -159,6 +160,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - Most games are `light`: 40 kB compressed at most, kept offline with the app. Above, declare `weight: 'large'`: the player then
   downloads the game when they want it. The build stops on a game that exceeds its limit;
   one game has a limit of its own, declared in `src/pwa/packs.ts`. See [LOADING.md](LOADING.md).
+- A game with a choice of worlds, stories or tables keeps each one in a **part**: `meta.parts` names the option, and each of its choices has a file
+  `parts/<value>.ts` whose default export the round receives as `ctx.part`. The game itself imports none of them, except types. The shell loads
+  the part when the player chooses it, and starts the round once it is there. 15 kB compressed at most for each one, beside the 40 kB of the game.
 
 ## Help
 

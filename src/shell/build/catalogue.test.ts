@@ -12,10 +12,11 @@ import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
 import { toCard } from './card';
 import { behindBox, describeGames, withoutBox } from './catalogue';
+import { modules } from './modules';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 
-const games = Object.values(import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true }));
+const games = Object.values(modules);
 /** Those that have a box: a draft has none yet. */
 const listed = games.filter(({ meta }) => !meta.draft);
 /** Every game can draw its own picture, those that have a painted box too: a box can be taken away. */

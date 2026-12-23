@@ -4,9 +4,10 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import type { GameModule } from '../core/contract';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, findScene, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, findParts, findScene, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
-const games: GameWeight[] = Object.keys(import.meta.glob('../games/*/index.ts')).map((path) => ({ id: path.split('/')[2] }));
+const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
+const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}): Promise<Record<string, Output>> {
@@ -45,7 +46,6 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
   const scene = findScene(plan(files));
   expect(scene).not.toEqual([]);
-  const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
   const solid = modules.filter((module) => module.scene).map(({ meta }) => meta.id).sort();
   for (const path of scene) expect([...(owners.get(path) ?? [])].sort(), path).toEqual(solid);
   expect(scene.filter((path) => core.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
@@ -63,15 +63,57 @@ it('gives each game a file of its own, within the limits, and none to the page',
     const content = file.type === 'chunk' ? file.code : file.source;
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene);
+  const parts = findParts(plan(files), games);
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
+
+  // The story of a part is in its own file, and nowhere else: neither in the page nor in what the game always loads.
+  for (const { meta: { id, parts: named } } of modules.filter((module) => module.meta.parts)) {
+    expect([...parts.keys()]).toContain(`${id}/${named!.first}`);
+    for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
+  }
 
   // The page holds the texts of one language, and sheets without comments.
   const contents = [...core].map((path) => ({ path, text: String('code' in files[path] ? files[path].code : files[path].source) }));
   expect(contents.some(({ text }) => text.includes(limitTexts.fr.last.break))).toBe(true);
   expect(contents.filter(({ text }) => text.includes(limitTexts.en.last.break)).map(({ path }) => path)).toEqual([]);
   expect(contents.filter(({ path, text }) => path.endsWith('.css') && text.includes('/*')).map(({ path }) => path)).toEqual([]);
+});
+
+/** A site made of these modules, as `name: code` under src/. */
+async function small(sources: Record<string, string>): Promise<Record<string, Output>> {
+  const result = await build({
+    configFile: false, logLevel: 'silent', base: './',
+    plugins: [{
+      name: 'made-up',
+      resolveId: (id, from) => (id === 'main' ? '/site/src/main.js' : from?.startsWith('/site/') && /^\.\.?\//.test(id) ? new URL(id, `file://${from}`).pathname : null),
+      load: (id) => sources[id.replace('/site/src/', '')] ?? null,
+    }],
+    build: { write: false, modulePreload: false, rolldownOptions: { input: 'main' } },
+  }) as Rolldown.RolldownOutput;
+  return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
+}
+
+it('gives each part of a game a file of its own, with what only the parts share apart from the game', { timeout: 60_000 }, async () => {
+  const lazy = (name: string) => `() => import('./games/tales/${name}.js')`;
+  const files = await small({
+    'main.js': `globalThis.load = [${['index', 'parts/one', 'parts/two'].map(lazy).join(', ')}];`,
+    'games/tales/index.js': "import { kit } from './kit.js'; export default ['the game', kit];",
+    'games/tales/kit.js': "export const kit = ['what the game and its parts share', globalThis.x];",
+    'games/tales/parts/one.js': "import { kit } from '../kit.js'; export default ['the first story', kit];",
+    'games/tales/parts/two.js': "import { kit } from '../kit.js'; export default ['the second story', kit];",
+  });
+  // The names of the modules of a real game.
+  const bundled = Object.fromEntries(Object.entries(plan(files)).map(([name, file]) => [name, {
+    ...file, imports: file.imports, dynamicImports: file.dynamicImports, moduleIds: file.moduleIds?.map((id) => id.replace(/\.js$/, '.ts')), facadeModuleId: file.facadeModuleId?.replace(/\.js$/, '.ts'),
+  }]));
+  const packs = findPacks(bundled, [{ id: 'tales', parts: { option: 'tale', first: 'one' } }]);
+  const said = (id: string) => ['the game', 'what the game and its parts share', 'the first story', 'the second story']
+    .filter((words) => packs.get(id)!.some((path) => String((files[path] as Rolldown.OutputChunk).code).includes(words)));
+  expect([...packs.keys()]).toEqual(['tales', 'tales/two']);
+  expect(said('tales')).toEqual(['the game', 'what the game and its parts share', 'the first story']);
+  expect(said('tales/two')).toEqual(['the second story']);
 });
 
 it('refuses a build that puts two games in the same file', { timeout: 60_000 }, async () => {

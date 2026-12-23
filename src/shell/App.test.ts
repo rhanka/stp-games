@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from './catalogue/card';
 
 // The real one needs the cards of all the games.
-vi.mock('./games', () => ({ loadGame: vi.fn() }));
+vi.mock('./games', () => ({ loadGame: vi.fn(), loadPart: vi.fn(), hasPart: vi.fn() }));
 
 beforeEach(() => {
   vi.resetModules();

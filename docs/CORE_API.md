@@ -62,6 +62,12 @@ A game can declare `meta.categories` and `cover`, the round shown on its picture
 A game imports its modules statically and never loads a file by itself. `meta.weight` says whether it comes with the app or is downloaded on
 demand: see [LOADING.md](LOADING.md).
 
+What only one choice of an option needs goes to a part: `parts: { option: 'table', first: 'ile-au-tresor' }` and one file for each choice,
+`parts/<value>.ts`, with a default export. `create` finds it in `ctx.part`, whose type is `unknown`: the game gives it its own. `first` is the
+default of the option; it comes with the game, and the tutorial and the cover use it. In a test, `withParts(module, get)` of
+`src/core/parts.ts` gives a game its parts, and `src/shell/build/modules.ts` has every game with all of them.
+`src/games/flipper/` is an example.
+
 ## Help and tutorial
 
 The shell shows every help text, above the canvas and at a constant height. Do not draw small help texts in the canvas.
