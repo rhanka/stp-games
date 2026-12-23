@@ -1,0 +1,3 @@
+What changes: in the Labyrinthe de lucioles, the fireflies, the moths and the lights to gather are much finer, about two thirds of their size, each in a soft light that shows it at once. On a tablet held flat, the garden fills the screen, up to one and a half times as large, with the four arrows in a cross under the left thumb. The rules, the mazes and the distance of a catch are the same.
+To see in the browser: start the Labyrinthe de lucioles in 3D, then in 2D, on a phone upright: the insects are small in the paths. Then on a tablet held flat: turn with the cross, then with a swipe on the garden. Turn the tablet during the round: it goes on.
+Saved data: nothing new.

@@ -3,10 +3,10 @@ import { mix, withAlpha } from '../../gl/color';
 import { drawButton, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { skyOf } from '../../gl/vivid';
-import { CAST, Pen, type CastColors, type MothPose, type PlayerPose } from './cast';
+import { CAST, HALO, Pen, type CastColors, type MothPose, type PlayerPose } from './cast';
 import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
-  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
+  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, LIVES, mazeLayout, PAD, padButton, UPRIGHT, VIEW, type HedgePiece, type Layout, type MazeLayout,
 } from './layout';
 import { texts } from './texts';
 
@@ -155,7 +155,7 @@ export const sleepsOn = (world: World, moth: Moth): boolean => mothMode(world, m
 function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout): void {
   const { cell } = layout;
   const c = cellCentre(layout, moth.x, moth.y);
-  ellipse(r, c.x + cell * 0.03, c.y + cell * 0.09, cell * 0.19, cell * 0.12, 0, p.shadow);
+  ellipse(r, c.x + cell * 0.02, c.y + cell * 0.07, cell * 0.13, cell * 0.08, 0, p.shadow);
   CAST.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
   if (sleepsOn(world, moth)) {
     // Both letters stay at least 12 CSS px at the real 360 x 640 scale.
@@ -164,15 +164,18 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
   }
 }
 
-/** How far the light of the firefly shows on the ground, in cells. */
-const GLOW_REACH = 0.67;
 const GLOW_STEPS = 14;
 
-/** The light on the ground, under the hedges: it says where the firefly is, better than its size would. */
-function drawGlow(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
-  const c = cellCentre(layout, world.player.x, world.player.y);
-  const color = withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.18) * playerPose(world, r.reducedMotion).light);
-  for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * GLOW_REACH * (i / GLOW_STEPS) ** 1.5, color);
+/** The lights on the ground, under the hedges: they say where everyone is, better than their size would. A moth that sleeps has none. */
+function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
+  const soft = (x: number, y: number, reach: number, color: Color) => {
+    const c = cellCentre(layout, x, y);
+    for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * reach * (i / GLOW_STEPS), color);
+  };
+  for (const moth of world.moths) {
+    if (mothMode(world, moth) === 'awake') soft(moth.x, moth.y, HALO.moth, withAlpha(p.mothWing[moth.kind], 0.06));
+  }
+  soft(world.player.x, world.player.y, HALO.player, withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
 }
 
 function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
@@ -185,7 +188,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout):
   if (world.bonusTimeLeft > 0) {
     // A dashed ring, shorter as the bonus fades: the timer without words, in the colour of the flower.
     const fraction = world.bonusTimeLeft / world.config.flowerTime;
-    const radius = cell * 0.31;
+    const radius = cell * 0.25;
     for (let i = 0; i < 14; i++) {
       if (i / 14 >= fraction) continue;
       const a1 = (i / 14) * Math.PI * 2;
@@ -204,7 +207,7 @@ function drawPops(r: Renderer, p: Palette, world: World, layout: MazeLayout): vo
     // they only fade. Nothing spreads, nothing flies out.
     const grow = r.reducedMotion ? 1 : t;
     if (pop.kind === 'light') {
-      r.circle(c.x, c.y, 2 + grow * layout.cell * 0.45, withAlpha(p.glow, alpha * 0.9), { stroke: 2.5 });
+      r.circle(c.x, c.y, 2 + grow * layout.cell * 0.28, withAlpha(p.glow, alpha * 0.9), { stroke: 2.5 });
     } else if (pop.kind === 'bonus') {
       r.circle(c.x, c.y, 3 + grow * layout.cell * 0.75, withAlpha(p.petal, alpha), { stroke: 2.5 });
       for (let i = 0; i < 6; i++) {
@@ -232,11 +235,11 @@ function drawFlower(r: Renderer, p: Palette, world: World, layout: MazeLayout, c
 }
 
 /** The dusk around the maze goes on under the buttons, down to the foot of the screen. */
-function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null): void {
+function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null, layout: Layout): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, p.dusk);
+  if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, p.dusk);
   for (const direction of PAD) {
-    const box = padButton(direction);
+    const box = padButton(direction, layout);
     const kept = direction === world.player.desired;
     const look = kept ? 'strong' : 'ready';
     const cx = box.x + box.width / 2;
@@ -254,59 +257,63 @@ const LIFE: PlayerPose = { open: 1, beat: 0, light: 1, curled: false };
 const LOST_LIFE: PlayerPose = { open: 0, beat: 0, light: 0, curled: false };
 
 /** Wave, lives and bonus timer over the maze, in both views. */
-export function drawHud(r: Renderer, p: Palette, world: World): void {
+export function drawHud(r: Renderer, p: Palette, world: World, { wide, hud }: Layout = UPRIGHT): void {
   const { theme } = r;
-  r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
+  /** Right end of the lives, their height, and the left end of the timer. */
+  const [right, top, x, y] = wide ? [hud.x + LIVES.width - 2, hud.y + 40, hud.x + 16, hud.y + 64] : [VIEW.width, 14, 102, 23];
+  const long = wide ? LIVES.width - 24 : 156;
+  if (wide) r.text(texts.waveLabel(world.wave, world.config.waves), hud.x + LIVES.width / 2, hud.y + 10, 16, theme.text, { weight: 'bold' });
+  else r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
-    const cx = VIEW.width - 24 - i * 34;
+    const cx = right - 24 - i * 34;
     const alive = i < world.lives;
     // The player's own figure: with its light for a life that is left, pale and with its wings folded for one that is lost.
-    if (alive) r.circle(cx, 14, 9.5, withAlpha(p.glow, 0.45));
+    if (alive) r.circle(cx, top, 9.5, withAlpha(p.glow, 0.45));
     else r.opacity(0.4);
-    CAST.player.flat(new Pen(r, cx, 14, 44, HEADING.up), p, alive ? LIFE : LOST_LIFE);
+    CAST.player.flat(new Pen(r, cx, top, 66, HEADING.up), p, alive ? LIFE : LOST_LIFE);
     if (!alive) r.opacity(1);
   }
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
-    r.rect(102, 23, 156, 9, theme.raised, { radius: 4.5 });
-    r.rect(102, 23, 156, 9, theme.borderStrong, { radius: 4.5, stroke: 1.5 });
-    r.rect(104, 25, 152 * fraction, 5, p.glow, { radius: 2.5 });
+    r.rect(x, y, long, 9, theme.raised, { radius: 4.5 });
+    r.rect(x, y, long, 9, theme.borderStrong, { radius: 4.5, stroke: 1.5 });
+    r.rect(x + 2, y + 2, (long - 4) * fraction, 5, p.glow, { radius: 2.5 });
     for (let i = 0; i < 5; i++) {
       const a = (i * Math.PI * 2) / 5;
-      r.circle(91 + Math.cos(a) * 5, 27 + Math.sin(a) * 5, 3, p.petal);
+      r.circle(x - 11 + Math.cos(a) * 5, y + 4 + Math.sin(a) * 5, 3, p.petal);
     }
-    r.circle(91, 27, 2.5, p.glow);
+    r.circle(x - 11, y + 4, 2.5, p.glow);
   }
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Dir | null): void {
+export function drawControls(r: Renderer, world: World, pressed: Dir | null, layout = UPRIGHT): void {
   const p = paletteFor(r.theme);
-  drawHud(r, p, world);
-  drawPad(r, p, world, pressed);
+  drawHud(r, p, world, layout);
+  drawPad(r, p, world, pressed, layout);
 }
 
-export function drawScene(r: Renderer, world: World, pressed: Dir | null): void {
+export function drawScene(r: Renderer, world: World, pressed: Dir | null, room = UPRIGHT): void {
   const p = paletteFor(r.theme);
   const { maze } = world;
-  const layout = mazeLayout(maze.cols, maze.rows);
-  const { cell: size } = layout;
+  const layout = mazeLayout(maze.cols, maze.rows, room);
+  const { cell: size, cellX, cellY } = layout;
   r.clear(p.dusk);
   r.rect(layout.x, layout.y, layout.width, layout.height, p.path);
   for (let row = 0; row < maze.rows; row++) {
     for (let col = 0; col < maze.cols; col++) {
       if ((col + row) % 2 === 0) {
-        r.rect(layout.x + col * layout.cell, layout.y + row * layout.cell, layout.cell, layout.cell, p.pathAlt);
+        r.rect(layout.x + col * cellX, layout.y + row * cellY, cellX, cellY, p.pathAlt);
       }
     }
   }
-  drawGlow(r, p, world, layout);
+  drawGlows(r, p, world, layout);
   const thick = size * HEDGE;
   for (const [i, piece] of piecesOf(maze).entries()) {
-    const x = layout.x + (piece.x + 0.5) * size;
-    const y = layout.y + (piece.y + 0.5) * size;
-    const width = piece.width * size;
-    const height = piece.height * size;
+    const x = layout.x + (piece.x + 0.5) * cellX;
+    const y = layout.y + (piece.y + 0.5) * cellY;
+    const width = piece.width * cellX;
+    const height = piece.height * cellY;
     // A dark foot, then the leaves on it: the same volumes as in the 3D view, seen from above.
     r.rect(x, y, width, height, p.hedgeDark);
     r.rect(x + 0.5, y + 0.5, width - 1, height - 1 - thick * 0.22, p.hedge[scatter(i, 1) % 3], { radius: thick * 0.3 });
@@ -326,8 +333,8 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
       if (!world.lights[cell]) continue;
       const c = cellCentre(layout, col, row);
       const pulse = r.reducedMotion ? 1 : 1 + 0.18 * Math.sin(world.time * 3 + scatter(col, row));
-      const radius = layout.cell * 0.155 * pulse;
-      for (const [reach, alpha] of [[1.6, 0.08], [1.2, 0.1], [0.8, 0.14]] as const) r.circle(c.x, c.y, radius * reach, withAlpha(p.glow, alpha));
+      const radius = layout.cell * 0.105 * pulse;
+      for (const [reach, alpha] of [[2.4, 0.07], [1.9, 0.08], [1.4, 0.1], [0.9, 0.14]] as const) r.circle(c.x, c.y, radius * reach, withAlpha(p.glow, alpha));
       star4(r, c.x, c.y, radius, r.reducedMotion ? 0.4 : 0.4 + world.time * 0.4 + scatter(row, col) * 0.02, p.glow);
       r.circle(c.x, c.y, radius * 0.22, p.glowLight);
     }
@@ -335,5 +342,5 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
   drawPops(r, p, world, layout);
   for (const moth of world.moths) drawMoth(r, p, world, moth, layout);
   drawFirefly(r, p, world, layout);
-  drawControls(r, world, pressed);
+  drawControls(r, world, pressed, room);
 }

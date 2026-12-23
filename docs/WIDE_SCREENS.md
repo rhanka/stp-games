@@ -199,3 +199,18 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
   go under the message. The flat view keeps the clock at the left, over the message.
 - **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
 - **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
+
+### Labyrinthe de lucioles
+
+| Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |
+| --- | ---: | ---: | ---: |
+| Before, the whole box with its buttons | 38.0 | 33.8 | 45.6 |
+| Now in 3D, the garden alone, at "Facile" | 53.9 | 51.8 | 51.3 |
+| Now in 2D, the garden alone, at "Facile" | 53.1 | 47.7 | 64.0 |
+
+- **One column at the left**: the pieces of the page, the wave and the lives, then the four arrows in a cross under one thumb. On a phone held flat the lives are at the right.
+  A swipe anywhere still turns.
+- **The garden** has all the height of the rest. In 3D, `gardenCamera` takes the height of the eye, from 42 to 62 degrees, that shows it the largest. In 2D a cell is up to 1.2 times
+  as wide as high, as it looks in 3D.
+- **Fair play**: the whole garden is seen on every screen, so nobody sees more. `wide.test.ts` in the game plays the same round upright and turned, step by step, and
+  keeps the garden clear of the page, of the arrows and of the lives, on three tablets and a phone.

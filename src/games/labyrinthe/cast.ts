@@ -57,7 +57,9 @@ export interface Figure<P extends Pose> {
   /** Ahead is -z, as for everything in 3D. The origin is at the height where it flies. */
   solid(r3: Renderer3D, colors: FigureColors, pose: P): void;
 }
-export const REACH = 0.32;
+export const REACH = 0.24;
+/** Radius of the soft light around whoever flies, in cells. Those of the firefly and of a moth touch well before a catch: nobody is caught by surprise. */
+export const HALO = { player: 0.5, moth: 0.34 };
 
 export interface Cast {
   colors(theme: Theme): CastColors;
@@ -409,9 +411,9 @@ export const FIREFLIES: Cast = {
       mothEye: each((kind) => (contrast(dark, mothBody[kind]) > contrast(bright, mothBody[kind]) ? dark : bright)),
     };
   },
-  // Three quarters of a corridor for the firefly, as much for each moth: as large as they can be with room on both sides.
-  player: sized(firefly, 1.5),
-  moths: { keeper: sized(moth('keeper'), 1.11), tracker: moth('tracker'), roamer: sized(moth('roamer'), 1.05), lurker: sized(moth('lurker'), 1.09) },
+  // Half a corridor for the firefly and for each moth: small insects in a large garden. Their lights show where they are, see `HALO`.
+  player: sized(firefly, 1),
+  moths: { keeper: sized(moth('keeper'), 0.74), tracker: sized(moth('tracker'), 0.7), roamer: sized(moth('roamer'), 0.72), lurker: sized(moth('lurker'), 0.75) },
 };
 
 /** Those who play now. */

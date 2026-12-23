@@ -8,17 +8,17 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
-import { CAST } from './cast';
-import { FIELD_HEIGHT, HEDGE, HUD_HEIGHT, VIEW } from './layout';
+import { CAST, HALO } from './cast';
+import { HEDGE, UPRIGHT, type Layout } from './layout';
 import { cellIndex, type Dir, type Maze, type World } from './rules';
 import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
 const RADIANS = Math.PI / 180;
 /** Low enough to see the front of the hedges, high enough to see the ground of the paths behind them. */
 const PITCH = 50 * RADIANS;
+/** On a wide box, the one of these that shows the garden the largest. */
+const PITCHES = [42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62].map((degrees) => degrees * RADIANS);
 const FOV = 38 * RADIANS;
-/** Part of the view between the strip and the buttons. */
-const AREA = { x: 0, y: HUD_HEIGHT, width: VIEW.width, height: FIELD_HEIGHT - HUD_HEIGHT };
 
 /** Every horizontal surface has its own height, or two of them would flicker. In metres, from the bottom to the top. */
 export const HEIGHTS = { slab: -0.12, path: 0, chequer: 0.006, shade: 0.014, glow: 0.02, blob: 0.024, body: 0.36, leaves: 0.44 } as const;
@@ -68,36 +68,59 @@ function createColors(theme: Theme): Colors {
 export interface View3D {
   draw(r3: Renderer3D): void;
   drawOver(r: Renderer, pressed: Dir | null): void;
+  fit(layout: Layout): void;
+  /** Outline of the garden on the screen: the feet of the hedges in front, and the tops of those at the back. */
+  field(): number[];
 }
 
 /**
  * The camera that shows a garden as large as it can be: the near corners touch the sides, and what is left above and below is
  * shared equally.
  */
-export function gardenCamera(cols: number, rows: number): CameraRig {
+export function gardenCamera(cols: number, rows: number, layout = UPRIGHT): CameraRig {
+  if (!layout.wide) return cameraAt(cols, rows, layout, PITCH);
+  const cameras = PITCHES.map((pitch) => cameraAt(cols, rows, layout, pitch));
+  const shares = cameras.map((camera) => areaOf(fieldOf(camera, cols, rows)));
+  return cameras[shares.indexOf(Math.max(...shares))];
+}
+
+const corner: MutableVec3 = [0, 0, 0];
+function fieldOf(camera: CameraRig, cols: number, rows: number): number[] {
+  const [x, z] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
+  return ([[-x, HEIGHTS.leaves, -z], [x, HEIGHTS.leaves, -z], [x, HEIGHTS.path, z], [-x, HEIGHTS.path, z]] as const).flatMap(([right, up, near]) => {
+    project(camera, right, up, near, corner);
+    return [corner[0], corner[1]];
+  });
+}
+/** Of four corners, the first two at one height and the last two at another. */
+const areaOf = ([ax, ay, bx, , cx, cy, dx]: readonly number[]): number => ((bx - ax + cx - dx) / 2) * (cy - ay);
+
+function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): CameraRig {
+  const area = layout.solid;
   const x = (cols + HEDGE) / 2 + 0.12;
   const z = (rows + HEDGE) / 2 + 0.12;
   const corners = [-z, z].flatMap((depth) => [HEIGHTS.path, HEIGHTS.leaves].map((height) => [height, depth] as const));
   const tan = Math.tan(FOV / 2);
-  const [sin, cos] = [Math.sin(PITCH), Math.cos(PITCH)];
+  const [sin, cos] = [Math.sin(pitch), Math.cos(pitch)];
   let distance = 0;
   let aim = 0;
   for (let i = 0; i < 40; i++) {
     /** Height on the screen of a corner, from -1 to 1. */
     const place = ([height, depth]: readonly [number, number]) =>
       (height * cos - (depth - aim) * sin) / ((distance - height * sin - (depth - aim) * cos) * tan);
-    const nearer = Math.max(...corners.map(([height, depth]) => height * sin + (depth - aim) * cos + x / (tan * (AREA.width / AREA.height))));
+    const nearer = Math.max(...corners.map(([height, depth]) => height * sin + (depth - aim) * cos + x / (tan * (area.width / area.height))));
     const higher = Math.max(...corners.map(([height, depth]) => height * sin + (depth - aim) * cos + Math.abs(height * cos - (depth - aim) * sin) / tan));
     distance = Math.max(nearer, higher);
     const places = corners.map(place);
     aim -= ((Math.max(...places) + Math.min(...places)) / 2) * tan * distance * 0.5;
   }
-  return createPerspectiveCamera(VIEW, {
-    area: AREA, distance, fov: FOV, pitch: PITCH, target: [0, 0, aim], near: distance * 0.4, far: distance * 2.5,
+  return createPerspectiveCamera(layout, {
+    area, distance, fov: FOV, pitch, target: [0, 0, aim], near: distance * 0.4, far: distance * 2.5,
   });
 }
 
 export function createView3D(world: World): View3D {
+  let layout = UPRIGHT;
   let camera = gardenCamera(world.maze.cols, world.maze.rows);
   let theme: Theme | null = null;
   let colors: Colors;
@@ -106,6 +129,11 @@ export function createView3D(world: World): View3D {
   let shownRows = world.maze.rows;
 
   return {
+    fit(next) {
+      layout = next;
+      camera = gardenCamera(shownCols, shownRows, layout);
+    },
+    field: () => fieldOf(camera, shownCols, shownRows),
     draw(r3) {
       if (r3.theme !== theme) {
         theme = r3.theme;
@@ -115,7 +143,7 @@ export function createView3D(world: World): View3D {
       if (maze.cols !== shownCols || maze.rows !== shownRows) {
         shownCols = maze.cols;
         shownRows = maze.rows;
-        camera = gardenCamera(maze.cols, maze.rows);
+        camera = gardenCamera(maze.cols, maze.rows, layout);
       }
       const wx = (col: number): number => col - (maze.cols - 1) / 2;
       const wz = (row: number): number => row - (maze.rows - 1) / 2;
@@ -132,15 +160,15 @@ export function createView3D(world: World): View3D {
           const seed = scatter(col, row);
           const pulse = reduced ? 1 : 1 + 0.16 * Math.sin(world.time * 3 + seed);
           const bob = reduced ? 0 : 0.02 * Math.sin(world.time * 2 + seed * 0.7);
-          r3.halo(x, HEIGHTS.glow, z, 0.6, colors.spark, true);
+          r3.halo(x, LIGHT_HEIGHT + bob, z, 0.56, colors.spark);
           r3.push();
           r3.translate(x, LIGHT_HEIGHT + bob, z);
           r3.scale(pulse);
           r3.glow(0.4);
-          r3.cone(0, 0.055, 0, 0.108, 0.11, colors.glow);
+          r3.cone(0, 0.0425, 0, 0.06, 0.085, colors.glow);
           r3.push();
           r3.rotateX(Math.PI);
-          r3.cone(0, 0.055, 0, 0.108, 0.11, colors.glowBright);
+          r3.cone(0, 0.0425, 0, 0.06, 0.085, colors.glowBright);
           r3.pop();
           r3.pop();
         }
@@ -149,7 +177,8 @@ export function createView3D(world: World): View3D {
       for (const moth of world.moths) {
         const [x, z] = [wx(moth.x), wz(moth.y)];
         const pose = mothPose(world, moth, reduced);
-        r3.shadow(x, HEIGHTS.blob, z, 0.48, 0.48);
+        r3.shadow(x, HEIGHTS.blob, z, 0.32, 0.32);
+        if (pose.awake) r3.halo(x, FLIGHT.moth, z, HALO.moth * 2, withAlpha(colors.mothWing[moth.kind], 0.6));
         r3.push();
         r3.translate(x, FLIGHT.moth + (pose.awake ? 0.012 * pose.beat : 0), z);
         r3.rotateX(LEAN);
@@ -169,7 +198,7 @@ export function createView3D(world: World): View3D {
           r.text('z', point[0], point[1], 16, r.theme.text, { weight: 'bold' });
         }
       }
-      drawControls(r, world, pressed);
+      drawControls(r, world, pressed, layout);
     },
   };
 }
@@ -251,7 +280,9 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
     const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.ink : c.glow;
     // Reduced motion: the ring is born at its final size, it only fades.
     const grow = r3.reducedMotion ? 1 : t;
-    r3.cylinder(x, 0.04, z, 0.12 + grow * 0.55, 0.03, withAlpha(color, alpha));
+    // A light that is gathered fades in a soft gleam: only a flower or a catch draws a ring.
+    if (pop.kind === 'light') r3.halo(x, HEIGHTS.glow, z, 0.5 + grow * 0.6, withAlpha(color, alpha * 0.7), true);
+    else r3.cylinder(x, 0.04, z, 0.12 + grow * 0.4, 0.03, withAlpha(color, alpha * 0.7));
     if (pop.kind === 'bonus') {
       for (let i = 0; i < 6; i++) {
         r3.push();
@@ -267,11 +298,12 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
 function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: number): void {
   const pose = playerPose(world, r3.reducedMotion);
   // Its light tells where it is, not its size. The hedges stop it.
-  r3.halo(x, HEIGHTS.glow, z, 1.95, withAlpha(c.pool, c.pool[3] * pose.light), true);
-  r3.shadow(x, HEIGHTS.blob, z, 0.34, 0.34);
+  r3.halo(x, HEIGHTS.glow, z, HALO.player * 2.6, withAlpha(c.pool, c.pool[3] * pose.light), true);
+  r3.halo(x, FLIGHT.firefly, z, HALO.player * 1.6, withAlpha(c.pool, 0.4 * pose.light));
+  r3.shadow(x, HEIGHTS.blob, z, 0.22, 0.22);
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
-    r3.cylinder(x, 0.03, z, 0.17 + fraction * 0.13, 0.02, withAlpha(c.petal, 0.6));
+    r3.cylinder(x, 0.03, z, 0.13 + fraction * 0.12, 0.02, withAlpha(c.petal, 0.6));
   }
   r3.push();
   r3.translate(x, FLIGHT.firefly + (r3.reducedMotion || pose.open === 0 ? 0 : 0.015 * Math.sin(world.time * 6)), z);

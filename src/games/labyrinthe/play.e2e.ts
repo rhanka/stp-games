@@ -8,7 +8,8 @@ import { testTheme } from '../../core/testing';
 import { tied } from '../../core/words';
 import { edgesOf, lightsIn, type Picture, viewOf } from './eyes';
 import { Follower, type Happening } from './follow';
-import { padAt, padButton, VIEW } from './layout';
+import { placeWide } from '../../shell/placeBoard';
+import { layoutFor, padAt, padButton, UPRIGHT, VIEW, type Layout } from './layout';
 import { placeOn, planRoute, type Route } from './route';
 import { createWorld, LEVELS, playerSpeed, walk, type Dir, type World } from './rules';
 import { fr } from './texts';
@@ -82,7 +83,7 @@ function keepsTo(route: Route, { maze, player }: World, place: number, until: nu
  * that the page counts every light and flower as the rules do, and that the round is won with the right end panel.
  * `play.test.ts` runs this very file against the real game at several rhythms.
  */
-const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFullRound => async (round) => {
+const playWith = (press: (round: FullRound, way: Dir, room: Layout) => Promise<void>): PlayFullRound => async (round) => {
   const { page, choose, start } = round;
   test.setTimeout(TEST_LIMIT);
   // Written by e2e/fixtures.ts, which gives this seed to the first round of a page.
@@ -93,13 +94,16 @@ const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFul
   await start();
   const watch = await page.evaluateHandle(watchRound);
   const board = page.locator('.stage .board');
+  // On a screen held flat, the box is the whole stage: docs/WIDE_SCREENS.md.
+  const box = (await board.boundingBox())!;
+  const room = box.width > box.height ? layoutFor(placeWide(box, VIEW.height).shape) : UPRIGHT;
   // CSS pixels are enough, and four times fewer to read.
   const picture = async () => decodePng(await board.screenshot({ scale: 'css' }));
 
   // The round waits for a first press: there is time to look at the garden.
   const { cols, rows } = LEVELS.facile;
   const first = await picture();
-  const edges = edgesOf(testTheme, first, cols, rows);
+  const edges = edgesOf(testTheme, first, cols, rows, room);
   const own = Array.from({ length: EARLIER }, (_, i) => (seed + i) >>> 0).find((one) =>
     viewOf(testTheme, first, createWorld(createRandom(one), 'facile').maze, edges) !== null);
   if (own === undefined) throw new Error('The garden on screen is none of those that the rules deal');
@@ -107,9 +111,9 @@ const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFul
   /** The garden drawn is the one of the rules, with its lights. Returns how many are drawn and gathered, away from these glows. */
   const compare = (shown: Picture, glows: readonly { x: number; y: number }[] = []) => {
     const { maze, lights } = follower.world;
-    const view = viewOf(testTheme, shown, maze);
+    const view = viewOf(testTheme, shown, maze, edgesOf(testTheme, shown, cols, rows, room));
     if (!view) throw new Error('The garden on screen is not the one that the rules deal');
-    const drawn = lightsIn(testTheme, shown, view, maze);
+    const drawn = lightsIn(testTheme, shown, view, maze, room);
     const missing = lights.filter((on, cell) => on && !drawn[cell]).length;
     if (missing > HIDDEN) throw new Error(`${missing} lights are not drawn`);
     return drawn.filter((on, cell) => on && !lights[cell]
@@ -160,7 +164,7 @@ const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFul
         waiting.push(one);
         continue;
       }
-      const way = one.key ? DIR_OF.get(one.key) : padAt(one.x * VIEW.width, one.y * VIEW.height);
+      const way = one.key ? DIR_OF.get(one.key) : padAt(one.x * room.width, one.y * room.height, room);
       if (!way) continue;
       if (!sent.includes(way)) throw new Error(`The page received the arrow “${way}”, and the one pressed was “${sent.join('”, “')}”`);
       locate();
@@ -241,7 +245,7 @@ const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFul
       const began = Date.now();
       if (next === given) asked = { at: began, from: place, frame };
       sent.push(way);
-      await press(round, way);
+      await press(round, way, room);
       handling += (Date.now() - began - handling) * SMOOTH;
       if (back || world.phase === 'ready') {
         next++;
@@ -258,9 +262,9 @@ const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFul
 };
 
 /** On the arrows of the game, with a finger. The round can end between a look and the touch: the loop then stops at its next look. */
-const play = playWith(({ tap }, way) => {
-  const { x, y, width, height } = padButton(way);
-  return unlessEnded(tap((x + width / 2) / VIEW.width, (y + height / 2) / VIEW.height));
+const play = playWith(({ tap }, way, room) => {
+  const { x, y, width, height } = padButton(way, room);
+  return unlessEnded(tap((x + width / 2) / room.width, (y + height / 2) / room.height));
 });
 
 /** With the arrows of the keyboard. */
