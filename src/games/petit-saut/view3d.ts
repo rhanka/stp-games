@@ -20,7 +20,7 @@ import { poseHero } from './motion';
 import {
   CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
 } from './rules';
-import { aloftIn, DIVE_DEPTH, HEIGHTS, LAMP, SKY, type Stage } from './stage';
+import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
@@ -513,6 +513,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const backwards = lane.velocity < 0;
     const { gait = 0 } = data;
     const { items } = lane;
+    // A beam goes further than the middle of a disc.
+    const around = tones.beam ? LAMP.ahead + LAMP.radius : 0.35;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const built = item.cargo
@@ -522,7 +524,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       // The far rows are wider than the course, so an item can show again one loop further.
       for (let turn = -1; turn <= 1; turn++) {
         const x = itemX(lane, item, world.time) + turn * lane.loop;
-        if (Math.abs(x - MIDDLE) > sight + item.size / 2 + 0.35) continue;
+        if (Math.abs(x - MIDDLE) > sight + item.size / 2 + around) continue;
         if (item.cargo) {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
@@ -536,7 +538,19 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, backwards: boolean, size: number) => {
-    if (stage.veil > LAMP.veil) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
+    if (stage.veil <= LAMP.veil) return;
+    const way = backwards ? -1 : 1;
+    const { beam } = tones;
+    if (!beam) {
+      r3.cylinder(x + way * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
+      return;
+    }
+    if (size <= 0) return;
+    for (const { at, long, wide } of BEAM) {
+      const middle = x + way * (item.size / 2 + at * size);
+      r3.box(middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
+      r3.box(middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
+    }
   };
 
   const drawFloat = (r3: Renderer3D, built: Built, item: Item, x: number, z: number, backwards: boolean, still: boolean, i: number) => {
