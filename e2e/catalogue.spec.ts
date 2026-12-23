@@ -1,12 +1,11 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { placeOf } from '../src/shell/theme/places';
-import { directory, ids } from './catalogue';
+import { ids } from './catalogue';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
+import { titlesOf } from './titles';
 
 /** The painted picture that the place of a game shows, in the light of the evening. */
 const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: string) =>
@@ -17,21 +16,13 @@ const titles = (page: Page) => page.locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
 
-/** The names of a game, in French, then in English when its texts have it. */
-const namesOf = (id: string) => ['index.ts', 'texts.ts'].map((file) => join(directory, id, file)).filter((file) => existsSync(file))
-  .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/^ +title: '(.+)',$/gm)].map(([, name]) => name));
-
 test.describe('the bar of a round on a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
   // One game with a score, and one with two players, whose tokens stand on both sides of the name.
   for (const { id, lines } of [{ id: 'serpent', lines: 1 }, { id: 'reversi', lines: 2 }]) {
     test(`shows the whole name of any game, in French and in English, as in ${id}`, async ({ page }) => {
-      const names = [...new Set(ids.flatMap((game) => {
-        const own = namesOf(game);
-        expect(own, `the name of ${game}`).not.toEqual([]);
-        return own;
-      }))];
+      const names = [...new Set((await Promise.all(ids.map(titlesOf))).flatMap(({ fr, en }) => [fr, en]))];
       expect(names).toEqual(expect.arrayContaining(['Le remorqueur des comètes', 'The Comet Tug', 'Jardin des nombres', 'Minesweeper']));
       await page.goto(`./#/jeu/${id}`);
       await new Driver(page, 'phone', id).start();
