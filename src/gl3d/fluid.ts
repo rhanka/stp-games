@@ -180,6 +180,11 @@ class Sheets {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet.color, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sheet.depth, 0);
+    // Marked as empty, for `prove`: a new depth can be 0 or 1.
+    gl.clearColor(0, 0, 0, 0);
+    gl.clearDepth(0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearDepth(1);
     this.check(() => this.freeSheet(sheet));
     return sheet;
   }
@@ -229,20 +234,25 @@ class Sheets {
     this.store = null;
   }
 
-  /** Draws a band of the hidden picture, or all of the one that is shown. */
+  /**
+   * Draws a band of the hidden picture, or all of the one that is shown. The bands wait in the store with all its samples, and are copied together
+   * after the last one: a copy of a part made Chromium lose the parts that were copied before.
+   */
   draw(first: boolean, from: number, to: number, paint: () => void) {
-    const { gl, width } = this;
+    const { gl, width, height } = this;
     const sheet = first ? this.shown : (this.other ??= this.sheet());
     const { frame } = this.store ?? this.samples();
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, from, width, to - from);
     paint();
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sheet.frame);
-    gl.blitFramebuffer(0, from, width, to, 0, from, width, to, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     gl.disable(gl.SCISSOR_TEST);
-    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    if (to === height) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sheet.frame);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return sheet;
   }

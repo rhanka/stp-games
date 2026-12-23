@@ -49,8 +49,8 @@ function open(step: number, refused?: Parameters<typeof setup>[2]) {
     let band: unknown[] = [];
     for (const { name, args } of page.calls) {
       if (name === 'bindFramebuffer' && args[0] !== 'READ_FRAMEBUFFER') target = args[1];
-      if (name === 'blitFramebuffer' && args[8] === 3) band = args.slice(0, 4);
-      if (name === 'drawElementsInstanced') shapes[target === null ? 'screen' : band.length === 0 && target !== null ? 'still' : 'maps']++;
+      if (name === 'scissor' && args[0] === 0) band = [0, args[1], args[2], (args[1] as number) + (args[3] as number)];
+      if (name === 'drawElementsInstanced') shapes[target === null ? 'screen' : band.length > 0 ? 'still' : 'maps']++;
       store.add(name);
     }
     return { ...shapes, band, laid: page.calls.some(({ name, args }) => name === 'depthFunc' && args[0] === 'ALWAYS'), calls: page.calls.map(({ name }) => name) };
@@ -148,7 +148,8 @@ describe('a still picture under the best level', () => {
 
   it('is left out on a device that refuses only the bands, before they are shown', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { frame, state } = open(3, { call: 'blitFramebuffer', when: ([, from]) => (from as number) > 0, silent: true, error: 'INVALID_OPERATION' });
+    let copies = 0;
+    const { frame, state } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3 && ++copies === 2, silent: true, error: 'INVALID_OPERATION' });
     expect(frame().laid).toBe(true);
     state.sun = 1;
     for (let i = 0; i < BANDS; i++) frame();
@@ -198,7 +199,26 @@ describe('a still picture under the best level', () => {
         if (one.target === still) expect(one.cut, 'a band draws no more than itself').toBe(true);
         else if (one.name === 'clear') expect(one.cut).toBe(false);
       }
-      expect(drawn.filter(({ name, target }) => name === 'clear' && target !== still && target !== null)).toHaveLength(band ? 0 : 2);
+      // Both maps, and the new sheet, which is marked as empty.
+      expect(drawn.filter(({ name, target }) => name === 'clear' && target !== still && target !== null)).toHaveLength(band ? 0 : 3);
+    }
+  });
+
+  it('is copied whole after its last band, and its samples are kept until then', () => {
+    const { frame, state, calls, canvas } = open(3);
+    frame();
+    state.sun = 1;
+    for (let band = 1; band <= BANDS; band++) {
+      const { calls: names } = frame();
+      const copies = calls.filter(({ name, args }) => name === 'blitFramebuffer' && args[8] === 3).map(({ args }) => args.slice(0, 8));
+      expect(names.includes('invalidateFramebuffer')).toBe(band === BANDS);
+      expect(copies).toHaveLength(band === BANDS ? 1 : 0);
+      for (const [x, y, right, top, ...to] of copies as number[][]) {
+        expect([x, y]).toEqual([0, 0]);
+        expect(right).toBeGreaterThan(canvas.width);
+        expect(top).toBeGreaterThan(canvas.height);
+        expect(to).toEqual([x, y, right, top]);
+      }
     }
   });
 

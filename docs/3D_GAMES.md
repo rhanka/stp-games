@@ -68,7 +68,7 @@ not carry it. On a good device it draws exactly what `SceneRenderer` draws. Unde
   empty, the device draws everything at each frame. The depth is put back by 0.0006 at most, 3 cm here, so that a shadow stays over the floor: a ball behind a rail stays there.
 - **What the game does.** `r.keeps` says that the picture is there: the pinball then shows at low the scenery on both sides. `look.whole`, `look.stage` and one eye on the whole view, or nothing is kept. `r.under(state, draw)` for what stays where it is without being a
   model: veils, halos of the sun, a floor. It is drawn again when `state` changes, and must not count on moving.
-- **A light that changes** (`look.mood`, the fog, a lamp by more than 12%, `state`, and `look.shadows` at medium) draws the picture again in 8 bands, one for each frame, then
+- **A light that changes** (`look.mood`, the fog, a lamp by more than 12%, `state`, and `look.shadows` at medium) draws the picture again in 8 bands, one for each frame, copied together after the last one, then
   the new one takes the place of the old one in 10 frames, or at once for a player who asks for less motion. A lamp that flickers by more than that keeps the device busy for nothing.
 - **The choice** (`src/gl3d/fluidMeter.ts`). Four frames to warm up, a look at eight, then at thirty, without their two longest: an average above 1.14 turns of the
   screen, 19 ms at 60 Hz, goes at once to the first step that should hold, never to 30 pictures per second on a screen that shows more. The pace of a slower screen (50 Hz, or 30
