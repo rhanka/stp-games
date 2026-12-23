@@ -355,6 +355,7 @@ export const vallee: WorldData = {
         stream: 'Rivière devant : saute sur un tronc.',
         special: 'Dos qui plongent : guette les bulles.',
       },
+      chapters: { twist: 'Dos qui plongent', veil: 'Poussière du volcan' },
       splash: 'Plouf ! Les nageurs te font signe.',
       twist: 'Dans la vallée, certains dos plongent un instant. Des bulles préviennent : change de place.',
     },
@@ -367,6 +368,7 @@ export const vallee: WorldData = {
         stream: 'River ahead: hop onto a trunk.',
         special: 'Diving backs ahead: watch for bubbles.',
       },
+      chapters: { twist: 'Diving backs', veil: 'Volcano dust' },
       splash: 'Splash! The swimmers wave at you.',
       twist: 'In the valley, some backs dive for a moment. Bubbles tell you first: change places.',
     },
@@ -374,6 +376,7 @@ export const vallee: WorldData = {
   light: {
     sun: [-0.8, 0.75, -0.35], ambient: 0.6, sky: 0xf6b7a4, fog: { near: 20, far: 33 }, shadow: 0x43204e, shadowStrength: 0.34, glow: 0xffa14f,
   },
+  veil: 0x7a4650,
   ground: {
     meadow: { base: 0xdcb869, other: 0xd1ab5c, side: 0xb98f4c, mark: 0xa67f42, pattern: 'patches' },
     path: { base: 0xb8694a, other: 0xa95d42, side: 0x9c553e, mark: 0x8f4a38, pattern: 'prints' },
@@ -411,6 +414,34 @@ export const vallee: WorldData = {
   sides: [fern, rock, cycad, ribs],
   behind: [fern, fern, rock],
   far: [palm, volcano, palm],
+  // A big fat bud, as springy as a cushion.
+  spring: {
+    shade: [0.82, 0.8, 0.4],
+    soft: [
+      ['box', 'G', 0.26, 0.06, 0.18, 0.34, 0.06, 0.24, 0.03], ['box', 'G', -0.28, 0.06, 0.1, 0.34, 0.06, 0.24, 0.03], ['box', 'G', 0.02, 0.06, -0.3, 0.26, 0.06, 0.3, 0.03],
+      ['ball', 'z', 0, 0.23, 0, 0.36, 0.22, 0.36], ['ball', 'w', 0, 0.37, 0, 0.22, 0.09, 0.22], ['ball', 'y', 0, 0.44, 0, 0.11, 0.05, 0.11],
+    ],
+    cubes: [
+      [0, 3, `
+        G.....G
+        .......`],
+      [0, 2, `
+        .zzzzz.
+        zzzzzzz
+        .zzzzz.`],
+      [3, 3, `
+        .zzzzz.
+        GG...GG`],
+      [0, 1, `
+        .zwwwz.
+        .......
+        .......`],
+      [0, 0, `
+        ..wyw..
+        .......
+        .......`],
+    ],
+  },
   // A flying reptile, high and slow.
   flyer: {
     height: 2, speed: 1.2, flap: 3, size: 1.1,

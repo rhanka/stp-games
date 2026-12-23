@@ -1,5 +1,7 @@
 /** Every text of the game, except those of a world, which are in its own file. A status has 38 characters at most: one line at 360 px. */
+import type { Idea } from './chapters';
 import type { HeroId } from './heroes';
+import type { HatId, Reward, RewardType, ThingId, TrailId } from './path';
 import { WORLDS } from './worlds';
 import type { WorldId } from './worlds/ids';
 
@@ -23,21 +25,57 @@ export interface Texts {
   /** Helps of the moment, shown by the shell: 60 characters at most. */
   hint: string;
   chooseHint: string;
+  /** Names of the chapters that every world has, then the help while one lasts. */
+  ideas: Record<Exclude<Idea, 'twist' | 'veil'>, string>;
+  chapter: (number: number, name: string, also: string | null) => string;
   heroes: Record<HeroId, HeroTexts>;
   /** Buttons in the canvas. */
   choose: string;
   take: string;
   locked: string;
-  /** What opens a hero, 34 characters at most, then where the player is. */
-  byRow: (goal: number, world: WorldId | null) => string;
-  byLanterns: (goal: number) => string;
+  /** What opens a hero, 37 characters at most: its own goal, or its step on the path. */
+  byRow: (goal: number, world: WorldId | null, step: number) => string;
+  byLanterns: (goal: number, step: number) => string;
+  /** What opens anything else. */
+  byStep: (step: number) => string;
+  /** Pages of the camp: 8 characters at most. */
+  pages: { hero: string; hat: string; trail: string; path: string; house: string };
+  hats: Record<HatId, string>;
+  trails: Record<TrailId, string>;
+  things: Record<ThingId, string>;
+  /** Without a hat, without a trail. */
+  bare: { hat: string; trail: string };
+  /** Kinds of rewards, before a name. */
+  kinds: Record<RewardType, string>;
+  /** 34 characters at most. */
+  missions: Record<string, string>;
+  /** Card of the path: which step, the footprints left, and the end of the path. */
+  step: (number: number, all: number) => string;
+  left: (prints: number) => string;
+  pathDone: string;
+  /** Status of the pages of the path and of the house. */
+  pathStatus: (number: number, left: number) => string;
+  houseStatus: (things: number, all: number) => string;
+  pathHint: string;
+  /** Helps shown for a moment during an outing. */
+  missionDone: (name: string) => string;
+  rewardOpen: (name: string) => string;
+  nextStep: (name: string, prints: number) => string;
   given: string;
   opened: string;
   advance: (done: number, goal: number) => string;
   /** Status of the choice. */
   showing: (name: string, open: boolean) => string;
+  /** The same for a hat or a trail. */
+  wearing: (name: string, open: boolean) => string;
   record: (row: number) => string;
-  outcome: (init: { splash: boolean; rows: number; lanterns: number; record: string | null; opened: readonly string[] }) => string;
+  outcome: (init: { splash: boolean; rows: number; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
+}
+
+/** Name of a reward in the words of a language. */
+export function nameOf(texts: Texts, { type, id }: Reward): string {
+  if (type === 'hero') return texts.heroes[id].name;
+  return type === 'hat' ? texts.hats[id] : type === 'trail' ? texts.trails[id] : type === 'thing' ? texts.things[id] : texts.worlds[id];
 }
 
 const names = (language: 'fr' | 'en') => Object.fromEntries(WORLDS.map(({ id, texts }) => [id, texts[language].name])) as Record<WorldId, string>;
@@ -53,9 +91,12 @@ export const fr: Texts = {
     'Sur un chemin, passe entre ce qui roule.',
     'Sur l’eau, saute sur ce qui flotte : tu avances avec.',
     'Sur l’herbe, la neige ou le quai, rien ne presse : prends le temps de regarder.',
+    'Le voyage a des chapitres : un effort, puis une pause. La vitesse monte très doucement.',
+    'Un rebond te lance par-dessus la rangée suivante.',
     ...WORLDS.map(({ texts }) => texts.fr.twist),
     'Le score est la rangée la plus lointaine atteinte.',
-    'Les rangées et les lanternes ramassées ouvrent de nouveaux héros. Ils restent sur cet appareil.',
+    'Rangées, lanternes et petites missions te font avancer sur le chemin : héros, chapeaux, traînées et objets pour ta maison.',
+    'Tout ce qui est ouvert reste ouvert, sur cet appareil. Rien ne presse : le chemin t’attend.',
   ],
   options: { world: 'Monde', look: 'Aspect', pace: 'Rythme', view: 'Vue' },
   looks: { doux: 'Doux', pixels: 'Gros pixels' },
@@ -63,7 +104,11 @@ export const fr: Texts = {
   worlds: names('fr'),
   blocked: 'Passage fermé : essaie un autre côté.',
   hint: 'Touche le décor ou presse Entrée pour sauter.',
-  chooseHint: 'Flèches pour changer de héros, Entrée pour jouer.',
+  chooseHint: 'Gauche, droite : choisir. Bas : autre page. Entrée : jouer.',
+  ideas: {
+    calm: 'Pause tranquille', river: 'Grande rivière', road: 'Longue route', springs: 'Rebonds en chaîne', narrow: 'Passage étroit', crowd: 'Il y a foule',
+  },
+  chapter: (number, name, also) => `Chapitre ${number} : ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hérisson', rest: 'Le hérisson se met en boule.' },
     lapin: { name: 'Lapin', rest: 'Le lapin fait une sieste sur le dos.' },
@@ -74,22 +119,57 @@ export const fr: Texts = {
     pieuvre: { name: 'Pieuvre', rest: 'La pieuvre s’aplatit comme une crêpe.' },
     bonhomme: { name: 'Bonhomme de neige', rest: 'La tête du bonhomme part en balade.' },
   },
-  choose: 'Héros',
+  choose: 'Camp',
   take: 'Jouer',
   locked: 'Pas encore',
-  byRow: (goal, world) => `Atteins la rangée ${goal}${world ? ` ${places('fr', world)}` : ''}`,
-  byLanterns: (goal) => `Ramasse ${goal} lanternes`,
+  byRow: (goal, world, step) => `Rangée ${goal}${world ? ` ${places('fr', world)}` : ''}, ou étape ${step}`,
+  byLanterns: (goal, step) => `${goal} lanternes, ou étape ${step}`,
+  byStep: (step) => `Étape ${step} du chemin`,
+  pages: { hero: 'Héros', hat: 'Chapeau', trail: 'Traînée', path: 'Chemin', house: 'Maison' },
+  hats: {
+    paille: 'Chapeau de paille', bonnet: 'Bonnet à pompon', fleurs: 'Couronne de fleurs', bateau: 'Bateau en papier', toque: 'Toque de chef', feuille: 'Grande feuille',
+    helice: 'Casquette à hélice', champignon: 'Chapeau champignon',
+  },
+  trails: {
+    petales: 'Pétales', bulles: 'Bulles', feuilles: 'Feuilles d’automne', flocons: 'Flocons', confettis: 'Confettis', notes: 'Notes de musique', plumes: 'Plumes',
+    etoiles: 'Étoiles',
+  },
+  things: {
+    tapis: 'Tapis rond', lampe: 'Lampe', lit: 'Petit lit', plante: 'Plante verte', table: 'Table basse', theiere: 'Théière', tableau: 'Tableau', etagere: 'Étagère',
+    coussin: 'Gros coussin', poele: 'Poêle', horloge: 'Horloge', jardiniere: 'Fenêtre fleurie', guirlande: 'Guirlande', musique: 'Boîte à musique', globe: 'Globe',
+    lunette: 'Longue-vue',
+  },
+  bare: { hat: 'Sans chapeau', trail: 'Sans traînée' },
+  kinds: { hero: 'Héros', hat: 'Chapeau', trail: 'Traînée', thing: 'Maison', world: 'Monde' },
+  missions: {
+    rivieres: '3 rivières sans t’arrêter', balade: '4 lanternes en une balade', rebonds: 'Rebondis 6 fois', elan: '8 rangées sans t’arrêter',
+    frole: 'Frôle 6 fois ce qui roule', glace: 'Village : 5 lanternes sur la glace', droit: '10 rangées sans pas de côté', voile: '15 rangées de nuit ou de brume',
+    tapis: 'Port : traverse 8 tapis', chaine: '2 rebonds de suite', etroit: '12 rangées de passage étroit', plongeurs: 'Vallée : 8 rivières à plongeurs',
+    chapitres: '2 chapitres en une balade', foule: '12 rangées dans la foule', champignons: 'Jardin : rebondis 10 fois', loin: 'Rangée 40 en une balade',
+    'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
+  },
+  step: (number, all) => `Étape ${number} sur ${all}`,
+  left: (prints) => `encore ${prints}`,
+  pathDone: 'Le chemin est fini. Bravo !',
+  pathStatus: (number, left) => `Étape ${number} : encore ${left} empreinte${left > 1 ? 's' : ''}.`,
+  houseStatus: (things, all) => `Ta maison a ${things} objet${things > 1 ? 's' : ''} sur ${all}.`,
+  pathHint: 'Gauche, droite : une mission. Entrée : la changer.',
+  missionDone: (name) => `Mission réussie : ${name} !`,
+  rewardOpen: (name) => `Nouveau : ${name} !`,
+  nextStep: (name, prints) => `Prochaine étape du chemin : ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
   given: 'Toujours prêt',
   opened: 'Ouvert',
   advance: (done, goal) => `${done} sur ${goal}`,
+  wearing: (name, open) => (open ? `${name} : c’est mis.` : `${name} : pas encore.`),
   showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore prêt.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened }) => [
+  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
     splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
     rows === 0 ? 'La balade commence à peine.' : `Tu as traversé ${rows} rangée${rows > 1 ? 's' : ''}.`,
     lanterns > 0 && `Lanternes : ${lanterns}.`,
     record && `Nouveau record ${record} !`,
-    opened.length > 0 && `Nouveau héros : ${opened.join(', ')} !`,
+    opened.length > 0 && `Nouveau : ${opened.join(', ')} !`,
+    next && `${next}.`,
   ].filter(Boolean).join(' '),
 };
 
@@ -103,9 +183,12 @@ export const en: Texts = {
     'On a path, go between the things that roll.',
     'On the water, hop onto what floats: it carries you.',
     'On grass, snow or the quay there is no hurry: take the time to look.',
+    'The journey has chapters: an effort, then a rest. The speed grows very gently.',
+    'A spring throws you over the next row.',
     ...WORLDS.map(({ texts }) => texts.en.twist),
     'The score is the furthest row reached.',
-    'Rows and gathered lanterns open new heroes. They stay on this device.',
+    'Rows, lanterns and small missions take you along the path: heroes, hats, trails and things for your house.',
+    'What is open stays open, on this device. There is no hurry: the path waits for you.',
   ],
   options: { world: 'World', look: 'Look', pace: 'Pace', view: 'View' },
   looks: { doux: 'Soft', pixels: 'Big pixels' },
@@ -113,7 +196,9 @@ export const en: Texts = {
   worlds: names('en'),
   blocked: 'Closed: try another side.',
   hint: 'Tap the scene or press Enter to hop.',
-  chooseHint: 'Arrows to change hero, Enter to play.',
+  chooseHint: 'Left, right: choose. Down: next page. Enter: play.',
+  ideas: { calm: 'Quiet rest', river: 'Wide river', road: 'Long road', springs: 'Chain of springs', narrow: 'Narrow passage', crowd: 'A crowd' },
+  chapter: (number, name, also) => `Chapter ${number}: ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hedgehog', rest: 'The hedgehog rolls up in a ball.' },
     lapin: { name: 'Rabbit', rest: 'The rabbit takes a nap on its back.' },
@@ -124,21 +209,54 @@ export const en: Texts = {
     pieuvre: { name: 'Octopus', rest: 'The octopus goes flat like a pancake.' },
     bonhomme: { name: 'Snowman', rest: 'The snowman’s head goes for a walk.' },
   },
-  choose: 'Hero',
+  choose: 'Camp',
   take: 'Play',
   locked: 'Not yet',
-  byRow: (goal, world) => `Reach row ${goal}${world ? ` ${places('en', world)}` : ''}`,
-  byLanterns: (goal) => `Gather ${goal} lanterns`,
+  wearing: (name, open) => (open ? `${name}: it is on.` : `${name}: not yet.`),
+  byRow: (goal, world, step) => `Row ${goal}${world ? ` ${places('en', world)}` : ''}, or step ${step}`,
+  byLanterns: (goal, step) => `${goal} lanterns, or step ${step}`,
+  byStep: (step) => `Step ${step} of the path`,
+  pages: { hero: 'Hero', hat: 'Hat', trail: 'Trail', path: 'Path', house: 'House' },
+  hats: {
+    paille: 'Straw hat', bonnet: 'Bobble hat', fleurs: 'Flower crown', bateau: 'Paper boat', toque: 'Chef’s hat', feuille: 'Big leaf', helice: 'Propeller cap',
+    champignon: 'Mushroom hat',
+  },
+  trails: {
+    petales: 'Petals', bulles: 'Bubbles', feuilles: 'Autumn leaves', flocons: 'Snowflakes', confettis: 'Confetti', notes: 'Music notes', plumes: 'Feathers', etoiles: 'Stars',
+  },
+  things: {
+    tapis: 'Round rug', lampe: 'Lamp', lit: 'Small bed', plante: 'Green plant', table: 'Low table', theiere: 'Teapot', tableau: 'Painting', etagere: 'Shelf',
+    coussin: 'Big cushion', poele: 'Stove', horloge: 'Clock', jardiniere: 'Flower window', guirlande: 'Garland', musique: 'Music box', globe: 'Globe', lunette: 'Spyglass',
+  },
+  bare: { hat: 'No hat', trail: 'No trail' },
+  kinds: { hero: 'Hero', hat: 'Hat', trail: 'Trail', thing: 'House', world: 'World' },
+  missions: {
+    rivieres: '3 rivers without a stop', balade: '4 lanterns in one outing', rebonds: 'Bounce 6 times', elan: '8 rows without a stop', frole: '6 near misses',
+    glace: 'Village: 5 lanterns on the ice', droit: '10 rows without a side step', voile: '15 rows of night or mist', tapis: 'Harbour: cross 8 belts',
+    chaine: '2 bounces in a row', etroit: '12 rows of narrow passage', plongeurs: 'Valley: 8 rivers with divers', chapitres: '2 chapters in one outing',
+    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', 'rivieres-6': '5 rivers without a stop',
+    'balade-8': '8 lanterns in one outing',
+  },
+  step: (number, all) => `Step ${number} of ${all}`,
+  left: (prints) => `${prints} to go`,
+  pathDone: 'The path is complete. Well done!',
+  pathStatus: (number, left) => `Step ${number}: ${left} footprint${left > 1 ? 's' : ''} to go.`,
+  houseStatus: (things, all) => `Your house has ${things} of ${all} things.`,
+  pathHint: 'Left, right: a mission. Enter: change it.',
+  missionDone: (name) => `Mission done: ${name}!`,
+  rewardOpen: (name) => `New: ${name}!`,
+  nextStep: (name, prints) => `Next step of the path: ${name}, ${prints} footprint${prints > 1 ? 's' : ''} to go`,
   given: 'Always ready',
   opened: 'Open',
   advance: (done, goal) => `${done} of ${goal}`,
   showing: (name, open) => (open ? `${name}: ready to hop.` : `${name}: not open yet.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened }) => [
+  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
     splash ? 'Splash! All is well.' : 'A well earned little rest.',
     rows === 0 ? 'The walk has only just begun.' : `You crossed ${rows} row${rows > 1 ? 's' : ''}.`,
     lanterns > 0 && `Lanterns: ${lanterns}.`,
     record && `New record ${record}!`,
-    opened.length > 0 && `New hero: ${opened.join(', ')}!`,
+    opened.length > 0 && `New: ${opened.join(', ')}!`,
+    next && `${next}.`,
   ].filter(Boolean).join(' '),
 };

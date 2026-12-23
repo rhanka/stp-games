@@ -10,8 +10,9 @@ describe('worlds as data', () => {
   });
 
   it.each(WORLDS.map((world) => [world.id, world] as const))('writes texts that fit, in both languages: %s', (_, { texts }) => {
-    for (const { name, record, ahead, splash, twist } of [texts.fr, texts.en]) {
+    for (const { name, record, ahead, splash, twist, chapters } of [texts.fr, texts.en]) {
       for (const status of [...Object.values(ahead), splash]) expect(status.length, status).toBeLessThanOrEqual(38);
+      for (const chapter of Object.values(chapters)) expect(chapter.length, chapter).toBeLessThanOrEqual(24);
       expect(name.length, name).toBeLessThanOrEqual(22);
       expect(record.length, record).toBeLessThanOrEqual(16);
       expect(twist.length, twist).toBeLessThanOrEqual(100);
@@ -23,7 +24,7 @@ describe('worlds as data', () => {
     const kinds: Kind[] = [1, 2, 3];
     const { body, limb } = world.flyer.rig;
     const twins = [
-      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, ...(world.spring ? [world.spring] : []), LANTERN, body,
+      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, world.spring, LANTERN, body,
       ...(limb ? [limb] : []),
       ...CART_SIZES.flatMap((size) => kinds.flatMap((kind) => [world.cart(size, kind, false), world.cart(size, kind, true)])),
       ...LOG_SIZES.flatMap((size) => [world.float(size, false), world.float(size, true)]),

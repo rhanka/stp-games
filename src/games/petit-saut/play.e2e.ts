@@ -32,7 +32,8 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   const scenes: Pixels[] = [];
   for (const [i, { choices, hero, hops }] of ROUNDS.entries()) {
     if (i > 0) {
-      await settled(page); // the end screen has just come
+      // The end panel has just appeared, and ignores a press that comes too soon.
+      await settled(page);
       await page.getByRole('button', { name: 'Options', exact: true }).tap();
     }
     for (const label of choices) await choose(label);

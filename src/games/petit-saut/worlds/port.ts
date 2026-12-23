@@ -421,6 +421,7 @@ export const port: WorldData = {
         stream: 'Bassin devant : saute sur une barge.',
         special: 'Tapis devant : il t’emporte !',
       },
+      chapters: { twist: 'Tapis roulants', veil: 'Brume du matin' },
       splash: 'Plouf ! Une mouette te salue.',
       twist: 'Au port, le tapis roulant t’emporte avec les caisses, dans le sens des flèches.',
     },
@@ -433,6 +434,7 @@ export const port: WorldData = {
         stream: 'Dock ahead: hop onto a barge.',
         special: 'Belt ahead: it carries you!',
       },
+      chapters: { twist: 'Moving belts', veil: 'Morning mist' },
       splash: 'Splash! A gull says hello.',
       twist: 'In the harbour, the moving belt carries you with the crates, the way the arrows point.',
     },
@@ -440,6 +442,7 @@ export const port: WorldData = {
   light: {
     sun: [-0.8, 0.75, -0.35], ambient: 0.63, sky: 0xc6e9f2, fog: { near: 21, far: 36 }, shadow: 0x1f3358, shadowStrength: 0.32, glow: 0xffe08a,
   },
+  veil: 0xdfeaf0,
   ground: {
     meadow: { base: 0xe0d3ba, other: 0xd5c6aa, side: 0xbfaf95, mark: 0xa8987f, pattern: 'patches' },
     path: { base: 0x8594a8, other: 0x95a3b5, side: 0x74839a, mark: 0x56637c, pattern: 'ruts' },
@@ -474,6 +477,34 @@ export const port: WorldData = {
   sides: [derrick, container('t', 'T'), lifebuoy, net, container('r', 'R')],
   behind: [container('t', 'T'), container('r', 'R'), container('u', 'U')],
   far: [crane, lighthouse, container('u', 'U', 2, 'y', 'Y')],
+  // An air cushion for unloading.
+  spring: {
+    shade: [0.86, 0.84, 0.35],
+    soft: [
+      ['box', 'O', 0, 0.12, 0, 0.84, 0.24, 0.8, 0.12], ['box', 'o', 0, 0.27, 0, 0.76, 0.18, 0.72, 0.09],
+      ['box', 'w', 0, 0.355, 0, 0.42, 0.03, 0.4, 0.012], ['box', 'o', 0, 0.37, 0, 0.26, 0.03, 0.24, 0.012], ['can', 's', 0.4, 0.12, 0.24, 0.06, 0.1, 'x'],
+    ],
+    cubes: [
+      [0, 3, `
+        ooooooo
+        OOOOOOO`],
+      [0, 2, `
+        .ooooo.
+        .......
+        .......`],
+      [0, 1, `
+        ..www..
+        .......
+        .......`],
+      [0, 0, `
+        ..wow..
+        .......
+        .......`],
+      [3, 3, `
+        owwowwo
+        OOOOOOO`],
+    ],
+  },
   // A gull.
   flyer: {
     height: 2, speed: 1.5, flap: 4, size: 1,

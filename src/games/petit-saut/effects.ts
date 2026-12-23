@@ -5,15 +5,16 @@
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 
-export type Speck = 'dust' | 'drop' | 'star' | 'ring';
-const SPECKS: readonly Speck[] = ['dust', 'drop', 'star', 'ring'];
+/** `trail` and `wake` are the two colours of what the hero leaves behind: see trails.ts. */
+export type Speck = 'dust' | 'drop' | 'star' | 'ring' | 'trail' | 'wake';
+const SPECKS: readonly Speck[] = ['dust', 'drop', 'star', 'ring', 'trail', 'wake'];
 
-const COUNT = 72;
+const COUNT = 96;
 /** x, y, z, their speeds, age, life, size. */
 const STRIDE = 9;
-const FALL: Readonly<Record<Speck, number>> = { dust: 1.2, drop: 9, star: -0.6, ring: 0 };
+const FALL: Readonly<Record<Speck, number>> = { dust: 1.2, drop: 9, star: -0.6, ring: 0, trail: 0.7, wake: 0.7 };
 
-export type SpeckColors = Readonly<Record<Speck, Color>>;
+export type SpeckColors = Readonly<Record<Exclude<Speck, 'trail' | 'wake'>, Color>>;
 
 export interface Effects {
   /** `count` specks around a point, thrown at `speed` metres per second. */
@@ -55,7 +56,7 @@ export function createEffects(): Effects {
         const rise = kind === 'dust' ? 0.5 : kind === 'drop' ? 1.7 : 1.1;
         add(kind, x + Math.cos(angle) * 0.16, y + 0.05, z + Math.sin(angle) * 0.16,
           Math.cos(angle) * force, rise * (0.6 + spread() * 0.7) * speed, Math.sin(angle) * force * 0.7,
-          kind === 'star' ? 0.62 : 0.42, kind === 'star' ? 0.13 : 0.11);
+          kind === 'star' ? 0.62 : isTrail(kind) ? 1.1 : 0.42, kind === 'star' ? 0.13 : isTrail(kind) ? 0.27 : 0.11);
       }
     },
     ring: (x, y, z, size) => add('ring', x, y, z, 0, 0, 0, 0.6, size),
@@ -78,9 +79,11 @@ export function createEffects(): Effects {
   };
 }
 
+export const isTrail = (kind: Speck): kind is 'trail' | 'wake' => kind === 'trail' || kind === 'wake';
+
 /** Draws one speck in the scene. A ring is a square of four bars with the cubes, a disc otherwise. */
 export function drawSpeck(
-  r3: Renderer3D, colors: SpeckColors, square: boolean, kind: Speck, x: number, y: number, z: number, size: number, left: number,
+  r3: Renderer3D, colors: SpeckColors, square: boolean, kind: keyof SpeckColors, x: number, y: number, z: number, size: number, left: number,
 ): void {
   const color = colors[kind];
   if (kind === 'ring') {
