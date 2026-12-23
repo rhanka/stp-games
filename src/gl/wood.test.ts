@@ -11,11 +11,11 @@ const woods = (dark: boolean) => woodsOf({ dark } as Theme);
 const seen = (tone: Tone, ground: Tone['face']) => Math.max(contrast(tone.face, ground), contrast(tone.edge, ground));
 
 describe.each(LIGHTS)('the flat boards %s', (_name, dark) => {
-  const { planks, ink, walnut, hole, felt, feltDark, maple, frame, lacquer, ivory, ebony, red, yellow, brass, mark, markRim, alarm } = woods(dark);
+  const { planks, ink, walnut, hole, felt, feltDark, maple, frame, pale, lacquer, ivory, ebony, red, yellow, brass, mark, markRim, alarm } = woods(dark);
 
   it('writes in a readable colour on the table, on the frames and on the pieces', () => {
     for (const plank of planks) expect(contrast(ink, plank)).toBeGreaterThanOrEqual(4.5);
-    for (const tone of [frame, lacquer, ivory, ebony, yellow]) expect(contrast(tone.mark, tone.face)).toBeGreaterThanOrEqual(4.5);
+    for (const tone of [frame, pale, lacquer, ivory, ebony, yellow]) expect(contrast(tone.mark, tone.face)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(red.mark, red.face)).toBeGreaterThanOrEqual(3); // a sign, not a text
   });
 
