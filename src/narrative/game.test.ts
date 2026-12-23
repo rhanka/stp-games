@@ -415,3 +415,8 @@ it.each([true, false])('holds a question until its control has come, with the cl
   expect(all('div').some((one) => one.getAttribute('class') === 'n-dials')).toBe(comes);
   expect(all('div').some((one) => one.getAttribute('class') === 'n-options')).toBe(!comes);
 });
+
+it('keeps an hour on one line', async () => {
+  const { say } = await import('./parts');
+  expect(say({ fr: 'À 11 h, puis à 23 h 05 : 11 heures.', en: '' })).toBe('À 11\u00a0h, puis à 23\u00a0h\u00a005\u00a0: 11 heures.');
+});

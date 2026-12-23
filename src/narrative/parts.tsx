@@ -11,7 +11,8 @@ import { spokenText } from './texts';
 /** Units of the picture for one arrow key. */
 export const STEP = 12;
 
-export const say = (text: Parameters<typeof spokenText>[0]) => tied(spokenText(text));
+/** The hours too stay on one line: « 11 h » and « 23 h 12 ». */
+export const say = (text: Parameters<typeof spokenText>[0]) => tied(spokenText(text)).replace(/(?<=\d) (?=h(?!\p{L}))|(?<=\d h) (?=\d)/gu, '\u00a0');
 
 export interface Props extends PanelProps { table: Table }
 
