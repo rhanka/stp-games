@@ -1,7 +1,7 @@
 /** Every sentence of the game but those to read, in French and in English with the same keys. */
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
-import type { Level } from './rules';
+import type { Level, State } from './rules';
 import { capital, furnitureWords, isFeminine, type Lang, placeWords, type Spot, the, type Thing } from './words';
 
 export interface Texts {
@@ -16,6 +16,12 @@ export interface Texts {
   /** In the place of the name of the game, before "2/5". */
   page: string;
   pageOf: (page: number, pages: number) => string;
+  /** What to do, over the text of the first page. */
+  task: string;
+  /** The same where the text speaks of one thing only: over every page. */
+  only: string;
+  /** Over the page, when another thing takes the place of this one. */
+  alone: (thing: Thing) => string;
   chosen: (thing: Thing) => string;
   /** It was chosen, and is not any more. */
   stays: (thing: Thing) => string;
@@ -69,6 +75,9 @@ export const fr: Texts = {
   optionView: 'Vue',
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} sur ${pages}.`,
+  task: 'Lis et mets chaque chose à sa place.',
+  only: 'Une seule chose : trouve-la, place-la.',
+  alone: (thing) => `Une seule chose : ${the(thing, 'fr')} revient.`,
   chosen: (thing) => `${capital(the(thing, 'fr'))} : où va-t-${isFeminine(thing) ? 'elle' : 'il'} ?`,
   stays: (thing) => `${capital(the(thing, 'fr'))} reste où ${isFeminine(thing) ? 'elle' : 'il'} est.`,
   placed: 'C’est placé. Et le reste ?',
@@ -119,6 +128,9 @@ export const en: Texts = {
   optionView: 'View',
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} of ${pages}.`,
+  task: 'Read, and put things where they go.',
+  only: 'One thing only: find it, and place it.',
+  alone: (thing) => `Only one: ${the(thing, 'en')} is back.`,
   chosen: (thing) => `${capital(the(thing, 'en'))}: where does it go?`,
   stays: (thing) => `${capital(the(thing, 'en'))} stays where it is.`,
   placed: 'It is placed. What about the rest?',
@@ -152,3 +164,6 @@ export const en: Texts = {
 };
 
 export const texts = spoken({ fr, en });
+
+/** The line over the text of this page, or none. */
+export const taskOf = ({ task, only }: Texts, { at, pages }: Pick<State, 'at' | 'pages'>): string => (pages[at].level === 'indices' ? only : at === 0 ? task : '');

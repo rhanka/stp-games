@@ -226,14 +226,33 @@ button.g-capsule {
   align-content: start;
 }
 
+/* A game that has the whole stage of a screen held flat: the bar lies over its upper corners, with the capsule under the pause, then the message.
+   That of a lesson stays above. The places on the stage are those of `placeWide`, in placeBoard.ts. */
+.play-body:not(.play-lesson):has(.stage-wide) .play-bar {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+}
+
+.play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+  position: absolute;
+  top: calc(max(.75rem, env(safe-area-inset-top)) + 3.5rem);
+}
+
+.stage-wide .stage-message {
+  --g-fall: -.5rem;
+  align-content: start;
+  justify-items: start;
+}
+
 /* The button of the view is beside it on a phone: two lines still hold the longest message. */
-.stage-hands .stage-message .g-long,
-.stage-hands .stage-message .g-more {
+:is(.stage-hands, .stage-wide) .stage-message .g-long,
+:is(.stage-hands, .stage-wide) .stage-message .g-more {
   padding-inline: .5rem;
   font-size: .875rem;
 }
 
-.stage-hands .stage-message .g-more {
+:is(.stage-hands, .stage-wide) .stage-message .g-more {
   padding-inline: 0;
 }
 
@@ -264,6 +283,82 @@ button.g-capsule {
 .g-toast .g-more {
   color: var(--st-semantic-game-ivory-textSoft);
   font: 400 .9375rem/1.125rem var(--st-font-sans);
+}
+
+/* The words of the voice, at the top of the stage, whatever the place of the message: its band is too low for them, and under a box it is near the
+   buttons. Beside the box when it leaves room at its left, as on any screen held flat: placeBoard.ts. Else over the sky of the scene, and a game
+   that speaks keeps what is to be touched under it: docs/VOICE.md. */
+.stage .stage-message:has(.g-paper) {
+  top: 0 !important; /* over what GameCanvas.tsx writes for the message */
+  height: auto !important;
+  align-content: start;
+}
+
+.g-told {
+  display: contents;
+}
+
+.g-paper {
+  position: relative;
+  box-sizing: border-box;
+  max-width: min(100%, 26rem);
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 6px 36px 6px 12px; /* not larger with the text: the words need the room */
+  border: 0;
+  border-radius: .75rem;
+  background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
+  color: var(--st-semantic-game-ivory-text);
+  font: 700 .9375rem/1.1875rem var(--st-semantic-game-font-label);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.stage-beside .g-paper {
+  justify-self: start;
+  max-width: min(17rem, var(--g-beside));
+}
+
+.g-paper > span,
+.g-paper > small {
+  display: block;
+}
+
+.g-paper > small {
+  font: 400 .875rem/1.125rem var(--st-font-sans);
+}
+
+.g-paper > svg {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+}
+
+/* Five lines over the thought of Écris, et hop ! on the smallest phone. */
+@media (max-width: 359px) {
+  .g-paper {
+    font-size: .875rem;
+    line-height: 1.0625rem;
+  }
+
+  .g-paper > small {
+    line-height: 1.0625rem;
+  }
+}
+
+/* The two buttons at the right stay together. */
+.play-bar:has(.g-listen) .g-capsule {
+  margin-inline: auto;
+}
+
+.play-bar:has(.g-listen) .g-capsule-name {
+  font-size: max(.75rem, min(.9375rem, (100vw - 13.75rem) * 1.8 / var(--g-letters, 10)));
 }
 
 /* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
@@ -620,6 +715,41 @@ button.g-capsule {
 }
 
 /* 8. Larger screens, then motion */
+
+/* Two thumbs on a large screen: nothing lies over the scene. The places on the stage are in placeBoard.ts, which asks the same questions of the screen.
+   A tablet held upright: the message is in the bar, between the capsule and the button. */
+@media (min-width: 44rem) and (max-aspect-ratio: 1/1) {
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule {
+    margin-right: auto;
+  }
+
+  .play-body:not(.play-lesson) .stage-hands .stage-message {
+    align-content: center;
+  }
+}
+
+/* A wide one: the scene has all the height. The bar is on both sides, and the capsule is under the pause. */
+@media (min-aspect-ratio: 6/5) {
+  .play-body:not(.play-lesson):has(.stage-hands) .play-bar {
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+  }
+
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule {
+    position: absolute;
+    top: calc(max(.75rem, env(safe-area-inset-top)) + 3.5rem);
+    max-width: min(17rem, 50vw - 29vh); /* up to the frame of the game */
+  }
+
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule-name {
+    font-size: max(.75rem, min(.9375rem, (50vw - 29vh - 1.5rem) * 1.8 / var(--g-letters, 10)));
+  }
+
+  .play-body:not(.play-lesson) .stage-hands .stage-message {
+    justify-items: start;
+  }
+}
 
 @media (min-width: 40rem) {
   .play-ground {

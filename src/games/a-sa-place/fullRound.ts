@@ -3,7 +3,7 @@ import type { Rect } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { CHECK, SPOT_RECTS, trayRect, VIEW } from './room';
 import { check, createRound, isDone, type Level, missing, pageOf, place, sentencesOf, start, type State } from './rules';
-import { texts } from './texts';
+import { taskOf, texts } from './texts';
 import { say, textOf } from './words';
 
 /** Seconds of play that the script takes at most, with its touches: measured by e2e/plays.unit.ts. */
@@ -18,9 +18,9 @@ export interface Tap {
   then?: string;
 }
 
-/** What is said when a page opens: its number, and its whole text. */
+/** What is said when a page opens: what to do, its number, and its whole text. */
 export const opening = (state: State): string =>
-  `${texts.pageOf(state.at + 1, state.pages.length)} ${sentencesOf(state).map((sentence) => textOf(say(sentence, texts.lang))).join(' ')}`;
+  `${taskOf(texts, state) && `${taskOf(texts, state)} `}${texts.pageOf(state.at + 1, state.pages.length)} ${sentencesOf(state).map((sentence) => textOf(say(sentence, texts.lang))).join(' ')}`;
 
 /** Every thing at its place, page after page, then the check. */
 export function fullRound(seed: number, level: Level): Tap[] {

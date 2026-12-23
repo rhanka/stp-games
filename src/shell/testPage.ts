@@ -89,6 +89,13 @@ export class FakeElement extends FakeNode {
     return all(tag, this).filter((element) => name === undefined || element.getAttribute(name) === value);
   }
   querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
+  /** Only `.name`, a class. */
+  closest(selector: string) {
+    const isOne = (node: FakeNode) => node instanceof FakeElement && (node.getAttribute('class') ?? '').split(' ').includes(selector.slice(1));
+    let node: FakeNode | null = this;
+    while (node && !isOne(node)) node = node.parentNode;
+    return node;
+  }
   showModal() { this.setAttribute('open', ''); }
   /** Also what Escape does. A browser sends the event a little later. */
   close() {

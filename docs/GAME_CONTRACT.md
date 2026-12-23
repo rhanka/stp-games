@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
@@ -37,12 +38,13 @@ export type InputEvent =
 
 export interface GameMeta {
   id: string;                       // equals the directory name
-  title: string;                    // French UI title, original name
-  summary: string;                  // one French sentence
-  learning: string;                 // educational intent, French
-  rules: Words[];                   // short French rules; Words: src/core/words.ts, see Help
+  title: string;                    // in the language of the page, like every text; an original name, never a brand
+  summary: string;                  // one sentence
+  learning: string;                 // educational intent
+  rules: Words[];                   // short rules; Words: src/core/words.ts, see Help
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
+  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
@@ -60,7 +62,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
-  text: string;                     // one French sentence, 60 characters at most
+  text: string;                     // one sentence, 60 characters at most in French
   keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units of the 2D view
@@ -92,6 +94,14 @@ export interface GameContext {
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
+/** The box of a game now, in logical units. */
+export interface GameShape {
+  readonly width: number;
+  readonly height: number;
+  readonly wide: boolean;                   // the whole stage of a screen held flat; false: the box is `meta.view`
+  readonly over: { readonly left: number; readonly right: number }; // how far down the pieces of the page go in the two upper corners
+}
+
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`. */
 export interface GameView {
   readonly shown: ReadonlySignal<ShownView>;
@@ -101,13 +111,16 @@ export interface GameView {
 }
 
 export interface GameInstance {
-  status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
+  status: ReadonlySignal<string>;           // shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
-  hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  hint?: ReadonlySignal<string>;            // help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
+  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -143,8 +156,9 @@ export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
-  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
+  voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
 
@@ -181,6 +195,28 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
   `parts/<value>.ts` whose default export the round receives as `ctx.part`. The game itself imports none of them, except types. The shell loads
   the part when the player chooses it, and starts the round once it is there. 15 kB compressed at most for each one, beside the 40 kB of the game.
 
+## Texts, in two languages
+
+All the texts of a game are in its `texts.ts`, in French and in English, and nowhere else in its code:
+
+```ts
+import { spoken } from '../../core/i18n';
+
+export const fr = { title: 'Serpent', eaten: (count: number) => `Pommes : ${count}` };
+export const en: typeof fr = { title: 'Hungry Snake', eaten: (count) => `Apples: ${count}` };
+export const texts = spoken({ fr, en });
+```
+
+- The language never changes while the page lives: another choice in the settings loads it again. So `texts` can be read once, at the top of a module.
+- `id`, values of the options, results and saved things are the same in both languages. Only what is read changes.
+- French writes a space before `:`, `;`, `!` and `?`, English does not: a sign belongs to the text, never to the code that puts two texts together.
+- A game whose words are read or written has the option `langue`, whose default is `language`: the words follow the page until the player chooses.
+- English is simple, says "you", and prefers a spelling that Canada and Great Britain share. Its titles and the names of its options and choices are never longer than the longest French ones.
+- Scores have no separator of thousands. Dates and sizes use `Intl` with `locale()`.
+- `src/shell/bothLanguages.test.ts` plays the first moments of every game in both languages: no text missing, none left in the other one as far as its lists of words can tell, a message of two lines at most.
+  It limits the length of titles, options and choices, not that of rules and summaries. A title that is the same in both languages is in `src/shell/sameTitles.ts`.
+  `e2e/language.spec.ts` measures the words of the page and of the start of a round on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
+
 ## Help
 
 - "Comment jouer", on the game page and in the pause panel, plays `meta.tutorial` in the real game, or shows the rules when there
@@ -213,6 +249,21 @@ Run npm commands one at a time across lanes: `flock ~/.cache/stp-games.lock npm 
 No container, no watch process left running, no browser bench unless the task asks for one check.
 Commit messages are in English and carry no attribution to an AI or an agent.
 
+## Wide screens
+
+A tablet or a computer held flat shows an upright box as a band in the middle. A new game has `meta.wide`, and is told the shape of its box:
+
+- In 3D the scene goes to the edges of the screen, with no band and no frame, and the camera frames what is played as large as the stage allows.
+  In 2D and on a board, what is played has the full height, and the score, the buttons, the tray, the reserve and the messages go to the sides.
+- What is played takes at least 45 % of the stage at 1280 x 800, 1280 x 720 and 1024 x 768. `src/shell/wide.test.ts` holds it for the
+  whole catalogue. A game whose playing area is truly tall has the full height and a living scenery with its panels at the sides.
+- The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
+- **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
+  the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
+- An upright screen keeps `meta.view`, with exactly the same picture.
+
+[WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
+
 ## 2D and 3D (v0.1)
 
 Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
@@ -220,7 +271,8 @@ meshes, orthographic or perspective camera, moods (linear light, tone curve, bac
 A game with a `render3d` gives the shared renderer in its module, `scene: SceneRenderer`: this import loads it with the game, since it is not in
 the page ([LOADING.md](LOADING.md)). A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
-The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out.
+The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out,
+or the stage itself on a screen held flat, for a game with `meta.wide`.
 Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
 neutral light, where a level face has the colour of the theme.
 When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.

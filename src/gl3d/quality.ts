@@ -23,11 +23,25 @@ export const QUALITIES: Readonly<Record<Level, Quality>> = {
   /** For a device without a graphics card, where every lit pixel is worked out by the processor. */
   plain: { lit: false, taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
 };
+/** What the player asks for: what the device can hold, the richest picture, or a light one. */
+export type ImageChoice = 'auto' | 'belle' | 'fluide';
+/** Chooses the level of a view from the times of its frames. */
+export interface Meter {
+  readonly level: Level;
+  /** Undefined: `auto`. */
+  image?: ImageChoice;
+  /** At the start of a round. Both return true when the level has changed. */
+  begin(): boolean;
+  add(interval: number, work?: number): boolean;
+  /** At the end of a round, or of the view. */
+  end(): void;
+}
+
 /** From the lightest to the richest. */
-const LEVELS: readonly Level[] = ['plain', 'low', 'medium', 'high'];
+export const LEVELS: readonly Level[] = ['plain', 'low', 'medium', 'high'];
 
 /** Pixels of the canvas, at most. */
-const MOST_PIXELS = 1_100_000;
+export const MOST_PIXELS = 1_100_000;
 
 /** Device pixels per CSS pixel of a scene. Never under the ones of a plain screen: texts are drawn on the same canvas. */
 export function pixelRatioFor({ pixelRatio }: Quality, cssWidth: number, cssHeight: number, device: number): number {
@@ -86,9 +100,9 @@ interface Kept {
   held: number;
 }
 const NEW: Kept = { level: 'high', since: 0, last: null, best: null, falls: 0, wait: 0, held: 0 };
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
+export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-const pageStore = (): Store | null => {
+export const pageStore = (): Store | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -185,7 +199,8 @@ export class WorkClock {
  * a few long frames is for this round only, until the device proves slow there too, or falls again in the next one: a good device that had
  * a bad start finds its level again.
  */
-export class QualityMeter {
+export class QualityMeter implements Meter {
+  image?: ImageChoice;
   private readonly store: Store | null;
   private readonly now: () => number;
   private kept: Kept;
@@ -216,12 +231,14 @@ export class QualityMeter {
   }
 
   get level(): Level {
-    return this.current;
+    const { image } = this;
+    return image === 'belle' ? 'high' : image === 'fluide' && LEVELS.indexOf(this.current) > 1 ? 'low' : this.current;
   }
 
   /** At the start of a round, before its first frame. Returns true when the level is no longer the one of the view. */
   begin(): boolean {
     this.end();
+    if (this.image && this.image !== 'auto') return false; // the player has chosen
     const { kept } = this;
     const shown = this.current;
     this.current = kept.level;
@@ -250,7 +267,7 @@ export class QualityMeter {
    * when the level has just gone down.
    */
   add(interval: number, work?: number): boolean {
-    if (!(interval > 0)) return false;
+    if (!(interval > 0) || this.level !== this.current) return false;
     const milliseconds = costOf(interval, work);
     if (!this.sure) {
       this.late = Math.max(0, this.late + (milliseconds > SLOW ? 1 : -1));

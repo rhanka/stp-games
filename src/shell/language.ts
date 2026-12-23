@@ -36,6 +36,8 @@ export function takeLanguage(): Language {
   const chosen = parseChoice(read()) ?? languageOf(navigator.languages ?? [navigator.language]);
   speak(chosen);
   document.documentElement.lang = chosen;
+  // The name of the app on a home screen. The link is not in index.html: the browser would read the name of the other language first.
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: chosen === 'fr' ? './manifest.webmanifest' : `./manifest.${chosen}.webmanifest` }));
   return chosen;
 }
 

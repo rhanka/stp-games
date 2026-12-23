@@ -19,6 +19,11 @@ Without the parameter, the code is not even downloaded: the service worker does 
 So it needs a connection, and the site at its current version. When it cannot load, the console says so and the app starts without it;
 after a deployment, close every tab of the site, or accept the update on the catalogue, then open the address again.
 
+## Count the pictures of a game
+
+`?debug=images`, before the `#` too, shows a small counter at the foot of the screen, made to be photographed: pictures per second, the longest frame of the last five
+seconds, the level, then the size of the canvas and its pixels for one of the page, and that of the scene when it has fewer pixels. It counts the frames that the game draws: a round that waits draws none.
+
 ## Rules
 
 Lengths are judged at 360 x 640, whatever the screen, so one frame always gets one verdict.

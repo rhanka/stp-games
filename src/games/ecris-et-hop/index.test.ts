@@ -8,10 +8,10 @@ import { placeBoard, TOAST } from '../../shell/placeBoard';
 import { TOYS } from './art';
 import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
-import { againRect, boxRects, BUTTONS, FRAME, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
-import { clear, createRound, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
+import { againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
 import { asked, en, fr } from './texts';
-import { boundsOf } from './view';
+import { ASKS, boundsOf } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 
 const { meta } = module;
@@ -20,7 +20,7 @@ const LANGS = ['fr', 'en'] as const;
 const create = (options: Record<string, string>, seed = 1, prepared?: string) => module.create(createTestContext({ seed, meta, options, prepared }));
 const middle = (rect: { x: number; y: number; width: number; height: number }) => [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
 const seconds = (game: GameInstance, limit: number) => advance(game, limit) / 60;
-/** A game in front of an obstacle, with the pieces in the order of the content. */
+/** A game in front of an obstacle, with the pieces in the order of the content. The bubble of the first snail is open, as in the tutorial. */
 const at = (obstacle: (typeof OBSTACLES)[number], lang: Lang = 'fr', vue = '3d') => create({ langue: lang, vue }, 1, `${obstacle}|${trayOf(lang, obstacle).pieces.join(',')}|0`);
 const touchPieces = (game: GameInstance, word: string, pieces: readonly string[]) => {
   for (const part of partsOf(word)) tap(game, ...middle(trayRect(pieces.indexOf(part), pieces.length)));
@@ -30,7 +30,7 @@ const say = (game: GameInstance, obstacle: (typeof OBSTACLES)[number], word: str
   tap(game, ...middle(BUTTONS.go));
   return game.status.value;
 };
-/** What the status says in front of an obstacle: its question, and the first thing that helps. */
+/** What the status says in front of an obstacle once the bubble is open: its question, and the first thing that helps. */
 const asks = (obstacle: (typeof OBSTACLES)[number], lang: Lang = 'fr', word = trayOf(lang, obstacle).helps[0]) =>
   `${fr.thinks(fr.obstacles[obstacle], thingOf(lang, joined(partsOf(word)))!, lang)} ${partsOf(word).length === 3 ? 'Trois' : 'Deux'} morceaux.`;
 const said = (game: GameInstance) => {
@@ -79,8 +79,8 @@ describe('a full round', () => {
     let state = start(createRound(createRandom(seed), level, 'fr'));
     while (!isDone(state)) {
       const pieces = piecesOf(state);
-      const rows = rowsOf(pieces.length);
-      press(game, 'down'); // shows the focus on the first piece, under the thought
+      const rows = rowsOf(pieces.length, false);
+      press(game, 'down'); // shows the focus on the first piece, under the bubble
       let [row, column] = [1, 0];
       const go = (target: Target) => {
         const to = rows.findIndex((targets) => targets.some((one) => same(one, target)));
@@ -121,7 +121,7 @@ describe('a full round', () => {
             r3.record(game);
             advance(game, 0.1);
           }
-          expect(game.status.value).toBe(asks('nuit', lang));
+          expect(game.status.value).toBe(fr.obstacles.nuit);
         }
       }
     }
@@ -271,7 +271,7 @@ describe('the thought of the snail', () => {
     for (const call of own.slice(drawn + (written ? 1 : 0))) expect(apart(box, covers(call)), `${where}: ${call.method} over the bubble`).toBe(true);
   };
 
-  it.each(LANGS.flatMap((lang) => LEVELS.map((level) => [lang, level] as const)))('is there in %s at level %s, in front of every obstacle, from the arrival to the right answer', (lang, level) => {
+  it.each(LANGS.flatMap((lang) => LEVELS.map((level) => [lang, level] as const)))('is there in %s at level %s, in front of every obstacle, from the hint to the right answer', (lang, level) => {
     for (const vue of ['3d', '2d']) {
       const seen = new Set<string>();
       // The first obstacle of a round can have one snail only: the second round begins with another one.
@@ -308,13 +308,16 @@ describe('the thought of the snail', () => {
             state = hop(state).state;
           };
           seen.add(`${obstacle} ${state.passed}`);
+          expect(game.status.value).toBe(state.passed > 0 ? fr.second : fr.obstacles[obstacle]);
+          tap(game, ...middle(HINT));
+          state = ask(state)!;
           expect(game.status.value).toContain(thoughtOf(state).thing.word);
           expect([game.written!.value, game.hint!.value]).toEqual([true, state.passed > 0 ? fr.second : fr.obstacles[obstacle]]);
           // Not one frame is without it: a letter can be picked from the first one.
-          for (const still of [false, true]) check('on the first frame', still);
+          for (const still of [false, true]) check('just after the hint', still);
           for (let i = 0; i < 6; i++) {
             advance(game, 0.1);
-            check('while the snail comes');
+            check('a little later');
           }
           advance(game, 40);
           check('after 40 s');
@@ -374,11 +377,18 @@ describe('the thought of the snail', () => {
       return now.phase === 'playing' ? now.game.status.value : '';
     };
     const first = status();
-    const [x, y] = middle(thoughtRect(null));
-    for (const phase of ['down', 'up'] as const) session.input({ type: 'pointer', phase, x, y });
+    session.change({ vue: '2d' });
+    expect(status()).toBe(first); // still closed
+    const [x, y] = middle(HINT);
+    const touch = () => { for (const phase of ['down', 'up'] as const) session.input({ type: 'pointer', phase, x, y }); };
+    touch();
+    const opened = status();
+    expect(opened).toContain(first);
+    touch();
     const chosen = status();
-    expect(chosen).not.toBe(first);
-    for (const vue of ['2d', '3d']) {
+    expect(chosen).not.toBe(opened);
+    expect(chosen).toContain('L’escargot pense à');
+    for (const vue of ['3d', '2d']) {
       session.change({ vue });
       expect(status()).toBe(chosen);
     }
@@ -398,7 +408,7 @@ describe('the thought of the snail', () => {
     expect(said(game)).toContain('bateau');
   });
 
-  it('hides once the answer is given, and is back on the first frame on which a letter can be picked', () => {
+  it('hides once the answer is given, and a closed bubble is there on the first frame on which a letter can be picked', () => {
     const shown = (game: GameInstance, reducedMotion = false) => {
       const r = createRecordingRenderer({ ...VIEW, reducedMotion });
       game.render(r);
@@ -425,6 +435,229 @@ describe('the thought of the snail', () => {
   });
 });
 
+describe('the hint', () => {
+  const picture = (game: GameInstance, reducedMotion = false) => {
+    const r = createRecordingRenderer({ ...VIEW, reducedMotion });
+    game.render(r);
+    return r.calls;
+  };
+  const isClosed = (game: GameInstance) => said(game).includes(fr.idea);
+  const open = (game: GameInstance) => tap(game, ...middle(HINT));
+  /** The round of the rules, beside the game: nothing in a test says the answer but this. */
+  const pair = (options: Record<string, string> = {}, seed = 3) => {
+    const { niveau = 'libre', langue = 'fr' } = options;
+    return { game: create(options, seed), state: start(createRound(createRandom(seed), niveau as Level, langue as Lang)) };
+  };
+  const writes = (game: GameInstance, state: State, word = wanted(state)): State => {
+    const pieces = piecesOf(state);
+    const picked = partsOf(word).map((part) => pieces.indexOf(part));
+    for (const index of picked) tap(game, ...middle(trayRect(index, pieces.length)));
+    tap(game, ...middle(BUTTONS.go));
+    return hop({ ...state, picked }).state;
+  };
+
+  it('comes at 10 s of play and not a step before, touches or not', () => {
+    for (const touches of [false, true]) {
+      const { game, state } = pair();
+      const question = fr.obstacles[state.round.trays[0].obstacle];
+      const heard: string[] = [];
+      const stop = game.status.subscribe((status) => void heard.push(status));
+      for (let step = 1; step < HINT_AFTER * 60; step++) {
+        advance(game, STEP);
+        if (touches && step % 60 === 0) tap(game, ...middle(trayRect(0, 6)));
+        if (!isClosed(game)) throw new Error(`open after ${step} steps`);
+      }
+      expect(heard).toEqual([question]);
+      advance(game, STEP);
+      expect(isClosed(game)).toBe(false);
+      expect(heard).toEqual([question, asked(question, thoughtOf(state), 'fr')]);
+      // It stays, and is not said again.
+      advance(game, 30);
+      expect(isClosed(game)).toBe(false);
+      expect(heard).toHaveLength(2);
+      stop();
+    }
+  });
+
+  it('does not count a pause', () => {
+    const session = createSession(module, { seed: () => 3 });
+    session.start({ vue: '2d' });
+    const now = session.state.value;
+    if (now.phase !== 'playing') throw new Error(now.phase);
+    const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) session.tick(STEP); };
+    run(9.5);
+    session.pause(); // what a hidden page does too: src/shell/PlayScreen.tsx
+    run(60);
+    expect(isClosed(now.game)).toBe(true);
+    session.resume();
+    run(0.4);
+    expect(isClosed(now.game)).toBe(true);
+    run(0.2);
+    expect(isClosed(now.game)).toBe(false);
+    session.stop();
+  });
+
+  it('starts again for the next snail, once it is there, and for the next obstacle', () => {
+    const { game, state: first } = pair({ niveau: 'deux' });
+    let state = first;
+    for (const seen of ['second snail', 'next obstacle']) {
+      advance(game, 8);
+      state = writes(game, state);
+      expect(isClosed(game), seen).toBe(false); // on its way
+      let steps = 0;
+      while (!game.written!.value) steps += advance(game, STEP);
+      expect(steps).toBeLessThan(200);
+      expect([isClosed(game), game.status.value]).toEqual([true, state.passed > 0 ? fr.second : fr.obstacles[state.round.trays[state.at].obstacle]]);
+      advance(game, HINT_AFTER);
+      expect(isClosed(game), `${seen}: its coming in does not count`).toBe(true);
+      advance(game, 0.6);
+      expect(isClosed(game), seen).toBe(false);
+    }
+  });
+
+  it('is given by the closed bubble to a finger, to the keyboard, and to nobody twice; it costs nothing', () => {
+    for (const keyboard of [false, true]) {
+      const { game, state } = pair();
+      if (keyboard) {
+        press(game, 'down');
+        press(game, 'up');
+        expect(game.status.value).toBe('Bouton Indice.');
+        press(game, 'primary');
+      } else open(game);
+      expect(isClosed(game)).toBe(false);
+      expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(ask(state)!), 'fr'));
+      expect([game.score.value, game.hint!.value]).toEqual([0, fr.obstacles[state.round.trays[0].obstacle]]);
+      if (keyboard) {
+        // The focus is on the open bubble: Enter asks for another idea.
+        const before = game.status.value;
+        press(game, 'primary');
+        expect(game.status.value).not.toBe(before);
+        press(game, 'down');
+        expect(game.status.value).toMatch(/^Morceau/);
+      }
+      writes(game, ask(state)!);
+      expect(game.score.value).toBe(1);
+    }
+  });
+
+  it('that opens under the finger is not taken for a wish of another idea', () => {
+    const { game, state } = pair();
+    const [x, y] = middle(HINT);
+    advance(game, 9.9);
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    advance(game, 0.2);
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(state), 'fr'));
+  });
+
+  it('comes at once with a mistake, and is said after it', () => {
+    const { game, state } = pair({ langue: 'fr' });
+    const pieces = piecesOf(state);
+    const pairs = pieces.flatMap((a) => pieces.filter((b) => b !== a).map((b) => [a, b]));
+    const wrong = pairs.find((pieces) => write('fr', state.round.trays[0], pieces).kind === 'nothing')!;
+    const after = writes(game, state, wrong.join('-'));
+    expect(isClosed(game)).toBe(false);
+    expect(said(game)).toContain(thoughtOf(after).thing.word);
+    expect(game.status.value).toBe(fr.nothing);
+    advance(game, 3.6);
+    expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(after), 'fr'));
+  });
+
+  it.each(LANGS.flatMap((lang) => LEVELS.map((level) => [lang, level] as const)))('keeps the answer in %s at level %s until then: picture, boxes, status, help, voice and keys', (lang, level) => {
+    for (const vue of ['2d', '3d']) {
+      const boxes = new Set<number>();
+      for (const seed of [1, 2, 3]) {
+        const { game, state: first } = pair({ niveau: level, langue: lang, vue }, seed);
+        let state = first;
+        while (!isDone(state)) {
+          const { obstacle } = state.round.trays[state.at];
+          const words = THINGS[lang].map(({ word }) => word);
+          const question = state.passed > 0 ? fr.second : fr.obstacles[obstacle];
+          const pieces = piecesOf(state);
+          const texts = new Set<string>();
+          const look = () => {
+            for (const text of [game.status.value, game.hint!.value, ...(['fr', 'en'] as const).flatMap((one) => game.task!()[one])]) texts.add(text);
+            const drawn = said(game);
+            expect(drawn).toContain(fr.idea);
+            expect(drawn.filter((text) => words.includes(text) && !pieces.includes(text) && !state.here.some(({ word }) => word === text))).toEqual([]);
+          };
+          look();
+          expect([game.status.value, game.hint!.value]).toEqual([question, question]);
+          boxes.add(countBoxes(game));
+          for (const [index] of [...pieces.entries()].slice(0, 2)) {
+            tap(game, ...middle(trayRect(index, pieces.length)));
+            look();
+            expect(game.status.value).toBe(question);
+          }
+          boxes.add(countBoxes(game));
+          tap(game, ...middle(BUTTONS.clear));
+          for (const action of ['down', 'up', 'up', 'down', 'left', 'down', 'down', 'right'] as const) {
+            press(game, action);
+            look();
+          }
+          for (const text of texts) for (const word of words) if (!pieces.includes(word)) expect(text.toLowerCase().split(/[^\p{L}]+/u), text).not.toContain(word);
+          state = writes(game, state);
+          advance(game, 3.1);
+        }
+      }
+      expect([...boxes], 'two boxes, whatever the word').toEqual([2]);
+    }
+  });
+  /** On the rail, in the flat view: three pieces of the same row are never drawn at this height. */
+  const countBoxes = (game: GameInstance) => {
+    const top = boxRects(2)[0].y;
+    const flat = picture(game).filter(({ method, args }) => method === 'rect' && args[1] === top && args[3] === boxRects(2)[0].height && Number(args[2]) < 200).length;
+    if (flat > 0) return flat;
+    const r3 = createRecordingRenderer3D({ ...VIEW, reducedMotion: true }).record(game);
+    return r3.shapes().filter(({ size, position }) => Math.abs(size[1] - 0.03) < 1e-4 && Math.abs(position[1] + 0.2) < 0.01 && size[0] > 1).length / 2;
+  };
+
+  it('is a button of 44 px on every screen, under the message, that says Indice under a large question mark', () => {
+    for (const [width, height] of [[320, 568], [360, 640], [740, 360], [1024, 768], [1280, 800]]) {
+      const stage = { width: width - 24, height: height - 84 };
+      const { scale, top, message } = placeBoard(stage, VIEW);
+      expect(Math.min(HINT.width, HINT.height) * scale, `${width}x${height}`).toBeGreaterThanOrEqual(44);
+      const over = message.height < TOAST ? 32 : message.top + message.height;
+      expect(HINT.y * scale + top, `${width}x${height}`).toBeGreaterThanOrEqual(over);
+    }
+    expect(targetAt(...middle(HINT), 8, 0, 2, HINT)).toEqual({ kind: 'hint' });
+    expect(targetAt(...middle(againRect(HINT)), 8, 0, 2, HINT)).toBeNull(); // no arrow yet
+    for (const vue of ['2d', '3d']) {
+      const { game } = pair({ vue });
+      const mark = (reducedMotion: boolean) => picture(game, reducedMotion).filter(({ method, args }) => method === 'text' && args[0] === '?').map(({ args }) => args.slice(1, 4).map(Number));
+      const still = mark(true);
+      expect(still).toHaveLength(1);
+      const [[x, y, size]] = still;
+      expect([x, size]).toEqual([THOUGHT.x, ASKS.size]);
+      // Large, whole on its button, and over the word.
+      expect(size).toBeGreaterThanOrEqual(2 * 18);
+      expect(y - size * 0.4).toBeGreaterThan(HINT.y);
+      const [word] = picture(game, true).filter(({ method, args }) => method === 'text' && args[0] === fr.idea);
+      expect(Number(word.args[2]) - 18 * 0.4).toBeGreaterThan(y + size * 0.4);
+      const seen = new Set<number>();
+      for (let i = 0; i < 40; i++) {
+        advance(game, 0.1);
+        expect(mark(true)).toEqual(still);
+        const [[swayed, level]] = mark(false);
+        expect(Math.abs(swayed - x)).toBeLessThanOrEqual(ASKS.sway);
+        expect(level).toBe(y);
+        seen.add(Math.sign(Math.round(swayed - x)));
+      }
+      expect(seen).toEqual(new Set([-1, 0, 1]));
+    }
+    expect([fr.idea, en.idea]).toEqual(['Indice', 'Hint']);
+    for (const idea of [fr.idea, en.idea]) expect(textWidth(idea, 18)).toBeLessThan(HINT.width - 18);
+  });
+
+  it('is told by one rule in each language, to a finger and to the keys', () => {
+    for (const [t, says] of [[fr, /« Indice ».*dix secondes/], [en, /“Hint”.*ten seconds/]] as const) {
+      const rules = t.rules.filter((rule) => says.test(String(rule)));
+      expect(rules).toHaveLength(1);
+      for (const side of rules[0]) expect(side).toMatch(says);
+    }
+  });
+});
+
 describe('mistakes', () => {
   it('shows what was really written, and the snail still waits', () => {
     const game = at('riviere');
@@ -438,7 +671,7 @@ describe('mistakes', () => {
     expect(say(game, 'riviere', 'ba-teau')).toBe('Un bateau ! Ça marche.');
     advance(game, 4);
     expect(game.score.value).toBe(before); // the snail goes past, without the star
-    expect(game.status.value).toBe(asks('nuit'));
+    expect(game.status.value).toBe(fr.obstacles.nuit);
   });
 
   it('shows the star of an obstacle passed without a wrong word', () => {
@@ -587,12 +820,16 @@ it('plays the tutorial of each language on pieces of that language', () => {
       const pieces = list.split(',');
       expect(options).toEqual({ langue: t.lang });
       expect([...pieces].sort()).toEqual([...trayOf(t.lang, obstacle as 'mur').pieces].sort());
-      if (i === 4) {
+      if (i === 0) {
+        expect(target).toEqual(HINT);
+        continue;
+      }
+      if (i === 5) {
         expect(target).toEqual(thoughtRect(null));
         continue;
       }
       const named = /(?:touche|tap) [«“] ?([^ »”]+)/.exec(text)![1];
-      if (i !== 2) expect(target).toEqual(trayRect(pieces.indexOf(named), pieces.length));
+      if (i !== 3) expect(target).toEqual(trayRect(pieces.indexOf(named), pieces.length));
     }
   }
 });
@@ -604,25 +841,30 @@ it('completes the tutorial by touch and by keyboard', () => {
     const { options, prepared } = meta.tutorial![index].start!;
     return module.create({ ...createTestContext({ meta, options }), prepared, did: (action) => done.push(action) });
   };
-  const first = step(0);
+  const hint = step(0);
+  for (const key of ['down', 'up', 'primary'] as const) press(hint, key);
+  const first = step(1);
   for (const key of ['down', 'right', 'primary'] as const) press(first, key);
-  const second = step(1);
+  const second = step(2);
   for (const key of ['down', 'down', 'primary'] as const) press(second, key);
-  const third = step(2);
+  const third = step(3);
   for (const key of ['down', 'down', 'down', 'right', 'primary'] as const) press(third, key);
-  const fourth = step(3);
+  const fourth = step(4);
   for (const key of ['down', 'down', 'right', 'right', 'primary'] as const) press(fourth, key);
-  const fifth = step(4);
+  const fifth = step(5);
   for (const key of ['down', 'up', 'primary'] as const) press(fifth, key);
-  expect(done).toEqual(['start', 'word', 'hop', 'word', 'think']);
+  expect(done).toEqual(['hint', 'start', 'word', 'hop', 'word', 'think']);
   // Another piece is no beginning of a word that helps, and "bapeau" is no word: the step waits, however long.
-  const wrong = step(0);
+  const patient = step(0);
+  advance(patient, 40);
+  expect(patient.status.value).toBe(fr.obstacles.riviere);
+  const wrong = step(1);
   tap(wrong, ...middle(trayRect(0, 8)));
   advance(wrong, 3);
-  const other = step(1);
+  const other = step(2);
   tap(other, ...middle(trayRect(6, 8)));
   advance(other, 3);
-  expect(done).toHaveLength(5);
+  expect(done).toHaveLength(6);
 });
 
 describe('layout', () => {
@@ -701,7 +943,7 @@ describe('drawing', () => {
         const writes = (word: string) => {
           const pieces = piecesOf(state);
           tap(game, ...middle(BUTTONS.clear));
-          for (const slot of state.picked) void slot, tap(game, ...middle(boxRects(Math.max(thoughtOf(state).pieces, state.picked.length))[0]));
+          for (const slot of state.picked) void slot, tap(game, ...middle(boxRects(Math.max(boxesOf(state), state.picked.length))[0]));
           state = { ...state, picked: [] };
           for (const part of partsOf(word)) {
             tap(game, ...middle(trayRect(pieces.indexOf(part), pieces.length)));
@@ -758,7 +1000,7 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const statuses = [
       ...Object.values(t.obstacles), t.real, t.rare, t.nothing, t.backwards, t.again, t.accent('château'), t.empty, t.alone, t.full, t.second, t.arrived,
-      ...LANGS.flatMap((lang) => TRAYS[lang].flatMap(({ pieces, extra }) => [...pieces, extra].map((piece) => t.atPiece(piece, true)))), t.atButton(t.clear), t.atButton(t.go), t.atThought, t.only, t.boxes(2), t.boxes(3),
+      ...LANGS.flatMap((lang) => TRAYS[lang].flatMap(({ pieces, extra }) => [...pieces, extra].map((piece) => t.atPiece(piece, true)))), t.atButton(t.clear), t.atButton(t.go), t.atButton(t.idea), t.atThought, t.only, t.boxes(2), t.boxes(3),
       ...LANGS.flatMap((lang) => THINGS[lang].map((thing) => t.helps(thing, lang))), ...LANGS.flatMap((lang) => THINGS[lang].map((thing) => t.thinks('', thing, lang).trim())),
       ...LANGS.flatMap((lang) => THINGS[lang].filter(({ word }) => TRAYS[lang].some(({ appears }) => appears.some((one) => write(lang, trayOf(lang, 'riviere'), partsOf(one)).word === word))).map((thing) => t.appears(thing, lang))),
     ];

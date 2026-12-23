@@ -4,14 +4,14 @@ import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
-import { type Level, pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
+import { type ImageChoice, type Level, type Meter, pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
 import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_LIGHTS, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
-import type { Area, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
+import type { Area, Camera, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
 export { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './scene';
 
@@ -33,7 +33,7 @@ let noise: Uint8Array | null = null;
 const FAR_AWAY = 1e6;
 
 /** Copies the instances of a batch when they differ from the last ones, and says whether they did. */
-function keep({ data, count }: Batch, buffer: Sent): boolean {
+export function keep({ data, count }: Batch, buffer: Sent): boolean {
   const length = count * INSTANCE_FLOATS;
   if (buffer.data.length !== length) {
     buffer.data = data.slice(0, length);
@@ -46,7 +46,7 @@ function keep({ data, count }: Batch, buffer: Sent): boolean {
   return true;
 }
 
-interface Program {
+export interface Program {
   program: WebGLProgram;
   /** Location of every uniform that the shaders declare. */
   at: Readonly<Record<string, WebGLUniformLocation | null>>;
@@ -89,7 +89,7 @@ const between = new Float64Array(16);
 const inverse = new Float64Array(16);
 
 /** Instances as the graphics card holds them. `data` is a copy, and `late` says that it still has to be sent. */
-interface Sent {
+export interface Sent {
   vertexArray: WebGLVertexArrayObject;
   instances: WebGLBuffer;
   data: Float32Array;
@@ -99,7 +99,7 @@ interface Sent {
 /** Vertices and indices on the graphics card. */
 interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer }
 
-const isSolid = ({ shape, translucent }: Batch) => !translucent && shape !== 'shadow';
+export const isSolid = ({ shape, translucent }: Batch) => !translucent && shape !== 'shadow';
 
 /** Where the box of the game lies on the canvas, in pixels. The rest of the canvas is around it. */
 export interface Placement {
@@ -110,7 +110,7 @@ export interface Placement {
 }
 
 /** The passage from the scene to what is behind it, outside the box: a share of the smaller side of the box. */
-const PASSAGE = 0.12;
+export const PASSAGE = 0.12;
 
 /** The angle of an eye around the scene, in radians: 0 when it looks along -z. */
 export const headingOf = ({ view }: Pick<EyeView, 'view'>): number => Math.atan2(-view[8], view[0]);
@@ -119,34 +119,41 @@ export const headingOf = ({ view }: Pick<EyeView, 'view'>): number => Math.atan2
 const turned = ([x, y, z]: Vec3, angle: number): Vec3 =>
   [x * Math.cos(angle) + z * Math.sin(angle), y, z * Math.cos(angle) - x * Math.sin(angle)];
 
+/** What a picture is made from. */
+export type Recorded = Pick<Scene, 'batches' | 'camera' | 'look' | 'theme'>;
+
 /** Draws a `Scene` on the context of the 2D renderer, which then restores its own program and buffers. */
 export class SceneRenderer {
-  private readonly gl: WebGL2RenderingContext;
-  private readonly scene: Scene;
+  /** The scene is always drawn beside the canvas, with smooth edges: the canvas needs none. */
+  static readonly beside: boolean = false;
+  protected readonly gl: WebGL2RenderingContext;
+  protected readonly scene: Scene;
+  /** Its canvas can have less than one pixel for one of the page: too few for a 2D view. */
+  readonly coarse: boolean = false;
   /** Why the lights cannot be shown on this device: the scene is then drawn with the simple rendering. */
   failure: unknown;
-  private solid!: Program;
+  protected solid!: Program;
   private disc!: Program;
   /** Null with the simple rendering. */
   private backdrop: Program | null = null;
   private mood!: Mood;
   private behind!: Behind;
   /** Background, colour of the fog, then its start and its end, as they were last recorded. */
-  private readonly air = new Float64Array(AIR_FLOATS);
+  protected readonly air = new Float64Array(AIR_FLOATS);
   /** What `mood` and `behind` were made from. */
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
   private readonly wide: Mat4 = new Float32Array(16);
-  private maps: Maps | null = null;
+  protected maps: Maps | null = null;
   private readonly surfaces = surfaceTable();
   private readonly halos = new Float32Array(BACKDROP_LIGHTS * 4);
   /** Place and 1 / reach of two lamps, then their two colours. */
   private readonly lampNumbers = new Float32Array(14);
   private readonly haloColors = new Float32Array(BACKDROP_LIGHTS * 4);
   private readonly stage = emptyBox();
-  private solids: Batch[] = [];
+  protected solids: Batch[] = [];
   /** Made when a batch is first drawn: a mesh can come at any time. */
-  private readonly buffers = new Map<Batch, Sent>();
+  protected readonly buffers = new Map<Batch, Sent>();
   /** Of the meshes, and of all the unit shapes together under `null`. */
   private readonly moulds = new Map<Mesh | Model | null, Mould>();
   /** The models that threw the shadows of the maps, and `look.shadows` at that time. */
@@ -156,10 +163,10 @@ export class SceneRenderer {
   private stale = false;
   private layered = false;
   /** Directions of the lights of the mood, as the eye sees them now. */
-  private lights: Record<'key' | 'rim' | 'window', Vec3> = { key: [0, 1, 0], rim: [0, 1, 0], window: [0, 1, 0] };
+  protected lights: Record<'key' | 'rim' | 'window', Vec3> = { key: [0, 1, 0], rim: [0, 1, 0], window: [0, 1, 0] };
   private heading = 0;
   private grain: WebGLTexture | null = null;
-  private readonly meter: QualityMeter;
+  protected readonly meter: Meter;
   private readonly clock: WorkClock;
   /** Between the last two frames that were drawn one after the other, or 0. */
   private interval = 0;
@@ -167,14 +174,15 @@ export class SceneRenderer {
   private lastDrawn = 0;
   /** Matrices and areas of the last frame, then its look and its theme. */
   private eyes = new Float32Array(0);
-  private shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
+  protected shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
 
   /** The context needs a depth buffer. */
-  constructor(gl: WebGL2RenderingContext, init: SceneInit) {
+  constructor(gl: WebGL2RenderingContext, init: SceneInit, scene = new Scene(init), meter: Meter = new QualityMeter(undefined, undefined, init.level)) {
     this.gl = gl;
-    this.meter = new QualityMeter(undefined, undefined, init.level);
+    this.meter = meter;
+    this.meter.image = init.image;
     this.clock = new WorkClock(gl);
-    this.scene = new Scene(init);
+    this.scene = scene;
     this.setup();
   }
 
@@ -192,6 +200,13 @@ export class SceneRenderer {
 
   get level(): Level {
     return this.meter.level;
+  }
+
+  /** What the player has chosen. Returns true when the quality has changed with it. */
+  setImage(image: ImageChoice): boolean {
+    const { level } = this;
+    this.meter.image = image;
+    return this.level !== level && this.changeSolid();
   }
 
   /** What the device can afford now. */
@@ -224,7 +239,7 @@ export class SceneRenderer {
   }
 
   /** The place of a batch on the graphics card, made when it is new. */
-  private sentOf(batch: Batch): Sent {
+  protected sentOf(batch: Batch): Sent {
     const known = this.buffers.get(batch);
     if (known) return known;
     const { gl } = this;
@@ -267,7 +282,7 @@ export class SceneRenderer {
   }
 
   /** The lights at the level of the device, else the simple rendering: when the level or a failure asks for it. Throws when the device refuses both. */
-  private setupSolid() {
+  protected setupSolid() {
     const { gl, quality } = this;
     this.failure = undefined;
     this.backdrop = null;
@@ -299,7 +314,7 @@ export class SceneRenderer {
     }
   }
 
-  private releaseSolid() {
+  protected releaseSolid() {
     const { gl } = this;
     gl.deleteProgram(this.solid.program);
     if (this.backdrop) gl.deleteProgram(this.backdrop.program);
@@ -319,7 +334,7 @@ export class SceneRenderer {
     for (const mould of this.moulds.values()) this.freeMould(mould);
   }
 
-  private free(batch: Batch) {
+  protected free(batch: Batch) {
     const { gl, buffers, moulds } = this;
     const { vertexArray, instances } = buffers.get(batch)!;
     gl.deleteVertexArray(vertexArray);
@@ -344,7 +359,7 @@ export class SceneRenderer {
   }
 
   /** The shaders and the maps of the new level. Returns false for a device that cannot run the lights, whatever the level. */
-  private changeSolid(): boolean {
+  protected changeSolid(): boolean {
     if (this.failure !== undefined) return false;
     if (this.gl.isContextLost()) return true; // `setup` follows
     this.releaseSolid();
@@ -452,7 +467,7 @@ export class SceneRenderer {
 
   /** Clears the canvas and draws the frame of the last `record`. `width` and `height` are the size of the drawing buffer. */
   draw(width: number, height: number, now: number, place: Placement) {
-    const { gl, scene } = this;
+    const { scene } = this;
     const { batches, camera, look, theme } = scene;
     let moved = false;
     for (let i = 0; i < batches.length; i++) {
@@ -466,13 +481,22 @@ export class SceneRenderer {
     if (camera) {
       this.chooseMood(look, theme, look?.follows ? headingOf(camera.views[0]) : 0);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
-      const change = this.chooseCasters(moved, look?.shadows ?? 0);
-      if (this.maps && (look?.stage || findStage(this.stage, this.casters, camera))) {
-        this.maps.update(look?.stage ?? this.stage, this.lights.key, change, this.layered, this.drawCasters);
-      }
+      this.throwShadows(moved, look, camera);
       this.setLook(look, theme, width, height, place);
     }
+    this.paint(width, height, place);
+  }
 
+  protected throwShadows(moved: boolean, look: SceneLook | undefined, camera: Camera) {
+    const change = this.chooseCasters(moved, look?.shadows ?? 0);
+    if (this.maps && (look?.stage || findStage(this.stage, this.casters, camera))) {
+      this.maps.update(look?.stage ?? this.stage, this.lights.key, change, this.layered, this.drawCasters);
+    }
+  }
+
+  /** The whole picture, once the maps and the uniforms are ready. */
+  protected paint(width: number, height: number, place: Placement, { batches, camera, look, theme }: Recorded = this.scene) {
+    const { gl } = this;
     const background = look?.background ?? theme.background;
     gl.clearColor(background[0], background[1], background[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -485,15 +509,20 @@ export class SceneRenderer {
       gl.bindVertexArray(null);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    this.drawBatches(width, height, place, batches, camera.views);
+  }
+
+  protected drawBatches(width: number, height: number, place: Placement, batches: readonly Batch[], views: readonly EyeView[]) {
+    const { gl } = this;
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    for (let i = 0; i < camera.views.length; i++) this.drawView(camera.views[i], width, height, place);
+    for (let i = 0; i < views.length; i++) this.drawView(views[i], width, height, place, batches);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
 
   /** Sends the instances that have changed, and says whether they had. */
-  private send({ data, count }: Batch, buffer: Sent): boolean {
+  protected send({ data, count }: Batch, buffer: Sent): boolean {
     if (!buffer.late) return false;
     const { gl } = this;
     const length = count * INSTANCE_FLOATS;
@@ -534,7 +563,7 @@ export class SceneRenderer {
   }
 
   /** The opaque instances that throw a shadow, with the current program. */
-  private readonly drawCasters = (part: Part) => {
+  protected readonly drawCasters = (part: Part) => {
     const { casters } = this;
     for (let i = 0; i < casters.length; i++) if (part === 'all' || (part === 'fixed') === !!casters[i].fixed) this.drawBatch(casters[i]);
   };
@@ -547,7 +576,7 @@ export class SceneRenderer {
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 
-  private drawView(eye: EyeView, width: number, height: number, place: Placement) {
+  private drawView(eye: EyeView, width: number, height: number, place: Placement, batches: readonly Batch[]) {
     const { gl, scene } = this;
     const { area } = eye;
     const left = place.left + Math.round(area.x * place.scale);
@@ -573,8 +602,8 @@ export class SceneRenderer {
 
     let current: 'solid' | 'shadow' | 'glass' = 'solid';
     gl.disable(gl.BLEND);
-    for (let i = 0; i < scene.batches.length; i++) {
-      const { shape, translucent, count } = scene.batches[i];
+    for (let i = 0; i < batches.length; i++) {
+      const { shape, translucent, count } = batches[i];
       if (count === 0) continue;
       const kind = shape === 'shadow' ? 'shadow' : translucent ? 'glass' : 'solid';
       if (kind !== current) {
@@ -591,7 +620,7 @@ export class SceneRenderer {
         }
         current = kind;
       }
-      this.drawBatch(scene.batches[i]);
+      this.drawBatch(batches[i]);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.enable(gl.BLEND);
@@ -607,7 +636,7 @@ export class SceneRenderer {
     gl.uniform4f(at.eye, x, y, z, w);
   }
 
-  private chooseMood(look: SceneLook | undefined, theme: Theme, heading: number) {
+  protected chooseMood(look: SceneLook | undefined, theme: Theme, heading: number) {
     const known = this.lookFor?.look === look && this.lookFor?.theme === theme;
     if (known && this.heading === heading) return;
     if (!known) {
@@ -622,7 +651,7 @@ export class SceneRenderer {
   }
 
   /** Sets every uniform that stays the same for all the eyes of a frame. A program ignores those it does not have. */
-  private setLook(look: SceneLook | undefined, theme: Theme, width: number, height: number, place: Placement) {
+  protected setLook(look: SceneLook | undefined, theme: Theme, width: number, height: number, place: Placement) {
     this.setFog(this.disc, look, theme);
     this.setShadowPlace(this.disc);
     // Beside models, what moves has no other shadow than its disc.
@@ -757,7 +786,7 @@ export class SceneRenderer {
     gl.uniform3f(at.glowColor, r, g, b);
   }
 
-  private link(vertex: string, fragment: string): Program {
+  protected link(vertex: string, fragment: string): Program {
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
     for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);

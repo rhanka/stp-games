@@ -5,7 +5,7 @@ import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { HOUSE, HOUSE_PAINT } from './art/house';
 import { drawModel, type Model, paint, readPaint } from './art/model';
 import { build, type Look } from './art/twin';
-import { ROOM, VIEW } from './layout';
+import { type Layout, ROOM, sceneIn, UPRIGHT, VIEW } from './layout';
 import { THING_IDS, type ThingId } from './path';
 import { piecesOf } from './pieces';
 import { createTones, type Tones } from './tones';
@@ -22,12 +22,15 @@ const DEEP: readonly ThingId[] = [...THING_IDS].sort((a, b) => HOUSE[a].at[2] - 
 const SCALE = 78;
 
 export interface HousePage {
+  fit(layout: Layout): void;
   draw3d(r3: Renderer3D, open: readonly ThingId[], shown: ThingId, since: number, drawHero: (r3: Renderer3D, size: number) => void): void;
   drawFlat(r: Renderer, open: readonly ThingId[], shown: ThingId, since: number, drawHero: (x: number, y: number, cube: number) => void): void;
 }
 
 export function createHousePage(data: WorldData, look: Look): HousePage {
-  const camera = createPerspectiveCamera(VIEW, { area: ROOM, target: [0, 0.78, -0.2], distance: 6.9, pitch: 0.46, fov: 0.5 });
+  const cameraFor = (layout: Layout) => createPerspectiveCamera(layout, { area: sceneIn(layout, ROOM), target: [0, 0.78, -0.2], distance: 6.9, pitch: 0.46, fov: 0.5 });
+  let camera = cameraFor(UPRIGHT);
+  let whole = false;
   let theme: Theme | null = null;
   let tones: Tones;
   let scene: SceneLook = {};
@@ -41,7 +44,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
     room = now.dark ? EVENING : DAY;
     models.clear();
     pictures.clear();
-    scene = { background: room.out, light: [-0.45, 0.85, 0.35], ambient: 0.62, shadow: tones.shadow, sharp: look === 'pixels' };
+    scene = { background: room.out, light: [-0.45, 0.85, 0.35], ambient: 0.62, shadow: tones.shadow, sharp: look === 'pixels', whole };
   };
   const modelOf = (id: ThingId) => {
     let found = models.get(id);
@@ -65,6 +68,11 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
   const hopOf = (since: number) => (since < 0.45 ? Math.sin((since / 0.45) * Math.PI) * 0.16 : 0);
 
   return {
+    fit(layout) {
+      camera = cameraFor(layout);
+      whole = layout.wide;
+      theme = null;
+    },
     draw3d(r3, open, shown, since, drawHero) {
       if (theme !== r3.theme) useTheme(r3.theme);
       r3.begin(camera, scene);

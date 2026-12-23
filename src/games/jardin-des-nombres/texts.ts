@@ -16,7 +16,7 @@ export const fr = {
   level: 'Niveau',
   levels: { add10: 'Addition jusqu’à 10', add20: 'Addition jusqu’à 20', mult: 'Multiplication' },
 
-  target: (target: number, multiplies: boolean): string => `Cible : ${target}. ${multiplies ? 'Produit' : 'Somme'} des voisines.`,
+  target: (target: number, multiplies: boolean): string => `Cible : ${target}. ${multiplies ? 'Multiplie' : 'Ajoute'} au moins 2 tuiles qui se touchent.`,
   found: (equation: string) => `Bravo ! ${equation}.`,
   done: (flowers: number) => `Partie terminée : ${flowers} fleurs cueillies.`,
   two: 'Il faut au moins deux tuiles.',
@@ -27,7 +27,8 @@ export const fr = {
   // On the canvas
   tooMuch: (equation: string) => `${equation} — trop grand`,
   falling: 'De nouvelles tuiles tombent.',
-  start: 'Touche des tuiles voisines',
+  /** In the place of the sum, as long as no tile is chosen. */
+  start: 'Au moins deux tuiles qui se touchent',
   hint: 'Indice',
   clear: 'Effacer',
   /** Under the buttons. */
@@ -51,7 +52,7 @@ export const en: typeof fr = {
   level: 'Level',
   levels: { add10: 'Adding up to 10', add20: 'Adding up to 20', mult: 'Multiplication' },
 
-  target: (target, multiplies) => `Target: ${target}. ${multiplies ? 'Multiply' : 'Add'} neighbours.`,
+  target: (target, multiplies) => `Target: ${target}. ${multiplies ? 'Multiply' : 'Add'} at least 2 tiles that touch.`,
   found: (equation) => `Well done! ${equation}.`,
   done: (flowers) => `Round finished: ${flowers} flowers picked.`,
   two: 'You need at least two tiles.',
@@ -61,7 +62,7 @@ export const en: typeof fr = {
 
   tooMuch: (equation) => `${equation} — too big`,
   falling: 'New tiles are falling.',
-  start: 'Tap neighbouring tiles',
+  start: 'At least two tiles that touch',
   hint: 'Hint',
   clear: 'Clear',
   help: [

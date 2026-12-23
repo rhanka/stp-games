@@ -48,7 +48,7 @@ export type Texts = typeof fr;
 
 export const en: Texts = {
   home: 'Family games',
-  lead: 'Free and open games, without ads or accounts.',
+  lead: 'Free games for the whole family, with no ads.',
   featured: 'Featured',
   play: 'Play',
   last: 'Last game',
@@ -71,7 +71,7 @@ export const en: Texts = {
   sort: 'Sort by',
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
   otherGames: 'Other games',
-  categories: { escape: 'Escape rooms', reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two', others: 'Others' },
+  categories: { escape: 'Escape rooms', reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },
   players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players' },
   filters: 'Show only',
   count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),

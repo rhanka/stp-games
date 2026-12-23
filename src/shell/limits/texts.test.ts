@@ -14,7 +14,8 @@ it('has no empty text and nothing left in French in the English version', () => 
   const [fr, en] = [flatten(texts.fr), flatten(texts.en)];
   expect(en).toHaveLength(fr.length);
   for (const text of [...fr, ...en]) expect(text.trim()).not.toBe('');
-  expect(en.filter((text, index) => text === fr[index] && !/^\d+ minutes?$/.test(text))).toEqual([]);
+  // "Strict" is the same word in both.
+  expect(en.filter((text, index) => text === fr[index] && text !== 'Strict' && !/^\d+ minutes?$/.test(text))).toEqual([]);
   expect(en.filter((text) => /[éèàçêô]/i.test(text))).toEqual([]);
 });
 

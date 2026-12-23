@@ -38,7 +38,7 @@ export const fr = {
 
 export const en: typeof fr = {
   title: 'Garden Bricks',
-  summary: 'A calm game of ball and bricks: clear six garden pictures and look after your three balls.',
+  summary: 'A calm game of ball and bricks: clear six garden pictures and don’t lose your three balls.',
   learning: 'Guessing how a ball will bounce, to aim at the bricks you want.',
   rules: [
     ['Move the paddle with your finger or the mouse.', 'Move the paddle with the left and right arrow keys.'],

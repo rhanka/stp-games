@@ -2,9 +2,9 @@
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
-import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, times, TURN, wall, wireRail } from './kit';
+import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
-import { curve, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
+import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
 /** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
@@ -97,6 +97,12 @@ function plainParts({ parts }: World, { parts: drawn, colors }: Scenery): ((r: R
   });
 }
 
+/** The angle that a flipper will turn in some seconds, less than a step, if the hand does not change its mind. */
+export function soon({ a, w, held }: Pick<Flipper, 'a' | 'w' | 'held'>, seconds: number): number {
+  const next = held ? Math.min(FLIPPER.pushSpeed, w + FLIPPER.push * seconds) : Math.max(-FLIPPER.fallSpeed, w - FLIPPER.fall * seconds);
+  return Math.min((FLIPPER.rest + FLIPPER.up) * RAD, Math.max(0, a + ((w + next) / 2) * seconds)) - a;
+}
+
 /** The machine of a table with its scene. */
 export function createMachine(world: World, flippers: readonly Flipper[], scene: Scenery) {
   const { colors } = scene;
@@ -121,19 +127,20 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
       cabinet(w, world, scene);
       scene.still(w);
     },
-    /** `pull`: 0 to 1 while the launcher is pulled. */
-    draw(r: Renderer3D, view: TableView, pull: number) {
+    /** `pull`: 0 to 1 while the launcher is pulled. `lead`: seconds since the last update. */
+    draw(r: Renderer3D, view: TableView, pull: number, lead = 0) {
       for (let i = 0; i < parts.length; i++) {
         r.push();
         parts[i](r, view);
         r.pop();
       }
       for (let i = 0; i < flippers.length; i++) {
-        const { x, z, ux, uz, floor } = flippers[i];
+        const { x, z, ux, uz, floor, side } = flippers[i];
         if (floor) continue;
         r.push();
         r.translate(x, 0, z);
-        r.rotateY(Math.atan2(-uz, ux)); // the angle of the physics, never eased: the hand feels a delay of 30 ms
+        // The angle of the physics, never eased, and even a little ahead of it: the hand feels a delay of 30 ms.
+        r.rotateY(Math.atan2(-uz, ux) - side * soon(flippers[i], lead));
         paddles[i](r);
         r.pop();
       }

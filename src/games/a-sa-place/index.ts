@@ -9,7 +9,7 @@ import { PAPER, type Range } from './page';
 import { CHECK, same, SPOT_RECTS, spotAt, type Target, TRAY_TOP, trayRect, VIEW } from './room';
 import { check, createRound, falseSentence, isDone, isWon, type Level, LEVELS, missing, type Page, pageOf, place, sentencesOf, start, type State } from './rules';
 import { advanceBody, CALL, carry, createBody, land, LIGHTING, send, type Shown } from './scene';
-import { type Texts, texts } from './texts';
+import { taskOf, type Texts, texts } from './texts';
 import { createOver, createView2D } from './view';
 import { createView3D } from './view3d';
 import { differs, factsOf, placeWords, say, type Segment, type Sentence, type Spot, SPOTS, textOf } from './words';
@@ -75,7 +75,7 @@ function create(ctx: GameContext): GameInstance {
   let first = start(ctx.prepared ? [LESSON, LESSON] : createRound(ctx.random, parseLevel(ctx.options.niveau)));
   if (ctx.prepared) first = { ...first, placed: ctx.prepared === 'verifier' ? LESSON.goal : [null, 'lit:sur'] };
   const shown: Shown = {
-    state: first, bodies: [], sentences: [], edition: 0, under: [], lit: [], right: [], framed: -1, strip: null, chosen: ctx.prepared === 'poser' ? 0 : -1, dragging: false, over: null,
+    state: first, bodies: [], sentences: [], task: '', edition: 0, under: [], lit: [], right: [], framed: -1, strip: null, chosen: ctx.prepared === 'poser' ? 0 : -1, dragging: false, over: null,
     gone: [], focus: null, pressed: null, passing: -1, star: false, replay: null, calling: -1, time: 0,
   };
   const status = signal('');
@@ -94,7 +94,8 @@ function create(ctx: GameContext): GameInstance {
   /** What is underlined in the text, for those who listen. */
   const underlined = () => (shown.under.length > 0 ? ` ${texts.underlined(shown.under.map(({ sentence, from, to }) => shown.sentences[sentence].slice(from, to)))}` : '');
   const tellText = () => tell(wholeText() + underlined());
-  const tellPage = () => tell(`${texts.pageOf(shown.state.at + 1, shown.state.pages.length)} ${wholeText()}`);
+  /** What to do comes first, then the text. */
+  const tellPage = () => tell(`${shown.task && `${shown.task} `}${texts.pageOf(shown.state.at + 1, shown.state.pages.length)} ${wholeText()}`);
 
   // The page --------------------------------------------------------------------------------------------------------
 
@@ -116,6 +117,8 @@ function create(ctx: GameContext): GameInstance {
     const { state } = shown;
     const { length } = things();
     shown.sentences = sentencesOf(state).map((sentence) => textOf(say(sentence, lang)));
+    // The tutorial has its own sentence.
+    shown.task = ctx.prepared ? '' : taskOf(texts, state);
     shown.edition++;
     clearAnswer();
     Object.assign(shown, { bodies: things().map((_, i) => createBody(i, length)), gone: things().map(() => false), lit: [], passing: -1, star: false, calling: -1, pressed: null, over: null, dragging: false });
@@ -168,7 +171,12 @@ function create(ctx: GameContext): GameInstance {
     clearAnswer();
     settleBodies();
     ctx.sound?.(spot ? 'move' : 'card');
-    tell(spot ? (missing(after) === 0 ? texts.ready : texts.placed) : texts.back);
+    // Where the text speaks of one thing, the one that was there goes back to the tray: the line over the text says why.
+    const sent = things().findIndex((_, i) => i !== index && state.placed[i] !== null && after.placed[i] === null);
+    const task = ctx.prepared ? '' : sent >= 0 ? texts.alone(things()[sent]) : taskOf(texts, after);
+    if (task !== shown.task) shown.edition++;
+    shown.task = task;
+    tell(`${sent >= 0 ? `${task} ` : ''}${spot ? (missing(after) === 0 ? texts.ready : texts.placed) : texts.back}`);
     if (ctx.prepared && spot === LESSON.goal[index]) ctx.did?.('place');
   };
 

@@ -6,6 +6,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | --- | --- |
 | Contract types | `../../core/contract` |
 | `randomInt`, `shuffled` on top of `ctx.random` | `../../core/random` |
+| `spoken`, `language`, `locale`: the texts in the language of the page ([Texts](GAME_CONTRACT.md#texts-in-two-languages)) | `../../core/i18n` |
 | `Color`, `Theme`, `Renderer` | `../../gl/types` |
 | `withAlpha`, `mix` | `../../gl/color` |
 | `signal`, `computed` | `@preact/signals` |
@@ -110,7 +111,7 @@ The shell shows every help text, over the scene and against the box of the game.
 
 | Field of a step | Use |
 | --- | --- |
-| `text` | One French sentence, 60 characters at most |
+| `text` | One sentence, 60 characters at most in French |
 | `keys` | The same gesture with the keyboard, same limits, shown on a wide screen that was not touched last |
 | `start` | New game: `options`, `seed` (1 by default) and `prepared`. Without it, the current game goes on |
 | `target` | Rectangle outlined over the canvas, in logical units. In 3D, `target3d(target)` of the game says where this place is seen now; the outline follows it at each frame. Without it, the rectangle is the same in both views. A game made of parts can answer with the place of the part that is played, in both views |
@@ -157,6 +158,8 @@ game.render(r);
 r.texts(); // strings drawn
 r.calls;   // every drawing call
 ```
+
+A test speaks French. For English, load the modules again: `vi.resetModules()`, then `(await import('../../core/i18n')).speak('en')`, then `await import('./index')`.
 
 ## 3D scene
 

@@ -149,7 +149,7 @@ const shotsEn = some('shot', 'shots');
 
 export const en: Texts = {
   title: 'Lagoon Bubbles',
-  summary: 'With Lontra the otter, aim the slingshot and give the lagoon back the little creatures held by the reef.',
+  summary: 'With Lontra the otter, aim the slingshot and give the lagoon its little creatures back from the reef.',
   learning: 'Estimate an angle and a rebound, foresee a fall and choose the right moment.',
   rules: [
     'Drag your finger to aim, then let go to shoot. A tap on a place shoots straight at it.',

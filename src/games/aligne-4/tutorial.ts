@@ -14,8 +14,8 @@ const column = (index: number) => ({ x: index * 48, y: 0, width: 48, height: 344
 
 export const tutorial: TutorialStep[] = [
   {
-    text: texts.tutorial.drop,
-    keys: texts.tutorial.dropKeys,
+    text: texts.tutorial.drop[0],
+    keys: texts.tutorial.drop[1],
     start: { options },
     target: column(3),
     action: 'drop',

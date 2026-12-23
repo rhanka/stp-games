@@ -166,6 +166,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
   const placed = all.filter(({ step }) => spots[step.id]).sort((a, b) => order.indexOf(a.step.id) - order.indexOf(b.step.id));
   const others = all.filter(({ step }) => !spots[step.id]);
   if (!all.length) return null;
+  const frame = table.frame.value ?? undefined;
   const button = ({ step, state }: Offer) => {
     const label = (
       <>
@@ -196,7 +197,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
   return (
     <>
       {placed.length > 0 && (
-        <ul class="n-spots" aria-label={texts.spots}>
+        <ul class="n-spots" aria-label={texts.spots} style={frame && { '--left': frame[0], '--top': frame[1], '--wide': frame[2] }}>
           {placed.map((offer) => {
             const { x, y, width, height } = spots[offer.step.id];
             return (

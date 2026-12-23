@@ -4,6 +4,7 @@ import { createRandom } from '../../core/random';
 import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap, testTheme } from '../../core/testing';
 import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { LINE } from '../../shell/message';
 import { fullRound } from './fullRound';
 import module from './index';
 import { cardRect, firstStone, RESTART, stoneX, UNDO, VIEW } from './layout';
@@ -242,9 +243,33 @@ it('moves the number of a stone with the stone, by as much in both views', () =>
   }
 });
 
-it('asks for the way to the berry only while there is one to eat', () => {
-  const said = meta.tutorial!.map(({ start }) => create(start!.options!, 1, start!.prepared).status.value);
-  expect(said).toEqual([fr.plan, fr.chosen(3), fr.start]);
+describe('the first line', () => {
+  const first = { a: 'Choisis une carte.', b: 'Quelle carte mène à une baie ?', c: 'Choisis une carte. Une fait reculer.' };
+  it.each(LEVELS)('says at level %s the goal and what to touch, before any touch and as long as nothing is', (level) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const game = create({ niveau: level }, seed);
+      const words = () => [game.status.value, game.hint!.value];
+      expect(words()).toEqual(['Toutes les baies, puis le drapeau !', first[level]]);
+      advance(game, 12);
+      expect(words()).toEqual(['Toutes les baies, puis le drapeau !', first[level]]);
+      const { hand } = createRound(createRandom(seed), level).crossings[0];
+      // One card goes back at the last level, and at no other.
+      expect(hand.filter((hops) => hops < 0)).toHaveLength(level === 'c' ? 1 : 0);
+      tapCard(game, 0, hand.length);
+      expect(words()).toEqual([level === 'a' ? worded(fr.stepByStep) : fr.chosen(hand[0]), '']);
+      tapCard(game, 0, hand.length);
+      expect(words()).toEqual([fr.start, '']);
+    }
+  });
+
+  it('is read at once in the message of the page, a line for each sentence', () => {
+    for (const t of [fr, en]) for (const text of [t.goal, ...Object.values(t.first)]) expect(text.length, text).toBeLessThanOrEqual(LINE);
+  });
+
+  it('leaves the steps of the tutorial to their own sentences', () => {
+    const steps = meta.tutorial!.map(({ start }) => create(start!.options!, 1, start!.prepared));
+    expect(steps.map(({ status, hint }) => [status.value, hint!.value])).toEqual([[fr.start, ''], [fr.chosen(3), ''], [fr.start, '']]);
+  });
 });
 
 it('says what the arrows of the keyboard point at, and nothing of it to a finger', () => {
@@ -370,7 +395,7 @@ describe('drawing', () => {
 
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
-    const statuses = [t.start, ...t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen),
+    const statuses = [t.start, ...t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.goal, ...Object.values(t.first), ...[-2, -1, 1, 6].map(t.chosen),
       ...[-2, -1, 1, 6].map((hops) => t.atCard(hops, 7, 7)), t.atButton(t.undo), t.atButton(t.restart),
       ...(['frog', 'berry', 'flag', 'nothing'] as const).flatMap((holds) => [t.atStone(0, holds), t.atStone(28, holds)]),
       ...([-1, 1] as const).flatMap((side) => [t.atBlank(side, 'flag', false), ...(['berry', 'nothing'] as const).flatMap((holds) => [t.atBlank(side, holds, false), t.atBlank(side, holds, true)])])];

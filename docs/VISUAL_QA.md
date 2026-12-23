@@ -18,8 +18,8 @@ game with the status text and the actions played under them. The table is also i
 | Every day at 07:23 UTC | all |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given |
 
-A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, or `package.json` and `package-lock.json` with
-another `"version"` of the project and no other difference (the release needs the full run of `main` anyway). Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
+A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, a unit test (`*.test.ts`, `*.unit.ts`), or `package.json` and `package-lock.json` with
+another `"version"` of the project and no other difference. Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
 and a game whose files are imported by other code (`commonGames` reads the imports). The summary of the job `plan` gives the reason.
 
 What is proved where:
@@ -28,9 +28,9 @@ What is proved where:
 | --- | --- | --- |
 | Pull request, required to merge | all | the changed ones and the witness, or all |
 | CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
-| Release | all | all, by the run of CI on `main` for the same commit, or by itself ([RELEASE.md](RELEASE.md)) |
+| Release | all, by the run of its pull request for the same tree, or by itself | by that run, those that can have changed since the last published version and the witness; without such a proof, all; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
-So a defect that a game causes in another one, without any import, is seen after the merge, before the release: look at the run of `main`.
+So a defect that a game causes in another one, without any import, is seen by the run of `main`, after the merge or the next night, and no more before the release: look at that run.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
 (Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
@@ -114,6 +114,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
 | Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
+| Also once: every game in both languages, on the smallest screen, timed on a computer: no run of the CI has given its times yet | | 93 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
@@ -130,7 +131,7 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 2 | 375 s | 600 s | 8.1 min |
+| Pull request, one game | 2 | 2 | 436 s | 698 s | 9.1 min |
 | Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
@@ -140,14 +141,16 @@ This page has no figure that changes with each game. These commands print the pr
 ```sh
 node e2e/plan.ts                        # every game
 GAMES=serpent,sudoku node e2e/plan.ts   # a pull request on serpent, with the witness
-STEPS=check node e2e/plan.ts            # a release that plays every game itself
+STEPS=check node e2e/plan.ts            # a release without a proof
+BASE=v0.24.5 node e2e/plan.ts           # what changed since that version
 ```
 
 **A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge puts nothing online: a [release](RELEASE.md) does.
 The jobs wait longer when other runs use the 20 places: the run of `main` can take all of them.
 
-Not worth a cache or a shared build, from the logs of run 51208258655: the build takes 0.2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest of the
-installation, 9 to 28 s, is system packages.
+Not worth a cache or a shared build, from the logs of runs 51208258655 and 51366549659: the build takes 2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest was apt: 10 to 30 s in
+general, but 17 minutes for 22 MB in run 51325255527 and 8 minutes in run 51366549659. It only brought fonts that no page needs and a minor update of Pango: the image of the runner has all the libraries. So `scripts/chromium.sh` downloads
+the browser alone, twice at most, one minute each, starts it, and asks apt only if it does not start.
 
 The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
 At the usual costs, 200 games with one view take about 18 minutes.
@@ -161,7 +164,7 @@ a game has 150 s in each of them, and no film starts in the last three and a hal
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
 3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
-They are skipped when a run of CI on `main` already proves the commit.
+They are skipped when a run of CI already played the same tree. `npm run e2e:archive` then plays two short tests on the archive.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
 A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.

@@ -5,7 +5,7 @@ import type { Color, Renderer } from '../../gl/types';
 import { drawInset, woodsOf } from '../../gl/wood';
 import { drawAgain, drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
 import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
-import { type Card, cardOf, type State, SUITS, suitOf, type Target } from './rules';
+import { type Card, cardOf, type State, type Suit, SUITS, suitOf, type Target } from './rules';
 
 /** A card on its way to its place. */
 export interface Flight {
@@ -54,9 +54,14 @@ function targetFrame(r: Renderer, aimed: boolean): Frame {
   return { color: woodsOf(r.theme).mark, width: aimed ? 4 : 2.5 };
 }
 
-function sameTarget(a: Target | null, b: Target): boolean {
+export function sameTarget(a: Target | null, b: Target): boolean {
   return a !== null && a.pile === b.pile && (a.pile === 'foundation' || (b.pile === 'column' && a.index === b.index));
 }
+
+/** The card that lies at the end of a place where cards of a suit can go; none when it is empty. */
+export const lastOf = (state: State, target: Target, suit: Suit): Card | undefined => (target.pile === 'foundation'
+  ? state.foundations[suit] > 0 ? cardOf(suit, state.foundations[suit]) : undefined
+  : state.columns[target.index].up.at(-1));
 
 /** Of the suit that a foundation waits for: ivory, half way into the cloth of its slot. Without transparency, because the shapes of a suit overlap. */
 const ivorySign = (dark: boolean) => {
@@ -107,13 +112,12 @@ function drawLandings(r: Renderer, { state, picked, targets, aimed }: Scene): vo
   if (picked.length === 0) return;
   for (const target of targets) {
     const { x, y } = landingOf(state, target, picked[0]);
-    const empty = target.pile === 'foundation' ? state.foundations[suitOf(picked[0])] === 0 : state.columns[target.index].up.length === 0;
     const frame = targetFrame(r, sameTarget(aimed, target));
     if (sameTarget(aimed, target)) {
       const top = target.pile === 'foundation' ? TOP_Y : TABLEAU_Y;
       r.rect(x - 1.5, top - 4, PITCH, y - top + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
     }
-    if (empty) r.rect(x, y, CARD.width, CARD.height, frame.color, { radius: RADIUS, stroke: frame.width });
+    if (lastOf(state, target, suitOf(picked[0])) === undefined) r.rect(x, y, CARD.width, CARD.height, frame.color, { radius: RADIUS, stroke: frame.width });
   }
 }
 
@@ -122,10 +126,7 @@ function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene)
   const frames = new Map<Card, Frame>();
   if (picked.length > 0) {
     for (const target of targets) {
-      const suit = suitOf(picked[0]);
-      const card = target.pile === 'foundation'
-        ? state.foundations[suit] > 0 ? cardOf(suit, state.foundations[suit]) : undefined
-        : state.columns[target.index].up.at(-1);
+      const card = lastOf(state, target, suitOf(picked[0]));
       if (card !== undefined) frames.set(card, targetFrame(r, sameTarget(aimed, target)));
     }
   }

@@ -43,6 +43,65 @@ while the step shows, or null while 2D is shown. A test checks that it holds the
 5. *Budget.* The fullest position of the game stays under the triangles and draw calls of the brief.
 6. `render` never calls `clear` in 3D; light and dark themes both draw.
 
+**Pictures.** "Image", in the settings of a game in 3D and in the sheet of the pause, has three choices, kept on the device for this game alone (`stp-games.image.<game>`), and called "Pictures", Auto, Beautiful and Smooth in English:
+Auto measures the device, Belle stays on `high`, Fluide stays on `low` or under it. `?debug=images` in the address counts what is really drawn:
+[ERGONOMICS.md](ERGONOMICS.md).
+
+### A game that needs 60 pictures per second
+
+A game of fast action gives `scene: FluidRenderer` (`src/gl3d/fluid.ts`) instead of `SceneRenderer`. It comes with the game, not with the 3D part, so the others do
+not carry it. On a good device it draws exactly what `SceneRenderer` draws. Under `high`:
+
+| Step | Level | Canvas, each side | What the picture loses |
+| --- | --- | --- | --- |
+| 0 | high | 1 | nothing |
+| 1 | medium | 1 | half the comparisons of a shadow; what is `under` stands still and leaves no shadow |
+| 2 | medium | 0.8 | sharpness |
+| 3 | low | 0.8 | shadows of what moves, fewer sides and small things; the scenery keeps its light and its shadows |
+| 4 | low | 0.62 | sharpness |
+| 5 | plain | 0.62 | the lights |
+
+- **The still picture.** The models shown by `still` outside any group are drawn once, with their depth, in a picture a little larger than the canvas. A frame lays it
+  down, then draws the rest over it. The camera may push, zoom and move by a few hundredths: the picture is moved with it. Any other move of the eye draws it again in one
+  frame: such a camera wants `SceneRenderer`. The picture has four samples for each pixel, and `blitFramebuffer` resolves both its colour and its depth: OpenGL ES 3.0.6,
+  section 4.3.3, allows it for the same format and the same rectangle. The first picture, then the first one in bands, are read back once, and one more time when the canvas has kept another size for 20 frames: after an error, or when they are
+  empty, the device draws everything at each frame. The depth is put back by 0.0006 at most, 3 cm here, so that a shadow stays over the floor: a ball behind a rail stays there.
+- **What the game does.** `r.keeps` says that the picture is there: the pinball then shows at low the scenery on both sides. `look.whole`, `look.stage` and one eye on the whole view, or nothing is kept. `r.under(state, draw)` for what stays where it is without being a
+  model: veils, halos of the sun, a floor. It is drawn again when `state` changes, and must not count on moving.
+- **A light that changes** (`look.mood`, the fog, a lamp by more than 12%, `state`, and `look.shadows` at medium) draws the picture again in 8 bands, one for each frame, copied together after the last one, then
+  the new one takes the place of the old one in 10 frames, or at once for a player who asks for less motion. A lamp that flickers by more than that keeps the device busy for nothing.
+- **The choice** (`src/gl3d/fluidMeter.ts`). Four frames to warm up, a look at eight, then at thirty, without their two longest: an average above 1.14 turns of the
+  screen, 19 ms at 60 Hz, goes at once to the first step that should hold, never to 30 pictures per second on a screen that shows more. The pace of a slower screen (50 Hz, or 30
+  when the device saves its battery) is learnt while nothing is drawn: on the first page of the game, and after a round. When it changes during a round, the step can go down.
+  The step is kept for each game (`stp-games.3d-quality.<game>`), and a first visit starts at 0. After a fluid round of one second or more, the next one tries half of the way up;
+  once a try has failed, only the step above, more and more seldom.
+- **Things that glide.** `between(ahead)` of a game comes before each frame with the seconds since the last update: draw a ball between its last two places, and a thing under
+  the hand a little ahead of it.
+
+### The same for a camera that goes forward
+
+Such a scene has nothing to keep in a picture, and the game often writes over it. It gives `scene: ScaledRenderer` (`src/gl3d/scaled.ts`): **Petit Saut**. The canvas has the
+pixels of the best level at every step, so texts and buttons stay sharp and nothing on the page changes its size. The scene alone is drawn beside the canvas, with four samples
+for each pixel, then laid on the canvas under the 2D shapes; under the first step, this picture is smaller. The canvas has one sample for each pixel (`beside`): four of them, for a picture
+that is smooth already, cost 6 ms without a graphics card. The 2D shapes have smooth edges of their own, and `poly` gets a hair around it there. A device that refuses the picture draws
+on the canvas.
+
+| Step | Level | Scene, each side | What the picture loses |
+| --- | --- | --- | --- |
+| 0 | high | 1 | nothing |
+| 1 | high | 0.72 | sharpness of the scene |
+| 2 | medium | 0.72 | half the comparisons of a shadow |
+| 3 | low | 0.72 | the shadows of the maps |
+| 4 | low | 0.6 | sharpness of the scene |
+| 5 | plain | 0.55 | the lights |
+
+- The share is that of the 1.1 million pixels that a canvas can have, not of the level: a phone, whose screen is small, has 1.2 pixels for one of the page at step 3, for 1.25 before.
+- The choice is that of the pinball, `FluidMeter`, with this list of steps. `most` on a step says which frame is still good enough there: 40 ms at step 4, so that a phone
+  that shows 25 pictures per second keeps its lights.
+- `src/gl3d/stepped.ts` holds what both renderers do with a step, `src/gl3d/offscreen.ts` the pictures beside the canvas.
+- A game that draws less at a lower level keeps what is already seen, and draws less of what comes: `dressed` in the view of Petit Saut.
+- Order matters where a scene is one batch of boxes: near things first, and what hides before what is hidden. `fillOf` in `src/gl3d/testFill.ts` counts the pixels.
+
 ## 1. Briques
 
 **On `main`** since the merge of `briques-3d`, built from the first version of this brief: the source is now `src/games/briques/view3d.ts`. Its camera stays: 60° and
