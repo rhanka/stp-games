@@ -131,3 +131,9 @@ browser, with the same seed, and each number is the tenth percentile of 70 frame
 
 So the canvas has one sample since then, and the steps have fewer pixels than in this table: 0.72, then 0.55 at `plain`. The times of these last steps are `unverified`, and so are
 those of a tablet with a graphics card.
+
+### Pinball
+
+It keeps its upright box, and its line in the list of `wide.test.ts`: that test measures the box, and its 2D view is a tall table that takes 26 % of a screen of 16:9, whatever
+the camera is. In 3D it already had the whole screen, and there it has a camera of its own, low behind the flippers: the table takes 45.6 % of 1280 x 800, 40.9 % of 1280 x 720 and
+47.4 % of 1024 x 768, where it took 31.5, 28.3 and 37.8 %. `src/games/flipper/room.test.ts` holds these shares; section 3.2 of `docs/PINBALL.md` says how it was chosen.

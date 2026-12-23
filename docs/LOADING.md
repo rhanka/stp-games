@@ -183,7 +183,7 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 | Painted pictures in the evening, with the same boxes and parts | 244.9 |
 | All of them once, with their addresses | 350.2 |
 | Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 30.0 |
-| All the games, with these scripts and the 3D part once | 555.0 |
+| All the games, with these scripts and the 3D part once | 555.1 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -206,7 +206,7 @@ The games below are without the 3D part.
 | echecs | 38.0; its part: `apprendre` 9.9 | 20.4 |
 | ecris-et-hop | 35.6 | 24.3 |
 | envahisseurs | 26.0 | 23.2 |
-| flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
+| flipper | 38.6; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.3 |
 | jardin-des-nombres | 8.3 | 5.3 |
 | labyrinthe | 18.7 | 14.6 |
 | mahjong | 17.1 | 15.1 |
