@@ -21,7 +21,8 @@ Kept: rules that are pure, seeded, in steps of 1/60 s, every seat with the same 
 `{ pull: -100..100, slide, use, held }`. A pull past the notch slides, and so does a button of its own. Keys: arrows, `Space` slides, `Enter` uses. The computer has the same karts: it changes its thumb with the gap, and its pace by 4 % at most.
 
 **Order**, each step playable and committed: 1. two key pictures with the renderer of the game; 2. the drive on the first circuit with six rivals, and a series of pictures of a slide with its boost; 3. boxes, gadgets, nuts, the
-danger; 4. pilots and what a hit does to them; 5. cup, best time with its ghost, circuits two and three, one finished before the next; 6. sounds, tutorial, box picture, keyboard, reduced motion, tablet; the descent if there is room.
+danger; 4. pilots, their powers, and what a hit does to them; 5. cup, best time with its ghost, circuits two and three, one finished before the next; 6. **the garage**: four parts for each machine (engine, springs, tyres, exhaust) in three steps, won with the points of the cups, never bought; rivals of a cup are improved as much, so that
+a part changes a style and not the winner; 7. sounds, tutorial, box picture, keyboard, reduced motion, tablet; the descent if there is room.
 
 **Measured on scripted races**: five overtakings at least for a middle player, the share of the time in a boost, the cost of each hit, road marks per second. **Budget**: 40 kB for the game, 60,000 triangles, 40 draw calls, no
 allocation in the frame loop; the picture loses pixels before it loses its lights (`src/gl3d/fluid.ts`, as the pinball).
