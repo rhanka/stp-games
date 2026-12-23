@@ -25,6 +25,9 @@ it('has, by day and in the evening, everything that a screen can ask for', () =>
   }
   expect([...asked].filter((name) => !inBothLights(name))).toEqual([]);
   expect(FEATURED.filter((id) => !games.includes(id))).toEqual([]);
+  // The stars of a round are the same in both lights.
+  const stars = ['star-full', 'star-empty'];
+  expect(stars.filter((name) => !has(name))).toEqual([]);
   // And nothing that no screen asks for: it would be stored on every device.
-  expect(names.filter((name) => !name.startsWith('box-') && !asked.has(name.replace(/-(light|dark)\.webp$/, '')))).toEqual([]);
+  expect(names.filter((name) => !name.startsWith('box-') && !stars.includes(name.slice(0, -'.webp'.length)) && !asked.has(name.replace(/-(light|dark)\.webp$/, '')))).toEqual([]);
 });

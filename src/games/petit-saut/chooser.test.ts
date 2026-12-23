@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, tap } from '../../core/testing';
+import { advance, darkTestTheme, createRecordingRenderer, createTestContext, HELP_LIMIT, press, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { PAGES } from './chooser';
 import { createGifts } from './gifts';
@@ -11,6 +11,7 @@ import { MISSIONS } from './missions';
 import { HAT_IDS, PATH, THING_IDS, TRAIL_IDS } from './path';
 import { progress } from './progress';
 import { en, fr, nameOf } from './texts';
+import { piecesOf } from './pieces';
 import { createTones } from './tones';
 import { WORLDS } from './worlds';
 
@@ -196,6 +197,44 @@ describe('the camp', () => {
     expect(createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(full).stats().instances).toBeGreaterThan(few * 2);
   });
 
+  it('leaves its sentence to the card, and says it again once the round begins', () => {
+    const game = create();
+    expect(game.written!.value).toBe(true);
+    for (const page of PAGES) {
+      // What the status says is on the card, in the words of the card: the name, or the step and the footprints left.
+      const said = page === 'path' ? [fr.step(1, PATH.length), fr.left(PATH[0].at)] : page === 'house' ? [fr.things.tapis] : [game.status.value.split(' : ')[0]];
+      expect(flat(game).texts(), page).toEqual(expect.arrayContaining(said));
+      press(game, 'down');
+    }
+    press(game, 'primary');
+    expect(game.written!.value).toBe(false);
+    press(game, 'secondary');
+    expect(game.written!.value).toBe(true);
+    press(game, 'secondary');
+    expect(game.written!.value).toBe(false);
+  });
+
+  it('is made of the pieces of the theme, by day and in the evening: no blue, no white card, one button of brass', () => {
+    openSteps(12);
+    for (const theme of [testTheme, darkTestTheme]) {
+      const pieces = piecesOf(theme);
+      for (const vue of ['2d', '3d']) {
+        for (const page of PAGES) {
+          progress.introduced = false;
+          const game = create({ vue });
+          toPage(game, page);
+          const r = Object.assign(createRecordingRenderer(meta.view), { theme });
+          game.render(r);
+          const colors = r.calls.flatMap(({ args }) => args.filter((arg) => Array.isArray(arg) && arg.length === 4)) as unknown[];
+          for (const name of ['accent', 'accentText', 'raised', 'surface', 'border', 'borderStrong', 'text'] as const) expect(colors, `${vue} ${page} ${name}`).not.toContain(theme[name]);
+          // The edges of brass: the page on show is pushed down and has none, the arrows are of ivory.
+          expect(colors.filter((color) => color === pieces.brassEdge)).toHaveLength(1);
+          expect(r.calls.some(({ method, args }) => method === 'text' && args[0] === fr.take && args[5]?.weight === 'title')).toBe(true);
+        }
+      }
+    }
+  });
+
   it('makes the picture of a reward once, not at every frame', () => {
     const r = createRecordingRenderer(meta.view);
     const tones = createTones(WORLDS[0], r.theme);
@@ -302,8 +341,8 @@ describe('the camp', () => {
         expect(texts.missionDone(texts.missions[id]).length, id).toBeLessThanOrEqual(HELP_LIMIT);
       }
       for (const page of PAGES) expect(measureText(texts.pages[page], 13.5, { weight: 'bold' }), page).toBeLessThan(VIEW.width / PAGES.length - 6);
-      for (const text of [texts.take, texts.locked]) expect(measureText(text, 20, { weight: 'bold' })).toBeLessThan(TAKE.width - 20);
-      expect(measureText(texts.choose, 18, { weight: 'bold' })).toBeLessThan(CHOOSE.width - 48);
+      for (const text of [texts.take, texts.locked]) expect(measureText(text, 25, { weight: 'title' })).toBeLessThan(TAKE.width - 28);
+      expect(measureText(texts.choose, 19, { weight: 'label' })).toBeLessThan(CHOOSE.width - 56);
       for (const hint of [texts.hint, texts.chooseHint, texts.pathHint]) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
     }
   });

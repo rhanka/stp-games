@@ -214,6 +214,26 @@ describe('3D view', () => {
     expect(middle(true)).toBe(settled);
   });
 
+  it('brings a milestone out of the ground once it is in the box of the game: over it, the page has its message', () => {
+    let numbers = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = create(seed);
+      let step = 0;
+      play(game, 30, () => {
+        if (step++ % 6 > 0) return;
+        const r = createRecordingRenderer(meta.view);
+        scene(game);
+        game.render(r);
+        for (const { method, args } of r.calls) {
+          if (method !== 'text' || !/^\d+0$/.test(args[0]) || args[1] > VIEW.width / 2) continue;
+          numbers++;
+          expect(args[2] - args[3], args[0]).toBeGreaterThan(10);
+        }
+      });
+    }
+    expect(numbers).toBeGreaterThan(100);
+  });
+
   it('draws the buttons and the milestones over the scene, without a clear', () => {
     const game = create(2);
     const r = createRecordingRenderer(meta.view);

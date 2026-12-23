@@ -392,7 +392,8 @@ describe('game instance', () => {
       advance(game, CYCLE * 2);
       expect(game.score.value).toBe(row + 1);
       expect(game.outcome.value).toMatchObject({ result: 'finished', score: game.score.value });
-      expect(game.outcome.value!.message).toContain(`${game.score.value} rangées`);
+      // The page writes the score itself, under the message.
+      expect(game.outcome.value!.message).not.toMatch(/rangée|commence/);
       game.dispose();
     }
   });

@@ -44,6 +44,8 @@ export class DamesGame implements GameInstance, Table {
   readonly status = signal('');
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
+  readonly turn = signal<0 | 1>(0);
+  readonly robot: 0 | 1 | undefined;
 
   readonly view: GameView;
   /** Told of everything that happens: the 3D view, a sound, a test. */
@@ -97,6 +99,7 @@ export class DamesGame implements GameInstance, Table {
     this.level = level in LEVELS ? (level as Level) : 'facile';
     const human: Side = ctx.options.side === 'noirs' ? BLACK : WHITE;
     this.computer = opponent === 'duo' ? null : human === WHITE ? BLACK : WHITE;
+    this.robot = this.computer === null ? undefined : this.computer === WHITE ? 0 : 1;
     this.turnsBoard = this.computer === null && plateau === 'tourne';
     this.flipped = this.turnsBoard ? state.turn === BLACK : this.computer === WHITE;
     this.cursor = this.flipped ? 17 : 32;
@@ -496,6 +499,7 @@ export class DamesGame implements GameInstance, Table {
   private startTurn(): void {
     this.legal = legalMoves(this.state);
     this.result = resultOf(this.state, this.legal);
+    this.turn.value = this.state.turn === WHITE ? 0 : 1;
     if (this.result) this.wait = END_HOLD;
     else if (this.turnsBoard && this.flipped !== (this.state.turn === BLACK)) {
       this.flipped = !this.flipped;
@@ -595,10 +599,6 @@ export class DamesGame implements GameInstance, Table {
 
   private bar(side: Side): PlayerBar {
     const { men, kings } = countPieces(this.state.board, side === WHITE ? BLACK : WHITE);
-    const colour = sideName(side);
-    const name = this.computer === null
-      ? colour[0].toUpperCase() + colour.slice(1)
-      : `${side === this.computer ? 'Ordinateur' : 'Vous'} (${colour})`;
-    return { name, side, captures: 20 - men - kings, active: !this.result && this.state.turn === side };
+    return { side, captures: 20 - men - kings };
   }
 }

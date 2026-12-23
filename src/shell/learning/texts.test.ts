@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import shell from '../shell.css?raw';
+import shell from '../theme/round.css?raw';
 import css from './learning.css?raw';
 import { texts } from './texts';
 

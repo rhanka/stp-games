@@ -283,7 +283,7 @@ describe('the minute of a giant', () => {
     };
     expect(outing(30)).not.toContain('record');
     expect(outing(200)).toContain('record');
-    expect(outing(10)).toMatch(/^Quelle minute !/);
+    expect(outing(10)).toMatch(/^Quelle minute\u00a0!/);
   });
 
   it.each(['pixels', 'doux'])('stays within the budget, with toys everywhere: %s', (aspect) => {

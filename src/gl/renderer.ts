@@ -187,7 +187,7 @@ export class GLRenderer implements Renderer {
     const { gl, scene } = this;
     if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
-    this.atlas.setFamily(this.theme.fontFamily);
+    if (this.atlas.setFamilies(this.theme)) this.lastShapes = null;
     this.count = 0;
     this.alpha = 1;
     if (!solid) {
@@ -409,7 +409,7 @@ export class GLRenderer implements Renderer {
     gl.deleteProgram(this.program);
     gl.deleteVertexArray(this.vertexArray);
     gl.deleteBuffer(this.buffer);
-    gl.deleteTexture(this.atlas?.texture);
+    this.atlas?.dispose();
   }
 
   /** Without a scene, these bindings never change. */
@@ -438,7 +438,8 @@ export class GLRenderer implements Renderer {
     });
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.atlas = new GlyphAtlas(gl, this.theme.fontFamily);
+    this.atlas?.dispose(); // that of a lost context
+    this.atlas = new GlyphAtlas(gl, this.theme);
   }
 
   private tellSimple() {

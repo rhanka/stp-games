@@ -3,7 +3,7 @@ import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
-  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, HUD_HEIGHT, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
+  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
 } from './layout';
 import { fr } from './texts';
 
@@ -392,10 +392,10 @@ function drawFlower(r: Renderer, p: Palette, world: World, layout: MazeLayout, c
   r.circle(c.x, c.y, cell * 0.06, p.glowLight);
 }
 
-function drawPad(r: Renderer, world: World, pressed: Dir | null): void {
+/** The dusk around the maze goes on under the buttons, down to the foot of the screen. */
+function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
+  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, p.dusk);
   for (const direction of PAD) {
     const { x, y, width, height } = padButton(direction);
     const main = direction === 'up';
@@ -444,14 +444,7 @@ export function drawHud(r: Renderer, p: Palette, world: World): void {
 export function drawControls(r: Renderer, world: World, pressed: Dir | null): void {
   const p = paletteFor(r.theme);
   drawHud(r, p, world);
-  if (world.phase === 'ready') {
-    const width = r.measureText(fr.hint, 15, { weight: 'bold' }) + 32;
-    const x = Math.max(6, Math.min(VIEW.width - width - 6, (VIEW.width - width) / 2));
-    r.rect(x, HUD_HEIGHT + 8, width, 36, r.theme.raised, { radius: 18 });
-    r.rect(x, HUD_HEIGHT + 8, width, 36, r.theme.borderStrong, { radius: 18, stroke: 1.5 });
-    r.text(fr.hint, VIEW.width / 2, HUD_HEIGHT + 26, 15, r.theme.text, { weight: 'bold' });
-  }
-  drawPad(r, world, pressed);
+  drawPad(r, p, world, pressed);
 }
 
 export function drawScene(r: Renderer, world: World, pressed: Dir | null): void {

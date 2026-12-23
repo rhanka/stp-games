@@ -41,13 +41,13 @@ Lengths are judged at 360 x 640, whatever the screen, so one frame always gets o
 | `canvas-target` (to review) | the squares of a board, or a box that holds a label, are under 44 px: a person knows which ones are to be touched |
 
 `small`, `covered` and `duplicate` also apply to the texts of the page around the canvas: `duplicate` there means that the end panel repeats the status.
-When the end of a round is not reached, the state `end, computed` lays out the usual end panel with a message of one line, and measures the room it leaves.
+When the end of a round is not reached, the state `end, computed` puts the usual end panel in the page, with a message of one line, and measures the board again: the panel lies over the board, which must keep its size.
 
 ## Known defects
 
-A game lists its accepted defects in its own directory, by check, with a few words: `{ "known": { "shrink": "the board keeps 40 % of its surface at the end" } }` in
-`src/games/<id>/checks.json`. The first ones come from the reports of the CI runs 51182217416, 51186868947 and 51189046492 (2D views only), the film of the last one, and for `shrink` and
-`canvas-target` a computation from the size of each board. They stay in every
+A game lists its accepted defects in its own directory, by check, with a few words: `{ "known": { "canvas-target": "the squares are 36 px wide" } }` in
+`src/games/<id>/checks.json`. The first ones come from the reports of the CI runs 51182217416, 51186868947 and 51189046492 (2D views only) and the film of the last one, and for
+`canvas-target` from a computation with the size of each board. They stay in every
 report, marked `known`; anything else is `new`, and also a warning of the run. The report names the listed checks that a run did not see: remove the
 line when the defect is repaired. The list works by game and by check, so another defect of the same kind in the same game is shown as known too.
 

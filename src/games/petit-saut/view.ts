@@ -23,6 +23,7 @@ import { crowned } from './art/hats';
 import { GIANTS } from './art/giants';
 import { KITE, RARE_PAINT, SEED } from './art/rare';
 import { flyAway, type Toss, TOSS_TIME } from './motion';
+import { drawPiece, LABEL, LABEL_LEFT, piecesOf } from './pieces';
 import type { WorldData } from './worlds/world';
 
 /** Front edge of the camera row. */
@@ -158,15 +159,10 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
 const screenX = (x: number) => (x + 0.5) * CELL;
 
 // Written once: an object made in the frame loop is one more for each picture.
-export const BOLD = { weight: 'bold' } as const;
-export const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
-const LABEL = { radius: 6.5 };
-const LABEL_EDGE = { radius: 6.5, stroke: 1.5 };
-const BUTTON = { radius: 12 };
-const BUTTON_EDGE = { radius: 12, stroke: 1.5 };
-const PILL = { radius: 17 };
-const PILL_EDGE = { radius: 17, stroke: 1.5 };
+const TAG = { radius: 6.5 };
+const TAG_EDGE = { radius: 6.5, stroke: 1.5 };
 const CAP = { radius: 1.5 };
+const PILL = { x: 0, y: 8, width: 0, height: 38 };
 const PAPER = { radius: 6 };
 const SOFT = { radius: 3 };
 const THIN = { stroke: 1.5 };
@@ -174,17 +170,19 @@ const MIDDLING = { stroke: 2 };
 const WIDE = { stroke: 2.5 };
 const TIMER = { x: 100, y: 14, width: 160, height: 20 } as const;
 const TIMER_BOX = { radius: 10 };
-const TIMER_EDGE = { radius: 10, stroke: 1.5 };
+const TIMER_EDGE = { radius: 10, stroke: 2 };
+const TIMER_IN = { radius: 6 };
 const TILTED = { rotation: Math.PI / 4 };
 
-const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, BOLD) + 14;
+const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, LABEL) + 14;
 
 function label(r: Renderer, text: string, x: number, y: number): void {
   const size = LABEL_SIZE;
   const width = labelWidth(r, text);
-  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.raised, LABEL);
-  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.borderStrong, LABEL_EDGE);
-  r.text(text, x, y, size, r.theme.text, BOLD);
+  const pieces = piecesOf(r.theme);
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, pieces.plain, TAG);
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, pieces.ring, TAG_EDGE);
+  r.text(text, x, y, size, pieces.text, LABEL);
 }
 
 /** The label of the best row, on the right of its ribbon. */
@@ -192,16 +190,6 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number)
   if (y <= 70 || y >= FIELD_HEIGHT - 10) return;
   const text = texts.record(record);
   label(r, text, VIEW.width - 4 - labelWidth(r, text) / 2, y);
-}
-
-export function drawButton(r: Renderer, box: { x: number; y: number; width: number; height: number }, main: boolean, down: boolean): number {
-  const { theme } = r;
-  const { x, y, width, height } = box;
-  const top = down ? y + 3 : y;
-  r.rect(x, y + 3, width, height - 3, theme.borderStrong, BUTTON);
-  r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, BUTTON);
-  if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, BUTTON_EDGE);
-  return top + (height - 3) / 2;
 }
 
 /** The last tip of each arrow: a button stays where it is. */
@@ -219,58 +207,85 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
   r.poly(tip.points, color);
 }
 
-export function drawPad(r: Renderer, pressed: Direction | null): void {
-  const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
+/** `ground` goes on under the buttons, down to the foot of the screen. The way ahead is of brass, unless the scene has another main button. */
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color, ahead = true): void {
+  const { text } = piecesOf(r.theme);
+  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction);
-    const main = direction === 'up';
-    const y = drawButton(r, box, main, direction === pressed);
-    drawArrow(r, box.x + box.width / 2, y, direction, main ? theme.accentText : theme.text);
+    const y = drawPiece(r, box, ahead && direction === 'up' ? 'brass' : 'ivory', direction === pressed, 5, 16);
+    drawArrow(r, box.x + box.width / 2, y, direction, text);
   }
+}
+
+/**
+ * The arrow over the cell where a kite lands, its point on `x`, `y`: drawn over the scene, because the kite itself flies between the eye and
+ * that cell. In steps for a view of cubes. `unit` is a sixteenth of a cell.
+ */
+export function drawMark(r: Renderer, x: number, y: number, unit: number, steps: boolean): void {
+  const { mark, rim } = piecesOf(r.theme);
+  if (steps) {
+    for (const [color, more] of [[rim, 1], [mark, 0]] as const) {
+      const wide = more * unit;
+      r.rect(x - 2 * unit - wide, y - 14 * unit - wide, 4 * unit + 2 * wide, 7 * unit + 2 * wide, color);
+      for (let step = 0; step < 3; step++) r.rect(x - (6 - step * 2) * unit - wide, y - (7 - step * 2) * unit - wide, (12 - step * 4) * unit + 2 * wide, 2 * unit + 2 * wide, color);
+    }
+    return;
+  }
+  const far = y - 7 * unit;
+  r.rect(x - 3.2 * unit, y - 15 * unit, 6.4 * unit, 9 * unit, rim, SOFT);
+  r.poly([x - 8.6 * unit, far - unit, x + 8.6 * unit, far - unit, x, y + 1.6 * unit], rim);
+  r.rect(x - 2 * unit, y - 13.8 * unit, 4 * unit, 8 * unit, mark, SOFT);
+  r.poly([x - 6.2 * unit, far, x + 6.2 * unit, far, x, y], mark);
 }
 
 /** Time left of something that does not last: a bar at the top, whose last part is the warning. */
 function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
-  const { theme } = r;
+  const pieces = piecesOf(r.theme);
   const { x, y, width, height } = TIMER;
   const inner = width - 8;
-  r.rect(x, y, width, height, theme.raised, TIMER_BOX);
-  r.rect(x + 4, y + 4, (inner * warn) / all, height - 8, theme.border, SOFT);
-  r.rect(x + 4, y + 4, Math.max(3, (inner * left) / all), height - 8, theme.accent, SOFT);
-  r.rect(x + 3 + (inner * warn) / all, y + 2, 2.5, height - 4, theme.text);
-  r.rect(x, y, width, height, theme.borderStrong, TIMER_EDGE);
+  r.rect(x, y + 3, width, height, pieces.edge, TIMER_BOX);
+  r.rect(x, y, width, height, pieces.plain, TIMER_BOX);
+  r.rect(x, y, width, height, pieces.ring, TIMER_EDGE);
+  r.rect(x + 4, y + 4, inner, height - 8, pieces.groove, TIMER_IN);
+  r.rect(x + 4, y + 4, Math.max(3, (inner * left) / all), height - 8, pieces.gold, TIMER_IN);
+  r.rect(x + 3 + (inner * warn) / all, y + 1, 3, height - 2, pieces.text);
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
-  const { theme } = r;
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color): void {
   const { lanterns, tossed } = world.tally;
   if (world.giant) {
-    // A crate instead of the lantern: how many things have flown.
-    const text = String(tossed);
-    const width = 48 + r.measureText(text, 17, BOLD);
-    r.rect(8, 8, width, 34, theme.raised, PILL);
-    r.rect(8, 8, width, 34, theme.borderStrong, PILL_EDGE);
-    r.rect(17, 16, 18, 18, theme.warning, SOFT);
-    r.line(18.5, 17.5, 33.5, 32.5, 2.5, theme.text);
-    r.line(33.5, 17.5, 18.5, 32.5, 2.5, theme.text);
-    r.text(text, 42, 26, 17, theme.text, BOLD_LEFT);
+    // A crate instead of the lantern: how many things have flown. In a round of giants that is the score, which the page already shows.
+    if (tossed > 0 && world.mode === 'balade') {
+      const { text: ink } = piecesOf(r.theme);
+      const text = String(tossed);
+      PILL.width = 48 + r.measureText(text, 18, LABEL);
+      PILL.x = VIEW.width - 8 - PILL.width;
+      const { x } = PILL;
+      const y = drawPiece(r, PILL, 'ivory');
+      r.rect(x + 11, y - 8, 17, 17, r.theme.warning, SOFT);
+      r.line(x + 12.5, y - 6.5, x + 26.5, y + 7.5, 2.5, ink);
+      r.line(x + 26.5, y - 6.5, x + 12.5, y + 7.5, 2.5, ink);
+      r.text(text, x + 34, y, 18, ink, LABEL_LEFT);
+    }
   } else if (lanterns > 0) {
+    // On the right: the milestones are on the left.
+    const { text: ink } = piecesOf(r.theme);
     const text = String(lanterns);
-    const width = 46 + r.measureText(text, 17, BOLD);
-    r.rect(8, 8, width, 34, theme.raised, PILL);
-    r.rect(8, 8, width, 34, theme.borderStrong, PILL_EDGE);
-    r.rect(20, 14, 10, 3, theme.text, CAP);
-    r.rect(17, 17, 16, 15, theme.warning, PAPER);
-    r.rect(20, 32, 10, 3, theme.text, CAP);
-    r.text(text, 40, 26, 17, theme.text, BOLD_LEFT);
+    PILL.width = 48 + r.measureText(text, 18, LABEL);
+    PILL.x = VIEW.width - 8 - PILL.width;
+    const { x } = PILL;
+    const y = drawPiece(r, PILL, 'ivory');
+    r.rect(x + 14, y - 10, 10, 3, ink, CAP);
+    r.rect(x + 11, y - 7, 16, 14, r.theme.warning, PAPER);
+    r.rect(x + 14, y + 7, 10, 3, ink, CAP);
+    r.text(text, x + 34, y, 18, ink, LABEL_LEFT);
   }
   const { flight } = world;
   if (world.giant && world.tally.hops > 0) drawTimer(r, world.giant.left, world.giant.time, GIANT.warn);
   if (flight) drawTimer(r, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
-  drawPad(r, pressed);
+  drawPad(r, pressed, ground);
 }
 
 export interface FlatView {
@@ -483,9 +498,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     if (flight.landing) {
       const x = screenX(flight.aim);
       const y = frontY(flight.toRow) - elevation(rowAt(world, flight.toRow)) - ROW_DEPTH / 2;
-      r.circle(x, y, 17, tones.specks.star);
-      r.circle(x, y, 18.5, r.theme.accent, WIDE);
-      r.circle(x, y, 7, r.theme.accent);
+      r.circle(x, y, 18, tones.specks.star);
+      r.circle(x, y, 18, piecesOf(r.theme).rim, MIDDLING);
     }
     drawHero();
     for (let i = 0; i < flight.lanterns.length; i++) {
@@ -582,7 +596,12 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
       }
-      drawControls(r, world, pressed);
+      const { flight } = world;
+      if (flight?.landing) {
+        const sway = r.reducedMotion ? 0 : 2 * Math.sin(stage.clock * 6);
+        drawMark(r, screenX(flight.aim), frontY(flight.toRow) - elevation(rowAt(world, flight.toRow)) - ROW_DEPTH / 2 - 30 + sway, CELL / 16, true);
+      }
+      drawControls(r, world, pressed, tones.ground.meadow.base);
     },
   };
 }

@@ -19,6 +19,8 @@ export interface Palette {
   readonly mossLight: Color;
   readonly gold: Color;
   readonly shadow: Color;
+  /** The lawn around the board, above and under it. */
+  readonly lawn: Color;
 }
 
 /** Fruit index -> theme piece colour. Colour only ever doubles the silhouette. */
@@ -42,6 +44,7 @@ export function createPalette(theme: Theme): Palette {
     mossLight: light(theme.pieces[4], 0.25),
     gold: light(theme.pieces[5], 0.15),
     shadow: withAlpha(dark, 0.18),
+    lawn: mix(mix(theme.pieces[4], shade(theme.pieces[4], 0.25), 0.45), dark, theme.dark ? 0.4 : 0),
   };
 }
 
@@ -306,27 +309,27 @@ export interface HudInfo {
 
 export function drawHud(r: Renderer, p: Palette, info: HudInfo): void {
   const { theme } = r;
-  r.rect(0, 0, VIEW.width, HUD_HEIGHT, theme.surface);
-  r.line(0, HUD_HEIGHT, VIEW.width, HUD_HEIGHT, 1.5, theme.border);
-  r.text(info.levelText, 10, HUD_HEIGHT / 2, 14, theme.textSecondary, { align: 'left', weight: 'bold' });
+  r.rect(0, 0, VIEW.width, HUD_HEIGHT, p.lawn);
+  r.rect(4, 6, VIEW.width - 8, HUD_HEIGHT - 12, theme.raised, { radius: 14 });
+  r.text(info.levelText, 18, HUD_HEIGHT / 2, 14, theme.textSecondary, { align: 'left', weight: 'bold' });
   const goalWidth = r.measureText(info.goalText, 16, { weight: 'bold' });
   const icon = info.goalFruit >= 0 ? 34 : 0;
   const startX = VIEW.width / 2 - (goalWidth + icon) / 2;
   if (info.goalFruit >= 0) drawFruit2D(r, p, info.goalFruit, 'none', startX + 13, HUD_HEIGHT / 2 - 1, 30, 1, 1);
   r.text(info.goalText, startX + icon + goalWidth / 2, HUD_HEIGHT / 2, 16, theme.text, { weight: 'bold' });
-  r.text(info.movesText, VIEW.width - 10, HUD_HEIGHT / 2, 16, theme.accent, { align: 'right', weight: 'bold' });
+  r.text(info.movesText, VIEW.width - 18, HUD_HEIGHT / 2, 16, theme.accent, { align: 'right', weight: 'bold' });
 }
 
 export function drawButtons(
   r: Renderer,
+  p: Palette,
   texts: Texts,
   mode: 'aventure' | 'libre',
   pressed: 'prev' | 'next' | 'hint' | 'shuffle' | null,
   focused: 'prev' | 'next' | 'hint' | 'shuffle' | null = null,
 ): void {
   const { theme } = r;
-  r.rect(0, BAR_Y, VIEW.width, VIEW.height - BAR_Y, theme.surface);
-  r.line(0, BAR_Y, VIEW.width, BAR_Y, 1.5, theme.border);
+  r.rect(0, BAR_Y, VIEW.width, VIEW.height - BAR_Y, p.lawn);
   const rects = buttonRects(mode);
   const draw = (id: 'prev' | 'next' | 'hint' | 'shuffle', label: string | null) => {
     const rect = rects[id];

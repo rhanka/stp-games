@@ -59,5 +59,7 @@ export function themeFromCss(css: string, dark: boolean): Theme {
       color('data-category5'), color('data-category6'), color('data-category7'), color('data-category8'),
     ],
     fontFamily: 'sans-serif',
+    titleFamily: 'serif',
+    labelFamily: 'sans-serif',
   };
 }

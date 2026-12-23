@@ -1,8 +1,10 @@
 /** How much light a device can afford, chosen by the time that its frames really take. */
 
-export type Level = 'high' | 'medium' | 'low';
+export type Level = 'high' | 'medium' | 'low' | 'plain';
 
 export interface Quality {
+  /** Whether the shaders of the lights and of the materials are used. Without them, each shape has its plain colour under a soft light. */
+  lit: boolean;
   /** Comparisons with the shadow map; 0: no map, soft discs instead. */
   taps: 0 | 4 | 8;
   /** Looks at the height map. */
@@ -15,11 +17,14 @@ export interface Quality {
 }
 
 export const QUALITIES: Readonly<Record<Level, Quality>> = {
-  high: { taps: 8, reads: 2, fine: true, window: true, pixelRatio: 2 },
-  medium: { taps: 4, reads: 1, fine: true, window: true, pixelRatio: 1.5 },
-  low: { taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
+  high: { lit: true, taps: 8, reads: 2, fine: true, window: true, pixelRatio: 2 },
+  medium: { lit: true, taps: 4, reads: 1, fine: true, window: true, pixelRatio: 1.5 },
+  low: { lit: true, taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
+  /** For a device without a graphics card, where every lit pixel is worked out by the processor. */
+  plain: { lit: false, taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
 };
-const LEVELS: readonly Level[] = ['low', 'medium', 'high'];
+/** From the lightest to the richest. */
+const LEVELS: readonly Level[] = ['plain', 'low', 'medium', 'high'];
 
 /** Pixels of the canvas, at most. */
 const MOST_PIXELS = 1_100_000;
@@ -39,8 +44,16 @@ const TRIAL = 30;
 const TRIAL_LIMIT = 19;
 const SLOW = 20;
 const SLOW_FRAMES = 45;
-/** Longer than this, the game was not running: a pause, another tab. */
+/** Both limits of `low`, the last level with lights, instead of 19 and 20: a phone that shows 30 images per second keeps them. */
+const SLOW_WITHOUT = 40;
+/**
+ * A frame longer than this is long. The first one of a row never counts: it builds the shaders, or follows a pause or a hidden page. The
+ * next ones are a device far too slow, which must not wait for an average.
+ */
 const GAP = 100;
+/** Milliseconds of long frames that count, in one row, that are enough to go down by two levels, or to the last one when they are longer than `FAR`. */
+const STRUGGLE = 1500;
+const FAR = 250;
 /** The average of a round that leaves room for more. */
 const FAST = 17.5;
 /** Frames that make an average worth keeping. */
@@ -74,10 +87,10 @@ const LIGHT_WORK = 14;
 
 /**
  * What a frame cost: the time since the last one, or the time of its `work` when the device had finished long before and only waited.
- * Without a measure of the work, a long wait counts as slow.
+ * After a pause too, only the work counts. Without a measure of it, a long wait counts as slow.
  */
 export const costOf = (interval: number, work: number | undefined): number =>
-  work !== undefined && work <= LIGHT_WORK && work < interval ? work : interval;
+  work !== undefined && (work <= LIGHT_WORK || interval > GAP) && work < interval ? work : interval;
 
 /** Milliseconds between two looks at a frame that the graphics card draws. */
 const LOOK_EVERY = 3;
@@ -136,7 +149,10 @@ export class WorkClock {
   }
 }
 
-/** The level of one opened view. It never goes up while the view is open. */
+/**
+ * The level of one opened view. It never goes up while the view is open. One that comes from a few long frames is for this view only, until
+ * the device proves slow there too: a good one that had a bad start finds its level again in the next view.
+ */
 export class QualityMeter {
   private readonly store: Store | null;
   private readonly now: () => number;
@@ -144,6 +160,12 @@ export class QualityMeter {
   private seen = 0;
   private sum = 0;
   private slow = 0;
+  /** Long frames in a row, and the milliseconds of those that count. */
+  private row = 0;
+  private struggle = 0;
+  /** Whether the level may be kept for the next view, and until then, how many more slow frames than others it had. */
+  private sure = true;
+  private late = 0;
   private total = 0;
   private frames = 0;
 
@@ -166,28 +188,49 @@ export class QualityMeter {
    * when the level has just gone down.
    */
   add(interval: number, work?: number): boolean {
-    if (!(interval > 0) || interval > GAP) return false;
+    if (!(interval > 0)) return false;
     const milliseconds = costOf(interval, work);
+    if (!this.sure) {
+      this.late = Math.max(0, this.late + (milliseconds > SLOW ? 1 : -1));
+      if (this.late >= TRIAL) {
+        this.sure = true;
+        this.save();
+      }
+    }
+    if (milliseconds > GAP) {
+      if (this.row++ > 0) this.struggle += milliseconds;
+      if (this.struggle < STRUGGLE) return false;
+      // Each level costs about half of the one above: at once to the one that can do, instead of one slow trial after the other.
+      // No start has that many long frames: such a row is a proof by itself.
+      return this.lower(milliseconds > FAR ? LEVELS.length : 2, this.row > WARM_UP);
+    }
+    this.row = this.struggle = 0;
+    const last = this.level === 'low';
     this.seen++;
     if (this.seen <= WARM_UP) return false;
     this.total += milliseconds;
     this.frames++;
-    this.slow = milliseconds > SLOW ? this.slow + 1 : 0;
+    this.slow = milliseconds > (last ? SLOW_WITHOUT : SLOW) ? this.slow + 1 : 0;
     if (this.seen <= WARM_UP + TRIAL) this.sum += milliseconds;
-    const failed = this.seen === WARM_UP + TRIAL && this.sum / TRIAL > TRIAL_LIMIT;
-    if (!failed && this.slow < SLOW_FRAMES) return false;
-    const lower = LEVELS[LEVELS.indexOf(this.level) - 1];
-    this.slow = 0;
-    if (lower === undefined) return false;
-    Object.assign(this.kept, { level: lower, since: this.now(), last: null });
-    this.seen = this.sum = this.total = this.frames = 0;
-    this.save();
+    const failed = this.seen === WARM_UP + TRIAL && this.sum / TRIAL > (last ? SLOW_WITHOUT : TRIAL_LIMIT);
+    return (failed || this.slow >= SLOW_FRAMES) && this.lower(1);
+  }
+
+  /** Goes down by some levels, as far as there are any. Returns false at the lowest one. */
+  private lower(steps: number, sure = this.sure): boolean {
+    const at = LEVELS.indexOf(this.level);
+    this.slow = this.row = this.struggle = 0;
+    if (at === 0) return false;
+    Object.assign(this.kept, { level: LEVELS[Math.max(0, at - steps)], since: this.now(), last: null });
+    this.seen = this.sum = this.total = this.frames = this.late = 0;
+    this.sure = sure;
+    if (this.sure) this.save();
     return true;
   }
 
   /** At the end of the view: keeps how fast it was, for the next one. */
   end() {
-    if (this.frames < ENOUGH) return;
+    if (this.frames < ENOUGH || !this.sure) return;
     this.kept.last = this.total / this.frames;
     this.save();
   }

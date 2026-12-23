@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GameOption } from '../core/contract';
-import { needsLines, planStart } from './startPlan';
+import { needsLines, levelRank, planStart } from './startPlan';
 import { en, fr } from './startTexts';
 
 const option = (id: string, values: readonly string[], when?: GameOption['when']): GameOption => ({ id, label: id, choices: values.map((value) => ({ value, label: value })), default: values[0], when });
@@ -52,6 +52,19 @@ it('never loses an option that applies, and never shows the view on the table', 
   const options = [option('vue', ['2d', '3d']), option('decor', ['a', 'b', 'c'], { option: 'vue', value: '3d' }), option('mode', ['a', 'b'])];
   expect(plan(options, { vue: '2d' })).toMatchObject({ level: 'mode', row: undefined, settings: ['vue'] });
   expect(plan(options, { vue: '3d' })).toMatchObject({ level: 'decor', row: 'mode', settings: ['vue'] });
+});
+
+it('gives one star for each step of the level, and the level under it', () => {
+  const options = [option('mode', ['ordinateur', 'duo']), option('niveau', SCALE, { option: 'mode', value: 'ordinateur' })];
+  const rank = (values: Record<string, string>) => levelRank({ options }, values);
+  const alone = { mode: 'ordinateur' };
+  expect(rank({ ...alone, niveau: 'facile' })).toMatchObject({ stars: 1, easier: null });
+  expect(rank({ ...alone, niveau: 'moyen' })).toMatchObject({ stars: 2, easier: { option: 'niveau', value: 'facile' } });
+  expect(rank({ ...alone, niveau: 'difficile' })).toMatchObject({ stars: 3, easier: { value: 'moyen' } });
+  // Nobody has beaten a level when two people play, nor in a game without such a level.
+  expect(rank({ mode: 'duo', niveau: 'moyen' })).toBeNull();
+  expect(levelRank({ options: [option('taille', ['a', 'b', 'c'])] }, { taille: 'b' })).toBeNull();
+  expect(levelRank({}, {})).toBeNull();
 });
 
 it('gives several lines to many choices and to long words', () => {

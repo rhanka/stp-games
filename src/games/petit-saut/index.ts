@@ -121,6 +121,8 @@ function create(ctx: GameContext): GameInstance {
   const firstHint = closed ? texts.closedWorld(stepOf('world', wanted.id) + 1) : giants ? texts.giantHint : texts.hint;
   const status = signal(describe());
   const hint = signal(chooser ? texts.chooseHint : firstHint);
+  /** The card of the camp says what the status says. */
+  const written = signal(chooser !== null);
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -169,14 +171,14 @@ function create(ctx: GameContext): GameInstance {
     progress.renew();
     if (giants) {
       const { tossed } = world.tally;
-      return { result: 'finished', score: tossed, message: texts.minuteOver({ tossed, record: former > 0 && tossed > former, opened, next: nextStep() }) };
+      return { result: 'finished', score: tossed, message: texts.minuteOver({ record: former > 0 && tossed > former, opened, next: nextStep() }) };
     }
     return {
       result: 'finished',
       score: world.best,
       message: texts.outcome({
         splash: world.end?.cause === 'water',
-        rows: world.best,
+        moved: world.best > 0,
         lanterns: world.tally.lanterns,
         record: record > 0 && world.best > record ? words.record : null,
         opened,
@@ -193,6 +195,7 @@ function create(ctx: GameContext): GameInstance {
     ({ hero, hat, trail } = current);
     hint.value = chooser?.hint ?? firstHint;
     status.value = describe();
+    written.value = open;
   }
 
   /** What the player answers in the camp: true to play. */
@@ -305,6 +308,7 @@ function create(ctx: GameContext): GameInstance {
     score: computed(() => best.value),
     outcome,
     hint,
+    written,
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
