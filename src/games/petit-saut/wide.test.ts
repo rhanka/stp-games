@@ -187,8 +187,7 @@ it('draws less scenery at the sides for a slow device, and always the same path'
       return { triangles: scene.stats().triangles, at };
     });
     expect(medium.triangles, id).toBeLessThan(high.triangles * 0.9);
-    // The long lens shows less land at the sides, so there is less of it to leave out.
-    expect(low.triangles, id).toBeLessThan(high.triangles * 0.8);
+    expect(low.triangles, id).toBeLessThan(high.triangles * 0.75);
     expect(plain).toEqual(low);
     expect(low.at).toEqual(high.at);
   }

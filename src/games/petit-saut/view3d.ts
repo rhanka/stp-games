@@ -209,7 +209,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
   let { hero, hat } = init;
   const cubes = look === 'pixels';
-  /** Of an upright box. */
+  /** Of an upright box. In a wide one, the path of the long lens hardly gets narrower far away: it leaves a little more room to the buttons. */
   const base = cubes ? LONG : BASE;
   let sight = base;
   let layout = UPRIGHT;
@@ -338,7 +338,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** Metres of land to draw from the middle of the path: up to the side of the screen, which is a little further than that of the box. */
   const reachAt = (index: number) => halfWidth(sight, index - middleRow() + LEAD + 0.5) * (1 + 0.4 * heightNow()) * 1.03 + 0.6;
   /**
-   * What the device can afford of the scenery at the sides of a wide box, which nobody plays with: all of it, one thing out of two, or only those along the
+   * What the device can afford of the scenery at the sides of a wide box, which nobody plays with: all of it, one thing out of two, or only a few along the
    * path, without their shadows. The path itself is the same on all devices.
    */
   let scenery: Scenery = 'all';
@@ -352,7 +352,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** What stands on the land beside a row, at this place from the path, if anything does. */
   const onLand = (index: number, side: number, slot: number): Built | null => {
     const kept = sceneryOf(index);
-    if (kept === 'edge' ? slot > 0 : kept === 'half' && (slot + index) % 2 !== 0) return null;
+    if (kept === 'edge' ? slot > 0 || index % 2 !== 0 : kept === 'half' && (slot + index) % 2 !== 0) return null;
     const seed = scatter(index * 2 + side, slot + 40);
     if (seed % 5 > 2) return null;
     const list = slot > 0 && seed % 2 === 0 ? models.far : models.sides;
@@ -1060,7 +1060,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   return {
     fit(next) {
       layout = next;
-      sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, SIDES, base.fov) : base;
+      sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : base;
       nearer = LEAD - sight.lead;
       camera = cameraFor();
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
