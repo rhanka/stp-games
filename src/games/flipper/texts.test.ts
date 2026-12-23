@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { TABLE_NAMES, TABLES } from './tables';
-import { COMMON, STORIES } from './texts';
+import { STORIES } from './stories';
+import { COMMON } from './texts';
 
 const [reference] = Object.values(import.meta.glob<Record<string, any>>('../../../docs/design/pinball/texts.mjs', { eager: true }));
 const LANGS = ['fr', 'en'] as const;

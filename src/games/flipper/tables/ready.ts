@@ -1,9 +1,5 @@
 /**
- * The tables that players can choose: the only ones that the game carries, with their French texts. A table comes in when its scenery is done:
- * docs/PINBALL_BUILD.md.
+ * The stories that players can choose, by the value of the option: for each one, a file of the same name in `parts/`, which brings the rest.
+ * The first one comes with the game. A table comes in when its scenery is done: docs/PINBALL_BUILD.md.
  */
-import { type Story, TREASURE_ISLAND_FR } from '../texts';
-import treasureIsland from './treasure-island';
-import type { Table } from './types';
-
-export const READY: readonly { readonly table: Table; readonly story: Story }[] = [{ table: treasureIsland, story: TREASURE_ISLAND_FR }];
+export const READY: readonly { readonly value: string; readonly label: string }[] = [{ value: 'ile-au-tresor', label: 'L’Île au trésor' }];

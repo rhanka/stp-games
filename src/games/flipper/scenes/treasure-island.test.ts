@@ -7,11 +7,11 @@ import { createRound } from '../rules';
 import { apart, drawn, DRAWN, onFloor, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
 import { lensFor } from '../../../gl3d/stage';
-import { createView3D } from '../view3d';
+import { solidView } from '../testing/parts';
 
 const open = (seed = 3) => {
   const round = createRound(compile(table, 'classic'), seed);
-  const view = createView3D(round);
+  const view = solidView(round);
   const step = (times = 1) => {
     for (let i = 0; i < times; i++) {
       round.update();

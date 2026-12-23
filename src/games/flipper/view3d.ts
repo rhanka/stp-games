@@ -12,10 +12,10 @@ import { createMachine, porthole } from './cabinet';
 import { arcOf, type Cut, cutOf, dim, fewer, hex, Pen, RAD, VEIL } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
-import type { Ball } from './physics';
+import type { Ball, World } from './physics';
 import type { Round } from './rules';
-import { sceneOf } from './scenes';
-import type { TableView } from './scenes/types';
+import { plain } from './scenes/plain';
+import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT } from './view2d';
 
 const VIEW = { width: 360, height: 640 };
@@ -55,7 +55,8 @@ export interface View3D {
   seen(target: Rect): Rect | null;
 }
 
-export function createView3D(round: Round): View3D {
+/** `sceneOf`: what the table adds. */
+export function createView3D(round: Round, sceneOf: (world: World) => Scenery = plain): View3D {
   const { sim } = round;
   const { world } = sim;
   const { table, parts, byId } = world;

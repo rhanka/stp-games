@@ -6,12 +6,11 @@ import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Vec3 } from '../../gl3d/types';
 import { prepareCover } from '../../shell/catalogue/cover';
-import module from './index';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES } from './tables';
 import { arrowAt } from './lamps';
-import { createView2D } from './view2d';
+import { flatView, game as module } from './testing/parts';
 
 const { meta } = module;
 const open = (options: Record<string, string> = {}, seed = 1) => module.create(createTestContext({ meta, options, seed }));
@@ -109,7 +108,7 @@ describe('the flat view', () => {
   it('draws what the ball can hit, on every table, inside the view and without a text', () => {
     for (const name of TABLE_NAMES) {
       const round = createRound(compile(TABLES[name]), 2);
-      const view = createView2D(round);
+      const view = flatView(round);
       round.sim.launch(0.8);
       for (let i = 0; i < 90; i++) {
         round.update();
@@ -138,7 +137,7 @@ describe('the flat view', () => {
     const world = compile(TABLES['treasure-island']);
     const round = createRound(world);
     const r = createRecordingRenderer(meta.view);
-    createView2D(round).render(r, null);
+    flatView(round).render(r, null);
     const ends = r.calls.flatMap((call) => (call.method === 'line' ? [[(call.args[0] - 180) / 26, (call.args[1] - 66) / 26], [(call.args[2] - 180) / 26, (call.args[3] - 66) / 26]] : []));
     for (const s of world.solids.filter((q) => q.k === 1 && q.r !== 5)) {
       for (const [dx, dz] of [[s.sx, s.sz], [s.ex, s.ez]]) {
@@ -166,7 +165,7 @@ describe('the flat view', () => {
 
   it('moves nothing by itself with reduced motion, and never changes the round', () => {
     const round = createRound(compile(TABLES['treasure-island']), 2);
-    const view = createView2D(round);
+    const view = flatView(round);
     const shapes = () => {
       const r = createRecordingRenderer({ ...meta.view, reducedMotion: true });
       view.render(r, null);

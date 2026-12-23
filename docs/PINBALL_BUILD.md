@@ -34,13 +34,15 @@ changing a number.
 | File | Lot | Content |
 | --- | --- | --- |
 | `physics.ts`, `rules.ts` | A | ports of the reference |
-| `tables/types.ts`, `tables/<table>.ts`, `tables/index.ts` | A | the format, the ten tables, and `READY`: the tables that players can choose |
-| `texts.ts` | A | both languages |
+| `tables/types.ts`, `tables/<table>.ts`, `tables/index.ts` | A | the format and the ten tables |
+| `tables/ready.ts` | E to J | the value and the title of the tables that players can choose |
+| `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story |
 | `testing/robot.ts`, `testing/check.ts`, `testing/trace.json` | A | for tests only, never imported by the game |
 | `hands.ts` | B | fingers and keys to flippers, pull and push |
 | `index.ts`, `view2d.ts`, `play.e2e.ts` | B | the module, the flat view, the scripted round |
 | `view3d.ts`, `cabinet.ts`, `lamps.ts`, `motion.ts`, `kit.ts` | D | the shared view |
-| `scenes/<table>.ts` | E to J | one scene for each table, loaded with `import()` when the table is chosen |
+| `scenes/<table>.ts`, `scenes/<table>.flat.ts` | E to J | the scene of a table, in 3D and flat |
+| `parts/<value>.ts` | E to J | puts together the table, the story and the scenes of one choice: loaded by the shell when the table is chosen ([LOADING.md](LOADING.md)) |
 
 ## A. Physics, rules, tables, texts
 
@@ -99,7 +101,7 @@ change `status` and `hint`. When a step is done, `hint` shows its `done` sentenc
 
 **Flat view.** Section 3.3 of the design; `plan.mjs` draws the same thing in SVG and shows the order: floor, zones, spots, lamps and arrow, holes, targets, bumpers,
 walls, flippers, ball, ramps at 35 %, ball on a ramp. The solids of `compile` hold every line and arc: draw from them, so that what is seen is what is hit. Lamps and
-arrows: section 7.3, with `arrowAt`, which lot D uses too. `flat.ts` holds what a table adds: colours, picture of the floor, things that move. A table without an entry
+arrows: section 7.3, with `arrowAt`, which lot D uses too. `flat.ts` says what a table adds: colours, picture of the floor, things that move. A table without them
 gets the plain look, so that it can be played before anybody draws it.
 
 ```ts
@@ -210,8 +212,8 @@ comes back. Reduced motion shows only ends. No triangle budget over 7.6. The sam
   stay for the lanterns and the sparks. For the same reason a lit lamp has a darker colour than the one it seems to have.
 - The arrows that ask for nothing have the colour of the sand; the one to shoot at is amber with a dark outline. Four red arrows and an amber one asked where to look.
 - The change 2D / 3D is a crossfade of 0.25 s during which the ball waits. Both views follow the round all the time. With reduced motion, it is at once.
-- Scenes are imported by the game, not on demand: a game may not call `import()`. The game weighs 39.7 kB of its 40 with one table drawn. The next ones, about 10 kB
-  each, need either another limit or a scene that is loaded when its table is chosen. **To decide before lot F.**
+- Each table is a part of the game, that the shell loads when the player chooses it: its data, its story, its scene in 3D and its flat picture. The game without any table
+  weighs 29.2 kB of its 40, Treasure Island 13.4 of its 15. What a scene shares with another one goes to `kit.ts`, `cabinet.ts` or `motion.ts`: the game has it once.
 - The upper floors of the other tables are left to their own lots: `plain` draws their walls.
 
 **Done when** the ten tables can be played in 3D with bare walls, and the picture of one of them is good enough to be shown.
@@ -268,7 +270,7 @@ Every table follows the same way:
    no two things alike. A render uses two cores: one at a time, with `nice`.
 3. Show the picture to the owner before the port.
 4. Port it: `still`, `draw`, set pieces, finale.
-5. Add the table to `READY`.
+5. Write `parts/<value>.ts`, and add the value and the title to `READY`.
 
 | Lot | What is new, and shared by its two tables | Traps |
 | --- | --- | --- |

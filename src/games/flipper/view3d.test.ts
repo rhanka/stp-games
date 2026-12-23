@@ -8,11 +8,11 @@ import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, onFloor, openScene } from './testing/space';
-import { createView3D } from './view3d';
+import { solidView } from './testing/parts';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
   const round = createRound(compile(TABLES[name], 'classic'), seed);
-  const view = createView3D(round);
+  const view = solidView(round);
   const step = (times = 1) => {
     for (let i = 0; i < times; i++) {
       round.update();
@@ -22,7 +22,7 @@ const open = (name: TableName = 'treasure-island', seed = 3) => {
   };
   return { round, sim: round.sim, world: round.sim.world, view, step };
 };
-const record = (view: ReturnType<typeof createView3D>, r = new RecordingRenderer3D({ width: 360, height: 640 })) => r.record({ render3d: (r3) => view.render(r3, null) });
+const record = (view: ReturnType<typeof solidView>, r = new RecordingRenderer3D({ width: 360, height: 640 })) => r.record({ render3d: (r3) => view.render(r3, null) });
 
 /** Where a place of the table is on the view. */
 const shownAt = (r: RecordingRenderer3D) => {
@@ -136,7 +136,7 @@ it('keeps the same batches and models in ten rounds of one table, and none of th
     expect(models().every((model, i) => model === first[i])).toBe(true);
   }
   expect(scene.dropped).toEqual([]);
-  drawn(createView3D(createRound(compile(TABLES['treasure-island'], 'quick'), 3)), scene);
+  drawn(solidView(createRound(compile(TABLES['treasure-island'], 'quick'), 3)), scene);
   expect(models().some((model) => first.includes(model))).toBe(false);
   expect(scene.batches.length).toBe(batches);
   const second = models();

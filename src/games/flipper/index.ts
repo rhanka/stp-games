@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createHands, waits } from './hands';
+import type { TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
@@ -35,13 +36,13 @@ const step = (index: number, prepared: string, target: TutorialStep['target'], a
 
 function create(ctx: GameContext): GameInstance {
   const { options, prepared, did } = ctx;
-  const { table, story } = READY.find((ready) => ready.table.id === options.table) ?? READY[0];
+  const { table, story, scene: scenery, flat: picture } = ctx.part as TablePart;
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
   // Both follow the round, so that each one is right as soon as it is shown.
-  const flat = createView2D(round);
-  const solid = createView3D(round);
+  const flat = createView2D(round, picture());
+  const solid = createView3D(round, scenery);
   /** How much of the flat view is over the one in 3D, from 0 to 1, and where it goes. */
   let ink = options.vue === '2d' ? 1 : 0;
   let wanted = ink;
@@ -194,10 +195,7 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const storyOption = {
-  id: 'table', label: TEXTS.options.table, default: READY[0].table.id,
-  choices: READY.map(({ table, story }) => ({ value: table.id, label: story.title })),
-};
+const storyOption = { id: 'table', label: TEXTS.options.table, default: READY[0].value, choices: [...READY] };
 
 const module: GameModule = {
   meta: {
@@ -214,6 +212,7 @@ const module: GameModule = {
     // The ball never stops, and the hands follow it.
     energy: 'lively',
     fingers: 2,
+    parts: { option: storyOption.id, first: storyOption.default },
     options: [
       ...(READY.length > 1 ? [storyOption] : []), // a single story is no choice
       {

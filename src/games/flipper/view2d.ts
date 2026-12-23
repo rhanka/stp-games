@@ -3,7 +3,7 @@
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
 import type { Color, Renderer } from '../../gl/types';
-import { type Brush, flatTable, type FlatView } from './flat';
+import { type Brush, type FlatView, PLAIN } from './flat';
 import { hex } from './kit';
 import {
   ARC, type Ball, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
@@ -43,11 +43,11 @@ export interface View2D {
   render(r: Renderer, pull: number | null): void;
 }
 
-export function createView2D(round: Round): View2D {
+/** `look`: what the table adds. */
+export function createView2D(round: Round, look = PLAIN): View2D {
   const { sim } = round;
   const { world } = sim;
   const { table, parts, solids, byId } = world;
-  const look = flatTable(table.id);
   /** For each part: 1 when it is hit, then down to 0. */
   const flash = parts.map(() => 0);
   const rings: { x: number; z: number; age: number }[] = [];
