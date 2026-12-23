@@ -7,6 +7,7 @@ import { drawModel, type Model, paint, readPaint } from './art/model';
 import { build, type Look } from './art/twin';
 import { ROOM, VIEW } from './layout';
 import { THING_IDS, type ThingId } from './path';
+import { piecesOf } from './pieces';
 import { createTones, type Tones } from './tones';
 import { drawSprite, type Painted, pictureOf } from './view';
 import type { WorldData } from './worlds/world';
@@ -93,7 +94,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
           r3.push();
           r3.translate(at[0], Math.min(2.25, at[1] + Math.max(0.34, shade[2]) + 0.42 + hop), at[2] + 0.1);
           r3.rotateX(Math.PI);
-          r3.cone(0, 0, 0, 0.12, 0.22, r3.theme.accent);
+          r3.cone(0, 0, 0, 0.12, 0.22, piecesOf(r3.theme).gold);
           r3.pop();
         }
       }
@@ -121,7 +122,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
         const px = VIEW.width / 2 + x * SCALE;
         const py = floor + (z + 1.4) * 27 - (y + (id === shown ? hop : 0)) * SCALE;
         drawSprite(r, has ? plain : dark, px, py, SCALE / 8);
-        if (id === shown) r.circle(px, py - plain.sprite.height * (SCALE / 8) - 9, 5, r.theme.accent);
+        if (id === shown) r.circle(px, py - plain.sprite.height * (SCALE / 8) - 9, 5, piecesOf(r.theme).gold);
       }
       drawHero(VIEW.width / 2 - 26, floor + 76, 5.4);
     },

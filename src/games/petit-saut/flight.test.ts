@@ -8,6 +8,7 @@ import module from './index';
 import { VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS, createWorld, ensureRows, findCrossing, FLIGHT, type Lane, type Meadow, openColumns, type Pace, requestHop, stepWorld, type World } from './rules';
+import { piecesOf } from './pieces';
 import { aloftIn } from './stage';
 import { fr } from './texts';
 import { worldOf, WORLDS } from './worlds';
@@ -151,6 +152,35 @@ describe('the kite', () => {
     });
     counter.observe(world, STEP);
     expect(counter.feats).toMatchObject({ rivers, run, row: world.best, sky: world.tally.sky });
+  });
+
+  it.each([['doux', '3d'], ['pixels', '3d'], ['pixels', '2d']])('points at the cell with an arrow over the scene, which nothing hides: %s, %s', (aspect, vue) => {
+    progress.erase();
+    progress.introduced = true;
+    const { meta, create } = module;
+    let seen = 0;
+    for (let seed = 1; seed < 400 && seen < 20; seed++) {
+      const game = create(createTestContext({ seed, meta, options: { vue, aspect } }));
+      for (let i = 0; i < 90 && !game.outcome.value && game.status.value !== fr.flying; i++) {
+        press(game, /fermé/.test(game.status.value) ? (i % 16 < 8 ? 'right' : 'left') : 'up');
+        advance(game, 0.3);
+      }
+      for (; seen < 20 && [fr.flying, fr.landing].includes(game.status.value); advance(game, 0.05)) {
+        if (game.status.value !== fr.landing) continue;
+        seen++;
+        if (vue === '3d') createRecordingRenderer3D(meta.view).record(game);
+        const r = createRecordingRenderer(meta.view);
+        game.render(r);
+        const { mark, text } = piecesOf(r.theme);
+        const methods = (color: unknown) => r.calls.flatMap(({ method, args }) => ((args as readonly unknown[]).includes(color) ? [method] : []));
+        // A shaft and a point, or its steps: never a disc. Only the counters and the buttons come after it.
+        expect(methods(mark)).toEqual(aspect === 'pixels' ? ['rect', 'rect', 'rect', 'rect'] : ['rect', 'poly']);
+        const at = r.calls.findLastIndex(({ args }) => (args as readonly unknown[]).includes(mark));
+        expect(r.calls.slice(0, at).filter(({ method, args }) => method === 'poly' && args[1] === text)).toHaveLength(0);
+        expect(r.calls.length - at).toBeLessThan(90);
+      }
+    }
+    expect(seen).toBe(20);
   });
 
   it('goes up and comes down gently, and the round tells it', () => {

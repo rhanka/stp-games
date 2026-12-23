@@ -73,7 +73,8 @@ export interface Texts {
   /** The same for a hat or a trail. */
   wearing: (name: string, open: boolean) => string;
   record: (row: number) => string;
-  outcome: (init: { splash: boolean; rows: number; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
+  /** The page writes the score, which is the number of rows: the message does not. */
+  outcome: (init: { splash: boolean; moved: boolean; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
 }
 
 /** Name of a reward in the words of a language. */
@@ -112,11 +113,11 @@ export const fr: Texts = {
   landing: 'Atterrissage sur la case marquée.',
   kite: 'Le cerf-volant t’emporte : suis les lanternes !',
   hint: 'Touche le décor ou presse Entrée pour sauter.',
-  chooseHint: 'Gauche, droite : choisir. Bas : autre page. Entrée : jouer.',
+  chooseHint: 'Gauche, droite\u00a0: choisir. Bas\u00a0: autre page. Entrée\u00a0: jouer.',
   ideas: {
     calm: 'Pause tranquille', river: 'Grande rivière', road: 'Longue route', springs: 'Rebonds en chaîne', narrow: 'Passage étroit', crowd: 'Il y a foule',
   },
-  chapter: (number, name, also) => `Chapitre ${number} : ${name}${also ? ` + ${also}` : ''}`,
+  chapter: (number, name, also) => `Chapitre ${number}\u00a0: ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hérisson', rest: 'Le hérisson se met en boule.' },
     lapin: { name: 'Lapin', rest: 'Le lapin fait une sieste sur le dos.' },
@@ -161,22 +162,22 @@ export const fr: Texts = {
   pathDone: 'Le chemin est fini. Bravo !',
   pathStatus: (number, left) => `Étape ${number} : encore ${left} empreinte${left > 1 ? 's' : ''}.`,
   houseStatus: (things, all) => `Ta maison a ${things} objet${things > 1 ? 's' : ''} sur ${all}.`,
-  pathHint: 'Gauche, droite : une mission. Entrée : la changer.',
-  missionDone: (name) => `Mission réussie : ${name} !`,
-  rewardOpen: (name) => `Nouveau : ${name} !`,
-  nextStep: (name, prints) => `Prochaine étape du chemin : ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
+  pathHint: 'Gauche, droite\u00a0: une mission. Entrée\u00a0: la changer.',
+  missionDone: (name) => `Mission réussie\u00a0: ${name}\u00a0!`,
+  rewardOpen: (name) => `Nouveau\u00a0: ${name}\u00a0!`,
+  nextStep: (name, prints) => `Prochaine étape du chemin\u00a0: ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
   given: 'Toujours prêt',
   opened: 'Ouvert',
   advance: (done, goal) => `${done} sur ${goal}`,
   wearing: (name, open) => (open ? `${name} : c’est mis.` : `${name} : pas encore.`),
   showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore prêt.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
+  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
     splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
-    rows === 0 ? 'La balade commence à peine.' : `Tu as traversé ${rows} rangée${rows > 1 ? 's' : ''}.`,
-    lanterns > 0 && `Lanternes : ${lanterns}.`,
-    record && `Nouveau record ${record} !`,
-    opened.length > 0 && `Nouveau : ${opened.join(', ')} !`,
+    !moved && 'La balade commence à peine.',
+    lanterns > 0 && `Lanternes\u00a0: ${lanterns}.`,
+    record && `Nouveau record ${record}\u00a0!`,
+    opened.length > 0 && `Nouveau\u00a0: ${opened.join(', ')}\u00a0!`,
     next && `${next}.`,
   ].filter(Boolean).join(' '),
 };
@@ -263,9 +264,9 @@ export const en: Texts = {
   advance: (done, goal) => `${done} of ${goal}`,
   showing: (name, open) => (open ? `${name}: ready to hop.` : `${name}: not open yet.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, rows, lanterns, record, opened, next }) => [
+  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
     splash ? 'Splash! All is well.' : 'A well earned little rest.',
-    rows === 0 ? 'The walk has only just begun.' : `You crossed ${rows} row${rows > 1 ? 's' : ''}.`,
+    !moved && 'The walk has only just begun.',
     lanterns > 0 && `Lanterns: ${lanterns}.`,
     record && `New record ${record}!`,
     opened.length > 0 && `New: ${opened.join(', ')}!`,
