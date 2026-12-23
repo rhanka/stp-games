@@ -99,7 +99,8 @@ describe('growth', () => {
   it('gets denser all the way: fewer places to rest, more things in the way', () => {
     for (const pace of PACES) {
       expect(levelAt(400, pace)).toBeGreaterThan(levelAt(200, pace) + 0.05);
-      const all = Array.from({ length: 40 }, (_, seed) => far(seed + 1, pace).rows);
+      // The number of obstacles of one round changes much with its chapters: the mean needs many rounds.
+      const all = Array.from({ length: 120 }, (_, seed) => far(seed + 1, pace).rows);
       const share = (from: number) => {
         const rows = all.flatMap((round) => round.slice(from, from + 100));
         const meadows = rows.filter((row): row is Meadow => row.kind === 'meadow');

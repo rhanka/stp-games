@@ -14,11 +14,12 @@ import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
-import { HEADING, HEIGHTS, type Stage } from './stage';
+import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, FLIGHT, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { HEADING, HEIGHTS, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
+import { KITE, RARE_PAINT } from './art/rare';
 import type { WorldData } from './worlds/world';
 
 /** Front edge of the camera row. */
@@ -110,6 +111,7 @@ interface Pictures {
   behind: Painted[];
   spring: Painted;
   lantern: Painted;
+  kite: Painted;
 }
 
 const itemKey = (item: Item, { belt, velocity }: Lane) =>
@@ -144,6 +146,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     behind: data.behind.map((prop) => make(prop)),
     spring: make(data.spring),
     lantern: make(LANTERN),
+    kite: pictureOf(KITE, 'right', tones.heroColor(RARE_PAINT), tones.shade),
   };
 }
 
@@ -164,6 +167,9 @@ const SOFT = { radius: 3 };
 const THIN = { stroke: 1.5 };
 const MIDDLING = { stroke: 2 };
 const WIDE = { stroke: 2.5 };
+const TIMER = { x: 100, y: 14, width: 160, height: 20 } as const;
+const TIMER_BOX = { radius: 10 };
+const TIMER_EDGE = { radius: 10, stroke: 1.5 };
 const TILTED = { rotation: Math.PI / 4 };
 
 const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, BOLD) + 14;
@@ -220,6 +226,18 @@ export function drawPad(r: Renderer, pressed: Direction | null): void {
   }
 }
 
+/** Time left of something that does not last: a bar at the top, whose last part is the warning. */
+function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
+  const { theme } = r;
+  const { x, y, width, height } = TIMER;
+  const inner = width - 8;
+  r.rect(x, y, width, height, theme.raised, TIMER_BOX);
+  r.rect(x + 4, y + 4, (inner * warn) / all, height - 8, theme.border, SOFT);
+  r.rect(x + 4, y + 4, Math.max(3, (inner * left) / all), height - 8, theme.accent, SOFT);
+  r.rect(x + 3 + (inner * warn) / all, y + 2, 2.5, height - 4, theme.text);
+  r.rect(x, y, width, height, theme.borderStrong, TIMER_EDGE);
+}
+
 /** Texts and buttons, the same over both views. */
 export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
   const { theme } = r;
@@ -234,6 +252,8 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
     r.rect(20, 32, 10, 3, theme.text, CAP);
     r.text(text, 40, 26, 17, theme.text, BOLD_LEFT);
   }
+  const { flight } = world;
+  if (flight) drawTimer(r, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
   drawPad(r, pressed);
 }
 
@@ -277,6 +297,10 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       } else if (column === meadow.spring) {
         shadow(x, feet + 4, 30, 20);
         drawSprite(r, pictures.spring, x, feet);
+      } else if (column === meadow.gift?.column) {
+        r.circle(x, feet, 19, tones.glow);
+        r.circle(x, feet, 13, tones.specks.star);
+        drawSprite(r, pictures.kite, x, feet - 10, CUBE * 0.8);
       } else if (column === meadow.lantern) {
         if (world.gathered.has(index)) continue;
         r.circle(x, feet, 17, tones.glow);
@@ -374,8 +398,33 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       drawSprite(r, picture, x, feet, CUBE, moment.push * (rolled ? Math.PI * 2 * t : Math.PI * Math.min(1, t * 1.5)));
       return;
     }
-    shadow(x, base - place.under * RISE, 28 - place.lift * 10, 13);
+    shadow(x, base - place.under * RISE, Math.max(16, 28 - place.lift * 10), 13);
     drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
+  };
+
+  const drawFlight = () => {
+    const { flight } = world;
+    if (!flight) return;
+    if (flight.landing) {
+      const x = screenX(flight.aim);
+      const y = frontY(flight.toRow) - elevation(rowAt(world, flight.toRow)) - ROW_DEPTH / 2;
+      r.circle(x, y, 17, tones.specks.star);
+      r.circle(x, y, 18.5, r.theme.accent, WIDE);
+      r.circle(x, y, 7, r.theme.accent);
+    }
+    drawHero();
+    for (let i = 0; i < flight.lanterns.length; i++) {
+      const lantern = flight.lanterns[i];
+      const y = frontY(lantern.row) - ROW_DEPTH / 2 - (HEIGHTS.meadow + SKY) * RISE;
+      if (lantern.taken || lantern.row < flight.row - 1 || y < -20) continue;
+      drawSprite(r, pictures.lantern, screenX(lantern.x), y, CUBE);
+    }
+    const { place } = stage;
+    const feet = frontY(place.row) - ROW_DEPTH / 2 - (place.ground + place.lift) * RISE;
+    const x = screenX(place.x);
+    r.line(x - 7, feet - 26, x, feet - 84, 1.5, tones.specks.star);
+    r.line(x + 7, feet - 26, x, feet - 84, 1.5, tones.specks.star);
+    drawSprite(r, pictures.kite, x, feet - 56, CUBE * 1.05);
   };
 
   return {
@@ -427,7 +476,11 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
         if (index === gate - 1) drawGate(y - ROW_DEPTH);
-        if (index === heroRow) drawHero();
+        if (index === heroRow && !world.flight) drawHero();
+      }
+      if (world.flight) {
+        // Over all the rows.
+        drawFlight();
       }
       for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
         label(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);

@@ -22,6 +22,17 @@ export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_T
 /** On the screen: x to the right, y down. */
 export const HEADING: Readonly<Record<Direction, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
+/** Metres above the ground under a kite. */
+export const SKY = 4;
+/** Seconds to go up, then to come down. */
+const RISE = 0.9;
+const FALL = 1.3;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** From 0 on the ground to 1 at the height of a flight. */
+export const aloftIn = ({ flight }: World): number =>
+  flight ? smooth(Math.min(1, flight.elapsed / RISE)) * smooth(Math.min(1, (flight.time - flight.elapsed) / FALL)) : 0;
+
 /** Specks of each hop with a trail, both colours together. */
 const TRAIL_COUNT = 4;
 
@@ -93,6 +104,16 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       place.ground = place.under = mix(place.ground, near, Math.min(1, t * 1.6));
       return;
     }
+    if (world.flight) {
+      const { flight } = world;
+      place.x = flight.x;
+      place.row = flight.row;
+      place.ground = HEIGHTS.meadow;
+      place.under = HEIGHTS[rowAt(world, Math.round(flight.row)).kind];
+      place.lift = SKY * aloftIn(world) + (still ? 0 : 0.07 * Math.sin(clock * 3) * aloftIn(world));
+      moment.air = 0.5;
+      return;
+    }
     if (row.kind === 'stream' && !hog.hop) {
       const log = logAt(row, hog.x, world.time);
       if (log) place.ground = place.under = Math.max(SPLASH_TOP, FLOAT_TOP - DIVE_DEPTH * depthOf(log, world.time));
@@ -134,7 +155,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       const { hog, tally, end } = world;
       clock += dt;
       landed += dt;
-      waited = hog.hop || end || hog.bump !== null ? 0 : waited + dt;
+      waited = hog.hop || world.flight || end || hog.bump !== null ? 0 : waited + dt;
       const forward = hog.hop !== null && hog.facing === 'up';
       rush += ((forward ? 1 : 0) - rush) * (1 - Math.exp(-(forward ? 7 : 2.5) * dt));
       const { chapters } = world.outline;
@@ -159,7 +180,9 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
         effects.burst('wake', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.6);
       }
       if (tally.springs !== seen.springs) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 8, 1.5);
-      if (tally.lanterns !== seen.lanterns) effects.burst('star', hog.x, ground + 0.5, -hog.row, 8, 1.3);
+      if (tally.flights !== seen.flights) effects.burst('dust', hog.x, ground + 0.2, -hog.row, 8, 1.4);
+      if (tally.sky !== seen.sky) effects.burst('star', hog.x, HEIGHTS.meadow + SKY + 0.5, -(world.flight?.row ?? hog.row), 8, 1.3);
+      else if (tally.lanterns !== seen.lanterns) effects.burst('star', hog.x, ground + 0.5, -hog.row, 8, 1.3);
       if (tally.nears !== seen.nears) effects.burst('star', hog.x, ground + 0.4, -hog.row, 6, 1.1);
       if (end && !ended) {
         ended = true;

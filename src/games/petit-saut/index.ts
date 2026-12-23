@@ -4,7 +4,7 @@ import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
-import { CHOOSE, inside, padAt, VIEW } from './layout';
+import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
@@ -81,6 +81,7 @@ function create(ctx: GameContext): GameInstance {
 
   const describe = (): string => {
     if (chooser) return chooser.status;
+    if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
@@ -93,7 +94,7 @@ function create(ctx: GameContext): GameInstance {
   const tellChapter = () => {
     const { outline } = world;
     const at = chapterAt(outline, world.hog.row);
-    if (at === told || news > 0) return;
+    if (at === told || news > 0 || world.flight) return;
     told = at;
     const { idea, also } = outline.chapters[at];
     hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
@@ -229,6 +230,7 @@ function create(ctx: GameContext): GameInstance {
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
         else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
+        else if (world.flight) hop(x < (world.flight.aim + 0.5) * CELL ? 'left' : 'right');
         else hop('up');
       } else if (chooser) {
         // The shelf follows the finger: a slide to the left brings the next one.
@@ -247,7 +249,7 @@ function create(ctx: GameContext): GameInstance {
       chooser.update(dt);
       return;
     }
-    const { landings, lanterns } = world.tally;
+    const { landings, lanterns, flights } = world.tally;
     stepWorld(world, dt);
     stage.update(dt);
     news = Math.max(0, news - dt);
@@ -257,7 +259,11 @@ function create(ctx: GameContext): GameInstance {
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
-    camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
+    if (world.tally.flights !== flights) {
+      hint.value = texts.kite;
+      news = NEWS_TIME;
+    }
+    camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = world.best;
@@ -283,7 +289,7 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       if (solid) solid.drawOver(r, pressed);
-      else flat!.draw(r, r.reducedMotion ? world.hog.row : camera, pressed);
+      else flat!.draw(r, r.reducedMotion ? world.flight?.row ?? world.hog.row : camera, pressed);
       if (canChoose()) drawChooseButton(r, texts);
     },
     render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,

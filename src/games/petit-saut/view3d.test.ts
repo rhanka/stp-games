@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
+import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
@@ -8,8 +9,10 @@ import { HERO_AREA } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { progress } from './progress';
+import { createWorld, ensureRows } from './rules';
+import { createStage } from './stage';
 import { fr } from './texts';
-import { sightAt } from './view3d';
+import { createView3D, sightAt } from './view3d';
 import { WORLDS, worldOf } from './worlds';
 
 /** Every test plays the second round of a visit: the heroes were shown already. */
@@ -115,6 +118,24 @@ describe('3D view', () => {
       expect(pickGround(camera!, 360, y, ground)).toBe(true);
       const row = Math.round(-ground[2]);
       expect(ground[0] - 4).toBeLessThan(sightAt(row - 3.1));
+    }
+  });
+
+  it.each(['pixels', 'doux'] as const)('stays within the budget far along the course, where it is crowded: %s', (look) => {
+    for (const data of WORLDS) {
+      for (let seed = 1; seed <= 2; seed++) {
+        const world = createWorld(createRandom(seed), 'calme', data.course);
+        ensureRows(world, 430);
+        const stage = createStage(world, () => 'herisson');
+        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+        const r3 = createRecordingRenderer3D(meta.view);
+        for (let row = 5; row < 400; row += 9) {
+          world.hog.row = row;
+          world.time = row * 1.7;
+          for (let i = 0; i < 40; i++) view.follow(0.1);
+          expect(r3.record({ render3d: view.draw } as unknown as GameInstance).stats().triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(look === 'doux' ? 49_500 : 40_000);
+        }
+      }
     }
   });
 
