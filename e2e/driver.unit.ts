@@ -2,7 +2,7 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { DRAWN_LIMIT, Driver } from './driver';
+import { DRAWN_LIMIT, Driver, endLeft, LAST_CALL, within } from './driver';
 
 /** A picture of 40 x 40 pixels, of one colour or with a square in it, as Chromium writes them. */
 function png(drawn: boolean): Buffer {
@@ -73,4 +73,72 @@ test('a slow look at a canvas that passes is written in the log, once, with its 
 
 test('a canvas that stays blank fails, and is told as blank, on a slow runner too', async () => {
   for (const milliseconds of [200, 3000, 6200, 14_000]) expect((await check(() => [milliseconds, false])).said, `${milliseconds} ms a look`).toMatch(/^the canvas is blank: seen \d+ times in \d+\.\d s$/);
+});
+
+/** A page whose pictures take 500 ms, and a script that takes them again and again, as the one of labyrinthe. */
+function endless(rest: (page: ReturnType<typeof standIn>) => Promise<unknown>) {
+  const page = standIn();
+  const seen = { asked: 0, answered: 0 };
+  const script = async () => {
+    for (;;) {
+      seen.asked++;
+      await after(500, null);
+      seen.answered++;
+      await rest(page);
+    }
+  };
+  return { page, seen, script };
+}
+
+const standIn = () => ({
+  evaluate: vi.fn(async () => 'answer'),
+  waitForTimeout: (milliseconds: number) => after(milliseconds, undefined),
+  touchscreen: { tap: async () => {} },
+  keyboard: { press: async () => {} },
+});
+const ending = (page: ReturnType<typeof standIn>) => endLeft(page as unknown as Page);
+
+test('what a time limit has cut ends before the page closes: its picture is waited for, and it asks nothing more', async () => {
+  for (const rest of [
+    (page: ReturnType<typeof standIn>) => page.waitForTimeout(100),
+    (page: ReturnType<typeof standIn>) => page.evaluate(),
+    (page: ReturnType<typeof standIn>) => page.touchscreen.tap(),
+    (page: ReturnType<typeof standIn>) => page.keyboard.press(),
+  ]) {
+    const { page, seen, script } = endless(rest);
+    const cut = within(1300, script(), () => 'cut').catch((error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(await cut).toBe('cut');
+    expect(seen.asked, 'a picture is being taken').toBe(seen.answered + 1);
+
+    const closed = ending(page).then(() => ({ ...seen }));
+    await vi.advanceTimersByTimeAsync(500);
+    const { asked, answered } = await closed;
+    expect(answered).toBe(asked);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(seen).toEqual({ asked, answered });
+    // The last measures of the test come after.
+    page.evaluate.mockClear();
+    expect(await page.evaluate()).toBe('answer');
+  }
+});
+
+test('a test that left nothing does not wait, and a page that is frozen holds its end for LAST_CALL only', async () => {
+  const page = standIn();
+  const { evaluate } = page;
+  expect(await Promise.race([ending(page).then(() => 'at once'), after(1, 'late')])).toBe('at once');
+
+  let thaw = () => {};
+  const frozen = new Promise<void>((resolve) => { thaw = resolve; });
+  const cut = within(1000, frozen, () => 'cut').catch((error: Error) => error.message);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await cut).toBe('cut');
+  let closed = false;
+  void ending(page).then(() => { closed = true; });
+  await vi.advanceTimersByTimeAsync(LAST_CALL - 1);
+  expect(closed).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(closed).toBe(true);
+  expect(page.evaluate).toBe(evaluate);
+  thaw();
 });
