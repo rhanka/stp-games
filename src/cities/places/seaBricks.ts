@@ -148,19 +148,44 @@ export function watchTower(m: Mason, at: V, turn: number, detail: Detail, red: P
   for (const side of [1, -1]) m.face(red, put(0, 0, side), put(1, 7.5, -1), put(2.3, 7.3, -1), put(1, 6.7, -1));
 }
 
+/** A tall narrow flag on its pole, as the wind bends it. `turn` is where its cloth goes. */
+export function banner(m: Mason, at: V, turn: number, detail: Detail, paint: Paint): void {
+  const put = around(at, turn);
+  m.base = at;
+  m.use('cloth');
+  const [low, high, tip]: V[] = [put(0, 1.1, 0), put(0, 3.9, 0), put(0.5, 4.3, 0)];
+  for (const side of [1, -1]) {
+    const near = put(0, 0, side);
+    m.face(paint, [near[0] - at[0], 0, near[2] - at[2]], low, put(0.85, 1.35, 0), put(0.95, 3.6, 0), high);
+    if (detail > 1) m.face(paint, [near[0] - at[0], 0, near[2] - at[2]], high, put(0.95, 3.6, 0), tip);
+  }
+  m.use('wood');
+  m.bar(WHITE, at, high, 0.09);
+}
+
+/** A post in the water, cut off at `high`, with a ring of foam. */
+export function pile(m: Mason, [x, , z]: V, high: number, detail: Detail, wood: Paint): void {
+  m.base = [x, 0, z];
+  m.use('wood');
+  m.turn((ring) => (ring > 0 ? mix(wood, WHITE, 0.45) : wood), [x, 0, z], [[0.42, -1], [0.36, high], [0, high + 0.12]], detail > 1 ? 7 : 5);
+  m.use('matte', 0.2);
+  m.turn(WHITE, [x, 0, z], [[0.95, 0.05], [0.3, 0.09]], detail > 1 ? 9 : 6);
+}
+
 /** A white tower with red rings, its lamp lit, on its foot of stone. */
-export function lighthouse({ m, detail, glows, theme }: Site, [x, y, z]: V): void {
+export function lighthouse({ m, detail, glows, theme }: Site, [x, y, z]: V, size = 1): void {
   const red = pick(theme.shops.stripes, 0);
   const sides = detail > 1 ? 14 : 8;
-  const profile = [[7, -4], [6.4, 0.6], [3.1, 0.6], [2.85, 4], [2.6, 8], [2.35, 12], [2.1, 16], [2.9, 16.2], [2.9, 16.7]] as const;
-  m.base = [x, y + 8, z];
+  const grown = (profile: readonly (readonly [number, number])[]) => profile.map(([wide, high]) => [wide * size, high * size] as const);
+  const profile = grown([[7, -4], [6.4, 0.6], [3.1, 0.6], [2.85, 4], [2.6, 8], [2.35, 12], [2.1, 16], [2.9, 16.2], [2.9, 16.7]]);
+  m.base = [x, y + 8 * size, z];
   m.use('satin');
   m.turn((ring) => (ring < 2 ? dim(theme.trim, 0.72) : ring % 2 ? red : theme.trim), [x, y, z], profile, sides);
   m.use('enamel', 1.4);
-  m.turn(hex(0xffe9a8), [x, y, z], [[1.35, 16.7], [1.35, 18.6]], sides);
+  m.turn(hex(0xffe9a8), [x, y, z], grown([[1.35, 16.7], [1.35, 18.6]]), sides);
   m.use('satin');
-  m.turn(red, [x, y, z], [[1.9, 18.6], [0.25, 20.4], [0, 21.4]], sides);
-  glows.push({ at: [x, y + 17.6, z], size: 9, paint: hex(0xffe0a0), strength: 0.5 });
+  m.turn(red, [x, y, z], grown([[1.9, 18.6], [0.25, 20.4], [0, 21.4]]), sides);
+  glows.push({ at: [x, y + 17.6 * size, z], size: 9 * size, paint: hex(0xffe0a0), strength: 0.5 });
 }
 
 /** A round hall on posts over the water, open on all sides. */

@@ -208,12 +208,12 @@ it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COU
 describe('two ways', () => {
   const beach = trackOf('plage');
   const fork = beach.fork!;
-  /** Alone, on a straight line at this place of the road, from 12 metres before the ramp. */
+  /** Alone, on a straight line at this place of the road, from 3 metres before the ramp. */
   function cross(level: Level, d: number, speed: number) {
     const race = createRace({ circuit: 'plage', level, seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
     race.time = 5;
     const [kart] = race.karts;
-    Object.assign(kart, { s: fork.s - 12, d, vs: speed });
+    Object.assign(kart, { s: fork.s - 3, d, vs: speed });
     const told: string[] = [];
     let swam = 0;
     while (kart.s < fork.s + 90 && race.time < 20) {

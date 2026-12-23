@@ -255,7 +255,7 @@ export class City {
       total += cost(one);
     }
     // Nothing left to lose, or too many calls in an open country: the furthest ones go.
-    while ((total > SHARE[level] || seen.length > PIECES) && seen.length > 1) total -= cost(seen.shift()!);
+    while ((total > SHARE[level] || seen.length > (this.place.most ?? PIECES)) && seen.length > 1) total -= cost(seen.shift()!);
     return seen;
   }
 

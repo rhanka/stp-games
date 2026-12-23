@@ -5,6 +5,7 @@ import type { Place } from '../../cities/place';
 import type { Theme } from '../../cities/theme';
 import { language } from '../../core/i18n';
 import type { Mood } from '../../gl3d/moods';
+import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { drawMarks, rampAt, type RoadPaints } from './road3d';
 import type { Solid } from './solid';
@@ -20,6 +21,8 @@ export interface Part {
   readonly ink: RoadPaints;
   /** At night the machines light the road. */
   readonly lamps?: true;
+  /** What the wheels throw up at this place of the lap, or null: nothing. */
+  readonly trail?: (track: Track, s: number, d: number) => Color | null;
   /** What rolls down the road once in each lap. */
   readonly danger: (solid: Solid) => void;
 }

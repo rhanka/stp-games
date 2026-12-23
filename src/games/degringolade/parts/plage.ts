@@ -1,12 +1,16 @@
 /** A sea front, a broken pier, a port, a tunnel, and the wet sand: in full sun. */
 import { BEACH, BEACH_GAP, BEACH_ZONES } from '../../../cities/places/beach';
+import { hex, paint } from '../solid';
 import { SUNNY } from '../../../cities/themes/seaside';
-import { paint } from '../solid';
+import { wrap } from '../track';
 import type { Part } from '../world';
 
 /** Metres of the lap, for the shares of the circuit. */
 const LAP = 2149;
 const RAMP = { long: 14, up: 2.2 };
+
+const SPRAY = hex(0xe8fbff);
+const SAND = hex(0xf6dda6);
 
 const part: Part = {
   place: BEACH,
@@ -33,6 +37,11 @@ const part: Part = {
     road: paint(0x646b78, 'felt'), rough: paint(0xeed8a8, 'felt'), line: paint(0xffffff, 'matte', 0.15), dash: paint(0xffffff, 'matte', 0.1),
     kerbs: [paint(0xe0402e, 'satin'), paint(0xf8f4ea, 'satin')], wall: paint(0x1f6f96), rail: paint(0xf8f4ea, 'satin'), under: paint(0x4f4336, 'wood'),
     accent: paint(0xff3f2a, 'satin', 0.35), board: paint(0x14263a, 'satin'),
+  },
+  trail(track, s, d) {
+    const at = wrap(track, s);
+    if (at >= BEACH_ZONES.wet && at < BEACH_ZONES.dry && d < 0) return SPRAY;
+    return (at >= BEACH_ZONES.dunes && at < BEACH_ZONES.tunnel) || at >= BEACH_ZONES.wet ? SAND : null;
   },
   /** The trailer of a boat that got away. */
   danger(solid) {

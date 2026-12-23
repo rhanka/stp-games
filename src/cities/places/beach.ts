@@ -7,13 +7,13 @@ import { type Path, pathOf } from '../path';
 import { type Landmark, type Place, piecesOf, type Plot } from '../place';
 import { crowd, every, lamps, marks, type Site } from '../street';
 import { BEACH_KNOTS } from './beachLine';
-import { boat, hut, lighthouse, palm, parasol, pavilion, pine, rock, watchTower } from './seaBricks';
+import { banner, boat, hut, lighthouse, palm, parasol, pavilion, pile, pine, rock, watchTower } from './seaBricks';
 
 const path: Path = pathOf(BEACH_KNOTS);
 /** Where each part of the lap begins, in metres. */
 export const BEACH_ZONES = { front: 0, pier: 384, raft: 590, mole: 648, port: 925, dunes: 1080, tunnel: 1738, wet: 1896, dry: 2052 } as const;
 /** In the raft: metres of the lap where nothing floats, beyond so many metres to the right of the line. */
-export const BEACH_GAP = { from: 593, to: 615, right: -1.5 } as const;
+export const BEACH_GAP = { from: 593, to: 617, right: -1.5 } as const;
 type Zone = keyof typeof BEACH_ZONES;
 const ORDER = Object.entries(BEACH_ZONES) as [Zone, number][];
 export const zoneAt = (s: number): Zone => {
@@ -45,6 +45,9 @@ function soil(site: Site, x: number, z: number, high: number): Paint {
   const green = smooth((inland - 62) / 60) * (0.55 + some * 0.45);
   return dim(mix(nature(site, 'sand'), nature(site, 'grass'), x > 262 && z < 150 ? 0 : green), 0.96 + some * 0.08);
 }
+
+/** Whether a stretch lies in the hole of the raft. */
+const inGap = (s: number, end: number) => s + end > 2 * BEACH_GAP.from && s + end < 2 * BEACH_GAP.to;
 
 const RIM = 24;
 /** The road of a stretch, and the ground up to the hills. */
@@ -79,9 +82,10 @@ function ground(site: Site): void {
         const [p, q] = [s + ((end - s) * i) / parts, s + ((end - s) * (i + 1)) / parts];
         const [a, b] = [edge(p, 1), edge(q, 1)];
         // The raft is broken: on its right one sees the water.
-        const hole = p + q > 2 * BEACH_GAP.from && p + q < 2 * BEACH_GAP.to;
+        const hole = inGap(p, q);
         m.use('wood', 0, Math.round(p) % 5);
-        const [c, d] = hole ? [BEACH_GAP.right, BEACH_GAP.right] : [a, b];
+        const torn = BEACH_GAP.right + chance(Math.round(p * 2), 6) * 0.55;
+        const [c, d] = hole ? [torn, torn] : [a, b];
         m.face(dim(nature(site, 'wood'), 0.86 + chance(Math.round(p)) * 0.26), up, at(p, -a, 0), at(p, c, 0), at(q, d, 0), at(q, -b, 0));
       }
     } else {
@@ -94,20 +98,111 @@ function ground(site: Site): void {
         m.use('matte');
         strip(dim(nature(site, 'sand'), tone), 0, edge(s, 1), 0, edge(end, 1), 0);
       } else across(dim(paint, tone), 0, 0);
-      // The marks of the wheels in the sand.
-      if (sand && detail > 1) for (const d of [-4.4, -2.7, 2.2, 3.9]) strip(dim(paint, 0.9), d, d + 0.45, d, d + 0.45, 0.02);
+      if (detail > 0) worn(site, zone, s, end);
     }
     m.use('matte');
     if (zone !== 'raft') marks(site, s, end);
-    for (const side of [-1, 1] as const) barrier(site, s, end, side);
+    for (const side of [-1, 1] as const) if (side < 0 || !inGap(s, end)) barrier(site, s, end, side);
   }
 }
+/** What runs under the eye, for the speed: tracks and drifts in the sand, foam and puddles by the waves, the joints of the stones. */
+function worn(site: Site, zone: Zone, s: number, end: number): void {
+  const { m, detail, at, edge } = site;
+  const up: V = [0, 1, 0];
+  const i = Math.round(s / 6);
+  const flat = (paint: Paint, y: number, ...corners: readonly (readonly [number, number])[]) => {
+    const [a, b, c, d] = corners.map(([t, across]) => at(t, across, y));
+    m.face(paint, up, a, b, c, d);
+  };
+  m.use('matte');
+  if (zone === 'mole' || zone === 'port') {
+    const joint = dim(nature(site, 'stone'), 0.8);
+    for (const t of detail > 1 ? [s, s + 3] : [s]) flat(joint, 0.02, [t, -edge(t, -1)], [t, edge(t, 1)], [t + 0.22, edge(t, 1)], [t + 0.22, -edge(t, -1)]);
+    if (detail > 1) for (const d of [-3.4, 3.4]) flat(joint, 0.02, [s, d], [s, d + 0.16], [end, d + 0.16], [end, d]);
+    return;
+  }
+  if (zone === 'front' || zone === 'tunnel') return;
+  const sand = zone === 'dunes' ? nature(site, 'track') : nature(site, 'sand');
+  // Tyres: two by two, they wind from one side to the other, and now and then they stop.
+  for (const [k, middle] of [-4, 0.6, 4.6].entries()) {
+    if (chance(Math.floor(i / 5), k, 7) < 0.25) continue;
+    const line = (t: number) => middle + Math.sin(t / 27 + k * 2.1) * 1.1;
+    for (const wheel of [-0.75, 0.75]) flat(dim(zone === 'wet' && middle < 0 ? nature(site, 'wet') : sand, 0.8 + chance(i, k, 8) * 0.06), 0.02, [s, line(s) + wheel - 0.21], [s, line(s) + wheel + 0.21], [end, line(end) + wheel + 0.21], [end, line(end) + wheel - 0.21]);
+  }
+  // Drifts: the wind pushes the light sand over the edge.
+  for (const side of zone === 'wet' ? [1] : [-1, 1]) if (chance(i, side, 9) < 0.7) {
+    const [a, b, reach] = [edge(s, side) * side, edge(end, side) * side, 0.9 + chance(i, side, 10) * 2.2];
+    flat(mix(nature(site, 'sand'), [1, 1, 1], 0.3), 0.03, [s, a], [s + 2.6, a - side * reach], [end, b]);
+  }
+  for (let k = 0; k < (detail > 1 ? 3 : 1); k++) {
+    const [d, t] = [(chance(i, k, 11) - 0.5) * 13, s + chance(i, k, 12) * 2.5];
+    if (zone === 'wet' && d < 0) continue;
+    flat(mix(sand, [1, 1, 1], 0.35), 0.025, [t, d], [t + 1.4, d + 0.16], [t + 3.4, d], [t + 1.4, d - 0.16]);
+  }
+  if (zone !== 'wet') return;
+  // The last wave comes over the edge, and leaves long puddles.
+  m.use('water');
+  if (chance(i, 13) < 0.6) {
+    const d = -1.6 - chance(i, 14) * 3.4;
+    const paint = mix(nature(site, 'wet'), hex(0xb4dcee), 0.5);
+    flat(paint, 0.028, [s + 0.2, d], [s + 1.2, d + 0.42], [s + 4.2, d + 0.5], [end - 0.2, d + 0.1]);
+    flat(paint, 0.028, [s + 0.2, d], [end - 0.2, d + 0.1], [s + 4.6, d - 0.36], [s + 1.6, d - 0.4]);
+  }
+  m.use('matte', 0.2);
+  const reach = (t: number) => -edge(t, -1) + 2.3 + Math.sin(t / 7) * 1.1 + Math.sin(t / 3.1) * 0.35;
+  const parts = detail > 1 ? 3 : 1;
+  for (let k = 0; k < parts; k++) {
+    const [p, q] = [s + ((end - s) * k) / parts, s + ((end - s) * (k + 1)) / parts];
+    flat(nature(site, 'foam'), 0.045, [p, reach(p) - 0.7], [p, reach(p)], [q, reach(q)], [q, reach(q) - 0.7]);
+    flat(mix(nature(site, 'foam'), nature(site, 'shallow'), 0.45), 0.035, [p, -edge(p, -1) - 0.2], [p, reach(p) - 0.7], [q, reach(q) - 0.7], [q, -edge(q, -1) - 0.2]);
+    flat(nature(site, 'foam'), 0.12, [p, -edge(p, -1) - 3.4], [p, -edge(p, -1) - 0.9], [q, -edge(q, -1) - 0.9], [q, -edge(q, -1) - 3.4]);
+  }
+}
+
+/** The hole of the raft: one sees how deep it is, the ends of the planks, and what is left of the posts. */
+function gap(site: Site): void {
+  const { m, detail, from, to, at, edge, way } = site;
+  const [first, last] = [BEACH_GAP.from, BEACH_GAP.to];
+  if (from >= last || to <= first) return;
+  const wood = nature(site, 'wood');
+  const down = (t: number, d: number, y: number): V => { const [x, , z] = at(t, d, 0); return [x, y, z]; };
+  const [a, b] = [Math.max(from, first), Math.min(to, last)];
+  const [wx, , wz] = way((a + b) / 2);
+  const cut = BEACH_GAP.right;
+  m.base = at(a, 3, 0);
+  // Dark water under the planks, lighter in the middle.
+  m.use('water');
+  m.face(dim(nature(site, 'deep'), 0.5), [0, 1, 0], down(a, cut, 0.04), down(a, edge(a, 1) + 1, 0.04), down(b, edge(b, 1) + 1, 0.04), down(b, cut, 0.04));
+  m.use('wood');
+  m.face(dim(wood, 0.34), [-wz, 0, wx], at(a, cut, -0.12), at(b, cut, -0.12), down(b, cut, -0.2), down(a, cut, -0.2));
+  m.face(dim(wood, 0.72), [-wz, 0, wx], at(a, cut + 0.02, 0), at(b, cut + 0.02, 0), at(b, cut + 0.02, -0.2), at(a, cut + 0.02, -0.2));
+  if (to >= last && from < last) {
+    const end = last + 0.01;
+    m.face(dim(wood, 0.3), [-wx, 0, -wz], at(end, cut, -0.12), at(end, edge(end, 1), -0.12), down(end, edge(end, 1), -0.2), down(end, cut, -0.2));
+    m.face(mix(wood, [1, 1, 1], 0.5), [-wx, 0, -wz], at(end - 0.02, cut, 0.02), at(end - 0.02, edge(end, 1), 0.02), at(end - 0.02, edge(end, 1), -0.24), at(end - 0.02, cut, -0.24));
+    // Planks that hang, and others that still reach out.
+    for (let k = 0; k < 8; k++) {
+      const d = cut + 0.4 + k * 1.12;
+      const long = 0.8 + chance(k, 21) * 1.7;
+      m.face(dim(wood, 0.8 + chance(k, 22) * 0.4), [-wx, 1, -wz], at(end, d, 0), at(end, d + 0.8, 0), at(end - long, d + 0.75, k % 2 ? -1.1 : -0.12), at(end - long * 0.8, d + 0.1, k % 2 ? -1 : -0.1));
+    }
+  }
+  for (let s = first + 3, k = 0; s < last - 1; s += 5, k++) if (s >= from && s < to) {
+    for (const d of [0.6, 3.6]) pile(m, at(s + chance(k, d) * 2, d + chance(k, d, 1), 0), 0.25 + chance(k, d, 2) * 0.8, detail, dim(wood, 0.66));
+    const outer = at(s, edge(s, 1) + 0.6, 0);
+    pile(m, outer, outer[1] + 1.1, detail, dim(wood, 0.8));
+  }
+  m.use('matte', 0.2);
+  for (let s = Math.ceil(a / 2) * 2; s < b - 1; s += 2) m.face(nature(site, 'foam'), [0, 1, 0], down(s, cut + 0.1, 0.06), down(s + 0.9, cut + 0.5 + chance(s, 23) * 0.7, 0.06), down(s + 2, cut + 0.1, 0.06));
+}
+
 /** Posts and beams of the pier, barrels of the raft, walls of the mole. */
 function under(site: Site, zone: Zone, s: number, end: number): void {
   const { m, detail, at, edge, way } = site;
   const wood = dim(nature(site, 'wood'), 0.62);
   const [wx, , wz] = way(s);
   for (const side of [-1, 1]) {
+    if (side > 0 && inGap(s, end)) continue;
     const [a, b] = [side * (edge(s, side) + 0.25), side * (edge(end, side) + 0.25)];
     const out: V = [-wz * side, 0, wx * side];
     const wall = (paint: Paint, high: number, low: number, spread = 0) => {
@@ -194,6 +289,14 @@ function things(site: Site): (() => void)[] {
   };
   const on = (zones: string, gap: number, draw: (s: number, i: number, zone: Zone) => void, shift = 0) => every(site, gap, (s, i) => { if (zones.includes(zoneAt(s))) draw(s, i, zoneAt(s)); }, shift);
   return [
+    () => gap(site),
+    // Flags in rhythm, close to the edge.
+    () => on('pier mole port dunes wet dry', 12, (s, i, zone) => {
+      if (detail < 1 || inGap(s, s)) return;
+      const side = i % 2 ? 1 : -1;
+      const spots = zone === 'pier' || zone === 'mole' || zone === 'dry' ? [side] : [-1, 1];
+      for (const one of spots) banner(m, at(s, one * (edge(s, one) + 1.1), 0), heading(s) + (one > 0 ? 0 : Math.PI), detail, pick(cloths, ((Math.floor(i / 6) * 2) % 5) / 5));
+    }, 5),
     () => on('front dry', 15, (s, i) => { for (const side of [-1, 1]) palm(m, beside(s + side * 3, side, 2.6), detail, i * 2 + side, leaf); }, 4),
     () => on('front', 3.4, (s, i) => { if (i % 9 < 7 && s < 330) hut(m, beside(s, 1, 9.5), turnAt(s, 1), detail, i, cloths); }, 1),
     () => on('front wet dry', detail > 0 ? 5.5 : 11, (s, i, zone) => {
@@ -275,14 +378,27 @@ function far(site: Site): void {
   }
   // Capes and an island at the end of the sea, hills behind the land.
   m.use('matte');
-  for (let i = 0; i < 40; i++) {
-    const angle = (i / 40) * Math.PI * 2;
-    const [sin, cos] = [Math.sin(angle), -Math.cos(angle)];
-    const [x, z] = [sin * 820, 40 + cos * 820];
-    if (z < -300 && ![3, 4, 5, 33, 34].includes(i)) continue;
-    const high = (z < -300 ? 26 : 62) * (0.6 + chance(i, 3) * 0.8);
-    m.base = [x, 0, z];
-    m.face(dim(nature(site, 'hill'), 0.9 + chance(i, 4) * 0.2), [-sin, 0.3, -cos], [x - cos * 85, -4, z + sin * 85], [x + cos * 85, -4, z - sin * 85], [x + cos * 40 + sin * 60, high, z - sin * 40 + cos * 60], [x - cos * 45 + sin * 60, high * 0.86, z + sin * 45 + cos * 60]);
+  for (const [layer, radius, most, veil] of [[0, 960, 104, 0.6], [1, 800, 48, 0.2]] as const) {
+    const [sides, paint] = [44, mix(nature(site, 'hill'), hex(0xbfe0ee), veil)];
+    const top = (i: number) => {
+      const angle = ((i % sides) / sides) * Math.PI * 2;
+      const z = 40 - Math.cos(angle) * radius;
+      const island = !layer && [3, 4, 39, 40].includes(i % sides) ? 0.35 : 0;
+      return most * Math.max(island, smooth((z + 330) / 260)) * (0.35 + chance(i % sides, layer, 3) * 0.75);
+    };
+    const spot = (i: number, y: number, near = 0): V => { const angle = (i / sides) * Math.PI * 2; return [Math.sin(angle) * (radius - near), y, 40 - Math.cos(angle) * (radius - near)]; };
+    for (let i = 0; i < sides; i++) {
+      const [a, b] = [top(i), top(i + 1)];
+      if (a + b < 3) continue;
+      // A spur between two tops: one side in the light, the other one in the shade.
+      const [low0, low1, high0, high1, spur] = [spot(i, -4), spot(i + 1, -4), spot(i, a), spot(i + 1, b), spot(i + 0.3 + chance(i, layer, 4) * 0.4, Math.min(a, b) * 0.5, 70)];
+      m.base = spur;
+      const out: V = [-spur[0], 60, -spur[2]];
+      m.face(dim(paint, 1.12), out, low0, spur, high0);
+      m.face(dim(paint, 0.78), out, spur, low1, high1);
+      m.face(dim(paint, 0.96), out, high0, spur, high1);
+      m.face(dim(paint, 0.88), out, low0, low1, spur);
+    }
   }
   for (let i = 0; i < 9; i++) boat(m, [-420 + i * 110 + chance(i) * 60, 0, -190 - chance(i, 2) * 220], chance(i, 3) * 6.3, 0, i, 1.6, true, site.theme.shops.stripes);
 }
@@ -311,7 +427,8 @@ const plots = [
 ]);
 
 export const BEACH: Place = {
-  id: 'beach', credit: '', knots: BEACH_KNOTS, plots, landmarks, sees, monuments: { lighthouse, pavilion },
+  id: 'beach', credit: '', knots: BEACH_KNOTS, plots, landmarks, sees, most: 18,
+  monuments: { lighthouse: (site, at) => lighthouse(site, at, 1.8), pavilion },
   build: (site) => [() => ground(site), () => tunnel(site), ...things(site)],
   far,
 };

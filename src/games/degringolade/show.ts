@@ -125,6 +125,11 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.bouncing[wheel] += ((rest - pose.bounce[wheel]) * 700 - pose.bouncing[wheel] * 26) * dt;
       pose.bounce[wheel] = clamp(pose.bounce[wheel] + pose.bouncing[wheel] * dt, -0.14, 0.14);
     }
+    const dust = show.part.trail?.(track, kart.s, kart.d);
+    // Sand or spray behind the wheels, more of it at full speed.
+    if (dust && !kart.air && chance() < (speed / 60) * (i === seat ? 0.75 : 0.4)) {
+      spark(show, track, kart, pose.nose, chance() < 0.5 ? -0.8 : 0.8, 0.15, 1.1, (chance() - 0.5) * 4, 1 + chance() * 2, speed * 0.75, 0.3 + chance() * 0.25, 0.2 + chance() * 0.25, dust, 0);
+    }
     if (kart.slide !== 0 && !kart.air) {
       const stage = kart.charge < 0.55 ? 0 : kart.charge < 1.35 ? 1 : kart.charge < 2.35 ? 2 : 3;
       const count = stage === 0 ? (chance() < 0.4 ? 1 : 0) : i === seat ? stage + 1 : 1;
@@ -132,7 +137,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
         const outer = chance() < 0.72 ? -kart.slide : kart.slide;
         spark(show, track, kart, pose.nose, outer * 0.85, 0.08, 1.05, -kart.slide * (2 + 5 * chance()), 1 + chance() * (1.8 + stage), 7 + 9 * chance(), 0.2 + 0.16 * stage * chance(), 0.035 + 0.012 * stage, STAGES[stage], 1 + stage * 0.6);
       }
-      if (chance() < 0.35) spark(show, track, kart, pose.nose, kart.slide * 0.8, 0.15, 1, (chance() - 0.5) * 2, 0.8, 9, 0.45, 0.5, DUST, 0);
+      if (chance() < 0.35) spark(show, track, kart, pose.nose, kart.slide * 0.8, 0.15, 1, (chance() - 0.5) * 2, 0.8, 9, 0.45, 0.5, dust ?? DUST, 0);
     }
   }
   fall(show, dt);
@@ -166,7 +171,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
     } else if (type === 'land' || type === 'thrown') {
       for (let i = 0; i < 4; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
       pose.diving -= 0.9;
-      burst(8, DUST, 4, 0.1);
+      burst(8, show.part.trail?.(track, kart.s, kart.d) ?? DUST, 4, 0.1);
     } else if (type === 'splash') burst(40, hex(0xe8fbff), 9, 0.16);
     else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
     else if (type === 'power') burst(30, hex(LOOKS[kart.pilot].tail), 8, 0.12);
@@ -488,7 +493,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   }
   if (calm) return;
   drawSparks(r3, show);
-  wind(r3, track, mine, clock);
+  wind(r3, track, mine, clock, !show.part.lamps);
 }
 
 /** The three first ones, where the race began, facing who looks. `order` is the seat of each, from the first. */
@@ -553,8 +558,8 @@ export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: numb
   r3.pop();
 }
 
-/** Lines of air beside the road and over it: only when one goes faster than usual. */
-function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
+/** Lines of air, only when one goes faster than usual: all around by night; by day low and short, along both edges of the road, none on the sky. */
+function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
   const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : track.throws && kart.air && kart.vs > 60 ? 1 : 0;
   if (force === 0) return;
   r3.push();
@@ -562,7 +567,11 @@ function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
   r3.rotateX(Math.atan(read(track.slope, kart.s)));
   r3.material('matte');
   r3.glow(1);
-  for (let i = 0; i < 22; i++) {
+  if (day) for (let i = 0; i < 18; i++) {
+    const [side, far, long] = [i % 2 ? 1 : -1, 3.4 + ((i * 7) % 5) * 0.8, 1.6 + (i % 3) * 0.7];
+    const z = 4 - ((((i * 13.7 - clock * (70 + (i % 5) * 9)) % 40) + 40) % 40);
+    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, 0.7 * force], 0);
+  } else for (let i = 0; i < 22; i++) {
     const turn = (i * 2.399) % (Math.PI * 2);
     const far = 3.6 + ((i * 7) % 5) * 0.7;
     const up = 1.7 + Math.sin(turn) * far * 0.8;

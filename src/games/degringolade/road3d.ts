@@ -120,6 +120,17 @@ function forked(solid: Solid, INK: RoadPaints, track: Track, at: Point): void {
   }
   solid.face(INK.board, at(foot, 3, 0), at(end, from, 0), at(end, from + WEDGE, 0), at(end, edge(end), 0), at(end + 0.1, edge(end), 0), at(end + 0.1, from, 0));
   const last = foot + water[0] + water[1];
+  // A sign on one mast, over the ramp only: one reads it from the other end of the pier.
+  const mast = edge(foot) + 0.7;
+  const beam = (color: Paint, a: number, b: number, low: number, high: number, long: number) =>
+    solid.loft(color, [foot - 3, foot - 3 + long].map((s) => [at(s, a, low), at(s, b, low), at(s, b, high), at(s, a, high)]));
+  beam(INK.wall, mast - 0.35, mast + 0.35, -0.5, 8.6, 0.7);
+  beam(INK.board, from + 0.5, mast, 5, 8.4, 0.4);
+  for (let k = 0; k < 3; k++) for (const side of [-1, 1]) {
+    const middle = from + 0.5 + ((mast - from - 0.8) * (k + 0.5)) / 3;
+    const y = (d: number, high: number) => at(foot - 3.06, middle + d * side, high);
+    solid.face(INK.accent, at(foot + 20, 0, 6), y(0, 7.2), y(0, 7.95), y(1.1, 6.6), y(1.1, 5.85));
+  }
   // The line between the two ways, then along the water.
   for (let s = foot - 36; s < last; s += 3) solid.face(INK.line, under, at(s, from - 0.35, 0.02), at(s, from - 0.05, 0.02), at(s + (s < foot ? 1.8 : 3), from - 0.05, 0.02), at(s + (s < foot ? 1.8 : 3), from - 0.35, 0.02));
   for (let s = foot - 34; s < last; s += 8) for (const side of [-1, 1]) {

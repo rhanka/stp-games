@@ -25,8 +25,8 @@ export const SUNNY: Theme = {
   night: false,
   road: { coat: [hex(0x646b78), 'felt'], pavement: [hex(0xe9d8b6), 'felt'], line: hex(0xffffff), glow: 0, wet: null, kerbs: [hex(0xe8513c), hex(0xf8f4ea)] },
   nature: {
-    sand: hex(0xeed8a8), wet: hex(0xa58a68), foam: hex(0xffffff), shallow: hex(0x35c9c4), sea: hex(0x1593b8), deep: hex(0x0d5f97),
-    rock: hex(0xb57a54), stone: hex(0xc9bda6), track: hex(0xc4ab85), wood: hex(0xb09a7c), leaf: hex(0x3f9f3d), pine: hex(0x2c7a45), grass: hex(0x8fa25c), hill: hex(0x6f9f8a),
+    sand: hex(0xf8dfa4), wet: hex(0xae8860), foam: hex(0xffffff), shallow: hex(0x35c9c4), sea: hex(0x1593b8), deep: hex(0x0d5f97),
+    rock: hex(0xb57a54), stone: hex(0xe6d6b4), track: hex(0xf0cd8e), wood: hex(0xb09a7c), leaf: hex(0x3f9f3d), pine: hex(0x2c7a45), grass: hex(0x8fa25c), hill: hex(0x6f9f8a),
   },
   walls: paints(0xfbf6ea, 0xfdf9f0, 0xf6e7d0, 0xfff3dc),
   wall: 'matte',
