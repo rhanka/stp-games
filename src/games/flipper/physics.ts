@@ -490,9 +490,10 @@ export function createSim(world: World, seed = 1): Sim {
   const on = parts.map((p) => p.on);
   const spin = parts.map(() => 0);
   const turns = parts.map(() => 0);
-  /** Results of `sincos` and `spread`. */
+  /** Results of `sincos` and `spread`, and place of the ball before the substep. */
   const turned: Two = [0, 0];
   const way: Two = [0, 0];
+  const was: Two = [0, 0];
   const flippers = world.flippers.map((f): Flipper => ({ ...f, a: 0, w: 0, held: false, ux: 0, uz: 0 }));
   const point = (f: Flipper) => {
     sincos(radians(f.rest) - f.a, turned);
@@ -669,8 +670,8 @@ export function createSim(world: World, seed = 1): Sim {
       b.vx *= TOP_SPEED / v;
       b.vz *= TOP_SPEED / v;
     }
-    const ox = b.x;
-    const oz = b.z;
+    was[0] = b.x;
+    was[1] = b.z;
     b.x += b.vx * h;
     b.z += b.vz * h;
     if (touch(b, floor)) touch(b, floor); // twice: a corner is two solids
@@ -691,7 +692,7 @@ export function createSim(world: World, seed = 1): Sim {
       say('lost', 'drain', b);
       return;
     }
-    cross(b, ox, oz);
+    cross(b);
   }
 
   /** Meets the solids of the cell of the ball. False when there is nothing to meet. */
@@ -747,8 +748,10 @@ export function createSim(world: World, seed = 1): Sim {
     return touched;
   }
 
-  /** What lies flat: lanes, spinners, mouths of rails, spots and holes. The ball came from (ox, oz). */
-  function cross(b: Ball, ox: number, oz: number): void {
+  /** What lies flat: lanes, spinners, mouths of rails, spots and holes. The ball came from `was`. */
+  function cross(b: Ball): void {
+    const ox = was[0];
+    const oz = was[1];
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (l.floor !== b.floor || b.x < l.x0 || b.x > l.x1 || b.z < l.z0 || b.z > l.z1 || !on[l.part.index]) continue;
