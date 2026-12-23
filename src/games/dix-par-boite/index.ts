@@ -1,0 +1,359 @@
+/**
+ * Dix par boîte: customers ask for marbles. A box always holds ten, the tray at most 19 loose ones, so tens are made and opened by
+ * hand. A wrong number stays on the counter to be corrected: nothing is lost, and every day comes to its end.
+ */
+import { signal } from '@preact/signals';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { shuffled } from '../../core/random';
+import { createTouch } from '../../core/touch';
+import { CUSTOMERS } from './art';
+import { AREAS, BUTTONS, type Target, targetAt, VIEW } from './layout';
+import {
+  BOX, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY,
+} from './rules';
+import { createScene, flights, settleScene, updateScene } from './scene';
+import { texts } from './texts';
+import { render2d, renderOver, type Shown } from './view';
+import { createView3D } from './view3d';
+
+/** Seconds: the thanks of a customer, the look at a delivery, the way of a customer to the stall. */
+export const THANKS = 1.7;
+const GHOST = 1.1;
+export const DELIVERY = 1.3;
+const ARRIVAL = 0.5;
+/** After the first marble of the tutorial, the next step does not wait for ever. */
+const SECOND_MARBLE = 2;
+
+const meta: GameMeta = {
+  id: 'dix-par-boite',
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: [...texts.rules],
+  players: 1,
+  view: VIEW,
+  categories: ['calcul'],
+  // Tens and ones are the only way to serve: boxes must be made and opened for the marbles to match.
+  educational: true,
+  // Customers wait at the stall for as long as it takes.
+  energy: 'calm',
+  options: [
+    {
+      id: 'niveau',
+      label: texts.optionLevel,
+      choices: (['20', '50', '100'] as const).map((value) => ({ value, label: texts.levels[value] })),
+      default: '20',
+    },
+    { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
+  ],
+  tutorial: [
+    { text: texts.tutorial[0], keys: texts.tutorialKeys[0], start: { prepared: '35,12,0,0' }, target: AREAS.pile, action: 'box' },
+    { text: texts.tutorial[1], keys: texts.tutorialKeys[1], start: { prepared: '35,12,1,0' }, target: BUTTONS.one, action: 'two' },
+    { text: texts.tutorial[2], keys: texts.tutorialKeys[2], start: { prepared: '35,12,1,2' }, target: BUTTONS.give, action: 'give' },
+    { text: texts.tutorial[3], keys: texts.tutorialKeys[3], start: { prepared: '23,5,0,0' }, target: BUTTONS.open, action: 'open' },
+  ],
+};
+
+const parseLevel = (value: string | undefined): Level => (value === '50' || value === '100' ? value : '20');
+
+/** A position of the tutorial: "marbles in the stall,order,boxes on the counter,loose marbles on the counter". */
+function prepare(text: string): State {
+  const [start, n, boxes, loose] = text.split(',').map(Number);
+  let state = startDay({ start, events: [{ kind: 'order', n }, { kind: 'delivery', n: 9 }, { kind: 'order', n: 7 }] }, 2);
+  for (let i = 0; i < boxes; i++) state = put(state, BOX)!;
+  for (let i = 0; i < loose; i++) state = put(state, 1)!;
+  return state;
+}
+
+/** Keyboard: neighbours of each target. */
+const ROWS: readonly (readonly Target[])[] = [['boxes', 'loose'], ['pile', 'one', 'five'], ['pack', 'open', 'give']];
+
+function create(ctx: GameContext): GameInstance {
+  const level = parseLevel(ctx.options.niveau);
+  const day = makeDay(ctx.random, level);
+  const customers = shuffled(ctx.random, CUSTOMERS.map((_, i) => i));
+  const first = ctx.prepared ? prepare(ctx.prepared) : startDay(day, LEVELS[level].form, LEVELS[level].hardest);
+  const shown: Shown = {
+    state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
+    called: false, focus: null, pressed: null, time: 0,
+  };
+  const status = signal(texts.order);
+  const outcome = signal<Outcome | null>(null);
+  const hint = signal('');
+
+  let phase: 'order' | 'thanks' | 'delivery' | 'waiting' = 'order';
+  let timer = 0;
+  let toTake: State['counter'] | null = null;
+  /** Things put on the counter, for the key that takes back the last one. */
+  const history: ('box' | 'loose')[] = [];
+  let second = -1;
+
+  /** Writes the bubble again: the order of now, and those to come. */
+  const tell = () => {
+    shown.said = shown.order === null ? '' : texts.orderSaid(shown.order, shown.form);
+    shown.next = texts.next(nextOrders(shown.state));
+  };
+
+  const refreshHint = () => {
+    const { state } = shown;
+    const { order } = shown;
+    const { stock, counter } = state;
+    // Fewer ones than asked for, on the tray and the counter together, and a box that can be opened.
+    const short = phase === 'order' && order !== null && order % BOX > stock.loose + counter.loose && stock.boxes > 0 && stock.loose < BOX;
+    hint.value = short && !shown.mistake ? texts.hintOpen : '';
+  };
+
+  /** Goes on with the day: a customer, a delivery, or the end. */
+  const proceed = () => {
+    const { state } = shown;
+    shown.ghost = false;
+    toTake = null;
+    if (isDone(state)) {
+      outcome.value = { result: 'won', message: texts.won(state.firstTry, state.stock) };
+      return;
+    }
+    const order = orderOf(state);
+    if (order !== null) {
+      phase = 'order';
+      if (shown.order === null) shown.arrival = 0;
+      shown.order = order;
+      shown.form = state.form;
+      tell();
+      shown.customer = customers[state.served % customers.length];
+      shown.joy = shown.doubt = -1;
+      history.length = 0;
+      status.value = texts.order;
+    } else {
+      shown.order = null;
+      shown.arrival = 0;
+      const after = receive(state);
+      if (after) {
+        flights.receive(shown.scene, state.stock, after.stock);
+        status.value = texts.delivery(state.events[state.at].n);
+        shown.state = after;
+        shown.called = false;
+        phase = 'delivery';
+        timer = DELIVERY;
+      } else {
+        phase = 'waiting';
+        shown.called = true;
+        status.value = texts.waiting;
+      }
+    }
+    refreshHint();
+  };
+
+  const changed = (state: State) => {
+    shown.state = state;
+    shown.mistake = null;
+  };
+
+  const act = (target: Target) => {
+    const { state, scene } = shown;
+    const { stock, counter } = state;
+    const waits = phase === 'waiting';
+    if (target === 'pile' || target === 'one' || target === 'five') {
+      const count = target === 'pile' ? BOX : target === 'five' ? 5 : 1;
+      const after = put(state, count);
+      if (!after) {
+        status.value = waits ? texts.waiting : count === BOX ? texts.noBox : stock.loose < count ? texts.fewMarbles : texts.counterFull;
+        return;
+      }
+      flights.put(scene, state, count);
+      changed(after);
+      for (let i = 0; i < (count === 5 ? 5 : 1); i++) history.push(count === BOX ? 'box' : 'loose');
+      status.value = texts.order;
+      if (count === BOX) ctx.did?.('box');
+      else if (after.counter.loose >= 2) ctx.did?.('two');
+      else second = SECOND_MARBLE;
+    } else if (target === 'boxes' || target === 'loose') {
+      const what = target === 'boxes' ? 'box' : 'loose';
+      const after = takeBack(state, what);
+      if (!after) {
+        status.value = waits ? texts.waiting : what === 'loose' && counter.loose > 0 && stock.loose >= TRAY ? texts.trayFull : texts.order;
+        return;
+      }
+      flights.takeBack(scene, state, what);
+      changed(after);
+      const last = history.lastIndexOf(what);
+      if (last >= 0) history.splice(last, 1);
+      status.value = texts.takenBack;
+    } else if (target === 'pack') {
+      const after = pack(state);
+      if (!after) {
+        status.value = texts.cannotPack;
+        return;
+      }
+      flights.pack(scene, stock);
+      changed(after);
+      status.value = texts.packed;
+      if (waits) {
+        phase = 'thanks';
+        timer = 0.8;
+        shown.called = false;
+      }
+    } else if (target === 'open') {
+      const after = open(state);
+      if (!after) {
+        status.value = waits ? texts.waiting : stock.boxes === 0 ? texts.noBox : texts.cannotOpen;
+        return;
+      }
+      flights.open(scene, stock);
+      changed(after);
+      status.value = texts.opened;
+      ctx.did?.('open');
+    } else if (waits || total(counter) === 0) status.value = waits ? texts.waiting : texts.order;
+    else answer();
+    refreshHint();
+  };
+
+  const answer = () => {
+    const { state } = shown;
+    const { counter } = state;
+    const asked = orderOf(state)!;
+    const { state: after, result } = give(state);
+    shown.state = after;
+    if (result === 'exact') {
+      shown.mistake = null;
+      shown.joy = 0;
+      shown.doubt = -1;
+      phase = 'thanks';
+      const other = counter.loose >= BOX;
+      status.value = other ? texts.otherWay(counter, asked) : texts.exact(counter, asked);
+      timer = other ? THANKS + GHOST : THANKS;
+      // Ten loose marbles are framed for a moment, still on the counter: they would make a box.
+      if (other) {
+        shown.ghost = true;
+        toTake = counter;
+        shown.state = { ...after, counter };
+      } else flights.give(shown.scene, counter);
+      ctx.did?.('give');
+      return;
+    }
+    shown.mistake = result;
+    shown.form = after.form;
+    tell();
+    shown.doubt = 0;
+    const given = total(counter);
+    // With more than nine loose marbles, tens and ones cannot be read on the counter: the number says it better.
+    const plain = counter.loose < BOX;
+    status.value = plain && result === 'reversed' ? texts.reversed(given, asked)
+      : plain && result === 'tens' ? texts.tens
+      : plain && result === 'ones' ? texts.ones
+      : texts.other(given, asked);
+    refreshHint();
+  };
+
+  /** Takes the marbles off the counter after the frame around ten of them. */
+  const takeAway = () => {
+    if (!toTake) return;
+    flights.give(shown.scene, toTake);
+    shown.state = { ...shown.state, counter: { boxes: 0, loose: 0 } };
+    shown.ghost = false;
+    toTake = null;
+  };
+
+  /** Ends what moves. True when the day has gone on under the finger, which then only ends the wait. */
+  const settle = (): boolean => {
+    if (phase !== 'thanks' && phase !== 'delivery') {
+      settleScene(shown.scene);
+      shown.arrival = 1;
+      return false;
+    }
+    if (phase === 'thanks' && shown.joy >= 0 && shown.joy < 0.6) return true;
+    const thanks = phase === 'thanks';
+    takeAway();
+    proceed();
+    settleScene(shown.scene);
+    return thanks;
+  };
+
+  const touch = createTouch<Target>(targetAt);
+
+  const moveFocus = (action: 'up' | 'down' | 'left' | 'right') => {
+    if (!shown.focus) {
+      shown.focus = 'pile';
+      return;
+    }
+    const row = ROWS.findIndex((targets) => targets.includes(shown.focus!));
+    const column = ROWS[row].indexOf(shown.focus);
+    if (action === 'left' || action === 'right') {
+      const { length } = ROWS[row];
+      shown.focus = ROWS[row][(column + (action === 'left' ? length - 1 : 1)) % length];
+    } else {
+      const next = ROWS[row + (action === 'up' ? -1 : 1)];
+      if (next) shown.focus = next[Math.min(next.length - 1, column)];
+    }
+  };
+
+  const input = (event: InputEvent) => {
+    if (outcome.value || event.type === 'swipe') return;
+    if (event.type === 'action') {
+      if (event.phase === 'up') return;
+      if (settle() || outcome.value) return;
+      if (event.action === 'primary') act((shown.focus ??= 'pile'));
+      else if (event.action === 'secondary') {
+        const last = history.at(-1);
+        if (last) act(last === 'box' ? 'boxes' : 'loose');
+        else status.value = phase === 'waiting' ? texts.waiting : texts.order;
+      } else moveFocus(event.action);
+      return;
+    }
+    if (event.phase === 'down') {
+      shown.focus = null;
+      if (!settle() && !outcome.value) touch.down(event.x, event.y);
+    } else if (event.phase === 'move') touch.move(event.x, event.y);
+    else if (event.phase === 'cancel') touch.cancel();
+    else {
+      const target = touch.up(event.x, event.y);
+      if (target) act(target);
+    }
+    shown.pressed = touch.target;
+  };
+
+  const update = (dt: number) => {
+    if (outcome.value) return;
+    shown.time += dt;
+    updateScene(shown.scene, dt);
+    if (shown.order !== null && shown.arrival < 1) shown.arrival = Math.min(1, shown.arrival + dt / ARRIVAL);
+    if (shown.joy >= 0) shown.joy += dt;
+    if (shown.doubt >= 0) shown.doubt += dt;
+    if (second > 0 && (second -= dt) <= 0) ctx.did?.('two');
+    if (phase !== 'thanks' && phase !== 'delivery') return;
+    timer -= dt;
+    if (toTake && timer < THANKS - 0.4) takeAway();
+    if (timer <= 0) proceed();
+  };
+
+  tell();
+  refreshHint();
+  const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
+  return {
+    status,
+    score: signal(null),
+    outcome,
+    hint,
+    input,
+    update,
+    render: view3d ? (r) => renderOver(r, shown) : (r) => render2d(r, shown),
+    render3d: view3d ? (r3) => view3d.draw(r3) : undefined,
+    dispose: () => touch.cancel(),
+  };
+}
+
+const module: GameModule = {
+  meta,
+  create,
+  cover: {
+    options: { niveau: '50' },
+    seed: 2,
+    area: { x: 0, y: 106, size: 330 },
+    play({ tap, wait }) {
+      tap(80, 300);
+      wait(0.5);
+      for (let i = 0; i < 3; i++) tap(200, 404);
+      wait(0.5);
+    },
+  },
+};
+export default module;

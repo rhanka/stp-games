@@ -21,7 +21,7 @@ it('knows which games are lively', () => {
   expect(of('very-lively')).toEqual(['cascade', 'course', 'petit-saut']);
   expect(of('lively')).toEqual(['briques', 'envahisseurs', 'labyrinthe', 'serpent']);
   // Nothing moves by itself in the educational games: they are not counted as lively play.
-  expect(of('calm')).toEqual(expect.arrayContaining(['bond-par-bond']));
+  expect(of('calm')).toEqual(expect.arrayContaining(['bond-par-bond', 'dix-par-boite']));
   // At a constant speed, Cascade is less so.
   const cascade = metas.find(({ id }) => id === 'cascade')!;
   expect(energyOf(playedAs(cascade, { pace: 'calm' }))).toBe('lively');

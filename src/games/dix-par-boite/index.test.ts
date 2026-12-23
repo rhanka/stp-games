@@ -1,0 +1,359 @@
+import { describe, expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { createRandom } from '../../core/random';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, freshObjects, press, tap } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
+import module from './index';
+import { AREAS, BUTTONS, type Target, VIEW } from './layout';
+import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
+import { en, fr } from './texts';
+
+const { meta } = module;
+const NAMES = ['20', '50', '100'] as const;
+const create = (options: Record<string, string>, seed = 1, prepared?: string) => module.create(createTestContext({ seed, meta, options, prepared }));
+const touch = (game: GameInstance, ...targets: Target[]) => {
+  for (const target of targets) {
+    const { x, y } = middleOf(target);
+    tap(game, x, y);
+  }
+};
+const seconds = (game: GameInstance, limit: number) => advance(game, limit) / 60;
+const said = (game: GameInstance, size?: number) => {
+  const r = createRecordingRenderer(VIEW);
+  game.render(r);
+  return r.calls.flatMap((call) => (call.method === 'text' && (!size || call.args[3] === size) ? [String(call.args[0])] : []));
+};
+
+describe('a full day', () => {
+  it.each(NAMES)('ends at level %s by touch, with the same statuses in both views', (level) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const vue of ['2d', '3d']) {
+        const game = create({ niveau: level, vue }, seed);
+        const taps = fullRound(seed, level);
+        for (const { x, y, says, then } of taps) {
+          tap(game, x * VIEW.width, y * VIEW.height);
+          expect(game.status.value).toBe(says);
+          if (then) advance(game, 4);
+          if (then) expect(game.status.value).toBe(then);
+        }
+        advance(game, 3);
+        expect(game.outcome.value?.result).toBe('won');
+        expect(game.outcome.value?.message).toContain(`${CUSTOMERS_A_DAY[level]} fois du premier coup`);
+      }
+    }
+  });
+
+  it('takes less than a minute to the script at the first level, animations included', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = create({}, seed);
+      let time = 0;
+      for (const { x, y, then } of fullRound(seed, '20')) {
+        tap(game, x * VIEW.width, y * VIEW.height);
+        time += 0.3; // the browser
+        if (then) time += seconds(game, 0.1);
+        for (let i = 0; then && i < 40 && game.status.value !== then; i++) time += seconds(game, 0.1);
+      }
+      time += seconds(game, 3);
+      expect(game.outcome.value?.result).toBe('won');
+      expect(time).toBeLessThan(55);
+    }
+  });
+
+  it.each(NAMES)('ends at level %s by keyboard alone', (level) => {
+    const seed = 5;
+    const game = create({ niveau: level }, seed);
+    const rows: Target[][] = [['boxes', 'loose'], ['pile', 'one', 'five'], ['pack', 'open', 'give']];
+    press(game, 'left'); // shows the outline on the pile
+    let [row, column] = [1, 0];
+    const go = (target: Target) => {
+      const to = rows.findIndex((names) => names.includes(target));
+      while (row !== to) {
+        press(game, to > row ? 'down' : 'up');
+        row += to > row ? 1 : -1;
+      }
+      while (rows[row][column] !== target) {
+        press(game, 'right');
+        column = (column + 1) % rows[row].length;
+      }
+      press(game, 'primary');
+    };
+    let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
+    while (!isDone(state)) {
+      const target = nextTouch(state);
+      const served = target === 'give' || orderOf(state) === null;
+      go(target);
+      state = apply(state, target);
+      if (served) advance(game, 4);
+    }
+    expect(game.outcome.value?.result).toBe('won');
+  });
+});
+
+/** What the rules make of a touch. */
+function apply(state: State, target: Target): State {
+  const waiting = orderOf(state) === null;
+  const after =
+    target === 'give' ? give(state).state
+    : target === 'pack' ? pack(state)
+    : target === 'open' ? open(state)
+    : target === 'boxes' || target === 'loose' ? takeBack(state, target === 'boxes' ? 'box' : 'loose')
+    : put(state, target === 'pile' ? BOX : target === 'five' ? 5 : 1);
+  const next = after ?? state;
+  return (target === 'give' && next.at > state.at) || waiting ? (receive(next) ?? next) : next;
+}
+
+describe('mistakes', () => {
+  it('shows swapped digits in a table, counts the counter ten by ten, and lets it be corrected', () => {
+    const game = create({ niveau: '50' }, 1, '45,23,3,2');
+    expect(said(game)).not.toContain('32');
+    touch(game, 'give');
+    expect(game.status.value).toBe('32, c’est 3 dizaines. On veut 23.');
+    expect(said(game)).toEqual(expect.arrayContaining(['On veut', 'Tu donnes', '10', '20', '30', '32']));
+    advance(game, 1);
+    touch(game, 'boxes');
+    expect(game.status.value).toBe(fr.takenBack);
+    expect(said(game)).not.toContain('Tu donnes');
+    touch(game, 'give');
+    expect(game.status.value).toBe(fr.ones);
+    touch(game, 'one', 'give');
+    expect(game.status.value).toBe('Exact : 2 boîtes et 3 billes, 23 !');
+  });
+
+  it('says which column is wrong, or the number given', () => {
+    const answer = (prepared: string) => {
+      const game = create({}, 1, prepared);
+      touch(game, 'give');
+      return game.status.value;
+    };
+    expect(answer('49,26,1,6')).toBe(fr.tens);
+    expect(answer('49,26,2,8')).toBe(fr.ones);
+    expect(answer('49,26,3,1')).toBe('Tu donnes 31. On veut 26.');
+    expect(answer('49,26,0,0')).toBe(fr.order);
+  });
+
+  it('accepts another mix, and frames the ten marbles that make a box', () => {
+    const game = create({}, 1, '34,14,0,0');
+    touch(game, 'open', 'five', 'five', 'one', 'one', 'one', 'one', 'give');
+    expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
+    expect(said(game, 13)).toContain('10');
+    advance(game, 5);
+    expect(game.status.value).toBe(fr.order);
+    expect(said(game, 22)).toEqual(['7 billes']);
+  });
+
+  it('answers a button that cannot act with its reason', () => {
+    const game = create({}, 1, '14,14,0,0');
+    const after = (...targets: Target[]) => {
+      touch(game, ...targets);
+      return game.status.value;
+    };
+    expect(after('pack')).toBe(fr.cannotPack);
+    expect(after('five')).toBe(fr.fewMarbles);
+    expect(after('pile', 'pile')).toBe(fr.noBox);
+    expect(after('open')).toBe(fr.noBox);
+    expect(after('boxes', 'open')).toBe(fr.opened);
+    expect(after('open')).toBe(fr.noBox);
+    expect(after('five', 'five', 'five')).toBe(fr.fewMarbles);
+    const full = create({}, 1, '30,14,0,0');
+    touch(full, 'open', 'open');
+    expect(full.status.value).toBe(fr.cannotOpen);
+  });
+
+  it('keeps a delivery waiting until ten marbles are packed', () => {
+    const game = create({}, 1, '39,14,0,0');
+    touch(game, 'open', 'pile', 'one', 'one', 'one', 'one', 'give');
+    advance(game, 4);
+    expect(game.status.value).toBe(fr.waiting);
+    touch(game, 'pile');
+    expect(game.status.value).toBe(fr.waiting);
+    touch(game, 'pack');
+    expect(game.status.value).toBe(fr.packed);
+    advance(game, 1);
+    expect(game.status.value).toBe('Livraison : 9 billes de plus.');
+    advance(game, 2);
+    expect(game.status.value).toBe(fr.order);
+  });
+
+  it('takes the last thing back with the second key, one by one', () => {
+    const game = create({ niveau: '50' }, 1, '35,14,0,0');
+    touch(game, 'one', 'pile');
+    press(game, 'secondary');
+    press(game, 'secondary');
+    expect(game.status.value).toBe(fr.takenBack);
+    press(game, 'secondary');
+    expect(game.status.value).toBe(fr.order);
+    touch(game, 'give');
+    expect(game.status.value).toBe(fr.order);
+  });
+});
+
+it('hints at the box to open only when marbles are missing', () => {
+  expect(create({}, 1, '23,5,0,0').hint!.value).toBe(fr.hintOpen);
+  expect(create({}, 1, '27,5,0,0').hint!.value).toBe('');
+  const game = create({}, 1, '23,5,0,0');
+  touch(game, 'open');
+  expect(game.hint!.value).toBe('');
+});
+
+it('completes the tutorial by touch and by keyboard', () => {
+  expect(checkTutorial(module)).toEqual([]);
+  const done: string[] = [];
+  const at = (step: number) => module.create({ ...createTestContext({ meta }), prepared: meta.tutorial![step].start!.prepared, did: (action) => done.push(action) });
+  press(at(0), 'primary');
+  const second = at(1);
+  press(second, 'right');
+  press(second, 'right');
+  press(second, 'primary');
+  press(second, 'primary');
+  const third = at(2);
+  for (const key of ['down', 'down', 'left', 'primary'] as const) press(third, key);
+  const fourth = at(3);
+  for (const key of ['down', 'down', 'right', 'primary'] as const) press(fourth, key);
+  expect(done).toEqual(['box', 'two', 'give', 'open']);
+});
+
+describe('drawing', () => {
+  it.each(NAMES)('level %s stays within 50,000 triangles and 60 draws, and changes nothing', (level) => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const game = create({ niveau: level }, seed);
+      for (const { x, y } of fullRound(seed, level)) {
+        const r3 = createRecordingRenderer3D(VIEW).record(game);
+        const first = JSON.stringify(r3.shapes());
+        expect(JSON.stringify(r3.record(game).shapes())).toBe(first);
+        expect(r3.stats().triangles).toBeLessThan(50_000);
+        expect(r3.stats().drawCalls).toBeLessThan(60);
+        tap(game, x * VIEW.width, y * VIEW.height);
+        advance(game, 0.25);
+      }
+    }
+  });
+
+  it('makes no object at each frame, in both views', () => {
+    // At rest, a wrong answer, an open box, ten marbles being packed, then another mix, a customer who leaves and a delivery.
+    const moments: Target[][] = [
+      [], ['pile', 'one', 'give'], ['open'], ['open', 'pack'], ['open', 'pile', 'pile', 'five', 'five', 'one', 'one', 'one', 'one', 'give'],
+    ];
+    for (const targets of moments) {
+      for (const vue of ['2d', '3d']) {
+        const game = create({ niveau: '100', vue }, 1, '75,34,0,0');
+        touch(game, ...targets);
+        for (let i = 0; i < 12; i++) {
+          advance(game, 0.25);
+          expect(freshObjects(createRecordingRenderer(VIEW), (r) => game.render(r))).toEqual([]);
+          if (game.render3d) expect(freshObjects(createRecordingRenderer3D(VIEW), (r3) => game.render3d!(r3))).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('stays within the budget with the most marbles a day can hold', () => {
+    const game = create({ niveau: '100' }, 1, '99,99,0,0');
+    touch(game, ...Array.from({ length: 9 }, (): Target => 'pile'));
+    const r3 = createRecordingRenderer3D(VIEW).record(game);
+    expect(r3.stats().triangles).toBeLessThan(50_000);
+  });
+
+  it('writes nothing smaller than 12 units, and gives every target 44 units', () => {
+    const game = create({ niveau: '100', vue: '2d' }, 1, '99,32,2,3');
+    touch(game, 'give');
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    for (const call of r.calls) if (call.method === 'text') expect(call.args[3]).toBeGreaterThanOrEqual(12);
+    for (const { width, height } of [...Object.values(AREAS), ...Object.values(BUTTONS)]) expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  });
+});
+
+it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
+  for (const t of [fr, en]) {
+    const mixes = [...Array.from({ length: 47 }, (_, i) => stockOf(i + 1))];
+    const statuses = [
+      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(48),
+      t.reversed(62, 26), t.reversed(1, 10), t.other(99, 47), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
+      t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 3, loose: 17 }, 47), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
+    ];
+    for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
+    for (const help of [t.hintOpen, ...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    expect(Object.keys(t)).toEqual(Object.keys(fr));
+  }
+  expect([1, 2, 3, 4, 5].map((form) => fr.orderSaid(26, form as 1))).toEqual(['26 billes', '26 billes', 'vingt-six', '6 unités et 2 dizaines', '1 dizaine et 16 unités']);
+  expect([1, 2, 3, 4, 5].map((form) => en.orderSaid(26, form as 1))).toEqual(['26 marbles', '26 marbles', 'twenty-six', '6 ones and 2 tens', '1 ten and 16 ones']);
+  // Nothing left over: the box alone.
+  expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
+  expect(en.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exactly: 10 marbles, or 1 box.');
+  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes : 2 boîtes\.$/);
+  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
+  expect(en.won(1, { boxes: 0, loose: 0 })).toBe('Everyone is served, 1 time on the first try. You have no marbles left!');
+});
+
+/**
+ * A child, 0.4 s from thought to finger: swaps tens and ones, miscounts by one or takes a wrong number of boxes now and then, does not
+ * always think of the box to open, and corrects what the table shows.
+ */
+function child(seed: number, level: Level, { swaps, ones, tens, forgets }: Record<'swaps' | 'ones' | 'tens' | 'forgets', number>) {
+  const game = create({ niveau: level }, seed);
+  const random = createRandom(seed + 1000);
+  let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
+  let time = 0;
+  const act = (target: Target, wait: number) => {
+    touch(game, target);
+    state = apply(state, target);
+    time += seconds(game, wait);
+  };
+  while (!isDone(state)) {
+    if (time > 900) return { time, state, done: false };
+    const order = orderOf(state);
+    time += seconds(game, 1.5); // reads
+    if (order === null) {
+      act('pack', 3);
+      continue;
+    }
+    let goal = stockOf(order);
+    const draw = random();
+    if (state.misses < 2) {
+      if (draw < swaps && goal.loose <= state.stock.boxes) goal = { boxes: goal.loose, loose: goal.boxes };
+      else if (draw < swaps + ones) goal = { ...goal, loose: Math.max(0, goal.loose + (random() < 0.5 ? 1 : -1)) };
+      else if (draw < swaps + ones + tens) goal = { ...goal, boxes: goal.boxes + 1 };
+    }
+    for (let i = 0; i < 60; i++) {
+      const boxes = goal.boxes - state.counter.boxes;
+      const loose = goal.loose - state.counter.loose;
+      if (boxes < 0) act('boxes', 0.4);
+      else if (loose < 0) act(state.stock.loose < 19 ? 'loose' : 'pack', 0.4);
+      else if (loose > state.stock.loose) {
+        if (random() < forgets) act('one', 1);
+        if (state.stock.boxes === 0 || state.stock.loose > 9) break;
+        if (goal.loose - state.counter.loose > state.stock.loose) act('open', 1);
+      } else if (boxes > state.stock.boxes) {
+        if (state.stock.loose < 10) break;
+        act('pack', 1);
+      } else if (boxes > 0) act('pile', 0.5);
+      else if (loose > 0) act(loose >= 5 ? 'five' : 'one', 0.5);
+      else break;
+    }
+    const { at } = state;
+    if (state.counter.boxes + state.counter.loose > 0) act('give', 0);
+    time += seconds(game, state.at > at ? 5 : 1.5);
+  }
+  return { time, state, done: game.outcome.value?.result === 'won' };
+}
+
+it('is finished by every child, sooner or later', () => {
+  const children = {
+    20: { swaps: 0.06, ones: 0.12, tens: 0.03, forgets: 0.5 },
+    50: { swaps: 0.08, ones: 0.1, tens: 0.05, forgets: 0.35 },
+    100: { swaps: 0.08, ones: 0.08, tens: 0.06, forgets: 0.2 },
+  };
+  for (const level of NAMES) {
+    const days = Array.from({ length: 60 }, (_, seed) => child(seed, level, children[level]));
+    const mean = (pick: (day: (typeof days)[number]) => number) => days.reduce((sum, one) => sum + pick(one), 0) / days.length;
+    const share = mean(({ done }) => (done ? 1 : 0));
+    console.log(
+      `dix-par-boite ${level}: finished ${Math.round(share * 100)} %, ${mean(({ time }) => time).toFixed(0)} s, first try ${Math.round((100 * mean(({ state }) => state.firstTry)) / mean(({ state }) => state.served))} %, ${mean(({ state }) => state.exchanges).toFixed(1)} exchanges`,
+    );
+    expect(share).toBe(1);
+    // A minute and a half to two minutes.
+    expect(mean(({ time }) => time)).toBeGreaterThan(85);
+    expect(mean(({ time }) => time)).toBeLessThan(125);
+  }
+});

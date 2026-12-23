@@ -5,6 +5,8 @@ import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, tap as touch } from '../src/core/testing';
 import bond from '../src/games/bond-par-bond/index';
 import bondPlay from '../src/games/bond-par-bond/play.e2e';
+import dix from '../src/games/dix-par-boite/index';
+import dixPlay from '../src/games/dix-par-boite/play.e2e';
 import { FILM, LONG_ROUNDS } from './cost';
 import type { FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
@@ -73,7 +75,7 @@ async function play({ meta, create }: GameModule, script: PlayFullRound, seed: n
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
-test.each([['bond-par-bond', bond, bondPlay]] as const)('the script of %s', async (id, game, script) => {
+test.each([['bond-par-bond', bond, bondPlay], ['dix-par-boite', dix, dixPlay]] as const)('the script of %s', async (id, game, script) => {
   let longest = 0;
   for (let seed = 1; seed <= 25; seed++) {
     const { touches, seconds } = await play(game, script, seed);

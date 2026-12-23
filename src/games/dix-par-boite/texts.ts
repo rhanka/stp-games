@@ -1,0 +1,187 @@
+/** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+import { englishWords, frenchWords } from './numbers';
+import type { Form, Stock } from './rules';
+
+export interface Texts {
+  title: string;
+  summary: string;
+  learning: string;
+  rules: readonly string[];
+  optionLevel: string;
+  levels: { 20: string; 50: string; 100: string };
+  optionView: string;
+  /** The order, as it is said in each form. */
+  orderSaid: (n: number, form: Form) => string;
+  next: (orders: readonly number[]) => string;
+  asked: string;
+  given: string;
+  order: string;
+  exact: (given: Stock, n: number) => string;
+  otherWay: (given: Stock, n: number) => string;
+  reversed: (given: number, asked: number) => string;
+  tens: string;
+  ones: string;
+  other: (given: number, asked: number) => string;
+  packed: string;
+  opened: string;
+  cannotPack: string;
+  cannotOpen: string;
+  noBox: string;
+  fewMarbles: string;
+  trayFull: string;
+  counterFull: string;
+  takenBack: string;
+  delivery: (n: number) => string;
+  waiting: string;
+  hintOpen: string;
+  one: string;
+  five: string;
+  pack: string;
+  open: string;
+  give: string;
+  won: (firstTry: number, left: Stock) => string;
+  tutorial: readonly string[];
+  tutorialKeys: readonly string[];
+}
+
+const frBoxes = (n: number) => `${n} ${n > 1 ? 'boîtes' : 'boîte'}`;
+const frMarbles = (n: number) => `${n} ${n > 1 ? 'billes' : 'bille'}`;
+const frOnes = (n: number) => `${n} ${n > 1 ? 'unités' : 'unité'}`;
+const frTens = (n: number) => `${n} ${n > 1 ? 'dizaines' : 'dizaine'}`;
+const enBoxes = (n: number) => `${n} ${n === 1 ? 'box' : 'boxes'}`;
+const enMarbles = (n: number) => `${n} ${n === 1 ? 'marble' : 'marbles'}`;
+const enOnes = (n: number) => `${n} ${n === 1 ? 'one' : 'ones'}`;
+const enTens = (n: number) => `${n} ${n === 1 ? 'ten' : 'tens'}`;
+/** What is worth nothing is left out: "1 boîte", never "1 boîte et 0". */
+const both = (parts: readonly string[], and: string) => parts.filter((part) => !/^0( |$)/.test(part)).join(and);
+
+/** `ones` first in the fourth form; in the fifth, one ten stays among the ones. */
+const said = (n: number, form: Form, words: (n: number) => string, marbles: (n: number) => string, ones: (n: number) => string, tens: (n: number) => string, and: string) => {
+  const ten = Math.floor(n / 10);
+  if (form <= 2) return marbles(n);
+  if (form === 3) return words(n);
+  if (form === 4) return both([ones(n % 10), tens(ten)], and);
+  return ten === 0 ? ones(n) : both([tens(ten - 1), ones((n % 10) + 10)], and);
+};
+
+export const fr: Texts = {
+  title: 'Dix par boîte',
+  summary: 'Sers le nombre exact de billes : range-les par dix, ou ouvre une boîte quand il le faut.',
+  learning: 'Comprendre les dizaines et les unités, et échanger une dizaine contre dix unités, comme dans une soustraction.',
+  rules: [
+    'Une boîte contient toujours dix billes.',
+    'Mets sur le comptoir le nombre demandé, puis donne.',
+    'Il manque des billes seules ? Ouvre une boîte. Le plateau est plein ? Range dix billes.',
+  ],
+  optionLevel: 'Nombres',
+  levels: { 20: 'Jusqu’à 20', 50: 'Jusqu’à 50', 100: 'Jusqu’à 100' },
+  optionView: 'Vue',
+  orderSaid: (n, form) => said(n, form, frenchWords, frMarbles, frOnes, frTens, ' et '),
+  next: (orders) => orders.map((n) => `puis ${n}`).join(', '),
+  asked: 'On veut',
+  given: 'Tu donnes',
+  order: 'Prépare la commande, puis donne.',
+  exact: ({ boxes, loose }, n) => `Exact : ${both([frBoxes(boxes), frMarbles(loose)], ' et ')}${boxes ? `, ${n}` : ''} !`,
+  otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exact : ${loose} billes, ou ${both([frBoxes(1), String(loose - 10)], ' et ')}.` : `Exact : ${frBoxes(boxes)} et ${loose}, ${boxes > 1 ? '' : 'c’est '}${n} aussi.`),
+  reversed: (given, asked) => `${given}, c’est ${frTens(Math.floor(given / 10))}. On veut ${asked}.`,
+  tens: 'Billes : c’est bon. Et les boîtes ?',
+  ones: 'Boîtes : c’est bon. Et les billes ?',
+  other: (given, asked) => `Tu donnes ${given}. On veut ${asked}.`,
+  packed: 'Dix billes, une boîte.',
+  opened: 'Une boîte ouverte : dix billes.',
+  cannotPack: 'Il faut dix billes pour une boîte.',
+  cannotOpen: 'Le plateau est trop plein pour ouvrir.',
+  noBox: 'Il n’y a plus de boîte.',
+  fewMarbles: 'Pas assez de billes seules ici.',
+  trayFull: 'Plateau plein : range 10 billes.',
+  counterFull: 'Le comptoir est plein de billes.',
+  takenBack: 'Repris. Et maintenant ?',
+  delivery: (n) => `Livraison : ${n} billes de plus.`,
+  waiting: 'La livraison attend : range 10 billes.',
+  hintOpen: 'Pas assez de billes seules ? Une boîte peut s’ouvrir.',
+  one: '1 bille',
+  five: '5 billes',
+  pack: 'Ranger 10',
+  open: 'Ouvrir',
+  give: 'Donner',
+  won: (firstTry, { boxes, loose }) => {
+    const left = boxes * 10 + loose;
+    const how = firstTry === 0 ? 'Tout le monde est servi.' : `Tout le monde est servi, ${firstTry} fois du premier coup.`;
+    if (left === 0) return `${how} Il ne te reste plus une bille !`;
+    return `${how} Il te reste ${frMarbles(left)}${boxes ? ` : ${both([frBoxes(boxes), String(loose)], ' et ')}` : ''}.`;
+  },
+  tutorial: [
+    'On veut 12 billes : touche la pile de boîtes.',
+    'Ajoute deux billes, une par une.',
+    'Le compte y est : touche « Donner ».',
+    'Il faut 5 billes seules : ouvre une boîte.',
+  ],
+  tutorialKeys: [
+    'Au clavier : flèches jusqu’à la pile, puis Entrée.',
+    'Au clavier : flèches jusqu’à « 1 bille », deux fois Entrée.',
+    'Au clavier : flèches jusqu’à « Donner », puis Entrée.',
+    'Au clavier : flèches jusqu’à « Ouvrir », puis Entrée.',
+  ],
+};
+
+export const en: Texts = {
+  title: 'Ten to a Box',
+  summary: 'Serve the exact number of marbles: pack them in tens, or open a box when you must.',
+  learning: 'Understanding tens and ones, and trading one ten for ten ones, as in a subtraction.',
+  rules: [
+    'A box always holds ten marbles.',
+    'Put the number asked for on the counter, then give.',
+    'Not enough loose marbles? Open a box. The tray is full? Pack ten marbles.',
+  ],
+  optionLevel: 'Numbers',
+  levels: { 20: 'Up to 20', 50: 'Up to 50', 100: 'Up to 100' },
+  optionView: 'View',
+  orderSaid: (n, form) => said(n, form, englishWords, enMarbles, enOnes, enTens, ' and '),
+  next: (orders) => orders.map((n) => `then ${n}`).join(', '),
+  asked: 'Wanted',
+  given: 'You give',
+  order: 'Fill the order, then give it.',
+  exact: ({ boxes, loose }, n) => `Exactly: ${both([enBoxes(boxes), enMarbles(loose)], ' and ')}${boxes ? `, ${n}` : ''}!`,
+  otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exactly: ${loose} marbles, or ${both([enBoxes(1), String(loose - 10)], ' and ')}.` : `Exactly: ${enBoxes(boxes)} and ${loose} is ${n} too.`),
+  reversed: (given, asked) => `${given} has ${enTens(Math.floor(given / 10))}. We want ${asked}.`,
+  tens: 'The marbles are right. The boxes?',
+  ones: 'The boxes are right. The marbles?',
+  other: (given, asked) => `You give ${given}. We want ${asked}.`,
+  packed: 'Ten marbles, one box.',
+  opened: 'One box opened: ten marbles.',
+  cannotPack: 'A box needs ten marbles.',
+  cannotOpen: 'The tray is too full to open a box.',
+  noBox: 'There are no boxes left.',
+  fewMarbles: 'Not enough loose marbles here.',
+  trayFull: 'The tray is full: pack ten marbles.',
+  counterFull: 'The counter is full of marbles.',
+  takenBack: 'Taken back. What now?',
+  delivery: (n) => `Delivery: ${n} more marbles.`,
+  waiting: 'The delivery waits: pack ten marbles.',
+  hintOpen: 'Not enough loose marbles? A box can be opened.',
+  one: '1 marble',
+  five: '5 marbles',
+  pack: 'Pack 10',
+  open: 'Open',
+  give: 'Give',
+  won: (firstTry, { boxes, loose }) => {
+    const left = boxes * 10 + loose;
+    const how = firstTry === 0 ? 'Everyone is served.' : `Everyone is served, ${firstTry} ${firstTry === 1 ? 'time' : 'times'} on the first try.`;
+    if (left === 0) return `${how} You have no marbles left!`;
+    return `${how} You have ${enMarbles(left)} left${boxes ? `: ${both([enBoxes(boxes), String(loose)], ' and ')}` : ''}.`;
+  },
+  tutorial: [
+    'We want 12 marbles: tap the pile of boxes.',
+    'Add two marbles, one at a time.',
+    'That makes it: tap “Give”.',
+    'We need 5 loose marbles: open a box.',
+  ],
+  tutorialKeys: [
+    'Keyboard: arrows to the pile, then Enter.',
+    'Keyboard: arrows to “1 marble”, then Enter twice.',
+    'Keyboard: arrows to “Give”, then Enter.',
+    'Keyboard: arrows to “Open”, then Enter.',
+  ],
+};
+
+export const texts: Texts = fr;
