@@ -326,7 +326,7 @@ function floor(r: Renderer, y: number, tone: Color) {
 // 3. The scenes
 
 const deuxRives: Picture = {
-  spots: { partir: { x: 82, y: 108, width: 96, height: 50 } },
+  spots: { partir: { x: 82, y: 108, width: 96, height: 44 } },
   draw(r, see) {
     const HORIZON = 112;
     sky(r, HORIZON, see);
