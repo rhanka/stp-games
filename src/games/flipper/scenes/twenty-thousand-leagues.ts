@@ -9,7 +9,7 @@ import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { across, arcOf, between, blend, dice, dim, field, hex, lerp, Painter, type Pen, RAD, rocks, sideAt, times, TURN } from '../kit';
+import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, RAD, rocks, sideAt, times, TURN } from '../kit';
 import { arch, ENDED, left, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -145,16 +145,16 @@ function spiral(p: Painter, [x, z]: Place, arm: number, color: Color, from = 0.4
 
 /** The head of a rivet. */
 const stud = (w: Pen, x: number, y: number, z: number, size: number, lean = 0) => w.at(x, y, z, () => w.lathe(0, 0, 0, [[size, 0], [size * 0.7, size * 0.5], [0, size * 0.7]], 5), 0, lean);
-/** A coral like a small tree. */
-function coral(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, size: number, color: Color, forks = w.cut ? 1 : 2) {
+/** A coral like a small tree. `far`: the same one with fewer sides, where only a wide screen shows it. */
+function coral(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, size: number, color: Color, forks = w.cut ? 1 : 2, far = false) {
   const tip = blend(color, hex('fff2e0'), 0.55);
   const grow = (from: Vec3, way: Vec3, long: number, thick: number, more: number) => {
     const to: Vec3 = [from[0] + way[0] * long, from[1] + way[1] * long, from[2] + way[2] * long];
     w.use('ceramic', more ? color : blend(color, tip, 0.35), 1);
-    w.tube([from, to], (t) => thick * (1 - 0.22 * t), 5);
+    w.tube([from, to], (t) => thick * (1 - 0.22 * t), far ? 3 : 5);
     if (!more) {
       w.use('ceramic', tip, 1);
-      w.lump(...to, thick * 1.1, 1, 5, 0);
+      w.lump(...to, thick * 1.1, 1, far ? 3 : 5, 0);
       return;
     }
     const turn = chance(0, TURN);
@@ -169,11 +169,11 @@ function coral(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z:
   grow([x, y, z], [0, 1, 0], 0.3 * size, 0.1 * size, forks);
 }
 /** Sponges: open tubes side by side. */
-function sponge(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, size: number, color: Color) {
+function sponge(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, size: number, color: Color, sides = 8) {
   for (let i = 0; i < 4; i++) {
     const [a, high, wide] = [i * 1.7 + x, chance(0.5, 1.1) * size, chance(0.13, 0.2) * size];
     w.use('ceramic', dim(color, chance(0.8, 1.1)), i);
-    w.at(x + Math.cos(a) * 0.2 * size, y, z + Math.sin(a) * 0.2 * size, () => w.lathe(0, 0, 0, [[wide * 0.6, 0], [wide, high * 0.7], [wide * 1.15, high], [wide * 0.8, high], [0, high * 0.7]], 8), 0, 0.2 * Math.sin(a), -0.2 * Math.cos(a));
+    w.at(x + Math.cos(a) * 0.2 * size, y, z + Math.sin(a) * 0.2 * size, () => w.lathe(0, 0, 0, [[wide * 0.6, 0], [wide, high * 0.7], [wide * 1.15, high], [wide * 0.8, high], [0, high * 0.7]], sides), 0, 0.2 * Math.sin(a), -0.2 * Math.cos(a));
   }
 }
 /** A fan, flat, turned to the player. */
@@ -251,13 +251,14 @@ function bed(w: Pen, dive = 0) {
   const chance = dice(23);
   for (let i = 0; i < 62; i++) {
     const s = i % 2 ? 1 : -1;
-    const [x, z] = [s * (i < 26 ? chance(6.2, 8) : chance(8, 21)), i < 26 ? chance(7.6, 20) : chance(3.5, 20)];
+    const far = i >= 26;
+    const [x, z] = [s * (far ? chance(8, 21) : chance(6.2, 8)), far ? chance(3.5, 20) : chance(7.6, 20)];
     if (s < 0 && z < 10 && x > -14) continue; // the ruins have their room
     const y = BED(x, z);
-    if (i % 3 === 1) rocks(w, [[x, z]], STONE, 0.4, 1.15, i);
+    if (i % 3 === 1) rocks(w, [[x, z]], STONE, 0.4, 1.15, i, far ? 8 : 11);
     const [size, color] = [chance(0.8, 1.35), CORALS[i % 5]];
-    if (i % 4 === 0) coral(w, chance, x + 0.4, y + 0.1, z + 0.3, size * 1.5, color);
-    else if (i % 4 === 1) sponge(w, chance, x - 0.3, y + 0.1, z + 0.35, size * 1.15, color);
+    if (i % 4 === 0) coral(w, chance, x + 0.4, y + 0.1, z + 0.3, size * 1.5, color, 2, far);
+    else if (i % 4 === 1) sponge(w, chance, x - 0.3, y + 0.1, z + 0.35, size * 1.15, color, far ? 6 : 8);
     else if (i % 4 === 2) fan(w, x + 0.2, y + 0.1, z + 0.3, size, color, chance(-0.5, 0.5));
   }
 }
@@ -466,7 +467,7 @@ function squid(w: Pen) {
 }
 function fishOf(w: Pen) {
   w.use('steel', 'bfe6e4', 1, 0.1);
-  w.scaled(1.7, 0.75, 0.36, () => w.lump(0, 0, 0, 0.11, 1, 8, 0));
+  w.scaled(1.7, 0.75, 0.36, () => w.lump(0, 0, 0, 0.11, 1, 6, 0)); // some pixels long, twenty of them
   w.sheet((u, v) => [0.15 + u * 0.14, (v - 0.5) * (0.05 + 0.2 * u), 0], 1, 1);
 }
 
@@ -477,17 +478,16 @@ const water = (from: string, to: string) => (w: Pen) => times(12, (i) => {
   w.mesh(soup([-60, top, -14, 60, top, -14, 60, low, -14, -60, low, -14], times(12, (k) => (k % 3 === 1 ? 1 : 0)), [0, 3, 2, 0, 2, 1]));
 });
 
-/** Shafts of light that fall from the surface, on an upright sheet: thin veils on each other. */
-let shafts: Mesh | undefined;
-function rays(): Mesh {
+/** Shafts of light that fall from the surface, on an upright sheet: some thin veils on each other. */
+function rays(veils: number): Mesh {
   const chance = dice(77);
   const points: number[] = [];
   const indices: number[] = [];
   for (let i = 0; i < 17; i++) {
     const [x, wide, low] = [-22 + i * 2.7 + chance(-1, 1), chance(0.35, 1.1), -6];
-    for (let k = 1; k <= 5; k++) {
+    for (let k = 1; k <= veils; k++) {
       const first = points.length / 3;
-      const [top, foot] = [wide * 0.45 * (k / 5), wide * (0.4 + k / 5)];
+      const [top, foot] = [wide * 0.45 * (k / veils), wide * (0.4 + k / veils)];
       points.push(x - top, 13, 0, x + top, 13, 0, x + 7 + foot, low, 0, x + 7 - foot, low, 0);
       indices.push(first, first + 3, first + 2, first, first + 2, first + 1);
     }
@@ -504,6 +504,7 @@ const GLASS: Color = [0.62, 0.95, 1, 0.34];
 const BUBBLE: Color = [0.62, 0.95, 1, 0.75];
 const FOAM: Color = [0.8, 1, 1, 0.5];
 const WARM: [number, number, number, number] = [1, 0.62, 0.25, 0];
+const NACRE = hex('fbf6ee');
 const PINK: Color = [1, 0.85, 0.95, 0.5];
 const BEAM: [number, number, number, number] = [0.75, 1, 1, 0];
 
@@ -521,8 +522,9 @@ export function twentyThousandLeagues(world: World): Scenery {
   const tube = curve(byId.lock.def.path!, 0.24).filter(([, y]) => y > 0.86);
   // Drawn as rocks.
   const [, clamRocks] = world.table.walls!.map(({ p }) => p);
-  /** The glass of the lock, made at the first frame. */
-  let glass: Mesh | undefined;
+  /** The glass of the lock and the light of the surface, made at the first frame that needs them: without the lights of the scene, then with them. */
+  const glasses: Mesh[] = [];
+  const shafts: Mesh[] = [];
   const salonLamp = { at: [-0.4, 2, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
@@ -540,10 +542,6 @@ export function twentyThousandLeagues(world: World): Scenery {
       w.lathe(0, 0, 0, [[0.23, 0], [0.21, 0.04], [0, 0.07]], 16);
     }),
     shell: model('shell', (w) => shell(w, 1)),
-    pearl: model('pearl', (w) => {
-      w.use('ceramic', 'fbf6ee', 1);
-      w.lump(0, 0, 0, 0.26, 1, 18, 0);
-    }),
     coral: model('coral', (w) => {
       const chance = dice(8);
       for (let i = 0; i < 5; i++) coral(w, chance, -0.56 + i * 0.28, 0, -0.16 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
@@ -554,7 +552,7 @@ export function twentyThousandLeagues(world: World): Scenery {
     }),
     anemone: model('anemone', anemone),
     arm: model('arm', (w) => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16)),
-    limb: model('limb', (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, w.cut > 1 ? 0.8 : 0.4)),
+    limb: model('limb', (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, [0.4, 0.55, 0.8][w.cut])),
     squid: model('squid', squid),
     fish: model('fish', fishOf),
     kelp: model('kelp', kelp),
@@ -680,7 +678,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       const plain = r.level === 'plain';
       if (plain) for (const part of deep > 0.5 ? [show.dark, show.sunk] : [show.clear, show.shallow]) part(r);
       // Light that falls from the surface; it turns with the sea at the end.
-      shafts ??= rays();
+      const light = (shafts[plain ? 0 : 1] ??= rays(plain ? 2 : 5));
       const [wild, squall] = [since(view, 2), smooth(since(view, 2) / 2)];
       for (let i = 0; i < 2; i++) {
         r.push();
@@ -688,8 +686,8 @@ export function twentyThousandLeagues(world: World): Scenery {
         if (wild >= 0 && told < 0) r.rotateZ(0.1 * squall * Math.sin(time * 0.9 + i));
         r.material('matte');
         r.glow(0.9);
-        RAY[3] = lerp(0.075, 0.032, deep) * (0.8 + 0.2 * Math.sin(time * 0.5 + i * 2.4));
-        r.mesh(shafts, 0, 0, 0, RAY);
+        RAY[3] = lerp(0.075, 0.032, deep) * (0.8 + 0.2 * Math.sin(time * 0.5 + i * 2.4)) * (plain ? 2.5 : 1);
+        r.mesh(light, 0, 0, 0, RAY);
         r.pop();
       }
 
@@ -830,7 +828,9 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.pop();
       r.translate(0, 0.14, 0.56);
       r.glow(0.15 + 0.4 * glow);
-      show.pearl(r);
+      r.material('ceramic', 1);
+      r.scale(0.26);
+      r.mesh(BEADS[cutOf(r.level)], 0, 0, 0, NACRE);
       r.pop();
       if (glow > 0) r.halo(-3.05, 0.45, 6.15, 2.6 * glow, PINK);
       for (let i = 0; i < 3; i++) pearlLamp.color[i] = [1.2, 0.95, 1.05][i] * glow;
@@ -897,6 +897,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       }
 
       // The glass of the lock is drawn last: it is seen through.
+      let glass = glasses[plain ? 0 : 1];
       if (!glass) {
         const points: number[] = [];
         const normals: number[] = [];
@@ -914,7 +915,7 @@ export function twentyThousandLeagues(world: World): Scenery {
             indices.push(a - sides, a, b, a - sides, b, b - sides);
           }
         });
-        glass = soup(points, normals, indices);
+        glass = glasses[plain ? 0 : 1] = soup(points, normals, indices);
       }
       r.push();
       r.material('glass');

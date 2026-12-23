@@ -9,6 +9,7 @@ import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, onFloor, openScene } from './testing/space';
 import { solidView } from './testing/parts';
+import { tell } from './testing/story';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
   const round = createRound(compile(TABLES[name], 'classic'), seed);
@@ -114,20 +115,25 @@ it.each(DRAWN.flatMap((level) => TABLE_NAMES.map((name) => [level, name] as cons
 });
 
 const BUDGET = [['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const;
-it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models), by day and in the evening, for each step of the story: %s', (level, most, moving, name) => {
-  for (const theme of [testTheme, darkTestTheme]) {
-    const { view, round } = open(name);
-    const r = new RecordingRenderer3D({ width: 360, height: 592, theme, level });
-    for (let step = 0; step < 4; step++) {
-      round.step = step;
-      round.told = step === 3;
-      record(view, r);
-      const { triangles, still, drawCalls } = r.stats();
-      expect(drawCalls).toBeLessThanOrEqual(40);
-      expect(triangles).toBeLessThanOrEqual(most);
-      expect(triangles - still).toBeLessThanOrEqual(moving);
-    }
-  }
+/** What is free for the table on a phone of 360 x 640, on one of 412 x 915 and on a screen of 1280 x 800, by day and in the evening. */
+const SCREENS = [{ x: 0, y: 36, width: 360, height: 556 }, { x: 0, y: -135, width: 360, height: 727 }, { x: -348, y: 0, width: 1055, height: 592 }].flatMap((free) => [testTheme, darkTestTheme].map((theme) => ({ free, theme })));
+it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models) through a whole story with two balls, on each screen: %s', (level, most, moving, name) => {
+  const screens = SCREENS.map(({ free, theme }) => Object.assign(new RecordingRenderer3D({ width: 360, height: 592, theme, level }), { free }));
+  const worst = { triangles: 0, outside: 0, drawCalls: 0 };
+  const steps = new Set<string>();
+  let updates = 0;
+  tell(TABLES[name], solidView, (view, { step, told }) => {
+    // The screens take turns: each one sees every tenth of a second.
+    const { triangles, still, drawCalls } = record(view, screens[updates++ % screens.length]).stats();
+    worst.triangles = Math.max(worst.triangles, triangles);
+    worst.outside = Math.max(worst.outside, triangles - still);
+    worst.drawCalls = Math.max(worst.drawCalls, drawCalls);
+    steps.add(told ? 'told' : String(step));
+  });
+  expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
+  expect(worst.drawCalls).toBeLessThanOrEqual(40);
+  expect(worst.triangles).toBeLessThanOrEqual(most);
+  expect(worst.outside).toBeLessThanOrEqual(moving);
 });
 
 it.each(TABLE_NAMES)('makes no model again from one frame to the next: %s', (name) => {

@@ -70,6 +70,13 @@ function topOf(mesh: Mesh): Mesh {
   return { ...mesh, indices: new Uint16Array(kept) };
 }
 
+/** Its poles are at 0 exactly: no triangle without a surface. */
+const globe = (sides: number, rings: number) => lathe(arcOf([0, 0], 1, -90, 90, rings).map(([x, z]) => [x > 1e-9 ? x : 0, -z] as const), sides);
+/** Of radius 1, for each cut, made once for every round. The ball that plays is rounder than the rest at the lowest levels: it is what the player follows. */
+export const BALLS = [globe(28, 18), globe(17, 12), globe(16, 8)] as const;
+/** Those that wait their turn, up to four, and other small round things: one mesh, so one call for all of them. */
+export const BEADS = [globe(18, 10), globe(14, 8), globe(10, 6)] as const;
+
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
   readonly cut: Cut;
@@ -197,7 +204,7 @@ export class Painter {
   fill(corners: readonly Place[], color: Color, from?: Place) {
     const count = corners.length;
     // Four corners see each other: two triangles are enough.
-    const plain = this.cut > 0 && count < 5 && !from;
+    const plain = count < 5 && !from;
     const middle = from ?? [corners.reduce((sum, [x]) => sum + x, 0) / count, corners.reduce((sum, [, z]) => sum + z, 0) / count];
     const area = corners.reduce((sum, [x, z], i) => sum + x * corners[(i + 1) % count][1] - z * corners[(i + 1) % count][0], 0);
     const { indices, first } = this.face(color, [...(plain ? [] : middle), ...corners.flat()]);
@@ -270,12 +277,12 @@ export function field(
 export const across = (steps: number) => [-60, -40, -28, -20, -15, ...times(steps + 1, (i) => -11.5 + (i * 23) / steps), 15, 20, 28, 40, 60];
 export const between = (from: number, to: number, steps: number) => times(steps + 1, (i) => lerp(from, to, i / steps));
 
-/** Stones on the floor, no two alike. */
-export function rocks(w: Pen, places: readonly Place[], color: Color, small: number, large: number, seed: number) {
+/** Stones on the floor, no two alike. `sides`: fewer for those that are far away. */
+export function rocks(w: Pen, places: readonly Place[], color: Color, small: number, large: number, seed: number, sides = 11) {
   const chance = dice(seed);
   for (const [x, z] of places) w.at(x, 0, z, () => w.scaled(chance(small, large), chance(small, large) * 0.8, chance(small, large), () => {
     w.use('stone', blend(color, hex('7a7683'), chance() * 0.5), chance(0, 50));
-    w.lump(0, 0.3, 0, 0.6, Math.floor(chance(0, 99)), 11, 0.24);
+    w.lump(0, 0.3, 0, 0.6, Math.floor(chance(0, 99)), sides, 0.24);
   }), chance(0, 6));
 }
 

@@ -4,12 +4,12 @@
  */
 import type { Rect } from '../../core/contract';
 import type { Color, Theme } from '../../gl/types';
-import { lathe } from '../../gl3d/shapes';
+import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { createMachine, porthole } from './cabinet';
-import { arcOf, type Cut, cutOf, dim, fewer, hex, Pen, RAD, VEIL } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEIL } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
@@ -42,8 +42,6 @@ const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
-/** Made once for every round. Rounder than the rest at the lowest levels: it is what the player follows. */
-const BALLS = ([0, 1, 2] as const).map((cut) => lathe(arcOf([0, 0], 1, -90, 90, [18, 12, 8][cut]).map(([x, z]) => [Math.max(0, x), -z] as const), fewer(28, cut, 16)));
 /** Units towards the eye: more than there is of leaves and planks over any ball. */
 const NEARER = 6;
 
@@ -184,7 +182,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       machine.still(w);
       lamps.still(w);
     };
-    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut] };
+    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut] };
   };
   let made: ReturnType<typeof make> | null = null;
 
@@ -196,13 +194,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     r.halo(x, y, z, size, glint, flat);
   };
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
     r.material(shine ? 'ceramic' : 'steel');
     r.glow(shine);
-    r.mesh(made!.ball, 0, 0, 0, shine && color === STEEL ? PEARL : color);
+    r.mesh(mesh, 0, 0, 0, shine && color === STEEL ? PEARL : color);
     r.pop();
   }
   function drawBall(r: Renderer3D, q: Ball) {
@@ -332,7 +330,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27);
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
       for (const q of sim.balls) if (q.live) drawBall(r, q);
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {
