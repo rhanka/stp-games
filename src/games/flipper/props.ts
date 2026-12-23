@@ -128,7 +128,27 @@ export function stand(r: Renderer3D, show: (r: Renderer3D) => void, x: number, y
   r.pop();
 }
 
-export type Glint = [number, number, number, number];
+type Glint = [number, number, number, number];
+const PUFF: Glint = [1, 0.98, 0.95, 0];
+/** Puffs that rise from a funnel, bend to the left and fade. `share`: how much of them is seen. */
+export function smoke(r: Renderer3D, x: number, y: number, z: number, time: number, count: number, size: number, share = 0.55) {
+  for (let i = 0; i < count; i++) {
+    const t = (time * 0.55 + i / count) % 1;
+    PUFF[3] = share * Math.sin(Math.PI * Math.min(1, t * 1.4 + 0.12));
+    r.halo(x - t * 0.9 * size, y + t * 1.5 * size, z - 0.2 * t, (0.45 + 1.5 * t) * size, PUFF);
+  }
+}
+
+const FLAKE: Glint = [1, 1, 1, 0];
+/** Falls over the table and what is behind it. */
+export function snow(r: Renderer3D, cold: number, time: number) {
+  FLAKE[3] = 0.85 * cold;
+  if (cold > 0) for (let i = 0; i < 46; i++) {
+    const fall = (i * 0.618 + time * (0.13 + 0.02 * (i % 4))) % 1;
+    r.halo(((i * 37) % 53) / 2.9 - 9 + 0.3 * Math.sin(time + i), 7 - 7 * fall, ((i * 23) % 47) / 4.6 - 5, 0.13 + 0.05 * (i % 3), FLAKE);
+  }
+}
+
 const STAR: Glint = [0.9, 0.95, 1, 0];
 /** Far behind the table, as many as the night lets see: from 0 to 1. */
 export function stars(r: Renderer3D, night: number, time: number) {

@@ -14,10 +14,10 @@ const [HIDE, WOOD, QUAY, HOT, GREEN, SEAM, SEAT, SAND, TEAL] = ['7c6e68', '7a4a2
 const LANDS = ['6d9a55', 'd8a23a', '1f7f8c', 'f4f8fc'].map(hex);
 /** What stands on the planet: degrees after London, half of its width, its height and its colour, then the same for its top, which ends in a point. */
 const SIGHTS = ([
-  [6, 0.22, 1, 'd9bd86', 0.28, 0.6, '4a4f5c'], [-24, 0.8, 0.6, 'a4553a', 0.9, 0.5, '4a4f5c'], [24, 0.8, 0.6, 'c08a5a', 0.9, 0.5, '4a4f5c'], [-9, 0.45, 0.6, 'f6ecd9', 0.45, 0.6, '77879a'],
+  [6, 0.22, 1, 'd9bd86', 0.28, 0.6, '4a4f5c'], [-24, 0.8, 0.6, 'a5672f', 0.9, 0.5, '4a4f5c'], [24, 0.8, 0.6, 'c08a5a', 0.9, 0.5, '4a4f5c'], [-9, 0.45, 0.6, 'f6ecd9', 0.45, 0.6, '77879a'],
   [90, 0.8, 0.7, 'f6ecd9', 0.45, 0.9, 'f6ecd9'], [112, 0.5, 0.4, 'cf6f52', 0.4, 0.9, 'cf6f52'], [70, 0.05, 1, '8a6a45', 0.5, 0.4, '4f8a34'],
-  [172, 1.1, 0.4, '5f7f86', 1, 1.3, 'f4f8fc'], [150, 0.4, 0.15, '7a4a2c', 0.3, 0.9, 'f3e6c8'],
-  [246, 1, 0.3, '77879a', 0.9, 1.2, 'dfe8f2'], [268, 0.4, 0.4, '8a5a34', 0.5, 0.4, 'f4f8fc'], [284, 0.06, 0.2, '5f4634', 0.4, 1.1, '2f6a55'],
+  [172, 1.1, 0.4, '5f7f86', 1, 1.3, 'f4f8fc'],
+  [246, 1, 0.3, '77879a', 0.9, 1.2, 'dfe8f2'], [268, 0.4, 0.4, '7a4a2c', 0.5, 0.4, 'f4f8fc'], [284, 0.06, 0.2, '5f4634', 0.4, 1.1, '2f6a55'],
 ] as const).map(([a, half, tall, color, top, more, over]) => ({ a, body: [-half, 0, half, 0, half, tall, -half, tall], color: hex(color), top: [-top, tall, top, tall, 0, tall + more], over: hex(over) }));
 const CALENDAR: Place = [-3.1, 1.35];
 const LANTERNS = ['lantern1', 'lantern2', 'lantern3'] as const;
@@ -46,8 +46,8 @@ export function eightyDaysFlat(): FlatTable {
   });
 
   return {
-    ...PLAIN, far: skies[0][0], around: QUAY, floor: hex('6b1e2c'), ink: INK, frame: WOOD, trim: BRASS, shoulder: hex('5b2c1a'), wall: hex('9a5a34'), target: BRASS, sling: hex('1f3b5c'),
-    drop: RED, bumper: hex('7a2430'), bumperTop: GLOW, flipper: hex('1f5f6b'), ramp: hex('c08a5a'), wire: hex('e0b86a'), hole: hex('180d10'), trail: GLOW,
+    ...PLAIN, far: skies[0][0], around: QUAY, floor: hex('7a2430'), ink: INK, frame: WOOD, trim: BRASS, shoulder: hex('5b2c1a'), wall: hex('a5672f'), target: BRASS, sling: hex('1f3b5c'),
+    drop: RED, bumper: hex('7a2430'), bumperTop: GLOW, flipper: hex('2f6a5c'), ramp: hex('c08a5a'), wire: hex('e0b86a'), hole: hex('180d10'), trail: GLOW,
     behind(b, view) {
       const round = way(view);
       const from = Math.min(3, Math.floor(round));

@@ -35,8 +35,8 @@ changing a number.
 | --- | --- | --- |
 | `physics.ts`, `rules.ts` | A | ports of the reference |
 | `tables/types.ts`, `tables/<table>.ts`, `tables/index.ts` | A | the format and the ten tables |
-| `tables/ready.ts` | E to J | the value and the title of the tables that players can choose |
-| `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story |
+| `tables/ready.ts` | E to J | the tables that players can choose: their values and titles are `tables` in `texts.ts` |
+| `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story. The build puts each language in a file of its own, for the game and for each part (`src/shell/build/languages.ts`) |
 | `testing/robot.ts`, `testing/check.ts`, `testing/trace.json` | A | for tests only, never imported by the game |
 | `hands.ts` | B | fingers and keys to flippers, pull and push |
 | `index.ts`, `view2d.ts`, `play.e2e.ts` | B | the module, the flat view, the scripted round |
@@ -213,7 +213,8 @@ comes back. Reduced motion shows only ends. No triangle budget over 7.6. The sam
 - The arrows that ask for nothing have the colour of the sand; the one to shoot at is amber with a dark outline. Four red arrows and an amber one asked where to look.
 - The change 2D / 3D is a crossfade of 0.25 s during which the ball waits. Both views follow the round all the time. With reduced motion, it is at once.
 - Each table is a part of the game, that the shell loads when the player chooses it: its data, its story, its scene in 3D and its flat picture. The game without any table
-  weighs 29.2 kB of its 40, Treasure Island 13.4 of its 15. What a scene shares with another one goes to `kit.ts`, `cabinet.ts` or `motion.ts`: the game has it once.
+  weighs 29.2 kB of its 40, Treasure Island 13.4 of its 15. What a scene shares with another one goes to `kit.ts`, `props.ts`, `cabinet.ts` or `motion.ts`: the game has it once. What only one table uses stays in
+  its own files, such as `scenes/eighty-days.props.ts`, so that a new table adds nothing to the game.
 - The upper floors of the other tables are left to their own lots: `plain` draws their walls.
 
 **Done when** the ten tables can be played in 3D with bare walls, and the picture of one of them is good enough to be shown.
@@ -272,7 +273,7 @@ Every table follows the same way:
    no two things alike. A render uses two cores: one at a time, with `nice`.
 3. Show the picture to the owner before the port.
 4. Port it: `still`, `draw`, set pieces, finale.
-5. Write `parts/<value>.ts`, and add the value and the title to `READY`.
+5. Write `parts/<value>.ts`, with an import of `story` from the file of its story, and add the value and the title to `tables` in `texts.ts`, in both languages.
 
 | Lot | What is new, and shared by its two tables | Traps |
 | --- | --- | --- |

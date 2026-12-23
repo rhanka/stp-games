@@ -67,12 +67,12 @@ export const printAt = (n: number) => onPages(PRINTS[n][0], PRINTS[n][1]);
 export function lining(p: Painter) {
   const fine = p.cut < 2;
   // One object for each colour: another one would begin another layer.
-  const [light, dark, pale] = [blend(WINE, hex('c04a48'), 0.24), hex('4c121e'), blend(SEA, hex('8fd0cc'), 0.36)];
+  const [light, dark, pale] = [blend(WINE, hex('c8452f'), 0.24), hex('3a1c14'), blend(SEA, hex('8fd0cc'), 0.36)];
   p.fill([...arcOf([0, 5], 5, 180, 0, fine ? 44 : 22), [5, 21.4], [-5, 21.4]], WINE, [0, 8]);
   // A cloth woven with small diamonds.
   if (fine) for (let i = 0; i < 434; i++) {
     const j = Math.floor(i / 14);
-    const [x, z] = [-4.9 + (i % 14) * 0.75 + (j % 2) * 0.375, 0.4 + j * 0.7];
+    const [x, z] = [-4.9 + (i % 14) * 0.75 + (j % 2) * 0.38, 0.4 + j * 0.7];
     if (Math.abs(x) > 4.7 || (z < 5 && Math.hypot(x, z - 5) > 4.75) || Math.hypot(x - MAP[0], z - MAP[1]) < RIM + 0.2) continue;
     p.fill([[x, z - 0.2], [x + 0.11, z], [x, z + 0.2], [x - 0.11, z]], light);
   }
@@ -101,9 +101,9 @@ export function lining(p: Painter) {
 
   // The passport, its two pages and what is written there.
   const sheet = (from: number, to: number, out: number, color: Color) => p.fill([onPages(from, -out), onPages(to, -out), onPages(to, 1 + out), onPages(from, 1 + out)], color);
-  sheet(-0.025, 1.025, 0.04, hex('1c3d33'));
+  sheet(-0.025, 1.02, 0.04, hex('23282c'));
   p.rise(3);
-  sheet(0, 0.5, 0, hex('efdfbb'));
+  sheet(0, 0.5, 0, hex('ffe6a8'));
   sheet(0.5, 1, 0, IVORY);
   p.line(...onPages(0.5, 0), ...onPages(0.5, 1), 0.05, BRASS);
   for (let i = 0; i < 5; i++) p.line(...onPages(0.07, 0.3 + i * 0.13), ...onPages(i === 4 ? 0.27 : 0.43, 0.3 + i * 0.13), 0.03, BRASS);
@@ -139,7 +139,7 @@ export function print(p: Painter, n: number) {
 const DIGITS = ['14@HMJC61', '42N', '8127?LO', '417>=CKMH', 'N2DG', '30<>CKMH', '29DMNKC>@', '03M', '=8416;=@HMKC=', 'LF;214<A?'] as const;
 /** The two leaves of the calendar, around a place. */
 export function date(p: Painter, day: number, [x, z]: Place = [0, 0]) {
-  const color = hex('fff0c8');
+  const color = hex('f6ecd9');
   [Math.floor(day / 10), day % 10].forEach((n, side) => {
     const line = times(DIGITS[n].length, (i): Place => {
       const at = DIGITS[n].charCodeAt(i) - 48;

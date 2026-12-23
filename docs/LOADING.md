@@ -208,7 +208,7 @@ The games below are without the 3D part.
 | echecs | 36.3 | 18.7 |
 | ecris-et-hop | 34.9 | 23.6 |
 | envahisseurs | 26.1 | 23.4 |
-| flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
+| flipper | 39.0; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 14.8, `tour-du-monde` 15.0; each with its texts in one language | 32.7 |
 | jardin-des-nombres | 8.3 | 5.3 |
 | labyrinthe | 16.3 | 13.8 |
 | mahjong | 17.1 | 15.3 |

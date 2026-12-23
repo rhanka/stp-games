@@ -79,6 +79,36 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
     }
   });
 
+  it.each(LIMITS)('has few triangles to move at the level %s, whatever the step of the story and once it is told', (level, _solid, _glass, _discs, triangles) => {
+    const scene = new FluidScene({ view: VIEW, theme: testTheme, reducedMotion: false, level });
+    scene.allowed = true;
+    scene.free = screenOf(1280, 800).free;
+    const { round, view } = open(name);
+    const { story } = TABLES[name];
+    const moved = [...story, null].map((chapter, step) => {
+      if (chapter === null) round.told = true;
+      else {
+        round.step = step;
+        round.left = chapter.goals.map(({ id }) => ({ id, count: 1 }));
+        round.events.push({ type: 'step', step } as never);
+        view.see();
+        round.events.length = 0;
+      }
+      let most = 0;
+      // What turns from one step to the next is there for five seconds at the most.
+      for (let i = 0; i < 480; i++) {
+        view.update(STEP);
+        if (i < 300 || i % 9) continue;
+        scene.reset();
+        view.render(scene, null);
+        const kept = scene.batches.filter(({ fixed, count }) => fixed && count > 0).reduce((sum, { model }) => sum + model!.indices.length / 3, 0);
+        most = Math.max(most, scene.stats().triangles - kept);
+      }
+      return most;
+    });
+    expect(Math.max(...moved), moved.join(', ')).toBeLessThan(triangles);
+  });
+
   it('does not let the ball through the rails and the walls, on a canvas with few pixels', () => {
     const { view } = open(name);
     /** Where a ball really goes, on the floor and on the rails, far enough from each other to be drawn together. */

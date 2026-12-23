@@ -423,7 +423,7 @@ function jelly(color: string) {
     w.use('matte', blend(base, hex('ffffff'), 0.6), 1, 0.5);
     if (w.cut < 2) for (let i = 0; i < 5; i++) w.at(cos(i * TURN / 5) * 0.27, 1.13, sin(i * TURN / 5) * 0.27, () => w.scaled(1, 0.4, 1, () => w.lump(0, 0, 0, 0.1, 1, 6, 0)));
     w.use('ceramic', pale, 2, 0.3);
-    w.tube(times(w.cut > 1 ? 14 : 28, (i): Vec3 => [cos((i * TURN) / (w.cut > 1 ? 14 : 28)) * 0.62, 0.55 + 0.05 * cos(i * 1.57), sin((i * TURN) / (w.cut > 1 ? 14 : 28)) * 0.62]), 0.055, 4, true);
+    w.tube(times(w.cut ? 14 : 28, (i): Vec3 => [cos((i * TURN) / (w.cut ? 14 : 28)) * 0.62, 0.55 + 0.05 * cos(i * 1.57), sin((i * TURN) / (w.cut ? 14 : 28)) * 0.62]), 0.055, 4, true);
     for (let i = 0; i < 9; i++) {
       const a = (i * TURN) / 9;
       w.tube(w.thin(times(5, (k): Vec3 => [cos(a + 0.1 * sin(k * 2 + i)) * (0.5 - 0.02 * k), 0.56 - k * 0.12, sin(a + 0.1 * sin(k * 2 + i)) * (0.5 - 0.02 * k)]), 1), (t) => 0.055 - 0.03 * t, 4);
@@ -434,7 +434,7 @@ function jelly(color: string) {
 function anemone(w: Pen) {
   w.use('ceramic', 'd9527a', 2);
   w.lathe(0, 0, 0, [[0.5, 0], [0.4, 0.16], [0.46, 0.36], [0.34, 0.42], [0, 0.36]], 18);
-  const fingers = w.few(28, 14);
+  const fingers = w.cut ? 14 : 28;
   for (let i = 0; i < fingers; i++) {
     const [a, d] = [i * 2.399, Math.sqrt((i + 0.5) / fingers)];
     const [c, s, high] = [cos(a) * d, sin(a) * d, 0.62 - 0.22 * d * d];
@@ -446,13 +446,13 @@ function anemone(w: Pen) {
 }
 /** An arm of the squid along a line, its suckers turned to the player. */
 function limb(w: Pen, places: readonly Vec3[], thick: number, thin: number, step: number) {
-  const line = curve(places, step);
+  const line = w.cut === 1 ? w.thin(curve(places, step)) : curve(places, step);
   const last = line.length - 1;
   const wide = (t: number) => lerp(thick, thin, t ** 0.85);
   w.use('ceramic', SKIN, 2);
   w.tube(line, wide, 8);
   w.use('ceramic', LIPS, 3);
-  if (w.cut < 2) for (let i = 1; i < last; i++) {
+  if (w.cut < 2) for (let i = 1; i < last; i += 1 + w.cut) {
     const [r, [nx, nz]] = [wide(i / last), sideAt(line, i)];
     const [x, y, z] = line[i];
     for (const s of [-0.4, 0.4]) w.at(x + s * r * Math.abs(nz) * 0.9, y + s * r * Math.abs(nx) * 0.5, z + r * 0.86, () => w.lathe(0, 0, 0, [[r * 0.36, 0], [r * 0.3, r * 0.12], [0, r * 0.03]], 7), 0, Math.PI / 2);
