@@ -65,6 +65,11 @@ test.describe('without a worker', () => {
     await cards.nth(2).tap({ position: { x: 8, y: 40 } });
     await expect(radios.nth(2)).toBeChecked();
     await expect.poll(async () => (await seen())[2]).toBe(1);
+    // The phone turns, then turns back: the chosen one is still there.
+    for (const [width, height] of [[640, 360], [360, 640], [320, 640], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await seen())[2], `${width} x ${height}`).toBe(1);
+    }
     await radios.nth(2).focus();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');

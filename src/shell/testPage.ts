@@ -193,7 +193,7 @@ export function installPage() {
   Object.defineProperty(window, 'localStorage', { get: () => page.storage() });
   vi.stubGlobal('window', window);
   vi.stubGlobal('location', { hash: '' });
-  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+  for (const name of ['IntersectionObserver', 'ResizeObserver']) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
 }
