@@ -93,3 +93,8 @@ it('moves nothing when the player asks for calm', () => {
   const [still] = css.split('@media (prefers-reduced-motion: no-preference)');
   expect(still).not.toMatch(/(^|\s)(animation|transition)(-[a-z]+)?:/);
 });
+
+it('brings the message of a round from above: under it lies what the game draws at the top of its box', () => {
+  expect(css).toMatch(/\n {2}\.stage-message \.g-toast \{\n {4}animation-name: message-come;/);
+  expect(/@keyframes message-come \{\n {2}from \{([^}]*)\}/.exec(css)![1]).toMatch(/translate: 0 -[\d.]+rem;/);
+});

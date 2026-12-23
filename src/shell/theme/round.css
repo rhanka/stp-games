@@ -619,6 +619,11 @@ button.g-capsule {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The box is right under the message: coming from below, it would pass over what the game draws at its top. */
+  .stage-message .g-toast {
+    animation-name: message-come;
+  }
+
   .g-sheet {
     animation: g-come .45s var(--st-semantic-game-motion-easing) backwards;
   }
@@ -633,6 +638,13 @@ button.g-capsule {
 
   .view-controls .view-base {
     transition: opacity 160ms, visibility 160ms;
+  }
+}
+
+@keyframes message-come {
+  from {
+    opacity: 0;
+    translate: 0 -1.625rem;
   }
 }
 
