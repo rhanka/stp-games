@@ -113,7 +113,9 @@ function create(ctx: GameContext): GameInstance {
     return shown.base;
   };
 
+  /** One sound for the whole way: the eye counts the hops. */
   const travel = (path: readonly number[], time: number, then: () => void) => {
+    ctx.sound?.('hop');
     shown.path.length = 0;
     shown.path.push(shown.frogAt, ...path);
     shown.travelled = 0;
@@ -165,6 +167,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (isCrossed(state)) finishCrossing();
     else callBack();
+    ctx.sound?.(isCrossed(state) ? 'step' : (exact || ate) && !shown.called ? 'pickup' : 'tap');
   };
 
   /** Calls "go back" as long as a berry is out of reach, after a hop as after a step back. */
@@ -181,6 +184,7 @@ function create(ctx: GameContext): GameInstance {
 
   /** The frog stretches to where she cannot go. */
   const reach = (side: number) => {
+    ctx.sound?.('tap');
     shown.stretch = 0;
     shown.stretchSide = side;
   };
@@ -203,6 +207,7 @@ function create(ctx: GameContext): GameInstance {
       if (stone !== here + 1) {
         slips++;
         mark('rise', here + 1);
+        ctx.sound?.('tap');
         said.value = texts.nextStone(here);
         return;
       }
@@ -258,6 +263,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const same = shown.chosen === card;
     if (shown.steps > 0) goBack(false);
+    else ctx.sound?.('card');
     release();
     if (same) {
       said.value = texts.start;
