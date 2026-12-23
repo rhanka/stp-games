@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { MESSAGE, placeBoard, placeForHands, ROOM, TOAST } from './placeBoard';
+import { LARGE, MESSAGE, placeBoard, placeForHands, ROOM, TOAST } from './placeBoard';
 
 // The boards of chess and of draughts, and the buttons of their view as round.css draws them.
 const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
 const ROW = { width: 336, height: 52 };
 const COLUMN = { width: 100, height: 220 };
+it('asks the same questions of the screen as the sheet', () => {
+  const css = readFileSync(new URL('./theme/round.css', import.meta.url), 'utf8');
+  for (const query of Object.values(LARGE)) expect(css).toContain(`@media ${query} {`);
+});
 const largest = (stage: { width: number; height: number }, view: { width: number; height: number }) =>
   Math.min(stage.width / view.width, stage.height / view.height);
 /** Stages from a small phone on its side to a large screen. */
@@ -121,4 +126,29 @@ it('leaves the near half of the game to the thumbs, on a phone and on a computer
     if (width > 1000) expect(message.width!, about).toBeLessThan(left); // nor over the table
   }
   expect(placeForHands({ width: 336, height: 556 }, view)).toMatchObject({ controls: null, message: { width: 336 } });
+});
+
+it('gives all the height of a large screen to a game of two thumbs, with nothing over it', () => {
+  const [view, chip] = [{ width: 360, height: 592 }, { width: 48, height: 72 }];
+  // Wide: the bar is beside the stage. The column at the left has the pause, the capsule, then the message.
+  for (const [width, height] of [[1256, 776], [1256, 696], [1896, 1056], [1000, 744], [616, 336], [891, 388]]) {
+    const { scale, left, top, controls, message } = placeForHands({ width, height }, view, chip, 12, 'wide');
+    const about = `${width} x ${height}`;
+    expect([scale, top], about).toEqual([height / 592, 0]);
+    expect(controls, about).toEqual({ at: 'corner', left: width - 48, top: 56 });
+    expect(message.top, about).toBeGreaterThanOrEqual(48 + 52);
+    expect(message.width!, about).toBeLessThan(left);
+    expect(scale, about).toBeGreaterThan(placeForHands({ width, height: height - 60 }, view, chip, 12).scale);
+  }
+  // Tall: the message is in the bar, 60 px over the stage, between the capsule and the button of the help.
+  for (const [width, height] of [[776, 1196], [744, 940], [696, 1196]]) {
+    const { scale, top, message } = placeForHands({ width, height }, view, chip, 12, 'tall');
+    const about = `${width} x ${height}`;
+    expect(scale, about).toBeCloseTo(Math.min((width + 24) / 360, height / 592), 9);
+    expect(top, about).toBeGreaterThanOrEqual(-1e-9);
+    expect(message.top + message.height, about).toBeLessThan(0);
+    expect(message.left!, about).toBeGreaterThanOrEqual(48 + 272);
+    expect(message.left! + message.width!, about).toBeLessThanOrEqual(width - 48);
+    expect(message.width!, about).toBeGreaterThanOrEqual(296); // two lines, as on a phone of 320 px
+  }
 });

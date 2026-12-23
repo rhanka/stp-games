@@ -114,6 +114,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
 | Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
+| Also once: every game in both languages, on the smallest screen, timed on a computer: no run of the CI has given its times yet | | 93 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 

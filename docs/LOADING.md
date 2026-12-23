@@ -164,24 +164,25 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
-featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.0 kB.
+featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.2 kB.
 
 A game that becomes large leaves the app: players have to download it again.
 
 ## Measured sizes
 
-In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%.
+In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%: these are
+from an official Node, as on GitHub. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 119.9 |
-| The 3D part | 19.4 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 120.8 |
+| The 3D part | 19.8 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
 | Painted pictures in the evening, with the same boxes and parts | 244.9 |
 | All of them once, with their addresses | 350.2 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.8 |
-| All the games, with these scripts and the 3D part once | 531.0 |
+| All the games, with these scripts and the 3D part once | 540.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -190,29 +191,29 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 29.6 | 18.3 |
-| aligne-4 | 22.3 | 7.4 |
-| asteroides | 28.1 | 25.5 |
-| bond-par-bond | 24.2 | 12.7 |
-| briques | 11.6 | 8.9 |
-| bulles | 23.9 | 22.9 |
-| cascade | 10.0 | 7.1 |
-| course | 21.4 | 18.7 |
-| dames | 30.4 | 12.8 |
-| demineur | 10.9 | 7.9 |
-| dix-par-boite | 24.8 | 13.4 |
-| echecs | 36.1 | 18.5 |
-| ecris-et-hop | 34.7 | 23.4 |
-| envahisseurs | 25.9 | 23.2 |
-| flipper | 31.8; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 15.0 | 27.6 |
-| jardin-des-nombres | 8.2 | 5.3 |
-| labyrinthe | 16.1 | 13.6 |
-| mahjong | 17.0 | 15.1 |
-| mot-mystere | 33.4 | 29.8 |
-| paires | 32.5 | 12.4 |
-| petit-saut | 69.0, for a limit of 80 | 67.6 |
-| reversi | 25.3 | 8.7 |
-| serpent | 8.8 | 5.9 |
+| a-sa-place | 29.8 | 18.5 |
+| aligne-4 | 22.4 | 7.4 |
+| asteroides | 28.3 | 25.6 |
+| bond-par-bond | 24.3 | 12.8 |
+| briques | 11.6 | 9.0 |
+| bulles | 24.0 | 23.1 |
+| cascade | 10.1 | 7.2 |
+| course | 21.5 | 18.8 |
+| dames | 30.5 | 12.9 |
+| demineur | 11.0 | 8.0 |
+| dix-par-boite | 25.0 | 13.5 |
+| echecs | 36.3 | 18.7 |
+| ecris-et-hop | 34.9 | 23.6 |
+| envahisseurs | 26.1 | 23.4 |
+| flipper | 38.2; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.9 | 34.0 |
+| jardin-des-nombres | 8.3 | 5.3 |
+| labyrinthe | 16.3 | 13.8 |
+| mahjong | 17.1 | 15.3 |
+| mot-mystere | 33.2 | 29.6 |
+| paires | 32.6 | 12.5 |
+| petit-saut | 69.2, for a limit of 80 | 67.8 |
+| reversi | 25.4 | 8.8 |
+| serpent | 8.9 | 5.9 |
 | solitaire | 39.9 | 18.8 |
-| sudoku | 15.8 | 12.9 |
-| verger | 19.6 | 17.1 |
+| sudoku | 16.0 | 13.0 |
+| verger | 19.7 | 17.2 |

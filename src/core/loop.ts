@@ -17,6 +17,10 @@ export function createFixedStep(step: () => void) {
     reset() {
       backlog = 0;
     },
+    /** Seconds since the last step, less than one of them. */
+    get ahead() {
+      return Math.min(backlog, STEP);
+    },
   };
 }
 

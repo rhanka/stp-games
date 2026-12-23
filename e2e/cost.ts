@@ -44,7 +44,7 @@ export const ONCE: Record<string, number[]> = {
   'catalogue.spec.ts': [6, 3, 2],
   'ergonomics.spec.ts': [2, 3],
   'games.spec.ts': [5, 2],
-  'language.spec.ts': [24, 22, 19, 19, 3, 3, 3], // timed on a computer: not in the CI yet
+  'language.spec.ts': [24, 22, 19, 19, 3, 3, 3], // every game in both languages; timed on a computer: no run of the CI has given its times yet
   'learning.spec.ts': [14, 1],
   'ratings.spec.ts': [19, 3, 2, 1, 1],
   'view.spec.ts': [55], // estimated from the phone test of chess on the same computer: not timed in the CI yet

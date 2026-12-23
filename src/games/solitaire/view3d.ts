@@ -14,16 +14,15 @@ import { WIDE, drawAround, lookAround } from '../../gl3d/cards/around';
 import { type CardPose, type Cast, createCast, createPose, drawCard, pushCard } from '../../gl3d/cards/card';
 import { type CardMotion, type Leg, createMotion } from '../../gl3d/cards/motion';
 import { cardAt, groundAt } from '../../gl3d/cards/pick';
-import type { Orbit } from '../../gl3d/orbit';
 import { project } from '../../gl3d/picking';
 import { SIGNAL, WOODS, drawThings } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { type Part, SHAPE, UNITS, drawBlank, drawBox, drawHidden, drawInk, drawOpen, drawRing, drawTurning } from './cards3d';
 import { BUTTON, CARD, FLAT, SOLID, TABLEAU_Y, TOP_Y, VIEW, createLayout, flat } from './layout';
-import { type Card, cardOf, COLUMNS, DECK, type State, SUITS, suitOf, rankOf, type Suit, type Target } from './rules';
+import { type Card, cardOf, COLUMNS, DECK, type State, SUITS, suitOf, rankOf, type Suit } from './rules';
 import { texts } from './texts';
 import { SHELF, drawArrow, drawMat, drawShelf } from './table3d';
-import type { Scene } from './view';
+import { lastOf, sameTarget, type Scene } from './view';
 
 const layout = createLayout(SOLID);
 
@@ -64,7 +63,7 @@ const DEAL_STEP = 0.022;
 const FAN = { time: 0.42, card: 0.022, family: 0.04, radius: 6, step: (4.9 * Math.PI) / 180, apart: 2.1 } as const;
 
 export interface View3D {
-  readonly camera: Orbit;
+  readonly camera: ReturnType<typeof createSeatedCamera>;
   /** Something is still seen moving. */
   readonly busy: boolean;
   step(across: number, down: number): BoardStep;
@@ -72,8 +71,14 @@ export interface View3D {
   touch(x: number, y: number): { x: number; y: number };
   /** Where the middle of the first card in hand is, in the layout: what is seen under it. */
   drop(home: { x: number; y: number }, finger: Finger): { x: number; y: number };
-  /** Where a point of the layout is seen, once the cards are there. For the tests and the marks over the scene. */
-  seen(x: number, y: number): { x: number; y: number };
+  /** What testing/seen.ts reads. */
+  readonly inside: {
+    readonly cards: readonly Readonly<Shown>[];
+    order(): readonly Card[];
+    readonly slots: typeof SLOTS;
+    placed(card: Card): CardPose;
+    project3d(pose: CardPose, across: number, down: number): { x: number; y: number };
+  };
   /** True when the event turned the view: the game ignores it. `isFree`: nothing there answers a finger. */
   input(event: InputEvent, isFree: (x: number, y: number) => boolean): boolean;
   update(dt: number, reducedMotion: boolean): void;
@@ -93,8 +98,8 @@ export interface Table {
 }
 
 const wobble = (index: number, seed: number) => Math.sin((index + 1) * 12.9898 + seed * 78.233);
-const worldX = (x: number) => (x - MIDDLE_X) / UNITS;
-const worldZ = (y: number) => (y - MIDDLE_Y) / UNITS;
+export const worldX = (x: number) => (x - MIDDLE_X) / UNITS;
+export const worldZ = (y: number) => (y - MIDDLE_Y) / UNITS;
 const same = (a: Readonly<CardPose>, b: Readonly<CardPose>) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.spin === b.spin && a.tilt === b.tilt && a.turn === b.turn;
 
@@ -375,14 +380,12 @@ export function createView3D(table: Table): View3D {
   };
   const drawMarks = (r3: Renderer3D, { targets, aimed, picked, cursor, stockAimed }: Scene) => {
     const now = state!;
-    const isAimed = (target: Target) => aimed !== null && aimed.pile === target.pile && (target.pile === 'foundation' || (aimed.pile === 'column' && aimed.index === target.index));
     if (picked.length > 0) {
       for (const target of targets) {
         const suit = suitOf(picked[0]);
-        const [count, index] = target.pile === 'foundation' ? [now.foundations[suit], -1] : [0, target.index];
-        const last = target.pile === 'foundation' ? (count > 0 ? cardOf(suit, count) : undefined) : now.columns[index].up.at(-1);
-        const empty = target.pile === 'foundation' ? slotAt(layout.foundationX(suit), TOP_Y) : slotAt(layout.columnX(index), SOLID.tableau);
-        drawFrame(r3, last === undefined ? empty : cards[last].pose, true, isAimed(target));
+        const last = lastOf(now, target, suit);
+        const empty = target.pile === 'foundation' ? slotAt(layout.foundationX(suit), TOP_Y) : slotAt(layout.columnX(target.index), SOLID.tableau);
+        drawFrame(r3, last === undefined ? empty : cards[last].pose, true, sameTarget(aimed, target));
       }
     }
     for (const card of picked) drawFrame(r3, cards[card].pose, false, false);
@@ -423,17 +426,12 @@ export function createView3D(table: Table): View3D {
       project(camera, worldX(home.x + CARD.width / 2) + byX, HELD, worldZ(home.y + CARD.height / 2) + byZ, point);
       return ground(point[0], point[1]);
     },
-    seen(x, y) {
-      refresh();
-      for (let i = order.length - 1; i >= 0; i--) {
-        const { x: left, y: top } = cards[order[i]];
-        const [across, down] = [x - left - CARD.width / 2, y - top - CARD.height / 2];
-        if (Math.abs(across) <= CARD.width / 2 && Math.abs(down) <= CARD.height / 2) return project3d(placed(order[i]), across / UNITS, down / UNITS);
-      }
-      const slot = SLOTS.find(({ x: left, y: top }) => x >= left && x <= left + CARD.width && y >= top && y <= top + CARD.height);
-      if (slot) return project3d(slot.pose, (x - slot.x - CARD.width / 2) / UNITS, (y - slot.y - CARD.height / 2) / UNITS);
-      project(camera, worldX(x), 0, worldZ(y), point);
-      return { x: point[0], y: point[1] };
+    inside: {
+      cards, slots: SLOTS, placed, project3d,
+      order() {
+        refresh();
+        return order;
+      },
     },
     input: (event, isFree) => camera.input(event, isFree),
     update(dt, reducedMotion) {
@@ -471,18 +469,12 @@ export function createView3D(table: Table): View3D {
       }
       refresh();
       r3.begin(camera, cast.look);
-      const { depth } = camera;
-      if (depth === 1) {
-        r3.still('mat', bake, (model) => drawMat(model, camera.rim, SIZE, SLOTS));
-        r3.still('shelf', bake, (model) => drawShelf(model, SLOTS));
-      } else {
-        // The shelf sinks in the table while the scene lies down.
-        r3.push();
-        r3.still('mat', bake, (model) => drawMat(model, camera.rim, SIZE, SLOTS));
-        r3.scale(1, Math.max(0.01, depth), 1);
-        r3.still('shelf', bake, (model) => drawShelf(model, SLOTS));
-        r3.pop();
-      }
+      r3.push();
+      r3.still('mat', bake, (model) => drawMat(model, camera.rim, SIZE, SLOTS));
+      // The shelf sinks in the table while the scene lies down.
+      r3.scale(1, Math.max(0.01, camera.depth), 1);
+      r3.still('shelf', bake, (model) => drawShelf(model, SLOTS));
+      r3.pop();
       drawTable(r3, camera, SIZE, (inner, back) => inner.still('things', bake, (model) => (isWide ? drawAround(model, drawBox) : drawThings(model, back)), `${isWide} ${r3.theme.dark}`));
       arc.draw(r3, colors);
       const scene = table.scene();

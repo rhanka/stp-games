@@ -48,9 +48,11 @@ if (packs) {
 }
 // The ergonomics debugger is a separate chunk that observes the drawn frames: see docs/ERGONOMICS.md.
 const debug = new URLSearchParams(location.search).get('debug');
-if (debug === 'ergo' || debug === 'ergo-data') {
+if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images') {
   try {
-    (await import('./ergo/ergo')).start(GLRenderer, debug === 'ergo');
+    const tools = await import('./ergo/ergo');
+    if (debug === 'images') tools.startCount(GLRenderer);
+    else tools.start(GLRenderer, debug === 'ergo');
   } catch (error) {
     // It is not stored for offline play, so it can be missing. The games and the updates must still start.
     console.error(error);
