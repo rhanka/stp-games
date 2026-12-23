@@ -8,7 +8,7 @@ An educational game can say aloud what is to be done, for a child who does not r
   were explained aloud (`localStorage`, `stp-games.voice`: `{ version: 1, heard: { <game>: rounds } }`), then only with the button. A round counts once the device tells that the first
   sentence has begun: one started by a key, without a voice or with the voice off does not.
 - "Écouter", in the bar of the round, 48 px, also by keyboard, says **the task of this moment**, from its beginning, as often as wanted. Asked before the browser has given its voices, it says the task of the moment when they come, and nothing if the player has acted.
-- It stops at once on a pause, a hidden page, the end, the way out, a touch on the paper, and the second act on the scene: the first one may follow the explanation. A touch on the bubble of Écris, et hop ! is an act like another.
+- It stops at once on a pause, a hidden page, the end, the way out, a touch on the paper, and the second act on the scene: the first one may follow the explanation. A touch on the bubble of Écris, et hop !, closed or open, is an act like another.
 - "Voix", in the settings and in the pause, turns it off; the button of the whole sound too ([MUSIC.md](MUSIC.md)). The words are still shown. Music and effects go down to a quarter while it speaks.
 - **A screen reader**: no page can know that one is there. A round started by a key, or by a click without a press (`detail` 0, as most screen readers do), shows the paper in a live
   region and does not speak. Some screen readers on a touch screen imitate a press: then both can speak, and "Voix" ends it.
@@ -19,7 +19,8 @@ An educational game can say aloud what is to be done, for a child who does not r
 1. In `src/games/<id>/voice.ts`: `export const voice = { create: createVoice, start }` and `taskOf(state)`, both `Spoken`: one or two sentences in `fr` and in `en`.
 2. In `index.ts`: `voice` in the module, `task: () => taskOf(state)` in the instance. The import brings the voice (2 kB) with the game, not with the page. The game never speaks by
    itself: the shell asks, so two sentences never meet.
-3. In a test, `spokenFaults(spoken, answers)` of `src/voice/check.ts`: 64 letters at most, no figures, no lone letter, no quotes, not the answer. A device says "é" or "chel" badly: never
+3. In a test, `spokenFaults(spoken, answers)` of `src/voice/check.ts`: 64 letters at most, no figures, no lone letter, no quotes, not the answer. The exception is a help that the
+   game shows at that moment: in Écris, et hop !, "Écouter" names the thing once the bubble is open, if its word is in the language of the voice, and it is never said by itself. A device says "é" or "chel" badly: never
    make it read a piece of a word. Write numbers in letters. Say "choisis", not "touche": the player may have a keyboard.
 4. Look at the paper on a phone: it is at the top of the stage, whatever the place of the message. Where the box leaves 208 px or more at its left, as on a tablet held flat or a phone
    held sideways, it is there, beside the game (`paperBeside` in `src/shell/placeBoard.ts`). On a screen held upright it covers up to 54 px of the top of the box, and up to about 110 px

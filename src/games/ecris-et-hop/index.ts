@@ -5,11 +5,11 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { boxRects, BUTTONS, FRAME, rowsOf, SAID, same, type Target, targetAt, textWidth, thoughtRect, trayRect, VIEW } from './layout';
-import { type Answer, clear, createRound, drop, hop, type Ideas, isDone, isWon, type Level, MOST, pick, piecesOf, rethink, type Round, start, type State, thoughtOf } from './rules';
+import { boxRects, BUTTONS, FRAME, HINT, rowsOf, SAID, same, type Target, targetAt, textWidth, thoughtRect, trayRect, VIEW } from './layout';
+import { type Answer, ask as askHint, boxesOf, clear, createRound, drop, hop, type Ideas, isDone, isOpen, isWon, type Level, MOST, pick, piecesOf, rethink, type Round, start, type State, thoughtOf, wait } from './rules';
 import { PASS, POP, type Shown } from './stage';
 import { asked, type Texts, texts } from './texts';
-import { onRail, READING, render2d, renderOver } from './view';
+import { bubbleOf, onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
 import { taskOf, voice } from './voice';
 import { accentOf, type Lang, type ObstacleId, partsOf, trayOf } from './words';
@@ -25,7 +25,7 @@ const parseLevel = (value: string | undefined): Level => (value === 'images' || 
 /** The pieces to touch are at the same places of their tray in both languages. */
 export const tutorialOf = ({ tutorial, lang }: Texts): TutorialStep[] => tutorial.map(({ text, keys, tray }, i) => ({
   text, keys, start: { options: { langue: lang }, prepared: tray },
-  ...[{ target: trayRect(1, 8), action: 'start' }, { target: trayRect(4, 8), action: 'word' }, { target: BUTTONS.go, action: 'hop' }, { target: trayRect(6, tray.split('|')[1].split(',').length), action: 'word' }, { target: thoughtRect(null), action: 'think' }][i],
+  ...[{ target: HINT, action: 'hint' }, { target: trayRect(1, 8), action: 'start' }, { target: trayRect(4, 8), action: 'word' }, { target: BUTTONS.go, action: 'hop' }, { target: trayRect(6, tray.split('|')[1].split(',').length), action: 'word' }, { target: thoughtRect(null), action: 'think' }][i],
 }));
 
 const meta: GameMeta = {
@@ -52,14 +52,14 @@ const meta: GameMeta = {
 
 /** A position of the tutorial: see `tutorial` in texts.ts. */
 function prepare(text: string, lang: Lang): State {
-  const [obstacle, pieces, picked] = text.split('|');
+  const [obstacle, pieces, picked, closed] = text.split('|');
   const one = (id: ObstacleId) => trayOf(lang, id);
   const round: Round = { lang, level: 'libre', trays: [{ ...one(obstacle as ObstacleId), pieces: pieces.split(',') }, one('nuit')], shown: [[], []], snails: [1, 1] };
-  return { ...start(round), picked: picked === '0' ? [] : picked.split(',').map(Number) };
+  return { ...start(round, closed ? {} : { 0: 0 }), picked: picked === '0' ? [] : picked.split(',').map(Number) };
 }
 
 /**
- * What the player made the snails think of in the round that has just been left. A change of view creates the same round again: the
+ * The bubbles that were open in the round that has just been left, and what is in them. A change of view creates the same round again: the
  * thoughts come back with it. Any other round forgets them.
  */
 let left: { readonly round: string; readonly ideas: Ideas } | null = null;
@@ -79,7 +79,7 @@ function create(ctx: GameContext): GameInstance {
   /** Where each tile must go now. */
   const goals = places();
   const shown: Shown = {
-    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: thoughtOf(first), boxes: 0, pieces: [], tiles: places(), goals,
+    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: null, boxes: 0, pieces: [], tiles: places(), goals,
     focus: null, pressed: null, used: null, passing: 0, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
   };
   const status = signal('');
@@ -92,16 +92,15 @@ function create(ctx: GameContext): GameInstance {
   const score = signal(0);
   /** The round after the snail has gone past. */
   let next: State | null = null;
-  /** Said after the accent. */
-  let later = '';
-  let laterIn = 0;
+  /** Said after the sentence of now, each one after its seconds. */
+  const later: { after: number; readonly tell: () => void }[] = [];
 
   // The tiles ------------------------------------------------------------------------------------------------------
 
   const aim = () => {
-    const { pieces, thought, used, echo } = shown;
+    const { state, pieces, used, echo } = shown;
     const word = onRail(shown);
-    shown.boxes = !thought || (used && !echo) ? 0 : Math.max(thought.pieces, word.length);
+    shown.boxes = isDone(state) || (used && !echo) ? 0 : Math.max(boxesOf(state), word.length);
     pieces.forEach((_, i) => {
       const { x, y, width, height } = trayRect(i, pieces.length);
       Object.assign(goals[i], { x: x + width / 2, y: y + height / 2, width, height, set: 0 });
@@ -119,17 +118,24 @@ function create(ctx: GameContext): GameInstance {
     hint.value = !isDone(state) && state.misses > 0 && !used ? texts.hint : drawn ? question : '';
   };
   /** The snail waits for a word. */
-  const ask = () => say(asked(question, thoughtOf(shown.state), lang), true);
+  const ask = () => say(isOpen(shown.state) ? asked(question, thoughtOf(shown.state), lang) : question, true);
   /** After any change of the round. */
   const refresh = () => {
     const { state } = shown;
     const done = isDone(state);
-    shown.thought = done ? null : thoughtOf(state);
+    shown.thought = done || !isOpen(state) ? null : thoughtOf(state);
     const pieces = done ? [] : piecesOf(state);
     const other = pieces.length !== shown.pieces.length || pieces.some((piece, i) => piece !== shown.pieces[i]);
     shown.pieces = pieces;
     aim();
     if (other) land();
+  };
+
+  /** The bubble has just opened, for the player or by itself. */
+  const show = () => {
+    if (shown.focus?.kind === 'hint') shown.focus = { kind: 'thought' };
+    refresh();
+    ask();
   };
 
   // The round ------------------------------------------------------------------------------------------------------
@@ -145,7 +151,7 @@ function create(ctx: GameContext): GameInstance {
     shown.passing = 0;
     shown.star = false;
     shown.label = shown.echo = null;
-    later = '';
+    later.length = 0;
     shown.focus = null;
     if (same) {
       // A thing already used stays there, for the second snail to see.
@@ -193,8 +199,7 @@ function create(ctx: GameContext): GameInstance {
       label(one);
       say(texts.appears(thing, lang));
       if (accentAdded) {
-        later = status.value;
-        laterIn = 2.4;
+        later.push({ after: 2.4, tell: () => say(texts.appears(thing, lang)) });
         say(texts.accent(word));
       }
     } else if (kind === 'again' && thing) {
@@ -225,10 +230,19 @@ function create(ctx: GameContext): GameInstance {
         shown.state = { ...state, picked: [] };
       } else shown.state = after;
       react(answer, picked);
+      // The mistake has opened the bubble: said once the mistake is read.
+      if (!isOpen(state) && isOpen(shown.state)) later.push({ after: 3.5, tell: ask });
     } else if (target.kind === 'clear') {
       shown.state = clear(state);
       if (state.picked.length === 0) say(texts.empty);
       else ask();
+    } else if (target.kind === 'hint') {
+      const after = askHint(state);
+      if (!after) return; // it has opened under the finger
+      shown.state = after;
+      show();
+      ctx.did?.('hint');
+      return;
     } else if (target.kind === 'thought') {
       const after = rethink(state);
       if (!after) {
@@ -266,10 +280,7 @@ function create(ctx: GameContext): GameInstance {
     if (!shown.obstacle) return true;
     shown.entering = 1;
     shown.label = null;
-    if (later) {
-      say(later);
-      later = '';
-    }
+    while (later.length > 0) later.shift()!.tell();
     if (shown.echo) {
       shown.echo = null;
       aim();
@@ -281,14 +292,14 @@ function create(ctx: GameContext): GameInstance {
   // Input ----------------------------------------------------------------------------------------------------------
 
   const find = (x: number, y: number) => {
-    const { thought, state, pieces, boxes } = shown;
-    return targetAt(x, y, pieces.length, state.picked.length, boxes, thought && thoughtRect(thought.written ? thought.thing.word : null));
+    const { state, pieces, boxes } = shown;
+    return targetAt(x, y, pieces.length, state.picked.length, boxes, bubbleOf(shown));
   };
   let from = { x: 0, y: 0 };
   const release = () => { shown.pressed = null; };
 
   const move = (action: 'up' | 'down' | 'left' | 'right') => {
-    const rows = rowsOf(shown.pieces.length);
+    const rows = rowsOf(shown.pieces.length, isOpen(shown.state));
     if (!shown.focus) {
       shown.focus = { kind: 'piece', index: 0 };
       return;
@@ -309,6 +320,7 @@ function create(ctx: GameContext): GameInstance {
     const { focus, pieces, state } = shown;
     if (focus?.kind === 'piece') say(texts.atPiece(pieces[focus.index], state.picked.includes(focus.index)));
     else if (focus?.kind === 'go' || focus?.kind === 'clear') say(texts.atButton(texts[focus.kind]));
+    else if (focus?.kind === 'hint') say(texts.atButton(texts.idea));
     else if (focus?.kind === 'thought') say(texts.atThought);
   };
 
@@ -360,6 +372,11 @@ function create(ctx: GameContext): GameInstance {
       tile.set += (goal.set - tile.set) * near;
     }
     if (shown.entering < 1) shown.entering = Math.min(1, shown.entering + dt / ENTER);
+    // A step of the tutorial waits for the player, however long.
+    else if (!ctx.prepared && !shown.used && !isOpen(shown.state)) {
+      shown.state = wait(shown.state, dt);
+      if (!isDone(shown.state) && isOpen(shown.state)) show();
+    }
     if (label) label.age += dt;
     if (shown.doubt >= 0) shown.doubt += dt;
     if (shown.smoke >= 0) shown.smoke += dt;
@@ -374,10 +391,7 @@ function create(ctx: GameContext): GameInstance {
         aim();
       }
     }
-    if (later && (laterIn -= dt) <= 0) {
-      say(later);
-      later = '';
-    }
+    if (later.length > 0 && (later[0].after -= dt) <= 0) later.shift()!.tell();
     if (shown.used) {
       shown.passing += dt;
       if (shown.passing >= PASS) proceed();

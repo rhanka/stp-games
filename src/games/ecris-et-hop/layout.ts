@@ -10,7 +10,7 @@ export const BUTTONS: Readonly<Record<'clear' | 'go', Rect>> = {
   go: { x: 132, y: 436, width: 192, height: 50 },
 };
 
-export type Target = { readonly kind: 'piece' | 'slot'; readonly index: number } | { readonly kind: 'clear' } | { readonly kind: 'go' } | { readonly kind: 'thought' };
+export type Target = { readonly kind: 'piece' | 'slot'; readonly index: number } | { readonly kind: 'clear' } | { readonly kind: 'go' } | { readonly kind: 'hint' } | { readonly kind: 'thought' };
 
 const TRAY = { x: 6, y: 322, width: 324, height: 102 };
 const GAP = 6;
@@ -59,6 +59,12 @@ export function thoughtRect(written: string | null): Rect {
   return { x: x - width / 2, y: bottom - height, width, height };
 }
 
+/**
+ * The bubble while it is closed: the button of the hint. It is not in the row of the other buttons, which is 28 px high on a phone of 740 x 360
+ * held sideways: 80 units are 44 px there.
+ */
+export const HINT: Rect = { x: THOUGHT.x - 42, y: THOUGHT.bottom - 80, width: 84, height: 80 };
+
 /** The arrow that says that a touch brings another thought: beside the bubble, on the side of the bush, over nothing. */
 export const AGAIN = 13;
 export const againRect = ({ x, y, height }: Rect): Rect => ({ x: x - 2 * AGAIN - 1, y: y + height - 34, width: 2 * AGAIN, height: 2 * AGAIN });
@@ -66,21 +72,23 @@ export const againRect = ({ x, y, height }: Rect): Rect => ({ x: x - 2 * AGAIN -
 const inside = ({ x, y, width, height }: Rect, px: number, py: number, margin = 0) =>
   px >= x - margin && px < x + width + margin && py >= y - margin && py < y + height + margin;
 
-/** `count`: pieces of the tray; `laid`: those that are in the `boxes`; `bubble`: where the thought is. An empty box does nothing. */
+/** `count`: pieces of the tray; `laid`: those that are in the `boxes`; `bubble`: where the thought is, or `HINT` while it is closed. An empty box does nothing. */
 export function targetAt(x: number, y: number, count: number, laid: number, boxes: number, bubble: Rect | null): Target | null {
   for (const kind of ['clear', 'go'] as const) if (inside(BUTTONS[kind], x, y, 4)) return { kind };
   for (let index = 0; index < count; index++) if (inside(trayRect(index, count), x, y, GAP / 2)) return { kind: 'piece', index };
-  if (bubble && (inside(bubble, x, y, 4) || inside(againRect(bubble), x, y, 4))) return { kind: 'thought' };
+  if (bubble === HINT) {
+    if (inside(HINT, x, y, 4)) return { kind: 'hint' };
+  } else if (bubble && (inside(bubble, x, y, 4) || inside(againRect(bubble), x, y, 4))) return { kind: 'thought' };
   if (!inside(RAIL, x, y)) return null;
   const index = boxRects(boxes).findIndex((rect) => x >= rect.x - BOX.gap / 2 && x < rect.x + rect.width + BOX.gap / 2);
   return index >= 0 && index < laid ? { kind: 'slot', index } : null;
 }
 
-/** The keyboard goes from one place to another by rows, from the thought to the buttons. */
-export function rowsOf(count: number): Target[][] {
+/** The keyboard goes from one place to another by rows, from the bubble to the buttons. */
+export function rowsOf(count: number, open: boolean): Target[][] {
   const columns = columnsOf(count);
   const pieces = Array.from({ length: count }, (_, index): Target => ({ kind: 'piece', index }));
-  return [[{ kind: 'thought' }], pieces.slice(0, columns), pieces.slice(columns), [{ kind: 'clear' }, { kind: 'go' }]];
+  return [[{ kind: open ? 'thought' : 'hint' }], pieces.slice(0, columns), pieces.slice(columns), [{ kind: 'clear' }, { kind: 'go' }]];
 }
 export const same = (a: Target | null, b: Target | null): boolean =>
   a === b || (a !== null && b !== null && a.kind === b.kind && ('index' in a ? a.index : -1) === ('index' in b ? b.index : -1));
