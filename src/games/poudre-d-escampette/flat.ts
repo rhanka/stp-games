@@ -13,6 +13,8 @@ import { BRIDGE, chamoisX, PIECE, ROAD, TUNNEL } from './slope';
 const SCALE = 9.4;
 const FOOT = 0.27;
 const ROW = 4;
+/** Drawn above and below the box, for a page that is higher: the run has no end there. */
+const BLEED = 130;
 
 const [INK, WHITE, PINE, PINE2, TRUNK, ROCK, ICE, ROAD_GREY, RED, BLUE, PINK, GOLD, ORANGE, BROWN, TEAL] =
   [0x1d2748, 0xffffff, 0x1c6655, 0x2f8a6b, 0x5b3d2f, 0x8b94a8, 0xa9dcf3, 0x676e7d, 0xff3b4e, 0x2468f2, 0xff4f7b, 0xffcf3a, 0xff8a1f, 0x9b6238, 0x1fb6c4].map(paint);
@@ -51,8 +53,8 @@ export function createFlat(): Flat {
       const eye = slope.centre(rider.s + 8) * 0.5 + rider.x * 0.5;
       const X = (x: number) => width / 2 + (x - eye) * u;
       const Y = (s: number) => height * FOOT + (s - rider.s) * u;
-      const first = Math.floor((rider.s - (height * FOOT) / u - 2) / ROW);
-      const last = Math.ceil((rider.s + (height * (1 - FOOT)) / u) / ROW);
+      const first = Math.floor((rider.s - (height * FOOT + BLEED) / u - 2) / ROW);
+      const last = Math.ceil((rider.s + (height * (1 - FOOT) + BLEED) / u) / ROW);
       /** A slice of the run, between two shares of its width. */
       const slice = (s: number, long: number, a: number, b: number, color: Color) => {
         const [c, d] = [slope.centre(s), slope.centre(s + long)];
