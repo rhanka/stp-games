@@ -5,7 +5,7 @@ import type { Camera, EyeView } from '../../gl3d/types';
 import { clamp } from './maths';
 import type { Kart, RaceEvent } from './state';
 import { type Place, placeAt, roadAt, type Track } from './track';
-import type { Sight } from './road3d';
+import type { Sight } from '../../cities/city';
 
 const DEGREES = Math.PI / 180;
 /** Metres behind and above, then the point that it looks at. On a tall screen the eye stands further, since it sees less at the sides. */

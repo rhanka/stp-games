@@ -116,6 +116,14 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
   } else if (time >= 0 && time < 0.9) say(r, texts.go, x, y, 54, hex(0xb8ff2e));
 }
 
+/** Where the map comes from, small, at the bottom, while one waits for the start. Two lines on a phone. */
+export function drawCredit(r: Renderer, free: Area, credit: string): void {
+  const cut = free.width < 480 ? credit.indexOf(',', credit.length / 2 - 12) + 1 : credit.length;
+  [credit.slice(0, cut), credit.slice(cut).trim()].forEach((line, i) => {
+    if (line) r.text(line, free.x + free.width / 2, free.y + free.height - 24 + i * 12, 9, withAlpha(WHITE, 0.75), { align: 'center' });
+  });
+}
+
 /** Over the podium: the place, large, and the time. */
 export function drawEnd(r: Renderer, free: Area, rank: string, time: string, best: string, first: boolean): void {
   const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.17];

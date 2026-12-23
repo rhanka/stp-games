@@ -6,7 +6,7 @@ import type { Area, SceneLook } from '../../gl3d/types';
 import { trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { drawBanner, drawButtons, drawCount, drawEnd, drawRace, drawThumb, placeButtons } from './hud';
+import { drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawRace, drawThumb, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
@@ -16,7 +16,7 @@ import { createSteps, SCENES } from './tutorial';
 import { type KartId, type Level, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
-import type { Part, World } from './scenery';
+import { createWorld, type Part } from './world';
 
 const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
   { kart: 'comete', pilot: 'suie' }, { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
@@ -28,13 +28,15 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  rules: texts.rules,
+  // The duty of the licence of the map.
+  rules: [...texts.rules, texts.credit],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
   categories: ['adresse'],
   fingers: 2,
   draft: true,
+  energy: 'lively',
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
@@ -77,6 +79,7 @@ function create(ctx: GameContext): GameInstance {
       kart.s = lesson * track.length + (seat - i) * 16;
       kart.vs = 26;
     });
+    mine.spent = false;
     if (ctx.prepared === 'cube') [mine.gadget, mine.count] = ['canette', 1];
   }
   // The race of the best time, seen again beside this one.
@@ -91,7 +94,7 @@ function create(ctx: GameContext): GameInstance {
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race);
-  const world: World = (ctx.part as Part)(track);
+  const world = createWorld(ctx.part as Part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   const look: SceneLook = { mood: world.mood, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
@@ -229,6 +232,7 @@ function create(ctx: GameContext): GameInstance {
       drawRace(r, texts, corner, mine, lapOf(race, mine), race.laps, race.karts.length);
       if (mine.finish === null) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
+      if (race.time < -1.5) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     /** The only thing that a lesson points at is the button of the gadget. */
@@ -252,7 +256,7 @@ function create(ctx: GameContext): GameInstance {
       }
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       r3.begin(camera, look);
-      world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0, show.clock);
+      world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
       if (honour >= 0) drawPodium(r3, show, race, track, PODIUM.s, order, seat);
       else {
         drawShow(r3, show, race, track, seat, camera.sight);

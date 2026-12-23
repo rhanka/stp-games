@@ -3,6 +3,7 @@ import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { withParts } from '../../core/parts';
 import game from './index';
+import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import { en, fr } from './texts';
 
@@ -63,6 +64,7 @@ describe('degringolade', () => {
   it('helps in short sentences, in two languages', () => {
     for (const texts of [fr, en]) for (const words of Object.values(texts.hints)) for (const text of words) expect(text.length).toBeLessThanOrEqual(HELP_LIMIT);
     expect(frenchFaults(fr)).toEqual([]);
+    expect(fr.credit).toBe(PARIS.credit);
     expect(fr.state(3, 3, fr.rank(1)).length).toBeLessThanOrEqual(38);
     expect(Object.keys(en)).toEqual(Object.keys(fr));
   });

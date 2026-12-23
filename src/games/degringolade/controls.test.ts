@@ -32,10 +32,20 @@ describe('one thumb', () => {
     const wheel = createWheel();
     wheel.input(down(80));
     wheel.input(move(200));
-    for (let i = 0; i < 6; i++) wheel.step(0);
-    wheel.input(up());
+    for (let i = 0; i < 16; i++) wheel.step(0);
+    wheel.input(up(200));
     expect(wheel.step(1)).toMatchObject({ pull: 0, slide: false, held: false });
   });
+});
+
+it('takes a quick flick for a short slide, that lets go by itself', () => {
+  const wheel = createWheel();
+  wheel.input(down(180));
+  wheel.input(move(100));
+  wheel.input(up(100));
+  expect(wheel.step(0)).toMatchObject({ pull: -100, slide: true });
+  for (let i = 0; i < 40; i++) wheel.step(-1);
+  expect(wheel.step(-1)).toMatchObject({ pull: 0, slide: false });
 });
 
 describe('two thumbs', () => {

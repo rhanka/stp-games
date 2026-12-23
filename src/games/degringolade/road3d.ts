@@ -1,16 +1,26 @@
-/**
- * The road and what is painted on it, in a place that gives its paints and all the rest (scenery.ts). A lap is cut in pieces of some tens of metres; each
- * one is drawn once, then shown by one call for the road and one for what stands beside it, when the eye can see it.
- */
+/** What the race paints on the road of a city: kerbs, arrows, pads, ramps, and the gantry of the start. The city draws all the rest. */
 import { bake } from '../../gl3d/bake';
-import { type Model, MODEL_FLOATS } from '../../gl3d/renderer';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
-import type { Brick, RoadPaints, Scenery } from './scenery';
 import { type Paint, paint, Solid } from './solid';
 import { between, PAD, type Place, placeAt, read, roadAt, sideAt, type Track, wrap } from './track';
 
-/** Metres of a piece, and of a step of its road. */
-const PIECE = 72;
+export interface RoadPaints {
+  readonly road: Paint;
+  /** Off the road, inside a barrier: the short cuts. */
+  readonly rough: Paint;
+  readonly line: Paint;
+  readonly dash: Paint;
+  readonly kerbs: readonly [Paint, Paint];
+  readonly wall: Paint;
+  /** The rail on top of the wall: one follows it in a bend. */
+  readonly rail: Paint;
+  readonly under: Paint;
+  /** "Look here": arrows, pads, ramps, and the boxes. */
+  readonly accent: Paint;
+  readonly board: Paint;
+}
+
+/** Metres of a step of the road. */
 const STEP = 3;
 const WHITE = paint(0xdfe4ff, 'matte', 0.55);
 const RAIL = 40;
@@ -28,16 +38,6 @@ export const rampAt = (track: Track, s: number, long: number): boolean =>
 type Point = (s: number, d: number, y: number) => Vec3;
 const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 };
 
-export interface Course {
-  readonly track: Track;
-  readonly scenery: Scenery;
-  /** The piece that was made ready last. */
-  warmed: number;
-  readonly pieces: readonly { readonly from: number; readonly to: number; readonly name: string; readonly x: number; readonly z: number; wet: Solid | null }[];
-}
-/** What the eye sees: its place, the unit vector of its look on the ground, and the tangent of half of its width. */
-export interface Sight { readonly x: number; readonly z: number; readonly lookX: number; readonly lookZ: number; readonly wide: number }
-
 const point = (track: Track): Point => (s, d, y) => {
   placeAt(place, track, s, d, y);
   return [place.x, place.y, place.z];
@@ -45,18 +45,8 @@ const point = (track: Track): Point => (s, d, y) => {
 /** The hole of the road, where something has thrown everybody in the sky. */
 const flies = (track: Track, s: number) => track.throws !== null && between(wrap(track, s), wrap(track, track.throws[0] + RAIL), track.throws[1] - 6);
 
-export function createCourse(track: Track, scenery: Scenery): Course {
-  const all = Math.round(track.length / PIECE);
-  const pieces = Array.from({ length: all }, (_, i) => {
-    const [from, to] = [Math.round((i * track.length) / all), Math.round(((i + 1) * track.length) / all)];
-    placeAt(place, track, (from + to) / 2);
-    return { from, to, name: `${scenery.id}-${i}`, x: place.x, z: place.z, wet: null };
-  });
-  return { track, scenery, pieces, warmed: 0 };
-}
-
 /** `over`: only what lies on a road that somebody else has drawn. */
-function road(over: boolean, solid: Solid, wet: Solid, INK: RoadPaints, foot: number, track: Track, at: Point, from: number, to: number): void {
+function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Point, from: number, to: number): void {
   const under = (s: number): Vec3 => at(s, 0, -500);
   for (let s = from; s < to; s += STEP) {
     if (flies(track, s) && flies(track, s + STEP)) continue;
@@ -66,7 +56,7 @@ function road(over: boolean, solid: Solid, wet: Solid, INK: RoadPaints, foot: nu
     const [halfA, halfB] = [read(track.half, s), read(track.half, end)];
     const steep = track.slope[Math.floor(wrap(track, (s + end) / 2))] > 0.1 || track.circuit.ramps.some(({ at: share, long }) => between(wrap(track, s), Math.round(share * track.length) - 2, Math.round(share * track.length) + long));
     const strip = (color: Paint, a: number, b: number, c = a, d = b) =>
-      (color === INK.road ? wet : solid).face(color, under(s), at(s, a, 0), at(s, b, 0), at(end, d, 0), at(end, c, 0));
+      solid.face(color, under(s), at(s, a, 0), at(s, b, 0), at(end, d, 0), at(end, c, 0));
     if (track.pads.length && s < STEP) for (let i = 0; i < 12; i++) { // the finish line
       const w = halfA / 6;
       strip(i % 2 ? WHITE : INK.board, -halfA + i * w, -halfA + (i + 1) * w);
@@ -96,7 +86,7 @@ function road(over: boolean, solid: Solid, wet: Solid, INK: RoadPaints, foot: nu
       wall(INK.wall, 0, 0.5, 0);
       wall(INK.rail, 0.5, 0.68, 0);
       solid.face(INK.wall, under(s), at(s, edgeA, 0.68), at(end, edgeB, 0.68), at(end, edgeB + wide, 0.68), at(s, edgeA + wide, 0.68));
-      wall(INK.under, -Math.max(foot, 0.4), 0.68, wide);
+      wall(INK.under, -0.4, 0.68, wide);
       }
       // Arrows of light on the outside of a bend: they say where it goes, and how hard.
       if (Math.abs(bend) > 1 / 75 && bend * side < 0 && Math.floor(s / STEP) % 2 === 0) {
@@ -148,71 +138,13 @@ export function drawMarks(r3: Renderer3D, track: Track, ink: RoadPaints): void {
     const solid = new Solid();
     const on = point(track);
     const at: Point = (s, d, y) => on(s, d, y + 0.05);
-    road(true, solid, solid, ink, 0, track, at, 0, track.length);
+    road(true, solid, ink, track, at, 0, track.length);
     for (const { at: share, long } of track.circuit.ramps) {
       const s = Math.round(share * track.length);
-      road(false, solid, solid, ink, 0, track, at, s - 9, s + long + 9);
+      road(false, solid, ink, track, at, s - 9, s + long + 9);
     }
     pads(solid, ink, track, at, 0, track.length);
     gantry(solid, ink, track, at);
     solid.draw(into);
   }, 0);
-}
-
-/** One model after another, in one. */
-function joined(one: Model, two: Model): Model {
-  const vertices = new Float32Array(one.vertices.length + two.vertices.length);
-  // As whole numbers: some of these bits are not those of a number, and a copy as floats may change them.
-  new Uint32Array(vertices.buffer).set(new Uint32Array(one.vertices.buffer, one.vertices.byteOffset, one.vertices.length));
-  new Uint32Array(vertices.buffer).set(new Uint32Array(two.vertices.buffer, two.vertices.byteOffset, two.vertices.length), one.vertices.length);
-  const indices = new Uint32Array(one.indices.length + two.indices.length);
-  indices.set(one.indices);
-  const first = one.vertices.length / MODEL_FLOATS;
-  for (let i = 0; i < two.indices.length; i++) indices[one.indices.length + i] = two.indices[i] + first;
-  return { vertices, indices };
-}
-
-/** What a place gives, by one call, with what the race draws in the same model. */
-function show(r3: Renderer3D, name: string, make: () => Brick, own?: (into: Renderer3D) => void): void {
-  let ready: Model | null = null;
-  r3.still(name, (batches) => (ready ? joined(bake(batches), ready) : bake(batches)), (into) => {
-    own?.(into);
-    const brick = make();
-    if (typeof brick === 'function') brick(into);
-    else ready = brick;
-  }, 0);
-}
-
-/** What the eye can see of the course. With `warm`, one more piece is made ready in each frame: before the start, when nobody waits for it. */
-export function drawCourse(r3: Renderer3D, course: Course, sight: Sight, s: number, clock: number, warm: boolean): void {
-  const { track, scenery, pieces } = course;
-  const { id, road: ink, wet, foot } = scenery;
-  const at = point(track);
-  show(r3, `${id}-horizon`, () => scenery.horizon(track));
-  if (warm) course.warmed = (course.warmed + 1) % pieces.length;
-  for (let i = 0; i < pieces.length; i++) {
-    const piece = pieces[i];
-    const { from, to, name, x, z } = piece;
-    const [dx, dz] = [x - sight.x, z - sight.z];
-    const deep = dx * sight.lookX + dz * sight.lookZ;
-    const aside = Math.abs(dx * sight.lookZ - dz * sight.lookX);
-    const seen = deep > -70 && deep < 520 && aside < Math.max(0, deep) * sight.wide + 85;
-    if (!seen && !(warm && i === course.warmed)) continue;
-    // Far or near, in the order of the lap: a piece changes once when one comes to it.
-    const far = wrap(track, from - s + 2 * PIECE) > 4 * PIECE;
-    show(r3, far ? `${name}-far` : name, () => scenery.build(track, from, to, far), (into) => {
-      const solid = new Solid();
-      const surface = wet > 0 ? new Solid() : solid;
-      road(false, solid, surface, ink, foot, track, at, from, to);
-      pads(solid, ink, track, at, from, to);
-      if (i === 0) gantry(solid, ink, track, at);
-      solid.draw(into);
-      if (wet > 0) piece.wet ??= surface;
-    });
-    if (wet > 0) {
-      if (scenery.mirror && !far) show(r3, `${name}-mirror`, () => scenery.mirror!(track, from, to));
-      piece.wet?.draw(r3, 1 - wet);
-    }
-  }
-  scenery.live(r3, track, s, clock);
 }

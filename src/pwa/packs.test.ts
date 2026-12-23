@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findMusic, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCities, findCore, findLater, findMusic, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -142,6 +142,15 @@ it('finds the 3D part with what it needs beside the page, in the list of the gam
   expect(packs.get('a')!.filter((path) => part.includes(path))).toEqual([]);
   const eager = { ...with3D, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/solid-aaaaaaaa.js'] }) };
   expect(() => findScene(eager)).toThrow('The page loads the 3D renderer');
+});
+
+it('counts the builder of the cities once, within a limit of its own', () => {
+  const city = { ...bundle, 'assets/cities-aaaaaaaa.js': chunk({ moduleIds: ['/home/me/stp-games/src/cities/city.ts'] }) };
+  expect(findCities(bundle)).toEqual([]);
+  expect(findCities(city)).toEqual(['assets/cities-aaaaaaaa.js']);
+  const check = (size: number) => checkBudgets(1, [{ id: 'a' }], new Map([['a', ['city', 'a']]]), new Map([['city', size], ['a', LIMITS.light]]), [], [], new Map(), [], new Map(), ['city']).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.cities)).toEqual(expect.arrayContaining(['cities 12.0 / 12 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 52.0 kB']));
+  expect(() => check(LIMITS.cities + 1)).toThrow('cities: 12001 bytes');
 });
 
 it('counts the 3D part once, within a limit of its own, and not in the games', () => {

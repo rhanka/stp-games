@@ -5,6 +5,8 @@ import type { GadgetId, KartId, Level, PilotId } from './state';
 
 export interface Texts {
   title: string;
+  /** Whom the map comes from: a duty of its licence. */
+  credit: string;
   summary: string;
   learning: string;
   rules: Words[];
@@ -34,8 +36,9 @@ export interface Texts {
 const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0').replace('.', comma)}`;
 
 const fr: Texts = {
-  title: 'Dégringolade !',
-  summary: 'Une course de nuit dans une ville en pente : glisse, lâche au bon moment et passe devant.',
+  title: 'Gomme brûlée',
+  credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
+  summary: 'Une course de nuit dans les rues de Paris : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
@@ -83,8 +86,9 @@ const fr: Texts = {
 };
 
 const en: Texts = {
-  title: 'Dégringolade!',
-  summary: 'A night race through a town that leans: slide, let go at the right moment and get ahead.',
+  title: 'Burnt Rubber',
+  credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
+  summary: 'A night race through the streets of Paris: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
@@ -92,15 +96,15 @@ const en: Texts = {
     'The longer the slide, the stronger the boost: the sparks turn from blue to green, then to pink.',
     ['The cubes hold a gadget: touch its button to use it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
-    'The red arrows on the ground give a boost, and the nuts raise your speed.',
+    'The red chevrons on the ground give a boost, and the nuts raise your speed.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps.',
   ],
   options: { level: 'Speed', pilot: 'Driver', kart: 'Racer' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
-  pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
-  karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
+  pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
+  karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
   ready: 'Get ready…',
   go: 'Go!',

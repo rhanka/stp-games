@@ -22,19 +22,9 @@ Written on 23 December 2026. It wins over [KART_DIRECTION.md](KART_DIRECTION.md)
 
 ## The place behind the race
 
-The race owns the rules, and a place gives what is seen around them. A real city comes from `src/cities`: `createCity` takes the track, `drawCity` replaces `drawCourse` and draws the road too; the race adds its kerbs, arrows, pads, ramps
-and gantry 3 cm above it. Any other place comes by the `Scenery` of `src/games/degringolade/scenery.ts`. `VILLE` in `ville3d.ts` is the short example, to be replaced.
-
-1. **The line** is a `Circuit` of `track.ts`: points `[x, height, z, half width]` in metres, in the order of the lap, closed; x to the right, z towards the back. Radius of 20 m at least, half width of 6 to 9 m.
-2. The race adds ramps, pads, boxes, nuts and dangers as shares of the lap. It builds `track`: `placeAt(out, track, s, d, y)` gives the point at `s` metres along, `d` metres to the right, `y` metres up.
-3. **The race draws** the road between its barriers, kerbs, barriers, arrows, pads, and the gantry of the start; the place gives their paints (`road`). It ends at `sideAt(track, s, side) + 1.3` metres from the line.
-4. **`build(track, from, to, far)`** gives all that stands outside the barriers, or 7 m and more over the road, from `from` to `to` metres: buildings, lamps, trees, signs, people who stand still. One model, one call.
-5. A piece is 72 m long; about 8 are in the picture: 2 near, the others `far`. **At most 14,000 triangles near, 4,000 far**; the race itself needs 20,000 of the 60,000.
-6. **`mirror(track, from, to)`** gives what shines in it, upside down under the road, and `wet` how much of it one sees, from 0 to 1. The race then draws the road over it, clear in part. Only for the near pieces.
-7. **`horizon(track)`** gives what is seen from everywhere: hills, skyline, a landmark, clouds. One model, 6,000 triangles.
-8. **`mood`** is the sky, the sun, the haze and the light on the machines. The machines must stand out from the road: a rim light behind them, always.
-9. **`live(r3, track, s, clock)`** is called at each frame: discs of light for signs and lamps, what waves or flies. At most 60 discs, 3 calls, and nothing created.
-10. A `Brick` is a ready `Model` (the mason of the kit), or a function that draws with the renderer. The same track and the same piece always give the same thing. 15 kB compressed for one place, its data included.
+A place comes from `src/cities`: data for the streets, and a theme for the look. `src/games/degringolade/world.ts` joins it to the race; each file of `parts/` is one place in one light, 15 kB at most.
+The city draws the road, its barriers and all that stands beside it: 65,000 triangles at `high`, 40,000 at `medium`, 20,000 at `low`, 25 calls. The race draws kerbs, arrows, pads, ramps and the gantry 5 cm over that road (`road3d.ts`), then
+the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 calls. A line has bends of 20 m of radius at least, both ways, and no more than 300 m without one. A theme never changes the line, a width or a grip: one time is worth the other.
 
 **What we take, and what is ours.** The owner's favourite racers of the genre were studied for their principles. In ten lines:
 

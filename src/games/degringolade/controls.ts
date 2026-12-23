@@ -11,6 +11,8 @@ export const VIEW = { width: 336, height: 494 };
 export const THUMB = { px: 58, notch: 50, leave: 14 };
 export interface Button { x: number; y: number; r: number }
 const KEYS_RAMP = 9;
+/** Steps of a flick at most, and of the short slide that it gives. */
+const FLICK = { most: 12, slide: 36 };
 
 export interface Wheel {
   /** Where the thumb was put down, and its pull from -1 to 1. Null when no thumb steers. */
@@ -33,6 +35,8 @@ export function createWheel(): Wheel {
   let [anchor, x, y] = [0, 0, 0];
   let slider = -1;
   let long = 0;
+  let down = 0;
+  let flick = 0;
   let sliding = false;
   let used = false;
   let keys = 0;
@@ -69,7 +73,7 @@ export function createWheel(): Wheel {
         else if (thumb < 0) {
           thumb = finger;
           [anchor, x, y] = [event.x, event.x, event.y];
-          long = 0;
+          long = down = flick = 0;
           sliding = false;
         }
         return;
@@ -77,6 +81,7 @@ export function createWheel(): Wheel {
       if (finger === slider && phase !== 'move') slider = -1;
       if (finger !== thumb) return;
       if (phase !== 'move') {
+        if (phase === 'up' && down < FLICK.most && Math.abs(x - anchor) > THUMB.notch) flick = Math.sign(x - anchor) * FLICK.slide;
         thumb = -1;
         sliding = false;
         return;
@@ -89,7 +94,13 @@ export function createWheel(): Wheel {
       if (arrow !== 0 && keys * arrow < 0) keys = 0; // the other side starts from the middle
       keys += clamp(arrow - keys, -KEYS_RAMP / 60, KEYS_RAMP / 60);
       let pull = keys;
+      if (flick !== 0) {
+        // A quick flick to one side: a short slide, that lets go by itself.
+        pull = Math.sign(flick);
+        flick -= pull;
+      }
       if (thumb >= 0) {
+        down++;
         const way = x - anchor;
         pull = clamp(way / THUMB.px, -1, 1);
         long = Math.abs(way) > THUMB.notch ? long + 1 : 0;
@@ -102,7 +113,7 @@ export function createWheel(): Wheel {
         } else if (sliding && Math.abs(way) < THUMB.leave) sliding = false;
       }
       command.pull = Math.round(pull * 100);
-      command.slide = sliding || slider >= 0 || held.primary > 0;
+      command.slide = flick !== 0 || sliding || slider >= 0 || held.primary > 0;
       command.use = used;
       command.held = thumb >= 0 || slider >= 0 || held.primary > 0 || arrow !== 0;
       used = false;
