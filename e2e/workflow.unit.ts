@@ -1,6 +1,7 @@
 // The rules that the CI workflow must keep: main requires its two statuses `check` and `browser`.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { ids } from './catalogue';
@@ -89,6 +90,51 @@ test.each([
   const check = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs, null, 2), RUNS: runs }, stdio: 'pipe' });
   if (passes) expect(check).not.toThrow();
   else expect(check).toThrow();
+});
+
+test('the lines for the host come first in the notes, as data; without them, no release', () => {
+  const parts = jobsOf(release);
+  expect(parts.get('build')).toMatch(/- id: notes\n {8}run: node scripts\/notes\.mjs\n {8}env:\n.*\n {6}- run: npm ci\n/);
+  const [, script] = /run: \|\n([\s\S]*)$/.exec(parts.get('publish')!)!;
+  const directory = mkdtempSync(join(tmpdir(), 'stp-games-publish-'));
+  try {
+    const bin = join(directory, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), '#!/bin/bash\nprintf "%s\\n" "$@" > called\n');
+    chmodSync(join(bin, 'gh'), 0o755);
+    const publish = (NOTES: string) => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+      cwd: directory, stdio: 'pipe',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GITHUB_REPOSITORY: 'owner/name' },
+    });
+    for (const missing of ['', 'null', 'not JSON']) expect(() => publish(missing), missing).toThrow();
+    expect(existsSync(join(directory, 'called'))).toBe(false);
+
+    const lines = 'A game: $(touch hacked) `touch hacked` "; touch hacked; "\n--draft \\n %s $HOME\n\'EOF\' é';
+    publish(JSON.stringify(lines));
+    expect(readFileSync(join(directory, 'notes.md'), 'utf8'))
+      .toBe(`${lines}\n\nHow to verify this version: https://github.com/owner/name/blob/abc/docs/RELEASE.md\n\nEvery game was played in a browser by the-run\n`);
+    const args = readFileSync(join(directory, 'called'), 'utf8');
+    expect(args).toContain('--notes-file\nnotes.md\n--generate-notes\n');
+    expect(args).not.toContain('hacked');
+    expect(existsSync(join(directory, 'hacked'))).toBe(false);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('no workflow puts an expression inside a command', () => {
+  for (const file of readdirSync(directory)) {
+    const lines = readFileSync(join(directory, file), 'utf8').split('\n');
+    // The steps of a job. The lines of a block are those further to the right than its key.
+    const commands = lines.flatMap((line, i) => {
+      const [, before] = /^( {6}- | {8})run: /.exec(line) ?? [];
+      if (before === undefined) return [];
+      const end = lines.findIndex((next, j) => j > i && next.trim() !== '' && /^ */.exec(next)![0].length <= before.length);
+      return [lines.slice(i, end < 0 ? undefined : end).join('\n')];
+    });
+    expect(commands.length, file).toBeGreaterThan(0);
+    for (const command of commands) expect(command, file).not.toContain('${{');
+  }
 });
 
 test('every job that plays has its games, so its limit', () => {

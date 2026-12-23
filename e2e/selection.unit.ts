@@ -12,7 +12,7 @@ const change = (...files: string[]): Change[] => files.map((file) => ({ file }))
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 
 test('a pull request that stays inside its games plays them and the witness', () => {
-  const { games, reason } = select(ids, change('src/games/cascade/rules.ts', 'src/games/cascade/art/ball.css', 'README.md', 'docs/CORE_API.md', 'src/shell/games.test.ts'), none);
+  const { games, reason } = select(ids, change('src/games/cascade/rules.ts', 'src/games/cascade/art/ball.css', 'src/games/cascade/checks.json', 'README.md', 'docs/CORE_API.md', 'docs/releases/1.2.3.md'), none);
   expect(games).toEqual([WITNESS, 'cascade']);
   expect(reason).toBe('changed games: cascade; the witness');
   expect(select(ids, change('src/games/cascade/rules.ts', 'src/games/serpent/view.ts'), none).games).toEqual([WITNESS, 'cascade', 'serpent']);
@@ -21,7 +21,7 @@ test('a pull request that stays inside its games plays them and the witness', ()
 
 test.each([
   'src/core/input.ts', 'src/gl/renderer.ts', 'src/gl3d/camera.ts', 'src/ergo/check.ts', 'src/shell/App.tsx', 'src/shell/catalogue/existingGames.ts', 'src/pwa/sw.js',
-  'src/main.tsx', 'src/new/file.ts', 'src/core/input.test.ts', 'e2e/driver.ts', 'e2e/selection.ts', 'e2e/cost.ts', 'e2e/known-defects.ts', 'index.html', 'public/icons/icon.svg',
+  'src/main.tsx', 'src/new/file.ts', 'src/core/input.test.ts', 'e2e/driver.ts', 'e2e/selection.ts', 'e2e/cost.ts', 'e2e/checks.ts', 'src/shell/games.test.ts', 'index.html', 'public/icons/icon.svg',
   'scripts/release.mjs', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'playwright.config.ts', '.nvmrc', '.github/workflows/ci.yml', '.gitignore',
   'unknown', 'other/README.md', 'src/games/README.md', 'src/games/shared.ts', 'src/games/removed/index.ts',
 ])('a change of %s plays every game', (file) => {
@@ -37,24 +37,39 @@ test('a game used by other code counts as common', () => {
   expect(select(ids, change('src/games/cascade/rules.ts'), new Set(['cascade']))).toEqual({ games: ids, reason: 'every game: other code uses cascade' });
 });
 
-test('a list may change with its game only', () => {
-  const costs = read('e2e/cost.ts');
-  const defects = read('e2e/known-defects.ts');
-  const play = (file: string, before: string, after: string, game = 'petit-saut') => {
+test('a change of the version alone plays the witness; with any other one beside it, every game', () => {
+  const play = (file: string, after: string, before = read(file)) => {
     expect(after).not.toBe(before);
-    return select(ids, [...change(`src/games/${game}/rules.ts`), { file, before, after }], none).games;
+    return select(ids, [...change('docs/releases/99.0.0.md'), { file, before, after }], none).games;
   };
-  const few = [WITNESS, 'petit-saut'];
-  expect(play('e2e/cost.ts', costs, costs.replace("'petit-saut': 40", "'petit-saut': 45"))).toEqual(few);
-  expect(play('e2e/cost.ts', costs.replace("  'petit-saut': 40,\n", ''), costs)).toEqual(few);
-  expect(play('e2e/known-defects.ts', defects, defects.replace('signs of the distance at 11 px', 'none'))).toEqual(few);
-  expect(play('e2e/known-defects.ts', defects, defects.replace(/ {2}'petit-saut': \{[^}]*\},\n/, ''))).toEqual(few);
-  // The line of another game, the code beside the lists, a second statement on the line, or a version that is missing.
-  expect(play('e2e/cost.ts', costs, costs.replace('course: 115', 'course: 116'))).toEqual(ids);
-  expect(play('e2e/cost.ts', costs, costs.replace('WORKERS = 2', 'WORKERS = 3'))).toEqual(ids);
-  expect(play('e2e/cost.ts', costs, costs.replace("'petit-saut': 40,", "'petit-saut': 40, course: 1,"))).toEqual(ids);
-  expect(play('e2e/known-defects.ts', defects, defects.replace('squares of 33 px', 'none'))).toEqual(ids);
-  expect(play('e2e/cost.ts', '', costs)).toEqual(ids);
+  const bump = (text: string) => text.replaceAll(`"version": "${JSON.parse(read('package.json')).version}"`, '"version": "99.0.0"');
+  const main = bump(read('package.json'));
+  const lock = bump(read('package-lock.json'));
+  expect(play('package.json', main)).toEqual([WITNESS]);
+  expect(play('package-lock.json', lock)).toEqual([WITNESS]);
+  expect(select(ids, [{ file: 'package.json', before: read('package.json'), after: main }, ...change('src/games/cascade/rules.ts')], none).games).toEqual([WITNESS, 'cascade']);
+
+  // A second change, seen or hidden.
+  const hidden: [string, string][] = [
+    ['package.json', main.replace('"vite build"', '"vite build --debug"')],
+    ['package.json', main.replace('  "scripts": {', '  "scripts": {},\n  "scripts": {')], // twice the same key: the last one wins, so the content seems the same
+    ['package.json', main.replace('"preact": "', '"preact": "^')],
+    ['package.json', main.replace('"version": "99.0.0"', '"version": "99.0.0 || evil"')],
+    ['package.json', main.replace('"version": "99.0.0"', '"version": ["99.0.0"]')],
+    ['package.json', main.replace('  "version": "99.0.0",\n', '')],
+    ['package.json', main.trimEnd()],
+    ['package.json', 'not JSON'],
+    ['package-lock.json', lock.replace(/("node_modules\/preact": \{\n\s+"version": ")[^"]+/, '$19.9.9')],
+    ['package-lock.json', lock.replace(/"integrity": "sha512-./, '"integrity": "sha512-_')],
+    ['package-lock.json', lock.replace(/"resolved": "https:\/\/registry\.npmjs\.org/, '"resolved": "https://example.org')],
+  ];
+  for (const [file, after] of hidden) {
+    expect(after).not.toBe(file === 'package.json' ? main : lock);
+    expect(play(file, after), after.slice(0, 200)).toEqual(ids);
+  }
+  // A version that is missing, and the same change in another file.
+  expect(select(ids, [{ file: 'package.json', after: main }], none).games).toEqual(ids);
+  expect(select(ids, [{ file: 'tsconfig.json', before: read('package.json'), after: main }], none).games).toEqual(ids);
 });
 
 test('the common games come from the imports', () => {

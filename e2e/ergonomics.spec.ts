@@ -3,13 +3,12 @@ import type { Page } from '@playwright/test';
 import type { FrameReport } from '../src/ergo/ergo';
 import { boardShrink, type Size } from '../src/ergo/page';
 import { isNew, type Observation, summarise } from '../src/ergo/summary';
-import { ids, type View, viewsOf } from './catalogue';
+import { ids, KNOWN, type View, viewsOf } from './catalogue';
 import { FILM } from './cost';
 import { Driver, settled, within } from './driver';
 import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
-import { KNOWN } from './known-defects';
 import { requested, runsOnce, WITNESS } from './selection';
 
 /** The same games as the game check: see selection.ts. */

@@ -7,6 +7,7 @@ import { FIELD_HEIGHT, type Pad, padBox, VIEW } from './layout';
 import { createPalette } from './palette';
 import { BONUSES, PILOTS } from './rules';
 import { en, fr } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 3) => module.create(createTestContext({ seed, meta, options }));
@@ -212,4 +213,8 @@ it('updates in far less than 4 ms', () => {
   // The very longest ones are pauses of the machine, not of the game.
   expect(times[Math.floor(times.length * 0.999)]).toBeLessThan(4);
   expect(FIELD_HEIGHT).toBeLessThan(VIEW.height);
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('very-lively');
 });

@@ -10,8 +10,18 @@ One version is one GitHub release, built by [`release.yml`](../.github/workflows
 
 ## Publish a version
 
-1. In a pull request, run `npm version 0.2.0 --no-git-tag-version`. Merge it into `main`.
+1. In a pull request, run `npm version 0.2.0 --no-git-tag-version` and write `docs/releases/0.2.0.md` (below). Merge it into `main`.
+   The browser plays the witness only for these files; the run of `main` then plays every game.
 2. In Actions, run **Release** on `main`: it creates the tag. Pushing the tag `v0.2.0` on that commit does the same.
+
+`docs/releases/<version>.md` is for the host. It has three lines, in this order, and nothing else:
+
+1. what changes;
+2. what must be seen in the browser once the version is served;
+3. whether the data saved on the devices changes form.
+
+They come first in the notes of the release, as they are written. One new file for each version, never a shared one. A unit test fails when the version of `package.json` has no such file, and the
+release stops before the build when it is missing or does not have three lines.
 
 Types, unit tests and the build always run first. Then every game must have been played in a browser, in one of two ways:
 

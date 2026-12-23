@@ -1,35 +1,18 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
-import type { Energy, GameModule } from '../core/contract';
+import type { GameModule } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { existingGames } from './catalogue/existingGames';
-import { categoriesOf, energyOf, playedAs } from './catalogue/organise';
+import { categoriesOf } from './catalogue/organise';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
-});
-
-it('knows which games are lively', () => {
-  const metas = Object.values(modules).map(({ meta }) => meta);
-  const of = (energy: Energy) => metas.filter((meta) => energyOf(meta) === energy).map(({ id }) => id).sort();
-  expect(of('very-lively')).toEqual(['cascade', 'course', 'petit-saut']);
-  expect(of('lively')).toEqual(['briques', 'envahisseurs', 'labyrinthe', 'serpent']);
-  // At a constant speed, Cascade is less so.
-  const cascade = metas.find(({ id }) => id === 'cascade')!;
-  expect(energyOf(playedAs(cascade, { pace: 'calm' }))).toBe('lively');
-  expect(energyOf(playedAs(cascade, { pace: 'progressive' }))).toBe('very-lively');
-  // Without an end, the night of the lanterns is more so.
-  const night = metas.find(({ id }) => id === 'envahisseurs')!;
-  expect(energyOf(playedAs(night, { nuit: 'fete' }))).toBe('lively');
-  expect(energyOf(playedAs(night, { nuit: 'sansfin' }))).toBe('very-lively');
-  // Declared by each game or in the shared file, never guessed.
-  for (const meta of metas) expect(meta.energy ?? existingGames[meta.id]?.energy, meta.id).toBeDefined();
 });
 
 const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
@@ -58,6 +41,11 @@ for (const [path, module] of Object.entries(modules)) {
           expect(other!.when, `${option.id}: chained when`).toBeUndefined();
         }
       }
+    });
+
+    // The level itself is in the tests of the game: this file names no game, so a new one never edits it.
+    it('says how lively it is, itself or in the shared file: it is never guessed', () => {
+      expect(meta.energy ?? existingGames[meta.id]?.energy).toBeDefined();
     });
 
     it('has known categories, each one once', () => {

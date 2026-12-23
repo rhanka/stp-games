@@ -18,8 +18,8 @@ game with the status text and the actions played under them. The table is also i
 | Every day at 07:23 UTC | all |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given |
 
-A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, `src/shell/games.test.ts`, or the entry of a changed game
-in `e2e/cost.ts` or `e2e/known-defects.ts`. Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
+A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, or `package.json` and `package-lock.json` with
+another `"version"` of the project and no other difference (the release needs the full run of `main` anyway). Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
 and a game whose files are imported by other code (`commonGames` reads the imports). The summary of the job `plan` gives the reason.
 
 What is proved where:
@@ -109,8 +109,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Game check, per view: phone, desktop | 18 + 11 | 31 + 19 |
 | The same for a 3D view, on top | | 19 + 9 |
 | Full round, for a game with a script | 8 to 16 | 20 |
-| Full round of the kart race | 105 | 115 |
-| Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 50, 40, 30 |
+| Longer full round | | `round` in `src/games/<id>/checks.json` |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
@@ -121,8 +120,9 @@ A unit test computes the sums below from them, and fails when this page does not
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
-A round longer than usual is in `LONG_ROUNDS`. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
-covered. A script that raises its time limit without being in that list counts for 200 s.
+A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
+number comes from; replace an estimate after the first run. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
+covered. A script that raises its time limit without saying how long it is counts for 200 s.
 The tests needed once run in the job of the witness. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
@@ -135,10 +135,16 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
 
-The 20 games of December 2026 take 16 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
+This page has no figure that changes with each game. These commands print the present ones, jobs, games and seconds; they need Node 22.18 or later, and no installation (the Node of some Linux distributions is built without the reading of TypeScript):
 
-**A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs; 14 to 15 for the five games with a long round. The merge then puts it online in 2 to 3 minutes (Pages).
-The jobs wait longer when other runs use the 20 places: the run of `main` takes 16 of them.
+```sh
+node e2e/plan.ts                        # every game
+GAMES=aligne-4,serpent node e2e/plan.ts # a pull request on serpent, with the witness
+STEPS=check node e2e/plan.ts            # a release that plays every game itself
+```
+
+**A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge then puts it online in 2 to 3 minutes (Pages).
+The jobs wait longer when other runs use the 20 places: the run of `main` can take all of them.
 
 Not worth a cache or a shared build, from the logs of run 51208258655: the build takes 0.2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest of the
 installation, 9 to 28 s, is system packages.
@@ -154,8 +160,8 @@ The jobs are small enough for each step to end before its limit on a slow runner
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
-3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 20 games take
-5 jobs, the longest one with 269 s of tests, or 430 s on a slow runner. They are skipped when a run of CI on `main` already proves the commit.
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
+They are skipped when a run of CI on `main` already proves the commit.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
 A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.

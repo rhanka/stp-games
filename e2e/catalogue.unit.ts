@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
-import { checkSpecs, directory, ids, scriptOf, shapeOf, viewsOf } from './catalogue';
-import { FILM, LONG_ROUNDS, ONCE } from './cost';
-import { KNOWN } from './known-defects';
+import { checkSpecs, directory, ids, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, viewsOf } from './catalogue';
+import { readChecks } from './checks';
+import { FILM, ONCE } from './cost';
 import { WITNESS } from './selection';
 import base from '../playwright.config';
 
@@ -15,9 +15,11 @@ test.each(ids)('%s has a view3d.ts exactly when it offers the option vue', async
   expect(labels ?? [null]).toEqual(viewsOf(id));
 });
 
-test('every known defect belongs to a game, and says what it is', () => {
-  expect(Object.keys(KNOWN).filter((id) => !ids.includes(id))).toEqual([]);
-  for (const [id, own] of Object.entries(KNOWN)) for (const [kind, text] of Object.entries(own)) expect(text.length, `${id}, ${kind}`).toBeGreaterThan(10);
+test.each(ids)('the tables hold what %s says of itself', (id) => {
+  const { round, known } = readChecks(join(directory, id, 'checks.json'));
+  expect(LONG_ROUNDS[id]).toBe(round?.seconds);
+  expect(KNOWN[id]).toEqual(known);
+  if (round) expect(shapeOf(id)).toMatchObject({ script: true, long: round.seconds });
 });
 
 // If it is renamed, it must be replaced there: it carries the tests that run once, which would be skipped in silence.
@@ -26,8 +28,7 @@ test('the witness exists, with the script that the ratings need', () => {
   expect(existsSync(scriptOf(WITNESS))).toBe(true);
 });
 
-test('the costs name real games and real files', () => {
-  expect(Object.keys(LONG_ROUNDS).filter((id) => !shapeOf(id).script)).toEqual([]);
+test('the costs name real files', () => {
   expect(Object.keys(ONCE).filter((file) => !existsSync(join(import.meta.dirname, file)))).toEqual([]);
 });
 

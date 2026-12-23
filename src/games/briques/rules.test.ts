@@ -37,6 +37,7 @@ import {
   type BrickEvent,
   type GameState,
 } from './rules';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const EPS = 1e-6;
 
@@ -549,4 +550,8 @@ describe('game instance, 2D view', () => {
     expect(game.outcome.value?.message).toContain('partie');
     expect(typeof game.outcome.value?.score).toBe('number');
   }, 60_000);
+});
+
+it('is lively for the time limits', () => {
+  expect(energyOf(gameModule.meta)).toBe('lively');
 });

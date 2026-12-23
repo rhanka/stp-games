@@ -7,10 +7,13 @@ export const WITNESS = 'aligne-4';
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
-/** Read by nobody in the browser: the unit tests, always complete, check them. games.test.ts lists the games by energy. */
-const HARMLESS = /^(docs\/|[^/]+\.md$|src\/shell\/games\.test\.ts$)/;
-/** Shared files where a game has its own entry. plan.ts gives both versions of them: only the entries of the changed games may differ. */
-export const LISTS = ['e2e/cost.ts', 'e2e/known-defects.ts'];
+/** Read by nobody in the browser: the unit tests, always complete, check them. */
+const HARMLESS = /^(docs\/|[^/]+\.md$)/;
+/**
+ * Files that may change their version alone, for a release: the release needs the proof of main, where every game is played, anyway.
+ * plan.ts gives both versions of them.
+ */
+export const VERSIONED = ['package.json', 'package-lock.json'];
 
 /** A job plays at most this long, at the cost of cost.ts, as long as the account can run all the jobs at once. */
 export const QUICK_SECONDS = 420;
@@ -43,16 +46,31 @@ export function requested(value: string | undefined, ids: readonly string[]): st
 
 export interface Change {
   file: string;
-  /** The two versions of a file of LISTS. */
+  /** The two versions of a file of VERSIONED. */
   before?: string;
   after?: string;
 }
 
 const gameOf = (file: string) => /^src\/games\/([^/]+)\/./.exec(file)?.[1];
 
-/** A list without the entries of these games: `  'id': 40,` on one line, or `  id: {` down to `  },`. */
-function without(text: string, games: readonly string[]) {
-  return games.reduce((rest, id) => rest.replace(new RegExp(`^ {2}(['"]?)${id}\\1: (?:\\{\\n(?: {4}.*\\n)*? {2}\\}|\\d+),\\n`, 'gm'), ''), text);
+/** The file with the version of the project replaced, or null when another change could hide in it: a key written twice, an unusual layout. */
+function withoutVersion(text: string): string | null {
+  try {
+    const data = JSON.parse(text);
+    const write = () => `${JSON.stringify(data, null, 2)}\n`;
+    if (write() !== text) return null;
+    // The lock file repeats it in its first package, the project itself.
+    for (const own of [data, data.packages?.['']]) if (typeof own?.version === 'string' && /^\d+\.\d+\.\d+$/.test(own.version)) own.version = '0.0.0';
+    return write();
+  } catch {
+    return null;
+  }
+}
+
+function onlyVersion({ file, before, after }: Change): boolean {
+  if (!VERSIONED.includes(file) || before === undefined || after === undefined) return false;
+  const rest = withoutVersion(before);
+  return rest !== null && rest === withoutVersion(after);
 }
 
 /**
@@ -78,19 +96,20 @@ export function commonGames(ids: readonly string[], sources: readonly { file: st
 }
 
 /**
- * Games of a run. Only a change that stays inside the directories of some games is limited to them, with the witness; anything else, known or
- * not, plays every game. `changes` is null when there is no comparison. `common` comes from commonGames.
+ * Games of a run. Only a change that stays inside the directories of some games is limited to them, with the witness, whatever
+ * the docs and the version of the project become; anything else, known or not, plays every game. `changes` is null when there is no comparison. `common` comes from commonGames.
  */
 export function select(ids: readonly string[], changes: readonly Change[] | null, common: ReadonlySet<string>): Selection {
   const every = (why: string): Selection => ({ games: [...ids], reason: `every game: ${why}` });
   if (!changes?.length) return every('no comparison');
   const touched = new Set(changes.map(({ file }) => gameOf(file)));
   const changed = ids.filter((id) => touched.has(id));
-  for (const { file, before, after } of changes) {
+  for (const change of changes) {
+    const { file } = change;
     const id = gameOf(file);
     if (id && common.has(id)) return every(`other code uses ${id}`);
     if (HARMLESS.test(file) || (id && ids.includes(id))) continue;
-    if (LISTS.includes(file) && before && after && without(before, changed) === without(after, changed)) continue;
+    if (onlyVersion(change)) continue;
     return every(`${file} changed`);
   }
   return { games: ids.filter((id) => id === WITNESS || touched.has(id)), reason: `changed games: ${changed.join(', ') || 'none'}; the witness` };

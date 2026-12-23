@@ -15,6 +15,7 @@ import {
 import { createStage } from './stage';
 import { fr } from './texts';
 import { worldOf as dataOf, WORLDS } from './worlds';
+import { energyOf } from '../../shell/catalogue/organise';
 
 beforeEach(() => progress.erase());
 
@@ -772,4 +773,8 @@ describe('full rounds of the browser test', () => {
       expect([world.hog.row, world.end]).toEqual([1, null]);
     }
   });
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('very-lively');
 });

@@ -30,6 +30,7 @@ jobs:
       commit: ${{ steps.version.outputs.commit }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
       shards: ${{ steps.plan.outputs.shards }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       # The whole history and the tags, for the checks of the next step.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,6 +65,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      # The three lines for the host. Without them, nothing is built.
+      - id: notes
+        run: node scripts/notes.mjs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
       - run: npm ci
       # Types, tests, then the only build of this workflow.
       - run: npm run check
@@ -210,13 +216,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
           COMMIT: ${{ needs.build.outputs.commit }}
+          # One JSON string, written by scripts/notes.mjs. Data only: it goes through this variable and a file, never through a command.
+          NOTES: ${{ needs.build.outputs.notes }}
           PLAYED: ${{ needs.proof.outputs.run || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
         run: |
+          {
+            jq --raw-output --exit-status strings <<< "$NOTES"
+            printf '\n%s\n' "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md" \
+              "Every game was played in a browser by $PLAYED"
+          } > notes.md
           gh release create "v$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$COMMIT" \
             --title "v$VERSION" \
-            --notes "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md
-
-          Every game was played in a browser by $PLAYED" \
+            --notes-file notes.md \
             --generate-notes

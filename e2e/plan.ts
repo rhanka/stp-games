@@ -6,7 +6,7 @@ import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ids, shapeOf } from './catalogue.ts';
 import { runSeconds, STEPS } from './cost.ts';
-import { type Change, commonGames, LISTS, requested, select, split } from './selection.ts';
+import { type Change, commonGames, requested, select, split, VERSIONED } from './selection.ts';
 
 const odd = ids.filter((id) => !/^[a-z0-9-]+$/.test(id));
 if (odd.length > 0) throw new Error(`Directory names must match [a-z0-9-]+: ${odd.join(', ')}`);
@@ -22,7 +22,7 @@ function changes(base: string | undefined): Change[] | null {
   if (!base || /^0+$/.test(base)) return null;
   try {
     return git('diff', '--name-only', '--no-renames', '-z', '--end-of-options', base, 'HEAD').split('\0').filter(Boolean).map((file) =>
-      (LISTS.includes(file) ? { file, before: git('show', `${base}:${file}`), after: git('show', `HEAD:${file}`) } : { file }));
+      (VERSIONED.includes(file) ? { file, before: git('show', `${base}:${file}`), after: git('show', `HEAD:${file}`) } : { file }));
   } catch {
     console.log(`No comparison with ${base}: every game is played`);
     return null;
