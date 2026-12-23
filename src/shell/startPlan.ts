@@ -26,34 +26,39 @@ const PLATE = 11;
 
 const isScale = ({ choices }: GameOption) => SCALES.some((scale) => scale.length === choices.length && scale.every((value, index) => choices[index].value === value));
 
+const isLevel = (option: GameOption) => option.rungs === true || isScale(option);
+
 /** More than three choices, or three with a long word, need several lines. */
 export const needsLines = ({ choices }: GameOption) => choices.length > 3 || (choices.length === 3 && choices.some(({ label }) => label.split(' ').some((word) => word.length > PLATE)));
 
-/** The level of a round, when it is easy, medium or hard. */
+/** The level of a round, when it is easy, medium or hard, or a rung of a ladder. */
 export interface Rank {
-  /** One to three: the stars of a round that is won. */
+  /** One to three: the stars of a round that is won. A ladder has none. */
   stars: number;
   label: string;
+  /** How many rungs, when the level is one of a ladder. */
+  rungs: number | null;
   /** The level just under it, to propose after a loss. */
   easier: { option: string; value: string; label: string } | null;
 }
 
 /** Null without such a level, or when two people play. */
 export function levelRank(meta: Pick<GameMeta, 'options' | 'parts'>, values: Readonly<Record<string, string>>): Rank | null {
-  const { level, ranked, waiting } = planStart(meta, values);
-  if (!level || !ranked || waiting) return null;
+  const { level, waiting } = planStart(meta, values);
+  if (!level || !isLevel(level) || waiting) return null;
   const index = level.choices.findIndex(({ value }) => value === values[level.id]);
   if (index < 0) return null;
   const under = level.choices[index - 1];
-  return { stars: index + 1, label: level.choices[index].label, easier: under ? { option: level.id, value: under.value, label: under.label } : null };
+  const rungs = level.rungs ? level.choices.length : null;
+  return { stars: rungs ? 0 : index + 1, label: level.choices[index].label, rungs, easier: under ? { option: level.id, value: under.value, label: under.label } : null };
 }
 
 export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'parts'>, values: Readonly<Record<string, string>>): StartPlan {
   const part = parts?.only ? null : options.find(({ id }) => id === parts?.option) ?? null;
   const own = options.filter((option) => option.id !== VIEW && option !== part);
   const applying = own.filter((option) => optionApplies(option, values));
-  const scale = applying.find(isScale);
-  const absent = scale ? undefined : own.find((option) => isScale(option) && !applying.includes(option));
+  const scale = applying.find(isLevel);
+  const absent = scale ? undefined : own.find((option) => isLevel(option) && !applying.includes(option));
   // Another way to play can have a list of its own, such as lessons: it takes the place of the levels.
   const list = absent && applying.find(({ when, choices }) => when && when.option === absent.when?.option && choices.length > 3);
   const waiting = !list && absent?.when?.value === COMPUTER;

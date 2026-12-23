@@ -74,6 +74,8 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
+  rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
 export interface GameContext {

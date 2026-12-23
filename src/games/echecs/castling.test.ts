@@ -187,7 +187,7 @@ describe('castling by the computer', () => {
     return false;
   };
 
-  it.each(['facile', 'moyen', 'difficile'].flatMap((niveau) => ['blancs', 'noirs'].map((camp) => ({ niveau, camp }))))(
+  it.each(['1', '4', '7', '10'].flatMap((niveau) => ['blancs', 'noirs'].map((camp) => ({ niveau, camp }))))(
     'happens from the starting position: $niveau, player with $camp', ({ niveau, camp }) => {
       const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
       expect(seeds.some((seed) => castles(camp, niveau, seed))).toBe(true);

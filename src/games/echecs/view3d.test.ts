@@ -1544,7 +1544,7 @@ describe('from 3D to 2D and back, in the round', () => {
 
   it('leaves the position, the chosen piece, the computer, the numbers of chance and the end as they were', () => {
     const story = (changes: boolean) => {
-      const game = start({ mode: 'ordinateur', camp: 'blancs', niveau: 'moyen' }, undefined, 5);
+      const game = start({ mode: 'ordinateur', camp: 'blancs', niveau: '7' }, undefined, 5);
       const flip = () => {
         if (!changes) return;
         const { selected, targets } = game;

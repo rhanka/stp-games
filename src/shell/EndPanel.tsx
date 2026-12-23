@@ -17,7 +17,7 @@ interface EndPanelProps {
   session: Session;
   minutes: RoundRules['minutes'];
   outcome: Outcome;
-  /** The level of the round, if it is easy, medium or hard. */
+  /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
   /** Starts a round at the level under this one. */
   onEasier(): void;
@@ -37,13 +37,14 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
   const won = result === 'won' && rank !== null;
   const under = result === 'lost' ? rank?.easier : null;
   const lower = easier ? under : null;
-  const names = [won && 'end-stars', 'end-title', won && 'end-level', 'end-message', minutes.reward.value && 'end-minutes'].filter(Boolean).join(' ');
+  const stars = won && rank.stars > 0;
+  const names = [stars && 'end-stars', 'end-title', won && 'end-level', 'end-message', minutes.reward.value && 'end-minutes'].filter(Boolean).join(' ');
   return (
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
-      <div class={won ? 'end-head' : 'end-head end-plain'}>
-        {won && <Stars id="end-stars" count={rank.stars} />}
+      <div class={stars ? 'end-head' : 'end-head end-plain'}>
+        {stars && <Stars id="end-stars" count={rank.stars} />}
         <h2 id="end-title" class="g-result" style={{ '--g-letters': texts[result].length }}>{texts[result]}</h2>
-        {won && <p id="end-level">{texts.level(rank.label)}</p>}
+        {won && <p id="end-level">{rank.rungs ? texts.rung(rank.label, rank.rungs) : texts.level(rank.label)}</p>}
         <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${score}.`}</span>}</p>
         <div class="end-notes">
           <RoundReward id="end-minutes" minutes={minutes} />
@@ -54,7 +55,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
         {under && (
           <label class="g-choice">
             <input type="checkbox" checked={easier} onChange={() => setEasier(!easier)} />
-            <span class="g-chip"><Pawn size="s" />{texts.easier(under.label)}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>
+            <span class="g-chip"><Pawn size="s" />{rank?.rungs ? texts.easierRung(under.label) : texts.easier(under.label)}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>
           </label>
         )}
         <RatingInvitation meta={meta} />
@@ -62,7 +63,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
           <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
           <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
-            <Icon name="again" /><span>{lower ? texts.replayEasier(lower.label) : texts.replay}</span>
+            <Icon name="again" /><span>{lower ? (rank?.rungs ? texts.replayRung : texts.replayEasier)(lower.label) : texts.replay}</span>
           </button>
         </div>
       </div>

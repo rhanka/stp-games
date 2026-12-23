@@ -15,7 +15,7 @@ import {
 } from './rules';
 import type { CreateSchool } from './parts/apprendre';
 import type { School } from './school';
-import { Search, type Level } from './search';
+import { RUNGS, Search, type Level } from './search';
 import {
   describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
 } from './texts';
@@ -98,7 +98,7 @@ export class ChessGame implements GameInstance, Scene {
     const { mode, niveau, camp, plateau, vue, camera, lecon } = ctx.options;
     this.match = new Match(fen);
     this.random = () => ctx.random();
-    this.level = niveau as Level;
+    this.level = Number(niveau);
     if (mode === 'apprendre') this.human = WHITE;
     else if (mode === 'duo') this.human = null;
     else if (camp === 'hasard') this.human = ctx.random() < 0.5 ? WHITE : BLACK;
@@ -127,7 +127,7 @@ export class ChessGame implements GameInstance, Scene {
     if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 8, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : MOVE_TIME)));
     this.school = mode === 'apprendre' ? this.createSchool(ctx.part as CreateSchool, lecon) : null;
     if (this.school) {
-      this.level = 'difficile';
+      this.level = RUNGS;
       this.written = signal(true);
       this.school.open();
       this.chapter = signal(this.school.chapter);

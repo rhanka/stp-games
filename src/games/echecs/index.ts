@@ -1,6 +1,7 @@
 import type { GameModule } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
+import { EARLIER_LEVELS, RUNGS } from './search';
 import { VIEW } from './layout';
 import { learn, lessonNames } from './texts';
 
@@ -37,13 +38,11 @@ const module: GameModule = {
       },
       {
         id: 'niveau',
-        label: 'Niveau de l’ordinateur',
-        choices: [
-          { value: 'facile', label: 'Facile' },
-          { value: 'moyen', label: 'Moyen' },
-          { value: 'difficile', label: 'Difficile' },
-        ],
-        default: 'facile',
+        label: 'Échelon : 1 débute, 10 est le plus fort',
+        choices: Array.from({ length: RUNGS }, (_, index) => ({ value: `${index + 1}`, label: `${index + 1}` })),
+        default: '1',
+        rungs: true,
+        was: EARLIER_LEVELS,
         when: { option: 'mode', value: 'ordinateur' },
       },
       {

@@ -76,6 +76,13 @@ it('gives one star for each step of the level, and the level under it', () => {
   expect(rank({ ...alone, niveau: 'facile' })).toMatchObject({ stars: 1, easier: null });
   expect(rank({ ...alone, niveau: 'moyen' })).toMatchObject({ stars: 2, easier: { option: 'niveau', value: 'facile' } });
   expect(rank({ ...alone, niveau: 'difficile' })).toMatchObject({ stars: 3, easier: { value: 'moyen' } });
+  // A rung of a ladder has its number, and no star.
+  const ladder = { ...option('niveau', ['1', '2', '3', '4'], { option: 'mode', value: 'ordinateur' }), rungs: true as const };
+  const rung = (values: Record<string, string>) => levelRank({ options: [options[0], ladder] }, values);
+  expect(rung({ ...alone, niveau: '3' })).toMatchObject({ stars: 0, rungs: 4, easier: { option: 'niveau', value: '2' } });
+  expect(rung({ ...alone, niveau: '1' })).toMatchObject({ rungs: 4, easier: null });
+  expect(rung({ mode: 'duo', niveau: '3' })).toBeNull();
+  expect(planStart({ options: [options[0], ladder] }, { mode: 'duo' })).toMatchObject({ level: { id: 'niveau' }, waiting: true });
   // Nobody has beaten a level when two people play, nor in a game without such a level.
   expect(rank({ mode: 'duo', niveau: 'moyen' })).toBeNull();
   expect(levelRank({ options: [option('taille', ['a', 'b', 'c'])] }, { taille: 'b' })).toBeNull();
