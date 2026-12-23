@@ -86,6 +86,25 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       knock(out, 300, 0.35);
     }),
   },
+  // A bubble, a fruit or a ship that goes: a drop of water that ends on a note.
+  pop: {
+    level: 0.28,
+    tuned: true,
+    steps: [0, 7, 4, 9, 2, 7],
+    make: sound(0.17, (out) => {
+      addGlide(out, frequencyOf(65), frequencyOf(72), 0.012, 1, 0.13);
+      chime(out, 84, 0.2, 0.08, 0.02);
+    }),
+  },
+  // Twice the same note, in the middle: "look", without haste.
+  warn: {
+    level: 0.3,
+    tuned: true,
+    make: sound(0.4, (out) => {
+      chime(out, 67, 1, 0.16);
+      chime(out, 67, 0.8, 0.2, 0.17);
+    }),
+  },
   step: {
     level: 0.34,
     tuned: true,

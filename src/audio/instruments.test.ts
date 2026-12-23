@@ -60,3 +60,12 @@ it.each(Object.entries(EFFECTS))('makes the effect %s: short, clean, without a c
   expect(samples.length / RATE).toBeLessThanOrEqual(1.5);
   expect(level).toBeLessThanOrEqual(0.5);
 });
+
+it.each(Object.entries(EFFECTS).filter(([, { tuned }]) => tuned))('keeps the effect %s in the major scale, whatever its turn', (_, { make, steps = [0] }) => {
+  const samples = make();
+  // Every quarter of a tone, from C3 to C7: a false note would be the strongest between two of the right ones.
+  const pitches = Array.from({ length: 97 }, (_, i) => 48 + i / 2);
+  const force = pitches.map((pitch) => strength(samples, frequencyOf(pitch)));
+  const strongest = pitches[force.indexOf(Math.max(...force))];
+  for (const step of steps) expect([0, 2, 4, 5, 7, 9, 11]).toContain((strongest + step) % 12);
+});
