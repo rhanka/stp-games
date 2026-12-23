@@ -32,6 +32,14 @@ export function ball(m: Mason, paint: Paint, at: V, radius: number, sides: numbe
     return [i === 0 || i === rings ? 0 : Math.cos(angle) * radius, Math.sin(angle) * radius * tall];
   }), sides);
 }
+/** Round clouds, far away, all around `middle`. */
+export function puffs(m: Mason, [x, , z]: V, paint: Paint): void {
+  m.use('matte', 0.25);
+  for (let i = 0; i < 9; i++) for (let k = 0; k < 4; k++) {
+    const angle = (i / 9) * Math.PI * 2 + 0.1 + k * 0.045;
+    ball(m, paint, [x + Math.sin(angle) * 900, 175 + (i % 3) * 45 + Math.sin(k * 2) * 6, z - Math.cos(angle) * 900], 26 + 14 * Math.sin(((k + 0.5) / 4) * Math.PI), 7, 0.7);
+  }
+}
 export const ballLamp: Lamp = ({ m, detail, at, edge }, s, side) => {
   const [x, y, z] = at(s, side * (edge(s, side) + 0.9), 0.1);
   m.base = [x, y, z];

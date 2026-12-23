@@ -26,6 +26,10 @@ export interface Place {
   readonly plots: readonly Plot[];
   readonly landmarks: readonly Landmark[];
   readonly monuments: Readonly<Record<string, Monument>>;
+  /** A place that is no town builds its own road and sides: what to draw for a stretch, in small tasks. */
+  readonly build?: (site: Site) => (() => void)[];
+  /** And its own horizon, in place of the towers: once for the whole place. */
+  readonly far?: (site: Site) => void;
     /** For each piece of the circuit, the pieces that one sees from it. */
   readonly sees: readonly (readonly number[])[];
 }
