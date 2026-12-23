@@ -1,7 +1,7 @@
 /** Gathers the defects of many frames into one report for the browser job. Pure. */
 import { type Defect, type DefectKind, TO_REVIEW } from './check';
 
-/** Defects that the owner knows, by game and by kind, with a few words: see e2e/known-defects.ts. */
+/** Defects that the owner knows, by game and by kind, with a few words: see `known` in src/games/<id>/checks.json. */
 export type KnownDefects = Readonly<Record<string, Partial<Record<DefectKind, string>>>>;
 
 /** The defects of one frame, with what the player was doing. */
@@ -78,7 +78,7 @@ export function toMarkdown(games: readonly GameSummary[], blocking: boolean): st
   const lines = [
     '', '## Ergonomics', '',
     blocking ? 'A new defect fails the build; a known one or an entry to review does not.' : 'Report only: nothing here fails the build.',
-    'Lengths are in CSS px at 360 x 640, positions in logical units. The rules are in docs/ERGONOMICS.md, the known defects in e2e/known-defects.ts.', '',
+    'Lengths are in CSS px at 360 x 640, positions in logical units. The rules are in docs/ERGONOMICS.md, the known defects of a game in its checks.json.', '',
     '| Game | New | Known | To review | Known, not seen | Frames checked | Not covered |', '| --- | ---: | ---: | ---: | --- | --- | --- |',
     ...sorted.map((summary) => {
       const { defects, frames, notCovered, unseen } = summary;

@@ -4,6 +4,9 @@ import { cardRect, firstStone, stoneX, VIEW } from './layout';
 import { canFinish, cardsLeft, createRound, hop, isCrossed, type Level } from './rules';
 import { texts } from './texts';
 
+/** Seconds of play that the script takes at most, with its touches: measured by e2e/plays.unit.ts. */
+export const SECONDS = 45;
+
 export interface Tap {
   /** Shares of the canvas. */
   x: number;

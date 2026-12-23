@@ -88,7 +88,7 @@ export function createView3D(state: GameState, effects: Effects, aim: Aim): View
     for (let i = 0; i < 7; i++) {
       const angle = (i * 2 * Math.PI) / 7 + x;
       const side = 0.2 * (1 - t) + 0.03;
-      r3.box(x + Math.sin(angle) * wide * 0.75, 0.1 + (1.5 + (i % 3) * 0.35) * Math.sin(Math.PI * t), z + Math.cos(angle) * wide * 0.75, side, side * 1.5, side, p.foam);
+      r3.box(x + Math.sin(angle) * wide * 0.75, 0.1 + (1.5 + (i % 3) * 0.35) * Math.sin(Math.PI * t), z + Math.cos(angle) * wide * 0.75, side, side * 1.5, side, p.foam, 0);
     }
   };
 
@@ -107,7 +107,7 @@ export function createView3D(state: GameState, effects: Effects, aim: Aim): View
       const side = 0.15 * (1 - t) + 0.02;
       for (let i = 0; i < 8; i++) {
         const angle = (i * Math.PI) / 4 + x;
-        r3.box(sx + Math.sin(angle) * way, sy + Math.cos(angle) * way, sz + 0.3 + (i % 3) * 0.2 * t, side, side, side, i % 2 ? p.white : CREATURES[kind].rim);
+        r3.box(sx + Math.sin(angle) * way, sy + Math.cos(angle) * way, sz + 0.3 + (i % 3) * 0.2 * t, side, side, side, i % 2 ? p.white : CREATURES[kind].rim, 0);
       }
       r3.sphere(sx, sy, sz, 0.47 + 0.25 * t, withAlpha(CREATURES[kind].rim, 0.35 * (1 - t)));
     }

@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
 import type { Theme } from '../../gl/types';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { boardGeom, buttonRects, hitButton, pointAt, VIEW } from './layout';
 import type { BoardGeom } from './layout';
 import { FREE_LEVEL, levelById, LEVELS } from './levels';
@@ -963,7 +964,7 @@ function create(ctx: GameContext): GameInstance {
       });
     }
     drawHud(r, palette, hudInfo);
-    drawButtons(r, T, mode, pressedButton, kbFocus === 'board' ? null : kbFocus);
+    drawButtons(r, palette, T, mode, pressedButton, kbFocus === 'board' ? null : kbFocus);
   };
 
   setLevel(levelId);
@@ -990,5 +991,5 @@ function create(ctx: GameContext): GameInstance {
   return game;
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = { meta, create, scene: SceneRenderer };
 export default module;

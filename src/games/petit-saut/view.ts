@@ -5,12 +5,17 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
+import { isHat, wearing } from './art/hats';
+import { chapterAt } from './chapters';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
 import type { Rig, Twin } from './art/twin';
+import { isTrail } from './effects';
 import { HERO_IDS, type HeroId } from './heroes';
+import { HAT_IDS, type HatId, type TrailId } from './path';
+import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
 import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
-import { HEADING, HEIGHTS, type Stage } from './stage';
+import { HEADING, HEIGHTS, LAMP, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
@@ -45,6 +50,10 @@ const paintSprite = (sprite: Sprite, colorOf: (letter: string) => Color, shade: 
   colors: sprite.letters.map((letter, i) => (sprite.tops[i] ? colorOf(letter) : mix(colorOf(letter), shade, 0.2))),
 });
 
+/** The picture of one thing, or of a whole hero. */
+export const pictureOf = (drawing: Twin | Rig, facing: Facing, colorOf: (letter: string) => Color, shade: Color): Painted =>
+  paintSprite(spriteOf(readVoxels('body' in drawing ? viewsOf(drawing) : drawing.cubes), facing), colorOf, shade);
+
 /** Draws a picture with its feet on `x`, `y`. The runs overlap a little, so that no gap shows between them. */
 export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, y: number, cube = CUBE, turn = 0): void {
   const { runs, height } = sprite;
@@ -66,24 +75,27 @@ export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, 
 }
 
 const FACINGS: readonly Facing[] = ['down', 'right', 'up', 'left'];
-const FORMS = ['plain', 'rolled', 'dark'] as const;
+/** `capless`: the hat alone is dark, since it is not open yet. */
+const FORMS = ['plain', 'rolled', 'dark', 'capless'] as const;
 
 /** Pictures of the heroes, made when they are first shown. A dark one shows the shape of a hero that is not open yet. */
 export function createPortraits() {
   /** By number: a text key would be one more object for each picture. */
   const known = new Map<number, Painted>();
   let theme: Theme | null = null;
-  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, form: 'plain' | 'rolled' | 'dark' = 'plain'): Painted => {
+  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, form: (typeof FORMS)[number] = 'plain', hat: HatId | null = null): Painted => {
     if (next !== theme) {
       theme = next;
       known.clear();
     }
-    const key = (HERO_IDS.indexOf(hero) * FACINGS.length + FACINGS.indexOf(facing)) * FORMS.length + FORMS.indexOf(form);
+    const key = (HERO_IDS.indexOf(hero) * FACINGS.length + FACINGS.indexOf(facing)) * FORMS.length + FORMS.indexOf(form)
+      + (hat ? HAT_IDS.indexOf(hat) + 1 : 0) * HERO_IDS.length * FACINGS.length * FORMS.length;
     let found = known.get(key);
     if (!found) {
-      const { rig, paint } = HERO_ART[hero];
-      const views = form === 'rolled' && rig.ball ? rig.ball.cubes : viewsOf(rig);
-      found = paintSprite(spriteOf(readVoxels(views), facing), form === 'dark' ? () => tones.shade : tones.heroColor(paint), tones.shade);
+      const { rig, paint } = wearing(hero, hat);
+      const colorOf = tones.heroColor(paint);
+      const read = form === 'dark' ? () => tones.shade : form === 'capless' ? (letter: string) => (isHat(letter) ? tones.shade : colorOf(letter)) : colorOf;
+      found = pictureOf(form === 'rolled' && rig.ball ? rig.ball : rig, facing, read, tones.shade);
       known.set(key, found);
     }
     return found;
@@ -96,7 +108,7 @@ interface Pictures {
   floats: Map<number, Painted>;
   decor: Painted[];
   behind: Painted[];
-  spring: Painted | null;
+  spring: Painted;
   lantern: Painted;
 }
 
@@ -107,7 +119,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
   const make = ({ cubes }: Twin, facing: Facing = 'right') => paintSprite(spriteOf(readVoxels(cubes), facing), tones.colorOf, tones.shade);
   const carts = new Map<number, Painted>();
   const floats = new Map<number, Painted>();
-  const lane: Lane = { kind: 'path', velocity: 1, loop: 14, items: [], ice: false, belt: false };
+  const lane: Lane = { kind: 'path', velocity: 1, loop: 14, items: [], ice: false, belt: false, haste: 1 };
   for (const velocity of [1, -1]) {
     const facing = velocity > 0 ? 'right' : 'left';
     for (const belt of data.course.belts ? [false, true] : [false]) {
@@ -130,7 +142,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     floats,
     decor: data.decor.map((prop) => make(prop)),
     behind: data.behind.map((prop) => make(prop)),
-    spring: data.spring ? make(data.spring) : null,
+    spring: make(data.spring),
     lantern: make(LANTERN),
   };
 }
@@ -139,7 +151,7 @@ const screenX = (x: number) => (x + 0.5) * CELL;
 
 // Written once: an object made in the frame loop is one more for each picture.
 export const BOLD = { weight: 'bold' } as const;
-const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
+export const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
 const LABEL = { radius: 6.5 };
 const LABEL_EDGE = { radius: 6.5, stroke: 1.5 };
 const BUTTON = { radius: 12 };
@@ -196,10 +208,10 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
   r.poly(tip.points, color);
 }
 
-export function drawPad(r: Renderer, pressed: Direction | null): void {
+/** `ground` goes on under the buttons, down to the foot of the screen. */
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
+  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction);
     const main = direction === 'up';
@@ -209,7 +221,7 @@ export function drawPad(r: Renderer, pressed: Direction | null): void {
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color): void {
   const { theme } = r;
   const { lanterns } = world.tally;
   if (lanterns > 0) {
@@ -222,7 +234,7 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
     r.rect(20, 32, 10, 3, theme.text, CAP);
     r.text(text, 40, 26, 17, theme.text, BOLD_LEFT);
   }
-  drawPad(r, pressed);
+  drawPad(r, pressed, ground);
 }
 
 export interface FlatView {
@@ -233,18 +245,21 @@ export interface FlatView {
 export interface FlatInit {
   data: WorldData;
   hero: () => HeroId;
+  hat: () => HatId | null;
+  trail: () => TrailId | null;
   stage: Stage;
   texts: Texts;
   record: number;
   portraits: ReturnType<typeof createPortraits>;
 }
 
-export function createFlatView(world: World, { data, hero, stage, texts, record, portraits }: FlatInit): FlatView {
+export function createFlatView(world: World, { data, hero, hat, trail, stage, texts, record, portraits }: FlatInit): FlatView {
   let theme: Theme | null = null;
   let tones: Tones;
   let pictures: Pictures;
   let r: Renderer;
   let camera = 0;
+  const veil: [number, number, number, number] = [0, 0, 0, 0];
   const frontY = (row: number) => ANCHOR + (camera - row) * ROW_DEPTH;
 
   const shadow = (x: number, y: number, width: number, depth: number) =>
@@ -259,7 +274,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
         shadow(x, feet + 5, 34, 24);
         const { behind } = pictures;
         drawSprite(r, index < 0 ? behind[(column + 1 - index) % behind.length] : pictures.blocks[block], x, feet);
-      } else if (column === meadow.spring && pictures.spring) {
+      } else if (column === meadow.spring) {
         shadow(x, feet + 4, 30, 20);
         drawSprite(r, pictures.spring, x, feet);
       } else if (column === meadow.lantern) {
@@ -297,10 +312,11 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
     }
     for (const item of lane.items) {
       const x = screenX(itemX(lane, item, world.time));
-      const reach = (item.size * CELL) / 2 + 16;
+      const reach = (item.size / 2 + LAMP.ahead + LAMP.radius) * CELL;
       if (x < -reach || x > VIEW.width + reach) continue;
       const feet = y - ROW_DEPTH / 2;
       if (item.cargo) {
+        drawLamp(item, lane, x, feet, 1);
         shadow(x, feet + 5, item.size * CELL, 30);
         drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
       } else {
@@ -309,11 +325,17 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
     }
   };
 
+  const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
+    if (stage.veil > LAMP.veil) r.circle(x + (lane.velocity < 0 ? -1 : 1) * (item.size / 2 + LAMP.ahead) * CELL, feet, LAMP.radius * CELL * size, tones.glow);
+  };
+
   const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
     const left = item.dive ? item.dive.period - DIVE.under - sinceDive(item, world.time) : 9;
     const depth = depthOf(item, world.time);
     if (depth < 1) {
       const scale = 1 - SHRINK * depth;
+      // It goes out with a back that dives.
+      drawLamp(item, lane, x, feet, 1 - depth);
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
       drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
@@ -321,6 +343,18 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
     for (let bubble = 0; bubble < 6; bubble++) {
       const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
       r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, THIN);
+    }
+  };
+
+  /** A string of pennants where an effort begins. */
+  const drawGate = (y: number) => {
+    r.rect(1, y - 34, 4, 44, tones.bank);
+    r.rect(VIEW.width - 5, y - 34, 4, 44, tones.bank);
+    r.rect(0, y - 32, VIEW.width, 1.5, tones.bank);
+    for (let i = 0; i < COLUMNS * 2; i++) {
+      const color = i % 3 === 0 ? r.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r.theme.pieces[3];
+      r.rect((i + 0.25) * (CELL / 2), y - 31, CELL / 4, 6, color);
+      r.rect((i + 0.375) * (CELL / 2), y - 25, CELL / 8, 4, color);
     }
   };
 
@@ -343,12 +377,12 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       }
       // The hedgehog rolls once, the others lie down on their back.
       const rolled = HERO_ART[hero()].rig.ball !== undefined;
-      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled ? 'rolled' : 'plain');
+      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled ? 'rolled' : 'plain', hat());
       drawSprite(r, picture, x, feet, CUBE, moment.push * (rolled ? Math.PI * 2 * t : Math.PI * Math.min(1, t * 1.5)));
       return;
     }
     shadow(x, base - place.under * RISE, 28 - place.lift * 10, 13);
-    drawSprite(r, portraits(tones, r.theme, hero(), facing), x, feet);
+    drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
   };
 
   return {
@@ -366,6 +400,10 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       const far = Math.min(world.rows.length - 1, Math.ceil(camera + ANCHOR / ROW_DEPTH) + 1);
       const near = Math.floor(camera - (FIELD_HEIGHT - ANCHOR) / ROW_DEPTH) - 1;
       r.clear(tones.sky);
+      const { chapters } = world.outline;
+      let at2 = chapterAt(world.outline, far);
+      if (chapters[at2].idea === 'calm' && at2 > 0) at2--;
+      const gate = chapters[at2].idea === 'calm' ? -1 : chapters[at2].from;
       for (let index = far; index >= near; index--) {
         const row = rowAt(world, index);
         const rise = elevation(row);
@@ -395,19 +433,31 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index > 0 && index % 10 === 0) label(r, String(index), 4 + labelWidth(r, String(index)) / 2, y - 31);
+        if (index === gate - 1) drawGate(y - ROW_DEPTH);
         if (index === heroRow) drawHero();
+      }
+      for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
+        label(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
+      }
+      if (stage.veil > 0) {
+        // As the fog of the scene: three rows ahead are clear, the ninth one is gone.
+        for (let index = far; index > hog.row + 2; index--) {
+          veil[3] = Math.min(1, (index - hog.row - 2) / 7) * stage.veil * 0.94;
+          for (let i = 0; i < 3; i++) veil[i] = tones.veil[i];
+          r.rect(0, frontY(index) - ROW_DEPTH - 14, VIEW.width, ROW_DEPTH, veil);
+        }
       }
       if (!r.reducedMotion) {
         stage.effects.each((kind, x, y, z, size, left) => {
           const px = screenX(x);
           const py = frontY(-z) - ROW_DEPTH / 2 - y * RISE;
           const wide = size * CELL;
-          if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
+          if (isTrail(kind)) drawTrail(r, trail() ?? 'etoiles', kind === 'wake', px, py, wide * (0.4 + 0.6 * left), left * 5);
+          else if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
       }
-      drawControls(r, world, pressed);
+      drawControls(r, world, pressed, tones.ground.meadow.base);
     },
   };
 }

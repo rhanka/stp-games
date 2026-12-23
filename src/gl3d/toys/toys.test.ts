@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { createRecordingRenderer, freshObjects, testTheme } from '../../core/testing';
+import { createRecordingRenderer, darkTestTheme, freshObjects, testTheme } from '../../core/testing';
 import type { Color } from '../../gl/types';
 import { project } from '../picking';
+import sheet from '../../shell/theme/games.css?raw';
+import { moodOf, shade } from '../moods';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3, Renderer3D } from '../types';
-import { createRoom, createRoomOf } from './paints';
-import { createTableCamera, drawButton, drawFlatPlanks, drawHand, drawPlanks, layOn } from './table';
+import { createRoom, createRoomOf, FOCUS, MARK, MATTER, PIECES } from './paints';
+import { createTableCamera, drawButton, drawFlatPlanks, drawHand, drawTable, layOn, settingOf } from './table';
 import { ball, block, cone, createToy, drawFlatToy, drawToy, eye, rod, wheel } from './toy';
 
 const VIEW = { width: 336, height: 494 };
 const camera = createTableCamera(VIEW, { pitch: 45, fov: 30, x: 168, y: 240, unit: 46 });
-const room = createRoom(testTheme);
+const setting = settingOf(camera, VIEW.width, -0.4, 1.8);
+const room = createRoom(testTheme, setting);
 const toy = createToy(
   block('red', 0, 0.5, 0, 1, 1, 1),
   [rod('wood', 0, 1.5, 0, 0.2, 1), rod('wood', 0, 1.5, 0, 0.2, 1, 0.4)],
@@ -65,14 +68,39 @@ describe('toys', () => {
 });
 
 describe('room', () => {
-  it('keeps ink readable on paper in both themes, and the toys lively in the dark', () => {
-    for (const dark of [false, true]) {
-      const { ink, quietInk, paper, paints } = createRoom({ ...testTheme, dark });
+  it('keeps the lacquer of the toys, and changes the light: ink stays readable on what is written on, in both', () => {
+    for (const theme of [testTheme, darkTestTheme]) {
+      const { ink, quietInk, paper, paints, look, pieces } = createRoom(theme, setting);
+      expect(paints).toEqual(room.paints);
       expect(contrast(ink, paper)).toBeGreaterThan(7);
       expect(contrast(quietInk, paper)).toBeGreaterThan(4.5);
-      expect(contrast(ink, paints.yellow.face)).toBeGreaterThan(7);
+      for (const { ready, flat } of Object.values(pieces)) {
+        expect(contrast(ready.ink, ready.face)).toBeGreaterThan(7);
+        expect(contrast(flat.ink, flat.face)).toBeGreaterThan(4.5);
+      }
+      // The figures over a thing that lies on the table: the ergonomics checker does not see what is behind them.
+      for (const lit of [1, 0]) {
+        for (const paint of ['cream', 'white'] as const) {
+          const seen = shade(moodOf(look), [0, 1, 0], paints[paint].face, { lit, air: lit ? 1 : 0.8, material: MATTER[paint] });
+          expect(contrast(ink, seen), `${paint} ${lit}`).toBeGreaterThan(4.5);
+        }
+      }
     }
-    expect(createRoom({ ...testTheme, dark: true }).paints).toEqual(room.paints);
+  });
+
+  it('has the pieces of the page', () => {
+    const [day, evening] = ['light', 'dark'].map((word) => (name: string) => {
+      const found = [...sheet.matchAll(new RegExp(`--st-semantic-game-${name}: (#[0-9a-f]{6})`, 'g'))].map(([, value]) => value);
+      return word === 'light' ? found[0] : found.at(-1);
+    });
+    const hex = (color: Color) => `#${color.slice(0, 3).map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`;
+    for (const [set, value] of [[PIECES.day, day], [PIECES.evening, evening]] as const) {
+      for (const piece of ['ivory', 'brass'] as const) {
+        for (const part of ['light', 'dark', 'edge'] as const) expect(hex(set[piece][part])).toBe(value(`${piece}-${part}`));
+      }
+      expect(hex(set.ivory.ring)).toBe(value('ivory-ring'));
+    }
+    expect([hex(FOCUS.line), hex(FOCUS.halo), hex(MARK.fill), hex(MARK.rim)]).toEqual([day('focus-line'), day('focus-halo'), day('mark-fill'), day('mark-rim')]);
   });
 
   it('is made again only for another theme', () => {
@@ -107,24 +135,29 @@ describe('table', () => {
     expect(() => layOn(camera, { x: 0, y: -4000, width: 10, height: 10 })).toThrow('not on the table');
   });
 
-  it('covers the width with planks wherever the pond has slid, within the budget', () => {
-    for (const slide of [0, 7.3, 30, -5]) {
-      const r3 = scene((r) => drawPlanks(r, room, -9, 6, 0, slide));
-      const rows = new Map<number, { from: number; to: number }[]>();
-      for (const { position, size } of r3.shapes('box').slice(1)) {
-        const row = rows.get(position[2]) ?? [];
-        row.push({ from: position[0] - size[0] / 2, to: position[0] + size[0] / 2 });
-        rows.set(position[2], row);
+  it('goes on to the sides and to the foot of any screen, within the budget', () => {
+    for (const [width, height] of [[336, 494], [360, 780], [900, 500]]) {
+      const r3 = Object.assign(createRecordingRenderer3D(VIEW), { free: { x: (336 - width) / 2, y: (494 - height) / 2, width, height } });
+      r3.record({ render3d(r) { r.begin(camera, room.look); drawTable(r, camera, setting); } });
+      const at: MutableVec3 = [0, 0, 0];
+      const planks = r3.shapes('box').filter(({ size, position }) => Math.abs(size[1] - 0.1) < 1e-6 && Math.abs(position[1] + 0.45) < 1e-6);
+      expect(planks.length).toBeGreaterThan(4);
+      const near = Math.max(...planks.map(({ position, size }) => position[2] + size[2] / 2));
+      project(camera, 0, -0.4, near, at);
+      expect(at[1]).toBeGreaterThan(247 + height / 2);
+      for (const { position, size } of planks) {
+        for (const side of [-1, 1]) {
+          project(camera, (side * size[0]) / 2, -0.4, position[2], at);
+          expect(side * (at[0] - 168)).toBeGreaterThan(width / 2);
+        }
       }
-      expect(rows.size).toBe(10);
-      for (const row of rows.values()) {
-        row.sort((a, b) => a.from - b.from);
-        expect(row[0].from).toBeLessThan(-10.9);
-        expect(row.at(-1)!.to).toBeGreaterThan(10.9);
-        row.slice(1).forEach((plank, i) => expect(plank.from - row[i].to).toBeLessThan(0.05));
-      }
-      expect(r3.stats().triangles).toBeLessThan(1000);
+      expect(r3.stats().triangles).toBeLessThan(15_000);
     }
+  });
+
+  it('knows the ground behind each line of the screen', () => {
+    for (const z of [-3, 0, 2]) expect(camera.groundAt(camera.heightOf(z, -0.4), -0.4)).toBeCloseTo(z, 6);
+    expect(camera.groundAt(-4000, 0)).toBe(-Infinity);
   });
 
   it('shrinks a long label, never below 12 units, and shows the state of a button by a shape', () => {

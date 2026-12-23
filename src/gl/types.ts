@@ -71,6 +71,8 @@ export interface Renderer {
   readonly height: number;
   /** True when the player asked for reduced motion: draw the end state of animations. */
   readonly reducedMotion: boolean;
+  /** Multiplies every colour that follows in this frame, from 0 to 1. For a drawing that appears over a scene. */
+  opacity(value: number): void;
   /** Fills the whole canvas. Default colour: `theme.background`. */
   clear(color?: Color): void;
   /** `x`, `y` is the top left corner before rotation. */

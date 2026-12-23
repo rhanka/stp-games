@@ -2,11 +2,12 @@
 import { mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { project } from '../../gl3d/picking';
+import { WOODS } from '../../gl3d/places/table';
 import { createRoomOf, type Room } from '../../gl3d/toys/paints';
-import { createTableCamera, drawPlanks, drawToyShadow, type Laid, layOn } from '../../gl3d/toys/table';
+import { createTableCamera, drawTable, drawToyShadow, type Laid, layOn, settingOf } from '../../gl3d/toys/table';
 import { drawToy } from '../../gl3d/toys/toy';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
-import { berry, bricks, cart, daisy, duck, flagPole, hook, lily, pot, reed } from './art';
+import { berry, daisy, duck, flagPole, hook, lily, reed } from './art';
 import { cardRect, STONE_GAP, STONE_X, VIEW, WATER_Y } from './layout';
 import {
   beadAngle, beadPaint, BURST, cardPaint, DOTS, frogPose, isRaised, type Places, showsBerry, showsDots, type Shown, stonePaint, stoneSink,
@@ -22,6 +23,7 @@ const BACK = -1.75;
 const FRONT = 1.12;
 const TABLE = -0.42;
 const CARD = 0.2;
+const SHINE = 0.35;
 const RAISE = 0.34;
 
 interface Tones { room: Room; wave: Color; deep: Color; hollow: Color }
@@ -32,7 +34,8 @@ export interface View3D extends Places {
 
 export function createView3D(shown: Shown): View3D {
   const camera = createTableCamera(VIEW, { pitch: 38, fov: 26, x: VIEW.width / 2, y: WATER_Y, unit: STONE_GAP });
-  const roomOf = createRoomOf(camera.distance);
+  const setting = settingOf(camera, VIEW.width, TABLE, -BACK);
+  const roomOf = createRoomOf(setting);
   let theme: Theme | null = null;
   let tones: Tones;
   const spot: MutableVec3 = [0, 0, 0];
@@ -51,10 +54,15 @@ export function createView3D(shown: Shown): View3D {
     const middle = (left + right) / 2;
     const depth = FRONT - BACK;
     const z = (FRONT + BACK) / 2;
+    r3.push();
     r3.box(middle, TABLE / 2 - 0.04, z, wide, -TABLE - 0.04, depth, deep, 0);
-    r3.box(middle, -0.03, z, wide, 0.06, depth, paints.water.face);
+    r3.material('water');
+    r3.box(middle, -0.03, z, wide, 0.06, depth, paints.water.face, 0);
+    r3.material('varnish');
     for (let side = 0; side < 2; side++) r3.box(middle, TABLE / 2 + 0.1, side ? FRONT + 0.13 : BACK - 0.13, wide + 0.5, -TABLE + 0.2, 0.26, paints.wood.face, 0.07);
+    r3.material('brass');
     r3.box(middle, 0.19, FRONT + 0.13, wide + 0.5, 0.03, 0.09, paints.brass.face);
+    r3.pop();
     r3.shadow(middle + 0.2, TABLE + 0.004, FRONT + 0.4, wide + 0.8, 0.9);
     r3.shadow(middle, TABLE + 0.004, BACK - 0.2, wide + 1, 0.8);
     for (let i = Math.max(0, Math.floor(shown.scroll) - 3); i < Math.min(length, shown.scroll + 12); i++) {
@@ -63,6 +71,8 @@ export function createView3D(shown: Shown): View3D {
       r3.box(x(i + 0.1) - drift, 0.006, i % 2 ? -0.62 : -1.5, 0.32, 0.012, 0.045, wave);
     }
     // Two banks of grass.
+    r3.push();
+    r3.material('grass');
     const bank = x(-0.98);
     if (bank > -9) {
       r3.box(bank, 0.12, z, 2.9, 0.34, depth - 0.02, paints.leaf.face, 0.1);
@@ -73,6 +83,7 @@ export function createView3D(shown: Shown): View3D {
       r3.box(shore, 0.12, z, 2.5, 0.34, depth - 0.02, paints.leaf.face, 0.1);
       r3.box(shore + 0.04, 0.27, z, 2.42, 0.1, depth - 0.08, paints.green.face, 0.05);
     }
+    r3.pop();
     for (let i = 0; i < 6; i++) {
       const at = x(i < 3 ? -1.75 + i * 0.62 : length + 1.2 + (i - 3) * 0.6);
       if (at < -6 || at > 6) continue;
@@ -110,10 +121,16 @@ export function createView3D(shown: Shown): View3D {
       const y = -stoneSink(shown, stone, still);
       const top = stonePaint(stone);
       drawToyShadow(r3, at, 0.008, 0, RADIUS * 2, RADIUS * 2);
-      r3.cylinder(at, y + DRUM / 2 - 0.05, 0, RADIUS, DRUM - 0.1, paints.cream.face);
+      r3.push();
+      r3.material('enamel');
+      // Its side is away from the light: it shines a little, for its number to be read.
+      r3.glow(SHINE);
+      r3.cylinder(at, y + DRUM / 2 - 0.05, 0, RADIUS, DRUM - 0.1, paints.white.face);
+      r3.glow(0);
       r3.cylinder(at, y + DRUM - 0.055, 0, RADIUS + 0.025, 0.09, stone % 5 === 0 ? paints.brass.face : paints[top].shade);
       r3.cylinder(at, y + DRUM, 0, RADIUS - 0.03, 0.05, paints[top].face);
       r3.cylinder(at, y + 0.05, 0, RADIUS + 0.02, 0.07, paints[top].shade);
+      r3.pop();
       if (showsBerry(shown, stone)) {
         r3.push();
         r3.translate(at, 0, -0.52);
@@ -163,8 +180,8 @@ export function createView3D(shown: Shown): View3D {
     r3.push();
     r3.translate(x(at) + lean * 0.4, floor + lift, 0.02);
     r3.rotateZ(-lean);
-    r3.rotateY(0.42);
-    r3.scale(wide * 1.18, tall * 1.18, wide * 1.18);
+    r3.rotateY(0.3);
+    r3.scale(wide * 1.14, tall * 1.14, wide * 1.14);
     drawToy(r3, toy, paints);
     r3.pop();
     if (shown.spark < 0 || still) return;
@@ -178,6 +195,8 @@ export function createView3D(shown: Shown): View3D {
     const { room: { paints }, hollow } = tones;
     const { crossing: { hand }, played } = shown.round.state;
     const dots = showsDots(shown);
+    r3.push();
+    r3.material('enamel');
     for (let card = 0; card < hand.length; card++) {
       const { x: place, z, width, depth } = laid[hand.length][card];
       if (played.includes(card)) {
@@ -210,30 +229,14 @@ export function createView3D(shown: Shown): View3D {
         else r3.cylinder(px, y + CARD + 0.02, pz, 0.105, 0.03, shade);
       }
     }
-  };
-
-  /** Toys left on the table, far behind the pond: they go by slowly. */
-  const drawFar = (r3: Renderer3D) => {
-    const { paints } = tones.room;
-    for (let i = 0; i < 7; i++) {
-      const at = i * 4.6 - 1.4 - shown.scroll - MIDDLE + 0.6;
-      if (at < -7 || at > 7) continue;
-      const toy = i % 3 === 0 ? pot : i % 3 === 1 ? cart : bricks;
-      const z = -4.2 - (i % 2) * 0.7;
-      drawToyShadow(r3, at, TABLE, z, 1.5, 0.9);
-      r3.push();
-      r3.translate(at, TABLE, z);
-      r3.rotateY(i % 2 ? 0.35 : -0.3);
-      drawToy(r3, toy, paints);
-      r3.pop();
-    }
+    r3.pop();
   };
 
   return {
     cardLift: 11,
     cardRing: false,
     numberOf(state, stone, still, out) {
-      project(camera, x(stone), DRUM * 0.44 - stoneSink(state, stone, still) / 2, RADIUS, spot);
+      project(camera, x(stone), DRUM * 0.52 - stoneSink(state, stone, still) / 2, RADIUS, spot);
       out.x = spot[0];
       out.y = spot[1];
     },
@@ -242,14 +245,13 @@ export function createView3D(shown: Shown): View3D {
         theme = r3.theme;
         const room = roomOf(theme);
         tones = {
-          room, wave: mix(room.paints.water.face, room.paints.white.face, 0.45), deep: mix(room.paints.water.face, room.ink, 0.4),
-          hollow: mix(room.planks[0], room.ink, 0.28),
+          room, wave: mix(room.paints.water.face, room.paints.white.face, 0.45), deep: mix(room.paints.water.face, room.ink, 0.5),
+          hollow: mix(WOODS.table, room.ink, 0.5),
         };
       }
       const still = r3.reducedMotion;
       r3.begin(camera, tones.room.look);
-      drawPlanks(r3, tones.room, -12, 7.5, TABLE, shown.scroll);
-      drawFar(r3);
+      drawTable(r3, camera, setting);
       drawPond(r3, still);
       drawStones(r3, still);
       drawFrog(r3, still);

@@ -133,24 +133,22 @@ function drawFlag(r: Renderer, x: number, y: number, size: number, color: Color)
   r.poly(flag, color);
 }
 
-/** The whole path on a wooden ruler, with the frog, the berries left and the flag. */
+/** The whole path on a ruler of ivory, with the frog, the berries left and the flag. */
 function drawRuler(r: Renderer, room: Room, shown: Shown): void {
   const { paints } = room;
   const { round } = shown;
   const { length, berries } = round.state.crossing;
   const { x, y, width, height } = RULER;
-  r.rect(x + 2, y + 4, width, height, room.veil, { radius: 9 });
-  r.rect(x, y, width, height, paints.wood.shade, { radius: 9 });
-  r.rect(x, y, width, height - 3, room.paper, { radius: 9 });
+  drawPaper(r, room, x, y, width, height, 14);
   const from = x + 20;
   const step = (width - 44) / length;
-  const line = y + 19;
+  const line = y + 18;
   r.line(from, line, from + length * step, line, 3, paints.wood.shade);
   for (let stone = 0; stone <= length; stone++) {
     const at = from + stone * step;
     const five = stone % 5 === 0;
     r.line(at, line - (five ? 4 : 2.5), at, line + (five ? 4 : 2.5), five ? 2.6 : 1.6, room.quietInk);
-    if (five || stone === length) r.text(String(stone), at, y + 28.5, 12, room.ink, { weight: 'bold' });
+    if (five || stone === length) r.text(String(stone), at, y + 31.5, 13, room.ink, { weight: 'bold' });
   }
   for (let i = 0; i < berries.length; i++) {
     if (!showsBerry(shown, berries[i])) continue;
@@ -228,7 +226,7 @@ function drawCardFigures(r: Renderer, room: Room, shown: Shown, places: Places):
       flag[0] = cx - 15; flag[1] = cy + 21; flag[2] = cx - 3; flag[3] = cy + 12; flag[4] = cx - 3; flag[5] = cy + 30;
       r.poly(flag, room.paints.purple.shade);
       r.line(cx - 4, cy + 21, cx + 13, cy + 21, 5, room.paints.purple.shade);
-    } else r.text(DIGIT[value], cx, dots ? cy + 24 : cy, dots ? 18 : 38, room.ink, { weight: 'bold' });
+    } else r.text(DIGIT[value], cx, dots ? cy + 20 : cy, dots ? 18 : 38, room.ink, { weight: 'bold' });
   }
 }
 const round = (shown: Shown) => shown.round.state;
@@ -356,7 +354,7 @@ export function render2d(r: Renderer, shown: Shown): void {
       for (let i = 0; i < dots.length; i++) {
         const full = card === shown.chosen && i < shown.steps;
         const cx = rect.x + rect.width / 2 + dots[i][0] * 14;
-        const cy = rect.y - up + 31 + dots[i][1] * 15;
+        const cy = rect.y - up + 28 + dots[i][1] * 15;
         r.circle(cx, cy, 6, paints.ink.face);
         r.circle(cx, cy, 4.4, full ? paints.yellow.face : paints[cardPaint(value)].face);
         if (!full) continue;

@@ -9,6 +9,7 @@ import { PANEL_KEYS, PLAY_KEYS, cellBox, type KeyId } from './layout';
 import { SIZES, colOf, geometryOf, rowOf, uniqueSolution, type Size } from './rules';
 import type { Level } from './techniques';
 import { fr } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { status: say } = fr;
 const TOO_HARD = [...'800000000003600000070090200050007000000045700000100030001000068008500010090000400'].map(Number);
@@ -658,4 +659,8 @@ describe('options and time', () => {
       }
     }
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(sudoku.meta)).toBe('calm');
 });

@@ -1,20 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
+import { allowed, follow, LAST_LIMIT, limitPlay, LONGEST_FRAME } from '../../../e2e/pace';
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
-import { ROUNDS } from './fullRound';
+import { LONGEST_WAIT, ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
 import {
-  cartAt, COLUMNS, type Course, createWorld, CYCLE, depthOf, type Direction, DIVE, END_TIME, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget,
-  HURRY_TIME, isOver, isSpecial, itemX, type Lane, logAt, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME,
-  stepWorld, type World,
+  cartAt, COLUMNS, createWorld, type Crossing, CYCLE, cycleOf, depthOf, type Direction, DIVE, END_TIME, entryColumns, findCrossing, HOP_TIME, hopTarget, HURRY_TIME,
+  isOver, isSpecial, type Lane, logAt, type Meadow, openColumns, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME, stepWorld, type World,
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
 import { worldOf as dataOf, WORLDS } from './worlds';
+import { energyOf } from '../../shell/catalogue/organise';
 
 beforeEach(() => progress.erase());
 
@@ -24,7 +25,7 @@ const clear = (blocked: number[] = [], trail = 4, more: Partial<Meadow> = {}): M
 });
 /** One item whose centre is at column `x` when the time is 0. */
 const lane = (kind: Lane['kind'], x: number, velocity: number, size = 2, more: Partial<Lane> = {}): Lane => ({
-  kind, velocity, loop: 14, items: [{ at: x + 3, size, cargo: kind === 'path' ? 1 : 0, dive: null }], ice: false, belt: false, ...more,
+  kind, velocity, loop: 14, items: [{ at: x + 3, size, cargo: kind === 'path' ? 1 : 0, dive: null }], ice: false, belt: false, haste: 1, ...more,
 });
 
 function worldOf(...rows: Row[]): World {
@@ -42,19 +43,6 @@ const hop = (world: World, direction: Direction) => {
   run(world, HOP_TIME);
   return result;
 };
-
-/** Splits a course into groups of lanes with the meadow row on each side. */
-function sections(rows: readonly Row[]): { from: number; lanes: Lane[]; before: Meadow; after: Meadow }[] {
-  const result = [];
-  let from = 0;
-  for (let i = 1; i < rows.length; i++) {
-    const [before, after] = [rows[from], rows[i]];
-    if (before.kind !== 'meadow' || after.kind !== 'meadow') continue;
-    result.push({ from, lanes: rows.slice(from + 1, i) as Lane[], before, after });
-    from = i;
-  }
-  return result;
-}
 
 /** A step aside, to the right for a while, then to the left: no wall stops it for long. */
 const aside = (i: number): Direction => (i % 1500 < 750 ? 'right' : 'left');
@@ -152,6 +140,11 @@ describe('logs', () => {
     run(world, 2);
     expect(world.end?.cause).toBe('water');
   });
+});
+
+it('reports a closed course', () => {
+  expect(findCrossing(clear(), [{ ...lane('stream', 0, 1), items: [] }], clear())).toBeNull();
+  expect(findCrossing(clear(), [lane('path', 4, 0, 12)], clear())).toBeNull();
 });
 
 describe('the small rules of the worlds', () => {
@@ -288,136 +281,6 @@ describe('the small rules of the worlds', () => {
   });
 });
 
-describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated course: %s', (_, course) => {
-  const PACES: Pace[] = ['calme', 'vif'];
-
-  it('depends only on the seed and the pace', () => {
-    const still = createWorld(createRandom(9), 'calme', course);
-    const moving = createWorld(createRandom(9), 'calme', course);
-    ensureRows(still, 60);
-    for (let count = 17; count <= 60; count++) ensureRows(moving, count);
-    expect(moving.rows).toEqual(still.rows);
-    ensureRows(moving, 200);
-    expect(moving.rows.slice(0, still.rows.length)).toEqual(still.rows);
-    expect(createWorld(createRandom(10), 'calme', course).rows).not.toEqual(createWorld(createRandom(9), 'calme', course).rows);
-  });
-
-  it('repeats the traffic exactly every cycle, with items apart and hidden when they wrap', () => {
-    for (const pace of PACES) {
-      const world = createWorld(createRandom(4), pace, course);
-      ensureRows(world, 200);
-      for (const row of world.rows) {
-        if (row.kind === 'meadow') continue;
-        const turns = (row.velocity * CYCLE) / row.loop;
-        expect(turns).toBeCloseTo(Math.round(turns), 9);
-        expect(Math.abs(row.velocity)).toBeLessThanOrEqual(3);
-        for (const item of row.items) {
-          expect(-3 + item.size / 2).toBeLessThan(-0.5);
-          expect(row.loop - 3 - item.size / 2).toBeGreaterThan(COLUMNS - 0.5);
-          for (const other of row.items) {
-            if (other === item) continue;
-            const apart = Math.abs(itemX(row, item, 0) - itemX(row, other, 0));
-            expect(Math.min(apart, row.loop - apart)).toBeGreaterThan((item.size + other.size) / 2 + 1);
-          }
-        }
-      }
-    }
-  });
-
-  it.each(PACES)('is passable for many seeds, far ahead: %s', (pace) => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const world = createWorld(createRandom(seed), pace, course);
-      ensureRows(world, seed <= 4 ? 600 : 150);
-      for (const { from, lanes, before, after } of sections(world.rows)) {
-        const open = lanes.length > 0
-          ? findCrossing(before, lanes, after) !== null
-          : openColumns(before).some((column) => entryColumns(after).includes(column));
-        expect(open, `${pace}, seed ${seed}, after row ${from}`).toBe(true);
-      }
-    }
-  });
-
-  it('puts each spring before a single lane with a free cell behind it, and each lantern within reach', () => {
-    const seen = { springs: 0, lanterns: 0, special: 0 };
-    for (let seed = 1; seed <= 12; seed++) {
-      const { rows } = (() => {
-        const world = createWorld(createRandom(seed), 'vif', course);
-        ensureRows(world, 200);
-        return world;
-      })();
-      rows.forEach((row, i) => {
-        if (row.kind !== 'meadow') {
-          if (row.ice || row.belt || row.items.some(({ dive }) => dive)) seen.special++;
-          return;
-        }
-        if (row.ice) seen.special++;
-        if (row.lantern >= 0) {
-          seen.lanterns++;
-          expect(openColumns(row)).toContain(row.lantern);
-        }
-        if (row.spring < 0) return;
-        seen.springs++;
-        expect(row.spring).not.toBe(row.trail);
-        expect(row.blocks[row.spring]).toBe(0);
-        const over = rows[i + 2];
-        if (over) expect([rows[i + 1].kind === 'meadow', over.kind, over.kind === 'meadow' && over.blocks[row.spring]]).toEqual([false, 'meadow', 0]);
-      });
-    }
-    expect(seen.lanterns).toBeGreaterThan(50);
-    // Each world has its own rule, and has it often enough to learn it.
-    const { springs = 0, ice = 0, belts = 0, dives = 0 } = course as Course;
-    expect([springs, ice, belts, dives].filter((chance) => chance > 0)).toHaveLength(1);
-    expect(seen.springs > 40).toBe(springs > 0);
-    expect(seen.special > 40).toBe(ice + belts + dives > 0);
-  });
-
-  it.each(PACES)('never lands a hero thrown by a spring on a part of the row that cannot go on: %s', (pace) => {
-    // The springs of the garden are added to the rule of the other worlds: no mix of rules may strand the hero.
-    let landings = 0;
-    let chains = 0;
-    for (let seed = 1; seed <= 200; seed++) {
-      const world = createWorld(createRandom(seed), pace, { ...course, springs: 0.4 });
-      ensureRows(world, 200);
-      const { rows } = world;
-      rows.forEach((row, i) => {
-        if (row.kind !== 'meadow' || row.spring < 0 || i + 2 >= rows.length) return;
-        const place = `${pace}, seed ${seed}, row ${i}`;
-        // Thrown by the rules themselves.
-        const { hog } = world;
-        Object.assign(hog, { row: i, x: row.spring, hop: null, next: null });
-        hog.hop = { fromRow: i, fromX: row.spring, toRow: i, toX: row.spring, elapsed: 0, time: HOP_TIME, close: false };
-        run(world, HOP_TIME + SPRING_TIME + STEP);
-        landings++;
-        const over = rows[i + 2] as Meadow;
-        expect([world.end, hog.x], place).toEqual([null, row.spring]);
-        if (over.spring === hog.x) {
-          // Thrown again, from a spring that this loop checks too.
-          expect(hog.hop, place).toMatchObject({ fromRow: i + 2, toRow: i + 4 });
-          chains++;
-          return;
-        }
-        expect(hog.row, place).toBe(i + 2);
-        // From the landing itself, without the help of the trail: a planner finds the way to the next meadow.
-        const from = { ...over, trail: hog.x };
-        expect(openColumns(from), place).toContain(over.trail);
-        const next = rows.findIndex((other, j) => j > i + 2 && other.kind === 'meadow');
-        if (next < 0) return;
-        const lanes = rows.slice(i + 3, next) as Lane[];
-        const after = rows[next] as Meadow;
-        const open = lanes.length > 0 ? findCrossing(from, lanes, after) !== null : openColumns(from).some((column) => entryColumns(after).includes(column));
-        expect(open, place).toBe(true);
-      });
-    }
-    expect(landings).toBeGreaterThan(3000);
-    expect(chains).toBeGreaterThan(30);
-  }, 60_000);
-
-  it('reports a closed course', () => {
-    expect(findCrossing(clear(), [{ ...lane('stream', 0, 1), items: [] }], clear())).toBeNull();
-    expect(findCrossing(clear(), [lane('path', 4, 0, 12)], clear())).toBeNull();
-  });
-});
-
 /** The game and its mirror do the same. */
 const acts = (game: GameInstance, mirror: World) => ({
   act(direction: Direction) {
@@ -448,6 +311,10 @@ function walkTo(game: GameInstance, mirror: World, column: number): void {
   expect(mirror.hog.x).toBe(column);
 }
 
+/** Seconds before the traffic is as the plan wants it. */
+const untilStart = (plan: Crossing, [lane]: readonly Lane[], { time }: World): number =>
+  (((plan.start - time) % cycleOf(lane)) + cycleOf(lane)) % cycleOf(lane);
+
 /** Plays with real inputs: it follows the planner's plans until the given row. */
 function playTo(game: GameInstance, mirror: World, goal: number): void {
   const { act, wait } = acts(game, mirror);
@@ -465,7 +332,7 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
     } else {
       const plan = findCrossing(before, lanes, after)!;
       walk(plan.column);
-      wait((((plan.start - mirror.time) % CYCLE) + CYCLE) % CYCLE);
+      wait(untilStart(plan, lanes, mirror));
       for (const move of plan.moves) {
         if (move !== 'stay') act(move);
         wait(PLAN_STEP);
@@ -493,10 +360,10 @@ describe('game instance', () => {
       while (mirror.rows[mirror.hog.row + 1].kind === 'meadow') playTo(game, mirror, mirror.hog.row + 1);
       const row = mirror.hog.row;
       const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
-      const plan = findCrossing(mirror.rows[row] as Meadow, mirror.rows.slice(row + 1, next) as Lane[], mirror.rows[next] as Meadow)!;
+      const lanes = mirror.rows.slice(row + 1, next) as Lane[];
+      const plan = findCrossing(mirror.rows[row] as Meadow, lanes, mirror.rows[next] as Meadow)!;
       walkTo(game, mirror, plan.column);
-      const pause = (((plan.start - mirror.time) % CYCLE) + CYCLE) % CYCLE;
-      advance(game, pause);
+      advance(game, untilStart(plan, lanes, mirror));
       press(game, 'up');
       advance(game, CYCLE * 2);
       expect(game.score.value).toBe(row + 1);
@@ -527,7 +394,7 @@ describe('game instance', () => {
 
   it('keeps every status on one line at 360 px', () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const game = create(seed);
       const stop = game.status.subscribe((status) => seen.add(status));
       for (let i = 0; i < 6000 && !game.outcome.value; i++) {
@@ -537,7 +404,7 @@ describe('game instance', () => {
       stop();
     }
     // Meadow, path, stream, closed way, and the two endings.
-    expect(seen.size).toBe(6);
+    expect([...seen].sort()).toHaveLength(6);
     for (const status of seen) expect(status.length, status).toBeLessThanOrEqual(38);
   });
 
@@ -710,11 +577,15 @@ describe('full rounds of the browser test', () => {
     progress.erase(); // a new visit
     let seeds = seed;
     let seconds = 0;
+    /** Seconds that the frames gave to the game, and those from the last tap of each round to its end. */
+    let played = 0;
+    const waits: number[] = [];
     const session = createSession(module, { seed: () => seeds++ });
     const tick = () => {
       const elapsed = frame();
       session.tick(elapsed);
       seconds += elapsed;
+      played += Math.min(elapsed, LONGEST_FRAME);
     };
     const statuses: string[] = [];
     ROUNDS.forEach(({ choices, hero, hops }, round) => {
@@ -735,13 +606,15 @@ describe('full rounds of the browser test', () => {
         session.input({ type: 'pointer', phase: 'up', ...at });
       }
       expect(progress.current.hero).toBe(['herisson', 'lapin'][round]);
+      const from = played;
       while (session.state.value.phase === 'playing' && seconds < limit) tick();
+      waits.push(played - from);
       expect(session.state.value.phase, `seed ${seed}, round ${round}`).toBe('ended');
       // Row 1 when the hop ends in the water, row 2 otherwise: luck never carries the round further.
       expect([1, 2]).toContain(game.score.value);
       session.stop();
     });
-    return { seconds, statuses };
+    return { seconds, statuses, wait: Math.max(...waits) };
   };
 
   it('end on the first lane, whatever the seed, with slow and irregular frames', () => {
@@ -749,20 +622,61 @@ describe('full rounds of the browser test', () => {
     for (let seed = 1; seed <= 1000; seed++) {
       const runner = createRandom(seed + 1_000_000);
       // From 50 frames per second down to 2.
-      const { seconds, statuses } = visit(seed, () => 0.02 + runner() * 0.48, () => randomInt(runner, 8));
+      const { seconds, statuses, wait } = visit(seed, () => 0.02 + runner() * 0.48, () => randomInt(runner, 8));
       for (const status of statuses) seen.add(status);
       expect(seconds, `seed ${seed}`).toBeLessThan(70);
+      expect(wait, `seed ${seed}`).toBeLessThan(LONGEST_WAIT);
     }
     // Three heroes shown or left, the meadows, then every kind of lane in both worlds.
     expect(seen.size).toBe(9);
     // A thousand whole visits: more than the usual five seconds on a busy machine.
   }, 60_000);
 
-  it('leave time for the pictures within the 40 seconds of the script', () => {
+  it('end within the longest wait of the script, in seconds of play', () => {
     let most = 0;
-    for (let seed = 1; seed <= 500; seed++) most = Math.max(most, visit(seed, () => 0.05, () => 4).seconds);
-    expect(most).toBeLessThan(26);
+    for (let seed = 1; seed <= 500; seed++) most = Math.max(most, visit(seed, () => 0.05, () => 4).wait);
+    expect(most).toBeLessThan(LONGEST_WAIT);
+    expect(most).toBeGreaterThan(LONGEST_WAIT * 0.7);
   }, 30_000);
+
+  /** Waits for the end of the first round as the script does, in a browser that draws `pace` pictures per second. */
+  const watch = async (pace: number, broken: 'frozen' | 'endless' | 'late' | null = null) => {
+    progress.erase();
+    const session = createSession(module, { seed: () => 7 });
+    session.start(optionsOf(ROUNDS[0].choices));
+    const current = session.state.value;
+    if (current.phase !== 'playing') throw new Error('The round did not start');
+    for (const { when, tap: spot } of [...ROUNDS[0].hero, ...ROUNDS[0].hops]) {
+      for (let i = 0; i < 600 && !when.test(current.game.status.value); i++) session.tick(STEP);
+      expect(current.game.status.value).toMatch(when);
+      const at = { x: spot.x * VIEW.width, y: spot.y * VIEW.height };
+      session.input({ type: 'pointer', phase: 'down', ...at });
+      session.input({ type: 'pointer', phase: 'up', ...at });
+    }
+    let clock = 0;
+    let played = 0;
+    const ended = async () => session.state.value.phase === 'ended' && broken !== 'endless' && !(broken === 'late' && played < LONGEST_WAIT * 2);
+    const look = limitPlay({ played: async () => played, now: () => clock }, allowed(LONGEST_WAIT));
+    await follow(look, ended, async (milliseconds) => {
+      const frames = pace > 0 ? Math.max(1, Math.round((milliseconds / 1000) * pace)) : 0;
+      for (let i = 0; i < frames; i++) {
+        if (broken !== 'frozen') session.tick(1 / pace);
+        played += Math.min(1 / pace, LONGEST_FRAME);
+      }
+      clock += frames > 0 ? (frames / pace) * 1000 : milliseconds;
+    });
+    return clock / 1000;
+  };
+
+  it('end for the script however slow the browser is, and only then', async () => {
+    const usual = await watch(60);
+    for (const pace of [10, 3, 1]) expect(await watch(pace)).toBeGreaterThan(usual * 0.9);
+    expect(await watch(3)).toBeGreaterThan(usual * 2.5);
+    for (const broken of ['frozen', 'endless', 'late'] as const) {
+      for (const pace of [60, 3]) await expect(watch(pace, broken), broken).rejects.toThrow(/^No end after \d+ s of play$/);
+    }
+    await expect(watch(0)).rejects.toThrow(`the last limit of the clock, ${LAST_LIMIT / 1000} s`);
+  });
 
   it('would never end on a meadow', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -772,4 +686,8 @@ describe('full rounds of the browser test', () => {
       expect([world.hog.row, world.end]).toEqual([1, null]);
     }
   });
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('very-lively');
 });

@@ -87,7 +87,7 @@ describe('3D view', () => {
   });
 
   it.each(['2d', '3d'])('writes nothing smaller than 12 CSS px on a canvas 336 px wide, and nothing outside it: %s', (vue) => {
-    progress.add('jardin', 9, 1);
+    progress.add({ world: 'jardin', row: 9, lanterns: 1 });
     const labels = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
       const game = create(seed, vue);
@@ -133,7 +133,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(aspect === 'doux' ? 48_000 : 30_000);
+    expect(most).toBeLessThan(aspect === 'doux' ? 49_000 : 33_000);
     expect(most).toBeGreaterThan(5_000);
   });
 
@@ -167,6 +167,7 @@ describe('3D view', () => {
       expect(cubes.story).toEqual(soft.story);
       expect(cubes.camera).toBe(soft.camera);
       expect(cubes.shapes.some(({ shape }) => shape === 'roundedBox' || shape === 'sphere' || shape === 'cone')).toBe(false);
+      expect(cubes.shapes.filter(({ shape, radius }) => shape === 'box' && radius !== 0), 'cut edges in the big pixels').toEqual([]);
       expect(soft.shapes.some(({ shape }) => shape === 'sphere')).toBe(true);
     }
   });

@@ -1,0 +1,43 @@
+/* The loading of a game on its page, and the list of what is stored in the catalogue. */
+.loading {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-3);
+  max-width: 40rem;
+  min-height: 7rem;
+  margin-top: var(--st-foundation-spacing-6);
+}
+
+.loading .notice {
+  margin: 0;
+}
+
+.loading progress {
+  width: 100%;
+  max-width: 24rem;
+  height: 0.75rem;
+  accent-color: var(--st-semantic-action-primary);
+}
+
+.loading .amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.kept-games {
+  display: grid;
+  gap: var(--st-foundation-spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kept-games li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-foundation-spacing-3);
+}
+
+.kept-games small {
+  display: block;
+}

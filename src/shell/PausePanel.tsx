@@ -1,0 +1,46 @@
+import { useEffect, useRef } from 'preact/hooks';
+import type { GameMeta } from '../core/contract';
+import type { Session } from '../core/session';
+import { MinutesLeft } from './learning/MinutesText';
+import type { RoundRules } from './roundPolicy';
+import { texts } from './roundTexts';
+import { useSettle } from './settle';
+import { Icon, Pawn } from './theme/Icon';
+
+interface PausePanelProps {
+  meta: GameMeta;
+  session: Session;
+  minutes: RoundRules['minutes'];
+  onHelp(): void;
+}
+
+/** A sheet at the foot of the screen, over the round that waits in the dark. */
+export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) {
+  useSettle('pause');
+  const blocked = session.blocked.value;
+  const panel = useRef<HTMLElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
+  return (
+    <>
+      <div class="g-veil" />
+      <section class="g-sheet" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <Pawn size="m" face="sleep" />
+        <div class="g-panel">
+          <h2 id="pause-title">{texts.pause}</h2>
+          {blocked === null
+            ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
+            : <p class="notice" role="alert">{blocked}</p>}
+          {minutes.limited.value && <MinutesLeft />}
+          <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
+          <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
+          <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
+          <details>
+            <summary class="g-slab"><Icon name="rules" />{texts.ruleList}</summary>
+            <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
+        </div>
+      </section>
+    </>
+  );
+}

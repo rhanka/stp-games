@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
 import type { Color, Theme } from '../../gl/types';
-import shellCss from '../../shell/shell.css?raw';
+import roundCss from '../../shell/theme/round.css?raw';
 import { createSudoku, type SudokuGame } from './game';
 import { drawPuzzle, levelsOf } from './grids';
 import { BOARD, PANEL_KEYS, PLAY_KEYS, VIEW, cellAt, cellBox, keyAt, type KeyId } from './layout';
@@ -11,9 +11,9 @@ import { SIZES, geometryOf, uniqueSolution, type Size } from './rules';
 import { en, fr, type SymbolMode, type Texts } from './texts';
 import { contrast } from './view';
 
-/** First value of a property among the rules of the shell that end with this selector. */
+/** First value of a property among the rules of a round that end with this selector. */
 function shellValue(selector: string, property: string): string {
-  const rules = shellCss.matchAll(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'g'));
+  const rules = roundCss.matchAll(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'g'));
   for (const [, rule] of rules) {
     const value = new RegExp(`(?:^|[\\s;])${property}: ([^;]+);`).exec(rule)?.[1];
     if (value) return value;
@@ -32,9 +32,8 @@ function lengths(value: string): number[] {
 function stage() {
   const [top, right, bottom, left] = lengths(shellValue('.play-body', 'padding'));
   const [gap] = lengths(shellValue('.play-body', 'gap'));
-  const [bar] = lengths(shellValue('.play-bar', 'min-height'));
-  const [message] = lengths(shellValue('.message', 'height'));
-  return { width: 360 - left - right, height: 640 - top - bottom - bar - message - 2 * gap };
+  const [bar] = lengths(shellValue('.play-bar', 'height'));
+  return { width: 360 - left - right, height: 640 - top - bottom - bar - gap };
 }
 
 const scale = Math.min(stage().width / VIEW.width, stage().height / VIEW.height);
@@ -199,7 +198,7 @@ const variants = [
 describe('real size at 360 x 640', () => {
   it('uses the whole width that the shell leaves', () => {
     expect(stage().width).toBe(336);
-    expect(stage().height).toBeCloseTo(493.6, 5);
+    expect(stage().height).toBe(556);
     expect(VIEW.width * scale).toBeGreaterThanOrEqual(stage().width - 0.5);
     expect((BOARD.size / 9) * scale).toBeGreaterThan(37);
   });

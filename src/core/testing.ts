@@ -50,7 +50,50 @@ export const testTheme: Theme = {
   fontFamily: 'sans-serif',
 };
 
-type DrawMethod = 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
+/** A colour given in OKLCH, as the dark theme is written. */
+function oklch(lightness: number, chroma: number, hue: number): Color {
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const screen = (value: number) => {
+    const inside = Math.min(1, Math.max(0, value));
+    return inside <= 0.0031308 ? inside * 12.92 : 1.055 * inside ** (1 / 2.4) - 0.055;
+  };
+  return [
+    screen(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    screen(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    screen(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    1,
+  ];
+}
+
+/** Fixed copy of the dark default theme, for tests only. */
+export const darkTestTheme: Theme = {
+  ...testTheme,
+  dark: true,
+  background: oklch(0.15, 0.012, 250),
+  surface: oklch(0.19, 0.012, 250),
+  raised: oklch(0.21, 0.012, 250),
+  inverse: oklch(0.96, 0.005, 250),
+  text: oklch(0.96, 0.005, 250),
+  textSecondary: oklch(0.78, 0.01, 250),
+  textMuted: oklch(0.66, 0.01, 250),
+  textInverse: oklch(0.15, 0.012, 250),
+  border: oklch(0.29, 0.014, 250),
+  borderStrong: oklch(0.42, 0.016, 250),
+  accent: oklch(0.62, 0.15, 242),
+  accentText: oklch(0.17, 0.012, 250),
+  warning: oklch(0.76, 0.15, 75),
+  error: oklch(0.64, 0.19, 25),
+  pieces: [
+    oklch(0.6, 0.08, 242), oklch(0.75, 0.14, 67), oklch(0.68, 0.16, 23), oklch(0.73, 0.09, 195),
+    oklch(0.68, 0.14, 148), oklch(0.83, 0.13, 90), oklch(0.65, 0.1, 320), oklch(0.78, 0.12, 15),
+  ],
+};
+
+type DrawMethod = 'opacity' | 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
 export type DrawCall = { [M in DrawMethod]: { method: M; args: Parameters<Renderer[M]> } }[DrawMethod];
 
 export interface RecordingRenderer extends Renderer {
@@ -95,6 +138,11 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
     height: init.height ?? 480,
     reducedMotion: init.reducedMotion ?? false,
     calls,
+    opacity(...args) {
+      check('opacity', args);
+      if (args[0] < 0 || args[0] > 1) throw new Error('opacity: outside 0 to 1');
+      calls.push({ method: 'opacity', args });
+    },
     clear(...args) {
       check('clear', args[0] ?? []);
       calls.push({ method: 'clear', args });

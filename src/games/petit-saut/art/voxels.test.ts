@@ -64,7 +64,7 @@ describe('cubes from text', () => {
 
   it('keeps every visible cube of every model, with few boxes', () => {
     const twins = WORLDS.flatMap((world) => [
-      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, ...(world.spring ? [world.spring] : []),
+      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, world.spring,
       ...CART_SIZES.flatMap((size) => ([1, 2, 3] as const).flatMap((kind) => [false, true].map((belt) => world.cart(size, kind, belt)))),
       ...LOG_SIZES.flatMap((size) => [false, true].map((dives) => world.float(size, dives))),
     ]);

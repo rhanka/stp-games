@@ -40,6 +40,7 @@ function create(ctx: GameContext): GameInstance {
   };
   const status = signal(turnText());
   const outcome = signal<Outcome | null>(null);
+  const turn = signal<0 | 1>(player === 1 ? 0 : 1);
 
   const canPlay = () => !falling && !ending && player !== computer;
 
@@ -82,6 +83,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     player = opponent(player);
+    turn.value = player === 1 ? 0 : 1;
     thinker = player === computer ? createThinker(board, player, level, ctx.random) : null;
     status.value = turnText();
   };
@@ -152,7 +154,7 @@ function create(ctx: GameContext): GameInstance {
     if (falling && !r.reducedMotion) drawPiece(r, centreX(falling.cell % COLUMNS), falling.y, falling.player);
   };
 
-  return { status, score: signal(null), outcome, input, update, render, dispose: () => {} };
+  return { status, score: signal(null), outcome, turn, robot: computer === null ? undefined : 1, input, update, render, dispose: () => {} };
 }
 
 /** The mark tells the sides apart without the colour. */
