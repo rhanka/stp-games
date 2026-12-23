@@ -239,11 +239,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
 
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const dimmed: [number, number, number, number] = [0, 0, 0, 0];
-  /** From 0 beside every ramp to 1 under the planks of one. */
+  /** From 0 beside every ramp to 1 under the planks of one: it turns while the middle of the ball crosses their edge. */
   const beneath = ({ rail, floor }: Ball, x: number, z: number) => {
-    let near = 9;
-    if (!rail && !floor) for (const { sides, pts } of world.rails) if (sides.length) for (const p of pts) if (p[1] > 0.6) near = Math.min(near, Math.hypot(p[0] - x, p[2] - z));
-    return smooth((0.85 - near) / 0.35);
+    let inside = -9;
+    if (!rail && !floor) for (const { sides, pts, part } of world.rails) if (sides.length) for (const p of pts) if (p[1] > 0.6) inside = Math.max(inside, part.def.wide! / 2 - Math.hypot(p[0] - x, p[2] - z));
+    return smooth((inside + 0.13) / 0.26);
   };
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
