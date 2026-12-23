@@ -929,8 +929,11 @@ const closer: Record<string, Picture> = {
   },
 };
 
-// The things and the options met after the first minute. Until this file is here, their names alone are shown.
 Object.assign(icons, {
+  laine: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M5 9c5-1 10 1 13 8M7 6c5 0 9 3 12 7M5 14c3 0 6 2 8 6M18 18l3 3',
+  aimant: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4',
+  'canne-a-cle': 'M4 3c6 0 8 3 8 8M9 11v5a3 3 0 0 0 6 0v-5h-2v5a1 1 0 0 1-2 0v-5zM4 3v3',
+  'avis-papier': 'M6 3h12v18l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500L6 21zM9 7h6M9 11h6M9 15h4',
   manivelle: 'M4 6h4v4H4zM8 8h6v9h4M20 17a1.800 1.800 0 1 1-3.600 0 1.800 1.800 0 0 1 3.600 0',
   't-tunnel': 'M3 20V13a9 9 0 0 1 18 0v7h-5v-7a4 4 0 0 0-8 0v7z',
   't-arbre': 'M12 21v-7M12 14a5.500 5.500 0 1 0-.1 0M8 21h8M12 17l3-2',
