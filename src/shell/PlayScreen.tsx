@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { Button, ButtonLink, Message } from './components';
+import { BarTitle, Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
 import { NextRound } from './limits/TimeText';
@@ -50,7 +50,7 @@ export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreen
     <main class="play">
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
-          <h1>{meta.title}</h1>
+          <BarTitle title={meta.title} />
           {score !== null && <p class="score">Score : {score}</p>}
           {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
         </header>
