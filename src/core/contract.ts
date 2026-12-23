@@ -105,6 +105,7 @@ export interface GameInstance {
   /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
   written?: ReadonlySignal<boolean>;
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
+  place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture

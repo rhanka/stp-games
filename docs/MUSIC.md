@@ -21,7 +21,8 @@ loaded apart when a round starts with some sound on, and kept offline with the a
 ## What a game has
 
 The music of a game is one line of `src/shell/sound/worlds.ts`: its id and a world. A game without a line is silent, and shows no button for the
-sound. The game itself declares nothing. Two optional members make the sound follow it more closely:
+sound. The game itself declares nothing.
+A place of a game can have a line of its own, `'petit-saut/marche'`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
@@ -41,7 +42,7 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
-| Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Petit Saut | Saute-ruisseau; La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
 | Reversi | Jardin d’hiver | Not yet |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |

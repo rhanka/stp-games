@@ -7,8 +7,8 @@ import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
 import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
-import { PATH, PRINTS, printsOf, stepsDone } from './path';
-import { progress, TRACE_TIME } from './progress';
+import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
+import { isWorldOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
@@ -29,7 +29,7 @@ const meta: GameMeta = {
   energy: 'very-lively',
   endless: true,
   options: [
-    { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: texts.worlds[id] })), default: 'jardin' },
+    { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: stepOf('world', id) < 0 ? texts.worlds[id] : texts.worldAt(texts.worlds[id], stepOf('world', id) + 1) })), default: 'jardin' },
     {
       id: 'jeu',
       label: texts.options.game,
@@ -70,7 +70,10 @@ const NEWS_TIME = 4;
 const GIANT_TENSION = 0.35;
 
 function create(ctx: GameContext): GameInstance {
-  const data = worldOf(ctx.options.monde);
+  const wanted = worldOf(ctx.options.monde);
+  // A world of the path that is still closed: the round takes place in the garden, and says so.
+  const closed = !isWorldOpen(progress.current, wanted.id);
+  const data = closed ? WORLDS[0] : wanted;
   const words = data.texts.fr;
   const giants = ctx.options.jeu === 'geant';
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
@@ -120,8 +123,9 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const counter = createCounter();
+  const firstHint = closed ? texts.closedWorld(stepOf('world', wanted.id) + 1) : giants ? texts.giantHint : texts.hint;
   const status = signal(describe());
-  const help = signal<Words>(chooser ? texts.chooseHint : giants ? texts.giantHint : texts.hint);
+  const help = signal<Words>(chooser ? texts.chooseHint : firstHint);
   const hint = computed(() => worded(help.value));
   /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
   const onCard = () => chooser !== null && chooser.page !== 'house';
@@ -200,7 +204,7 @@ function create(ctx: GameContext): GameInstance {
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
     ({ hero, hat, trail } = current);
-    help.value = chooser?.hint ?? (giants ? texts.giantHint : texts.hint);
+    help.value = chooser?.hint ?? firstHint;
     status.value = describe();
     written.value = onCard();
   }
@@ -322,6 +326,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
+    place: data.id,
     tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
     input,
     update,

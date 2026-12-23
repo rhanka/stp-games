@@ -3,11 +3,11 @@
  * It moves in `update` only, so drawing twice gives the same picture.
  */
 import { chapterAt, isAbout } from './chapters';
-import { createEffects, type Effects } from './effects';
+import { createEffects, type Effects, SHOCK } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
 import type { TrailId } from './path';
-import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
+import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, headingOf, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
 export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
@@ -106,7 +106,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     moment.waited = still ? 0 : waited;
     moment.end = -1;
     moment.water = false;
-    moment.push = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
+    moment.push = row.kind !== 'meadow' ? headingOf(row, world.time) : 1;
     if (world.giant) {
       // It walks on the bed of a river.
       place.ground = place.under = HEIGHTS[row.kind];
@@ -212,7 +212,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
         if (big) {
           shake = 1;
           effects.ring(hog.x, HEIGHTS[row.kind] + 0.03, -hog.row, GIANT.near);
-          effects.burst(row.kind === 'stream' ? 'drop' : 'dust', hog.x, HEIGHTS[row.kind] + 0.1, -hog.row, 14, 2.4);
+          effects.burst(row.kind === 'stream' ? 'drop' : 'dust', hog.x, HEIGHTS[row.kind] + 0.1, -hog.row, SHOCK, 2.4);
         } else if (!end) {
           if (row.kind === 'stream') {
             effects.ring(hog.x, 0.02, -hog.row, 0.5);

@@ -46,7 +46,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   const world = worldOf(meta.id);
-  useEffect(() => world && followRound(session, world, sound), [session, world]);
+  useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
   useEffect(() => followPage(sound), []);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);

@@ -28,10 +28,11 @@ const hero = (id: HeroId): Reward => ({ type: 'hero', id });
 const hat = (id: HatId): Reward => ({ type: 'hat', id });
 const trail = (id: TrailId): Reward => ({ type: 'trail', id });
 const thing = (id: ThingId): Reward => ({ type: 'thing', id });
+const world = (id: WorldId): Reward => ({ type: 'world', id });
 
 /** Every kind of reward comes back often, and no two in a row are of the same kind. */
 const REWARDS: readonly Reward[] = [
-  thing('tapis'), trail('petales'), hat('paille'), thing('lampe'), hero('girafe'), thing('lit'), hat('bonnet'), trail('bulles'), thing('plante'),
+  thing('tapis'), trail('petales'), hat('paille'), thing('lampe'), world('marche'), hero('girafe'), thing('lit'), hat('bonnet'), trail('bulles'), thing('plante'),
   hat('fleurs'), thing('table'), hero('cactus'), thing('theiere'), trail('feuilles'), thing('tableau'), hat('bateau'), thing('etagere'), hero('flamant'),
   trail('flocons'), thing('coussin'), hat('toque'), thing('poele'), trail('confettis'), thing('horloge'), hero('pieuvre'), hat('feuille'), thing('jardiniere'),
   trail('notes'), thing('guirlande'), hat('helice'), hero('bonhomme'), thing('musique'), trail('plumes'), thing('globe'), hat('champignon'), trail('etoiles'),
