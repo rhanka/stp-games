@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
-import { SceneRenderer } from '../../gl3d/renderer';
+import { FluidRenderer } from '../../gl3d/fluid';
 import { createHands, waits } from './hands';
 import type { TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
@@ -145,7 +145,9 @@ function create(ctx: GameContext): GameInstance {
         else hands.up(finger, x, y, phase === 'cancel');
       }
     },
+    between: solid.between,
     update(dt) {
+      solid.before();
       if (ink !== wanted) {
         const step = calm ? 1 : dt / CROSSING;
         ink = wanted > ink ? Math.min(1, ink + step) : Math.max(0, ink - step);
@@ -246,7 +248,7 @@ const module: GameModule = {
     ],
   },
   create,
-  scene: SceneRenderer,
+  scene: FluidRenderer,
   cover: {
     seed: 3,
     area: { x: 40, y: 0, size: 280 },

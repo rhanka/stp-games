@@ -50,6 +50,6 @@ it('waits for nothing before the first display, except for the debugger when the
   const [before, after] = sources['../main.tsx'].split('render(<App ');
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
-  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data'\) \{\s+try \{\s+\(await import\('\.\/ergo\/ergo'\)\)/);
+  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const tools = await import\('\.\/ergo\/ergo'\);/);
   expect(after).not.toMatch(/\bimport\(|\bawait\b/);
 });

@@ -151,8 +151,10 @@ function beach(w: Pen) {
   w.mesh(field(wide, between(32, 4.3, [42, 24, 14][w.cut]), height, outside));
   w.use('matte', hex('fbfaf0'));
   for (const s of [-1, 1]) w.tube(w.thin(times(60, (i): Vec3 => [s * (5.6 + i * 0.26), 0, 4.05 + 0.18 * Math.sin(i * 0.9 + s) + 0.02 * i])), (t) => 0.06 + 0.02 * Math.sin(t * 40), 5);
-  if (w.cut) return; // all the rest stands outside the frame
+}
 
+/** What stands outside the frame. */
+function around(w: Pen) {
   const chance = dice(31);
   for (let i = 0; i < 70; i++) {
     const z = chance(5.2, 16);
@@ -665,17 +667,24 @@ export function treasureIsland(world: World): Scenery {
       w.use('varnish', '6b3f28', 1);
       w.cylinder(3.2, 0.45, 7.3, 0.065, 0.2);
     },
+    around,
+    far: {
+      state: () => 0,
+      draw(r) {
+        // The clouds, then the light of the sun.
+        r.push();
+        r.material('matte');
+        r.glow(0.7);
+        const cut = cutOf(r.level);
+        r.mesh((CLOUD[cut] ??= clouds(cut)), 0, 0, FAR + 0.6, PINK[cut]);
+        r.pop();
+        r.halo(SUN.x, SUN.y, FAR + 1.1, 9, GLOW);
+        r.halo(SUN.x, SUN.y, FAR + 1.1, 26, HAZE);
+      },
+    },
     draw(r, view) {
       const { time } = view;
-      // The clouds, then the light of the sun.
-      r.push();
-      r.material('matte');
-      r.glow(0.7);
       const cut = cutOf(r.level);
-      r.mesh((CLOUD[cut] ??= clouds(cut)), 0, 0, FAR + 0.6, PINK[cut]);
-      r.pop();
-      r.halo(SUN.x, SUN.y, FAR + 1.1, 9, GLOW);
-      r.halo(SUN.x, SUN.y, FAR + 1.1, 26, HAZE);
 
       // The ship: her deck stays under the ball.
       const ball = view.riding('crossing');
