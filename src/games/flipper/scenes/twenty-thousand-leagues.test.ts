@@ -178,7 +178,8 @@ it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or it
     if (sim.balls.length === 0) sim.add();
     if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
     sim.step();
-    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole) places.push({ x, y: r, z, rail: false });
+    // From 19.2 on, a lost ball rolls under the apron.
+    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole && z < 19.2) places.push({ x, y: r, z, rail: false });
   }
   const bad: string[] = [];
   let behind = 0;

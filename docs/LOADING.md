@@ -196,62 +196,18 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
-featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.2 kB.
+featured on the home page and must stay playable offline.
 
 A game that becomes large leaves the app: players have to download it again.
 
 ## Measured sizes
 
-In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%: these are
-from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
+No size of a game is written here: two branches that each change a game would then change the same lines, and the numbers would be old at the next merge. `npm run build` prints them all, in kB as
+transferred, each beside its limit: the page in each language, the 3D part, the sound, the pictures, what several games share, then each game with what it shares and its own script, and its parts.
+On GitHub, open the job `check` of a run: the table is at its end. To compare two versions, build both.
 
-| | Size |
-| --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 105.1 |
-| The rest of the shell | 27.9 |
-| The 3D part | 20.0 |
-| The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
-| Painted pictures in the evening, with the same boxes and parts | 249.8 |
-| All of them once, with their addresses | 391.3 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 32.2 |
-| All the games, with these scripts and the 3D part once | 652.0 |
+The version of Node changes the sizes by less than 1%. The Node of a Linux distribution can show 0.6% less than an official one, as on GitHub: near a limit, only the official one tells whether the build passes.
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
 
-The games below are without the 3D part.
-
-| Game | With what it shares | Its own script |
-| --- | --- | --- |
-| a-sa-place | 29.8 | 18.5 |
-| aligne-4 | 20.2 | 7.4 |
-| asteroides | 28.4 | 25.6 |
-| bac-endormi | 40.0; loaded later: 3.7 | 39.4 |
-| bond-par-bond | 24.4 | 12.8 |
-| briques | 11.7 | 9.0 |
-| bulles | 24.2 | 23.1 |
-| cascade | 10.2 | 7.2 |
-| course | 21.6 | 18.8 |
-| cube | 30.1 | 24.3 |
-| dames | 31.2 | 13.0 |
-| degringolade | 39.8; its part: `paris` 8.5 | 31.8 |
-| demineur | 11.0 | 8.0 |
-| dix-par-boite | 25.1 | 13.5 |
-| echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
-| ecris-et-hop | 39.6; its part: `histoires` 14.8 | 26.7 |
-| envahisseurs | 26.2 | 23.4 |
-| flipper | 38.8; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 15.0 | 32.4 |
-| jardin-des-nombres | 8.4 | 5.3 |
-| labyrinthe | 18.8 | 14.7 |
-| mahjong | 17.2 | 15.3 |
-| mot-mystere | 33.3 | 29.6 |
-| paires | 30.5 | 12.5 |
-| petit-saut | 75.5, for a limit of 80 | 71.2 |
-| poudre-d-escampette | 39.6; its parts: `descente` 4.2, `jour` 3.6, `libre` 4.5 | 32.1 |
-| reversi | 23.3 | 8.8 |
-| serpent | 9.0 | 5.9 |
-| solitaire | 37.7 | 18.7 |
-| sudoku | 16.0 | 13.0 |
-| un-chat-par-jardin | 35.6 | 25.0 |
-| verger | 19.8 | 17.2 |

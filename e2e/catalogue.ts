@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import type { KnownDefects } from '../src/ergo/summary';
 import { readChecks } from './checks.ts';
-import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE } from './cost.ts';
-import { runsOnce } from './selection.ts';
+import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE, type View, wordsOf } from './cost.ts';
+import { PLAYERS } from './graph.ts';
+import { requested, runsOnce, toPlay } from './selection.ts';
 
-/** The label of a choice of the option `vue`. */
-export type View = '2D' | '3D';
+export type { View };
 
 export const directory = join(import.meta.dirname, '../src/games');
 export const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
@@ -28,13 +28,23 @@ export const LONG_ROUNDS: Readonly<Record<string, number>> = Object.fromEntries(
 /** A defect listed by its game stays in every report, marked as known; any other is reported as new. */
 export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, known }) => (known ? [[id, known]] : [])));
 
+/** What this job plays: see `toPlay`. */
+export const played = toPlay(process.env, ids, viewsOf);
+
+/** What all the jobs of this run play together, whole or by the short check: a test run once that goes through the games follows it. Without E2E_RUN, every game. */
+export const inRun = requested(process.env.E2E_RUN, ids) ?? ids;
+
+/** The games whose unit tests run: see units.ts. */
+export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
+
 /** The files of the game check. All of them but games.spec.ts run once, whatever the games: a new one needs no edit. */
-export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && file !== 'ergonomics.spec.ts').sort();
+export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && (file === 'games.spec.ts' || !PLAYERS.includes(`e2e/${file}`))).sort();
 
-const once = { check: checkSpecs.flatMap((file) => ONCE[file] ?? [NEW_SPEC]), ergonomics: ONCE['ergonomics.spec.ts'] };
+const once = checkSpecs.flatMap((file) => ONCE[file] ?? [NEW_SPEC]);
 
-export function shapeOf(id: string): GameShape {
+/** `run`: how many games the whole run plays. */
+export function shapeOf(id: string, run: number): GameShape {
   const script = existsSync(scriptOf(id));
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once: [...once, ...wordsOf(run)] }) };
 }
