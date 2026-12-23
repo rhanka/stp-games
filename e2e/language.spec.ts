@@ -5,6 +5,7 @@ import { SAME_TITLES } from '../src/shell/sameTitles';
 import { ids } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
+import { titlesOf } from './titles';
 
 test.use({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
@@ -12,12 +13,6 @@ const SITE = {
   fr: { locale: 'fr-CA', title: 'Jeux en famille', play: 'Jouer', settings: 'Réglages des parents' },
   en: { locale: 'en-CA', title: 'Family games', play: 'Play', settings: 'Parent settings' },
 } as const;
-
-/** The name of a game in both languages, from its own texts. */
-const titlesOf = async (id: string) => {
-  const { fr, en } = (await import(`../src/games/${id}/texts.ts`)) as Record<Language, { title: string }>;
-  return { fr: fr.title, en: en.title };
-};
 
 /** The words that go past the screen or past their own place, sideways or behind an edge that hides them. */
 const cut = (page: Page) => page.evaluate(() => {

@@ -23,7 +23,7 @@ export function prepareCover(module: GameModule): PreparedCover {
   const cover: GameCover = module.cover ?? existingGames[meta.id]?.cover ?? {};
   // The shared renderer of the pictures has no depth buffer: a game with both views shows the 2D one.
   const options = resolveOptions(meta, { ...cover.options, vue: '2d' });
-  const create = () => module.create({ random: createRandom(cover.seed ?? 1), options });
+  const create = () => module.create({ random: createRandom(cover.seed ?? 1), options, prepared: cover.prepared });
 
   let game = create();
   const over = () => game.outcome.peek() !== null;
