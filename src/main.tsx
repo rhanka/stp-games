@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { followInput } from './core/input';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
+import { language } from './core/i18n';
 import { readPacks, readScene } from './pwa/pack';
 import { stops } from './pwa/update';
 import { App } from './shell/App';
@@ -30,7 +31,7 @@ followInstall();
 document.title = catalogueTexts.home;
 document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = texts.description;
 void loadPictures();
-const packs = readPacks(meta('packs'));
+const packs = readPacks(meta('packs'), language);
 if (packs) {
   void library.open(packs, {
     base: new URL('./', location.href).href,

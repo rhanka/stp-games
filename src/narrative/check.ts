@@ -412,7 +412,10 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
     if (turns !== null && !(turns >= 1 && turns <= 6)) errors.push(`${id}: one to six turns`);
     if (move.notes && !(move.notes.length >= 1 && move.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);
     if (move.finds && (!move.finds.length || move.finds.some(({ x, y }) => !(x >= 5 && x <= 95 && y >= 5 && y <= 95)))) errors.push(`${id}: a thing to find is missing or out of the picture`);
-    if (step?.uses && (move.picture || move.notes)) errors.push(`${id}: after a thing is brought, only a mechanism to turn`);
+    if (step?.uses && ((move.picture && !move.how) || move.notes)) errors.push(`${id}: after a thing is brought, only a mechanism to turn or a place to reach`);
+    if (move.how && (move.finds?.length !== 1 || (move.how === 'throw' && !move.from))) errors.push(`${id}: one place to reach, and where the throw starts`);
+    if (move.tones && move.tones.length !== step?.ask?.options?.length) errors.push(`${id}: a tone for each option`);
+    if (move.control && step?.ask?.look !== 'dials') errors.push(`${id}: only dials have another control`);
   }
 }
 

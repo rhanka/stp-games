@@ -174,6 +174,12 @@
   line-height: 1.25;
 }
 
+.n-gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .75rem;
+}
+
 .n-gained small,
 .n-panel li > small,
 .n-order small,
@@ -613,23 +619,159 @@
   border-radius: 50%;
 }
 
-.n-beats .n-beat-0,
-.n-beats .n-beat-1,
-.n-note-short {
+:is(.n-beats, .n-notes) .n-tone {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
   border: 0;
+  border-radius: 50%;
   background: var(--n-lamp);
 }
 
-.n-beats .n-beat-0,
-.n-notes .n-note-long {
+:is(.n-beats, .n-notes) .n-long {
   width: 3.5rem;
   height: 3.5rem;
-  border: 0;
-  background: var(--n-lamp);
 }
 
-.n-notes .n-note-rest {
-  border: 0;
+:is(.n-beats, .n-notes) .n-rest {
+  background: none;
+}
+
+/* Three tubes: the longest one sings the lowest. */
+:is(.n-beats, .n-notes) :is(.n-low, .n-middle, .n-high) {
+  width: 1rem;
+  height: 4rem;
+  border-radius: .25rem;
+  background: linear-gradient(90deg, #ffe2a3, var(--n-lamp) 40%, #8a5f2a);
+}
+
+:is(.n-beats, .n-notes) .n-middle {
+  height: 2.625rem;
+}
+
+:is(.n-beats, .n-notes) .n-high {
+  height: 1.375rem;
+}
+
+.n-options .n-tone {
+  scale: .5;
+  margin: -1rem -.25rem;
+}
+
+/* What a light does, seen and not heard: nothing tells the order before it shines. */
+.n-watch .n-tone {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+/* Discs and taps, turned by a finger */
+.n-discs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem 1rem;
+}
+
+.n-disc {
+  display: grid;
+  flex: 0 1 9.5rem;
+  justify-items: center;
+  gap: .25rem;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.n-taps .n-disc {
+  flex-basis: 7rem;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .n-taps .n-disc {
+    flex-basis: calc(50% - 1rem);
+  }
+
+  .n-taps .n-face {
+    max-width: 7.5rem;
+  }
+}
+
+.n-disc strong {
+  min-height: 2.5em;
+  font-size: 1rem;
+}
+
+/* What the open taps leave. */
+.n-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.n-level span {
+  display: flex;
+  gap: .1875rem;
+}
+
+.n-level i {
+  width: .75rem;
+  height: 1rem;
+  border: 1px solid #5da5dc;
+  border-radius: .1875rem;
+}
+
+.n-level .n-full {
+  background: #5da5dc;
+}
+
+.n-face {
+  width: 100%;
+  max-width: 9.5rem;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.n-face svg {
+  display: block;
+  overflow: visible;
+}
+
+.n-rim {
+  fill: #3a2b17;
+  stroke: #c99a4b;
+  stroke-width: 3;
+}
+
+.n-drum {
+  fill: #ddc596;
+}
+
+.n-mark,
+.n-handle {
+  fill: none;
+  stroke: #2a1c0c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.n-taps .n-drum {
+  fill: var(--n-raised);
+}
+
+.n-handle {
+  stroke: #e08a5a;
+  stroke-width: 1.8;
+}
+
+.n-pin {
+  fill: #e0444c;
 }
 
 .n-notes li {
@@ -792,7 +934,7 @@
   }
 
   .n-foot {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) fit-content(55%); /* the bag is whole: the places take a second line */
     align-items: center;
     padding: .375rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
     border: 0;
@@ -806,6 +948,10 @@
 
   .n-row {
     justify-content: end;
+  }
+
+  .n-panel .n-place {
+    flex: none;
   }
 
   .n-panel .n-hand {
@@ -933,6 +1079,16 @@
     translate: -50% 0;
   }
 
+  @media (min-aspect-ratio: 6/5) {
+    /* Beside its picture, which is never under it: BESIDE in picture.ts. */
+    .n-search {
+      inset: auto .75rem .75rem auto;
+      width: calc(36vw - 1.5rem);
+      max-height: calc(100dvh - 4.75rem);
+      translate: none;
+    }
+  }
+
   :is(.n-look, .n-search) header {
     top: -.625rem;
     margin: -.625rem -1.25rem 0;
@@ -954,6 +1110,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .n-taps .n-settles {
+    transition: transform .18s ease-out;
+  }
+
   .n-words > * {
     animation: n-come .35s ease-out backwards;
   }
@@ -1112,6 +1272,10 @@
 @media (max-height: 27em) and (min-aspect-ratio: 1/1) {
   .n-foot {
     grid-template-columns: minmax(0, 1fr) fit-content(62%);
+  }
+
+  .n-panel .n-place {
+    flex: 1 0 auto;
   }
 
   .n-spots .n-label {

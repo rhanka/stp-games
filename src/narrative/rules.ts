@@ -89,10 +89,10 @@ export function truths({ scenario, log }: Pick<Play, 'scenario' | 'log'>): Reado
   return all;
 }
 
-/** Things in the bag, or clues in the notebook, from the oldest. A thing leaves the bag once every step that uses it is done. */
+/** Things in the bag, or clues in the notebook, from the oldest. A thing leaves the bag once every step that uses it, or waits for it, is done. */
 export function known(play: Play, type: 'thing' | 'clue'): readonly string[] {
   const all = truths(play);
-  const users = (id: string) => [...indexOf(play.scenario).steps.values()].filter(({ step }) => step.uses?.includes(id));
+  const users = (id: string) => [...indexOf(play.scenario).steps.values()].filter(({ step }) => step.uses?.includes(id) || step.needs?.includes(id));
   const isSpent = (id: string) => users(id).length > 0 && users(id).every(({ step }) => all.has(step.id));
   return [...all].filter((id) => factOf(play, id)?.type === type && !(type === 'thing' && isSpent(id)));
 }
@@ -276,7 +276,8 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
   if (action.type === 'touch') return step.uses || step.ask ? nothing(step.uses ? step.wrong : step.ask!.text) : finish(step);
   if (action.type === 'bring') {
     if (!step.uses || !action.things.length || !action.things.every((id) => known(play, 'thing').includes(id))) return nothing();
-    if (!step.uses.every((id) => action.things.includes(id)) && action.things.every((id) => step.uses!.includes(id))) return nothing(step.wrong);
+    // A part of the right things is no mistake, nor a thing that this step waited for.
+    if (!step.uses.every((id) => action.things.includes(id)) && action.things.every((id) => step.uses!.includes(id) || step.needs?.includes(id))) return nothing(step.wrong);
     return same(step.uses, action.things) ? finish(step) : wrong(`${step.id}:object:${[...action.things].sort().join('+')}`, step.wrong);
   }
   const { ask } = step;

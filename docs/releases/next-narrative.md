@@ -1,3 +1,0 @@
-What changes: in Le bac endormi (The Sleeping Ferry), loading the page again no longer ends the wait of 20 seconds that follows wrong answers. When the picture of a search cannot come, its sheet describes it in words and the story goes on. A screen reader hears the wait and its end.
-To see in the browser: open Le bac endormi, make several wrong answers to the same puzzle, then load the page again: the button still says how long to wait.
-Saved data: `stp-games.saved` also keeps the wait and the answers already tried; an evening begun before goes on; return to version 0.2.11 without loss, and without the wait.

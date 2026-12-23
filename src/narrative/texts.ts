@@ -1,7 +1,7 @@
 /** The sentences of the engine itself, in both languages, and the list of those of a scenario. */
 import type { Words } from '../core/words';
 import { language, type Translated } from '../core/i18n';
-import type { Paragraph, Scenario, Step, Text } from './format';
+import type { Paragraph, Scenario, Step, Text, Tone } from './format';
 import type { RankId } from './clock';
 
 const minutes = (count: number) => `${count} min`;
@@ -50,8 +50,18 @@ const fr = {
   found: (count: number, all: number) => `Trouvé : ${count} sur ${all}`,
   searchKeys: 'Déplace la lumière avec le doigt ou avec les flèches.',
   listen: 'Écouter',
-  long: 'long',
-  short: 'court',
+  watch: 'Regarder',
+  tones: { long: 'long', short: 'court', low: 'grave', middle: 'moyen', high: 'aigu' } as Record<Tone, string>,
+  reachKeys: 'Glisse avec le doigt, ou avec les flèches.',
+  throwKeys: 'Tire en arrière avec le doigt, puis lâche. Au clavier : les flèches visent.',
+  throwIt: 'Lancer',
+  missed: 'Raté, et sans conséquence. Le trajet entier s’affiche maintenant.',
+  aim: (right: number, down: number) => `Crans de flèche : ${Math.abs(right)} à ${right > 0 ? 'droite' : 'gauche'}, ${Math.abs(down)} en ${down < 0 ? 'haut' : 'bas'}.`,
+  tooFar: (over: boolean): string => (over ? 'Trop haut.' : 'Trop bas.'),
+  twice: 'Chaque réponse ne sert qu’une fois.',
+  // The second part of a story
+  nextComing: 'La suite arrive…',
+  nextNotCome: 'La suite n’a pas pu arriver. Ta partie est gardée. Vérifie la connexion.',
   // Bag and notebook
   emptyBag: 'Ton sac est vide.',
   joinWith: 'Touche une autre chose pour les assembler, ou un endroit de la scène.',
@@ -126,8 +136,17 @@ const en: EngineTexts = {
   found: (count, all) => `Found: ${count} of ${all}`,
   searchKeys: 'Move the light with your finger or with the arrow keys.',
   listen: 'Listen',
-  long: 'long',
-  short: 'short',
+  watch: 'Watch',
+  tones: { long: 'long', short: 'short', low: 'low', middle: 'middle', high: 'high' },
+  reachKeys: 'Slide with your finger, or with the arrow keys.',
+  throwKeys: 'Pull back with your finger, then let go. With the keyboard: the arrows aim.',
+  throwIt: 'Throw',
+  missed: 'Missed, at no cost. The whole path is shown now.',
+  aim: (right, down) => `Arrow steps: ${Math.abs(right)} ${right > 0 ? 'right' : 'left'}, ${Math.abs(down)} ${down < 0 ? 'up' : 'down'}.`,
+  tooFar: (over) => (over ? 'Too high.' : 'Too low.'),
+  twice: 'Each answer serves once only.',
+  nextComing: 'The next part is on its way…',
+  nextNotCome: 'The next part could not come. Your game is kept. Check the connection.',
   emptyBag: 'Your bag is empty.',
   joinWith: 'Touch another thing to put them together, or a spot in the scene.',
   emptyBook: 'No clue yet.',
