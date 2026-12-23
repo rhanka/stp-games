@@ -1,6 +1,6 @@
 /** From fingers and keys to the helm of the rules. Two ways to steer with one finger: point at a place, or hold and slide. */
 import type { InputEvent } from '../../core/contract';
-import { aimAt, clamp, createHelm, type Game, type Helm, launch, type Point, useLine } from './rules';
+import { aimAt, createHelm, type Game, type Helm, launch, type Point, useLine } from './rules';
 
 export type Way = 'doigt' | 'barre';
 
@@ -136,6 +136,3 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
     },
   };
 }
-
-/** Rounded so that two views that show the same place give the same round. */
-export const roundPlace = (x: number, y: number): Point => ({ x: Math.round(clamp(x, -3, 13) * 64) / 64, y: Math.round(clamp(y, -3, 19) * 64) / 64 });

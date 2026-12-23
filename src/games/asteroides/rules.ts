@@ -284,7 +284,7 @@ export function createGame({ random, level, trip, lesson }: GameInit): Game {
 function openLesson(game: Game, lesson: string) {
   const { ship } = game;
   Object.assign(game, { comets: [], crystals: [], nextArrival: Infinity, nextSmuggler: Infinity, lighthouse: { x: 5, y: 4 } } satisfies Partial<Game>);
-  game.sector = { ...game.sector, goal: 99, keep: 0 };
+  game.sector = { ...game.sector, goal: 8, keep: 0 };
   ship.y = 11;
   if (lesson === 'elan') return;
   game.phase = 'play';
@@ -298,7 +298,8 @@ function openLesson(game: Game, lesson: string) {
     ship.y = 12;
     game.lighthouse = { x: 1.6, y: 2 };
     hang(game, { x: 5.4, y: 12.9 }, 'comet', 'ice');
-    addComet(game, 'ice', 3, 5, 6, 0, 0);
+    // Within reach of a throw, out of range of the hammer.
+    addComet(game, 'ice', 3, 5, 5, 0, 0);
   }
 }
 
