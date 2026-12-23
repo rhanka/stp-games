@@ -1,6 +1,7 @@
 import '@sentropic/design-system-themes/css/sent-tech.css';
 import './shell/shell.css';
 import { render } from 'preact';
+import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
@@ -11,7 +12,18 @@ import { followHash } from './shell/router';
 
 followColorMode();
 followHash();
+// Before anything is awaited: the browser offers the installation only once.
 followInstall();
+// The ergonomics debugger is a separate chunk that observes the drawn frames: see docs/ERGONOMICS.md.
+const debug = new URLSearchParams(location.search).get('debug');
+if (debug === 'ergo' || debug === 'ergo-data') {
+  try {
+    (await import('./ergo/ergo')).start(GLRenderer, debug === 'ergo');
+  } catch (error) {
+    // It is not stored for offline play, so it can be missing. The games and the updates must still start.
+    console.error(error);
+  }
+}
 const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
 const scrollBack = takePlace();
 render(<App games={await loadGames()} version={version} />, document.getElementById('app')!);

@@ -1,0 +1,38 @@
+// What the two browser checks share: the games, their full-round scripts and the phone.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Page } from '@playwright/test';
+import type { GameModule } from '../src/core/contract';
+import { directory, ids, scriptOf, type View } from './catalogue';
+import type { Driver } from './driver';
+import type { FullRound, PlayFullRound } from './play';
+
+export const fullRounds = new Map<string, PlayFullRound>();
+for (const id of ids) {
+  const script = scriptOf(id);
+  if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
+}
+
+/** For each game with an option `vue`, the labels of the views that are not its default. */
+export const otherViews = new Map<string, string[]>();
+for (const id of ids) {
+  const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
+  const views = meta.options?.find((option) => option.id === 'vue');
+  if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
+}
+
+/** The smallest supported screen. */
+export const phone = { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+
+/** `view` replaces the view that the script chooses: a film shows the same one from its start to its end. */
+export function roundOf(page: Page, driver: Driver, view: View | null = null): FullRound {
+  return {
+    page,
+    status: driver.status,
+    choose: (label) => driver.choose(view && (label === '2D' || label === '3D') ? view : label),
+    start: () => driver.start(),
+    tap: (x, y) => driver.tap(x, y),
+    swipe: (direction) => driver.swipe(direction),
+  };
+}

@@ -26,5 +26,5 @@ export default defineConfig({
     cssMinify: false,
   },
   preview: { headers: securityHeaders },
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', css: true },
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true },
 });

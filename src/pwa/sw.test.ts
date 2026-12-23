@@ -93,6 +93,17 @@ describe('file list', () => {
     ]);
   });
 
+  it('leaves the ergonomics debugger out, and its request to the browser', async () => {
+    const base = 'https://rhanka.github.io/stp-games/';
+    const site = await publish({ ...build, 'assets/ergo-D_x-12ab.js': 'debugger' });
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    const worker = start(site, base);
+    await worker.run('install');
+    expect(worker.fetch.mock.calls.filter(([url]) => String(url).includes('ergo'))).toEqual([]);
+    expect(await worker.request(`${base}?debug=ergo`, { mode: 'navigate' })).toBe(build['index.html']);
+    expect(await worker.request(`${base}assets/ergo-D_x-12ab.js`)).toBeNull();
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');
