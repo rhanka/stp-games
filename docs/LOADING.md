@@ -19,7 +19,8 @@ No game is large today. Sizes shown to the player are those of the files once de
 | `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
 | `src/core/parts.ts`, `src/shell/games.ts` | Give a round the part that its options name; load the code of a game and of its parts |
 | `src/pwa/library.ts` | What is stored, downloads, removal |
-| `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the 3D part |
+| `src/shell/rest.ts`, `src/shell/loadRest.ts` | The rest of the shell: what the first page does without |
+| `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the rest of the shell and the 3D part |
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
 
 The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
@@ -77,6 +78,18 @@ What the parts and the game share stays in the script of the game. What several 
 them. The build stops if the game carries the code of a part, or if no option names it. `src/pwa/build.test.ts` checks both on real builds, one of
 them with two made-up parts, and `versions.test.ts` follows a part from one version to the next.
 
+## The rest of the shell
+
+The first page holds the shelves, the search, and the place of a game while it loads. The page of a game, with its round and its tutorial, the pages of the parents and the 2D renderer are
+one more script, `src/shell/rest.ts`. It follows the rules of the files of a game, because every game has it in its list, first: checked, kept offline with the app, whole in memory before "Jouer",
+with the same message and the same "Réessayer" when it does not come. So a round and a tutorial still need no file.
+
+The page asks for it early, with the 3D part. The pages of the parents need no game: opened before that script is there, they say "La page se charge…" after 0.6 s, and offer "Réessayer" when it
+does not come (`src/shell/loading/Awaited.tsx`).
+
+It has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
+What is added to the first page has to be needed by the first page: an import from it to `GamePage.tsx` or `ParentsPage.tsx` stops `src/pwa/lazy.test.ts`.
+
 ## The 3D part
 
 The shared 3D renderer, with its shaders, shadows and moods, is not in the page: the first page shows no 3D. It is one script, that the games in 3D
@@ -84,7 +97,7 @@ import (`scene: SceneRenderer` in their `index.ts`). So it is in the list of eac
 offline with the app, whole in memory before "Jouer", with the same message and the same "Réessayer" when it does not come. A 2D game does not
 have it in its list, and never waits for it.
 
-The page asks for it early, once its first load is over and the browser is idle (`src/shell/loading/early.ts`): it downloads the part unless the
+The page asks for it early, after the rest of the shell, once its first load is over and the browser is idle (`src/shell/loading/early.ts`): it downloads the part unless the
 device has it, then has its code read without running it. The code is read only once a worker answers the page: before that, at a first visit, it would
 be downloaded a second time. A failure is silent there; the game that needs the part asks again. This download never delays a new version.
 
@@ -164,12 +177,13 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them, except the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
+What a game shares with others counts in the limit of each of them, except the rest of the shell, the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
+| The rest of the shell, which every game has in its list, counted once | 45 kB |
 | The 3D part, which the games in 3D share | 20 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
