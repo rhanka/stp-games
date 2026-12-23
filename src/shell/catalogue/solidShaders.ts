@@ -9,6 +9,7 @@ uniform mat4 seen;
 void main() { gl_Position = seen * place * vec4(position, 1.0); }`;
 
 export const LIGHT_FRAGMENT = `#version 300 es
+precision highp float;
 void main() {}`;
 
 export const VERTEX = `#version 300 es

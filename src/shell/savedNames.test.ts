@@ -12,10 +12,11 @@ interface Entry { name: string; path: string; game?: string }
 function entriesOf(files: Sources): Entry[] {
   const games = gamesOf(files);
   return Object.entries(files).flatMap(([path, code]) => [...code.matchAll(/stp-games\.([^'"`\s]*)/g)].flatMap(([, name]): Entry[] => {
+    if (!name) throw new Error(`${path}: this test cannot tell a name of stp-games that is put together`);
     if (!name.includes('$')) return [{ name, path, game: gameOf(path) }];
     // The journey of a game of grids is under the name of that game.
     if (path.endsWith('/grids/progress.ts') && name === '${id}') {
-      return games.filter((game) => Object.entries(files).some(([file, text]) => gameOf(file) === game && /from '[./]+\/grids\//.test(text))).map((game) => ({ name: game, path, game }));
+      return games.filter((game) => Object.entries(files).some(([file, text]) => gameOf(file) === game && /from ['"][./]+\/grids\//.test(text))).map((game) => ({ name: game, path, game }));
     }
     const before = /^([\w-]+\.)\$\{\w+\}$/.exec(name)?.[1];
     if (!before || gameOf(path)) throw new Error(`${path}: this test cannot tell the names of stp-games.${name}`);
@@ -54,5 +55,7 @@ it('refuses a name used twice, a game named as an entry of the shell, and an ent
   expect(faults({ '../games/a/store.ts': '"stp-games.b"' })).toEqual(['stp-games.b, in ../games/a/store.ts, does not begin with the name of its game']);
   // The engine of the grids already keeps the journey under this name.
   expect(faults({ '../games/a/store.ts': "import { x } from '../../grids/game';\nconst KEY = 'stp-games.a';" })).toHaveLength(1);
+  expect(faults({ '../games/a/store.ts': 'import { x } from "../../grids/game";\nconst KEY = "stp-games.a";' })).toHaveLength(1);
   expect(() => faults({ './other.ts': '`stp-games.${a}${b}`' })).toThrow('./other.ts: this test cannot tell');
+  expect(() => faults({ './other.ts': "'stp-games.' + name" })).toThrow('./other.ts: this test cannot tell');
 });

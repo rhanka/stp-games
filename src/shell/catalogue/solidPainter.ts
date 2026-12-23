@@ -97,6 +97,7 @@ function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, 
     return mesh;
   });
   const places = solid.parts.map(placeOf);
+  gl.activeTexture(gl.TEXTURE0); // a box that failed may have left another one
   const prints = solid.prints.map((print) => {
     const drawn = drawPrint(print, PRINT);
     const texture = gl.createTexture();
