@@ -177,6 +177,7 @@ function create(ctx: GameContext): GameInstance {
       calm = r3.reducedMotion;
       solid.render(r3, hands.pull);
     },
+    target3d: (target) => (shown.peek() === '2d' ? null : solid.seen(target)),
     view: {
       shown, moved,
       turn(event) {

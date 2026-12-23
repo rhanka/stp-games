@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { InputEvent } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import { createTutorial } from '../../core/tutorial';
+import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3, Vec3 } from '../../gl3d/types';
 import { prepareCover } from '../../shell/catalogue/cover';
 import module from './index';
 import { compile } from './physics';
@@ -207,6 +209,42 @@ describe('the tutorial', () => {
       run(0.1);
       send({ type: 'action', action, phase: 'up' });
       expect(run(3), `after ${wait} s`).toBe(true);
+      tutorial.stop();
+    }
+  });
+  /** What each step points at, on the table: launcher, flippers, the ball on the flipper, the middle. */
+  const THINGS: readonly Vec3[] = [[4.6, 0.3, 20.6], [-2.3, 0.3, 18.8], [1.6, 0.3, 18.8], [-4.2, 0.4, 12.4], [0, 0, 10]];
+  it.each([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const)('points at the thing of the step %i where it is seen in 3D, and a finger on it completes the step', (index, slide) => {
+    const { target } = meta.tutorial![index];
+    for (const free of [undefined, { x: -20, y: -60, width: 400, height: 760 }]) {
+      const { tutorial, run, send } = at(index);
+      const state = tutorial.session.state.peek();
+      if (!('game' in state)) throw new Error('no game');
+      const { game } = state;
+      expect(game.target3d!(target!)).toBeNull(); // nothing is drawn yet
+      const r = new RecordingRenderer3D(meta.view);
+      if (free) r.free = free;
+      r.record(game);
+      const seen = game.target3d!(target!)!;
+      const place: MutableVec3 = [0, 0, 0];
+      expect(project(r.camera!, THINGS[index][0], THINGS[index][1], THINGS[index][2], place)).toBe(true);
+      expect(place[0]).toBeGreaterThan(seen.x);
+      expect(place[0]).toBeLessThan(seen.x + seen.width);
+      expect(place[1]).toBeGreaterThan(seen.y);
+      expect(place[1]).toBeLessThan(seen.y + seen.height);
+      expect(Math.min(seen.x - r.free.x, r.free.x + r.free.width - seen.x - seen.width, r.free.y + r.free.height - seen.y - seen.height)).toBeGreaterThan(-1);
+      expect(seen).not.toEqual(target);
+      const [x, y] = [seen.x + seen.width / 2, seen.y + seen.height / 2];
+      const to = y + { down: 90, up: -90, none: 0 }[slide];
+      send({ type: 'pointer', phase: 'down', x, y, finger: 0 });
+      send({ type: 'pointer', phase: 'move', x, y: to, finger: 0 });
+      run(0.15);
+      send({ type: 'pointer', phase: 'up', x, y: to, finger: 0 });
+      if (slide !== 'none') send({ type: 'swipe', direction: slide });
+      expect(run(3)).toBe(true);
+      // The flat view keeps the places of the step.
+      game.view!.show('2d');
+      expect(game.target3d!(target!)).toBeNull();
       tutorial.stop();
     }
   });

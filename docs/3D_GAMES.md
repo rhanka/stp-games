@@ -30,8 +30,8 @@ texts and buttons inside `free` too.
 
 **Texts.** A 3D view adds no sentence. If a brief needs one, it gives it in French and in English.
 
-**Tutorial.** A `target` of a tutorial step is a rectangle of the 2D view. In 3D the thing is seen elsewhere: the contract needs an optional `target3d(): Rect`,
-asked to the game when the step shows. A test checks that it holds the projected centre of the thing.
+**Tutorial.** A `target` of a tutorial step is a rectangle of the 2D view. In 3D the thing is seen elsewhere: the game gives `target3d(target)`, asked at each frame
+while the step shows, or null while 2D is shown. A test checks that it holds the projected centre of the thing, and that a finger on its middle completes the step.
 
 **Tests for every 3D view**, in Node with `createRecordingRenderer3D`:
 

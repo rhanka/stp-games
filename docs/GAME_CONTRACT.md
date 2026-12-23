@@ -61,7 +61,7 @@ export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
   keys?: string;                    // the same gesture with the keyboard, same limits, shown on wide screens
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
-  target?: Rect;                    // what to point at, in logical units
+  target?: Rect;                    // what to point at, in logical units of the 2D view
   action?: string;                  // completes the step when the game reports it with `ctx.did`
 }
 
@@ -106,6 +106,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
   view?: GameView;                          // only for a view that changes inside the round
   dispose(): void;
 }

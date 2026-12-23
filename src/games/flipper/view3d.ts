@@ -2,6 +2,7 @@
  * The table in 3D, shared by every story: camera, light, ball, lamps, sparks, and the poses that a scene reads. Section 7 of docs/PINBALL.md.
  * Like the flat view, it reads the round after each update and never changes it. A frame makes no object.
  */
+import type { Rect } from '../../core/contract';
 import type { Color, Theme } from '../../gl/types';
 import { lathe } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
@@ -15,13 +16,15 @@ import type { Ball } from './physics';
 import type { Round } from './rules';
 import { sceneOf } from './scenes';
 import type { TableView } from './scenes/types';
+import { ORIGIN, UNIT } from './view2d';
 
 const VIEW = { width: 360, height: 640 };
 const PITCH = 52 * RAD;
 /** The middle of the table lies at the origin of the camera. */
 const MIDDLE = 11;
 /** What stays in view: the near corners of the frame, then the top of the far scenery. */
-const SHOWN: readonly Vec3[] = [[-5.62, 0.85, 21.9 - MIDDLE], [5.62, 0.85, 21.9 - MIDDLE], [0, 5, -1.6 - MIDDLE]];
+const [SIDE, HIGH, NEAR_END] = [5.62, 0.85, 21.9];
+const SHOWN: readonly Vec3[] = [[-SIDE, HIGH, NEAR_END - MIDDLE], [SIDE, HIGH, NEAR_END - MIDDLE], [0, 5, -1.6 - MIDDLE]];
 const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 
 /** The trail: speed that asks for it, places kept. */
@@ -48,6 +51,8 @@ export interface View3D {
   push(dx: number, dz: number): void;
   /** `pull`: 0 to 1 while the launcher is pulled. */
   render(r: Renderer3D, pull: number | null): void;
+  /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
+  seen(target: Rect): Rect | null;
 }
 
 export function createView3D(round: Round): View3D {
@@ -200,6 +205,21 @@ export function createView3D(round: Round): View3D {
   }
 
   return {
+    seen({ x, y, width, height }) {
+      if (!camera) return null;
+      const [cos, sin] = [Math.cos(PITCH), Math.sin(PITCH)];
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (const u of [x, x + width]) for (const v of [y, y + height]) for (const up of [0, HIGH]) {
+        // As in stage.ts. A target may go on beside the table; its frame does not.
+        const across = Math.min(SIDE, Math.max(-SIDE, (u - ORIGIN.x) / UNIT));
+        const back = Math.min(NEAR_END, (v - ORIGIN.y) / UNIT) - MIDDLE;
+        const near = shown.scale / (1 - shown.lens * (back * cos + up * sin));
+        xs.push(shown.x + across * near);
+        ys.push(Math.min(shown.y - (up * cos - back * sin) * near, fitted.y + fitted.height));
+      }
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+    },
     see() {
       for (const { type, id, x, z } of sim.events) {
         const part = byId[id];
