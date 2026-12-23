@@ -121,6 +121,8 @@ function create(ctx: GameContext): GameInstance {
   let fresh = false;
   /** Seconds left for the help about what has just been won. */
   let news = 0;
+  /** The help has told of the kite that carries the hero. */
+  let aloft = false;
   /** What is already written on the device. */
   const kept: { lanterns: number; prints: number; feats: Feats } = { lanterns: 0, prints: 0, feats: { ...counter.feats } };
   const opened: string[] = [];
@@ -255,7 +257,7 @@ function create(ctx: GameContext): GameInstance {
       chooser.update(dt);
       return;
     }
-    const { landings, lanterns, flights } = world.tally;
+    const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
     stage.update(dt);
     news = Math.max(0, news - dt);
@@ -265,10 +267,12 @@ function create(ctx: GameContext): GameInstance {
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
-    if (world.tally.flights !== flights) {
+    // From what is seen, not from the moment of the start: the name of a chapter never stays under a kite.
+    if (world.flight && !aloft) {
       help.value = texts.kite;
       news = NEWS_TIME;
     }
+    aloft = world.flight !== null;
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
