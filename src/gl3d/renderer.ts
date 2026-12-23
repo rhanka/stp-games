@@ -259,6 +259,12 @@ export class SceneRenderer {
       this.failure = error;
       if (solid) gl.deleteProgram(solid.program);
       if (backdrop) gl.deleteProgram(backdrop.program);
+      // The simple rendering uses neither, and the 2D renderer counts on the texture unit 0.
+      this.maps?.dispose();
+      this.maps = null;
+      if (this.grain) gl.deleteTexture(this.grain);
+      this.grain = null;
+      gl.activeTexture(gl.TEXTURE0);
       this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
     }
   }

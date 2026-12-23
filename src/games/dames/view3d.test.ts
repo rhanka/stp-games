@@ -11,7 +11,7 @@ import { DamesGame } from './game';
 import module from './index';
 import { DISC_RADIUS, KING_HEIGHT, MAN_HEIGHT, drawPiece3D, heightOf } from './pieces3d';
 import { BLACK, KING, MAN, WHITE, type Move, type State, columnOf, createState, destination, isCapture, legalMoves, rowOf } from './rules';
-import { BACK_BUTTON, CELL, VIEW, centreOf } from './view';
+import { BACK_BUTTON, BOARD, CELL, VIEW, centreOf, squareAt } from './view';
 import { cellOf } from './view3d';
 
 const { meta } = module;
@@ -227,6 +227,38 @@ describe('touch', () => {
         expect(wrong).toEqual([]);
       }
     }
+  });
+
+  it('takes a light square for the nearest dark one, as in 2D, from any side', () => {
+    const game = start({}, createState(board([1, MAN], [50, -MAN]), WHITE)); // nothing stands in front of the squares
+    const random = createRandom(9);
+    const out: MutableVec3 = [0, 0, 0];
+    for (let yaw = 0; yaw < 360; yaw += 45) {
+      turnBy(game, 45);
+      const { camera } = scene(game);
+      let light = 0;
+      for (let i = 0; i < 300; i++) {
+        // Never at the same distance from two squares.
+        const [column, row] = [(randomInt(random, 999) + 0.3) / 100, (randomInt(random, 999) + 0.6) / 100];
+        if ((Math.floor(column) + Math.floor(row)) % 2 === 1) continue;
+        light++;
+        project(camera!, column - 5, 0, row - 5, out);
+        const found = game['solid'].squareAt(out[0], out[1], () => false, true);
+        expect([yaw, column, row, found]).toEqual([yaw, column, row, squareAt(BOARD.x + column * CELL, BOARD.y + row * CELL, false)]);
+      }
+      expect(light).toBeGreaterThan(100);
+    }
+  });
+
+  it('answers a tap on a light square with the same words as in 2D', () => {
+    const said = ['2d', '3d'].map((vue) => {
+      const game = start({ vue });
+      const [a, b] = [game.centre(22), game.centre(23)];
+      tap(game, (a.x + b.x) / 2 - 1, (a.y + b.y) / 2);
+      return [game.status.value, game.targets().length, overlay(game).texts().includes('?')];
+    });
+    expect(said[1]).toEqual(said[0]);
+    expect(said[1]).toEqual(['Jouez une pièce blanche.', 0, true]);
   });
 
   it('plays a round from other sides, each touch on what is seen', () => {

@@ -48,6 +48,8 @@ const THROUGH = 0.45;
 export const cellOf = (square: number): number => rowOf(square) * COLUMNS + columnOf(square);
 const squareOf = (cell: number): number | null => squareAtCell(Math.floor(cell / COLUMNS), cell % COLUMNS);
 
+const BESIDE = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+
 interface Colors extends Palette, SeatColors {
   /** A square whose piece must capture. */
   due: Color;
@@ -169,6 +171,24 @@ export function createView3D(table: Table): View3D {
         return square !== null && isUseful(square);
       },
     });
+  /** The rule of the 2D board: a light square means the dark one beside it whose middle is the nearest, on the board itself. */
+  const besideLight = (cell: number, x: number, y: number): number | null => {
+    if (!pickGround(camera, x, y, point)) return null;
+    const row = Math.floor(cell / COLUMNS);
+    const column = cell % COLUMNS;
+    let nearest: number | null = null;
+    let shortest = Infinity;
+    for (const [down, right] of BESIDE) {
+      const square = squareAtCell(row + down, column + right);
+      if (square === null) continue;
+      const distance = Math.hypot(xOf(square) - point[0], zOf(square) - point[2]);
+      if (distance < shortest) {
+        shortest = distance;
+        nearest = square;
+      }
+    }
+    return nearest;
+  };
   const isOpen = (x: number, y: number, isUseful: (square: number) => boolean): boolean => {
     scene = table.scene();
     const cell = pick(x, y, isUseful, CLEAR, standing);
@@ -254,9 +274,8 @@ export function createView3D(table: Table): View3D {
       scene = table.scene();
       const pieces = dragging ? undefined : standing;
       const cell = pick(x, y, isUseful, REACH, pieces);
-      const square = cell < 0 ? null : squareOf(cell);
-      if (square !== null) return square;
-      // Beside every dark square, or on a light one: the nearest dark square, as in 2D.
+      if (cell >= 0) return squareOf(cell) ?? besideLight(cell, x, y);
+      // Beside the board: the nearest dark square within reach.
       const near = pick(x, y, () => true, REACH, pieces);
       return near < 0 ? null : squareOf(near);
     },

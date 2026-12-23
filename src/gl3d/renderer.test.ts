@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
  * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
  * A program whose source contains `broken` does not link.
  */
-function fakeContext(broken?: string) {
+function fakeContext(broken?: string, refused?: { call: string; when?: (args: unknown[]) => boolean }) {
   const calls: { name: string; args: unknown[] }[] = [];
   let created = 0;
   const sources = new Map<unknown, string>();
@@ -25,6 +25,7 @@ function fakeContext(broken?: string) {
       const name = String(key);
       if (/^[A-Z0-9_]+$/.test(name)) return name === 'COLOR_BUFFER_BIT' ? 1 : name === 'DEPTH_BUFFER_BIT' ? 2 : name;
       return (...args: unknown[]) => {
+        if (name === refused?.call && (refused.when?.(args) ?? true)) throw new RangeError('no memory left');
         calls.push({ name, args });
         if (name === 'isContextLost') return false;
         if (name === 'getExtension') return null;
@@ -43,8 +44,8 @@ function fakeContext(broken?: string) {
 const VIEW = { width: 100, height: 200 };
 const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, width: 100, height: 150 } });
 
-function setup(scene: boolean, broken?: string) {
-  const { gl, calls, sources } = fakeContext(broken);
+function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fakeContext>[1]) {
+  const { gl, calls, sources } = fakeContext(broken, refused);
   const onSimple = vi.fn();
   const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
@@ -236,6 +237,26 @@ it.each([
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   expect(onSimple).toHaveBeenCalledOnce();
   expect(setup(true).onSimple).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the depths', (args: unknown[]) => args[2] === 'DEPTH_COMPONENT24', 1],
+  ['the heights', (args: unknown[]) => args[2] === 'R8', 2],
+  ['the grain, after both maps', (args: unknown[]) => args[2] === 'RGB8', 3],
+])('leaves no object behind when the memory ends at %s, and draws without the maps', (_, when, textures) => {
+  const { calls, named, onSimple, renderer } = setup(true, undefined, { call: 'texStorage2D', when });
+  expect(onSimple).toHaveBeenCalledOnce();
+  expect(named('createTexture')).toHaveLength(textures + 1); // with the one of the texts
+  const left = (kind: string) => named(`create${kind}`).length - named(`delete${kind}`).filter(({ args }) => args[0]).length;
+  expect(['Program', 'Texture', 'Framebuffer'].map(left)).toEqual([3, 1, 0]);
+  expect(named('activeTexture').at(-1)!.args).toEqual(['TEXTURE0']); // where the 2D renderer binds its texts
+
+  calls.length = 0;
+  renderer.frame(flat, solid);
+  expect(named('bindFramebuffer')).toEqual([]);
+  expect(named('drawElementsInstanced', 'drawArrays').map(({ args }) => args.at(-1))).toEqual([2, 1, 1, 6]);
+  renderer.dispose();
+  expect(['Program', 'Buffer', 'VertexArray'].map((kind) => named(`delete${kind}`).length > 0)).toEqual([true, true, true]);
 });
 
 it('finds the eye in the matrices of a camera', () => {
