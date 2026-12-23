@@ -148,8 +148,11 @@ export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
 /** The boxes that the games have drawn, one file for each shelf, loaded when a box of the shelf comes near the screen. */
 export const DRAWN = /^assets\/_virtual_shelf-[^/]*\.js$/;
-/** What draws them. */
-const PAINTER = /^assets\/solidPainter-[^/]*\.js$/;
+/** What draws them, with all that it imports beside the page: the bundler can put a part of it in a file that games share. */
+export function findPainter(bundle: Bundle): string[] {
+  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/shell/catalogue/solidPainter.ts')));
+  return start ? [...reach(bundle, [start], true, findCore(bundle))] : [];
+}
 
 const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
 
@@ -249,7 +252,7 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
-  music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(),
+  music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), painter: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -279,7 +282,7 @@ export function checkBudgets(
     if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);
   }
   const drawn = later.filter((path) => DRAWN.test(path));
-  table.push(line('boxes drawn by the games', sum(drawn)), line('  their painter', sum(later.filter((path) => PAINTER.test(path))), DRAWINGS.painter));
+  table.push(line('boxes drawn by the games', sum(drawn)), line('  their painter', sum(painter), DRAWINGS.painter));
   for (const path of drawn) table.push(line(`  ${path.slice('assets/_virtual_'.length, -'-12345678.js'.length)}`, sizeOf(path), DRAWINGS.shelf));
   table.push(line('shared by several games', sum(shared)));
   for (const { id, weight = 'light' } of games) {
@@ -299,12 +302,13 @@ export function checkBudgets(
 
 /**
  * Written in the page: a page always knows the files of its own version, even once the site has another one.
- * A file that several games share is described once.
+ * A file that several games share is described once. `later` names the files that the page asks for by itself: src/pwa/pack.ts.
  */
-export function packsMeta(packs: readonly Pack[], scene: readonly string[] = []): string {
+export function packsMeta(packs: readonly Pack[], scene: readonly string[] = [], later: readonly string[] = []): string {
   const files = new Map(packs.flatMap((pack) => pack.files.map((file) => [file[0], file] as const)));
   const places = new Map([...files.keys()].map((path, index) => [path, index]));
-  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
+  const own = later.flatMap((path) => places.get(path) ?? []);
+  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), ...(own.length > 0 && { own }), games: packs.map((pack) => ({ ...pack, files: pack.files.map(([path]) => places.get(path)!) })) };
   const content = JSON.stringify(list).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
   return `<meta name="packs" content='${content}'>`;
 }
