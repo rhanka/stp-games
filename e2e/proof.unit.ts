@@ -1,52 +1,194 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { type Job, provedBy, type Run } from './proof';
+import { checkedOut, type Commit, decide, gitHub, type GitHub, type Job, type Pull, type Run, siteOf, type Wanted } from './proof';
+import type { Change } from './selection';
 
-const wanted = { commit: 'a'.repeat(40), repository: 'rhanka/stp-games', games: ['paires', 'petit-saut', 'serpent'] };
-const green: Run = {
-  id: 1, html_url: 'https://github.com/rhanka/stp-games/actions/runs/1', path: '.github/workflows/ci.yml', event: 'push', head_branch: 'main',
-  head_sha: wanted.commit, conclusion: 'success', repository: { full_name: wanted.repository }, head_repository: { full_name: wanted.repository },
+const sha = (letter: string) => letter.repeat(40);
+const [commit, base, head, merge, tree, other] = ['c', 'b', 'a', 'e', 'd', 'f'].map(sha);
+const site = '1'.repeat(64);
+const repository = 'rhanka/stp-games';
+const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
+
+const run: Run = {
+  id: 1, html_url: `https://github.com/${repository}/actions/runs/1`, path: '.github/workflows/ci.yml', event: 'pull_request', head_branch: 'feature',
+  head_sha: head, run_attempt: 1, conclusion: 'success', repository: { full_name: repository }, head_repository: { full_name: repository },
 };
-const job = (name: string, conclusion: string | null = 'success'): Job => ({ name, conclusion });
-const full = [job('check'), job('plan'), job('play (1, petit-saut)'), job('play (2, serpent,paires)'), job('contact-sheet'), job('browser')];
-const proof = (runs: Run[], jobs: Job[] = full) => provedBy(runs, () => jobs, wanted)?.id ?? null;
+const pull: Pull = {
+  number: 7, merged_at: '2026-12-23T17:22:44Z', merge_commit_sha: commit, base: { ref: 'main', repo: { full_name: repository } },
+  head: { ref: 'feature', sha: head, repo: { full_name: repository } },
+};
+const main: Run = { ...run, id: 2, event: 'push', head_branch: 'main', head_sha: commit };
+const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)', 'contact-sheet', 'browser'].map((name, id): Job => ({ id, name, conclusion: 'success' }));
 
-test('a green run of CI on main for the commit, with every game, is a proof', () => {
-  for (const event of ['push', 'schedule', 'workflow_dispatch']) expect(proof([{ ...green, event }]), event).toBe(1);
+/** The log of a job, as GitHub gives it. */
+const time = '2026-12-23T15:17:25.0164824Z ';
+const log = (tested: string, played = site, number = 7) => ['\uFEFF##[group]Runner Image', `[command]/usr/bin/git checkout --progress --force refs/remotes/pull/${number}/merge`,
+  '[command]/usr/bin/git log -1 --format=%H', tested, 'Run node scripts/site.mjs', `Site ${played}`, '']
+  .map((line, i) => (i === 0 ? line.replace('\uFEFF', `\uFEFF${time}`) : time + line)).join('\r\n');
+const merged: Commit = { tree: { sha: tree }, parents: [{ sha: base }, { sha: head }], verification: { verified: true } };
+
+interface World { runs?: Run[]; jobs?: Job[]; logs?: (job: Job) => string; merge?: Partial<Commit>; pulls?: Pull[]; twins?: Pull[] }
+function proof({ runs = [run], jobs = full, logs = () => log(merge), merge: change, pulls = [pull], twins = [pull] }: World = {}, more: Partial<Wanted> = {}) {
+  const github: GitHub = {
+    runs: (sha) => runs.filter((one) => one.head_sha === sha), jobs: () => jobs, log: logs,
+    commit: (sha) => (sha === merge ? { ...merged, ...change } : { ...merged, tree: { sha: other } }),
+    pullsOf: () => pulls, pullsFrom: () => twins,
+  };
+  const found = decide({ ...wanted, ...more }, github);
+  return typeof found === 'string' ? found : found.run.id;
+}
+
+test('a green pull request that tested the tree of the commit is a proof, and says which commit it tested', () => {
+  expect(proof()).toBe(1);
+  expect(decide(wanted, { runs: () => [run], jobs: () => full, log: () => log(merge), commit: () => merged, pullsOf: () => [pull], pullsFrom: () => [pull] })).toEqual({ run, tested: merge });
+});
+
+test('a run of main proves nothing by itself: it may have been asked for some games', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) expect(proof({ runs: [{ ...main, event }], logs: () => log(commit) }), event).toContain('no run of CI');
+});
+
+test('trees are compared, not commits: main that moved after the test, or a merge changed by hand, proves nothing', () => {
+  expect(proof({ merge: { tree: { sha: other } } })).toContain('tested another tree');
+  expect(proof({}, { tree: other })).toContain('tested another tree');
+  // Another base with the same tree in the end is the same thing to test.
+  expect(proof({ merge: { parents: [{ sha: other }, { sha: head }] } })).toBe(1);
+});
+
+test('the tested commit is the merge that GitHub made of this pull request', () => {
+  expect(proof({ merge: { verification: { verified: false } } })).toContain('is not the merge');
+  expect(proof({ merge: { parents: [{ sha: base }, { sha: other }] } })).toContain('is not the merge');
+  expect(proof({ merge: { parents: [{ sha: head }] } })).toContain('is not the merge');
+});
+
+test('only the pull request that the commit merges counts', () => {
+  expect(proof({}, { parents: [base] })).toContain('not the merge'); // squashed, or pushed directly
+  expect(proof({}, { parents: [base, head, other] })).toContain('not the merge');
+  expect(proof({}, { parents: [head, base] })).toContain('not what this commit merges');
+  expect(proof({ pulls: [] })).toContain('0 pull requests');
+  expect(proof({ pulls: [pull, { ...pull, number: 8 }] })).toContain('2 pull requests');
+});
+
+test.each<[string, Partial<Pull>]>([
+  ['that made another commit', { merge_commit_sha: other }],
+  ['that is not merged', { merged_at: null }],
+  ['into another branch', { base: { ...pull.base, ref: 'next' } }],
+  ['into another repository', { base: { ref: 'main', repo: { full_name: 'other/stp-games' } } }],
+  ['with another head', { head: { ...pull.head, sha: other } }],
+  ['from a fork', { head: { ...pull.head, repo: { full_name: 'other/stp-games' } } }],
+  ['from a deleted fork', { head: { ...pull.head, repo: null } }],
+])('a pull request %s proves nothing', (_, change) => {
+  expect(proof({ pulls: [{ ...pull, ...change }] })).toBeTypeOf('string');
+});
+
+test('a second pull request with the same commit, and maybe another workflow, refuses the run', () => {
+  const second: Pull = { ...pull, number: 8, base: { ...pull.base, ref: 'next' } };
+  expect(proof({ twins: [pull, second] })).toContain('#8 has the same commit');
+  expect(proof({ twins: [pull, { ...second, head: { ...pull.head, sha: other } }] })).toBe(1); // an older one of the same branch
+  expect(proof({ logs: () => log(merge, site, 8) })).toContain('tested #8');
+  expect(proof({ logs: ({ id }) => log(merge, site, id === 3 ? 8 : 7) })).toContain('cannot be read');
+});
+
+test.each([
+  '.github/workflows/ci.yml', '.github/workflows/new.yml', 'e2e/selection.ts', 'e2e/proof.ts', 'e2e/games.spec.ts', 'e2e/driver.ts', 'scripts/site.mjs', 'scripts/chromium.sh',
+  'playwright.config.ts', 'vite.config.ts', 'tsconfig.json', 'package.json', '.nvmrc', 'unknown',
+])('a pull request that changes %s does not judge itself', (changed) => {
+  expect(proof({}, { changes: [...wanted.changes!, { file: changed }] })).toContain(changed);
+});
+
+test('the site, the documents, the unit tests and the version can change; an unknown change cannot', () => {
+  const changes: Change[] = ['src/core/input.ts', 'public/icons/icon.svg', 'index.html', 'docs/CORE_API.md', 'README.md', 'e2e/proof.unit.ts', 'scripts/site.test.ts'].map((name) => ({ file: name }));
+  const text = readFileSync(join(import.meta.dirname, '../package.json'), 'utf8');
+  const version = { file: 'package.json', before: text, after: text.replace(/("version": ")[^"]+/, '$199.0.0') };
+  expect(proof({}, { changes: [...changes, version] })).toBe(1);
+  expect(proof({}, { changes: null })).toContain('cannot be read');
 });
 
 test.each<[string, Partial<Run>]>([
-  ['of another commit', { head_sha: 'b'.repeat(40) }],
+  ['of another commit', { head_sha: other }],
   ['of another repository', { repository: { full_name: 'other/stp-games' } }],
   ['from a fork', { head_repository: { full_name: 'other/stp-games' } }],
   ['from a deleted fork', { head_repository: null }],
   ['of another workflow', { path: '.github/workflows/release.yml' }],
-  ['of another branch', { head_branch: 'feature' }],
-  ['of a pull request', { event: 'pull_request' }],
+  ['of another event', { event: 'push' }],
+  ['asked by hand', { event: 'workflow_dispatch' }],
+  ['of another branch', { head_branch: 'other' }],
+  ['that runs the code of main for a pull request', { event: 'pull_request_target' }],
   ['that failed', { conclusion: 'failure' }],
   ['that was cancelled', { conclusion: 'cancelled' }],
   ['that is not over', { conclusion: null }],
+  ['that was repeated', { run_attempt: 2 }],
 ])('a run %s proves nothing', (_, change) => {
-  expect(proof([{ ...green, ...change }])).toBeNull();
+  expect(proof({ runs: [{ ...run, ...change }] })).toBeTypeOf('string');
 });
 
-test('a red run of the commit refuses the green one; a cancelled one or one that is not over does not', () => {
-  for (const conclusion of ['failure', 'timed_out', 'startup_failure', 'action_required']) expect(proof([green, { ...green, id: 2, conclusion }]), conclusion).toBeNull();
-  for (const conclusion of ['cancelled', null]) expect(proof([{ ...green, id: 2, conclusion }, green])).toBe(1);
-  expect(proof([])).toBeNull();
-});
-
-test('a run that did not play every game proves nothing', () => {
-  for (const missing of full.filter(({ name }) => /^(check|browser|play)/.test(name))) {
-    expect(proof([green], full.filter((one) => one !== missing)), missing.name).toBeNull();
-    expect(proof([green], full.map((one) => (one === missing ? job(one.name, 'skipped') : one))), missing.name).toBeNull();
+test('a red or repeated run, of main or of the pull request, refuses the green one; a cancelled one or one that is not over does not', () => {
+  for (const one of [run, main]) {
+    for (const conclusion of ['failure', 'timed_out', 'startup_failure', 'action_required']) expect(proof({ runs: [run, { ...one, id: 3, conclusion }] }), conclusion).toContain('run 3');
+    expect(proof({ runs: [run, { ...one, id: 3, run_attempt: 2 }] })).toContain('attempt 2');
+    for (const conclusion of ['cancelled', null]) expect(proof({ runs: [{ ...one, id: 3, conclusion }, run] })).toBe(1);
   }
-  // A name that GitHub would cut.
-  expect(proof([green], full.map((one) => (one.name.includes('paires') ? job('play (2, serpent,pai...') : one)))).toBeNull();
-  expect(provedBy([green], () => full, { ...wanted, games: [] })).toBeNull();
+  expect(proof({ runs: [] })).toBeTypeOf('string');
 });
 
-test('the names of the jobs of CI are the ones that are read', () => {
-  expect(readFileSync(join(import.meta.dirname, '../.github/workflows/ci.yml'), 'utf8')).toContain('name: play (${{ matrix.shard }}, ${{ matrix.games }})\n');
+test('a run that did not play every game, or with a job that is not green, proves nothing', () => {
+  for (const missing of full.filter(({ name }) => /^(check|browser|play)/.test(name))) expect(proof({ jobs: full.filter((one) => one !== missing) }), missing.name).toBeTypeOf('string');
+  for (const one of full) for (const conclusion of ['skipped', 'failure', null]) expect(proof({ jobs: full.map((job) => (job === one ? { ...job, conclusion } : job)) }), one.name).toBeTypeOf('string');
+  // A name that GitHub would cut.
+  expect(proof({ jobs: full.map((one) => (one.name.includes('paires') ? { ...one, name: 'play (2, serpent,pai...' } : one)) })).toContain('did not play');
+  expect(proof({}, { games: [] })).toBeTypeOf('string');
+  expect(proof({}, { games: ['serpent'] })).toBe(1); // more games than needed
+});
+
+test('every job must have played the same commit and the same build as the release', () => {
+  const one = (changed: string) => (job: Job) => (job.id === 3 ? changed : log(merge));
+  expect(proof({ logs: one(log(other)) })).toContain('cannot be read');
+  expect(proof({ logs: one('') })).toContain('cannot be read');
+  expect(proof({ logs: one(log(merge, '2'.repeat(64))) })).toContain('the same build');
+  expect(proof({ logs: one(log(merge).replace(/.*Site .*/, '')) })).toContain('the same build');
+  expect(proof({ logs: () => log(merge, '2'.repeat(64)) }, { site: null })).toBe(1);
+});
+
+test('a line written later in the log changes nothing to the commit; two builds are none', () => {
+  expect(checkedOut(log(merge) + log(other, site, 8))).toEqual({ commit: merge, pull: 7 });
+  expect(checkedOut(log('not a commit') + log(other))).toBeNull();
+  expect(checkedOut(log(commit).replace('refs/remotes/pull/7/merge', 'refs/remotes/origin/main'))).toBeNull();
+  expect(siteOf(log(merge))).toBe(site);
+  expect(siteOf(log(merge) + log(merge, '2'.repeat(64)))).toBeNull();
+});
+
+/** The answers of the API, by address: a function can throw. */
+const answers: [part: string, answer: (path: string) => string][] = [
+  ['/pulls?', () => JSON.stringify([pull])],
+  ['pulls?state=all', () => JSON.stringify([pull])],
+  ['workflows/ci.yml/runs', (path) => JSON.stringify(path.includes(head) ? { total_count: 1, workflow_runs: [run] } : { total_count: 0, workflow_runs: [] })],
+  ['/logs', () => log(merge)],
+  ['/jobs?', () => JSON.stringify({ total_count: full.length, jobs: full })],
+  ['git/commits/', () => JSON.stringify(merged)],
+];
+const fromApi = (part?: string, change?: (text: string) => string) => decide(wanted, gitHub((path) => {
+  const [name, answer] = answers.find(([one]) => path.includes(one))!;
+  return name === part ? change!(answer(path)) : answer(path);
+}));
+
+test('the whole answers of the API are a proof; anything missing or cut is none, and never an error', () => {
+  expect(fromApi()).toEqual({ run, tested: merge });
+  const fail = (message: string) => () => { throw new Error(message); };
+  for (const [part] of answers) {
+    expect(fromApi(part, fail('HTTP 502')), part).toContain('HTTP 502');
+    expect(fromApi(part, () => ''), part).toBeTypeOf('string');
+    expect(fromApi(part, (text) => text.slice(0, text.length / 4)), part).toBeTypeOf('string'); // truncated
+    if (part !== '/logs') expect(fromApi(part, () => '{"message":"Not Found"}'), part).toBeTypeOf('string');
+  }
+  expect(fromApi('/logs', fail('HTTP 410: the logs have expired'))).toContain('expired');
+  // More jobs or runs than the page shows, and a page of pull requests that is full.
+  for (const part of ['workflows/ci.yml/runs', '/jobs?']) expect(fromApi(part, (text) => text.replace('"total_count":', '"total_count":1')), part).toContain('not whole');
+  expect(fromApi('pulls?state=all', () => JSON.stringify(Array(100).fill(pull)))).toContain('not whole');
+});
+
+test('CI writes what is read here', () => {
+  const ci = readFileSync(join(import.meta.dirname, '../.github/workflows/ci.yml'), 'utf8');
+  expect(ci).toContain('name: play (${{ matrix.shard }}, ${{ matrix.games }})\n');
+  // The build that is named is the one that is played.
+  expect(ci).toMatch(/- run: npm run build\n {6}#.*\n {6}- run: node scripts\/site\.mjs\n(?:(?!.*build).*\n)*? {6}- run: npm run e2e\n/);
 });
