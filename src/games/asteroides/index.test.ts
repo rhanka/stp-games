@@ -32,7 +32,8 @@ describe('texts', () => {
   it('say the same things in both languages', () => {
     const keys = (texts: Texts) => flatten(texts).map(([path]) => path);
     expect(keys(en)).toEqual(keys(fr));
-    for (const [path, text] of [...flatten(fr), ...flatten(en)]) expect(text.trim(), path).not.toBe('');
+    const empty = [fr, en].map((texts) => flatten(texts).filter(([, text]) => text.trim() === '').map(([path]) => path));
+    expect(empty).toEqual([['.rules.7.0'], ['.rules.7.0']]); // the rule of the keyboard says nothing to a finger
   });
 
   it.each([['fr', fr], ['en', en]] as const)('fit in their places: %s', (_, texts) => {

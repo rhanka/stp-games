@@ -5,11 +5,13 @@
  * same places: status lines stay within one short line, toolbar and
  * aim-bubble labels fit their buttons (checked by texts.test.ts).
  */
+import type { Words } from '../../core/words';
+
 export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: readonly string[];
+  rules: readonly Words[];
   optionLevel: string;
   levelFacile: string;
   levelMoyen: string;
@@ -47,10 +49,10 @@ export const fr: Texts = {
     'Des hérissons dorment dans le champ : découvre les cases sans les réveiller.',
     'La première case découverte est toujours sûre et ouvre une zone entière.',
     'Un nombre dit combien de hérissons dorment dans les cases voisines.',
-    'Marque les hérissons endormis avec le bouton Marquer, la touche X ou le clic droit.',
+    ['Marque les hérissons endormis avec le bouton Marquer.', 'Marque les hérissons endormis avec la touche X ou le clic droit.'],
     'Découvrir un nombre dont toutes les marques voisines sont posées ouvre ses autres voisines.',
     'Chaque grille est vérifiée par un solveur : elle se déduit logiquement, sans deviner.',
-    'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.',
+    ['', 'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.'],
   ],
   optionLevel: 'Niveau',
   levelFacile: 'Facile',
@@ -89,10 +91,10 @@ export const en: Texts = {
     'Hedgehogs sleep in the field: uncover the cells without waking them.',
     'The first uncovered cell is always safe and opens a whole area.',
     'A number says how many hedgehogs sleep in the neighboring cells.',
-    'Flag sleeping hedgehogs with the Mark button, the X key, or a right click.',
+    ['Flag sleeping hedgehogs with the Mark button.', 'Flag sleeping hedgehogs with the X key or a right click.'],
     'Uncovering a number whose neighboring flags are all placed opens its other neighbors.',
     'Every grid is checked by a solver: it can be deduced by logic, with no guessing.',
-    'On the keyboard: arrows to aim, Enter to uncover, X to flag.',
+    ['', 'On the keyboard: arrows to aim, Enter to uncover, X to flag.'],
   ],
   optionLevel: 'Level',
   levelFacile: 'Easy',

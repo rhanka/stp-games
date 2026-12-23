@@ -36,14 +36,14 @@ const meta: GameMeta = {
   id: 'briques',
   title: 'Briques du jardin',
   summary:
-    'Un casse-briques paisible : suivez la balle, cassez six motifs du jardin et ne perdez pas vos trois balles.',
+    'Un casse-briques paisible : suis la balle, casse six motifs du jardin et ne perds pas tes trois balles.',
   learning: "Estimer un angle de rebond selon le point d'impact pour viser les briques.",
   rules: [
-    'Déplacez la raquette avec le doigt, la souris ou les flèches gauche et droite.',
-    "Pour lancer, relâchez le doigt ou appuyez sur Espace.",
+    ['Déplace la raquette avec le doigt ou la souris.', 'Déplace la raquette avec les flèches gauche et droite.'],
+    ['Pour lancer, relâche le doigt.', 'Pour lancer, appuie sur Espace.'],
     "Le point d'impact oriente la balle : au centre elle monte tout droit, sur les côtés elle part en diagonale.",
     'Les briques à pois se cassent en un coup ; les briques rayées demandent deux coups.',
-    'Vous avez trois balles par partie. Terminez les six motifs de jardin pour gagner.',
+    'Tu as trois balles par partie. Termine les six motifs de jardin pour gagner.',
   ],
   players: 1,
   view: { width: WIDTH, height: HEIGHT },
@@ -205,7 +205,7 @@ function drawMessage(r: Renderer, state: GameState, layout: TextLayout): void {
   if (state.phase === 'level-clear') {
     drawOverlay(r, 'Motif terminé !', `Niveau ${state.levelIndex + 2} — ${LEVELS[state.levelIndex + 1].name}…`, layout);
   } else if (state.phase === 'won-pending' || state.phase === 'won') {
-    drawOverlay(r, 'Bravo !', 'Vous avez terminé les six jardins.', layout);
+    drawOverlay(r, 'Bravo !', 'Tu as terminé les six jardins.', layout);
   } else if (state.phase === 'lost-pending' || state.phase === 'lost') {
     drawOverlay(r, 'Plus de balles', 'La partie est terminée.', layout);
   }

@@ -1,3 +1,4 @@
+import type { Level } from '../gl3d/quality';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Area, Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
@@ -64,6 +65,8 @@ export interface GLRendererInit {
   reducedMotion: boolean;
   /** The 3D renderer that `frame` needs to draw a scene, given by the game: it is not in the page. It adds the depth buffer. */
   scene?: typeof SceneRenderer;
+  /** The `level` that the last view of the same round had. */
+  level?: Level;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
   /**
@@ -198,10 +201,7 @@ export class GLRenderer implements Renderer {
       this.flush();
       return true;
     }
-    if (scene.measure(performance.now())) {
-      this.tellSimple();
-      if (this.fitted) this.resize(...this.fitted);
-    }
+    if (scene.measure(performance.now())) this.followQuality();
     const changed = scene.record(drawScene, this.theme, this.reducedMotion);
     this.waiting = true;
     draw(this);
@@ -224,6 +224,21 @@ export class GLRenderer implements Renderer {
     this.flush();
     scene.finish();
     return true;
+  }
+
+  /** Call it before the first frame of a round: a scene can only get a better quality there. */
+  newRound() {
+    if (this.scene?.newRound()) this.followQuality();
+  }
+
+  /** The quality of the scene, or undefined without one. */
+  get level(): Level | undefined {
+    return this.scene?.level;
+  }
+
+  private followQuality() {
+    this.tellSimple();
+    if (this.fitted) this.resize(...this.fitted);
   }
 
   private sameShapes(length: number): boolean {

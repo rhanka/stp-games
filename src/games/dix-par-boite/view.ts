@@ -113,6 +113,8 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
     r.text(String(ones), second, top + 20, 16, ink, BOLD);
     r.text(String(counter.boxes), first, top + 40, 16, ink, BOLD);
     r.text(String(counter.loose), second, top + 40, 16, ink, BOLD);
+    // Ten loose marbles or more: the boxes and the marbles are not the tens and the ones any more, and no column is wrong by itself.
+    if (counter.loose >= BOX) return;
     if (counter.boxes !== tens) r.rect(first - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (counter.loose !== ones) r.rect(second - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (mistake === 'reversed') {

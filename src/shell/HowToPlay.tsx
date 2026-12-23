@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract';
 import { createTutorial, type Tutorial } from '../core/tutorial';
+import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { Icon } from './theme/Icon';
@@ -42,7 +43,7 @@ function RulesScreen({ meta, playLabel, onPlay, onLeave }: HelpActions & { meta:
   return (
     <main class="page">
       <h1 ref={title} tabIndex={-1}>{meta.title} : comment jouer</h1>
-      <ol class="rules rules-only">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ol>
+      <ol class="rules rules-only">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ol>
       <div class="actions">
         <Button tone="primary" onClick={onPlay}>{playLabel}</Button>
         <Button onClick={onLeave}>Fermer</Button>
@@ -94,7 +95,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
             {step && <span class="visually-hidden">{position}. </span>}
             {text}
           </p>
-          {waiting && step?.keys && <p class="keys">{step.keys}</p>}
+          {waiting && step?.keys && inputKind.value !== 'touch' && <p class="keys">{step.keys}</p>}
         </Message>
         {/* The sentence of the step takes the place of the status, which stays available to screen readers. */}
         {'game' in state && <p class="visually-hidden" role="status">{state.game.status}</p>}

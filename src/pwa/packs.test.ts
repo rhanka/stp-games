@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findParts, findScene, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -246,4 +246,21 @@ it('publishes the page, the worker and the table of the sizes at the end of a bu
   const { 'index.html': _, ...withoutPage } = bundle;
   const heavy = Array.from({ length: LIMITS.core / 5 }, (_, index) => Math.sin(index + 1).toString(36)).join('');
   for (const output of [bundle, withoutPage]) await expect(publish(heavy, output)).rejects.toThrow('core');
+});
+
+it('keeps the audio engine apart: neither in the page nor among its pictures, with its own limit', () => {
+  expect(findSound(bundle)).toEqual([]);
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const heard: Bundle = {
+    ...bundle,
+    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/engine-aaaaaaaa.js'] },
+    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/worlds-aaaaaaaa.js'] }),
+    'assets/worlds-aaaaaaaa.js': chunk(),
+  };
+  expect(findSound(heard)).toEqual(['assets/worlds-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
+  expect(findLater(heard, new Map())).not.toContain('assets/engine-aaaaaaaa.js');
+  expect(() => findSound({ ...heard, 'assets/index-aaaaaaaa.js': { ...page, imports: ['assets/engine-aaaaaaaa.js'] } })).toThrow('The page loads the audio engine');
+  const check = (size: number) => checkBudgets(1, [], new Map(), new Map([['engine', size]]), [], [], new Map(), ['engine']).replace(/ +/g, ' ');
+  expect(check(9000)).toContain('sound 9.0 / 14 kB');
+  expect(() => check(LIMITS.sound + 1)).toThrow('sound');
 });

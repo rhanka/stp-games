@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, tap } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
 import module from './index';
@@ -125,25 +125,25 @@ describe('mistakes', () => {
   it('shows what was really written, and the snail still waits', () => {
     const game = at('riviere');
     const { score: { value: before } } = game;
-    expect(say(game, 'riviere', 'ca-deau')).toBe('Un cadeau ! Mais pour passer ?');
+    expect(say(game, 'riviere', 'ca-deau')).toBe('Un cadeau ! Mais pour passer ?');
     expect(said(game)).toContain('cadeau');
     advance(game, 0.5);
     expect(say(game, 'riviere', 'ca-deau')).toBe(fr.again);
     advance(game, 0.5);
     expect(game.score.value).toBe(before);
-    expect(say(game, 'riviere', 'ba-teau')).toBe('Un bateau ! Ça marche.');
+    expect(say(game, 'riviere', 'ba-teau')).toBe('Un bateau ! Ça marche.');
     advance(game, 4);
     expect(game.score.value).toBe((before ?? 0) + 1);
   });
 
   it('adds the accent that was missing, then says what is written', () => {
     const game = at('riviere');
-    expect(say(game, 'riviere', 'cha-teau')).toBe('Château : il lui fallait son accent.');
+    expect(say(game, 'riviere', 'cha-teau')).toBe('Château : il lui fallait son accent.');
     expect(said(game)).toContain('chateau');
     advance(game, 1);
     expect(said(game)).toContain('château');
     advance(game, 1.6);
-    expect(game.status.value).toBe('Un château ! Mais pour passer ?');
+    expect(game.status.value).toBe('Un château ! Mais pour passer ?');
   });
 
   it('reads again what is not a word, points to the right for a word read backwards, and writes a real word on a cloud', () => {
@@ -210,7 +210,7 @@ describe('mistakes', () => {
     }
     touchPieces(game, 'teau', trayOf('fr', 'riviere').pieces);
     tap(game, ...middle(BUTTONS.go));
-    expect(game.status.value).toBe('Un bateau ! Ça marche.');
+    expect(game.status.value).toBe('Un bateau ! Ça marche.');
   });
 });
 
@@ -356,14 +356,12 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
       ...LANGS.flatMap((lang) => THINGS[lang].filter(({ word }) => TRAYS[lang].some(({ appears }) => appears.some((one) => write(lang, trayOf(lang, 'riviere'), partsOf(one)).word === word))).map((thing) => t.appears(thing, lang))),
     ];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [t.hint, ...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    for (const help of [t.hint, ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
-    if (t === fr) {
-      expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(['bateau', 'vélo'])])).toEqual([]);
-      expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
-    }
+    // The sentences with a word: src/shell/helpWords.test.ts sees the rest, as for every game.
+    if (t === fr) expect(frenchFaults([statuses, t.won(['bateau', 'vélo'])])).toEqual([]);
   }
-  expect(fr.won(['bateau', 'cadeau', 'échelle', 'lampe', 'étoile', 'vélo'])).toBe('L’escargot est arrivé ! Tu as écrit 6 mots : bateau, cadeau, échelle, lampe, étoile, vélo.');
+  expect(fr.won(['bateau', 'cadeau', 'échelle', 'lampe', 'étoile', 'vélo'])).toBe('L’escargot est arrivé ! Tu as écrit 6 mots : bateau, cadeau, échelle, lampe, étoile, vélo.');
   expect(en.helps(THINGS.fr[0], 'fr')).toBe('“Bateau”! It works.');
 });
 

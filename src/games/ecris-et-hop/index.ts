@@ -42,9 +42,9 @@ const meta: GameMeta = {
     { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
   tutorial: [
-    { text: texts.tutorial[0], keys: texts.tutorialKeys[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'word' },
-    { text: texts.tutorial[1], keys: texts.tutorialKeys[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
-    { text: texts.tutorial[2], keys: texts.tutorialKeys[2], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|0' }, target: trayRect(1, 7), action: 'again' },
+    { ...texts.tutorial[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'word' },
+    { ...texts.tutorial[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
+    { ...texts.tutorial[2], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|0' }, target: trayRect(1, 7), action: 'again' },
   ],
 };
 

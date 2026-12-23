@@ -1,11 +1,12 @@
 /** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+import type { Words } from '../../core/words';
 import type { Lang, ObstacleId, Thing } from './words';
 
 export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: readonly string[];
+  rules: readonly Words[];
   optionLevel: string;
   levels: { images: string; libre: string; deux: string };
   optionLang: string;
@@ -29,8 +30,7 @@ export interface Texts {
   clear: string;
   go: string;
   won: (words: readonly string[]) => string;
-  tutorial: readonly string[];
-  tutorialKeys: readonly string[];
+  tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -39,13 +39,14 @@ const SAID = 6;
 const listed = (words: readonly string[]) => `${words.slice(0, SAID).join(', ')}${words.length > SAID ? '…' : '.'}`;
 
 export const fr: Texts = {
-  title: 'Écris, et hop !',
-  summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
+  title: 'Écris, et hop !',
+  summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
   learning: 'Lire et assembler des syllabes, écrire des mots, et relire ce que l’on a écrit.',
   rules: [
     'Regarde ce qui bloque l’escargot.',
     'Assemble deux ou trois morceaux pour écrire une chose utile.',
-    'Touche « Hop ! » : la chose apparaît.',
+    ['Touche « Hop ! » : la chose apparaît.', 'Va avec les flèches jusqu’à « Hop ! », puis presse Entrée : la chose apparaît.'],
+    ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
   ],
   optionLevel: 'Niveau',
   levels: { images: 'Avec des images', libre: 'Sans image', deux: 'Deux mots par obstacle' },
@@ -53,38 +54,33 @@ export const fr: Texts = {
   langs: { fr: 'Français', en: 'Anglais' },
   optionView: 'Vue',
   obstacles: {
-    riviere: 'Une rivière ! Comment traverser ?',
-    mur: 'Un mur ! Comment grimper ?',
-    nuit: 'Il fait noir ! Qu’est-ce qui éclaire ?',
-    pluie: 'Il pleut ! Où s’abriter ?',
-    ours: 'Un ours affamé ! Que lui donner ?',
-    route: 'Longue route ! Sur quoi rouler ?',
+    riviere: 'Une rivière ! Comment traverser ?',
+    mur: 'Un mur ! Comment grimper ?',
+    nuit: 'Il fait noir ! Qu’est-ce qui éclaire ?',
+    pluie: 'Il pleut ! Où s’abriter ?',
+    ours: 'Un ours affamé ! Que lui donner ?',
+    route: 'Longue route ! Sur quoi rouler ?',
   },
-  helps: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Ça marche.` : `« ${word} » ! Ça marche.`),
-  appears: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Mais pour passer ?` : `« ${word} » ! Mais pour passer ?`),
+  helps: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Ça marche.` : `« ${word} » ! Ça marche.`),
+  appears: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Mais pour passer ?` : `« ${word} » ! Mais pour passer ?`),
   real: 'Vrai mot, mais je n’ai pas le dessin.',
   rare: 'Ce mot existe, mais il est rare.',
   nothing: 'Rien n’apparaît. Lis-le tout haut.',
-  backwards: 'À l’envers ! On lit vers la droite.',
+  backwards: 'À l’envers ! On lit vers la droite.',
   again: 'Il est déjà là. Essaie autre chose.',
-  accent: (word) => `${capital(word)} : il lui fallait son accent.`,
+  accent: (word) => `${capital(word)} : il lui fallait son accent.`,
   empty: 'Choisis d’abord des morceaux.',
   full: 'Trois morceaux, pas plus.',
-  second: 'Encore un ! Il lui faut autre chose.',
-  arrived: 'L’escargot est arrivé !',
+  second: 'Encore un ! Il lui faut autre chose.',
+  arrived: 'L’escargot est arrivé !',
   hint: 'Lis les morceaux tout haut, puis colle-les.',
   clear: 'Effacer',
-  go: 'Hop !',
-  won: (words) => `L’escargot est arrivé ! Tu as écrit ${words.length} mots : ${listed(words)}`,
+  go: 'Hop !',
+  won: (words) => `L’escargot est arrivé ! Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
-    'Une rivière : touche « ba », puis « teau ».',
-    'Tu as écrit bateau : touche « Hop ».',
-    'Et voici un mur : touche « é », puis « chelle ».',
-  ],
-  tutorialKeys: [
-    'Au clavier : flèches jusqu’au morceau, puis Entrée.',
-    'Au clavier : flèches jusqu’à « Hop », puis Entrée.',
-    'Au clavier : flèches jusqu’au morceau, puis Entrée.',
+    { text: 'Une rivière : touche « ba », puis « teau ».', keys: 'Au clavier : flèches jusqu’au morceau, puis Entrée.' },
+    { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.' },
+    { text: 'Et voici un mur : touche « é », puis « chelle ».', keys: 'Au clavier : flèches jusqu’au morceau, puis Entrée.' },
   ],
 };
 
@@ -95,7 +91,8 @@ export const en: Texts = {
   rules: [
     'Look at what stops the snail.',
     'Join two or three pieces to write something useful.',
-    'Tap “Poof!”: the thing appears.',
+    ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
+    ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
   optionLevel: 'Level',
   levels: { images: 'With pictures', libre: 'Without pictures', deux: 'Two words for each obstacle' },
@@ -127,14 +124,9 @@ export const en: Texts = {
   go: 'Poof!',
   won: (words) => `The snail made it! You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
-    'A river: tap “b”, then “oat”.',
-    'You wrote boat: tap “Poof”.',
-    'Here is a wall: tap “r”, then “ope”.',
-  ],
-  tutorialKeys: [
-    'Keyboard: arrows to the piece, then Enter.',
-    'Keyboard: arrows to “Poof”, then Enter.',
-    'Keyboard: arrows to the piece, then Enter.',
+    { text: 'A river: tap “b”, then “oat”.', keys: 'Keyboard: arrows to the piece, then Enter.' },
+    { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.' },
+    { text: 'Here is a wall: tap “r”, then “ope”.', keys: 'Keyboard: arrows to the piece, then Enter.' },
   ],
 };
 

@@ -4,6 +4,7 @@ import type { HeroId } from './heroes';
 import type { HatId, Reward, RewardType, ThingId, TrailId } from './path';
 import { WORLDS } from './worlds';
 import type { WorldId } from './worlds/ids';
+import type { Words } from '../../core/words';
 
 export interface HeroTexts {
   /** 18 characters at most. */
@@ -16,15 +17,15 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { world: string; look: string; pace: string; view: string };
   looks: { doux: string; pixels: string };
   paces: { calme: string; vif: string };
   worlds: Record<WorldId, string>;
   blocked: string;
   /** Helps of the moment, shown by the shell: 60 characters at most. */
-  hint: string;
-  chooseHint: string;
+  hint: Words;
+  chooseHint: Words;
   /** Names of the chapters that every world has, then the help while one lasts. */
   ideas: Record<Exclude<Idea, 'twist' | 'veil'>, string>;
   chapter: (number: number, name: string, also: string | null) => string;
@@ -56,7 +57,7 @@ export interface Texts {
   /** Status of the pages of the path and of the house. */
   pathStatus: (number: number, left: number) => string;
   houseStatus: (things: number, all: number) => string;
-  pathHint: string;
+  pathHint: Words;
   /** Helps shown for a moment during an outing. */
   missionDone: (name: string) => string;
   rewardOpen: (name: string) => string;
@@ -86,8 +87,8 @@ export const fr: Texts = {
   summary: 'Aide un petit héros à traverser des mondes pleins de surprises, un saut à la fois.',
   learning: 'Observer un rythme, anticiper un déplacement et choisir le bon moment pour agir.',
   rules: [
-    'Touche le décor, ou presse Entrée, pour sauter en avant.',
-    'Glisse le doigt, ou utilise les flèches, pour choisir la direction.',
+    ['Touche le décor pour sauter en avant.', 'Presse Entrée pour sauter en avant.'],
+    ['Glisse le doigt pour choisir la direction.', 'Utilise les flèches pour choisir la direction.'],
     'Sur un chemin, passe entre ce qui roule.',
     'Sur l’eau, saute sur ce qui flotte : tu avances avec.',
     'Sur l’herbe, la neige ou le quai, rien ne presse : prends le temps de regarder.',
@@ -103,8 +104,8 @@ export const fr: Texts = {
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: names('fr'),
   blocked: 'Passage fermé : essaie un autre côté.',
-  hint: 'Touche le décor ou presse Entrée pour sauter.',
-  chooseHint: 'Gauche, droite : choisir. Bas : autre page. Entrée : jouer.',
+  hint: ['Touche le décor pour sauter.', 'Presse Entrée pour sauter.'],
+  chooseHint: ['Glisse pour choisir, puis touche Jouer.', 'Gauche, droite : choisir. Bas : autre page. Entrée : jouer.'],
   ideas: {
     calm: 'Pause tranquille', river: 'Grande rivière', road: 'Longue route', springs: 'Rebonds en chaîne', narrow: 'Passage étroit', crowd: 'Il y a foule',
   },
@@ -153,7 +154,7 @@ export const fr: Texts = {
   pathDone: 'Le chemin est fini. Bravo !',
   pathStatus: (number, left) => `Étape ${number} : encore ${left} empreinte${left > 1 ? 's' : ''}.`,
   houseStatus: (things, all) => `Ta maison a ${things} objet${things > 1 ? 's' : ''} sur ${all}.`,
-  pathHint: 'Gauche, droite : une mission. Entrée : la changer.',
+  pathHint: ['Touche une mission pour la changer.', 'Gauche, droite : une mission. Entrée : la changer.'],
   missionDone: (name) => `Mission réussie : ${name} !`,
   rewardOpen: (name) => `Nouveau : ${name} !`,
   nextStep: (name, prints) => `Prochaine étape du chemin : ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
@@ -178,8 +179,8 @@ export const en: Texts = {
   summary: 'Help a small hero across worlds full of surprises, one hop at a time.',
   learning: 'Watch a rhythm, see a move coming and choose the right moment to act.',
   rules: [
-    'Tap the scene, or press Enter, to hop forward.',
-    'Slide a finger, or use the arrows, to choose the direction.',
+    ['Tap the scene to hop forward.', 'Press Enter to hop forward.'],
+    ['Slide a finger to choose the direction.', 'Use the arrows to choose the direction.'],
     'On a path, go between the things that roll.',
     'On the water, hop onto what floats: it carries you.',
     'On grass, snow or the quay there is no hurry: take the time to look.',
@@ -195,8 +196,8 @@ export const en: Texts = {
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: names('en'),
   blocked: 'Closed: try another side.',
-  hint: 'Tap the scene or press Enter to hop.',
-  chooseHint: 'Left, right: choose. Down: next page. Enter: play.',
+  hint: ['Tap the scene to hop.', 'Press Enter to hop.'],
+  chooseHint: ['Slide to choose, then tap Play.', 'Left, right: choose. Down: next page. Enter: play.'],
   ideas: { calm: 'Quiet rest', river: 'Wide river', road: 'Long road', springs: 'Chain of springs', narrow: 'Narrow passage', crowd: 'A crowd' },
   chapter: (number, name, also) => `Chapter ${number}: ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
@@ -242,7 +243,7 @@ export const en: Texts = {
   pathDone: 'The path is complete. Well done!',
   pathStatus: (number, left) => `Step ${number}: ${left} footprint${left > 1 ? 's' : ''} to go.`,
   houseStatus: (things, all) => `Your house has ${things} of ${all} things.`,
-  pathHint: 'Left, right: a mission. Enter: change it.',
+  pathHint: ['Tap a mission to change it.', 'Left, right: a mission. Enter: change it.'],
   missionDone: (name) => `Mission done: ${name}!`,
   rewardOpen: (name) => `New: ${name}!`,
   nextStep: (name, prints) => `Next step of the path: ${name}, ${prints} footprint${prints > 1 ? 's' : ''} to go`,

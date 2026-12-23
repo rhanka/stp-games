@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, tap } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module from './index';
@@ -118,7 +118,7 @@ describe('mistakes', () => {
     touch(game, 'give');
     expect(game.status.value).toBe(fr.ones);
     touch(game, 'one', 'give');
-    expect(game.status.value).toBe('Exact : 2 boîtes et 3 billes, 23 !');
+    expect(game.status.value).toBe('Exact : 2 boîtes et 3 billes, 23 !');
   });
 
   it('says which column is wrong, or the number given', () => {
@@ -133,10 +133,24 @@ describe('mistakes', () => {
     expect(answer('49,26,0,0')).toBe(fr.order);
   });
 
+  it('frames the column that is wrong, and none when ten loose marbles or more hide the tens', () => {
+    const framed = (prepared: string, ...before: Target[]) => {
+      const game = create({}, 1, prepared);
+      touch(game, ...before, 'give');
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      return r.calls.filter((call) => call.method === 'rect' && call.args[1] < 100 && call.args[5]?.stroke === 3 && call.args[2] === 44).length;
+    };
+    expect(framed('49,26,1,6')).toBe(1);
+    expect(framed('49,26,2,8')).toBe(1);
+    expect(framed('49,26,3,1')).toBe(2);
+    expect(framed('39,26,1,9', 'open', 'five', 'one', 'one', 'one')).toBe(0); // 27: one marble too many, and the box is right
+  });
+
   it('accepts another mix, and frames the ten marbles that make a box', () => {
     const game = create({}, 1, '34,14,0,0');
     touch(game, 'open', 'five', 'five', 'one', 'one', 'one', 'one', 'give');
-    expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
+    expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
     expect(said(game, 13)).toContain('10');
     advance(game, 5);
     expect(game.status.value).toBe(fr.order);
@@ -171,7 +185,7 @@ describe('mistakes', () => {
     touch(game, 'pack');
     expect(game.status.value).toBe(fr.packed);
     advance(game, 1);
-    expect(game.status.value).toBe('Livraison : 9 billes de plus.');
+    expect(game.status.value).toBe('Livraison : 9 billes de plus.');
     advance(game, 2);
     expect(game.status.value).toBe(fr.order);
   });
@@ -187,6 +201,23 @@ describe('mistakes', () => {
     touch(game, 'give');
     expect(game.status.value).toBe(fr.order);
   });
+});
+
+it('says what the arrows of the keyboard point at, never how many, and nothing of it to a finger', () => {
+  const game = create({}, 1, '35,14,2,3');
+  const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+  expect((['up', 'right', 'right', 'right', 'up', 'right', 'down', 'down', 'right', 'right', 'down'] as const).map(after)).toEqual([
+    'La pile de boîtes.', 'Bouton 1 bille.', 'Bouton 5 billes.', 'La pile de boîtes.', 'Les boîtes du comptoir.', 'Les billes du comptoir.', 'Bouton 1 bille.',
+    'Bouton Ouvrir.', 'Bouton Donner.', 'Bouton Ranger 10.', 'Bouton Ranger 10.',
+  ]);
+  for (const first of ['left', 'right', 'up', 'down'] as const) {
+    const fresh = create({}, 1, '35,14,0,0');
+    press(fresh, first);
+    expect(fresh.status.value).toBe(fr.at.pile);
+  }
+  const touched = create({}, 1, '35,14,0,0');
+  touch(touched, 'pile');
+  expect(touched.status.value).toBe(fr.order);
 });
 
 it('hints at the box to open only when marbles are missing', () => {
@@ -206,12 +237,15 @@ it('completes the tutorial by touch and by keyboard', () => {
   press(second, 'right');
   press(second, 'right');
   press(second, 'primary');
-  press(second, 'primary');
   const third = at(2);
   for (const key of ['down', 'down', 'left', 'primary'] as const) press(third, key);
   const fourth = at(3);
   for (const key of ['down', 'down', 'right', 'primary'] as const) press(fourth, key);
-  expect(done).toEqual(['box', 'two', 'give', 'open']);
+  expect(done).toEqual(['box', 'count', 'give', 'open']);
+  const fives = at(1);
+  touch(fives, 'five'); // 16 marbles are not the 12 asked for
+  advance(fives, 3);
+  expect(done).toHaveLength(4);
 });
 
 describe('drawing', () => {
@@ -269,25 +303,23 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const mixes = [...Array.from({ length: 47 }, (_, i) => stockOf(i + 1))];
     const statuses = [
-      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(48),
+      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(48), ...Object.values(t.at), ...[t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
       t.reversed(62, 26), t.reversed(1, 10), t.other(99, 47), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
       t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 3, loose: 17 }, 47), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [t.hintOpen, ...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    for (const help of [t.hintOpen, ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
-    if (t === fr) {
-      expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(4, stockOf(17)), t.won(0, stockOf(0))])).toEqual([]);
-      expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
-    }
+    // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.
+    if (t === fr) expect(frenchFaults([statuses, t.won(4, stockOf(17)), t.won(0, stockOf(0))])).toEqual([]);
   }
   expect([1, 2, 3, 4, 5].map((form) => fr.orderSaid(26, form as 1))).toEqual(['26 billes', '26 billes', 'vingt-six', '6 unités et 2 dizaines', '1 dizaine et 16 unités']);
   expect([1, 2, 3, 4, 5].map((form) => en.orderSaid(26, form as 1))).toEqual(['26 marbles', '26 marbles', 'twenty-six', '6 ones and 2 tens', '1 ten and 16 ones']);
   // Nothing left over: the box alone.
-  expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
+  expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
   expect(en.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exactly: 10 marbles, or 1 box.');
-  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes\u00a0: 2 boîtes\.$/);
-  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
+  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes : 2 boîtes\.$/);
+  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
   expect(en.won(1, { boxes: 0, loose: 0 })).toBe('Everyone is served, 1 time on the first try. You have no marbles left!');
 });
 

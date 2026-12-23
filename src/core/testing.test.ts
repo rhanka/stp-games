@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMeta } from './contract';
 import { shuffled } from './random';
-import { createRecordingRenderer, createTestContext, frenchFaults, freshObjects, testTheme } from './testing';
+import { createRecordingRenderer, createTestContext, frenchFaults, freshObjects, KEYS, sentencesOf, testTheme } from './testing';
 
 const meta: GameMeta = {
   id: 'x', title: 'X', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 200 },
@@ -64,8 +64,19 @@ it('keeps the options of each call, and finds the objects made at each frame', (
 });
 
 it('finds the French that a player must not read', () => {
-  const wrong = ['Tirez\u00a0!', 'Il est à vous', 'Ne lui dites pas', 'Bravo !', 'Dis «\u00a0oui »', '« oui\u00a0»', 'Appuie sur Entrée', 'La flèche gauche tourne'];
-  const right = ['Chez la grand-mère', 'Encore un\u00a0! Tu as «\u00a0lu\u00a0»\u00a0: assez\u00a0?', 'Touche le caillou 5.'];
+  const wrong = [
+    'Tirez !', 'Il est à vous', 'Présentez-vous', 'Ne lui dites pas', 'Bravo!', 'Dis « oui»', '«oui »', 'Bravo\u00a0!', 'Appuie sur Entrée', 'La flèche gauche tourne', 'La touche V',
+    'Garde la flèche du bas', 'Prends les flèches',
+  ];
+  const right = ['Chez la grand-mère', 'Encore un ! Tu as « lu » : assez ?', 'Touche le caillou 5.', 'Vers la flèche ambre.'];
   expect(frenchFaults([wrong, { deep: right }])).toEqual(wrong);
-  expect(frenchFaults('Au clavier\u00a0: flèches, puis Entrée.', true)).toEqual([]);
+  expect(frenchFaults(['Tirez !', 'Bravo!'], { formal: true })).toEqual(['Bravo!']);
+});
+
+it('knows what is said to the keyboard: the second side of a pair, and what is called so', () => {
+  expect(frenchFaults([['Touche-la.', 'Au clavier : flèches, puis Entrée.'], { text: 'Tire.', keys: 'Presse Espace.' }])).toEqual([]);
+  expect(frenchFaults([['Presse Entrée.', 'Presse Entrée.'], { keys: ['Pressez Espace.', 'Flèche !'] }])).toEqual(['Presse Entrée.', 'Pressez Espace.']);
+  expect(sentencesOf([['Tap.', 'Press Enter.'], ['One', 'two']], KEYS.en)).toEqual([
+    { text: 'Tap.', keys: false }, { text: 'Press Enter.', keys: true }, { text: 'One', keys: false }, { text: 'two', keys: false },
+  ]);
 });

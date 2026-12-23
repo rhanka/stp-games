@@ -95,7 +95,7 @@ describe('texts', () => {
 
   it('keep the limits of the shell: 60 characters for a hint, 100 with the status', () => {
     for (const texts of [fr, en]) {
-      const hints = Object.values(texts.hints);
+      const hints = Object.values(texts.hints).flat();
       for (const hint of hints) expect(hint.length).toBeLessThanOrEqual(60);
       const statuses = [
         ...Object.values(texts.waves).map((name) => texts.announce(12, 12, name)), ...Object.values(texts.caught), ...Object.values(texts.giantOut),

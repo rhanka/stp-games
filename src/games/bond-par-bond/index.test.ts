@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, tap, testTheme } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap, testTheme } from '../../core/testing';
+import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
 import module from './index';
@@ -91,17 +92,17 @@ describe('mistakes', () => {
     for (const stone of [1, 2]) {
       tapStone(game, stone);
       advance(game, 0.3);
-      expect(game.status.value).toBe(fr.stepByStep);
+      expect(game.status.value).toBe(worded(fr.stepByStep));
     }
     tapStone(game, 3);
     advance(game, 0.3);
-    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
+    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
   });
 
   it('says that the start was counted, and lands where the card says', () => {
     const game = create({ niveau: 'b' }, 1, '10|1,2,3,4|9|0|');
     tapCard(game, 2, 4);
-    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
+    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
     tapStone(game, 2); // stone 3, the second one after the frog on 1
     expect(game.status.value).toBe('Le 1 est le départ, pas un bond.');
     advance(game, 2);
@@ -125,9 +126,33 @@ describe('mistakes', () => {
     tapCard(game, 0, 4);
     tapStone(game, 1);
     advance(game, 0.5);
-    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
+    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
     tap(game, ...middle(RESTART));
     expect(game.status.value).toBe('Retour sur 0.');
+  });
+
+  it('keeps the advice and the mark on "Annuler" as long as the berry stays out of reach', () => {
+    const undoButton = (game: GameInstance) => {
+      const r = createRecordingRenderer({ ...VIEW, reducedMotion: true });
+      game.render(r);
+      return JSON.stringify(r.calls.filter(({ method, args }) => method === 'rect' && args[0] < UNDO.x + UNDO.width && args[1] > UNDO.y - 12));
+    };
+    const missed = create({ niveau: 'b' }, 1, '10|1,2,3,4|4|1,2|'); // on 5, past the berry
+    const plain = undoButton(missed);
+    tapCard(missed, 0, 4);
+    tapStone(missed, 1);
+    advance(missed, 2);
+    const called = undoButton(missed);
+    expect(missed.status.value).toBe('Il reste une baie. Annule un bond.');
+    expect(called).not.toBe(plain);
+    tap(missed, ...middle(UNDO)); // back on 5: the berry is still behind
+    advance(missed, 2);
+    expect(missed.status.value).toBe('Il reste une baie. Annule un bond.');
+    expect(undoButton(missed)).toBe(called);
+    tap(missed, ...middle(UNDO)); // on 2: the berry is ahead again
+    advance(missed, 2);
+    expect(missed.status.value).toBe('Retour sur 2.');
+    expect(undoButton(missed)).toBe(plain);
   });
 
   it('gives the same answer beyond the flag at every level, even in the middle of a hop, and keeps the card', () => {
@@ -141,7 +166,7 @@ describe('mistakes', () => {
       if (niveau === 'a') tapStone(game, 4);
       tapStone(game, 5);
       advance(game, 1);
-      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
+      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
     }
   });
 
@@ -151,7 +176,7 @@ describe('mistakes', () => {
     tapStone(game, 1);
     expect(game.status.value).toBe(fr.tooFar);
     tapCard(game, 0, 3);
-    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
+    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
   });
 
   it('answers every touch, even one that changes nothing', () => {
@@ -217,6 +242,77 @@ it('moves the number of a stone with the stone, by as much in both views', () =>
   }
 });
 
+it('asks for the way to the berry only while there is one to eat', () => {
+  const said = meta.tutorial!.map(({ start }) => create(start!.options!, 1, start!.prepared).status.value);
+  expect(said).toEqual([fr.plan, fr.chosen(3), fr.start]);
+});
+
+it('says what the arrows of the keyboard point at, and nothing of it to a finger', () => {
+  const game = create({ niveau: 'c' }, 1, '14|-2,3,3,4,6|6,9|1|'); // on 3
+  const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+  expect(['right', 'right', 'right', 'right', 'down', 'right'].map((action) => after(action as 'right' | 'down'))).toEqual([
+    '2 bonds en arrière, carte 1 sur 4.', '3 bonds, carte 2 sur 4.', '4 bonds, carte 3 sur 4.', '6 bonds, carte 4 sur 4.', 'Bouton Annuler.', 'Bouton Recommencer.',
+  ]);
+  expect(after('up')).toBe('2 bonds en arrière, carte 1 sur 4.');
+  after('right');
+  expect(after('primary')).toBe('3 bonds : où arrives-tu ?');
+  expect(['right', 'right', 'right', 'left', 'left', 'left', 'left'].map((action) => after(action as 'right' | 'left'))).toEqual([
+    'Caillou 4.', 'Caillou 5.', 'Caillou 6, une baie.', 'Caillou 5.', 'Caillou 4.', 'Caillou 3, la rainette.', 'Caillou 3, la rainette.',
+  ]);
+
+  const touched = create({ niveau: 'c' }, 1, '14|-2,3,3,4,6|6,9|1|');
+  const start = touched.status.value;
+  tap(touched, 5, 60); // nothing is there
+  expect(touched.status.value).toBe(start);
+  tapCard(touched, 2, 5);
+  expect(touched.status.value).toBe(fr.chosen(3));
+});
+
+it('gives neither the number nor the distance of a stone whose number is hidden: this is what the child counts', () => {
+  const game = create({ niveau: 'b' }, 1, '20|2,2,3,4,4,5|8||');
+  press(game, 'right'); // shows the outline on the first card
+  for (let hops = 0; hops < 2; hops++) { // two exact hops of 2, and the numbers go
+    for (const action of ['primary', 'right', 'right', 'primary'] as const) press(game, action);
+    advance(game, 3);
+  }
+  press(game, 'primary');
+  const after = (action: 'left' | 'right') => (press(game, action), game.status.value);
+  // Two stones in a row never have the same sentence: it would not be read again.
+  expect((['right', 'right', 'right', 'right', 'left', 'left', 'left', 'left'] as const).map(after)).toEqual([
+    'Caillou 5.', 'Caillou sans numéro à droite.', 'À droite, caillou sans numéro.', 'Caillou sans numéro à droite, baie.',
+    'Caillou sans numéro à gauche.', 'À gauche, caillou sans numéro.', 'Caillou 5.', 'Caillou 4, la rainette.',
+  ]);
+  const seen = Array.from({ length: 8 }, () => after('right'));
+  expect(seen.at(-1)).toBe(seen.at(-2)); // the end of the row
+  expect(seen.filter((status) => /\d/.test(status)).every((status) => /^Caillou (5|10)\.$/.test(status)), seen.join(' ')).toBe(true); // the brass ones
+  expect([en.atBlank(1, 'nothing', false), en.atBlank(1, 'nothing', true), en.atBlank(-1, 'berry', false)]).toEqual([
+    'Stone with no number, right.', 'Right, stone with no number.', 'Stone with no number, left, a berry.',
+  ]);
+});
+
+it('says no false side after Up, Down or a first arrow, whichever it is', () => {
+  for (const first of ['left', 'right', 'up', 'down'] as const) {
+    const game = create({ niveau: 'c' }, 1, '20|2,2,-3,4,4,5|8||');
+    press(game, 'right');
+    for (let hops = 0; hops < 2; hops++) { // on 4, and the numbers go
+      for (const action of ['primary', 'right', 'right', 'primary'] as const) press(game, action);
+      advance(game, 3);
+    }
+    const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+    tapCard(game, 3, 6); // a finger chooses: nothing is pointed at any more
+    // The outline comes on the frog: she is told without a side, and nothing has moved.
+    expect(after(first)).toBe('Caillou 4, la rainette.');
+    expect(after('left')).toBe('Caillou 4, la rainette.');
+    after('right');
+    expect(after('right')).toBe('Caillou sans numéro à droite.');
+    expect(after('up')).toBe('Caillou sans numéro à droite.'); // Up goes nowhere from a stone
+    expect(after('right')).toBe('À droite, caillou sans numéro.');
+    expect(after('left')).toBe('Caillou sans numéro à gauche.');
+    expect(after('down')).toBe('4 bonds, carte 2 sur 4.');
+    expect(after('up')).toBe('Caillou 4, la rainette.');
+  }
+});
+
 it('completes the tutorial by touch and by keyboard', () => {
   expect(checkTutorial(module)).toEqual([]);
   const done: string[] = [];
@@ -274,12 +370,15 @@ describe('drawing', () => {
 
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
-    const statuses = [t.start, t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen)];
+    const statuses = [t.start, ...t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen),
+      ...[-2, -1, 1, 6].map((hops) => t.atCard(hops, 7, 7)), t.atButton(t.undo), t.atButton(t.restart),
+      ...(['frog', 'berry', 'flag', 'nothing'] as const).flatMap((holds) => [t.atStone(0, holds), t.atStone(28, holds)]),
+      ...([-1, 1] as const).flatMap((side) => [t.atBlank(side, 'flag', false), ...(['berry', 'nothing'] as const).flatMap((holds) => [t.atBlank(side, holds, false), t.atBlank(side, holds, true)])])];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
-    if (t === fr) expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(3)])).toEqual([]);
+    for (const { text: help } of sentencesOf(t.tutorial)) expect(help.length, help).toBeLessThanOrEqual(60);
+    // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.
+    if (t === fr) expect(frenchFaults([statuses.filter((status) => !t.stepByStep.includes(status)), t.stepByStep, t.won(3)])).toEqual([]);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
-    if (t === fr) expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
     for (const level of LEVELS) expect(t.won(BANDS[level].length)).toMatch(/^(Quatre|Cinq|Four|Five) /);
   }
 });
