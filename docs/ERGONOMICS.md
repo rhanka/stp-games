@@ -58,7 +58,7 @@ line when the defect is repaired. The list works by game and by check, so anothe
 
 ## In CI
 
-`npm run ergonomics`, after `npm run build`, plays the games of the run (`E2E_GAMES`, see [VISUAL_QA.md](VISUAL_QA.md)) at 360 x 640 with reduced motion, in light and dark: start, after inputs, with
+`npm run ergonomics`, after `npm run build`, plays the games of the run (`E2E_GAMES`, or some views with `E2E_ERGONOMICS=echecs:3D`, see [VISUAL_QA.md](VISUAL_QA.md)) at 360 x 640 with reduced motion, in light and dark: start, after inputs, with
 the keyboard cursor, pause, each choice of each option, end. A game with two views is checked whole in each of them. The end comes from `play.e2e.ts` when the game has one, otherwise from
 generic inputs for some seconds. Each view has 150 seconds in all. The column "Not covered" names each state that could not be checked.
 

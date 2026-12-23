@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { storyInOneLanguage, withoutStory } from './stories';
+import { cutStory, storyInOneLanguage, withoutStory } from './stories';
 
 const story = { id: 'x', title: { fr: 'Le bac', en: 'The ferry' }, when: { fr: 'seul' }, play: { moves: { tour: { kind: 'set', gesture: 'turn', parts: ['wheel'], sees: 'a', hears: 'b', right: { turns: 2 }, text: { fr: 'Tourne', en: 'Turn' } } } } };
 
@@ -19,4 +19,23 @@ it('takes the story out of each game that has one', () => {
     expect(code).not.toContain('scenario.json');
     expect(code).toContain(`toldOf("${id}/scenario")`);
   }
+});
+
+it('leaves to a second file the texts that come after the first page', () => {
+  const text = (fr: string) => ({ fr });
+  const paged = {
+    start: 'a', facts: { early: { name: text('tôt') }, late: { name: text('tard') } },
+    scenes: [
+      { id: 'a', chapter: 'one', name: text('A'), text: [text('Ici.'), { ...text('De retour.'), when: ['late'] }], steps: [{ id: 'look', label: text('Voir'), gives: ['early'] }, { id: 'turn', label: text('Tourner'), needs: ['early'], reply: [text('Ça tourne.')], to: 'b' }] },
+      { id: 'b', chapter: 'one', text: [text('Là-bas.')], gives: ['late'] },
+    ],
+    play: { page: ['b'], moves: {} },
+  };
+  const { story, texts } = cutStory(JSON.stringify(paged), 'fr');
+  expect(texts).toEqual(['tard', 'De retour.', 'Ça tourne.', 'Là-bas.'].sort((a, b) => texts!.indexOf(a) - texts!.indexOf(b)));
+  const cut = JSON.parse(story);
+  expect(cut.play.cut).toEqual(['turn']);
+  expect([cut.scenes[0].text[0].fr, cut.scenes[0].steps[1].label.fr, cut.facts.early.name.fr]).toEqual(['Ici.', 'Tourner', 'tôt']);
+  expect(texts![cut.scenes[1].text[0].fr]).toBe('Là-bas.');
+  expect(cutStory(JSON.stringify({ ...paged, play: {} }), 'fr').texts).toBeNull();
 });

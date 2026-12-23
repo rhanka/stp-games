@@ -17,6 +17,10 @@ export interface Play {
   readonly seconds: number;
   /** Each different mistake, once. */
   readonly faults: readonly string[];
+  /** The same, for the wrong answers that have cost no minute. */
+  readonly tried: readonly string[];
+  /** Seconds before the next answer: see `PATIENCE`. */
+  readonly pause: number;
 }
 
 export type PlayAction =
@@ -85,10 +89,10 @@ export function truths({ scenario, log }: Pick<Play, 'scenario' | 'log'>): Reado
   return all;
 }
 
-/** Things in the bag, or clues in the notebook, from the oldest. A thing leaves the bag once every step that uses it is done. */
+/** Things in the bag, or clues in the notebook, from the oldest. A thing leaves the bag once every step that uses it, or waits for it, is done. */
 export function known(play: Play, type: 'thing' | 'clue'): readonly string[] {
   const all = truths(play);
-  const users = (id: string) => [...indexOf(play.scenario).steps.values()].filter(({ step }) => step.uses?.includes(id));
+  const users = (id: string) => [...indexOf(play.scenario).steps.values()].filter(({ step }) => step.uses?.includes(id) || step.needs?.includes(id));
   const isSpent = (id: string) => users(id).length > 0 && users(id).every(({ step }) => all.has(step.id));
   return [...all].filter((id) => factOf(play, id)?.type === type && !(type === 'thing' && isSpent(id)));
 }
@@ -183,8 +187,17 @@ export function priceOf(play: Play, step: string, minutes: number): number {
 export const timeLeft = (play: Play): number => clockOf(play.scenario).minutes * 60 - play.seconds - penalties(play) * 60;
 
 /** The clock runs until the ending, except where the scenario stops it. */
-export const wait = (play: Play, seconds: number): Play =>
-  (sceneOf(play).ending || clockOf(play.scenario).stops?.includes(`scene:${play.at}`) ? play : { ...play, seconds: play.seconds + seconds });
+export const wait = (play: Play, seconds: number): Play => (sceneOf(play).ending ? play : {
+  ...play,
+  pause: Math.max(0, play.pause - seconds),
+  seconds: play.seconds + (clockOf(play.scenario).stops?.includes(`scene:${play.at}`) ? 0 : seconds),
+});
+
+/**
+ * A wrong answer that costs no minute, because the step has reached its limit or because a clue is missing, makes the player wait a little: to try
+ * every combination takes longer than to look. The first tries without all the clues are free of that too.
+ */
+export const PATIENCE = { seconds: 20, freeTries: 3 };
 
 export function resultOf(play: Play): Result {
   const cost = penalties(play);
@@ -198,7 +211,7 @@ export function resultOf(play: Play): Result {
 // 5. To play
 
 export const begin = (scenario: Scenario, timed = false): Play =>
-  ({ scenario, log: [scenario.start], at: scenario.start, rungs: {}, role: null, timed: timed && isTimed(scenario), seconds: 0, faults: [] });
+  ({ scenario, log: [scenario.start], at: scenario.start, rungs: {}, role: null, timed: timed && isTimed(scenario), seconds: 0, faults: [], tried: [], pause: 0 });
 
 const enter = (play: Play, scene: string): Play => ({ ...play, at: scene, log: truths(play).has(scene) ? play.log : [...play.log, scene] });
 const doStep = (play: Play, step: Step): Play => {
@@ -263,7 +276,8 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
   if (action.type === 'touch') return step.uses || step.ask ? nothing(step.uses ? step.wrong : step.ask!.text) : finish(step);
   if (action.type === 'bring') {
     if (!step.uses || !action.things.length || !action.things.every((id) => known(play, 'thing').includes(id))) return nothing();
-    if (!step.uses.every((id) => action.things.includes(id)) && action.things.every((id) => step.uses!.includes(id))) return nothing(step.wrong);
+    // A part of the right things is no mistake, nor a thing that this step waited for.
+    if (!step.uses.every((id) => action.things.includes(id)) && action.things.every((id) => step.uses!.includes(id) || step.needs?.includes(id))) return nothing(step.wrong);
     return same(step.uses, action.things) ? finish(step) : wrong(`${step.id}:object:${[...action.things].sort().join('+')}`, step.wrong);
   }
   const { ask } = step;
@@ -279,10 +293,11 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
 
 // 6. To save
 
-export const toPosition = ({ scenario, log, at, rungs, role, timed, seconds, faults }: Play): string =>
-  JSON.stringify({ version: scenario.version, log, at, rungs, role, timed, seconds: Math.round(seconds), faults });
+export const toPosition = ({ scenario, log, at, rungs, role, timed, seconds, faults, tried, pause }: Play): string =>
+  JSON.stringify({ version: scenario.version, log, at, rungs, role, timed, seconds: Math.round(seconds), faults, tried, pause: Math.ceil(pause) });
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []);
+const faultsIn = (value: unknown) => [...new Set(strings(value))].filter((fault) => /^[a-z0-9-]+:(answer|object|pair):/.test(fault));
 
 /** A round has no use for more: a damaged number stays readable. */
 const LONGEST = 24 * 3600;
@@ -318,6 +333,8 @@ export function fromPosition(scenario: Scenario, text: string, timed = false): P
     rungs: Object.fromEntries(rungs),
     role: scenario.roles?.some(({ id }) => id === data.role) ? (data.role as string) : null,
     seconds: typeof data.seconds === 'number' && data.seconds > 0 ? Math.min(data.seconds, LONGEST) : 0,
-    faults: [...new Set(strings(data.faults))].filter((fault) => /^[a-z0-9-]+:(answer|object|pair):/.test(fault)),
+    faults: faultsIn(data.faults),
+    tried: faultsIn(data.tried),
+    pause: typeof data.pause === 'number' ? Math.min(Math.max(0, data.pause), PATIENCE.seconds) : 0,
   };
 }

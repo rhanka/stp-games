@@ -9,7 +9,7 @@ const record = (game: string, screen: GameRecord['screen'], measures: Measures =
 });
 
 const input = (change: Partial<SheetInput> = {}): SheetInput => ({
-  records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, ergonomicsPictures: [], expected: [{ game: 'a', view: null }], timings: [], ...change,
+  red: [], records: [record('a', 'phone'), record('a', 'desktop'), record('a', 'small')], ergonomics: null, ergonomicsPictures: [], expected: [{ game: 'a', view: null }], timings: [], ...change,
 });
 
 const defect = (kind: string, text: string, states: string[]) => ({ kind, text, detail: 'by a tile', states, modes: ['light'], known: null as string | null });
@@ -117,6 +117,23 @@ test('the projection follows the slowest job', () => {
   expect(toMarkdown(input({ timings }))).toContain('100 s of tests for 200 s planned at most (50 %)');
   expect(toMarkdown(input({ timings }))).not.toContain('raise the costs');
   expect(toMarkdown(input({ timings: [{ ...timings[1], total: 400 }] }))).toContain('raise the costs in e2e/cost.ts');
+});
+
+test('the red games come first in the summary, with their tests', () => {
+  const red = [
+    { game: 'b', test: 'phone › b', status: 'failed' }, { game: 'a', test: 'full round › a', status: 'timedOut' }, { game: 'b', test: 'desktop › b in 3D', status: 'not played' },
+    { game: null, test: 'the <catalogue>', status: 'failed' },
+  ];
+  expect(toMarkdown(input({ red })).split('\n').slice(0, 6)).toEqual([
+    '## Red: a, b, the shell', '', '- **a**: full round › a (timedOut)', '- **b**: phone › b (failed); desktop › b in 3D (not played)', '- **the shell**: the catalogue (failed)', '',
+  ]);
+  expect(toMarkdown(input())).toMatch(/^## Visual QA\n/);
+});
+
+test('a run without any film says so', () => {
+  const none = input({ records: [], expected: [] });
+  expect(toMarkdown(none)).toContain('No film in this run');
+  expect(toHtml(none)).toContain('No film in this run');
 });
 
 test('a film that is cut, or missing, is counted and explained', () => {

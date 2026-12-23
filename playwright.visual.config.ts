@@ -13,5 +13,5 @@ export default defineConfig({
   outputDir: 'e2e-output/visual-results',
   globalTimeout: MINUTES.film * 60_000,
   timeout: FILM.testMs,
-  reporter: process.env.CI ? [['list'], ['github']] : 'list',
+  reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/red-reporter.ts']],
 });
