@@ -1,7 +1,7 @@
 # Poudre d’escampette / Snow and Away
 
 A ski game seen from behind, in 3D. "Prendre la poudre d'escampette" is to run away: here, on powder, from a snowball that has swallowed a fondue.
-Id `poudre-d-escampette`. A draft until the last step.
+Id `poudre-d-escampette`.
 
 **The pleasure, in one sentence:** lean, feel the edge bite and throw you out of the bend faster than you came in, then fly.
 
@@ -51,16 +51,21 @@ its edges. A sea of clouds hides the end of the slope; peaks stand over it. The 
 | Part | Content |
 | --- | --- |
 | `descente` | Twelve runs, one new idea each. Three stars: arrive, the time, the gates. Stars open the next runs. The best run comes back as a ghost |
-| `libre` | As far as one can, with the snowball behind: it grows with all it meets (snowmen, a chalet, the cable car). Goals of a session: three at a time |
+| `libre` | As far as one can, with the snowball behind: it grows with all it meets (trees, snowmen, a chalet). Goals of a session: three at a time |
 | `jour` | One run made from the date, the same for all. The first try counts; the next ones are training |
 
 Green: Les Moufles (carve), Les Bosquets (trees). Blue: Le Toboggan (bumps), Saute-Route (jump over a road), Les Chamois (a herd that crosses), Les Flambeaux (night).
 Red: La Patinoire (ice), Le Pont du Gel (bridge), Le Tunnel. Black: Le Mur (steep, moguls), La Tempête (gusts), La Grande Escampette (all of it).
-One run lasts 60 to 100 s. A session of 3 to 15 minutes: a few runs, a goal, a new run opened.
+One run lasts 60 to 115 s. A session of 3 to 15 minutes: a few runs, a goal, a new run opened.
+
+## Wide screens and the view from above
+
+The scene has the whole screen of a tablet held flat; at the station the skier stands at the left and the card at the right. In 2D the slope is seen from above, with the same rules, the same
+runs and the same score.
 
 ## Limits
 
-Game 40 kB, each part 15 kB, nothing more in the shared 3D. 40 calls, 60,000 triangles, 100,000 at most. The renderer is the one of the pinball, for its pixels that follow the device.
+Game 38.7 of 40 kB, its parts 3.6 to 4.4 of 15, nothing more in the shared 3D. 22 to 28 calls of 40, 50,000 to 66,000 triangles with the still pictures, of 100,000. Less than 1.8 opaque pixels for each pixel of the screen (`cost.test.ts`): the skier is drawn first, then the near snow, the peaks last. The renderer is the one of the pinball, for its pixels that follow the device.
 Without the shadow map, trees and hero have soft discs.
 
 **Taken from others:** the anchor of the thumb and the camera at limited speed come from the kart (`degringolade`, `controls.ts`, `eye.ts`), copied by their smallest part. To be shared later in

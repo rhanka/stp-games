@@ -64,7 +64,8 @@ function stepScarf({ tail, turn, crouch, lean, breath, born }: Pose, rider: Ride
   const reach = 0.17;
   // Behind the neck, also when it looks at the player.
   const behind = 0.42 * Math.cos(turn);
-  const high = 1.2 - crouch * 0.3;
+  // The neck of those who sit is lower.
+  const high = (rider.hero === 'louis' ? 1.08 : rider.hero === 'fondue' ? 0.72 : 1.2) - crouch * 0.3;
   tail[0] = rider.x + Math.cos(heading) * lean * high * 0.8 - Math.sin(heading) * behind;
   tail[1] = rider.y + high * (1 - 0.35 * Math.abs(lean));
   tail[2] = -(rider.s - Math.cos(heading) * behind);

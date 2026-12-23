@@ -73,7 +73,8 @@ class Maker {
       const color = kind === 'road' ? SNOW.road : steep ? SNOW.rock : kind === 'ice' ? ((i + (j >> 2)) % 3 ? SNOW.ice : SNOW.deep)
         : kind === 'powder' ? SNOW.powder : LANES[(i + COLUMNS - OUTSIDE.length) % LANES.length];
       sculptor.paint(color, kind === 'ice' ? 'enamel' : kind === 'road' || steep ? 'stone' : 'felt');
-      sculptor.vertex(x, y, -s, nx, 1, nz);
+      // A hair under the piece before: no light comes through.
+      sculptor.vertex(x, y, j ? -s : 0.08 - s, nx, 1, nz);
       if (i === 0 || j === 0) continue;
       const c = first + i - 1;
       const a = c - COLUMNS - 1;

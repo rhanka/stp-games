@@ -74,12 +74,14 @@ export function drawStation(r: Renderer, layout: Layout, run: Run, runs: number,
     r.circle(middle + side * HERO.side, y, 24, PANEL);
     arrow(r, middle + side * HERO.side, y, side, WHITE);
   }
-  say(r, name, middle, y - 6, 25, WHITE);
   const line = missing ? texts.locked(missing) : note;
   const size = fit(r, line, 13, 200);
   const wide = r.measureText(line, size, { weight: 'label' }) + 18;
-  r.rect(middle - wide / 2, y + 10, wide, 21, PANEL, { radius: 10 });
-  r.text(line, middle, y + 21, size, missing ? GOLD : WHITE, { weight: 'label' });
+  // One panel for both: white on the snow could not be read.
+  const panel = Math.max(wide, r.measureText(name, 24, { weight: 'title' }) + 28);
+  r.rect(middle - panel / 2, y - 24, panel, 57, PANEL, { radius: 16 });
+  r.text(name, middle, y - 7, 24, WHITE, { weight: 'title' });
+  r.text(line, middle, y + 19, size, missing ? GOLD : WHITE, { weight: 'label' });
 
   middle = cardX(layout);
   const top = bottom - CARD.up;
@@ -117,9 +119,12 @@ export const nameOfTrick = ({ spins, flips, grab }: Trick): string => {
 export interface Banner { text: string; more: string; age: number; gold: boolean }
 
 export function drawRun(r: Renderer, { width, middle, bottom, top }: Layout, ride: Ride, play: Play, banner: Banner): void {
-  say(r, play.large, middle, top + 12, 27, WHITE);
-  say(r, play.small, middle, top + 35, 14, WHITE);
-  say(r, texts.speed(Math.round(speedOf(ride.rider) * 3.6)), middle, bottom - 18, 19, WHITE);
+  const room = Math.max(116, r.measureText(play.small, 14, { weight: 'label' }) + 26);
+  r.rect(middle - room / 2, top - 6, room, 53, PANEL, { radius: 16 });
+  r.text(play.large, middle, top + 13, 26, WHITE, { weight: 'title' });
+  r.text(play.small, middle, top + 35, 14, WHITE, { weight: 'label' });
+  r.rect(middle - 50, bottom - 34, 100, 28, PANEL, { radius: 14 });
+  r.text(texts.speed(Math.round(speedOf(ride.rider) * 3.6)), middle, bottom - 20, 17, WHITE, { weight: 'title' });
   // The way that is left, along the side, with the best run of the player.
   const { slope: { length }, rider } = ride;
   if (length !== Infinity) {
