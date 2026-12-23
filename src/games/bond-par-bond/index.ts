@@ -87,10 +87,11 @@ function create(ctx: GameContext): GameInstance {
   shown.frogAt = round.state.at;
   shown.scroll = shown.base = firstStone(round.state.at, round.state.crossing.length);
 
-  // A step of the tutorial can start with every berry eaten: there is then no berry to count to.
-  const plans = level !== 'a' && berriesLeft(round.state).length > 0;
-  const said = signal<Words>(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : plans ? texts.plan : texts.start);
+  // A step of the tutorial has its own sentence, and can start with every berry eaten.
+  const said = signal<Words>(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : prepared ? texts.start : texts.goal);
   const status = computed(() => worded(said.value));
+  /** What to touch is said with the goal, and leaves with it. */
+  const hint = computed(() => (said.value === texts.goal ? texts.first[level] : ''));
   const outcome = signal<Outcome | null>(null);
   const score = signal(0);
 
@@ -480,6 +481,7 @@ function create(ctx: GameContext): GameInstance {
     // Ponds crossed: it never goes down, even when a card is taken back.
     score,
     outcome,
+    hint,
     input,
     update,
     render: view3d ? (r) => renderOver(r, shown, view3d) : (r) => render2d(r, shown),

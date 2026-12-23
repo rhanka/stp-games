@@ -76,7 +76,7 @@ function create(ctx: GameContext): GameInstance {
     star: false, state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, undoable: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
     called: false, focus: null, pressed: null, time: 0,
   };
-  const status = signal(texts.order);
+  const status = signal('');
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
   const score = signal(0);
@@ -90,8 +90,11 @@ function create(ctx: GameContext): GameInstance {
   /** What was done for this customer, for "Annuler": a box, a marble or five of them put on the counter, a box packed or opened. */
   const history: ('box' | 'loose' | 'five' | 'pack' | 'open')[] = [];
 
-  /** Writes the bubble again: the order of now, and those to come. */
+  /** The order of now, as the status says it. */
+  let asked = '';
+  /** Writes the order again, in the bubble and in the status to come, and the orders after it. */
   const tell = () => {
+    if (shown.order !== null) asked = texts.order(shown.order, shown.form);
     shown.said = shown.order === null ? '' : texts.orderSaid(shown.order, shown.form);
     shown.next = texts.next(nextOrders(shown.state));
   };
@@ -130,7 +133,7 @@ function create(ctx: GameContext): GameInstance {
       shown.customer = customers[state.served % customers.length];
       shown.joy = shown.doubt = -1;
       history.length = 0;
-      status.value = texts.order;
+      status.value = asked;
     } else {
       shown.order = null;
       shown.arrival = 0;
@@ -166,7 +169,7 @@ function create(ctx: GameContext): GameInstance {
   /** The touch changes nothing. It is heard when a message says why. */
   const refuse = (why: string) => {
     status.value = why;
-    if (why !== texts.order) ctx.sound?.('tap');
+    if (why !== asked) ctx.sound?.('tap');
   };
 
   const act = (target: Target) => {
@@ -185,7 +188,7 @@ function create(ctx: GameContext): GameInstance {
       flights.put(scene, state, count);
       changed(after);
       history.push(count === BOX ? 'box' : count === 5 ? 'five' : 'loose');
-      status.value = texts.order;
+      status.value = asked;
       landing = { effect: 'move', left: FLIGHT }; // five marbles are one sound, when the first one is there
       if (count === BOX) ctx.did?.('box');
       else if (total(after.counter) === shown.order) ctx.did?.('count');
@@ -193,7 +196,7 @@ function create(ctx: GameContext): GameInstance {
       const what = target === 'boxes' ? 'box' : 'loose';
       const after = takeBack(state, what);
       if (!after) {
-        refuse(waits ? texts.waiting : what === 'loose' && counter.loose > 0 && stock.loose >= TRAY ? texts.trayFull : texts.order);
+        refuse(waits ? texts.waiting : what === 'loose' && counter.loose > 0 && stock.loose >= TRAY ? texts.trayFull : asked);
         return;
       }
       flights.takeBack(scene, state, what);
@@ -231,7 +234,7 @@ function create(ctx: GameContext): GameInstance {
       history.push('open');
       ctx.did?.('open');
     } else if (target === 'undo') undo();
-    else if (waits || total(counter) === 0) refuse(waits ? texts.waiting : texts.order);
+    else if (waits || total(counter) === 0) refuse(waits ? texts.waiting : asked);
     else answer();
     refresh();
   };
@@ -259,13 +262,13 @@ function create(ctx: GameContext): GameInstance {
       history.pop();
       status.value = texts.takenBack;
       ctx.sound?.('card'); // one sound, also for five marbles
-    } else refuse(phase === 'waiting' ? texts.waiting : texts.order);
+    } else refuse(phase === 'waiting' ? texts.waiting : asked);
   };
 
   const answer = () => {
     const { state } = shown;
     const { counter } = state;
-    const asked = orderOf(state)!;
+    const order = orderOf(state)!;
     const { state: after, result } = give(state);
     shown.state = after;
     if (result === 'exact') {
@@ -278,7 +281,7 @@ function create(ctx: GameContext): GameInstance {
       phase = 'thanks';
       ctx.sound?.('step');
       const other = counter.loose >= BOX;
-      status.value = other ? texts.otherWay(counter, asked) : texts.exact(counter, asked);
+      status.value = other ? texts.otherWay(counter, order) : texts.exact(counter, order);
       timer = other ? THANKS + GHOST : THANKS;
       // Ten loose marbles are framed for a moment, still on the counter: they would make a box.
       if (other) {
@@ -297,10 +300,10 @@ function create(ctx: GameContext): GameInstance {
     const given = total(counter);
     // With more than nine loose marbles, tens and ones cannot be read on the counter: the number says it better.
     const plain = counter.loose < BOX;
-    status.value = plain && result === 'reversed' ? texts.reversed(given, asked)
+    status.value = plain && result === 'reversed' ? texts.reversed(given, order)
       : plain && result === 'tens' ? texts.tens
       : plain && result === 'ones' ? texts.ones
-      : texts.other(given, asked);
+      : texts.other(given, order);
     refresh();
   };
 
@@ -388,6 +391,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   tell();
+  status.value = asked;
   refresh();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {

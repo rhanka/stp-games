@@ -207,6 +207,15 @@ describe('render', () => {
   });
 });
 
+it.each([['add10', 'Ajoute'], ['add20', 'Ajoute'], ['mult', 'Multiplie']])('says at level %s the target, what to do and the two tiles that touch, before any mistake', (level, verb) => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta, options: { level } }));
+    const target = /^Cible : (\d+)\. /.exec(game.status.value)?.[1];
+    expect(game.status.value).toBe(`Cible : ${target}. ${verb} au moins 2 tuiles qui se touchent.`);
+    expect(renderedTexts(game)).toEqual(expect.arrayContaining([target, 'Au moins deux tuiles qui se touchent']));
+  }
+});
+
 describe('keyboard and hint button', () => {
   it('moves the cursor to the hinted first tile, adds it with primary and undoes with secondary', () => {
     const game = gameModule.create(
@@ -235,7 +244,7 @@ describe('keyboard and hint button', () => {
     const afterUndo = createRecordingRenderer(gameModule.meta.view);
     game.render(afterUndo);
     expect(afterUndo.texts()).not.toContain(expectedEquation);
-    expect(afterUndo.texts()).toContain('Touche des tuiles voisines');
+    expect(afterUndo.texts()).toContain('Au moins deux tuiles qui se touchent');
   });
 
   it('ignores a non-neighbouring tile and clears the path with Effacer', () => {
@@ -251,7 +260,7 @@ describe('keyboard and hint button', () => {
     tap(game, clearCentre.x, clearCentre.y);
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
-    expect(r.texts()).toContain('Touche des tuiles voisines');
+    expect(r.texts()).toContain('Au moins deux tuiles qui se touchent');
   });
 
   it('gives the hint with secondary when the path is empty', () => {
@@ -357,7 +366,7 @@ describe('dragging and hovering', () => {
     const score = game.score.value;
     const corner = tileCenter({ row: 0, col: 0 });
     moveTo(game, corner.x, corner.y);
-    expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+    expect(renderedTexts(game)).toContain('Au moins deux tuiles qui se touchent');
     expect(game.score.value).toBe(score);
   });
 });
@@ -410,7 +419,7 @@ describe('path limits and refill', () => {
       tap(game, clearCentre.x, clearCentre.y);
       expect(game.status.value).not.toContain('Trop grand');
       expect(game.status.value).toContain('Cible');
-      expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+      expect(renderedTexts(game)).toContain('Au moins deux tuiles qui se touchent');
       checked = true;
     }
     expect(checked).toBe(true);
