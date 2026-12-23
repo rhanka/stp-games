@@ -3,7 +3,7 @@
  * docs/MUSIC.md explains how to write one.
  */
 import type { InstrumentId } from './instruments';
-import { type Chord, type Mode, parseChord, parseClass, parsePitch, placeAbove } from './notes';
+import { type Chord, type Mode, MODES, parseChord, parseClass, parsePitch, placeAbove } from './notes';
 
 export interface Track {
   readonly instrument: InstrumentId;
@@ -202,7 +202,8 @@ function readSection(world: World, section: Section, step: Step, accompanied: bo
   if (!accompanied) return notes;
 
   for (const [track, { pattern, beat, fill, low, instrument }] of Object.entries(tracks)) {
-    if (step.rest?.includes(track)) continue;
+    // A written part takes the place of the pattern.
+    if (step.rest?.includes(track) || section.lines[track] !== undefined) continue;
     const barOf = <T>(all: readonly T[], last: readonly T[] | null, index: number) => (last && index === bars - 1 ? last[0] : all[index % all.length]);
     if (beat !== undefined) {
       const lines = beat.split('|');
@@ -260,4 +261,5 @@ export function arrangeFigure(world: World, figure: Figure, transpose = 0): Note
   return finishNotes(world, readSection(world, world.figures[figure], { section: figure }, false), transpose);
 }
 
-export const tonicOf = (world: World) => parseClass(world.key);
+/** The key of the effects, whose notes are those of a major scale: for a minor music, the major key that shares its notes. */
+export const tonicOf = (world: World) => parseClass(world.key) + (MODES[world.mode][2] === 3 ? 3 : 0);

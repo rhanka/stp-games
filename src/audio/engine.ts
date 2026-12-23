@@ -13,12 +13,13 @@ export type Ending = 'win' | 'end';
 /** What an engine can play. The effects are made in the order of their table. */
 export interface Sounds<Name extends string, Id extends string> {
   readonly effects: Readonly<Record<Name | Ending, Effect>>;
-  readonly worlds: Readonly<Record<Id, World>>;
+  /** Gives a world when a round opens it: at hand, or in a file of its own that is still to be loaded. */
+  readonly worlds: (id: Id) => World | Promise<World>;
 }
 
 /** `Name` is one of its effects, `Id` one of its worlds. */
 export interface Engine<Name extends string = string, Id extends string = string> {
-  /** Prepares the music of a world, from its beginning. It is heard once `go` is called. */
+  /** Prepares the music of a world, from its beginning. It is heard once `go` is called. A world that cannot be loaded leaves the round without music, with a warning. */
   open(world: Id): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
@@ -88,20 +89,25 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     open(id) {
       leave();
       mixer.hush(0.4); // the last phrase of the round before
-      const world: World = worlds[id];
       const mine = (opening = {});
       const wanted = () => opening === mine;
-      const make = function* (turns: readonly number[]) {
+      const make = function* (world: World, turns: readonly number[]) {
         for (const [instrument, pitch] of notesOf(world, turns)) yield samples.note(instrument, pitch);
       };
-      tonic = tonicOf(world);
       tension = 0;
-      samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
-      void effectsMade.then(() => inSlices(make([0]), wanted)).then(() => {
+      void (async () => {
+        const [world] = await Promise.all([worlds(id), effectsMade]);
         if (!wanted()) return;
+        samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
+        await inSlices(make(world, [0]), wanted);
+        if (!wanted()) return;
+        tonic = tonicOf(world);
         player = createPlayer(context, mixer, samples, world);
         apply();
-        void inSlices(make(turnsOf(world).slice(1)), wanted);
+        await inSlices(make(world, turnsOf(world)), wanted);
+      })().catch((error: unknown) => {
+        // The round goes on without its music. The next one tries again.
+        console.warn('The music cannot be loaded.', error);
       });
     },
     setTension(next) {
