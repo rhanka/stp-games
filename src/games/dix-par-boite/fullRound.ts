@@ -43,10 +43,11 @@ export function fullRound(seed: number, level: Level): Tap[] {
   while (!isDone(state)) {
     const target = nextTouch(state);
     const { x, y } = middleOf(target);
-    const tap: Tap = { x: x / VIEW.width, y: y / VIEW.height, says: texts.order };
-    const waiting = orderOf(state) === null;
+    const order = orderOf(state);
+    const waiting = order === null;
+    const tap: Tap = { x: x / VIEW.width, y: y / VIEW.height, says: waiting ? texts.waiting : texts.order(order, state.form) };
     if (target === 'give') {
-      tap.says = texts.exact(state.counter, orderOf(state)!);
+      tap.says = texts.exact(state.counter, order!);
       state = give(state).state;
     } else if (target === 'pack' || target === 'open') {
       tap.says = target === 'pack' ? texts.packed : texts.opened;
@@ -54,7 +55,8 @@ export function fullRound(seed: number, level: Level): Tap[] {
     } else state = put(state, target === 'pile' ? BOX : target === 'five' ? 5 : 1)!;
     if (target === 'give' || waiting) {
       state = receive(state) ?? state;
-      tap.then = isDone(state) ? undefined : orderOf(state) === null ? texts.waiting : texts.order;
+      const next = orderOf(state);
+      tap.then = isDone(state) ? undefined : next === null ? texts.waiting : texts.order(next, state.form);
     }
     taps.push(tap);
   }

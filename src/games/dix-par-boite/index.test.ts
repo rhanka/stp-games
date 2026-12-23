@@ -7,6 +7,7 @@ import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module, { STUCK } from './index';
 import { AREAS, BUBBLE, BUTTONS, type Target, VIEW, WAYS } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
+import { frenchWords } from './numbers';
 import { FLIGHT, PACKING } from './scene';
 import { en, fr } from './texts';
 
@@ -186,6 +187,47 @@ describe('a finger that was there before the key', () => {
   });
 });
 
+describe('the first line', () => {
+  const DIGITS = /\d/;
+  it.each(NAMES)('names the number at level %s before any touch, as the bubble does, and the two steps', (level) => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = create({ niveau: level }, seed);
+      const order = orderOf(startDay(makeDay(createRandom(seed), level), LEVELS[level].form))!;
+      expect(game.status.value).toBe(`Mets ${level === '100' ? `${frenchWords(order).replace(/un$/, 'une')} billes` : `${order} billes`}, puis donne.`);
+      // The level that begins with words never gives the figures away.
+      if (level === '100') expect(game.status.value).not.toMatch(DIGITS);
+      expect(said(game)).toContain(fr.orderSaid(order, LEVELS[level].form));
+    }
+  });
+
+  it('follows the bubble at each order of a day, in words, then in tens and ones', () => {
+    for (const level of NAMES) {
+      const game = create({ niveau: level }, 3);
+      let state = startDay(makeDay(createRandom(3), level), LEVELS[level].form, LEVELS[level].hardest);
+      const forms = new Set<number>();
+      while (!isDone(state)) {
+        const next = nextTouch(state);
+        const order = orderOf(state);
+        if (order !== null && state.counter.boxes + state.counter.loose === 0) {
+          forms.add(state.form);
+          if (state.form === 3) expect(fr.order(order, state.form)).not.toMatch(DIGITS);
+          if (state.form > 3) expect(fr.order(order, state.form)).toContain(fr.orderSaid(order, state.form));
+        }
+        touch(game, next);
+        const served = next === 'give' || order === null;
+        state = apply(state, next);
+        if (served) advance(game, 4);
+        if (served && orderOf(state) !== null) expect(game.status.value).toBe(fr.order(orderOf(state)!, state.form));
+      }
+      expect(Math.max(...forms)).toBe(LEVELS[level].hardest);
+    }
+    expect([fr.order(21, 3), fr.order(99, 3), fr.order(80, 3), fr.order(26, 4), fr.order(99, 5), fr.order(100, 3)]).toEqual([
+      'Mets vingt-et-une billes, puis donne.', 'Mets quatre-vingt-dix-neuf billes.', 'Mets quatre-vingts billes, puis donne.',
+      'Mets 6 unités et 2 dizaines.', 'Mets 8 dizaines et 19 unités.', 'Mets cent billes, puis donne.',
+    ]);
+  });
+});
+
 describe('mistakes', () => {
   it('shows swapped digits in a table, counts the counter ten by ten, and lets it be corrected', () => {
     const game = create({ niveau: '50' }, 1, '45,23,3,2');
@@ -212,7 +254,7 @@ describe('mistakes', () => {
     expect(answer('49,26,1,6')).toBe(fr.tens);
     expect(answer('49,26,2,8')).toBe(fr.ones);
     expect(answer('49,26,3,1')).toBe('Tu donnes 31. On veut 26.');
-    expect(answer('49,26,0,0')).toBe(fr.order);
+    expect(answer('49,26,0,0')).toBe(fr.order(26, 2));
     expect(answer('49,20,0,2')).toBe('2 unités, sans boîte. On veut 20.');
     expect(answer('49,10,0,1')).toBe('1 unité, sans boîte. On veut 10.');
   });
@@ -244,7 +286,7 @@ describe('mistakes', () => {
     expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
     expect(said(game, 13)).toContain('10');
     advance(game, 5);
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(7, 2));
     expect(said(game, 28)).toEqual(['7 billes']);
   });
 
@@ -278,7 +320,7 @@ describe('mistakes', () => {
     advance(game, 1);
     expect(game.status.value).toBe('Livraison : 9 billes de plus.');
     advance(game, 2);
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(7, 2));
   });
 
   it('takes the last thing back with the second key, one by one', () => {
@@ -288,9 +330,9 @@ describe('mistakes', () => {
     press(game, 'secondary');
     expect(game.status.value).toBe(fr.takenBack);
     press(game, 'secondary');
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(14, 2));
     touch(game, 'give');
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(14, 2));
   });
 
   it('takes any move back with "Annuler", five marbles at once, a box packed or opened too, and is pale when nothing is left', () => {
@@ -319,16 +361,16 @@ describe('mistakes', () => {
       expect(things()).toBe(seen[left]);
     }
     touch(game, 'undo');
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(14, 2));
     expect(things()).toBe(seen[0]);
   });
 
   it('keeps "Annuler" right after marbles touched on the counter, and has nothing to take back once a customer is served', () => {
     const game = create({ niveau: '50' }, 1, '28,14,0,0');
     touch(game, 'five', 'loose', 'undo', 'undo', 'undo', 'undo', 'give');
-    expect(game.status.value).toBe(fr.order); // the counter is empty
+    expect(game.status.value).toBe(fr.order(14, 2)); // the counter is empty
     touch(game, 'undo');
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(14, 2));
     // A box packed at nineteen, then a marble given before comes back: no room to open that box again.
     const full = create({ niveau: '50' }, 1, '30,14,0,0');
     touch(full, 'open', 'one', 'open', 'pack', 'loose', 'undo');
@@ -337,7 +379,7 @@ describe('mistakes', () => {
     touch(served, 'pile', 'one', 'one', 'one', 'one', 'give');
     advance(served, 5);
     touch(served, 'undo');
-    expect(served.status.value).toBe(fr.order);
+    expect(served.status.value).toBe(fr.order(7, 2));
     expect(said(served)).toContain('Annuler');
   });
 });
@@ -356,7 +398,7 @@ it('says what the arrows of the keyboard point at, never how many, and nothing o
   }
   const touched = create({}, 1, '35,14,0,0');
   touch(touched, 'pile');
-  expect(touched.status.value).toBe(fr.order);
+  expect(touched.status.value).toBe(fr.order(14, 2));
 });
 
 describe('the sounds', () => {
@@ -428,7 +470,7 @@ describe('the sounds', () => {
     expect(after('undo')).toEqual(['tap']);
     expect(after('pack')).toEqual(['pickup']);
     expect(ear.of(() => advance(game, 3))).toEqual([]);
-    expect(game.status.value).toBe(fr.order);
+    expect(game.status.value).toBe(fr.order(7, 2));
   });
 
   it('waits for what is seen: a marble that lands, a box that is full', () => {
@@ -616,7 +658,7 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const mixes = [...Array.from({ length: 100 }, (_, i) => stockOf(i + 1))];
     const statuses = [
-      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.undo, t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
+      ...([1, 2, 3, 4, 5] as const).flatMap((form) => mixes.map((_, i) => t.order(i + 1, form))), t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.undo, t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
       t.reversed(62, 26), t.reversed(1, 10), t.reversed(2, 20), t.reversed(5, 50), t.other(109, 100), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
       t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 8, loose: 19 }, 99), t.otherWay({ boxes: 9, loose: 10 }, 100), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];

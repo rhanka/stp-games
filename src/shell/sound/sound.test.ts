@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Engine } from '../../audio/engine';
 import { createSettings, isHeard } from './settings';
-import { createSound, LEVELS } from './sound';
+import { AFTER_VOICE, createSound, LEVELS, UNDER } from './sound';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => {
@@ -45,7 +45,8 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
     await loads();
     return () => engine;
   });
-  const sound = createSound({ settings, createContext, load });
+  const held = { session: false };
+  const sound = createSound({ settings, createContext, taken: () => held.session, load });
   const onCut = vi.fn();
   /** What the engine is told by `run`, and by all that follows at once. */
   const told = async (run: () => void) => {
@@ -58,7 +59,7 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
     sound.open('jardin', onCut);
     sound.go();
   });
-  return { settings, sound, context, createContext, load, onCut, told, start, log, systemCut: () => cut() };
+  return { settings, sound, context, createContext, load, onCut, told, start, log, held, systemCut: () => cut() };
 }
 const VOLUMES = `volumes ${LEVELS.music} ${LEVELS.effects}`;
 
@@ -288,4 +289,155 @@ it('lets the games go on without Web Audio or without the engine, and tries agai
   none.effect('tap');
   none.finish('won');
   expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('goes under a voice, and comes back, also when the engine comes in between', async () => {
+  const { sound, told, start } = setup();
+  const under = `volumes ${LEVELS.music * UNDER} ${LEVELS.effects * UNDER}`;
+  await told(() => sound.lower(true)); // the voice starts with the round
+  expect(await start()).toEqual([under, 'open jardin', 'go']);
+  expect(await told(() => sound.lower(true))).toEqual([]);
+  expect(await told(() => sound.lower(false))).toEqual([VOLUMES]);
+});
+
+it('does not load the engine for the voice alone', async () => {
+  const { settings, load, start } = setup();
+  settings.toggle('music');
+  settings.toggle('effects');
+  expect(isHeard(settings.state.peek())).toBe(true);
+  expect(await start()).toEqual([]);
+  expect(load).not.toHaveBeenCalled();
+});
+
+// The voice of the page: on an iPhone, the speech of the device may take the sound as a call does ----------------------------------------------
+
+/** A round whose voice speaks, and which its own cut would pause. */
+async function speaking() {
+  const all = setup();
+  all.onCut.mockImplementation(() => all.sound.rest());
+  await all.start();
+  all.sound.lower(true);
+  return all;
+}
+
+it('does not pause the round for its own voice, and the music comes back with the system', async () => {
+  const { context, onCut, told, sound } = await speaking();
+  expect(await told(() => context.move('interrupted'))).toEqual(['rest cut']);
+  await vi.advanceTimersByTimeAsync(10_000); // a long voice
+  expect(await told(() => sound.lower(false))).toEqual([VOLUMES, 'go']);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect([onCut.mock.calls.length, context.state]).toEqual([0, 'running']);
+});
+
+it('does not pause the round when the voice takes the sound before the first note', async () => {
+  const { sound, context, onCut, told, start } = setup();
+  context.resume.mockImplementation(() => new Promise(() => {}));
+  sound.lower(true);
+  await start();
+  await told(() => context.move('interrupted'));
+  await vi.advanceTimersByTimeAsync(LATE);
+  sound.lower(false);
+  expect(await told(() => context.move('running'))).toEqual(['open jardin', 'go']);
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+  expect(onCut).not.toHaveBeenCalled();
+});
+
+it('does not pause the round for a short interruption just after the voice', async () => {
+  const { sound, context, onCut, told } = await speaking();
+  await told(() => sound.lower(false));
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE / 2);
+  expect(await told(() => context.move('interrupted'))).toEqual(['rest cut']);
+  expect(await told(() => context.move('running'))).toEqual(['go']);
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+  expect(onCut).not.toHaveBeenCalled();
+});
+
+it('waits for a touch when the system leaves the sound suspended after the voice', async () => {
+  const { sound, context, onCut, told } = await speaking();
+  context.refuses = true;
+  await told(() => context.move('interrupted'));
+  await told(() => context.move('suspended'));
+  await told(() => sound.lower(false));
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE + LATE);
+  expect(onCut).not.toHaveBeenCalled();
+  context.refuses = false;
+  expect(await told(() => sound.touch())).toEqual(['go']);
+});
+
+it('pauses the round for an interruption that goes on after the voice', async () => {
+  const { sound, context, onCut, told } = await speaking();
+  context.refuses = true;
+  await told(() => context.move('interrupted'));
+  await told(() => sound.lower(false));
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE - 1);
+  expect(onCut).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(onCut).toHaveBeenCalledOnce();
+  // As after any call: only the player brings the music back.
+  context.refuses = false;
+  expect(await told(() => context.move('running'))).toEqual([]);
+  expect(await told(() => sound.go())).toEqual(['go']);
+});
+
+it('pauses the round at once for an interruption long after the voice', async () => {
+  const { sound, context, onCut, told } = await speaking();
+  await told(() => sound.lower(false));
+  await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+  expect(await told(() => context.move('interrupted'))).toEqual(['rest cut']);
+  expect(onCut).toHaveBeenCalledOnce();
+});
+
+it('asks the system itself at the end of the voice, when only the system tells the interruption', async () => {
+  for (const goesOn of [false, true]) {
+    const { sound, onCut, told, held, systemCut } = await speaking();
+    held.session = true;
+    expect(await told(systemCut)).toEqual([]); // the context runs: the music too
+    held.session = goesOn;
+    await told(() => sound.lower(false));
+    await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+    expect(onCut).toHaveBeenCalledTimes(goesOn ? 1 : 0);
+  }
+});
+
+it('stays silent when the page is hidden, or the round paused, during an interruption by the voice', async () => {
+  for (const how of ['hide', 'rest'] as const) {
+    const { sound, context, onCut, told } = await speaking();
+    await told(() => context.move('interrupted'));
+    await told(() => {
+      sound[how]();
+      sound.lower(false); // the pause ends the voice
+      sound.rest();
+    });
+    expect(await told(() => context.move('running'))).toEqual([]);
+    await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+    expect([context.state, onCut.mock.calls.length], how).toEqual(['suspended', 0]);
+    expect(vi.getTimerCount(), how).toBe(0);
+    expect(await told(() => sound.go()), how).toEqual(['go']);
+  }
+});
+
+it.each(['rest', 'finish', 'close'] as const)('keeps what it excuses to the round of the voice: %s', async (leave) => {
+  for (const order of ['before', 'after']) {
+    const { sound, context, onCut, told, start } = await speaking();
+    const stop = () => { if (leave === 'finish') sound.finish('won'); else sound[leave](); };
+    // The voice and the round stop together, in any order.
+    if (order === 'before') sound.lower(false);
+    stop();
+    if (order === 'after') sound.lower(false);
+    if (leave === 'rest') await told(() => sound.go());
+    else await start();
+    onCut.mockClear();
+    expect(await told(() => context.move('interrupted')), order).toEqual(['rest cut']);
+    expect(onCut, order).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(AFTER_VOICE);
+    expect(onCut, order).toHaveBeenCalledOnce();
+  }
+});
+
+it('leaves no timer behind once the round of the voice is over', async () => {
+  const { sound } = await speaking();
+  sound.lower(false);
+  sound.rest();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(vi.getTimerCount()).toBe(0);
 });

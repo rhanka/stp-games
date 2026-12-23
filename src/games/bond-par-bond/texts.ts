@@ -10,6 +10,10 @@ export interface Texts {
   optionLevel: string;
   levels: { a: string; b: string; c: string };
   optionView: string;
+  /** The first message of a round: what a crossing asks for. */
+  goal: string;
+  /** Under it, what to touch, at each level. */
+  first: { a: string; b: string; c: string };
   start: string;
   chosen: (hops: number) => string;
   stepByStep: Words;
@@ -23,8 +27,6 @@ export interface Texts {
   beyond: string;
   undone: (stone: number) => string;
   crossing: (index: number, total: number) => string;
-  /** The first message of a round where the order of the cards is to be thought of. */
-  plan: string;
   /** What the arrows of the keyboard point at: a card, by its hops and its place among those left. */
   atCard: (hops: number, place: number, total: number) => string;
   /** A stone whose number is on show. */
@@ -54,6 +56,8 @@ export const fr: Texts = {
   optionLevel: 'Niveau',
   levels: { a: 'Jusqu’à 10, pas à pas', b: 'Jusqu’à 20', c: 'Jusqu’à 30, avec des reculs' },
   optionView: 'Vue',
+  goal: 'Toutes les baies, puis le drapeau !',
+  first: { a: 'Choisis une carte.', b: 'Quelle carte mène à une baie ?', c: 'Choisis une carte. Une fait reculer.' },
   start: 'Choisis une carte.',
   chosen: (hops) => {
     const count = Math.abs(hops);
@@ -71,7 +75,6 @@ export const fr: Texts = {
   beyond: 'Trop loin : arrête-toi au drapeau.',
   undone: (stone) => `Retour sur ${stone}.`,
   crossing: (index, total) => `Traversée ${index} sur ${total}.`,
-  plan: 'Combien de cailloux jusqu’à la baie ?',
   atCard: (hops, place, total) => {
     const count = Math.abs(hops);
     return `${count} ${count > 1 ? 'bonds' : 'bond'}${hops < 0 ? ' en arrière' : ''}, carte ${place} sur ${total}.`;
@@ -107,6 +110,8 @@ export const en: Texts = {
   optionLevel: 'Level',
   levels: { a: 'Up to 10, step by step', b: 'Up to 20', c: 'Up to 30, with steps back' },
   optionView: 'View',
+  goal: 'Every berry, then the flag!',
+  first: { a: 'Choose a card.', b: 'Which card leads to a berry?', c: 'Choose a card. One goes back.' },
   start: 'Choose a card.',
   chosen: (hops) => {
     const count = Math.abs(hops);
@@ -124,7 +129,6 @@ export const en: Texts = {
   beyond: 'Too far: stop at the flag.',
   undone: (stone) => `Back on ${stone}.`,
   crossing: (index, total) => `Crossing ${index} of ${total}.`,
-  plan: 'How many stones to the berry?',
   atCard: (hops, place, total) => {
     const count = Math.abs(hops);
     return `${count} ${count > 1 ? 'hops' : 'hop'}${hops < 0 ? ' back' : ''}, card ${place} of ${total}.`;

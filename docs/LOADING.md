@@ -39,7 +39,14 @@ settings loads the page again.
 - The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
   of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
 - A game keeps both languages in its own script, within its own limit.
-- `manifest.en.webmanifest` is the same app under its English name.
+- `manifest.en.webmanifest` is the same app under its English name. `src/shell/language.ts` adds the link once the language is known: `index.html` has none, so the browser never reads
+  the French name on an English page.
+- **One app, whatever its language**: both manifests have the same `"id": "/"`. A browser recognises an installed app by this identity. Without an `id` it is `start_url`, and an `id` is resolved
+  against the origin of `start_url` ([W3C, "process the id member"](https://www.w3.org/TR/appmanifest/), read on 23 December 2026). The manifest served that day at <https://games.sent-tech.ca>
+  had no `id` and `"start_url": "./"`: its identity was `https://games.sent-tech.ca/`, which is what `/` gives there. So an app that is installed stays the same one.
+  `src/pwa/manifest.test.ts` compares both, and `e2e/language.spec.ts` asks Chromium what it has read.
+- A host that serves the site under a path, such as `/games/`, must write that path as the `id` of both files: `/` would be the identity of whatever is at the root.
+- Not verified: an app installed on a real device, before or after this change, and when a browser gives an installed app its new name.
 
 ## The parts of a game
 
@@ -94,6 +101,8 @@ A page that gives a reload up, because the player went on, stops all its own dow
 The audio engine, with all its music, is one script that no game has in its list. The page asks for it when a round starts with some sound on, never before,
 and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
+
+The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
 
 ## Painted pictures
 

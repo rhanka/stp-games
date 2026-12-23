@@ -16,7 +16,7 @@ function setup() {
       cut = onCut;
       note('open')(world);
     },
-    setTension: note('tension'), go: note('go'), rest: note('rest'), finish: note('finish'), close: note('close'), effect: note('effect'),
+    setTension: note('tension'), go: note('go'), rest: note('rest'), finish: note('finish'), close: note('close'), effect: note('effect'), lower: note('lower'),
     touch: () => note('touch')(), hide: () => note('hide')(),
   };
   const outcome = signal<Outcome | null>(null);
