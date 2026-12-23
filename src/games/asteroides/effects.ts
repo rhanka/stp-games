@@ -49,6 +49,8 @@ export function createEffects(game: Game): Effects {
   const sparks: Spark[] = [];
   let waves: Wave[] = [];
   let labels: Label[] = [];
+  /** Points of the row being delivered. */
+  let gain = 0;
   const nudge = { x: 0, y: 0 };
   let [clock, roll, pitch, kick, squash, puff] = [0, 0, 0, 0, 0, 0];
   let [push, pushX, pushY] = [0, 0, 0];
@@ -122,8 +124,9 @@ export function createEffects(game: Game): Effects {
           break;
         case 'delivered':
           burst(7, event.x, event.y, 2.4, 0.11, 'gold');
-          labels = labels.filter((label) => label.life < LABEL_TIME - 0.02 && label.life > 0.4);
-          labels.push({ x: game.lighthouse.x, y: game.lighthouse.y - 1, text: `+${event.points}`, life: LABEL_TIME });
+          // One label only, which grows with the row: two of them would lie over each other.
+          gain = (event.row === 1 ? 0 : gain) + event.points;
+          labels = [{ x: game.lighthouse.x, y: game.lighthouse.y - 1, text: `+${gain}`, life: LABEL_TIME }];
           break;
         case 'hit':
           squash = 1;

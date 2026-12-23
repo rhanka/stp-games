@@ -903,6 +903,8 @@ function useLighthouse(game: Game, dt: number) {
   const at = line.findLastIndex(({ what }) => what === 'crystal');
   if (at < 0 || distance(ship, lighthouse) > LIGHTHOUSE_REACH) {
     if (game.unload < -0.4) game.row = 0;
+    // The whole line counts, even past the goal, but nobody has to come back for the rest of it.
+    if (game.brought >= sector.goal) openWay(game);
     return;
   }
   if (game.unload > 0) return;
@@ -914,8 +916,11 @@ function useLighthouse(game: Game, dt: number) {
   const points = game.row * 10;
   game.score += points;
   game.events.push({ type: 'delivered', x, y, row: game.row, points });
-  // The whole line counts, even past the goal.
-  if (game.brought < sector.goal || line.some(({ what }) => what === 'crystal')) return;
+  if (game.brought >= sector.goal && !line.some(({ what }) => what === 'crystal')) openWay(game);
+}
+
+/** The sector is done. */
+function openWay(game: Game) {
   const { count } = TRIPS[game.trip];
   const last = count !== null && game.index === count - 1;
   setPhase(game, last ? 'winning' : 'clear');

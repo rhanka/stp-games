@@ -124,7 +124,6 @@ export function playRobot({
   const game = createGame({ random: createRandom(seed), level, trip });
   const hand = createRandom(seed ^ 0x2f6e2b1);
   const helm = createHelm();
-  helm.hammer = way === 'doigt' ? 'around' : 'ahead';
   const delay = Math.round(reaction / STEP);
   let memory: { at: number; seen: Seen }[] = [];
   /** The finger, relative to the tug. */

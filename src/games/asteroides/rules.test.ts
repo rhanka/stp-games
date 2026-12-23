@@ -385,6 +385,18 @@ describe('sectors', () => {
     expect(game.ship.hull).toBe(1 + game.rules.repair);
   });
 
+  it('the goal is enough: a tug that leaves the light with crystals on its line does not have to come back', () => {
+    const game = empty('facile');
+    Object.assign(game.lighthouse, { x: 5, y: 12 });
+    hangCrystals(game, 9);
+    game.brought = game.sector.goal - 1;
+    const told = run(game, 5, quiet(), () => {
+      if (game.phase === 'play' && game.brought >= game.sector.goal) game.lighthouse.y = 3;
+    });
+    expect(types(told).filter((type) => type === 'delivered').length).toBeLessThan(9);
+    expect(game).toMatchObject({ phase: 'ready', index: 1 });
+  });
+
   it('comets keep coming: a sector can always be finished', () => {
     const game = empty();
     game.sector = { ...game.sector, keep: 4 };

@@ -55,6 +55,8 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
     if (way === 'barre') {
       helm.turn = 0;
       helm.thrust = false;
+      // Left alone, the tug only strikes what comes in front.
+      helm.hammer = 'ahead';
     }
   };
 
@@ -67,7 +69,7 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
       return;
     }
     if (aiming) return;
-    helm.hammer = way === 'doigt' ? 'around' : 'ahead';
+    helm.hammer = 'around';
     helm.fire = false;
     helm.held = true;
     if (way === 'doigt') {
