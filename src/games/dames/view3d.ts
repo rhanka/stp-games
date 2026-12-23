@@ -229,11 +229,11 @@ export function createView3D(table: Table): View3D {
   /** Usual numbers, on empty squares, in the corner that is far and on the left as seen now: clear of the discs in front. */
   const drawNumbers = (r: Renderer) => {
     const { view } = camera.views[0];
-    const [right, away] = [-0.27, 0.3];
+    const [right, away] = [-0.23, 0.24];
     for (let square = 0; square < 50; square++) {
       if (scene.board[square] !== 0) continue;
       project(camera, xOf(square) + view[0] * right + view[8] * away, 0, zOf(square) + view[8] * right - view[0] * away, point);
-      r.circle(point[0], point[1], 8, square === scene.selected || scene.mustCapture.includes(square) ? NUMBER_LIT : NUMBER_BURNT);
+      r.circle(point[0], point[1], 7.5, square === scene.selected || scene.mustCapture.includes(square) ? NUMBER_LIT : NUMBER_BURNT);
       r.text(String(square + 1), point[0], point[1], NUMBER, square === scene.selected || scene.mustCapture.includes(square) ? colors.ink : NUMBER_INK);
     }
   };

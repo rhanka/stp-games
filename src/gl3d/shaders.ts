@@ -230,7 +230,8 @@ float shadowAt(vec3 n, float facing) {
   for (int i = 0; i < TAPS; i++) {
     vec2 o = DISC[i] * softness;
     vec3 at = vec3(p.xy + o - shadowFrom.xy, shadowFrom.z - p.z - dot(slope, o) - shadowTexel * 0.6) * shadowScale;
-    lit += textureLod(shadowMap, at, 0.0);
+    // Ground that goes on under the box of the light has nothing in the map over it: it is lit.
+    lit += textureLod(shadowMap, vec3(at.xy, min(at.z, 1.0)), 0.0);
   }
   return 1.0 - shadowDepth * (1.0 - lit / float(TAPS)) * inside((p.xy - shadowFrom.xy) * shadowScale.xy);
 }
