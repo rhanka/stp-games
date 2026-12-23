@@ -56,10 +56,12 @@ export interface Gestures {
   readonly light?: (table: Table, gesture: Search) => Playing;
   readonly reach?: (table: Table, gesture: Search) => Playing;
   readonly throw?: (table: Table, gesture: Search) => Playing;
-  /** Not written yet. */
   readonly wipe?: (table: Table, gesture: Search) => Playing;
   readonly dials?: ComponentType<AskProps>;
   readonly discs?: ComponentType<AskProps>;
   readonly order?: ComponentType<AskProps>;
   readonly beats?: ComponentType<AskProps>;
+  readonly trace?: ComponentType<AskProps>;
+  /** It shows drawings of the story: each title that has the look brings its own. */
+  readonly overlay?: ComponentType<AskProps>;
 }

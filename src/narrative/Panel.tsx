@@ -361,7 +361,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const [answer, setAnswer] = useState<Answer>(() => drafts.get(step.id) ?? firstOf());
   const [tried, setTried] = useState(false);
   function firstOf(): Answer {
-    if (ask.look === 'dials') return Object.fromEntries(ask.slots.map((slot, at) => [slot.id, optionsOf(play, ask, slot)[ask.once ? at : 0]]));
+    if (ask.look === 'dials' || ask.look === 'overlay') return Object.fromEntries(ask.slots.map((slot, at) => [slot.id, optionsOf(play, ask, slot)[ask.once ? at : 0]]));
     return control === 'order' ? Object.fromEntries(ask.slots.map(({ id }, at) => [id, ask.options![at]])) : {};
   }
   const change = (next: Answer) => {

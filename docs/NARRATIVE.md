@@ -234,8 +234,8 @@ the others; a paragraph with `air` is told only then. The open one is in the sav
 Nothing is closed by it. A weather that the player has is never lost, and to change it is free, so **to own one is to reach all that it shows**: the proof reads `air` as one more thing in `needs`, and keeps
 its form. A step may wait for one weather only: two could never be open together.
 
-The page has a row of buttons for the weathers that the player has, and a picture reads the open one in `see.air`. Not drawn yet: the looks `trace` (options joined in order, from point to point) and `overlay` (a sheet that slides and turns), nor `move` with
-`how: 'wipe'`. Until then, the plain control and the words stand in. A story whose pictures are not all here has `draft: true` in its metadata: it opens by its address only.
+The page has a row of buttons for the weathers that the player has, and a picture reads the open one in `see.air`. The look `trace` joins
+the options of a question in one line, from point to point (`at`); `overlay` slides and turns a sheet over another, drawn by the title itself; `move` with `how: 'wipe'` rubs until each of `finds` is seen. A story whose pictures are not all here has `draft: true` in its metadata: it opens by its address only.
 
 ## What is loaded
 

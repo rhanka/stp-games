@@ -170,6 +170,8 @@ export interface Question {
   options?: string[];
   words?: Record<string, Text>;
   once?: true;
+  /** For the look `trace`: where each option is, in hundredths of a square. */
+  at?: Record<string, [number, number]>;
   answer: Answer;
   also?: Answer[];
   from: string[];

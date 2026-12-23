@@ -1,9 +1,5 @@
-/** What the hand does in this story: each file comes with the game, and no other. */
+/** The row of the weathers comes with the game. What the hand does in the other places: laterGestures.ts. */
 import { Airs } from '../../narrative/gestures/Airs';
-import { Beats } from '../../narrative/gestures/Beats';
-import { Dials } from '../../narrative/gestures/Dials';
-import { Listen } from '../../narrative/gestures/Listen';
-import { Turn } from '../../narrative/gestures/Turn';
 import type { Gestures } from '../../narrative/parts';
 
-export const gestures: Gestures = { airs: Airs, turn: Turn, listen: Listen, dials: Dials, beats: Beats };
+export const gestures: Gestures = { airs: Airs };

@@ -1118,7 +1118,29 @@
                   "en": "The door hesitates. On which side of the pane was the finger?"
                 }
               }
-            ]
+            ],
+            "at": {
+              "haut-gauche": [
+                27,
+                27
+              ],
+              "haut-droite": [
+                73,
+                27
+              ],
+              "milieu": [
+                50,
+                50
+              ],
+              "bas-gauche": [
+                27,
+                73
+              ],
+              "bas-droite": [
+                73,
+                73
+              ]
+            }
           },
           "reply": [
             {

@@ -1,0 +1,45 @@
+.n-overlay {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+}
+
+.n-overlay > svg {
+  width: min(100%, 72dvh);
+  border: .375rem solid #6b4229;
+  border-radius: .25rem;
+  touch-action: none;
+}
+
+.n-sea {
+  fill: #9fc2bd;
+}
+
+.n-land {
+  fill: #d8bd7c;
+}
+
+.n-old {
+  fill: #f4e7c8;
+  stroke: #5a4630;
+  stroke-width: .8;
+}
+
+.n-clear {
+  fill: none;
+  stroke: #1e4fa3;
+  stroke-width: 1.3;
+}
+
+.n-clear > rect {
+  fill: rgb(255 255 255 / .38);
+  stroke: #fff;
+  stroke-width: .7;
+}
+
+.n-moves {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .375rem;
+}

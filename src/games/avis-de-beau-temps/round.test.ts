@@ -6,6 +6,7 @@ import { createRecordingRenderer } from '../../core/testing';
 import { VIEW } from '../../narrative/picture';
 import { all, click, installPage, page } from '../../shell/testPage';
 import later, { FLOWERS } from './later';
+import { FIT } from './Overlay';
 import { JARS, pictures } from './pictures';
 import data from './scenario.json';
 
@@ -68,4 +69,10 @@ it('draws the flowers as the door counts them', () => {
   const { answer } = data.scenes.flatMap(({ steps = [] }) => steps as { id: string; ask?: { answer: Record<string, string> } }[]).find(({ id }) => id === 'porte-cartes')!.ask!;
   // Yellow, red, blue: the plate of the cold room gives this order.
   expect(['yellow', 'red', 'blue'].map((which) => String(FLOWERS.filter((one) => one === which).length))).toEqual(Object.values(answer));
+});
+
+it('lays the clear sheet where the story says that it fits', () => {
+  const { slots, answer } = data.scenes.flatMap(({ steps = [] }) => steps as { id: string; ask?: { slots: { id: string; options: string[] }[]; answer: Record<string, string> } }[]).find(({ id }) => id === 'aligner-calque')!.ask!;
+  const at = Object.fromEntries(slots.map(({ id, options }) => [id, options.indexOf(answer[id])]));
+  expect(at).toEqual({ glisse: FIT.glisse - 1, monte: FIT.monte - 1, tourne: FIT.tourne });
 });

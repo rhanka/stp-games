@@ -431,6 +431,7 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
 function checkQuestion(id: string, ask: Question, seen: ReadonlyMap<string, string>, errors: string[]): void {
   const say = (text: string): void => void errors.push(`${id}: ${text}`);
   if (!LOOKS.includes(ask.look)) say('unknown look');
+  if (ask.look === 'trace' && !(ask.once && ask.options?.length && ask.options.every((option) => ask.at?.[option]?.every((part) => part >= 10 && part <= 90)))) say('a line joins each point once, and `at` says where they are');
   if (!list(ask.slots).length) return say('a question needs slots');
   if (!list(ask.from).length) say('no clue leads to the answer');
   for (const clue of list(ask.from)) if (!['fact', 'scene', 'step'].includes(seen.get(clue) ?? '')) say(`"${clue}" is not a clue`);

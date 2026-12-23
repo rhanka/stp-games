@@ -448,3 +448,9 @@ const closer: Picture = {
 };
 
 export const pictures: Readonly<Record<string, Picture>> = { nuit, entree, bocaux, 'cinq-bocaux': closer };
+
+/** The weathers, as line drawings. later.ts brings the things of the bag. */
+export const icons: Record<string, string> = {
+  brume: 'M4 8h11M18 8h2M4 12h3M10 12h10M6 16h12', vent: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h6', gel: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500',
+  averse: 'M7 14a4 4 0 1 1 1-7.900A5 5 0 0 1 17.500 8 3 3 0 0 1 17 14zM8 17l-1 3M12.500 17l-1 3M17 17l-1 3', soleil: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400',
+};

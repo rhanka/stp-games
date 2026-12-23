@@ -26,8 +26,8 @@ export function gestureOf({ play }: Scenario, { id, ask }: Step): Gesture | null
 }
 
 /** The control of a question. Null for the plain one: a slot, then its option. */
-export function controlOf({ look, once, options, slots }: Question, move?: Move): 'dials' | 'discs' | 'order' | 'beats' | null {
+export function controlOf({ look, once, options, slots }: Question, move?: Move): 'dials' | 'discs' | 'order' | 'beats' | 'trace' | 'overlay' | null {
   if (look === 'dials') return move?.control ? 'discs' : 'dials';
   if (look === 'order') return once && options?.length === slots.length && slots.every((slot) => !slot.options) ? 'order' : null;
-  return look === 'beats' ? 'beats' : null;
+  return look === 'beats' || look === 'trace' || look === 'overlay' ? look : null;
 }

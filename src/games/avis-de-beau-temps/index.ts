@@ -2,7 +2,7 @@
 import { language } from '../../core/i18n';
 import { narrativeGame } from '../../narrative/game';
 import { gestures } from './gestures';
-import { pictures } from './pictures';
+import { icons, pictures } from './pictures';
 import scenario from './scenario.json' with { type: 'json' };
 
 const learning = {
@@ -10,4 +10,4 @@ const learning = {
   en: 'Linking a temper to a clue, turning a picture over in your head, listening for an order and choosing the right moment.',
 };
 
-export default narrativeGame({ meta: { id: 'avis-de-beau-temps', learning: learning[language], draft: true }, scenario, pictures, gestures });
+export default narrativeGame({ meta: { id: 'avis-de-beau-temps', learning: learning[language], draft: true }, scenario, pictures, gestures, hasMoreGestures: true, icons });

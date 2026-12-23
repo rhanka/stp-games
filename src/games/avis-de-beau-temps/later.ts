@@ -3,7 +3,7 @@ import type { Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
-import { BRASS, FROST, lamp, NIGHT, PAPER, room, SHINE, weather, WIDE } from './pictures';
+import { BRASS, FROST, icons, lamp, NIGHT, PAPER, room, SHINE, weather, WIDE } from './pictures';
 
 const TINTS = ['#f1e6cc', '#e8c9a0', '#bcd9d6', '#f0b9a4', '#d9d2ea'];
 
@@ -310,4 +310,309 @@ const fleurs: Picture = {
   },
 };
 
-export default { atelier, verriere, chambre, vitre, bottes, 'fleurs-ouvertes': fleurs } satisfies Later;
+// The maps
+
+const [LAND, INK] = [ink('#d8bd7c'), ink('#5a4630')];
+
+/** The cape, from the left corner of the sheet. */
+function cape(r: Renderer, x: number, y: number, s: number) {
+  r.poly([[62, 0], [98, 0], [104, 22], [98, 44], [84, 62], [76, 60], [64, 42], [55, 20]].flatMap(([dx, dy]) => [x + dx * s, y + dy * s]), LAND);
+  for (let i = 0; i < 8; i++) strand(r, bend([x + 8 * s, y + (8 + i * 9) * s], [x + 28 * s, y + (4 + i * 9) * s], [x + 46 * s, y + (8 + i * 9) * s], 5), 0.6 * s, ink('#4f8190', 0.5));
+}
+function lighthouse(r: Renderer, x: number, y: number, s: number) {
+  r.poly([x - 4 * s, y, x + 4 * s, y, x + 2.6 * s, y - 15 * s, x - 2.6 * s, y - 15 * s], PAPER);
+  for (const up of [4, 10]) r.rect(x - 3.4 * s, y - (up + 2) * s, 6.8 * s, 2.6 * s, ink('#d8402f'));
+  r.rect(x - 3 * s, y - 19 * s, 6 * s, 4 * s, SHINE);
+  r.poly([x - 4 * s, y - 19 * s, x + 4 * s, y - 19 * s, x, y - 23 * s], INK);
+}
+function house(r: Renderer, x: number, y: number, s: number, tone = '#e7cfa3') {
+  r.rect(x - 5 * s, y - 8 * s, 10 * s, 8 * s, ink(tone));
+  r.poly([x - 6.6 * s, y - 8 * s, x + 6.6 * s, y - 8 * s, x, y - 14.5 * s], ink('#b5503a'));
+  r.rect(x - 1.6 * s, y - 5 * s, 3.2 * s, 5 * s, INK);
+}
+const rock = (r: Renderer, x: number, y: number, s: number) => r.poly([x - 7 * s, y, x - 4 * s, y - 7 * s, x + 1 * s, y - 9 * s, x + 7 * s, y], ink('#6f7a80'));
+
+/** The old map: the village is where it was thirty years ago. */
+function oldMap(r: Renderer, x: number, y: number, s: number) {
+  r.rect(x - 4 * s, y - 4 * s, 138 * s, 80 * s, ink('#6b4229'), { radius: 1 });
+  r.rect(x, y, 130 * s, 72 * s, ink('#9fc2bd'));
+  cape(r, x, y, s);
+  for (const [dx, dy] of [[66, 14], [73, 20], [67, 27]] as const) house(r, x + dx * s, y + dy * s, 0.62 * s);
+  lighthouse(r, x + 80 * s, y + 56 * s, 0.7 * s);
+  rock(r, x + 112 * s, y + 58 * s, 0.8 * s);
+  const [cx, cy] = [x + 24 * s, y + 50 * s];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    r.poly([cx + Math.cos(a) * 11 * s, cy + Math.sin(a) * 11 * s, cx + Math.cos(a + 0.8) * 3 * s, cy + Math.sin(a + 0.8) * 3 * s, cx + Math.cos(a - 0.8) * 3 * s, cy + Math.sin(a - 0.8) * 3 * s], INK);
+  }
+  r.circle(cx, cy, 13 * s, INK, { stroke: 0.7 * s });
+}
+
+const CHART = { x: 108, y: 56, width: 134, height: 70 };
+const DESK = { x: 112, y: 130, width: 62, height: 50 };
+
+const cartes: Picture = {
+  spots: {
+    'soulever-cartes': { x: 16, y: 56, width: 86, height: 74 }, 'voir-carte': CHART, 'poser-calque': CHART, 'aligner-calque': CHART,
+    'lire-bulletin': DESK, 'mot-juste': DESK, 'lire-releve': { x: 180, y: 130, width: 62, height: 50 }, comprendre: { x: 250, y: 58, width: 92, height: 120 },
+  },
+  draw(r, see) {
+    const { air, time } = see;
+    const isWindy = air === 'vent';
+    room(r, ink('#8c7a9c'), 136, 172);
+    // Maps everywhere, even on the ceiling.
+    for (let i = 0; i < 26; i++) {
+      const [x, y, w, h] = [WORLD.left + i * 26, 4 + 26 * grain(i, 3), 30 + 14 * grain(i, 4), 24 + 14 * grain(i, 5)];
+      const lift = isWindy ? 5 * Math.sin(time * 5 + i) : 0;
+      r.poly([x, y, x + w, y, x + w + lift, y + h - Math.abs(lift), x + lift, y + h], blend(ink(TINTS[i % 5]), NIGHT, 0.22));
+      strand(r, bend([x + 5, y + h * 0.7], [x + w * 0.5, y + 2], [x + w - 5, y + h * 0.6], 6), 1, ink('#6d8f93', 0.8));
+      r.circle(x + 3, y + 2.4, 1.1, BRASS);
+    }
+    for (let i = 2; i >= 0; i--) {
+      const [x, y] = [22 + i * 22, 62 + i * 3];
+      const lift = isWindy ? 13 + 5 * Math.sin(time * 4 + i) : 0;
+      if (i === 2) r.rect(x + 4, y + 26, 30, 21, blend(PAPER, BRASS, 0.3)); // what shows behind them
+      r.poly([x, y, x + 34, y, x + 34 + lift * 0.6, y + 56 - lift * 2, x + lift * 0.6, y + 60 - lift * 1.6], ink(TINTS[i + 1]));
+      for (let line = 0; line < 3; line++) strand(r, bend([x + 5, y + 12 + line * 10], [x + 17, y + 4 + line * 11], [x + 29, y + 13 + line * 9], 6), 1, INK);
+      r.rect(x - 1 + lift * 0.6, y + 57 - lift * 1.8, 36, 3.4, ink('#74482a'), { radius: 1 });
+      r.circle(x + 17, y + 2, 1.6, BRASS);
+    }
+    oldMap(r, 111, 58, 0.98);
+    if (see.has('poser-calque')) r.rect(118, 60, 112, 62, [1, 1, 1, 0.3]);
+    // The desk, yesterday's forecast, and the roll of the needle.
+    planks(r, 104, 146, 144, 7, ink('#a86d3e'), 1);
+    for (const x of [110, 236]) r.rect(x, 153, 6, 30, ink('#5d3a22'));
+    r.poly([116, 147, 162, 147, 166, 132, 120, 132], PAPER);
+    for (let i = 0; i < 3; i++) r.line(123 - i, 136 + i * 3.6, 160 - i - 8 * grain(i, 2), 136 + i * 3.6, 1.1, ink('#5a6f86'));
+    r.poly([184, 147, 232, 147, 232, 133, 184, 133], ink('#dff0dc'));
+    strand(r, [[186, 143], [200, 143], [206, 142], [212, 143], [215, 134.5], [218, 143], [231, 143]], 1.2, ink('#d8402f'));
+    oval(r, 184, 140, 3, 7, ink('#b9cdb6'));
+    // The needle that slept.
+    r.rect(256, 70, 82, 104, ink('#5d3a22'), { radius: 5 });
+    r.rect(260, 74, 74, 96, ink('#8c5a34'), { radius: 3 });
+    r.circle(297, 108, 32, BRASS);
+    r.circle(297, 108, 27.5, PAPER);
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + (i * Math.PI) / 8;
+      r.line(297 + Math.cos(a) * 20, 112 + Math.sin(a) * 20, 297 + Math.cos(a) * 24, 112 + Math.sin(a) * 24, 1.3, NIGHT);
+    }
+    r.circle(281, 100, 2.6, ink('#ffc736'));
+    strand(r, [[314, 95], [310, 101], [314, 101], [311, 107]], 1.6, ink('#4b6fa8'));
+    const a = see.has('comprendre') ? Math.PI * 1.02 : Math.PI * 1.5 + Math.sin(time * 0.6) * 0.03;
+    r.line(297, 112, 297 + Math.cos(a) * 21, 112 + Math.sin(a) * 21, 2.4, ink('#d8402f'));
+    r.circle(297, 112, 3.6, NIGHT);
+    for (let i = 0; i < 3; i++) r.circle(279 + i * 18, 155, 6, i === 1 ? ink('#d8402f') : BRASS);
+    lamp(r, 178, 14, see, 0.42);
+    weather(r, see);
+    vignette(r, NIGHT, 0.45);
+  },
+};
+
+const carte: Picture = {
+  draw(r) {
+    planks(r, WORLD.left, WORLD.top, WIDE, 380, ink('#6f4629'), 12);
+    oldMap(r, 42, 14, 2.12);
+    glow(r, 180, 80, 190, SHINE, 0.16);
+    vignette(r, NIGHT, 0.4);
+  },
+};
+
+const photo: Picture = {
+  draw(r) {
+    shadeDown(r, WORLD.left, WORLD.top, WIDE, 380, [[0, ink('#4a3b4f')], [1, ink('#241d2b')]], 40);
+    r.poly([40, 12, 322, 6, 326, 176, 44, 182], PAPER);
+    r.poly([50, 21, 312, 16, 315, 160, 53, 165], ink('#d9b982'));
+    r.poly([52, 112, 314, 108, 315, 160, 53, 165], ink('#a9824e'));
+    lighthouse(r, 264, 108, 2.6);
+    rock(r, 300, 110, 2);
+    // The village on its carts, one behind the other, and the mayor in his boots.
+    for (let i = 0; i < 4; i++) {
+      const x = 84 + i * 42;
+      house(r, x, 124 + (i % 2) * 5, 2.1, i % 2 ? '#e9d3a6' : '#f1e2c0');
+      r.rect(x - 17, 124 + (i % 2) * 5, 34, 4, INK);
+      for (const side of [-1, 1]) {
+        r.circle(x + side * 10, 133 + (i % 2) * 5, 5.6, INK);
+        r.circle(x + side * 10, 133 + (i % 2) * 5, 2.6, ink('#c39a62'));
+      }
+      r.line(x + 17, 126 + (i % 2) * 5, x + 26, 127, 1.4, INK);
+    }
+    r.rect(232, 124, 9, 14, INK, { radius: 3 });
+    r.circle(236.5, 119, 4.4, ink('#f1e2c0'));
+    r.rect(231, 112, 11, 5, INK);
+    for (const dx of [0, 6]) r.rect(232 + dx, 137, 4, 11, ink('#6b4229'));
+    for (let i = 0; i < 26; i++) r.circle(56 + grain(i, 3) * 250, 24 + grain(i, 4) * 130, 0.6 + grain(i, 5), [1, 0.96, 0.85, 0.45]);
+    for (const [x, y] of [[36, 6], [318, 0]]) r.poly([x, y + 8, x + 16, y, x + 20, y + 8, x + 4, y + 16], ink('#efe0a4', 0.75));
+    vignette(r, NIGHT, 0.35);
+  },
+};
+
+/** The plate, near enough for a sleeve. */
+const plaque: Picture = {
+  draw(r, see) {
+    planks(r, WORLD.left, WORLD.top, WIDE, 380, ink('#7fa9bb'), 9);
+    r.rect(24, 26, 312, 152, ink('#74482a'), { radius: 8 });
+    r.rect(32, 34, 296, 136, ink('#c98a4c'), { radius: 4 });
+    for (const [x, y] of [[42, 44], [318, 44], [42, 160], [318, 160]]) r.circle(x, y, 3.4, SHINE);
+    (['yellow', 'red', 'blue'] as const).forEach((which, i) => flower(r, 90 + i * 90, 152, 3, which, true, 0));
+    if (!see.has('frotter-plaque')) for (let i = 0; i < 330; i++) {
+      const [x, y] = [36 + grain(i, 3) * 288, 38 + grain(i, 4) * 128];
+      if (!see.move?.trail.some(([a, b]) => Math.hypot(a - x, b - y) < 21)) r.circle(x, y, 9 + 9 * grain(i, 5), ink('#eefaff', 0.4));
+    }
+    vignette(r, ink('#143246'), 0.4);
+  },
+};
+
+// The last places
+
+const aveu: Picture = {
+  spots: { promettre: { x: 110, y: 134, width: 140, height: 48 } },
+  draw(r, see) {
+    const { time } = see;
+    shadeDown(r, WORLD.left, WORLD.top, WIDE, 380, [[0, ink('#0b1732')], [0.5, ink('#24405f')], [1, ink('#0c1a2c')]], 60);
+    for (let x = -148; x < 510; x += 56) r.line(x, WORLD.bottom, 180 + (x - 180) * 0.7, WORLD.top, 3, ink('#9fb8bb', 0.35));
+    const flash = Math.max(0, Math.sin(time * 1.9)) ** 8;
+    glow(r, 180, 96, 230, ink('#ffd84a'), 0.12 + 0.45 * flash);
+    for (let i = 0; i < 26; i++) {
+      const fall = (time * 0.7 + grain(i, 3)) % 1;
+      r.line(66 + i * 9, 140 + fall * 90, 65 + i * 9, 148 + fall * 90, 1.5, ink('#a9daf2', 0.7));
+    }
+    [[92, 0], [262, 1.7], [142, 3.1]].forEach(([x, late]) => {
+      if (Math.sin(time * 1.9 + late) > 0.2) strand(r, [[x, 128], [x - 12, 152], [x + 3, 152], [x - 9, 182]], 5, ink('#ffd84a'), 1);
+    });
+    cloud(r, 180, 84, 2.7, see, false, ink('#7f90a4'));
+    vignette(r, NIGHT, 0.45);
+  },
+};
+
+const HATCH = { x: 128, y: 112, width: 56, height: 68 };
+
+const toit: Picture = {
+  spots: {
+    'prendre-lunettes': { x: 16, y: 112, width: 72, height: 68 }, viser: { x: 128, y: 56, width: 116, height: 52 },
+    'prendre-bocal': HATCH, 'charger-orage': HATCH, programme: { x: 188, y: 112, width: 52, height: 68 }, lancer: { x: 244, y: 112, width: 46, height: 68 },
+    'regarder-nord': { x: 262, y: 56, width: 82, height: 50 }, 'regarder-sud': { x: 296, y: 112, width: 48, height: 68 },
+  },
+  draw(r, see) {
+    const { air, time } = see;
+    const isLoaded = see.has('charger-orage');
+    const pale = isLoaded ? 1 : 0;
+    shadeDown(r, WORLD.left, WORLD.top, WIDE, 216, [[0, blend(ink('#0a1530'), ink('#34507f'), pale)], [0.6, blend(ink('#2a5178'), ink('#c98f8c'), pale)], [1, blend(ink('#6f95ab'), ink('#ffd09a'), pale)]], 60);
+    if (!isLoaded) for (let i = 0; i < 70; i++) r.circle(WORLD.left + grain(i, 3) * WIDE, WORLD.top + grain(i, 4) * 170, 0.4 + 0.8 * grain(i, 5), [1, 1, 0.9, 0.7]);
+    r.rect(WORLD.left, 118, WIDE, 40, ink(isLoaded ? '#5f86a0' : '#1f4668'));
+    for (let i = 0; i < 40; i++) r.rect(WORLD.left + ((grain(i, 6) * 700 + time * 3) % 660), 120 + 34 * grain(i, 7), 14 + 14 * grain(i, 8), 0.9, [0.85, 0.95, 1, 0.35]);
+    // The terrace and its rail.
+    for (let i = 0; i < 28; i++) r.rect(WORLD.left + i * 24, 128, 2.6, 34, ink('#d3e2d6'));
+    r.rect(WORLD.left, 126, WIDE, 4, ink('#d3e2d6'), { radius: 2 });
+    if (air === 'gel') for (let i = 0; i < 66; i++) r.poly([WORLD.left + i * 10, 130, WORLD.left + 8 + i * 10, 130, WORLD.left + 4 + i * 10, 136 + 6 * grain(i, 3)], FROST);
+    shadeDown(r, WORLD.left, 160, WIDE, WORLD.bottom - 160, [[0, ink('#7a5040')], [0.4, ink('#a06a4c')], [1, ink('#3a2430')]], 30);
+    for (let i = -14; i < 15; i++) r.line(180 + i * 26, 160, 180 + i * 64, WORLD.bottom, 0.8, faded(NIGHT, 0.4));
+    for (const y of [170, 186, 208, 238]) r.line(WORLD.left, y, WORLD.right, y, 0.8, faded(NIGHT, 0.4));
+    // Three weathercocks: a hen, a fish, a boot.
+    ([[26, 66], [58, 50], [92, 70]] as const).forEach(([x, y], i) => {
+      const turn = Math.cos(time * (air === 'vent' ? 4 : 0.4) + i * 1.9);
+      r.line(x, 126, x, y, 1.8, NIGHT);
+      r.poly([x - 14 * turn, y, x + 9 * turn, y - 6, x + 14 * turn, y - 9, x + 12 * turn, y + 5], [BRASS, ink('#8fc4d8'), ink('#d8402f')][i]);
+      r.circle(x + 10 * turn, y - 4, 1, NIGHT);
+      r.circle(x, y + 6, 2.2, SHINE);
+    });
+    // Isa's chair, and her dark glasses.
+    r.poly([26, 134, 32, 132, 48, 162, 42, 164], ink('#e0a52f'));
+    r.poly([42, 160, 76, 156, 78, 162, 44, 166], ink('#d8402f'));
+    for (const [a, b] of [[44, 38], [72, 78]]) r.line(a, 162, b, 180, 2.8, ink('#74482a'));
+    if (!see.has('prendre-lunettes')) {
+      for (const x of [55, 67]) oval(r, x, 155, 5.4, 4, NIGHT);
+      r.line(55, 153, 67, 153, 1.6, NIGHT);
+      r.line(53, 153, 56, 155.6, 1, [1, 1, 1, 0.7]);
+    }
+    // The launcher: a trumpet that has swallowed a clock.
+    glow(r, 186, 110, 92, SHINE, isLoaded ? 0.5 : 0.24);
+    const aimed = see.has('viser');
+    for (const side of [-1, 1]) {
+      const [x, y] = [186 + side * (aimed ? 56 : 24), aimed ? 74 : 54];
+      strand(r, bend([186 + side * 8, 116], [186 + side * 10, 88], [x, y], 12), 11, blend(BRASS, NIGHT, 0.15), 15);
+      strand(r, bend([184 + side * 8, 114], [184 + side * 10, 88], [x - 2, y], 12), 2.4, SHINE, 3);
+      oval(r, x, y, 13, 6, ink('#8d4c2b'), side * (aimed ? 0.9 : 0.25));
+      oval(r, x, y, 9, 3.8, isLoaded ? ink(side < 0 ? '#7da2e8' : '#ffd84a') : NIGHT, side * (aimed ? 0.9 : 0.25));
+    }
+    r.rect(130, 112, 112, 64, ink('#8d4c2b'), { radius: 12 });
+    r.rect(133, 114, 106, 58, BRASS, { radius: 10 });
+    r.rect(138, 116, 96, 4, SHINE, { radius: 2 });
+    r.rect(140, 124, 34, 44, ink('#4a2b1c'), { radius: 5 });
+    if (!see.has('prendre-bocal') || isLoaded) {
+      r.rect(147, 134, 20, 28, ink(isLoaded ? '#56719f' : '#c8dade', 0.85), { radius: 4 });
+      r.rect(149, 129, 16, 6, ink('#d8402f'), { radius: 1 });
+      if (isLoaded) strand(r, [[160, 138], [154, 147], [160, 147], [155, 158]], 2.2, ink('#ffd84a'));
+    }
+    r.circle(212, 145, 20, ink('#5d3a22'));
+    r.circle(212, 145, 17, PAPER);
+    for (let i = 0; i < 12; i++) r.circle(212 + Math.cos(i * 0.5236) * 14, 145 + Math.sin(i * 0.5236) * 14, i % 3 ? 0.8 : 1.6, NIGHT);
+    r.line(212, 145, 212, 134, 1.8, NIGHT);
+    r.line(212, 145, 205, 151, 1.8, ink('#d8402f'));
+    // The great lever, then the spyglass.
+    r.rect(254, 160, 26, 18, ink('#5d3a22'), { radius: 3 });
+    r.line(267, 164, see.has('programme') ? 262 : 280, 122, 4, ink('#8b9a92'));
+    r.circle(see.has('programme') ? 262 : 280, 122, 6, ink('#d8402f'));
+    for (const x of [306, 336]) r.line(320, 116, x, 180, 3, ink('#74482a'));
+    r.line(320, 116, 320, 176, 2.6, ink('#74482a'));
+    r.line(302, 116, 338, 92, 10, ink('#2f7f83'));
+    r.line(298, 119, 304, 115, 13, BRASS);
+    r.line(334, 95, 341, 90, 14, BRASS);
+    weather(r, see);
+    vignette(r, NIGHT, isLoaded ? 0.25 : 0.45);
+  },
+};
+
+const matin: Picture = {
+  draw(r, see) {
+    const { time } = see;
+    shadeDown(r, WORLD.left, WORLD.top, WIDE, 236, [[0, ink('#3f9bd6')], [0.7, ink('#b8e4ef')], [1, ink('#fff0c9')]], 60);
+    glow(r, 60, 36, 150, ink('#ffdc6b'), 0.8);
+    r.circle(60, 36, 17, ink('#ffd23f'));
+    ['#e4574b', '#f39a3d', '#f7d84b', '#63b96c', '#4b8fd6', '#8a63b8'].forEach((tone, i) => r.circle(196, 172, 142 - i * 5.4, ink(tone, 0.6), { stroke: 5.6 }));
+    r.rect(WORLD.left, 136, WIDE, 40, ink('#4a9cbf'));
+    for (let i = 0; i < 40; i++) r.rect(WORLD.left + ((grain(i, 6) * 700 + time * 4) % 660), 138 + 22 * grain(i, 7), 12 + 14 * grain(i, 8), 1, [1, 1, 1, 0.5]);
+    // Far away, the storm has the time of its life.
+    cloud(r, -34, 118, 0.5, see, true, ink('#6d7c95'));
+    strand(r, [[-32, 130], [-38, 137], [-31, 137], [-36, 146]], 2, ink('#ffd84a'));
+    shadeDown(r, WORLD.left, 158, WIDE, WORLD.bottom - 158, [[0, ink('#8cc56b')], [1, ink('#3f7f4d')]], 30);
+    for (let i = 0; i < 9; i++) house(r, 26 + i * 40, 164 - 5 * (i % 2), 2.3 + 0.4 * grain(i, 3), ['#f4e3bd', '#f2b8a0', '#cfe6e2'][i % 3]);
+    // The garlands.
+    for (let part = 0; part < 4; part++) {
+      const points = bend([-10 + part * 100, 124], [40 + part * 100, 150], [90 + part * 100, 124], 10);
+      strand(r, points, 0.9, INK);
+      points.slice(1, 10).forEach(([x, y], i) => r.poly([x - 3, y, x + 3, y, x, y + 7], ink(['#d8402f', '#ffd23f', '#2f7f83'][i % 3])));
+    }
+    // Twenty kites.
+    for (let i = 0; i < 20; i++) {
+      const [x, y, s] = [92 + (i % 7) * 38 + 14 * grain(i, 3), 22 + Math.floor(i / 7) * 26 + 12 * grain(i, 4) + 3 * Math.sin(time * 1.4 + i), 4.6 + 2.4 * grain(i, 5)];
+      strand(r, bend([x, y + s], [x - 8, y + s + 12], [x - 3 + 2 * Math.sin(time * 2 + i), y + s + 20], 6), 0.7, INK);
+      r.poly([x, y - s * 1.3, x + s, y, x, y + s * 1.5, x - s, y], ink(['#d8402f', '#ffd23f', '#7a4fa3', '#2f7f83', '#ef7fa0'][i % 5]));
+      r.poly([x, y - s * 1.3, x + s, y, x, y + s * 1.5], [1, 1, 1, 0.22]);
+    }
+    // The pair, the guests, and a small cloud with a bow tie.
+    ([['#ffffff', '#6b3f2a', 166, 1.2], ['#27405f', '#2a1c1a', 194, 1.25], ['#e0a52f', '#8d5a38', 116, 1], ['#7a4fa3', '#33241f', 92, 0.94], ['#d8402f', '#c9a063', 262, 1], ['#2f7f83', '#4a2d20', 288, 0.95]] as const).forEach(([coat, hair, x, s], i) => {
+      const y = 206 + Math.abs(Math.sin(time * 2.2 + i)) * -2;
+      oval(r, x, 207, 11 * s, 2.6, faded(NIGHT, 0.25));
+      r.poly([x - 4 * s, y - 25 * s, x + 4 * s, y - 25 * s, x + (i ? 7 : 12) * s, y, x - (i ? 7 : 12) * s, y], ink(coat));
+      r.circle(x, y - 31 * s, 6 * s, ink(hair));
+      r.circle(x, y - 29.6 * s, 4.9 * s, ink('#e9b996'));
+      for (const side of [-1, 1]) {
+        r.circle(x + side * 1.8 * s, y - 30 * s, 0.7 * s, NIGHT);
+        r.line(x + side * 4 * s, y - 22 * s, x + side * 11 * s, y - (i > 1 ? 31 : 15) * s, 2.8 * s, ink(coat));
+      }
+    });
+    for (let i = 0; i < 5; i++) r.circle(180 + Math.cos(i * 1.257) * 3.4, 186 + Math.sin(i * 1.257) * 3.4, 2.6, ink(i % 2 ? '#ef7fa0' : '#fff0c9'));
+    const [x, y] = [228, 168 + Math.sin(time * 1.5) * 3];
+    cloud(r, x, y, 0.56, see, false);
+    for (const side of [-1, 1]) r.poly([x, y + 14, x + side * 9, y + 9, x + side * 9, y + 19], ink('#d8402f'));
+    r.circle(x, y + 14, 2, ink('#8e2a24'));
+  },
+};
+
+Object.assign(icons, {
+  moufles: 'M7 20V9a4 4 0 0 1 8 0v3l2-2a1.800 1.800 0 0 1 2.600 2.500L15 18v2zM7 16.500h8', parapluie: 'M3 12a9 9 0 0 1 18 0zM12 3V2M12 12v6.500a2 2 0 0 1-4 0', lunettes: 'M3 9h18M4 9v3a3.500 3.500 0 0 0 7 0V9M13 9v3a3.500 3.500 0 0 0 7 0V9',
+  'demi-calque-gauche': 'M4 4h10l-2 4 3 4-3 4 2 4H4zM7 9h3M7 13h4', 'demi-calque-droite': 'M20 4H11l-2 4 3 4-3 4 2 4h9zM14 9h3M15 13h2', calque: 'M4 4h16v16H4zM7 15l3-5 3 3 4-6',
+  'bocal-vide': 'M8 3h8v3H8zM8 6c-2 1-3 2-3 4v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9c0-2-1-3-3-4', 'bocal-orage': 'M8 3h8v3H8zM8 6c-2 1-3 2-3 4v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9c0-2-1-3-3-4M13 9l-3 5h4l-3 5',
+});
+
+export default { atelier, verriere, chambre, cartes, aveu, toit, matin, vitre, bottes, 'fleurs-ouvertes': fleurs, 'carte-des-vents': carte, photo, plaque } satisfies Later;
