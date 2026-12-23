@@ -93,7 +93,7 @@ export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> 
 
 function Slabs({ option, ...props }: ChoiceProps) {
   return (
-    <fieldset class="g-slabs">
+    <fieldset class={option.choices.length > 4 ? 'g-slabs g-many' : 'g-slabs'}>
       <legend>{option.label}</legend>
       {option.choices.map(({ value, label }) => (
         <label key={value} class="g-choice">

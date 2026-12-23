@@ -495,6 +495,20 @@ body:has(.page, .play) {
   min-height: 3rem;
 }
 
+/* More than four: two columns, so that all of them stay above the dock. */
+.g-slabs.g-many {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem .625rem;
+  padding: 0 1rem;
+}
+
+.g-many .g-plate {
+  height: 100%;
+  padding: .125rem .5rem;
+  font-size: 1.0625rem;
+  line-height: 1.25rem;
+}
+
 .g-scene .g-chips {
   position: relative;
 }

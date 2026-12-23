@@ -160,13 +160,13 @@
   src: url("../fonts/gabarito-700-fr-en.woff2") format("woff2");
 }
 
-/* --g-letters: the number of letters of the text. A long name gets smaller and keeps to one line of a 360 px phone. */
+/* --g-letters: the number of letters of the text. A long name gets smaller and keeps to one line, also on a phone narrower than 360 px. */
 .g-title,
 .g-result,
 .g-heading {
   margin: 0;
   color: var(--st-semantic-game-room-text);
-  font: 400 min(2.9375rem, 31.25rem / var(--g-letters, 10))/1.19 var(--st-semantic-game-font-display);
+  font: 400 min(2.9375rem, 31.25rem / var(--g-letters, 10), 138vw / var(--g-letters, 10))/1.19 var(--st-semantic-game-font-display);
   text-align: center;
   text-wrap: balance;
 }

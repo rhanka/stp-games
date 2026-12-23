@@ -29,7 +29,8 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 Nothing to declare: `startPlan.ts` reads `meta.options`.
 
 - The level is the option with the values `facile`, `moyen`, `difficile` (or `easy`, `medium`, `hard`), else the first one with three choices, else
-  the first one. Three labels of 11 letters at most have a character each. Longer ones, or another number, are slabs.
+  the first one. Three labels of 11 letters at most have a character each. Longer ones, or another number, are slabs,
+  on two columns above four.
 - `theme/places.ts` says which games are in the garden. Every other one is at the table of the living room.
 - The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away.
 - When two people play (the levels wait for the value `ordinateur`), the level keeps its place and says "Chacun son tour". A size of grid that has
