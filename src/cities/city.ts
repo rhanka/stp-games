@@ -54,6 +54,8 @@ export class City {
   /** Models that had to be made at once, in the frame that shows them. */
   hurried = 0;
   private frame = 0;
+  /** Without a page, in a test, nobody waits: every model is made when it is asked for, so that one place has one picture. */
+  private readonly exact = typeof requestAnimationFrame === 'undefined';
   private wet: boolean;
 
   constructor(readonly place: Place, readonly theme: Theme, readonly path: Path, private readonly options: CityOptions = {}) {
@@ -194,6 +196,11 @@ export class City {
     return { model: draft.site.m.model(), glows: draft.site.glows };
   }
 
+  private make(draft: Draft): Made {
+    for (const task of draft.tasks.reverse()) task();
+    return this.keep(draft);
+  }
+
   /** Everything that the last frame asked for is made, and so is what comes next. */
   get ready(): boolean {
     return !this.draft && this.wanted.every((key) => this.made.has(key));
@@ -228,7 +235,11 @@ export class City {
     }
     // Over our share of the frame, the furthest ones lose a detail first.
     const wet = this.wet ? 4 : 0;
-    const cost = ({ piece: one, detail }: typeof seen[number]) => this.sizes.get((one << 3) + wet + detail) ?? 0;
+    const cost = ({ piece: one, detail }: typeof seen[number]) => {
+      const key = (one << 3) + wet + detail;
+      if (this.exact && !this.sizes.has(key)) this.make(this.draftOf(key));
+      return this.sizes.get(key) ?? 0;
+    };
     seen.sort((a, b) => b.away - a.away);
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
@@ -259,9 +270,7 @@ export class City {
       let known = made.get(key);
       if (!known) {
         this.hurried++;
-        const draft = make();
-        for (const task of draft.tasks.reverse()) task();
-        known = this.keep(draft);
+        known = this.make(make());
       }
       known.used = this.frame;
       const { model, slot, glows } = known;
@@ -275,8 +284,8 @@ export class City {
       const key = (other << 3) + wet + detail;
       wanted.push(key);
       // While the right one is made, the nearest that is ready.
-      const ready = [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
-      show(ready ?? key - detail, () => this.draftOf(key - detail));
+      const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
+      show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
     place.landmarks.forEach(({ from, x, z }, i) => {
       if (!from.includes(piece)) return;
@@ -285,6 +294,7 @@ export class City {
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
+    if (this.exact) return;
     // Then what the next piece will ask for.
     const next = (piece + 1) % this.count;
     const [x, , z] = this.middles[next];

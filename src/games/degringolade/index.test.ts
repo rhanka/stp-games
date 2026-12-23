@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { withParts } from '../../core/parts';
+import game from './index';
+import { PARIS } from '../../cities/places/paris';
+import paris from './parts/paris';
+import { en, fr } from './texts';
+
+const module = withParts(game, () => paris);
+const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
+
+describe('degringolade', () => {
+  it('plays a whole race with a thumb that does nothing clever', () => {
+    const game = start({ vitesse: 'nuit' });
+    expect(game.status.value).toBe(fr.ready);
+    let turn = 0;
+    for (let i = 0; i < 800 && !game.outcome.value; i++) {
+      game.input({ type: 'action', action: (turn++ % 2 ? 'left' : 'right'), phase: 'down' });
+      advance(game, 0.4);
+      game.input({ type: 'action', action: (turn % 2 ? 'right' : 'left'), phase: 'up' });
+      advance(game, 0.1);
+      game.input({ type: 'action', action: (turn % 2 ? 'left' : 'right'), phase: 'up' });
+    }
+    expect(game.outcome.value?.message).toContain('Tu finis');
+  }, 60_000);
+
+  it('draws within the budget all along a lap, and nothing that is not a number', () => {
+    const game = start();
+    const most = { drawCalls: 0, triangles: 0 };
+    const r3 = createRecordingRenderer3D(module.meta.view);
+    for (let i = 0; i < 16; i++) {
+      advance(game, 2.1);
+      const { drawCalls, triangles } = r3.record(game).stats();
+      most.drawCalls = Math.max(most.drawCalls, drawCalls);
+      most.triangles = Math.max(most.triangles, triangles);
+      const r = createRecordingRenderer();
+      game.render(r);
+      expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
+    }
+    expect(most.drawCalls).toBeLessThanOrEqual(40);
+    expect(most.triangles).toBeLessThanOrEqual(60_000);
+  });
+
+  it('teaches with the thumb, step by step', () => {
+    for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
+    const told: string[] = [];
+    const lesson = (prepared: string) => module.create(createTestContext({ meta: module.meta, prepared, did: (action) => told.push(action) }));
+    const curve = lesson('virage');
+    advance(curve, 3.1);
+    curve.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
+    curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.7);
+    curve.input({ type: 'pointer', phase: 'up', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.2);
+    expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
+    const cube = lesson('cube');
+    advance(cube, 0.2);
+    cube.input({ type: 'action', action: 'secondary', phase: 'down' });
+    advance(cube, 0.1);
+    expect(told).toContain('gadget');
+  });
+
+  it('helps in short sentences, in two languages', () => {
+    for (const texts of [fr, en]) for (const words of Object.values(texts.hints)) for (const text of words) expect(text.length).toBeLessThanOrEqual(HELP_LIMIT);
+    expect(frenchFaults(fr)).toEqual([]);
+    expect(fr.credit).toBe(PARIS.credit);
+    expect(fr.state(3, 3, fr.rank(1)).length).toBeLessThanOrEqual(38);
+    expect(Object.keys(en)).toEqual(Object.keys(fr));
+  });
+});

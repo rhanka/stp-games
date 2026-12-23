@@ -3,13 +3,14 @@ import type { SoundEffect } from '../core/contract';
 import { EFFECTS } from './effects';
 import { createEngine } from './engine';
 import { createTestAudio, measure } from './testing';
+import { scoreOf } from './worlds/testing';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 async function setup() {
   const { context, audio } = createTestAudio();
-  const engine = createEngine(audio);
+  const engine = createEngine(audio, scoreOf);
   const play = async (seconds: number) => {
     let sum = 0;
     const parts = Math.round(seconds / 0.05);
@@ -27,7 +28,7 @@ async function setup() {
 /** An engine whose effects are made, without any music. */
 async function ready() {
   const { context, audio } = createTestAudio();
-  const engine = createEngine(audio);
+  const engine = createEngine(audio, scoreOf);
   await vi.advanceTimersByTimeAsync(3000);
   return { context, engine };
 }
@@ -104,7 +105,7 @@ it('stops at once, also when left while the sounds of a music are still being ma
 it('leaves out an effect that is not made yet: nothing is made inside the call', async () => {
   const { context, audio } = createTestAudio();
   const made = vi.spyOn(context, 'createBuffer');
-  const engine = createEngine(audio);
+  const engine = createEngine(audio, scoreOf);
   const names = Object.keys(EFFECTS) as SoundEffect[];
   for (const name of names) engine.effect(name);
   engine.finish('won');
@@ -121,7 +122,7 @@ it('leaves out an effect that is not made yet: nothing is made inside the call',
 it('makes the effects before the music', async () => {
   const { context, audio } = createTestAudio();
   const made = vi.spyOn(context, 'createBuffer');
-  const engine = createEngine(audio);
+  const engine = createEngine(audio, scoreOf);
   engine.open('fanfare');
   engine.go();
   const names = Object.keys(EFFECTS) as SoundEffect[];

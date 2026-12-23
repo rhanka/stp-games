@@ -148,13 +148,14 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them, except the 3D part, which has its own. Every game shares the colours (0.1 kB): a request for that file does not tell
+What a game shares with others counts in the limit of each of them, except the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | The 3D part, which the games in 3D share | 20 kB |
+| The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
