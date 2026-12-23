@@ -5,7 +5,7 @@ import { Framed } from '../gl/framed';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import { language, toldOf } from '../core/i18n';
 import type { Answer, Paragraph, Scenario, Step } from './format';
-import { type Gesture, gestureOf } from './moves';
+import { controlOf, type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
 import type { Gestures, Playing } from './parts';
 import { BESIDE, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
@@ -73,7 +73,7 @@ export interface Table {
   readonly playing: () => Playing | undefined;
   /** The picture of the sheet or of the place is on its way, or could not come. The texts say all that it shows. */
   readonly lacks: ReadonlySignal<false | 'coming' | 'failed'>;
-  /** The same for the texts of the place: the round waits for them, and the clock with it. */
+  /** The same for the texts of the place, and for the first gesture that is still on its way: the round waits for them, and the clock with it. */
   readonly waits: ReadonlySignal<false | 'coming' | 'failed'>;
   bring(): void;
   /** Seconds before the next try: see `PATIENCE`. */
@@ -132,6 +132,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const gestures = { ...title.gestures };
   const arrived = signal(0);
   const later = signal<false | 'coming' | 'failed'>(false);
+  let hasFailed = false;
   const bring = async () => {
     later.value = 'coming';
     try {
@@ -139,6 +140,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       if (cut) fill(scenario, toldOf(`${title.meta.id}/rest`));
       later.value = false;
     } catch {
+      hasFailed = true;
       later.value = 'failed';
       return;
     }
@@ -154,7 +156,15 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     arrived.value++;
   };
   const cut = scenario.play?.cut;
-  const waits = computed(() => (later.value !== false && cut?.some((id) => truths(play.value).has(id)) ? later.value : false));
+  /** What is open needs a gesture that is on its way for the first time. When it cannot come, the plain control and the words do without it. */
+  const awaits = computed(() => {
+    const open = sheet.value;
+    if (!title.hasMoreGestures || hasFailed || later.value !== 'coming') return false;
+    if (open?.kind === 'gesture') return (open.gesture.kind === 'turn' || open.gesture.kind === 'listen') && !gestures[open.gesture.kind];
+    const control = open?.kind === 'ask' && controlOf(open.step.ask!, scenario.play?.moves?.[open.step.id]);
+    return Boolean(control && !gestures[control]);
+  });
+  const waits = computed(() => (awaits.value || (later.value !== false && cut?.some((id) => truths(play.value).has(id))) ? later.value : false));
   const lacks = computed(() => {
     const key = pictureKey();
     const open = sheet.value;

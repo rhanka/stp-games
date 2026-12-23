@@ -388,3 +388,30 @@ it('tells what the taps leave with the plain control too', async () => {
   await settle();
   expect(shown()).toContain('9 t');
 });
+
+it.each([true, false])('holds a question until its control has come, with the clock stopped, and gives the plain one only when it cannot: %s', async (comes) => {
+  let end = (_comes: boolean) => {};
+  const coming = new Promise<boolean>((resolve) => { end = resolve; });
+  const { dials, ...others } = gestures;
+  const id = comes ? 'vient' : 'manque';
+  const made = { ...narrativeGame({ meta: { id, learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: SAMPLE }), later: async () => {
+    if (!await coming) throw new Error('offline');
+    tell(`${id}/gestures`, { dials });
+    return {};
+  } };
+  const { session, game } = await open({}, undefined, made);
+  const { table } = game as typeof game & { table: Table };
+  table.play.value = { ...table.play.value, log: [...table.play.value.log, 'cour', 'mur', 'cave', 'ecouter'], at: 'cave' };
+  table.sheet.value = { kind: 'ask', step: SAMPLE.scenes.flatMap(({ steps = [] }) => steps).find((one) => one.id === 'code')! };
+  await settle();
+  expect(shown()).toContain('La suite arrive');
+  const { count } = game.chapter!.value;
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe(count);
+  end(comes);
+  await settle();
+  await settle();
+  expect(shown()).toContain('Des lunes, des coups.');
+  expect(all('div').some((one) => one.getAttribute('class') === 'n-dials')).toBe(comes);
+  expect(all('div').some((one) => one.getAttribute('class') === 'n-options')).toBe(!comes);
+});
