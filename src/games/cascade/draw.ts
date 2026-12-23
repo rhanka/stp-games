@@ -6,6 +6,7 @@ import { drawFrame, drawInset, woodsOf } from '../../gl/wood';
 import { BUTTONS, CELL, PANEL, WELL, type Button, type ButtonId } from './layout';
 import { COLUMNS, ROWS, landPiece, placedCells, type Kind, type Piece } from './rules';
 import { CLEAR_TIME, DROP_TIME, OVER_TIME, settledRows, type CascadeState, type Drop } from './state';
+import { texts } from './texts';
 
 /** Mixing with the text colour keeps symbols readable in both the light and the dark theme. */
 function inkOf(theme: Theme, kind: Kind): Color {
@@ -201,7 +202,7 @@ function drawTrail(r: Renderer, { from, rows, age }: Readonly<Drop>): void {
 function drawGain(r: Renderer, state: Readonly<CascadeState>): void {
   if (!state.clears) return;
   const { cells } = state.clears;
-  const label = state.chain > 1 ? `Chaîne ×${state.chain}  +${state.gained}` : `+${state.gained}`;
+  const label = state.chain > 1 ? `${texts.chain(state.chain)}  +${state.gained}` : `+${state.gained}`;
   const width = r.measureText(label, 17, { weight: 'bold' }) + 24;
   const height = 30;
   const meanX = cells.reduce((sum, i) => sum + columnCentre(i % COLUMNS), 0) / cells.length;
@@ -219,7 +220,7 @@ function drawOver(r: Renderer, state: Readonly<CascadeState>): void {
   const cy = WELL.y + (ROWS * CELL) / 2;
   const width = 170;
   r.rect(WELL.x + (WELL.width - width) / 2, cy - 24, width, 48, withAlpha(r.theme.inverse, amount), { radius: 12 });
-  r.text('Puits plein', WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
+  r.text(texts.over, WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
 }
 
 function drawNext(r: Renderer, piece: Piece, top: number, height: number): void {
@@ -246,25 +247,25 @@ function drawPanel(r: Renderer, state: Readonly<CascadeState>): void {
   const caption = (value: string, y: number) => r.text(value, cx, y, 13, theme.textSecondary);
   const figure = (value: string, y: number) => r.text(value, cx, y, 22, theme.text, { weight: 'bold' });
 
-  caption('Suivante', 16);
+  caption(texts.next, 16);
   drawNext(r, state.next, 28, 84);
-  caption(state.calm ? 'Rythme' : 'Niveau', 136);
-  figure(state.calm ? 'Calme' : String(state.level), 158);
-  caption('Chaîne max.', 192);
+  caption(state.calm ? texts.pace.label : texts.level, 136);
+  figure(state.calm ? texts.calm : String(state.level), 158);
+  caption(texts.best, 192);
   figure(state.bestChain > 0 ? `×${state.bestChain}` : '–', 214);
 
   // Reminder of the two ways to clear.
   r.line(PANEL.x + 8, 244, PANEL.x + PANEL.width - 8, 244, 1.5, theme.border);
-  r.text('Pour effacer', cx, 264, 13, theme.text, { weight: 'bold' });
+  r.text(texts.toClear, cx, 264, 13, theme.text, { weight: 'bold' });
   const mini = 11;
   for (let i = 0; i < COLUMNS; i++) {
     r.rect(cx + (i - COLUMNS / 2) * mini + 0.5, 286, mini - 1, mini - 1, theme.textMuted, { radius: 2 });
   }
-  caption('ligne pleine', 312);
+  caption(texts.fullRow, 312);
   const size = 21;
   for (const [x, y] of GROUP_EXAMPLE) drawTile(r, 'leaf', cx + (x - 1.5) * size, 350 + y * size, size);
-  caption('5 pareils', 396);
-  caption('côte à côte', 412);
+  caption(texts.same, 396);
+  caption(texts.side, 412);
 }
 
 function drawIcon(r: Renderer, id: ButtonId, cx: number, cy: number, color: Color): void {

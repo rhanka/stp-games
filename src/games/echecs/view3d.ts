@@ -22,7 +22,7 @@ import { COLUMNS } from './events';
 import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
-import { HELP } from './texts';
+import { texts } from './texts';
 import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawQuestion } from './view';
 
 const SIZE = { columns: COLUMNS, rows: 8 };
@@ -142,7 +142,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   /** Side to which the board is given. It follows the game once the last move has been shown. */
   let facing = scene.bottom;
   const arc = createArc(camera, SIZE);
-  const help = createHelp(HELP, HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   /** 1 when the pieces lie on their squares, to become their 2D drawing. */
   let lying = 0;
   /** The mark of a check waits for the end of the move that gives it. */

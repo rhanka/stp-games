@@ -127,23 +127,23 @@ it('counts the characters and says when the limit is reached', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   expect(field(fr.comment).getAttribute('maxLength')).toBe(String(MAX_COMMENT));
-  expect(text()).toContain(fr.counter(0));
+  expect(text()).toContain(fr.counter(0, MAX_COMMENT));
   await act(() => { type(fr.comment, 'x'.repeat(499)); });
-  expect(text()).toContain(fr.counter(499));
-  expect(text()).not.toContain(fr.full);
+  expect(text()).toContain(fr.counter(499, MAX_COMMENT));
+  expect(text()).not.toContain(fr.full(MAX_COMMENT));
   await act(() => { type(fr.comment, 'x'.repeat(500)); });
-  expect(text()).toContain(fr.full);
+  expect(text()).toContain(fr.full(MAX_COMMENT));
 });
 
 it('counts an emoji as the limit of the field does, and keeps all that was counted', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   await act(() => { type(fr.comment, '😀'); });
-  expect(text()).toContain(fr.counter(2));
+  expect(text()).toContain(fr.counter(2, MAX_COMMENT));
   const full = `${'x'.repeat(498)}😀`;
   await act(() => { type(fr.comment, full); });
-  expect(text()).toContain(fr.counter(500));
-  expect(text()).toContain(fr.full);
+  expect(text()).toContain(fr.counter(500, MAX_COMMENT));
+  expect(text()).toContain(fr.full(MAX_COMMENT));
   await act(() => { choose(fr.stars(3)); });
   await act(() => { submit(); });
   expect(ratings.get('a')!.comment).toBe(full);
@@ -153,7 +153,7 @@ it('asks for no personal information, next to the comment', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   const described = field(fr.comment).getAttribute('aria-describedby')!.split(' ');
-  expect(all('p').filter((line) => described.includes(line.getAttribute('id')!)).map((line) => line.textContent)).toEqual([fr.personal, fr.counter(0)]);
+  expect(all('p').filter((line) => described.includes(line.getAttribute('id')!)).map((line) => line.textContent)).toEqual([fr.personal, fr.counter(0, MAX_COMMENT)]);
 });
 
 it('no longer undoes a change once another tab has changed the same rating', async () => {

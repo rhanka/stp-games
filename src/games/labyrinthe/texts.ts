@@ -2,11 +2,20 @@
  * Every sentence shown or announced by the game, in French and in English.
  * Each status sentence fits on one line of the status area at 360 px: MAX_STATUS characters at most.
  */
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
 import type { MothKind } from './rules';
 
 export const MAX_STATUS = 38;
 
 export interface Texts {
+  title: string;
+  summary: string;
+  learning: string;
+  rules: Words[];
+  level: string;
+  levels: { easy: string; medium: string; hard: string };
+  view: string;
   ready: readonly [touch: string, keys: string];
   lightsLeft: (count: number) => string;
   bonusStart: string;
@@ -24,6 +33,26 @@ export interface Texts {
 }
 
 export const fr: Texts = {
+  title: 'Labyrinthe de lucioles',
+  summary: 'Guide une luciole dans un jardin de haies : ramasse les lumières et évite les phalènes éveillées.',
+  learning: 'S’orienter dans un labyrinthe, garder une direction en tête et reconnaître les habitudes de chacun.',
+  rules: [
+    [
+      'Glisse le doigt ou touche une flèche du bas : la luciole garde la direction jusqu’au prochain carrefour.',
+      'Utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
+    ],
+    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a deux vagues en Facile, trois en Moyen et en Difficile.',
+    'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
+    'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi. Mais elle s’ennuie vite : après quelques secondes au-dessus d’une lumière, elle s’envole au loin, et tu peux la ramasser tranquillement.',
+    'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
+    'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
+    'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles. Elle s’ennuie aussi : après quelques secondes, elle s’envole au loin et laisse la place libre.',
+    'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Juste avant leur réveil, leurs ailes tremblent. Puis elles repartent dans leur sens.',
+    'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
+  ],
+  level: 'Niveau',
+  levels: { easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
+  view: 'Vue',
   ready: ['Glisse le doigt pour partir.', 'Une flèche pour partir.'],
   lightsLeft: (count) => (count === 1 ? '1 luciole à trouver.' : `${count} lucioles à trouver.`),
   bonusStart: 'Fleur du soir : les phalènes dorment !',
@@ -41,6 +70,26 @@ export const fr: Texts = {
 };
 
 export const en: Texts = {
+  title: 'Firefly Maze',
+  summary: 'Guide a firefly through a garden of hedges: gather the lights and keep away from the moths that are awake.',
+  learning: 'Finding your way in a maze, keeping a direction in mind and learning the habits of each moth.',
+  rules: [
+    [
+      'Swipe, or tap an arrow at the bottom: the firefly keeps going that way until the next crossing.',
+      'Use the arrow keys: the firefly keeps going that way until the next crossing.',
+    ],
+    'Gather all the little stars of the garden to finish a wave. There are two waves on Easy, three on Medium and on Hard.',
+    'Each light is worth one point, each evening flower two points, and each finished wave five more points.',
+    'Margot, the moth with big dark dots, guards the lights: she flies to the nearest light still to gather, not straight to you. But she soon gets bored: after a few seconds over a light, she flies far away, and you can gather it in peace.',
+    'Oscar, the moth with big pale stripes, follows your scent, a few squares behind you.',
+    'Rosie, the moth with big dark patches, wanders to some faraway corner of the garden and does not look for you.',
+    'Mira, the moth with scalloped wings, watches the evening flowers and circles around them. She gets bored too: after a few seconds, she flies far away and leaves the way free.',
+    'The evening flower puts all the moths to sleep where they are, for a moment: they stop moving and you can pass safely. Just before they wake up, their wings tremble. Then they set off again.',
+    'If a moth that is awake touches you, you lose a life. You start with three lives and get one back after each wave, and then a soft night for everyone.',
+  ],
+  level: 'Level',
+  levels: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  view: 'View',
   ready: ['Swipe to set off.', 'Press an arrow to set off.'],
   lightsLeft: (count) => (count === 1 ? '1 firefly to find.' : `${count} fireflies to find.`),
   bonusStart: 'Evening flower: the moths are asleep!',
@@ -56,3 +105,5 @@ export const en: Texts = {
     `You gathered ${collected} ${collected === 1 ? 'firefly' : 'fireflies'} for ${score} point${score === 1 ? '' : 's'}, in spite of some very quick moths.`,
   mothNames: { keeper: 'Margot', tracker: 'Oscar', roamer: 'Rosie', lurker: 'Mira' },
 };
+
+export const texts = spoken({ fr, en });

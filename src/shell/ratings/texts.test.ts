@@ -15,7 +15,7 @@ it('has every text in both languages, and nothing left in French in the English 
 it('agrees the noun with the number', () => {
   expect([1, 3].map(fr.stars)).toEqual(['1 étoile sur 5', '3 étoiles sur 5']);
   expect([1, 3].map(en.stars)).toEqual(['1 star out of 5', '3 stars out of 5']);
-  expect([0, 1, 2].map(fr.counter)).toEqual(['0 caractère sur 500', '1 caractère sur 500', '2 caractères sur 500']);
+  expect([0, 1, 2].map((count) => fr.counter(count, 500))).toEqual(['0 caractère sur 500', '1 caractère sur 500', '2 caractères sur 500']);
 });
 
 it('says that a rating stays here, can be read by others and can be lost', () => {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { en, fr, type Texts } from './texts';
 
-const flatten = ({ sorts, ...texts }: Texts) => [...Object.values(sorts), ...Object.values(texts).flatMap((text) =>
+const flatten = ({ sorts, categories, players, ...texts }: Texts) => [...[sorts, categories, players].flatMap((group) => Object.values(group)), ...Object.values(texts).flatMap((text) =>
   typeof text === 'string' ? [text] : [0, 1, 3].map((value) => (text as (value: unknown) => string)(value)))];
 
 it('has every text in both languages, and nothing left in French in the English one', () => {

@@ -1,9 +1,10 @@
 /**
- * Every text the player can read, in French and in English. The game uses `fr` for now.
+ * Every text the player can read, in French and in English.
  *
  * A status fits on one line of the shell, MAX_STATUS characters at most. An explanation fits in the hint panel
  * and a label on its button. texts.test.ts measures all of them, in both languages.
  */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { BoxPlace, Unit } from './rules';
 import type { Level } from './techniques';
@@ -285,5 +286,4 @@ export const en: Texts = {
   },
 };
 
-/** The language of the game. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

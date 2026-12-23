@@ -1,6 +1,7 @@
 // Order, groups and search of the catalogue: no DOM here.
-import { CATEGORIES, type Category } from '../../core/categories';
+import { CATEGORIES } from '../../core/categories';
 import type { Energy, GameMeta } from '../../core/contract';
+import { locale } from '../../core/i18n';
 import { t } from '../learning/texts';
 import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
@@ -24,21 +25,21 @@ export function playedAs(meta: GameMeta, options: Readonly<Record<string, string
   return energy ? { ...meta, energy } : meta;
 }
 
-const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
+const labels = texts.categories;
 
-export const FOR_TWO = 'À deux';
-const UNSORTED = 'Autres';
+export const FOR_TWO = labels.two;
+const UNSORTED = labels.others;
 /** Every label, in display order. */
-const ALL_LABELS = [...CATEGORIES.map(({ label }) => label), FOR_TWO, UNSORTED];
+const ALL_LABELS = [...CATEGORIES.map(({ id }) => labels[id]), FOR_TWO, UNSORTED];
 
 /**
- * French labels, in display order, never empty: a game without any goes under "Autres".
+ * Labels, in display order, never empty: a game without any goes under "Autres".
  * "À deux" comes from the number of players, so it is never declared.
  */
 export function categoryLabels(meta: CardMeta): string[] {
   const declared = meta.categories ?? [];
   const own = [
-    ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels.get(id)!),
+    ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels[id]),
     ...(meta.players === 1 ? [] : [FOR_TWO]),
   ];
   return own.length > 0 ? own : [UNSORTED];
@@ -66,7 +67,7 @@ export function matches(meta: CardMeta, query: string): boolean {
 export function suggest(games: readonly GameCard[], played: Preferences['played'], accepts: (meta: CardMeta) => boolean): GameCard[] {
   return games
     .filter(({ meta }) => accepts(meta))
-    .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
+    .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, locale()))
     .slice(0, 3);
 }
 
@@ -110,7 +111,7 @@ export function arrange(
 ): Arrangement {
   const found = games
     .filter(({ meta }) => matches(meta, query) && (!educationalOnly || isEducational(meta)))
-    .sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'fr'));
+    .sort((a, b) => a.meta.title.localeCompare(b.meta.title, locale()));
   const first = pinned.flatMap((id) => found.find(({ meta }) => meta.id === id) ?? []);
   const others = found.filter((game) => !first.includes(game));
 
@@ -124,7 +125,7 @@ export function arrange(
     // The sort is stable: games never played, or not rated, stay in alphabetical order, after the others.
     if (sort === 'recent') others.sort((a, b) => (played[b.meta.id] ?? 0) - (played[a.meta.id] ?? 0));
     if (sort === 'rating') others.sort((a, b) => starsOf(b.meta.id) - starsOf(a.meta.id));
-    groups.push({ id: 'all', title: first.length > 0 ? 'Autres jeux' : 'Tous les jeux', games: others });
+    groups.push({ id: 'all', title: first.length > 0 ? texts.otherGames : texts.allGames, games: others });
   }
   return { groups: groups.filter((group) => group.games.length > 0), count: found.length };
 }

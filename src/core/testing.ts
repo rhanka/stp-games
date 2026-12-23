@@ -225,7 +225,7 @@ export function tap(game: GameInstance, x: number, y: number): void {
 /** A key, by its name. The arrows drawn on a screen or on a table are not keys: "touche une flèche du bas", "the amber arrow". */
 export const KEYS = {
   fr: /Entrée|Espace|[Cc]lavier|Retour arrière|(?<!\p{L})(?:Maj|X)(?!\p{L})|[Tt]ouches? (?:fléchée|Début|[A-Z](?!\p{L}))|(?<!touche les |sens des )flèches(?! opposées)|[Tt]iens (?:une|les) flèche|Flèche|une flèche ou|(?<!une )flèche (?:gauche|droite|du )|La flèche du bas/u,
-  en: /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber )arrows?(?! point)|Arrows)\b/,
+  en: /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber |tap an |tap the |another |opposite )arrows?(?! point)|Arrows)\b/,
 };
 
 /**

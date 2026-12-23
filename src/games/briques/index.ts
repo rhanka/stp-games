@@ -13,7 +13,6 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import {
   BALL_RADIUS,
   HEIGHT,
-  LEVELS,
   PADDLE_HEIGHT,
   PADDLE_KEY_SPEED,
   PADDLE_TOP,
@@ -33,36 +32,30 @@ import {
   type Tell,
 } from './rules';
 import { createSounds } from './sounds';
+import { texts } from './texts';
 import { createView3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'briques',
-  title: 'Briques du jardin',
-  summary:
-    'Un casse-briques paisible : suis la balle, casse six motifs du jardin et ne perds pas tes trois balles.',
-  learning: "Estimer un angle de rebond selon le point d'impact pour viser les briques.",
-  rules: [
-    ['Déplace la raquette avec le doigt ou la souris.', 'Déplace la raquette avec les flèches gauche et droite.'],
-    ['Pour lancer, relâche le doigt.', 'Pour lancer, appuie sur Espace.'],
-    "Le point d'impact oriente la balle : au centre elle monte tout droit, sur les côtés elle part en diagonale.",
-    'Les briques à pois se cassent en un coup ; les briques rayées demandent deux coups.',
-    'Tu as trois balles par partie. Termine les six motifs de jardin pour gagner.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
   view: { width: WIDTH, height: HEIGHT },
   options: [
     {
       id: 'paddle',
-      label: 'Raquette',
+      label: texts.paddle.label,
       choices: [
-        { value: 'classique', label: 'Classique' },
-        { value: 'large', label: 'Large (plus facile)' },
+        { value: 'classique', label: texts.paddle.classic },
+        { value: 'large', label: texts.paddle.wide },
       ],
       default: 'classique',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.view,
       choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
       default: '3d',
     },
@@ -189,7 +182,7 @@ function drawLaunchButton(r: Renderer): void {
   const triX = b.x + 30;
   const midY = drawButton(r, { x: b.x, y: b.y, width: b.w, height: b.h }, 'strong');
   r.poly([triX - 7, midY - 9, triX + 10, midY, triX - 7, midY + 9], ink);
-  r.text('Lancer la balle', b.x + b.w / 2 + 14, midY, 18, ink, { weight: 'bold' });
+  r.text(texts.launch, b.x + b.w / 2 + 14, midY, 18, ink, { weight: 'bold' });
 }
 
 function drawOverlay(r: Renderer, title: string, subtitle: string, { messageTop: y, messageSize }: TextLayout): void {
@@ -204,11 +197,11 @@ function drawOverlay(r: Renderer, title: string, subtitle: string, { messageTop:
 
 function drawMessage(r: Renderer, state: GameState, layout: TextLayout): void {
   if (state.phase === 'level-clear') {
-    drawOverlay(r, 'Motif terminé !', `Niveau ${state.levelIndex + 2} — ${LEVELS[state.levelIndex + 1].name}…`, layout);
+    drawOverlay(r, texts.clearTitle, `${levelMessage(state.levelIndex + 1)}…`, layout);
   } else if (state.phase === 'won-pending' || state.phase === 'won') {
-    drawOverlay(r, 'Bravo !', 'Tu as terminé les six jardins.', layout);
+    drawOverlay(r, texts.wonTitle, texts.wonDetail, layout);
   } else if (state.phase === 'lost-pending' || state.phase === 'lost') {
-    drawOverlay(r, 'Plus de balles', 'La partie est terminée.', layout);
+    drawOverlay(r, texts.lostTitle, texts.lostDetail, layout);
   }
 }
 

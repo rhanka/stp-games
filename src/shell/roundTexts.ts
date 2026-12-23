@@ -1,4 +1,6 @@
-/** Every text of a round, in French and in English. The shell uses `fr` for now. roundTexts.test.ts compares both. */
+/** Every text of a round, in French and in English. roundTexts.test.ts compares both. */
+import { spoken } from '../core/i18n';
+
 export const fr = {
   pause: 'Pause',
   rules: 'Comment jouer',
@@ -53,4 +55,4 @@ export const en: typeof fr = {
   home: 'All games',
 };
 
-export const texts = fr;
+export const texts = spoken({ fr, en });

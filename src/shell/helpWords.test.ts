@@ -15,7 +15,9 @@ it('knows a key when it reads one', () => {
   for (const text of ['Bords fermés : flèche ou Entrée pour partir.', 'Flèches du clavier acceptées aussi.', 'Glisse, ou presse Espace.', 'Tiens une flèche.', 'X pour annuler.', 'La flèche du bas ralentit.', 'La touche V change la vue.']) expect(text).toMatch(KEYS.fr);
   for (const text of ['Glisse ou touche les flèches.', 'Touche l’espace : Taisson s’élance.', 'Un fruit fléché emporte sa ligne.', 'Chaîne x3 !', 'La balle part vers la flèche ambre.', 'Il t’emporte dans le sens des flèches.', 'Deux flèches opposées marquent la tour.']) expect(text).not.toMatch(KEYS.fr);
   for (const text of ['Press Enter.', 'Hold an arrow.', 'Press X.', 'The V key changes the view.']) expect(text).toMatch(KEYS.en);
-  expect('The amber arrow shows the goal.').not.toMatch(KEYS.en);
+  // Arrows drawn on the screen, as in French.
+  for (const text of ['The amber arrow shows the goal.', 'Swipe, or tap the arrows.', 'Two opposite arrows mark the rook.']) expect(text).not.toMatch(KEYS.en);
+  for (const text of ['Hold the arrows.', 'Press the arrow keys.', 'Arrows to the cat.']) expect(text).toMatch(KEYS.en);
 });
 
 /** A line that a game has cut itself has its spaces already: see "cuts lines" below. */

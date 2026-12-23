@@ -1,4 +1,5 @@
-/** Every text of the catalogue screens, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
+/** Every text of the catalogue screens, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
 
 export const fr = {
   home: 'Jeux en famille',
@@ -13,6 +14,9 @@ export const fr = {
   // Shelves
   pinned: 'Épinglés',
   seeAll: (count: number) => `Tout voir (${count})`,
+  pin: 'Épingler',
+  pinGame: (game: string) => `Épingler ${game}`,
+  pinnedNow: 'Épinglé',
   order: 'Changer l’ordre',
   orderDone: 'Terminé',
   isPinned: (game: string) => `${game} : épinglé.`,
@@ -23,6 +27,10 @@ export const fr = {
   allGames: 'Tous les jeux',
   sort: 'Trier par',
   sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
+  otherGames: 'Autres jeux',
+  /** In display order. The last two come from the number of players, and from a game without a category. */
+  categories: { reflexion: 'Réflexion', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
+  players: { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' },
   filters: 'Montrer seulement',
   count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
   nothing: (query: string) => `Aucun jeu ne correspond à « ${query} ». Essaie un mot plus court, ou une catégorie comme « mémoire ».`,
@@ -40,7 +48,7 @@ export type Texts = typeof fr;
 
 export const en: Texts = {
   home: 'Family games',
-  lead: 'Free and open games, without ads or accounts.',
+  lead: 'Free games for the whole family, with no ads.',
   featured: 'Featured',
   play: 'Play',
   last: 'Last game',
@@ -50,6 +58,9 @@ export const en: Texts = {
 
   pinned: 'Pinned',
   seeAll: (count) => `See all (${count})`,
+  pin: 'Pin',
+  pinGame: (game) => `Pin ${game}`,
+  pinnedNow: 'Pinned',
   order: 'Change the order',
   orderDone: 'Done',
   isPinned: (game) => `${game}: pinned.`,
@@ -59,6 +70,9 @@ export const en: Texts = {
   allGames: 'All games',
   sort: 'Sort by',
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
+  otherGames: 'Other games',
+  categories: { reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },
+  players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players' },
   filters: 'Show only',
   count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),
   nothing: (query) => `No game matches “${query}”. Try a shorter word, or a category such as “memory”.`,
@@ -71,4 +85,4 @@ export const en: Texts = {
   erased: 'Your choices are erased from this device.',
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

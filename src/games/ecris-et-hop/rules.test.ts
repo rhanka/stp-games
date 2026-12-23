@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { clear, createRound, drop, evidence, type Help, helpful, hop, isDone, isWon, makesSense, pick, piecesOf, rethink, start, type State, thoughtOf, wanted, wordsOf, write } from './rules';
+import { ask, boxesOf, clear, createRound, drop, evidence, type Help, HINT_AFTER, helpful, hop, isDone, isOpen, isWon, makesSense, pick, piecesOf, rethink, start, type State, thoughtOf, wait, wanted, wordsOf, write } from './rules';
 import { accentOf, bare, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
 
 const LANGS = ['fr', 'en'] as const;
@@ -277,7 +277,8 @@ describe('a round', () => {
             const words = helpful(state);
             expect(words.length).toBeGreaterThan(0);
             const seen: string[] = [];
-            let now = state;
+            expect(rethink(state)).toBeNull(); // closed
+            let now = ask(state)!;
             for (let i = 0; i < words.length; i++) {
               seen.push(wanted(now));
               expect(thoughtOf(now)).toMatchObject({ pieces: partsOf(wanted(now)).length, others: words.length > 1 });
@@ -296,17 +297,17 @@ describe('a round', () => {
 
   it('keeps the pieces in place when the new word begins with them, and costs nothing', () => {
     const wall = start({ ...river().round, trays: [trayOf('fr', 'mur'), trayOf('fr', 'riviere'), trayOf('fr', 'nuit')] });
-    const laid = pick(wall, trayOf('fr', 'mur').pieces.indexOf('cor'))!;
+    const laid = pick(ask(wall)!, trayOf('fr', 'mur').pieces.indexOf('cor'))!;
     const rope = rethink(laid)!;
     expect([wanted(rope), rope.picked]).toEqual(['cor-de', laid.picked]);
     const ladder = rethink(rope)!;
     expect([wanted(ladder), ladder.picked]).toEqual(['é-chel-le', []]);
     expect({ ...ladder, ideas: {} }).toEqual(wall);
     // With the most help, the first piece of the new word comes in place of the other one.
-    const late = clear({ ...wall, help: 2, late: 2 });
+    const late = clear({ ...ask(wall)!, help: 2, late: 2 });
     expect([late, rethink(late)!].map((state) => state.picked.map((i) => piecesOf(state)[i]))).toEqual([['é'], ['cor']]);
     // One way left: nothing else to think of.
-    const second = hop(wordOf(start({ ...wall.round, snails: [2, 1, 1] }), 'cor-de')).state;
+    const second = ask(hop(wordOf(start({ ...wall.round, snails: [2, 1, 1] }), 'cor-de')).state)!;
     expect([wanted(second), thoughtOf(second).others, rethink(second)]).toEqual(['é-chel-le', false, null]);
   });
 
@@ -315,7 +316,31 @@ describe('a round', () => {
     expect([thoughtOf(rain).pieces, hop(wordOf(rain, 'pa-ra-pluie')).answer.kind]).toEqual([2, 'helps']);
     const wall = start({ ...river().round, trays: [trayOf('fr', 'mur'), trayOf('fr', 'riviere'), trayOf('fr', 'nuit')] });
     expect([thoughtOf(wall).pieces, hop(wordOf(wall, 'cor-de')).answer.kind, hop(wordOf(wall, 'la-pin')).answer.kind]).toEqual([3, 'helps', 'appears']);
-    expect(hop(wordOf(rethink(wall)!, 'sa-la-de')).answer.kind).toBe('appears');
+    expect(hop(wordOf(rethink(ask(wall)!)!, 'sa-la-de')).answer.kind).toBe('appears');
+  });
+
+  it('opens the bubble after ten seconds, for whoever asks or after a mistake, until a word helps', () => {
+    let state = river('deux');
+    expect([isOpen(state), boxesOf(state)]).toEqual([false, 2]);
+    for (let i = 1; i < HINT_AFTER * 60; i++) state = wait(state, 1 / 60);
+    expect(isOpen(state)).toBe(false);
+    // A piece does not stop the time, nor start it again.
+    state = wait(pick(state, 0)!, 1 / 60);
+    expect(isOpen(state)).toBe(true);
+    expect([wait(state, 5), ask(state)]).toEqual([state, null]);
+    const next = hop(wordOf(clear(state), 'ba-teau')).state;
+    expect([next.passed, isOpen(next), next.waited, next.wrong, next.firstTry]).toEqual([1, false, 0, false, 1]);
+    // To ask changes nothing else; a mistake asks, and a word that is already there, or a piece alone, does not.
+    const asking = ask(next)!;
+    expect({ ...asking, ideas: next.ideas }).toEqual(next);
+    expect([isOpen(asking), hop(wordOf(asking, 'ra-deau')).state.stars]).toEqual([true, 1]);
+    expect(isOpen(hop(wordOf(next, 'ba-peau')).state)).toBe(true);
+    expect([hop(wordOf(next, 'ba-teau')), hop(wordOf(next, 'peau'))].map(({ answer, state }) => [answer.kind, isOpen(state)])).toEqual([['again', false], ['alone', false]]);
+  });
+
+  it('has as many boxes for every word before the hint, then those of the word', () => {
+    const wall = start({ ...river().round, trays: [trayOf('fr', 'mur'), trayOf('fr', 'riviere'), trayOf('fr', 'nuit')] });
+    expect([thoughtOf(wall).pieces, boxesOf(wall), boxesOf(ask(wall)!), boxesOf(river())]).toEqual([3, 2, 3, 2]);
   });
 
   it('gives the star of an obstacle passed without a wrong word, by all its snails, and wins with two of them', () => {

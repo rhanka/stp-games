@@ -10,6 +10,8 @@ import { endBoard, inspectPage, readPage, type Size } from './page';
 import { type FrameSource, type Recording, recordFrames } from './record';
 import type { MeasureText, TextBox } from './shapes';
 
+export { startCount } from './count';
+
 export interface FrameReport {
   game: string;
   mode: 'light' | 'dark';

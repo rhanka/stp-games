@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
@@ -37,10 +38,10 @@ export type InputEvent =
 
 export interface GameMeta {
   id: string;                       // equals the directory name
-  title: string;                    // French UI title, original name
-  summary: string;                  // one French sentence
-  learning: string;                 // educational intent, French
-  rules: Words[];                   // short French rules; Words: src/core/words.ts, see Help
+  title: string;                    // in the language of the page, like every text; an original name, never a brand
+  summary: string;                  // one sentence
+  learning: string;                 // educational intent
+  rules: Words[];                   // short rules; Words: src/core/words.ts, see Help
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
@@ -60,7 +61,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
-  text: string;                     // one French sentence, 60 characters at most
+  text: string;                     // one sentence, 60 characters at most in French
   keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units of the 2D view
@@ -100,11 +101,12 @@ export interface GameView {
 }
 
 export interface GameInstance {
-  status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
+  status: ReadonlySignal<string>;           // shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
-  hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  hint?: ReadonlySignal<string>;            // help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
@@ -139,6 +141,7 @@ export interface GameModule {
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+  voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
 
@@ -171,6 +174,28 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - A game with a choice of worlds, stories or tables keeps each one in a **part**: `meta.parts` names the option, and each of its choices has a file
   `parts/<value>.ts` whose default export the round receives as `ctx.part`. The game itself imports none of them, except types. The shell loads
   the part when the player chooses it, and starts the round once it is there. 15 kB compressed at most for each one, beside the 40 kB of the game.
+
+## Texts, in two languages
+
+All the texts of a game are in its `texts.ts`, in French and in English, and nowhere else in its code:
+
+```ts
+import { spoken } from '../../core/i18n';
+
+export const fr = { title: 'Serpent', eaten: (count: number) => `Pommes : ${count}` };
+export const en: typeof fr = { title: 'Hungry Snake', eaten: (count) => `Apples: ${count}` };
+export const texts = spoken({ fr, en });
+```
+
+- The language never changes while the page lives: another choice in the settings loads it again. So `texts` can be read once, at the top of a module.
+- `id`, values of the options, results and saved things are the same in both languages. Only what is read changes.
+- French writes a space before `:`, `;`, `!` and `?`, English does not: a sign belongs to the text, never to the code that puts two texts together.
+- A game whose words are read or written has the option `langue`, whose default is `language`: the words follow the page until the player chooses.
+- English is simple, says "you", and prefers a spelling that Canada and Great Britain share. Its titles and the names of its options and choices are never longer than the longest French ones.
+- Scores have no separator of thousands. Dates and sizes use `Intl` with `locale()`.
+- `src/shell/bothLanguages.test.ts` plays the first moments of every game in both languages: no text missing, none left in the other one as far as its lists of words can tell, a message of two lines at most.
+  It limits the length of titles, options and choices, not that of rules and summaries. A title that is the same in both languages is in `src/shell/sameTitles.ts`.
+  `e2e/language.spec.ts` measures the words of the page and of the start of a round on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
 
 ## Help
 
