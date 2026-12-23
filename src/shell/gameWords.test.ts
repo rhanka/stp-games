@@ -22,16 +22,22 @@ it('says "tu" in every game, never "vous"', () => {
 describe('the button that takes a move back', () => {
   const drawn = (module: GameModule) => {
     const game = module.create(createTestContext({ meta: module.meta, options: { vue: '2d' } }));
+    const picture = () => {
+      const r = Object.assign(createRecordingRenderer(module.meta.view), { theme: testTheme });
+      game.render(r);
+      return r;
+    };
+    // Before any move; some games show the button only once a key was pressed.
+    const first = picture();
+    if (first.texts().includes('Annuler')) return first;
     press(game, 'right');
     advance(game, 0.5);
-    const r = Object.assign(createRecordingRenderer(module.meta.view), { theme: testTheme });
-    game.render(r);
-    return r;
+    return picture();
   };
   const games = modules.filter((module) => drawn(module).texts().includes('Annuler'));
 
   it('is in these games', () => {
-    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku', 'un-chat-par-jardin']);
+    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bloc-qui-roule', 'bond-par-bond', 'caisses-au-quai', 'dames', 'dernier-pion', 'dix-par-boite', 'echecs', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku', 'sur-la-glace', 'un-chat-par-jardin']);
   });
 
   it.each(games.map((module) => [module.meta.id, module] as const))('is the same piece of ivory with the same arrow in %s', (_, module) => {

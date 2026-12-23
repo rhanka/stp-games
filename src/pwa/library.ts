@@ -67,7 +67,7 @@ interface Coming {
 export function createLibrary() {
   let device: Device;
   const entries = signal<ReadonlyMap<string, Entry>>(new Map());
-  let scene: readonly PackFile[] = [];
+  let early: readonly PackFile[] = [];
   /** By path. Two games, or a game and the page, can need the same file at the same time: it is asked for once. */
   const coming = new Map<string, Coming>();
 
@@ -249,10 +249,10 @@ export function createLibrary() {
   }
 
   const library = {
-    /** Takes the list of the files that the page holds, with those of the 3D part, and looks at what is stored. */
-    async open(packs: readonly Pack[], given: Device, sceneFiles: readonly PackFile[] = []) {
+    /** Takes the list of the files that the page holds, with those that it wants early, and looks at what is stored. */
+    async open(packs: readonly Pack[], given: Device, earlyFiles: readonly PackFile[] = []) {
       device = given;
-      scene = sceneFiles;
+      early = earlyFiles;
       entries.value = new Map(packs.map((pack) => {
         const total = sum(pack.files);
         return [pack.id, { pack, total, state: signal<PackState>({ phase: 'absent', missing: total }), work: null }];
@@ -322,16 +322,16 @@ export function createLibrary() {
     },
 
     /**
-     * Downloads the 3D part before any game needs it, unless it is there. Resolves with the addresses of its files, or with none when they
-     * are not all on the device: nobody waits for it, and a 3D game, which has the same files in its list, will ask again and say what is
+     * Downloads the rest of the shell and the 3D part before any game needs them, unless they are there. Resolves with the addresses of its files, or with none when they
+     * are not all on the device: nobody waits for it, and a game, which has the same files in its list, will ask again and say what is
      * wrong. It does not count as `busy`: a new version does not wait for it.
      */
-    async ensureScene(): Promise<string[]> {
+    async ensureEarly(): Promise<string[]> {
       const { signal: never } = new AbortController();
-      await Promise.allSettled(scene.map(async (file) => {
+      await Promise.allSettled(early.map(async (file) => {
         if (!(await isStored(file))) await obtain(file, never, () => {});
       }));
-      return (await Promise.all(scene.map(isStored))).every(Boolean) ? scene.map(([path]) => address(path)) : [];
+      return (await Promise.all(early.map(isStored))).every(Boolean) ? early.map(([path]) => address(path)) : [];
     },
 
     /** Stops a download. What is already stored stays, for the next time. */

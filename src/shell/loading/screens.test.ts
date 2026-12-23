@@ -64,6 +64,7 @@ beforeEach(async () => {
   const { library } = await import('../library');
   const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))));
   await library.open(packs, { base, fetch: (url, { signal }) => Promise.race([fetch(url), aborted(signal!)]), caches: caches as unknown as CacheStorage });
+  await (await import('../loadRest')).loadRest(); // the page has asked for it early
   screens = { library, GameEntry: (await import('./GameEntry')).GameEntry, KeptGames: (await import('./KeptGames')).KeptGames, update: await import('../../pwa/update') };
   ({ fr } = await import('./texts'));
 });

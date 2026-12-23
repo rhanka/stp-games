@@ -33,7 +33,7 @@ const noStyle: Plugin = {
 /** JSON.parse reads a large value faster than the engine reads the same value written as code. */
 const asJson = (value: unknown) => `export default JSON.parse(${JSON.stringify(JSON.stringify(value))});`;
 
-type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[]; byShelf: typeof import('./catalogue.ts').byShelf };
+type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[]; unsaid: string[]; byShelf: typeof import('./catalogue.ts').byShelf };
 /** A fresh start for each language: a game reads its texts as it is loaded. Whole paths: e2e/graph.ts reads them here. */
 const SOURCES = { fr: 'src/shell/build/catalogue.ts', en: 'src/shell/build/catalogue.en.ts' } as const satisfies Record<Language, string>;
 
@@ -48,9 +48,9 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
-    return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], byShelf: module.byShelf };
+    return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], unsaid: module.unsaidLooks(), byShelf: module.byShelf };
   }
 
   return {
@@ -63,14 +63,17 @@ export function gameCatalogue(): CataloguePlugin {
       return ASKED.test(id) || SHELF.test(id) ? `\0${id}` : null;
     },
     async load(id) {
-      if (isBuild && BOX.test(id)) return 'export const box = undefined;';
+      if (isBuild && BOX.test(id)) return [...(await readFile(id, 'utf8')).matchAll(/^export function (\w+)/gm)].map(([, name]) => `export const ${name} = undefined;`).join('\n');
       const theme = async () => {
         const found = await this.resolve(THEME);
         if (!found) throw new Error(`Not found: ${THEME}`);
         return found.id;
       };
       const read = async (language: Language) => {
+        const isFirst = !made[language];
         const one = await (made[language] ??= theme().then((file) => make(file, language)));
+        // Once: the games are the same in both languages.
+        if (isFirst && language === 'fr') for (const words of one.unsaid) this.warn(words);
         for (const file of one.files) this.addWatchFile(file);
         return one;
       };

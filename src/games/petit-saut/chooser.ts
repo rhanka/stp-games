@@ -213,7 +213,7 @@ export function createChooser({ data, look, texts, store, portraits, layout = UP
   };
   const useTheme = (next: Theme) => {
     theme = next;
-    tones = createTones(data, next);
+    tones = createTones(data, next, look === 'pixels');
     gifts.retone(tones);
     scene = { background: tones.sky, light: data.light.sun, ambient: data.light.ambient, shadow: tones.shadow, sharp: look === 'pixels', whole: layout.wide };
     decor = [data.blocks[1], data.decor[1], data.decor[0]].map((prop) => {

@@ -64,7 +64,7 @@ it('shows the drawn pawn in place of one character, and leaves the others', asyn
   painted.value = Object.fromEntries([1, 2, 3].map((level) => [`level-pawns-${level}-light`, `${level}.webp`]));
   const choices = ['a', 'b', 'c'].map((value) => ({ value, label: value }));
   const plan = { level: { id: 'level', label: 'Niveau', choices, default: 'a' }, pawns: true, ranked: false, waiting: false } as never;
-  await show(h(LevelChoice, { id: 'serpent', plan, value: 'a', onChange: () => {} }));
+  await show(h(LevelChoice, { characters: 'pawns', plan, value: 'a', onChange: () => {} }));
   expect(addresses()).toEqual(['1.webp', '2.webp', '3.webp']);
 
   await fail(1);

@@ -9,23 +9,23 @@ import module from './index';
 import { FIELD_HEIGHT, layoutFor, PAD, padAt, padButton, UPRIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS } from './rules';
-import { BANK, halfWidth, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
+import { BANK, FOV, halfWidth, LONG_FOV, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
 import { WORLDS } from './worlds';
 
 /** The stage of a tablet of 1280 x 800, 1280 x 720 and 1024 x 768, then of a phone, held flat. */
 const STAGES = [[1256, 776], [1256, 696], [1000, 744], [616, 336]] as const;
 const TABLETS = STAGES.slice(0, 3);
 const shapeOf = ([width, height]: readonly [number, number]) => placeWide({ width, height }, module.meta.wide!.height).shape;
-const UP = uprightSight(VIEW.width, FIELD_HEIGHT);
 
 function open(options: Record<string, string> = {}, seed = 3) {
   progress.introduced = true;
   return module.create(createTestContext({ meta: module.meta, options, seed }));
 }
 
-it.each(STAGES)('shows as many rows ahead as a phone held upright, and no sooner what comes from the sides: %i x %i', (...stage) => {
-  const { width, height } = shapeOf(stage);
-  const sight = wideSight(width, height, rowsIn(UP).ahead, 106);
+it.each(STAGES.flatMap((stage) => [FOV, LONG_FOV].map((fov) => [...stage, fov] as const)))('shows as many rows ahead as a phone held upright, and no sooner what comes from the sides: %i x %i, %f', (across, down, fov) => {
+  const { width, height } = shapeOf([across, down]);
+  const UP = uprightSight(VIEW.width, FIELD_HEIGHT, fov);
+  const sight = wideSight(width, height, rowsIn(UP).ahead, 106, fov);
   const upright = rowsIn(UP);
   const wide = rowsIn(sight);
   expect(wide.ahead).toBeCloseTo(upright.ahead, 6);
@@ -187,7 +187,9 @@ it('draws less scenery at the sides for a slow device, and always the same path'
       return { triangles: scene.stats().triangles, at };
     });
     expect(medium.triangles, id).toBeLessThan(high.triangles * 0.9);
-    expect(low.triangles, id).toBeLessThan(high.triangles * 0.75);
+    // The whole picture is lighter since the long lens, by more than what a slow device leaves out: the share is smaller, and the number has its own limit.
+    expect(low.triangles, id).toBeLessThan(high.triangles * 0.78);
+    expect(low.triangles, id).toBeLessThan(26_000);
     expect(plain).toEqual(low);
     expect(low.at).toEqual(high.at);
   }
@@ -195,20 +197,24 @@ it('draws less scenery at the sides for a slow device, and always the same path'
 
 it('keeps the scenery that is seen when the device gets slower during a round: only the rows that come have less', () => {
   const shape = shapeOf(STAGES[0]);
-  const game = open({ vue: '3d' });
+  const game = open({ vue: '3d', rythme: 'calme' });
   game.fit!(shape);
   const drawn = (level: 'high' | 'low') => createRecordingRenderer3D({ ...shape, level }).record(game).shapes();
   const before = drawn('high');
   expect(drawn('low')).toEqual(before);
-  const fresh = open({ vue: '3d' });
+  const fresh = open({ vue: '3d', rythme: 'calme' });
   fresh.fit!(shape);
   expect(createRecordingRenderer3D({ ...shape, level: 'low' }).record(fresh).shapes().length).toBeLessThan(before.length);
   // Beyond the rows of that first picture, it is the scenery of a slow device.
   const SEEN = 14;
   for (const one of [game, fresh]) {
-    for (let hop = 0; hop < 14; hop++) {
+    for (let hop = 0; hop < 20; hop++) {
+      const { value } = one.score;
       press(one, 'up');
       advance(one, 0.5);
+      // Around what stands in the way.
+      if (one.score.value === value) press(one, hop % 6 < 3 ? 'right' : 'left');
+      advance(one, 0.3);
       createRecordingRenderer3D({ ...shape, level: 'low' }).record(one);
     }
   }
