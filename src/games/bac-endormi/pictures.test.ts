@@ -4,13 +4,14 @@ import type { Scenario } from '../../narrative/format';
 import { ink } from '../../narrative/paint';
 import { VIEW } from '../../narrative/picture';
 import { checkPictures } from '../../narrative/testingPictures';
+import { gestures } from './gestures';
 import closer from './later';
 import { CLOTHS, icons, pictures as scenes } from './pictures';
 import data from './scenario.json';
 
 const scenario = data as unknown as Scenario;
 const pictures = { ...scenes, ...closer };
-checkPictures(scenario, pictures, icons);
+checkPictures(scenario, pictures, icons, gestures);
 
 it('never draws the flags in the order of the answer, before the player has found it', () => {
   const { slots, answer } = scenario.scenes.flatMap(({ steps = [] }) => steps).find(({ id }) => id === 'mat')!.ask!;

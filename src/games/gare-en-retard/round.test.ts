@@ -2,8 +2,10 @@
 import { expect, it } from 'vitest';
 import type { Scenario } from '../../narrative/format';
 import { createRound, fill, type Title } from '../../narrative/game';
+import type { Throwing } from '../../narrative/gestures/throw';
 import { act, begin, offers, places, type Play, sceneOf, truths } from '../../narrative/rules';
 import { cutStory, storyInOneLanguage } from '../../shell/build/stories';
+import { gestures } from './gestures';
 import later from './later';
 import { icons, pictures } from './pictures';
 import data from './scenario.json';
@@ -12,7 +14,7 @@ const scenario = data as unknown as Scenario;
 const code = JSON.stringify(data);
 
 it('goes from the waiting room to the last door, with what the hand does', async () => {
-  const title: Title = { meta: { id: 'gare-en-retard', learning: '' }, scenario, pictures, icons };
+  const title: Title = { meta: { id: 'gare-en-retard', learning: '' }, scenario, pictures, gestures, icons };
   const round = createRound(title, { random: Math.random, options: { chrono: 'oui' }, later: async () => later } as never);
   await Promise.resolve();
   const { table } = round;
@@ -23,17 +25,18 @@ it('goes from the waiting room to the last door, with what the hand does', async
     if (open?.kind !== 'gesture') return;
     if (open.gesture.kind === 'search') {
       const [{ x, y }] = open.gesture.finds;
-      if (open.gesture.how === 'reach') table.moveLight(x * 3.6, y * 2.4);
+      if (open.gesture.how === 'reach') table.playing()!.moveTo(x * 3.6, y * 2.4);
       else {
+        const throwing = table.playing() as Throwing;
         // A bad throw first: it costs nothing.
-        table.moveLight(10, -10);
-        table.throwIt();
-        for (let i = 0; i < 400 && table.flying.value; i++) round.update(1 / 60);
-        expect([table.misses.value, table.found.value.length]).toEqual([1, 0]);
+        throwing.moveTo(10, -10);
+        throwing.throwIt();
+        for (let i = 0; i < 400 && throwing.flying.value; i++) round.update(1 / 60);
+        expect([throwing.misses.value, table.found.value.length]).toEqual([1, 0]);
         const good = [...Array(60).keys()].flatMap((a) => [...Array(60).keys()].map((b) => [-a, b])).find(([a, b]) => {
-          table.moveLight(a, b);
-          table.throwIt();
-          for (let i = 0; i < 400 && table.flying.value; i++) round.update(1 / 60);
+          throwing.moveTo(a, b);
+          throwing.throwIt();
+          for (let i = 0; i < 400 && throwing.flying.value; i++) round.update(1 / 60);
           return table.found.value.length > 0;
         });
         expect(good, 'a throw that arrives').toBeDefined();

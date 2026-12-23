@@ -1,5 +1,5 @@
 /** From what a scenario says of a gesture to what the page plays. */
-import type { Move, Scenario, Step, Text } from './format';
+import type { Move, Question, Scenario, Step, Text } from './format';
 
 export type Gesture =
   /** Look closer: a picture on the whole sheet. */
@@ -23,4 +23,11 @@ export function gestureOf({ play }: Scenario, { id, ask }: Step): Gesture | null
   if (kind === 'look' && picture && alt) return { kind: 'look', text, picture, alt };
   if (kind === 'move' && picture && alt && finds) return { kind: 'search', text, picture, alt, finds, how, from };
   return kind === 'listen' && notes ? { kind: 'listen', text, notes, watch } : null;
+}
+
+/** The control of a question. Null for the plain one: a slot, then its option. */
+export function controlOf({ look, once, options, slots }: Question, move?: Move): 'dials' | 'discs' | 'order' | 'beats' | null {
+  if (look === 'dials') return move?.control ? 'discs' : 'dials';
+  if (look === 'order') return once && options?.length === slots.length && slots.every((slot) => !slot.options) ? 'order' : null;
+  return look === 'beats' ? 'beats' : null;
 }

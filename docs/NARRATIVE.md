@@ -11,7 +11,8 @@
 | `check.ts` | the proof that a scenario can be finished, and that its length is the one announced |
 | `texts.ts` | the sentences of the engine, in both languages |
 | `game.ts` | `narrativeGame`: a scenario and its pictures become a game |
-| `Panel.tsx`, `narrative.css` | the texts and the controls, over the picture or under it |
+| `Panel.tsx`, `narrative.css` | the texts and the plain controls, over the picture or under it |
+| `gestures/`, `parts.tsx` | one file for each gesture and each control of a question, and what they share with the panel |
 | `picture.ts`, `paint.ts` | what a title draws, and shared tools: skies, water, planks, lights |
 
 The kind `adventure` is in the format and in the proof of the scenario. Its rooms and the proof of its walk are not written yet.
@@ -216,6 +217,9 @@ A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and 
 | `move`, `how: 'throw'` | a thing pulled back like a sling, then let go; a miss is free and shows the whole way | the same |
 | `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `low`, `middle`, `high`, `rest`; `watch` for a light, without a sound |
 
+A title names the gestures and the controls that its story needs in its own `gestures.ts`, one import for each: a game never loads those of another. `checkPictures` compares the list with the
+story. A new gesture is a file of `src/narrative/gestures/`: a component for a sheet, or a `Playing` (`parts.tsx`) for what is done in the picture itself.
+
 A move without these members is played with the plain control: one button. So a scenario can name a gesture that is not drawn yet. Each gesture works with a finger and with the
 keyboard, and has no price. After a thing is brought, only a mechanism to turn.
 
@@ -335,7 +339,7 @@ interface Picture {
 interface Seen { has(id: string): boolean; time: number } // seconds since the scene opened; 60 with reduced motion
 ```
 
-**A title** is a directory of `src/games/`: `scenario.json`, `pictures.ts`, and an `index.ts` that calls `narrativeGame`. The line `import scenario from './scenario.json' with { type: 'json' };`
+**A title** is a directory of `src/games/`: `scenario.json`, `pictures.ts`, `gestures.ts`, and an `index.ts` that calls `narrativeGame`. The line `import scenario from './scenario.json' with { type: 'json' };`
 is read by the build: the page then loads the story in one language, before the code of the game (`src/shell/build/stories.ts`, `src/shell/games.ts`). Both languages are kept offline and count in
 the weight of the game.
 

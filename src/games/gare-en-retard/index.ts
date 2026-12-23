@@ -2,6 +2,7 @@
 import { language } from '../../core/i18n';
 import { narrativeGame } from '../../narrative/game';
 import { box } from './box';
+import { gestures } from './gestures';
 import { icons, pictures } from './pictures';
 import scenario from './scenario.json' with { type: 'json' };
 
@@ -10,4 +11,4 @@ const learning = {
   en: 'Linking details that seem unrelated, doubting what looked certain, finding your way on a plan and reasoning by elimination.',
 };
 
-export default narrativeGame({ meta: { id: 'gare-en-retard', learning: learning[language] }, scenario, pictures, icons, cover: [], box });
+export default narrativeGame({ meta: { id: 'gare-en-retard', learning: learning[language] }, scenario, pictures, gestures, icons, cover: [], box });

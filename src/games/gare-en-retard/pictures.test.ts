@@ -4,13 +4,14 @@ import type { Scenario } from '../../narrative/format';
 import { ink } from '../../narrative/paint';
 import { VIEW } from '../../narrative/picture';
 import { checkPictures } from '../../narrative/testingPictures';
+import { gestures } from './gestures';
 import later, { STICKERS, TANKS, TAPS, VIEWS } from './later';
 import { CUPS, GLAZE, icons, pictures as first } from './pictures';
 import data from './scenario.json';
 
 const scenario = data as unknown as Scenario;
 const pictures = { ...first, ...later };
-checkPictures(scenario, pictures, icons);
+checkPictures(scenario, pictures, icons, gestures);
 
 const steps = scenario.scenes.flatMap(({ steps: own = [] }) => own);
 const answerOf = (id: string) => {

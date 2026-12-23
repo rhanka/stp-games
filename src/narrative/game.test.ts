@@ -7,15 +7,21 @@ import { createSession, type Session } from '../core/session';
 import { advance, createRecordingRenderer, createTestContext } from '../core/testing';
 import { all, click, installPage, page } from '../shell/testPage';
 import type { Table } from './game';
+import type { Gestures } from './parts';
 import { SAMPLE } from './testing';
 
 installPage();
 const { narrativeGame } = await import('./game');
+const [{ Beats }, { Dials }, { Discs }, { light }, { Listen }, { Order }, { reach }, { throwing }, { Turn }] = await Promise.all([
+  import('./gestures/Beats'), import('./gestures/Dials'), import('./gestures/Discs'), import('./gestures/light'), import('./gestures/Listen'), import('./gestures/Order'),
+  import('./gestures/reach'), import('./gestures/throw'), import('./gestures/Turn'),
+]);
+const gestures: Gestures = { turn: Turn, listen: Listen, light, reach, throw: throwing, dials: Dials, discs: Discs, order: Order, beats: Beats };
 const { BESIDE, fieldIn, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
 const root = page.root as unknown as Element;
 afterEach(() => render(null, root));
 
-const module = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: SAMPLE, pictures: {} });
+const module = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: SAMPLE, gestures, pictures: {} });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 const untied = (text: string) => text.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ');
 const shown = () => untied(page.root.textContent);
@@ -198,7 +204,7 @@ it('shows a new text from its first line', async () => {
 
 it.each(['reach', 'throw'] as const)('goes on in words when the picture of a gesture cannot come: %s', async (how) => {
   const mur = { kind: 'move', how, picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' }, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] };
-  const made = { ...narrativeGame({ meta: { id: 'essai', learning: '' }, pictures: {}, scenario: changed({ mur }) }), later: async () => { throw new Error('offline'); } };
+  const made = { ...narrativeGame({ meta: { id: 'essai', learning: '' }, gestures, pictures: {}, scenario: changed({ mur }) }), later: async () => { throw new Error('offline'); } };
   await open({}, undefined, made as unknown as GameModule);
   await press(name('sortir'));
   await press('La cour');
@@ -224,7 +230,7 @@ it('shows the price of a hint before it, and each rung alone', async () => {
 });
 
 it('refuses a picture of the catalogue that no player can reach', () => {
-  expect(() => narrativeGame({ meta: { id: 'x', learning: '' }, scenario: SAMPLE, pictures: {}, cover: ['monter'] })).toThrow('monter');
+  expect(() => narrativeGame({ meta: { id: 'x', learning: '' }, scenario: SAMPLE, gestures, pictures: {}, cover: ['monter'] })).toThrow('monter');
 });
 
 it('draws without its pictures, and takes a finger anywhere', () => {
@@ -246,7 +252,7 @@ const changed = (moves: object, play: object = {}, change = (_story: typeof SAMP
 it('waits for the second part of a story, says when it cannot come, and asks again', async () => {
   let isThere = false;
   const story = changed({}, { cut: ['bois'] }, (one) => { (one.scenes[3].text[0] as unknown as Record<string, unknown>).fr = 0; });
-  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: story, pictures: {} });
+  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: story, gestures, pictures: {} });
   const later = async () => {
     if (!isThere) throw new Error('offline');
     tell('essai/rest', ['La caisse est revenue.']);
@@ -269,7 +275,7 @@ it('waits for the second part of a story, says when it cannot come, and asks aga
 it('moves a thing to its place, and throws another, by the keys alone', async () => {
   const spot = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
   const made = narrativeGame({
-    meta: { id: 'essai', learning: '' }, pictures: {},
+    meta: { id: 'essai', learning: '' }, gestures, pictures: {},
     scenario: changed({
       bois: { kind: 'move', how: 'reach', ...spot, from: { x: 30, y: 24 }, finds: [{ x: 40, y: 24, name: { fr: 'Pris', en: 'Held' } }] },
       mur: { kind: 'move', how: 'throw', ...spot, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Attrapé', en: 'Caught' } }] },
@@ -315,7 +321,7 @@ it('finds under a finger the same thing in a wide box as in its own', async () =
   const pictures = { [SAMPLE.scenes[0].picture ?? '']: { draw: () => {}, spots: { [step.id]: spot } } };
   const scenario = { ...SAMPLE, scenes: SAMPLE.scenes.map((scene, i) => (i ? scene : { ...scene, picture: scene.picture ?? '' })) };
   const touchedAt = (shape: { width: number; height: number; wide: boolean }, x: number, y: number) => {
-    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, pictures });
+    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, gestures, pictures });
     const game = create(createTestContext()) as ReturnType<typeof create> & { table: Table };
     game.fit!({ ...shape, over: { left: 0, right: 0 } });
     const before = game.table.said.peek().turn;

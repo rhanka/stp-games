@@ -2,13 +2,23 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer } from '../core/testing';
 import type { Scenario } from './format';
-import { gestureOf } from './moves';
+import { controlOf, gestureOf } from './moves';
+import type { Gestures } from './parts';
 import { LEAST, type Picture, SAFE, type Seen, VIEW } from './picture';
 
-export function checkPictures(scenario: Scenario, pictures: Readonly<Record<string, Picture>>, icons: Readonly<Record<string, string>>) {
+export function checkPictures(scenario: Scenario, pictures: Readonly<Record<string, Picture>>, icons: Readonly<Record<string, string>>, gestures: Gestures) {
   const spotsOf = (key: string) => Object.entries(pictures[key].spots ?? {});
   /** A thing that hangs, flies or has arrived: src/narrative/game.ts. */
   const moves: Seen['move'][] = [undefined, { x: 60, y: 90, trail: Array.from({ length: 25 }, (_, i) => [60 + i, 90 - i] as [number, number]), there: false }, { x: 250, y: 100, trail: [[60, 90], [250, 100]], there: true }];
+
+  it('brings the gestures of its story, and no other', () => {
+    const needed = scenario.scenes.flatMap(({ steps = [] }) => steps.flatMap((step) => {
+      const gesture = gestureOf(scenario, step);
+      if (gesture) return gesture.kind === 'look' ? [] : [gesture.kind === 'search' ? gesture.how ?? 'light' : gesture.kind];
+      return (step.ask && controlOf(step.ask, scenario.play?.moves?.[step.id])) ?? [];
+    }));
+    expect(Object.keys(gestures).sort()).toEqual([...new Set(needed)].sort());
+  });
 
   it('has a picture for each scene and for each thing looked at closer, and no other', () => {
     const closer = scenario.scenes.flatMap(({ steps = [] }) => steps.flatMap((step) => {
