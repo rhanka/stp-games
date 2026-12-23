@@ -44,6 +44,8 @@ const tutorial = LESSONS.map((lesson): TutorialStep => {
   return { text, keys, start: { options: { niveau: 'facile' }, prepared: lesson }, target: targetOf(lesson), action: ACTIONS[lesson] };
 });
 
+const trips = choices(texts.trips).map((choice) => (choice.value === 'sansfin' ? { ...choice, energy: 'very-lively' as const } : choice));
+
 const meta: GameMeta = {
   id: 'asteroides',
   title: texts.title,
@@ -53,9 +55,11 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   categories: ['adresse'],
+  // The comets keep moving by themselves. A trip ends after five sectors; without an end, the next one always calls.
+  energy: 'lively',
   tutorial,
   options: [
-    { id: 'voyage', label: texts.options.trip, choices: choices(texts.trips), default: 'proche' },
+    { id: 'voyage', label: texts.options.trip, choices: trips, default: 'proche' },
     { id: 'niveau', label: texts.options.level, choices: choices(texts.levels), default: 'facile' },
     { id: 'pilotage', label: texts.options.steering, choices: choices(texts.ways), default: 'doigt' },
     { id: 'vue', label: texts.options.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
