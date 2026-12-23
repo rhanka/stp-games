@@ -42,7 +42,7 @@ export const fr = {
   part: (stored: number, total: number) => `${taille(stored)} sur ${taille(total)}`,
   remove: 'Retirer',
   removeGame: (game: string) => `Retirer ${game}`,
-  removed: (game: string) => `${game} est retiré de cet appareil. Vos notes et vos réglages restent.`,
+  removed: (game: string) => `${game} est retiré de cet appareil. Tes notes et tes réglages restent.`,
 };
 
 export type Texts = typeof fr;

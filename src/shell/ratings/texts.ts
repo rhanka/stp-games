@@ -35,7 +35,7 @@ export const fr = {
   notKept: 'Ce navigateur n’a pas pu garder ce changement : il sera perdu à la fermeture de la page.',
 
   // Catalogue
-  notErasedHere: 'Vos notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
+  notErasedHere: 'Tes notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
 };
 
 export type Texts = typeof fr;

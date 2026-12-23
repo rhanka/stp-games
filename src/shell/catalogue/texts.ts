@@ -25,15 +25,15 @@ export const fr = {
   sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
   filters: 'Montrer seulement',
   count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
-  nothing: (query: string) => `Aucun jeu ne correspond à « ${query} ». Essayez un mot plus court, ou une catégorie comme « mémoire ».`,
+  nothing: (query: string) => `Aucun jeu ne correspond à « ${query} ». Essaie un mot plus court, ou une catégorie comme « mémoire ».`,
   nothingHere: 'Aucun jeu ne correspond à ces choix.',
   showAll: 'Voir tous les jeux',
 
   // What stays on the device
-  kept: 'Vos choix restent sur cet appareil',
+  kept: 'Tes choix restent sur cet appareil',
   keptDetail: 'Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.',
   erase: 'Effacer mes choix',
-  erased: 'Vos choix sont effacés de cet appareil.',
+  erased: 'Tes choix sont effacés de cet appareil.',
 };
 
 export type Texts = typeof fr;
