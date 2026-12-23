@@ -117,6 +117,31 @@ describe('one round, two views', () => {
     }
   });
 
+  it.each([['2d', false, 0], ['3d', false, 0.18], ['2d', true, 0], ['3d', true, 0]])('is heard in %s, reduced motion %s: one sound for each move, when its disc touches the board, without a picture too', (vue, reducedMotion, after) => {
+    const heard: unknown[] = [];
+    const game = module.create(createTestContext({ meta: module.meta, options: { mode: 'duo', vue }, sound: (...sound) => heard.push(sound) }));
+    if (reducedMotion) game.render(createRecordingRenderer({ ...VIEW, reducedMotion }));
+    advance(game, 1);
+    // Nothing is drawn in this round: the sound does not wait for a picture. An empty square that turns nothing is not a move.
+    press(game, 'up');
+    press(game, 'up');
+    press(game, 'primary');
+    expect(heard).toEqual([]);
+    for (let move = 1; !game.outcome.value; move++) {
+      press(game, 'secondary');
+      press(game, 'primary');
+      expect(heard).toHaveLength(move);
+      expect(heard.at(-1)).toEqual(['move', after]);
+      for (let step = 0; step < 600 && !game.outcome.value; step++) {
+        game.update(STEP);
+        if (/^Au tour/.test(game.status.value)) break;
+      }
+      expect(heard).toHaveLength(move);
+    }
+    // The end is heard from the page: src/shell/sound/round.ts.
+    expect(heard.length).toBeGreaterThan(8);
+  });
+
   it('keeps the round, discs on their way included, when the view changes', () => {
     const game = start();
     play(game, legalMoves(initialBoard(), 0)[0].index, 0.25);

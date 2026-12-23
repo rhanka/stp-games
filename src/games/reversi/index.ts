@@ -2,7 +2,9 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, GameView, InputEvent, Outcome } from '../../core/contract';
 import type { Renderer } from '../../gl/types';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { ENTERING } from '../../gl3d/board/playback';
 import { isSettled } from '../../gl3d/board/seat';
+import { soundsOf } from '../../gl3d/board/sounds';
 import { SceneRenderer } from '../../gl3d/renderer';
 import type { Renderer3D } from '../../gl3d/types';
 import { planMove } from './ai';
@@ -11,6 +13,7 @@ import {
   applyMove,
   columnOf,
   countDiscs,
+  SIZE,
   indexOf,
   initialBoard,
   legalMoves,
@@ -124,7 +127,7 @@ class ReversiGame implements GameInstance {
   /** What the views read. The same object each time: a frame makes none. */
   private readonly shown: Scene;
   private readonly solid: View3D;
-  /** Told at each move: the 3D view, or a test. */
+  /** Told at each move: the 3D view, the sound, or a test. */
   readonly listeners = new Set<(events: readonly BoardEvent[]) => void>();
   readonly view: GameView;
   /** The place of a touch on the 2D board; reused. */
@@ -145,6 +148,9 @@ class ReversiGame implements GameInstance {
     this.solid = solid;
     if (ctx.options.vue === '2d') solid.camera.show('2d', true);
     this.listeners.add((events) => solid.show(events));
+    // One sound for a disc and those that it turns, when it touches the cloth.
+    const { sound } = ctx;
+    if (sound) this.listeners.add(soundsOf((effect) => sound(effect, this.in3D && !this.reducedMotion ? ENTERING : 0), SIZE, () => 0));
     // A change of view or two fingers never play a move.
     this.view = {
       shown: solid.camera.shown,

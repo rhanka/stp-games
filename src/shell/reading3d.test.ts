@@ -45,6 +45,12 @@ it('knows what measures each game in a room, and leaves the other games as they 
   expect(withToys.map(({ meta }) => meta.id).sort()).toEqual(ROOMS.toys);
 });
 
+/** The boards that write little: every text of their first picture, in order. The others write more than ten. */
+const WRITTEN: Readonly<Record<string, readonly string[]>> = {
+  'aligne-4': ['Glisse la table pour tourner autour de la grille.'],
+  reversi: ['Toi', 'Disque point', '2', 'Ordinateur', 'Disque losange', '2', 'Glisse la table pour tourner autour du plateau.'],
+};
+
 describe.each(named(boards))('%s, in its room', (_, module) => {
   describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
     const game = () => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
@@ -91,9 +97,9 @@ describe.each(named(boards))('%s, in its room', (_, module) => {
         const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      // The grid of Aligne 4 has no number: only the help, all of it. Reversi has it too, and three texts on each of its two plates.
-      if (module.meta.id === 'aligne-4') expect(r.texts()).toEqual(['Glisse la table pour tourner autour de la grille.']);
-      else expect(written).toBeGreaterThan(module.meta.id === 'reversi' ? 6 : 10);
+      const all = WRITTEN[module.meta.id];
+      if (all) expect(r.texts()).toEqual(all);
+      else expect(written).toBeGreaterThan(10);
     });
   });
 });
