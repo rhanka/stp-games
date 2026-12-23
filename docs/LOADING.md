@@ -181,7 +181,7 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 | Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
 | Painted pictures in the evening, with the same boxes and parts | 249.8 |
 | All of them once, with their addresses | 355.1 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces, the voice | 29.4 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 29.4 |
 | All the games, with these scripts and the 3D part once | 564.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
@@ -206,13 +206,13 @@ The games below are without the 3D part.
 | echecs | 36.3 | 18.7 |
 | ecris-et-hop | 36.0 | 23.1 |
 | envahisseurs | 26.1 | 23.4 |
-| flipper | 38.2; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.9 | 34.0 |
+| flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
 | jardin-des-nombres | 8.3 | 5.3 |
 | labyrinthe | 16.3 | 13.8 |
 | mahjong | 17.1 | 15.3 |
 | mot-mystere | 33.2 | 29.6 |
 | paires | 32.6 | 12.5 |
-| petit-saut | 69.2, for a limit of 80 | 67.8 |
+| petit-saut | 75.0, for a limit of 80 | 71.4 |
 | reversi | 25.4 | 8.8 |
 | serpent | 8.9 | 5.9 |
 | solitaire | 39.9 | 18.8 |

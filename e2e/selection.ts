@@ -10,10 +10,10 @@ export const WITNESS = 'sudoku';
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
-/** Read by nobody in the browser: the unit tests, always complete, check them. */
-const HARMLESS = /^(docs\/|[^/]+\.md$)/;
+/** Read by nobody in the browser: the documents, and the unit tests themselves, which always all run. */
+const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)/;
 /**
- * Files that may change their version alone, for a release: the release needs the proof of main, where every game is played, anyway.
+ * Files that may change their version alone, for a release: every other change since the last published version is seen beside it.
  * plan.ts gives both versions of them.
  */
 export const VERSIONED = ['package.json', 'package-lock.json'];
@@ -70,11 +70,18 @@ function withoutVersion(text: string): string | null {
   }
 }
 
-function onlyVersion({ file, before, after }: Change): boolean {
+/** Whether the file only gives another version to the project. */
+export function onlyVersion({ file, before, after }: Change): boolean {
   if (!VERSIONED.includes(file) || before === undefined || after === undefined) return false;
   const rest = withoutVersion(before);
   return rest !== null && rest === withoutVersion(after);
 }
+
+/**
+ * The files that can change without any doubt on what a run of CI proves: the site, the documents, the unit tests and the version of the project.
+ * Any other one takes part in the choice of the games, in the way they are played or in the proof itself.
+ */
+export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|public)\/|^index\.html$/.test(change.file) || onlyVersion(change);
 
 /**
  * Games whose files are used by other code than their own, read from the relative paths and the `src/games/` paths of the sources. A change

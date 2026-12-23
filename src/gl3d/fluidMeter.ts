@@ -1,11 +1,18 @@
 /** The step of a game that needs 60 pictures per second, chosen in its first frames and kept for each game. */
 import { costOf, type ImageChoice, type Level, type Meter, pageStore, QUALITY_KEY, type Store } from './quality';
 
-/**
- * From the richest to the lightest: first the scenery is kept in a still picture, then the canvas loses pixels, then the lights go. `ratio`: share of
- * the pixels of the level on each side. `cost`: what a frame takes there, beside the first step; only its order of size counts.
- */
-export const STEPS: readonly { level: Level; ratio: number; cost: number }[] = [
+export interface Step {
+  readonly level: Level;
+  /** Share of the pixels on each side. */
+  readonly ratio: number;
+  /** What a frame takes there, beside the first step; only its order of size counts. */
+  readonly cost: number;
+  /** Milliseconds of a frame that are still good enough there, when the next step would lose too much. Default: 60 pictures per second. */
+  readonly most?: number;
+}
+
+/** From the richest to the lightest: first the scenery is kept in a still picture, then the canvas loses pixels, then the lights go. */
+export const STEPS: readonly Step[] = [
   { level: 'high', ratio: 1, cost: 1 },
   { level: 'medium', ratio: 1, cost: 0.42 },
   { level: 'medium', ratio: 0.8, cost: 0.32 },
@@ -13,8 +20,6 @@ export const STEPS: readonly { level: Level; ratio: number; cost: number }[] = [
   { level: 'low', ratio: 0.62, cost: 0.17 },
   { level: 'plain', ratio: 0.62, cost: 0.12 },
 ];
-const LAST = STEPS.length - 1;
-const EASY = STEPS.findIndex(({ level }) => level === 'low');
 
 /** Milliseconds between two turns of a screen: 60 per second, unless it was seen to be slower. */
 const TURN = 1000 / 60;
@@ -83,13 +88,14 @@ const read = (store: Store | null, key: string) => {
     return null;
   }
 };
-const stepOf = (level: unknown) => Math.max(0, STEPS.findIndex((step) => step.level === level));
 /** For this visit, when the device refuses to store anything. */
 const visit = new Map<string, Kept>();
 
 export class FluidMeter implements Meter {
   image?: ImageChoice;
   private readonly key: string;
+  private readonly store: Store | null;
+  private readonly steps: readonly Step[];
   private readonly kept: Kept;
   private at: number;
   /** The step above is tried in this round. */
@@ -112,27 +118,34 @@ export class FluidMeter implements Meter {
   private total = 0;
 
   /** `most`: the level of a round that goes on in a new view. */
-  constructor(name = 'game', most?: Level, private readonly store: Store | null = pageStore()) {
+  constructor(name = 'game', most?: Level, store: Store | null = pageStore(), steps = STEPS) {
+    this.store = store;
+    this.steps = steps;
     this.key = keyOf(name);
     const { step, wait, next, room } = read(store, this.key) ?? visit.get(this.key) ?? {};
     // Nothing is taken from the other games: they may have stopped at a step for reasons of their own, and a slow device is found out in a second.
-    this.kept = typeof step === 'number' && STEPS[step]
+    this.kept = typeof step === 'number' && steps[step]
       ? { step, wait: Number(wait) || 0, next: Number(next) || 1, room: room === true }
       : { step: 0, wait: 0, next: 1, room: false };
-    this.at = Math.max(this.kept.step, stepOf(most));
+    this.at = Math.max(this.kept.step, this.first(most));
+  }
+
+  /** The richest step of a level. */
+  private first(level?: Level): number {
+    return Math.max(0, this.steps.findIndex((step) => step.level === level));
   }
 
   /** The place in `STEPS`. */
   get step(): number {
-    return this.image === 'belle' ? 0 : this.image === 'fluide' ? Math.max(EASY, this.at) : this.at;
+    return this.image === 'belle' ? 0 : this.image === 'fluide' ? Math.max(this.first('low'), this.at) : this.at;
   }
 
   get level(): Level {
-    return STEPS[this.step].level;
+    return this.steps[this.step].level;
   }
 
   get ratio(): number {
-    return STEPS[this.step].ratio;
+    return this.steps[this.step].ratio;
   }
 
   begin(): boolean {
@@ -140,7 +153,7 @@ export class FluidMeter implements Meter {
     this.end();
     this.at = kept.step;
     // Half of the way at once, until a try fails: a step that comes from a bad moment is forgotten in a few rounds. Only a step that is seen is proved.
-    const goal = Math.max(kept.next > 1 ? kept.step - 1 : kept.step >> 1, this.image === 'fluide' ? EASY : 0);
+    const goal = Math.max(kept.next > 1 ? kept.step - 1 : kept.step >> 1, this.image === 'fluide' ? this.first('low') : 0);
     if (kept.wait > 0) kept.wait--;
     else if (goal < kept.step && this.image !== 'belle' && kept.room) {
       this.at = goal;
@@ -179,7 +192,7 @@ export class FluidMeter implements Meter {
     const worked = this.worked / this.count;
     this.looks++;
     this.count = this.sum = this.longest = this.second = this.worked = 0;
-    if (mean <= SLOW * turn) {
+    if (mean <= Math.max(SLOW * turn, this.steps[this.step].most ?? 0)) {
       if (this.trying && this.frames >= PROOF) this.pass();
       return false;
     }
@@ -188,8 +201,9 @@ export class FluidMeter implements Meter {
 
   /** At once to the first step that can do, instead of one slow look after the other. */
   private lower(work: number): boolean {
-    const { step } = this;
-    if (step === LAST) return false;
+    const { step, steps } = this;
+    const last = steps.length - 1;
+    if (step === last) return false;
     const { kept } = this;
     kept.room = false;
     if (this.trying) {
@@ -197,9 +211,8 @@ export class FluidMeter implements Meter {
       this.at = kept.step;
       this.save();
     } else {
-      const share = (WANTED * turn) / work;
       let to = step + 1;
-      while (to < LAST && STEPS[to].cost > STEPS[step].cost * share) to++;
+      while (to < last && steps[to].cost > steps[step].cost * (Math.max(WANTED * turn, steps[to].most ?? 0) / work)) to++;
       this.at = kept.step = to;
       kept.wait = kept.next;
       this.save();

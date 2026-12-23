@@ -7,7 +7,9 @@ import type { Level } from '../gl3d/quality';
 export interface CountedSource {
   prototype: { frame(...args: never[]): unknown };
 }
-interface Seen { level?: Level; canvas?: { width: number; height: number } }
+interface Size { width: number; height: number }
+/** `small`: the picture of a scene that has fewer pixels than its canvas (src/gl3d/scaled.ts). */
+interface Seen { level?: Level; canvas?: Size; scene?: { small?: Size | null } | null }
 
 /** Milliseconds between two readings, and those that the longest frame is taken from. */
 const EVERY = 500;
@@ -16,7 +18,7 @@ const LOOK_BACK = 5000;
 const PAUSE = 1000;
 
 /** In the language of the page. */
-const WORDS = { fr: ['images/s', 'plus longue'], en: ['pictures/s', 'longest'] } as const;
+const WORDS = { fr: ['images/s', 'plus longue', 'scène'], en: ['pictures/s', 'longest', 'scene'] } as const;
 
 /** Numbers of the frames drawn until now, in milliseconds. */
 export function createCount() {
@@ -56,7 +58,8 @@ export function startCount(source: CountedSource): void {
     const { width, height } = seen.canvas;
     const page = document.querySelector('.stage canvas')?.getBoundingClientRect();
     const ratio = page && page.width > 0 ? ` (x${(width / page.width).toFixed(2)})` : '';
-    const [rate, worst] = WORDS[document.documentElement.lang === 'en' ? 'en' : 'fr'];
-    box.textContent = `${perSecond} ${rate}   ${worst} ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}`;
+    const small = seen.scene?.small;
+    const [rate, worst, scene] = WORDS[document.documentElement.lang === 'en' ? 'en' : 'fr'];
+    box.textContent = `${perSecond} ${rate}   ${worst} ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small && small.width < width ? `, ${scene} ${small.width} x ${small.height}` : ''}`;
   }, EVERY);
 }

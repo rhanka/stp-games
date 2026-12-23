@@ -116,13 +116,15 @@ function drawTail(r: Renderer, { paper, paperEdge }: Room): void {
 }
 
 const LABEL = { weight: 'bold' } as const;
-/** The closed bubble: a button with three dots, that rise one after the other as those of somebody who is about to speak. */
+/** The question mark of the closed bubble: its size, and how far it sways to each side. */
+export const ASKS = { size: 46, sway: 3 };
+/** The closed bubble: a button with a large question mark, that sways slowly. */
 function drawHint(r: Renderer, room: Room, { focus, pressed, time }: Shown): void {
   drawTail(r, room);
   const middle = drawIvory(r, HINT, 'ready', pressed?.kind === 'hint', focus?.kind === 'hint', 24);
   const ink = inkOf(r.theme, 'ready');
-  for (let i = 0; i < 3; i++) r.circle(THOUGHT.x + (i - 1) * 17, middle - 13 - (r.reducedMotion ? 0 : 5 * Math.max(0, Math.sin(time * 3 - i * 0.8))), 5, ink);
-  r.text(texts.idea, THOUGHT.x, middle + 15, SAID, ink, LABEL);
+  r.text('?', THOUGHT.x + (r.reducedMotion ? 0 : ASKS.sway * Math.sin(time * 2.2)), middle - 10, ASKS.size, ink, LABEL);
+  r.text(texts.idea, THOUGHT.x, middle + 24, SAID, ink, LABEL);
 }
 
 /** Around a thing, so that a white one is as clear as a red one. */

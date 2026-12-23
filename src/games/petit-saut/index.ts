@@ -2,12 +2,12 @@ import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { spoken } from '../../core/i18n';
 import { worded, type Words } from '../../core/words';
-import { SceneRenderer } from '../../gl3d/renderer';
+import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
-import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
+import { CELL, FIELD_HEIGHT, inside, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
@@ -26,6 +26,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  wide: { height: VIEW.height },
   // Carts and logs move, always more of them, and one bump ends the round.
   energy: 'very-lively',
   endless: true,
@@ -83,14 +84,15 @@ function create(ctx: GameContext): GameInstance {
   const wake = () => trail;
   const former = progress.current.tossed;
   const record = giants ? 0 : progress.current.best[data.id];
+  let layout = UPRIGHT;
   const stage = createStage(world, () => hero, wake);
   const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
-  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits });
-  const openChooser = () => createChooser({ data, look, texts, store: progress, portraits });
+  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits, layout: () => layout });
+  const openChooser = () => createChooser({ data, look, texts, store: progress, portraits, layout });
   // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
   let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
   if (chooser) progress.introduced = true;
@@ -221,6 +223,9 @@ function create(ctx: GameContext): GameInstance {
     written.value = onCard();
   }
 
+  /** The column drawn there on the row of the hero. */
+  const columnAt = (x: number) => (solid && layout.wide ? solid.columnAt(x) : within(layout.flat, x, 0).x / CELL - 0.5);
+
   function hop(direction: Direction): void {
     if (chooser) {
       answer(chooser.press(direction));
@@ -255,7 +260,7 @@ function create(ctx: GameContext): GameInstance {
       }
       swipeHandled = false;
     } else if (event.phase === 'down') {
-      const pad = padAt(event.x, event.y);
+      const pad = padAt(event.x, event.y, layout);
       gesture = { x: event.x, y: event.y, pad };
       if (pad) hop(pad);
     } else if (event.phase === 'cancel') {
@@ -269,8 +274,8 @@ function create(ctx: GameContext): GameInstance {
       const dy = event.y - y;
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
-        else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
-        else if (world.flight) hop(x < (world.flight.aim + 0.5) * CELL ? 'left' : 'right');
+        else if (canChoose() && inside(layout.choose, x, y)) choose(true);
+        else if (world.flight) hop(columnAt(x) < world.flight.aim ? 'left' : 'right');
         else hop('up');
       } else if (chooser) {
         // The shelf follows the finger: a slide to the left brings the next one.
@@ -329,6 +334,19 @@ function create(ctx: GameContext): GameInstance {
     written,
     place: data.id,
     tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
+    fit(shape) {
+      layout = layoutFor(shape);
+      solid?.fit(layout);
+      chooser?.fit(layout);
+    },
+    field() {
+      const { flat, width } = layout;
+      if (solid && !chooser) return solid.field();
+      // The heroes of the camp stand from one side to the other.
+      const [from, to] = chooser ? [0, width] : [flat.left, width - flat.left];
+      const foot = layout.wide ? layout.height : FIELD_HEIGHT;
+      return [from, 0, to, 0, to, foot, from, foot];
+    },
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
@@ -342,7 +360,7 @@ function create(ctx: GameContext): GameInstance {
       }
       if (solid) solid.drawOver(r, pressed);
       else flat!.draw(r, r.reducedMotion ? world.flight?.row ?? world.hog.row : camera, pressed);
-      if (canChoose()) drawChooseButton(r, texts);
+      if (canChoose()) drawChooseButton(r, texts, layout);
     },
     render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,
     dispose() {
@@ -354,5 +372,5 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create, scene: SceneRenderer };
+const module: GameModule = { meta, create, scene: ScaledRenderer };
 export default module;
