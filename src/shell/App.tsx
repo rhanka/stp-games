@@ -16,6 +16,7 @@ import { Button } from './components';
 import { MinutesLeft } from './learning/MinutesText';
 import { ParentsPage } from './learning/ParentsPage';
 import { t } from './learning/texts';
+import { QuietNow } from './limits/TimeText';
 import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
@@ -71,6 +72,7 @@ function Notes({ address, games }: { address: string | null; games: readonly Gam
       <UpdateNotice />
       {address && <MovedNotice address={address} />}
       <MinutesLeft />
+      <QuietNow />
       {!address && <Install />}
       {last && (
         <a class="g-slab g-last" href={gameHref(last.id)} style={{ '--g-band': bandOf(last.id) }}>
@@ -115,7 +117,7 @@ export function App({ games, version }: AppProps) {
   const current = route.value;
   if (current.page === 'catalogue') return <Catalogue games={games} version={version} />;
   if (current.page === 'search') return <SearchView games={games} />;
-  if (current.page === 'parents') return <ParentsPage />;
+  if (current.page === 'parents') return <ParentsPage games={games} />;
   const card = games.find((game) => game.meta.id === current.id);
   if (card) return <GameEntry key={card.meta.id} card={card} games={games} />;
   return (

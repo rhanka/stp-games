@@ -13,15 +13,18 @@ export interface CatalogueData {
   pictures: Record<string, Picture>;
 }
 
-/** The categories and the tag of an older game come from the shared file; what a game declares wins. */
+/** The categories, the tag and the energy of an older game come from the shared file; what a game declares wins. */
 export function toCard({ meta }: GameModule): GameCard {
-  const { id, title, summary, learning, players, weight } = meta;
+  const { id, title, summary, learning, players, endless, weight } = meta;
   const known = existingGames[id];
+  const energy = meta.energy ?? known?.energy;
   return {
     meta: {
       id, title, summary, learning, players,
       categories: meta.categories ?? known?.categories ?? [],
       educational: meta.educational ?? known?.educational ?? false,
+      ...(energy && { energy }),
+      ...(endless && { endless }),
       ...(weight && { weight }),
     },
   };

@@ -5,7 +5,7 @@ import { boardShrink, type Size } from '../src/ergo/page';
 import { isNew, type Observation, summarise } from '../src/ergo/summary';
 import { ids, type View, viewsOf } from './catalogue';
 import { FILM } from './cost';
-import { Driver, within } from './driver';
+import { Driver, settled, within } from './driver';
 import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
@@ -116,6 +116,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
       if (!next) break;
       if (Date.now() > limit) throw new Error(`stopped after ${SECONDS_FOR_OPTIONS} s, before ${next.name}=${next.value}`);
       const { name, value } = next;
+      await settled(page);
       await page.locator(`.g-choice input[name="${name}"][value="${value}"]`).tap();
       await driver.start();
       await driver.nextInput();

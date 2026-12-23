@@ -1,5 +1,6 @@
 // Order, groups and search of the catalogue: no DOM here.
 import { CATEGORIES, type Category } from '../../core/categories';
+import type { Energy, GameMeta } from '../../core/contract';
 import { t } from '../learning/texts';
 import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
@@ -7,6 +8,21 @@ import { texts } from './texts';
 
 /** A game without the tag is not educational. */
 export const isEducational = (meta: Pick<CardMeta, 'educational'>) => meta.educational ?? false;
+
+/**
+ * What the card of the game says. Without it, the more careful guess: a game of skill, or one that says nothing about itself, is
+ * lively.
+ */
+export function energyOf({ energy, categories = [] }: Pick<CardMeta, 'energy' | 'categories'>): Energy {
+  if (energy) return energy;
+  return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
+}
+
+/** The game as it is played with these options: one of them can change its level. The same object when none does. */
+export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
+  const energy = meta.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
+  return energy ? { ...meta, energy } : meta;
+}
 
 const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, label]));
 
@@ -46,10 +62,10 @@ export function matches(meta: CardMeta, query: string): boolean {
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
-/** Three educational games at most: those never played first, then those left aside for the longest time. */
-export function suggestEducational(games: readonly GameCard[], played: Preferences['played']): GameCard[] {
+/** Three of these games at most: those never played first, then those left aside for the longest time. */
+export function suggest(games: readonly GameCard[], played: Preferences['played'], accepts: (meta: CardMeta) => boolean): GameCard[] {
   return games
-    .filter(({ meta }) => isEducational(meta))
+    .filter(({ meta }) => accepts(meta))
     .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
     .slice(0, 3);
 }

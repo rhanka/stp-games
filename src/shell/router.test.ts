@@ -1,6 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { followHash, gameHref, listHref, parentsHref, parseRoute, route, searchHref } from './router';
 
+beforeEach(() => {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+});
 afterEach(() => vi.unstubAllGlobals());
 
 it('reads the game route and falls back to the catalogue', () => {

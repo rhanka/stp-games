@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { settle } from './settle';
 
 export type Route = { page: 'catalogue' } | { page: 'search' } | { page: 'parents' } | { page: 'game'; id: string };
 
@@ -29,6 +30,8 @@ export function followHash() {
   read();
   window.addEventListener('hashchange', () => {
     read();
+    // A second tap on the link would open what the new page has at the same place, such as a card of the catalogue.
+    settle();
     window.scrollTo(0, 0);
   });
 }

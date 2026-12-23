@@ -1,113 +1,131 @@
 /**
- * The same world with real volumes. One column or one row is one metre: x is the column, row n lies at z = -n.
+ * The world with real volumes. One column or one row is one metre: x is the column, row n lies at z = -n.
  * The camera follows from behind, so the directions on the screen are those of the 2D view.
  */
-import { mix, withAlpha } from '../../gl/color';
-import type { Color, Renderer, Theme } from '../../gl/types';
+import type { Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
+import { HERO_ART } from './art/heroes';
+import { drawModel, type Model, paint } from './art/model';
+import { build, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose } from './art/twin';
+import { drawSpeck } from './effects';
+import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, VIEW } from './layout';
+import { poseHero } from './motion';
 import {
-  type Block, BUMP_TIME, COLUMNS, type Direction, END_TIME, HOP_TIME, type Item, itemX, type Lane, type Meadow, type Row, rowAt,
-  type World,
+  CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
 } from './rules';
-import { createPalette, drawControls, HEADING, mixNumber, type Palette, scatter } from './view';
+import { DIVE_DEPTH, HEIGHTS, type Stage } from './stage';
+import type { Texts } from './texts';
+import { createTones, type GroundTones, type Tones } from './tones';
+import { BOLD, drawControls, drawRecord, LABEL_SIZE, scatter } from './view';
+import { LANTERN } from './worlds/shared';
+import type { Prop, WorldData } from './worlds/world';
 
 /** Rows drawn in front of the camera target and behind it. */
-const ROWS_AHEAD = 13;
+const ROWS_AHEAD = 10.6;
 const ROWS_BEHIND = 7;
-/** The target is ahead of the hedgehog, which leaves more room for what comes. */
-const LEAD = 2.5;
-const PITCH = (55 * Math.PI) / 180;
+/** The target is ahead of the hero, which leaves more room for what comes, and a little more when it runs. */
+const LEAD = 3.1;
+const RUSH = 0.7;
+/** Part of the way to the side that the camera follows. */
+const ASIDE = 0.09;
+const PITCH = (53 * Math.PI) / 180;
 const MIDDLE = (COLUMNS - 1) / 2;
 /** Ground shown on each side of the columns. */
-const SIDE = 3;
-const DISTANCE = 21;
+const SIDE = 4;
+const DISTANCE = 21.4;
 const FOV = (35 * Math.PI) / 180;
 /** Metres in view on each side of the middle, for one metre of distance. */
 const SPREAD = (Math.tan(FOV / 2) * VIEW.width) / FIELD_HEIGHT;
-/** Metres in view on each side of the middle, on a row that is `ahead` of the target. Half a metre covers its near edge. */
-export const sightAt = (ahead: number) => (DISTANCE + ahead * Math.cos(PITCH)) * SPREAD + 0.5;
+/** Metres in view on each side of the middle, on a row that is `ahead` of the target. The margin covers its near edge. */
+export const sightAt = (ahead: number) => (DISTANCE + ahead * Math.cos(PITCH)) * SPREAD + 0.5 + ASIDE * MIDDLE;
 
-const GROUND: Record<Row['kind'], number> = { meadow: 0.22, path: 0.1, stream: 0 };
-const GROUND_BOTTOM = -0.5;
-const LOG_RADIUS = 0.3;
-const LOG_TOP = 0.24;
-const BALL_RADIUS = 0.34;
+const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
 const SIGN_X = -1;
 const SIGN_Y = 1.05;
 const SIGN_BACK = 0.47;
 const SIGN_TEXT = 0.42;
 
-/** Radians to turn from the forward direction. */
-const TURN: Record<Direction, number> = { up: 0, left: Math.PI / 2, down: Math.PI, right: -Math.PI / 2 };
+/** Radians to turn a model that looks along +x. */
+export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2, right: 0 };
 
-/** Height on which the hedgehog stands. */
-const surface = (row: Row) => (row.kind === 'stream' ? LOG_TOP : GROUND[row.kind]);
-
-/** Directions of the spines over the back of the hedgehog: height above the horizon, then turn around the body. */
-const SPINES: readonly (readonly [tilt: number, turn: number])[] = [
-  ...[-1.2, -0.4, 0.4, 1.2].map((turn) => [0.15, turn] as const),
-  ...[-1.5, -0.75, 0, 0.75, 1.5].map((turn) => [0.65, turn] as const),
-  ...[-1.6, -0.5, 0.5, 1.6].map((turn) => [1.15, turn] as const),
-];
-/** All around the ball, except over its face. */
-const BALL_SPINES: readonly (readonly [tilt: number, turn: number])[] = [
-  ...[-1.9, -1.2, -0.4, 0.4, 1.2, 1.9].flatMap((turn) => [[0, turn], [0.6, turn], [-0.6, turn]] as const),
-  [1.2, 0], [1.2, 2.1], [1.2, -2.1],
-];
-
-/** Every colour of a frame, mixed once for each theme. */
-interface Colors extends Palette {
-  look: SceneLook;
-  /** Even rows, odd rows, then the same out of the columns. */
-  tiles: Record<Row['kind'], readonly [Color, Color, Color, Color]>;
-  leafDark: Color;
-  leafLight: Color;
-  petal: Color;
-  stoneLight: Color;
-  woodDark: Color;
-  woodLight: Color;
-  woodPale: Color;
-  rut: Color;
-  foam: Color;
-  ring: Color;
+interface Built {
+  model: Model;
+  shade: Prop['shade'];
+  glow: number;
 }
 
-function createColors(theme: Theme): Colors {
-  const p = createPalette(theme);
-  const tiles = (kind: Row['kind']) => {
-    const ground = p.ground[kind];
-    return [ground, p.shade(ground, 0.05), p.shade(ground, 0.16), p.shade(ground, 0.2)] as const;
-  };
+/** The models of one world, built once for the round. */
+interface Models {
+  blocks: Record<Kind, Built>;
+  carts: Map<number, Built>;
+  floats: Map<number, Built>;
+  decor: Built[];
+  sides: Built[];
+  behind: Built[];
+  far: Built[];
+  spring: Built | null;
+  lantern: Built;
+  flyer: BuiltRig;
+  hero: BuiltRig;
+}
+
+const cartKey = (size: number, kind: Kind, belt: boolean) => size * 100 + kind * 2 + (belt ? 1 : 0);
+const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
+const KIND_LIST: readonly Kind[] = [1, 2, 3];
+
+function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
+  const make = (prop: Prop): Built => ({ model: build(prop, look), shade: prop.shade, glow: prop.glow ?? 0 });
+  const carts = new Map<number, Built>();
+  const floats = new Map<number, Built>();
+  for (const belt of data.course.belts ? [false, true] : [false]) {
+    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt)));
+  }
+  for (const dives of data.course.dives ? [false, true] : [false]) {
+    for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives)));
+  }
   return {
-    ...p,
-    look: { background: theme.background, fog: { near: 25, far: 34 } },
-    tiles: { meadow: tiles('meadow'), path: tiles('path'), stream: tiles('stream') },
-    leafDark: p.shade(p.leaf, 0.2),
-    leafLight: p.light(p.leaf, 0.2),
-    petal: p.light(p.hay, 0.6),
-    stoneLight: p.light(p.stone, 0.2),
-    woodDark: p.shade(p.wood, 0.5),
-    woodLight: p.light(p.wood, 0.3),
-    woodPale: p.light(p.wood, 0.55),
-    rut: p.shade(p.ground.path, 0.14),
-    foam: p.light(p.ground.stream, 0.45),
-    ring: withAlpha(mix(p.ground.stream, theme.dark ? theme.inverse : theme.background, 0.7), 0.55),
+    blocks: { 1: make(data.blocks[1]), 2: make(data.blocks[2]), 3: make(data.blocks[3]) },
+    carts,
+    floats,
+    decor: data.decor.map(make),
+    sides: data.sides.map(make),
+    behind: data.behind.map(make),
+    far: data.far.map(make),
+    spring: data.spring ? make(data.spring) : null,
+    lantern: make(LANTERN),
+    flyer: buildRig(data.flyer.rig, look),
+    hero: buildRig(HERO_ART[hero].rig, look),
   };
 }
 
 export interface View3D {
-  /** Moves the camera, once per step of the rules. */
+  /** Moves the camera, once per step of the rules and after the stage. */
   follow(dt: number): void;
   draw(r3: Renderer3D): void;
   /** Texts and buttons over the scene. */
   drawOver(r: Renderer, pressed: Direction | null): void;
+  /** Takes another hero, before the first hop. */
+  setHero(hero: HeroId): void;
 }
 
-export function createView3D(world: World): View3D {
+export interface ViewInit {
+  data: WorldData;
+  look: Look;
+  hero: HeroId;
+  stage: Stage;
+  texts: Texts;
+  /** Furthest row of the other rounds in this world, or 0. */
+  record: number;
+}
+
+export function createView3D(world: World, init: ViewInit): View3D {
+  const { data, look, stage, texts, record } = init;
+  let { hero } = init;
+  const cubes = look === 'pixels';
   const camera = createPerspectiveCamera(VIEW, {
     area: { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT },
     target: [MIDDLE, 0, -LEAD],
@@ -116,33 +134,366 @@ export function createView3D(world: World): View3D {
     fov: FOV,
     near: 8,
     far: 45,
+    speed: 7,
   });
+  const models = buildModels(data, look, hero);
+  const pose = createPose();
+  const wings = createPose();
+  const { sun } = data.light;
+  /** Where the shadow of a thing one metre high ends. */
+  const castX = -sun[0] / sun[1];
+  const castZ = -sun[2] / sun[1];
   let theme: Theme | null = null;
-  let colors: Colors;
-  const goal = () => -(world.hog.row + LEAD);
+  let tones: Tones;
+  let scene: SceneLook;
+  const point: MutableVec3 = [0, 0, 0];
+
+  const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * ASIDE;
+  const goalZ = (rush: number) => -(world.hog.row + LEAD + RUSH * rush);
   /** Row at the target of the camera. */
   const middleRow = () => -camera.target[2];
   const firstRow = () => Math.floor(middleRow()) - ROWS_BEHIND;
-  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow()) + ROWS_AHEAD);
-  const point: MutableVec3 = [0, 0, 0];
+  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + ROWS_AHEAD));
+
+  const paintHero = () => paintRig(models.hero, tones.heroColor(HERO_ART[hero].paint));
+  const useTheme = (next: Theme) => {
+    theme = next;
+    tones = createTones(data, next);
+    scene = {
+      background: tones.sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow,
+      fog: { near: data.light.fog.near, far: data.light.fog.far, color: tones.sky },
+    };
+    const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer } = models;
+    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern];
+    if (spring) all.push(spring);
+    for (const { model } of all) paint(model, tones.colorOf);
+    paintRig(flyer, tones.colorOf);
+    paintHero();
+  };
+
+  /** Shadow of a thing on the surface at `y`: longer when it is tall, always to the lower right. */
+  const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
+    const dx = castX * height;
+    const dz = castZ * height;
+    if (cubes) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.96 + dx * 0.8, 0.008, depth * 0.96 + dz * 0.8, tones.shadow);
+    else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
+  };
+
+  const put = (r3: Renderer3D, { model, shade, glow }: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
+    if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
+    if (glow > 0) {
+      r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
+      r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+    }
+    r3.push();
+    r3.translate(x, y + raised, z);
+    if (turned) r3.rotateY(Math.PI);
+    drawModel(r3, model);
+    r3.pop();
+  };
+
+  const drawGround = (r3: Renderer3D, index: number, sight: number) => {
+    const row = rowAt(world, index);
+    const special = row.kind !== 'stream' && (row.ice || (row.kind === 'path' && row.belt));
+    const tone = tones.ground[special ? 'special' : row.kind];
+    const top = HEIGHTS[row.kind];
+    const z = -index;
+    const width = COLUMNS + SIDE * 2;
+    if (row.kind === 'meadow') {
+      // A thick lawn on a bank of earth.
+      r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank);
+      r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, tone.base);
+    } else {
+      r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base);
+    }
+    // Darker where no hop can go.
+    for (let side = -1; side <= 1; side += 2) {
+      const height = row.kind === 'meadow' ? 0.09 : top - BOTTOM;
+      r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), top - height / 2, z, SIDE, height, 1, index % 2 === 0 ? tone.side : tone.otherSide);
+    }
+    drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
+  };
+
+  const drawPattern = (r3: Renderer3D, tone: GroundTones, lane: Lane | null, index: number, y: number, sight: number) => {
+    const z = -index;
+    const { pattern, mark, other } = tone;
+    if (pattern === 'patches') {
+      for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r3.box(column, y, z, 1, 0.008, 1, other);
+    } else if (pattern === 'ruts') {
+      for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.3, COLUMNS + SIDE * 2, 0.012, cubes ? 0.125 : 0.1, mark);
+      for (let column = 0; column < COLUMNS; column++) {
+        const seed = scatter(index, column);
+        if (seed % 4 === 0) r3.box(column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
+      }
+    } else if (pattern === 'cobbles') {
+      for (let column = -1; column <= COLUMNS; column++) {
+        const seed = scatter(index, column);
+        r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : other);
+        r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
+      }
+    } else if (pattern === 'prints') {
+      for (let column = -1; column <= COLUMNS; column++) {
+        const seed = scatter(index, column);
+        if (seed % 3 === 2) continue;
+        const px = column + (seed % 7) / 12 - 0.25;
+        const pz = z + ((seed % 5) - 2) * 0.13;
+        r3.box(px, y, pz, 0.25, 0.014, 0.2, mark);
+        for (let toe = -1; toe <= 1; toe++) r3.box(px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
+      }
+    } else if (pattern === 'glass') {
+      // Slanted glints: ice is known by its marks, not by its colour alone.
+      for (let column = 0; column < COLUMNS; column++) {
+        const seed = scatter(index, column);
+        const x = column - 0.2 + (seed % 4) * 0.08;
+        for (let line = 0; line < 2; line++) {
+          const steps = line === 0 ? 4 : 2;
+          for (let step = 0; step < steps; step++) {
+            r3.box(x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
+          }
+        }
+      }
+    } else if (pattern === 'planks') {
+      // The seams of a belt move with it.
+      const drift = lane?.belt ? (((lane.velocity * world.time) % 0.5) + 0.5) % 0.5 : 0;
+      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + SIDE) + drift; x < MIDDLE + sight; x += 0.5) r3.box(x, y, z, 0.05, 0.012, 0.98, mark);
+      if (lane?.belt) {
+        for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y + 0.03, z + side * 0.46, COLUMNS + SIDE * 2, 0.1, 0.07, other);
+        const forward = lane.velocity > 0 ? 1 : -1;
+        const arrows = (((lane.velocity * world.time) % 3) + 3) % 3;
+        for (let x = MIDDLE - COLUMNS / 2 - 3 + arrows; x < MIDDLE + sight; x += 3) {
+          if (Math.abs(x - MIDDLE) > sight) continue;
+          for (let step = 0; step < 3; step++) {
+            r3.box(x + forward * (step * 0.11), y + 0.008, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+          }
+        }
+      }
+    } else if (lane) {
+      // Ripples drift with the current.
+      const drift = (((lane.velocity * world.time) % 3) + 3) % 3;
+      const thin = cubes ? 0.125 : 0.05;
+      for (let x = MIDDLE - COLUMNS / 2 - SIDE + drift; x < MIDDLE + COLUMNS / 2 + SIDE; x += 3) {
+        r3.box(x, y, z - 0.37, 0.5, 0.012, thin, mark);
+        r3.box(x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
+        r3.box(x + 1.9, y, z - 0.05, 0.25, 0.012, thin, other);
+        r3.box(x + 1.2, y, z - 0.3, 0.125, 0.012, thin, mark);
+      }
+    }
+  };
+
+  const drawMeadow = (r3: Renderer3D, meadow: Meadow, index: number, sight: number, still: boolean) => {
+    const y = HEIGHTS.meadow;
+    const z = -index;
+    if (index < 0) {
+      // Behind the start, nothing but the plants that close the way.
+      const { behind } = models;
+      for (let column = -1; column <= COLUMNS; column++) put(r3, behind[(column + 1 - index) % behind.length], column, y, z);
+      return;
+    }
+    for (let column = 0; column < COLUMNS; column++) {
+      const block = meadow.blocks[column];
+      if (block) {
+        put(r3, models.blocks[block], column, y, z);
+        continue;
+      }
+      if (column === meadow.spring || column === meadow.lantern) continue;
+      const seed = scatter(index, column);
+      if (seed % 3 !== 0) continue;
+      const { model } = models.decor[seed % models.decor.length];
+      r3.push();
+      r3.translate(column - 0.25 + ((seed % 5) * 0.5) / 4, y, z - 0.25);
+      drawModel(r3, model);
+      r3.pop();
+    }
+    if (meadow.spring >= 0 && models.spring) {
+      // It bends under the hero, then swings back.
+      const { hop } = world.hog;
+      const thrown = hop && hop.fromRow === index && hop.toRow === index + 2 && !still ? Math.min(1, hop.elapsed / hop.time) : 1;
+      const tall = 1 + 0.35 * Math.sin(thrown * Math.PI * 5) * (1 - thrown);
+      cast(r3, meadow.spring, y, z, models.spring.shade[0], models.spring.shade[1], models.spring.shade[2]);
+      r3.push();
+      r3.translate(meadow.spring, y, z);
+      r3.scale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
+      drawModel(r3, models.spring.model);
+      r3.pop();
+    }
+    if (meadow.lantern >= 0 && !world.gathered.has(index)) {
+      const sway = still ? 0 : Math.sin(stage.clock * 2.2 + index);
+      cast(r3, meadow.lantern, y, z, 0.4, 0.4, 0.4);
+      r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
+      r3.push();
+      r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
+      // The cubes stay on their grid.
+      if (!cubes) r3.rotateY(0.35 * sway);
+      drawModel(r3, models.lantern.model);
+      r3.pop();
+    }
+    // Both sides are closed. The milestone takes the place of a bush.
+    const { sides, far } = models;
+    if (!hasSign(index)) put(r3, sides[scatter(index, 21) % sides.length], -1, y, z);
+    put(r3, sides[scatter(index, 34) % sides.length], COLUMNS, y, z);
+    // Taller things stand further out, and only the far rows are wide enough to show them.
+    const out = COLUMNS / 2 + 1.9;
+    if (sight > out + 0.1) {
+      if (scatter(index, 55) % 3 !== 0) put(r3, far[scatter(index, 13) % far.length], MIDDLE - out - 0.2, y, z);
+      if (scatter(index, 89) % 3 !== 0) put(r3, far[scatter(index, 8) % far.length], MIDDLE + out + 0.2, y, z);
+    }
+  };
+
+  const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
+    const z = -index;
+    const y = HEIGHTS[lane.kind];
+    const backwards = lane.velocity < 0;
+    const { gait = 0 } = data;
+    const { items } = lane;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const built = item.cargo
+        ? models.carts.get(cartKey(item.size, item.cargo, lane.belt))
+        : models.floats.get(floatKey(item.size, item.dive !== null));
+      if (!built) continue;
+      // The far rows are wider than the course, so an item can show again one loop further.
+      for (let turn = -1; turn <= 1; turn++) {
+        const x = itemX(lane, item, world.time) + turn * lane.loop;
+        if (Math.abs(x - MIDDLE) > sight + item.size / 2 + 0.35) continue;
+        if (item.cargo) {
+          // Animals walk with heavy steps, each at its own moment.
+          const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
+          put(r3, built, x, y, z, backwards, step);
+        } else {
+          drawFloat(r3, built, item, x, z, backwards, still, i);
+        }
+      }
+    }
+  };
+
+  const drawFloat = (r3: Renderer3D, built: Built, item: Item, x: number, z: number, backwards: boolean, still: boolean, i: number) => {
+    const depth = depthOf(item, world.time);
+    if (depth < 1) {
+      const { hog } = world;
+      const ridden = !hog.hop && -z === hog.row && Math.abs(hog.x - x) < item.size / 2 + 0.2 && !world.end;
+      const bob = still ? 0 : Math.sin(stage.clock * 1.8 + i * 1.7 - z) * 0.012 - (ridden ? 0.05 * Math.max(0, 1 - stage.moment.landed * 3) : 0);
+      put(r3, built, x, bob - depth * DIVE_DEPTH, z, backwards);
+    }
+    if (!item.dive) return;
+    // Bubbles all around before it goes: seen without colours, and long enough to leave.
+    const left = item.dive.period - DIVE.under - sinceDive(item, world.time);
+    if (left > DIVE.warn || left < -DIVE.under + DIVE.rise) return;
+    for (let bubble = 0; bubble < 6; bubble++) {
+      const phase = (world.time * 2.4 + bubble * 0.37) % 1;
+      const side = bubble % 2 === 0 ? 1 : -1;
+      const size = 0.05 + 0.1 * phase;
+      r3.box(x + ((bubble - 2.5) * item.size) / 6, 0.03 + phase * 0.12, z + side * 0.4, size, size, size, tones.specks.drop, cubes ? 0 : size / 2.2);
+    }
+  };
+
+  const drawSign = (r3: Renderer3D, index: number) => {
+    const wood = tones.bank;
+    r3.box(SIGN_X, SIGN_Y / 2, -index - SIGN_BACK, 0.1, SIGN_Y, 0.08, wood);
+    r3.push();
+    r3.translate(SIGN_X, SIGN_Y, -index - SIGN_BACK);
+    r3.rotateX(-PITCH);
+    r3.box(0, 0, 0, 0.96, 0.58, 0.07, wood, cubes ? 0 : 0.03);
+    r3.box(0, 0, 0.02, 0.84, 0.46, 0.07, r3.theme.raised);
+    r3.pop();
+  };
+
+  /** A ribbon of two tones on the ground behind the best row, with a small flag at both ends. */
+  const drawRibbon = (r3: Renderer3D) => {
+    const z = -(record + 0.5);
+    const y = Math.max(HEIGHTS[rowAt(world, record).kind], HEIGHTS[rowAt(world, record + 1).kind]);
+    for (let i = 0; i < COLUMNS * 2; i++) r3.box(i / 2 - 0.25, y + 0.012, z, 0.5, 0.02, 0.125, i % 2 === 0 ? tones.specks.star : tones.bank);
+    for (let side = -1; side <= 1; side += 2) {
+      const x = MIDDLE + side * (COLUMNS / 2 + 0.05);
+      r3.box(x, y + 0.45, z, 0.06, 0.9, 0.06, tones.bank);
+      r3.box(x + 0.2, y + 0.75, z, 0.36, 0.26, 0.04, tones.specks.star);
+    }
+  };
+
+  const drawHero = (r3: Renderer3D, still: boolean) => {
+    stage.look(still);
+    const { place, moment } = stage;
+    const { facing } = world.hog;
+    const z = -place.row;
+    if (moment.water) {
+      const size = 0.5 + 0.25 * moment.end;
+      r3.cylinder(place.x, 0.012, z, size, 0.012, tones.specks.ring);
+      r3.cylinder(place.x, 0.02, z, size * 0.72, 0.012, tones.specks.ring);
+    } else {
+      // Smaller in the air, and on a log, whose top is narrow.
+      const spread = Math.max(0.25, 0.68 - place.lift * 0.25);
+      cast(r3, place.x + castX * place.lift * 0.5, place.under, z, spread, spread * 0.85, 0.35);
+    }
+    poseHero(pose, hero, moment);
+    r3.push();
+    r3.translate(place.x, place.ground + place.lift, z);
+    // Once the round is over, the face is turned to the camera.
+    r3.rotateY(moment.end >= 0 ? TURN[facing] + (END_TURN[facing] - TURN[facing]) * Math.min(1, moment.end * 2) : TURN[facing]);
+    drawRig(r3, models.hero, pose);
+    r3.pop();
+  };
+
+  const drawAir = (r3: Renderer3D) => {
+    const { count, size, fall, drift } = data.air;
+    const { clock } = stage;
+    const near = middleRow() - 4;
+    for (let i = 0; i < count; i++) {
+      const seed = scatter(i, 3) / 97;
+      // Each one goes round a box that follows the camera, without a jump: the box moves by whole turns.
+      const high = 3.2;
+      const y = high - ((((clock * fall + seed * high * 7) % high) + high) % high);
+      const across = ((((clock * drift + i * 1.37) % 13) + 13) % 13) - 2.5;
+      const along = near + ((((i * 2.71 - near) % 13) + 13) % 13);
+      const sway = Math.sin(clock * 1.1 + i * 2.4) * 0.3;
+      r3.box(across + sway, y + 0.3, -along, size, size, size, tones.air);
+    }
+    const { height, speed, flap, size: grown } = data.flyer;
+    const span = 26;
+    const x = ((clock * speed + 4) % span) - 8;
+    if (x > 14) return;
+    const row = Math.floor((clock * speed + 4) / span) * 5;
+    const z = -(middleRow() + ((row * 3) % 8) - 2 + Math.sin(clock * 0.7));
+    resetPose(wings);
+    wings.limb.roll = -0.75 * Math.sin(clock * flap);
+    cast(r3, x + castX * height * 0.6, HEIGHTS.meadow, z, 0.3 * grown, 0.4 * grown, 0.1);
+    r3.push();
+    r3.translate(x, height + Math.sin(clock * 1.7) * 0.2, z);
+    r3.rotateY(0.25 * Math.cos(clock * 0.7));
+    r3.scale(grown);
+    drawRig(r3, models.flyer, wings);
+    r3.pop();
+  };
+
+  // Kept: a closure made in the frame loop would be one more object for each picture.
+  let brush: Renderer3D;
+  const drawOne = (kind: Parameters<typeof drawSpeck>[3], x: number, y: number, z: number, size: number, left: number) =>
+    drawSpeck(brush, tones.specks, cubes, kind, x, y, z, size, left);
 
   return {
-    follow: (dt) => camera.follow(MIDDLE, 0, goal(), dt),
+    follow: (dt) => camera.follow(goalX(), 0, goalZ(stage.rush), dt),
+    setHero(next) {
+      hero = next;
+      models.hero = buildRig(HERO_ART[hero].rig, look);
+      if (theme) paintHero();
+    },
     draw(r3) {
-      if (r3.theme !== theme) {
-        theme = r3.theme;
-        colors = createColors(theme);
-      }
-      if (r3.reducedMotion) camera.moveTo(MIDDLE, 0, goal());
-      r3.begin(camera, colors.look);
+      if (r3.theme !== theme) useTheme(r3.theme);
+      const still = r3.reducedMotion;
+      if (still) camera.moveTo(goalX(), 0, goalZ(0));
+      r3.begin(camera, scene);
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
-        drawGround(r3, colors, row, index);
-        if (row.kind === 'meadow') drawMeadow(r3, colors, row, index);
-        else drawLane(r3, colors, row, index, world.time, sightAt(index - middleRow()));
-        if (hasSign(index)) drawSign(r3, colors, index);
+        const sight = sightAt(index - middleRow());
+        drawGround(r3, index, sight);
+        if (row.kind === 'meadow') drawMeadow(r3, row, index, sight, still);
+        else drawLane(r3, row, index, sight, still);
+        if (hasSign(index)) drawSign(r3, index);
       }
-      drawHero(r3, colors, world);
+      if (record > 0 && record >= firstRow() && record < lastRow()) drawRibbon(r3);
+      drawHero(r3, still);
+      if (still) return;
+      drawAir(r3);
+      brush = r3;
+      stage.effects.each(drawOne);
     },
     drawOver(r, pressed) {
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
@@ -151,261 +502,19 @@ export function createView3D(world: World): View3D {
         project(camera, SIGN_X + SIGN_TEXT, SIGN_Y, z, point);
         const right = point[0];
         // The letters follow the size of the board, near or far.
-        if (project(camera, SIGN_X, SIGN_Y, z, point)) {
-          r.text(String(index), point[0], point[1], right - point[0], r.theme.text, { weight: 'bold' });
+        // Half a board is still read: only one that is fully out has no number.
+        if (project(camera, SIGN_X, SIGN_Y, z, point) || point[0] > -20) {
+          r.text(String(index), point[0], point[1], Math.max(LABEL_SIZE, right - point[0]), r.theme.text, BOLD);
         }
       }
+      if (record > 0 && project(camera, COLUMNS - 1, 0.3, -(record + 0.5), point)) drawRecord(r, texts, record, point[1]);
       drawControls(r, world, pressed);
     },
   };
 }
 
-function drawGround(r3: Renderer3D, c: Colors, row: Row, index: number): void {
-  const tiles = c.tiles[row.kind];
-  const odd = index % 2 === 0 ? 0 : 1;
-  const top = GROUND[row.kind];
-  const y = (top + GROUND_BOTTOM) / 2;
-  const height = top - GROUND_BOTTOM;
-  r3.box(MIDDLE, y, -index, COLUMNS, height, 1, tiles[odd]);
-  // Darker ground where no hop can go.
-  for (let side = -1; side <= 1; side += 2) {
-    r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), y, -index, SIDE, height, 1, tiles[2 + odd]);
-  }
-}
-
-function drawBlock(r3: Renderer3D, c: Colors, block: Block, x: number, y: number, z: number): void {
-  r3.shadow(x + 0.06, y, z, 1, 0.9);
-  if (block === 'bush') {
-    r3.box(x, y + 0.24, z, 0.82, 0.48, 0.74, c.leaf, 0.2);
-    r3.box(x - 0.04, y + 0.52, z - 0.02, 0.54, 0.36, 0.5, c.leafLight, 0.17);
-    r3.box(x + 0.22, y + 0.5, z + 0.18, 0.1, 0.1, 0.1, c.petal);
-    r3.box(x - 0.24, y + 0.34, z + 0.34, 0.1, 0.1, 0.1, c.petal);
-    r3.box(x + 0.08, y + 0.28, z + 0.34, 0.1, 0.1, 0.1, c.petal);
-  } else if (block === 'stone') {
-    r3.box(x - 0.05, y + 0.2, z, 0.7, 0.42, 0.62, c.stone, 0.16);
-    r3.box(x + 0.24, y + 0.12, z + 0.14, 0.38, 0.26, 0.38, c.stoneLight, 0.11);
-  } else {
-    r3.cylinder(x, y + 0.2, z, 0.31, 0.4, c.wood);
-    r3.cylinder(x, y + 0.41, z, 0.27, 0.03, c.woodPale);
-    r3.cylinder(x, y + 0.43, z, 0.12, 0.02, c.wood);
-  }
-}
-
-function drawMeadow(r3: Renderer3D, c: Colors, meadow: Meadow, index: number): void {
-  const y = GROUND.meadow;
-  const z = -index;
-  for (let column = 0; column < COLUMNS; column++) {
-    const block = meadow.blocks[column];
-    if (block) {
-      drawBlock(r3, c, block, column, y, z);
-      continue;
-    }
-    const seed = scatter(index, column);
-    const x = column - 0.25 + (seed % 20) / 40;
-    if (seed % 3 === 0) {
-      for (let blade = -1; blade <= 1; blade++) r3.cone(x + blade * 0.08, y + 0.08, z - 0.25, 0.04, blade === 0 ? 0.2 : 0.14, c.leaf);
-    } else if (seed % 7 === 1) {
-      r3.box(x, y + 0.07, z - 0.25, 0.03, 0.14, 0.03, c.leaf);
-      r3.box(x, y + 0.17, z - 0.25, 0.15, 0.06, 0.15, c.petal, 0.03);
-      r3.box(x, y + 0.2, z - 0.25, 0.06, 0.05, 0.06, c.pumpkin);
-    }
-  }
-  // A hedge closes both sides. The sign takes the place of a bush.
-  if (!hasSign(index)) r3.box(-1, y + 0.25, z, 0.8, 0.5, 0.86, c.leafDark, 0.2);
-  r3.box(COLUMNS, y + 0.25, z, 0.8, 0.5, 0.86, c.leafDark, 0.2);
-}
+/** Three quarters towards the camera. */
+const END_TURN: Record<Direction, number> = { up: -0.9, down: -0.9, left: Math.PI + 0.9, right: -0.9 };
 
 /** Every tenth row, on both kinds of ground. */
 const hasSign = (index: number) => index > 0 && index % 10 === 0;
-
-function drawSign(r3: Renderer3D, c: Colors, index: number): void {
-  r3.box(SIGN_X, SIGN_Y / 2, -index - SIGN_BACK, 0.09, SIGN_Y, 0.06, c.wood);
-  r3.push();
-  r3.translate(SIGN_X, SIGN_Y, -index - SIGN_BACK);
-  r3.rotateX(-PITCH);
-  r3.box(0, 0, 0, 0.94, 0.56, 0.06, c.wood, 0.03);
-  r3.box(0, 0, 0.02, 0.84, 0.46, 0.06, r3.theme.raised);
-  r3.pop();
-}
-
-function drawLane(r3: Renderer3D, c: Colors, lane: Lane, index: number, time: number, sight: number): void {
-  const forward = lane.velocity > 0 ? 1 : -1;
-  const z = -index;
-  const y = GROUND[lane.kind];
-  if (lane.kind === 'path') {
-    for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.27, COLUMNS + SIDE * 2, 0.012, 0.07, c.rut);
-  } else {
-    // Ripples drift with the current.
-    const drift = (((lane.velocity * time) % 2) + 2) % 2;
-    for (let x = MIDDLE - COLUMNS / 2 - SIDE + drift; x < MIDDLE + COLUMNS / 2 + SIDE; x += 2) {
-      r3.box(x, y, z - 0.36, 0.4, 0.02, 0.04, c.foam);
-      r3.box(x + 1, y, z + 0.38, 0.32, 0.02, 0.04, c.foam);
-    }
-  }
-  const { items } = lane;
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    // The far rows are wider than the course, so an item can show again one loop further.
-    for (let turn = -1; turn <= 1; turn++) {
-      const x = itemX(lane, item, time) + turn * lane.loop;
-      if (Math.abs(x - MIDDLE) > sight + item.size / 2 + 0.35) continue;
-      if (lane.kind === 'path') drawCart(r3, c, item, x, y, z, forward);
-      else drawLog(r3, c, item, x, z);
-    }
-  }
-}
-
-function drawCart(r3: Renderer3D, c: Colors, item: Item, x: number, y: number, z: number, forward: 1 | -1): void {
-  const { size } = item;
-  r3.shadow(x, y, z, size + 0.25, 0.95);
-  r3.box(x, y + 0.27, z, size, 0.16, 0.6, c.wood, 0.05);
-  // The shaft shows which way the cart rolls.
-  r3.box(x + forward * (size / 2 + 0.12), y + 0.22, z, 0.3, 0.07, 0.07, c.woodDark);
-  r3.sphere(x + forward * (size / 2 + 0.28), y + 0.22, z, 0.07, c.woodDark);
-  for (let end = -1; end <= 1; end += 2) {
-    for (let side = -1; side <= 1; side += 2) {
-      r3.push();
-      r3.translate(x + end * (size / 2 - 0.3), y + 0.17, z + side * 0.34);
-      r3.rotateX(Math.PI / 2);
-      r3.cylinder(0, 0, 0, 0.17, 0.08, c.woodDark);
-      r3.cylinder(0, side * 0.03, 0, 0.08, 0.06, c.woodPale);
-      r3.pop();
-    }
-  }
-  const top = y + 0.35;
-  if (item.cargo === 'hay') {
-    r3.box(x, top + 0.2, z, size - 0.16, 0.42, 0.56, c.hay, 0.16);
-    r3.box(x - size * 0.22, top + 0.2, z, 0.06, 0.44, 0.58, c.woodLight, 0.02);
-    r3.box(x + size * 0.22, top + 0.2, z, 0.06, 0.44, 0.58, c.woodLight, 0.02);
-  } else if (item.cargo === 'pumpkins') {
-    const count = Math.max(2, Math.floor(size / 0.6));
-    for (let i = 0; i < count; i++) {
-      const cx = x - size / 2 + 0.36 + (i * (size - 0.72)) / (count - 1);
-      r3.push();
-      r3.translate(cx, top + 0.18, z);
-      r3.scale(1, 0.82, 1);
-      r3.sphere(0, 0, 0, 0.26, c.pumpkin);
-      r3.pop();
-      r3.box(cx, top + 0.42, z, 0.06, 0.12, 0.06, c.leaf);
-    }
-  } else {
-    const side = (size - 0.3) / 2;
-    for (let end = -1; end <= 1; end += 2) {
-      const cx = x + end * (side / 2 + 0.05);
-      r3.box(cx, top + 0.19, z, side, 0.38, 0.5, c.woodLight, 0.03);
-      r3.box(cx, top + 0.19, z, side - 0.1, 0.12, 0.53, c.woodPale);
-    }
-  }
-}
-
-function drawLog(r3: Renderer3D, c: Colors, item: Item, x: number, z: number): void {
-  const length = item.size;
-  r3.push();
-  r3.translate(x, LOG_TOP - LOG_RADIUS, z);
-  r3.rotateZ(Math.PI / 2);
-  r3.cylinder(0, 0, 0, LOG_RADIUS, length, c.wood);
-  // Paler wood at both ends, with a ring.
-  r3.cylinder(0, 0, 0, LOG_RADIUS * 0.82, length + 0.03, c.woodPale);
-  r3.cylinder(0, 0, 0, LOG_RADIUS * 0.4, length + 0.05, c.wood);
-  r3.pop();
-  r3.box(x - length * 0.12, LOG_TOP - 0.01, z - 0.04, length * 0.5, 0.03, 0.05, c.woodLight);
-  r3.box(x + length * 0.2, LOG_TOP - 0.02, z + 0.1, length * 0.3, 0.03, 0.04, c.woodLight);
-}
-
-function drawSpine(r3: Renderer3D, c: Colors, tilt: number, turn: number, reach: number, length: number): void {
-  r3.push();
-  r3.rotateY(turn);
-  r3.rotateX(Math.PI / 2 - tilt); // from the vertical down to the back
-  r3.cone(0, reach + length / 2, 0, 0.075, length, c.spines);
-  r3.pop();
-}
-
-/** Stands on the origin of the group and looks along -z. */
-function drawHedgehog(r3: Renderer3D, c: Colors): void {
-  for (let side = -1; side <= 1; side += 2) {
-    r3.box(side * 0.13, 0.04, -0.13, 0.12, 0.08, 0.16, c.face, 0.04);
-    r3.box(side * 0.13, 0.04, 0.14, 0.12, 0.08, 0.16, c.face, 0.04);
-    r3.sphere(side * 0.16, 0.42, -0.2, 0.07, c.face);
-    r3.sphere(side * 0.1, 0.33, -0.39, 0.035, c.ink);
-  }
-  r3.push();
-  r3.translate(0, 0.28, 0.03);
-  r3.push();
-  r3.scale(1, 0.88, 1.12);
-  r3.sphere(0, 0, 0, 0.29, c.spines);
-  r3.pop();
-  for (let i = 0; i < SPINES.length; i++) drawSpine(r3, c, SPINES[i][0], SPINES[i][1], 0.22, 0.2);
-  r3.pop();
-  r3.sphere(0, 0.25, -0.24, 0.19, c.face);
-  r3.box(0, 0.22, -0.42, 0.12, 0.11, 0.14, c.face, 0.05);
-  r3.sphere(0, 0.25, -0.5, 0.05, c.ink);
-}
-
-/** Rolled up and safe, centred on the origin of the group, its sleepy face towards +z. */
-function drawBall(r3: Renderer3D, c: Colors): void {
-  r3.sphere(0, 0, 0, 0.29, c.spines);
-  // The spines of the ball point away from the face, which is on the other side of a turn of PI.
-  r3.push();
-  r3.rotateY(Math.PI);
-  for (let i = 0; i < BALL_SPINES.length; i++) drawSpine(r3, c, BALL_SPINES[i][0], BALL_SPINES[i][1], 0.22, BALL_RADIUS - 0.16);
-  r3.pop();
-  r3.sphere(0, 0.02, 0.16, 0.18, c.face);
-  for (let side = -1; side <= 1; side += 2) r3.box(side * 0.07, 0.07, 0.33, 0.07, 0.02, 0.03, c.ink);
-  r3.sphere(0, 0, 0.34, 0.04, c.ink);
-}
-
-function drawHero(r3: Renderer3D, c: Colors, world: World): void {
-  const { hog, end } = world;
-  const row = rowAt(world, hog.row);
-  if (end) {
-    const t = r3.reducedMotion ? 1 : 1 - (1 - end.elapsed / END_TIME) ** 2;
-    r3.push();
-    if (end.cause === 'water') {
-      const size = 0.45 + 0.3 * t;
-      r3.cylinder(hog.x, 0.01, -hog.row, size, 0.02, c.ring);
-      r3.cylinder(hog.x, 0.02, -hog.row, size * 0.75, 0.02, c.ring);
-      r3.translate(hog.x, 0.12 + 0.12 * (1 - t), -hog.row);
-    } else {
-      // The ball rolls to the near side of the path while the cart waits, and makes one full turn.
-      const forward = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
-      const x = Math.min(COLUMNS - 1, Math.max(0, hog.x + forward * 0.35 * t));
-      const z = -hog.row + 0.72 * t;
-      const ground = mixNumber(surface(row), Math.max(surface(row), surface(rowAt(world, hog.row - 1))), t);
-      r3.shadow(x, ground, z, 0.8, 0.8);
-      r3.translate(x, ground + BALL_RADIUS, z);
-      r3.rotateZ(-forward * t * Math.PI * 2);
-    }
-    // Tilted back a little: the face looks at the camera.
-    r3.rotateX(-0.6);
-    drawBall(r3, c);
-    r3.pop();
-    return;
-  }
-  let { x } = hog;
-  let z = -hog.row;
-  let ground = surface(row);
-  /** Row under the hedgehog, which receives its shadow. */
-  let under = row;
-  let lift = 0;
-  if (hog.hop) {
-    const { fromRow, fromX, toRow, toX, elapsed } = hog.hop;
-    const t = r3.reducedMotion ? 1 : Math.min(1, elapsed / HOP_TIME);
-    x = mixNumber(fromX, toX, t);
-    z = -mixNumber(fromRow, toRow, t);
-    ground = mixNumber(surface(rowAt(world, fromRow)), surface(rowAt(world, toRow)), t);
-    under = rowAt(world, t < 0.5 ? fromRow : toRow);
-    lift = Math.sin(Math.PI * t) * 0.4;
-  } else if (hog.bump !== null && !r3.reducedMotion) {
-    const nudge = Math.sin((Math.PI * hog.bump) / BUMP_TIME) * 0.12;
-    x += HEADING[hog.facing][0] * nudge;
-    z += HEADING[hog.facing][1] * nudge;
-  }
-  // Smaller in the air, and on a log, whose top is narrow.
-  const spread = (under.kind === 'stream' ? 0.55 : 0.8) - lift * 0.5;
-  r3.shadow(x, surface(under) + 0.005, z, spread, spread);
-  r3.push();
-  r3.translate(x, ground + lift, z);
-  r3.rotateY(TURN[hog.facing]);
-  drawHedgehog(r3, c);
-  r3.pop();
-}

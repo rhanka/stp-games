@@ -2,8 +2,9 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
 import type { Renderer3D } from '../gl3d/types';
 import type { Category } from './categories';
+import type { Energy } from './energy';
 
-export type { Category, ReadonlySignal, Renderer, Renderer3D };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 export type InputEvent =
@@ -23,6 +24,8 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
+  energy?: Energy;                  // src/core/energy.ts; by category when missing
+  endless?: boolean;                // losing is the only end; the game then says when it is at rest
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -46,7 +49,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string }[];
+  choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -67,6 +70,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
+  atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   dispose(): void;

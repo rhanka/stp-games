@@ -76,7 +76,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     querySelector: (selector: string) => (page.open !== null && selector.includes(page.open) ? {} : null),
   });
   const location = { hash, reload: vi.fn() };
-  const globals = { window: { scrollY: 0 }, document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
+  const globals = { window: Object.assign(new EventTarget(), { scrollY: 0 }), document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
   /** Gives the globals to this tab, then runs. Two tabs never run in the same turn here. */
   const enter = async (run: () => void = () => {}) => {
     for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);

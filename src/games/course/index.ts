@@ -21,6 +21,8 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   categories: ['adresse'],
+  // Speed, with other karts all around.
+  energy: 'very-lively',
   options: [
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },

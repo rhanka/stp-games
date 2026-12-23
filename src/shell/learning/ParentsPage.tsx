@@ -1,7 +1,10 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
 import { useHold } from '../hold';
+import { LimitsPage } from '../limits/LimitsPage';
+import { LimitsPanel } from '../limits/LimitsPanel';
 import { catalogueHref, parentsHref } from '../router';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { learning } from './store';
@@ -17,19 +20,22 @@ export function openSettings() {
 }
 
 /** The settings, behind the question for adults. Leaving the page closes them. */
-export function ParentsPage() {
+export function ParentsPage({ games }: { games: readonly GameCard[] }) {
   useHold();
   const [open, setOpen] = useState(() => answered);
   useEffect(() => {
     answered = false;
   }, []);
+  /** The page to adjust the limits takes the place of the settings: the question is not asked again on the way back. */
+  const [view, setView] = useState<'settings' | 'adjust' | 'back'>('settings');
   const texts = t().settings;
+  if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
       <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
       <h1>{texts.title}</h1>
       <p class="lead">{texts.intro}</p>
-      {open ? <SettingsPanel /> : (
+      {open ? <SettingsPanel back={view === 'back'} onAdjust={() => setView('adjust')} /> : (
         <>
           <h2>{texts.question}</h2>
           <Unlock onUnlock={() => setOpen(true)} />
@@ -42,7 +48,8 @@ export function ParentsPage() {
   );
 }
 
-function SettingsPanel() {
+/** `back` is true on the way back from the page to adjust the limits. */
+function SettingsPanel({ back, onAdjust }: { back: boolean; onAdjust(): void }) {
   const state = onDay(learning.state.value, Date.now());
   const { settings } = state;
   const texts = t().settings;
@@ -50,7 +57,9 @@ function SettingsPanel() {
   const id = useId();
   const first = useRef<HTMLInputElement>(null);
   // The question that had the focus is gone.
-  useEffect(() => first.current?.focus(), []);
+  useEffect(() => {
+    if (!back) first.current?.focus();
+  }, []);
 
   const save = (part: Partial<Settings>) => {
     learning.set(part);
@@ -60,6 +69,8 @@ function SettingsPanel() {
   return (
     <>
       {!learning.kept.value && <p class="notice" role="alert">{texts.notKept}</p>}
+      <h2>{texts.mode}</h2>
+      <p>{texts.modeIntro}</p>
       <label class="switch">
         <input ref={first} type="checkbox" checked={settings.on} onChange={(event) => save({ on: event.currentTarget.checked })} />
         {texts.on}
@@ -77,6 +88,8 @@ function SettingsPanel() {
       <p>{texts.earning(REAL_ROUND.active, REAL_ROUND.acted)}</p>
       <p>{texts.unchecked}</p>
       <p class="saved" role="status">{news}</p>
+
+      <LimitsPanel back={back} onAdjust={onAdjust} />
 
       <h2>{texts.now}</h2>
       <ul class="rules">

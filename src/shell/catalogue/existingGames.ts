@@ -1,12 +1,14 @@
 /**
- * Categories, pictures and educational tags of the games written before the contract had them, in one place, so that
+ * Categories, pictures, educational tags and energy of the games written before the contract had them, in one place, so that
  * their directories do not change. A newer game declares them itself; what a game declares always wins over this file.
  */
-import type { Action, Category, CoverRound, GameCover } from '../../core/contract';
+import type { Action, Category, CoverRound, Energy, GameCover } from '../../core/contract';
 
 interface ExistingGame {
   categories: readonly Category[];
   educational: boolean;
+  /** Missing when the game declares it. */
+  energy?: Energy;
   cover: GameCover;
 }
 
@@ -34,6 +36,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['reflexion'],
     // Seeing the threats of the other player and planning a double one is reasoning, and nothing depends on speed.
     educational: true,
+    energy: 'calm',
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 8, size: 336 },
@@ -49,6 +52,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['adresse'],
     // Mostly aiming and reflexes: the angles are felt, not worked out.
     educational: false,
+    energy: 'lively',
     cover: {
       area: { x: 0, y: 56, size: 360 },
       play({ press, wait }) {
@@ -77,6 +81,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['reflexion'],
     // Every capture has to be calculated several moves ahead, with all the time needed.
     educational: true,
+    energy: 'calm',
     cover: {
       options: { opponent: 'duo' },
       area: { x: 0, y: 40, size: 336 },
@@ -99,6 +104,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['reflexion'],
     // Comparing moves and guessing the plan of the other player is reasoning, with all the time needed.
     educational: true,
+    energy: 'calm',
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 46, size: 328 },
@@ -117,6 +123,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['calcul', 'reflexion'],
     // Every move is an addition or a multiplication.
     educational: true,
+    energy: 'calm',
     cover: {
       area: { x: 20, y: 64, size: 321 },
       play({ press, wait }) {
@@ -133,6 +140,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['memoire', 'cartes'],
     // Trains the memory, and each card teaches a word to read.
     educational: true,
+    energy: 'calm',
     cover: {
       seed: 2,
       area: { x: 0, y: 74, size: 360 },
@@ -162,6 +170,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['reflexion'],
     // Corners and mobility reward planning, with all the time needed.
     educational: true,
+    energy: 'calm',
     cover: {
       options: { mode: 'duo' },
       area: { x: 0, y: 80, size: 360 },
@@ -178,6 +187,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     categories: ['adresse', 'reflexion'],
     // Mostly speed and reflexes on a grid.
     educational: false,
+    energy: 'lively',
     cover: {
       seed: 12,
       area: { x: 130, y: 190, size: 200 },

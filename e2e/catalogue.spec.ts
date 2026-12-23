@@ -1,5 +1,6 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
 import type { Page } from '@playwright/test';
+import { settled } from './driver';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
 
@@ -53,9 +54,12 @@ test.describe('catalogue on a phone', () => {
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(new URL(page.url()).hash).toBe('');
     await page.goto('./#/jeu/briques');
+    await expect(page.getByRole('heading', { level: 1, name: 'Briques du jardin' })).toBeVisible();
+    await settled(page);
     await pin(page, 'Briques du jardin').tap();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(titles(page).nth(1)).toHaveText('Briques du jardin');
+    await settled(page);
 
     await page.getByRole('button', { name: 'Changer l’ordre' }).tap();
     await page.getByRole('button', { name: 'Monter Briques du jardin' }).tap();
