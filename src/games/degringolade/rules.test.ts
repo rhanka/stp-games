@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { trackOf } from './circuits';
+import './testCircuit';
 import { createMind, think } from './rivals';
 import { createRace, isOver, step } from './rules';
 import { CHARGE, type Command, COUNT, giveBoost, type Level, LEVELS, type Race, stageOf } from './state';

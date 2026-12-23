@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARIS_POINTS } from '../../cities/places/parisPoints';
 import { PARIS } from '../../cities/places/paris';
 import { trackOf } from './circuits';
+import './testCircuit';
 import { pathOfPlace } from './world';
 import { between, HALF, placeAt, read, roadAt, sideAt } from './track';
 
