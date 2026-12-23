@@ -147,7 +147,7 @@ export function chart() {
       p.push([X(W[0] + Math.cos(g) * d), W[1] + Math.sin(g) * d]);
       q.push([X(W[0] + Math.cos(g + wd / d) * (d + wd)), W[1] + Math.sin(g + wd / d) * (d + wd)]);
     }
-    S.fill([[...p, ...q.reverse()]], a % 2 ? hex('bfe9e4') : gold, a % 2 ? 0.7 : 0.9);
+    S.fill([[...p, ...q.reverse()]], a % 2 ? hex('bfe9e4') : gold, a % 2 ? 0.4 : 0.58);
   }
   S.circle(X(W[0]), W[1], 0.46, deep);
   for (const [q, wd] of [
@@ -1093,7 +1093,13 @@ export function scene({
   // lower third
   for (const s of [0, 1]) sling(w, s, { top: hex('b5483f'), line: hex('ffd98a'), wood: steel, brass, rope: hex('e9efe6') });
   shoulders(w, { mat: M.iron, color: steel });
-  for (const [x, z, s, c] of [[-4.62, 13.75, 0.95, 'ff7a6a'], [-4.62, 14.75, 0.7, 'ffb04a'], [3.82, 13.75, 0.9, 'c77dff'], [3.82, 14.8, 0.7, 'ff6fae']]) coralTree(w, r, x, 0.42, z, s, hex(c), x + z, 0.4);
+  for (const [x, z, s, c] of [
+    [-4.62, 13.75, 0.95, 'ff7a6a'],
+    [-4.62, 14.75, 0.7, 'ffb04a'],
+    [3.82, 13.75, 0.9, 'c77dff'],
+    [3.82, 14.8, 0.7, 'ff6fae'],
+  ])
+    coralTree(w, r, x, 0.42, z, s, hex(c), x + z, 0.4);
   for (const [s, a] of [
     [-1, 0],
     [1, 1],
@@ -1245,7 +1251,9 @@ export function scene({
   for (const s of [-1, 1]) lampDisc(w, -0.4 + s * 3.37, 14.75, 0.19, '58c6e8', s < 0 ? 0.9 : 0);
   lampDisc(w, -0.4, 20.35, 0.26, 'ff9a4a', 0.85);
   const B = [-1.35, 0, 11.1];
-  ball(w, ...B, { trail: null, glow: 0.34, color: hex('dfe8ee') });
+  // in deep water the ball carries its own light, over a dark disc: it must be the brightest thing of the lower half
+  w.sprites.push({ at: [B[0], 0.03, B[2]], r: 0.95, c: [0.0, 0.03, 0.06], a: 0.7, pow: 1.1, add: false });
+  ball(w, ...B, { trail: null, glow: 0.55, color: hex('f6fafa') });
   if (trail)
     for (let i = 1; i < 12; i++) {
       const p = [B[0] + 0.17 * i, 0.36, B[2] + 0.36 * i];
@@ -1282,4 +1290,5 @@ export const shot = (px = 1.2, o = {}, map = 1536) => {
   console.log(im.stats, 'scale', pose.scale.toFixed(1));
   return im;
 };
-if (process.argv[1]?.endsWith('twenty-thousand-leagues.mjs')) png(shot(Number(process.argv[2] ?? 1.2), { shallows: process.argv[4] === 'shallows' }), process.argv[3] ?? 'twenty-thousand-leagues.png');
+if (process.argv[1]?.endsWith('twenty-thousand-leagues.mjs'))
+  png(shot(Number(process.argv[2] ?? 1.2), { shallows: process.argv[4] === 'shallows' }), process.argv[3] ?? 'twenty-thousand-leagues.png');

@@ -266,7 +266,7 @@ Limits: 100 ms to reach a goal at calm, 33 at classic; 9 stories told in 10 at c
 to 5 min; no ball kept, no ball stopped.
 
 **Result of 22 December 2026** (m): 24 rounds for each player and level, stories told and median length of a round. 239,000 drops, none kept; 1440 rounds, no ball
-stopped; median scores from 439 to 826.
+stopped; median scores from 448 to 826.
 
 | Table | Calm child | Calm adult | Classic child | Classic adult | Quick adult | Quick fan | Shortest time to reach a goal: calm, classic |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -275,7 +275,7 @@ stopped; median scores from 439 to 826.
 | Eighty Days | 100 %, 100 s | 100 %, 97 s | 88 %, 140 s | 88 %, 106 s | 71 %, 161 s | 79 %, 107 s | 150, 67 ms |
 | The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
-| The Book of Tales | 100 %, 84 s | 100 %, 65 s | 71 %, 128 s | 96 %, 107 s | 33 %, 92 s | 83 %, 96 s | 183, 67 ms |
+| The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
 | The Nine Worlds | 100 %, 91 s | 100 %, 82 s | 75 %, 135 s | 96 %, 94 s | 67 %, 106 s | 96 %, 99 s | 167, 67 ms |
 | From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
@@ -577,8 +577,9 @@ at the far wall. The lamps of the scene are the salon and the pearl; jellyfish o
 rises; behind, the hum of the engines, then nothing but bubbles.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
-1954: not one of them here. The ball under water keeps a light of its own (`glow` 0.34 and a halo): without it, it would be the darkest thing. The wall of the ramp
-must not pass x 4.2: the launcher is behind it.
+1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,
+and the arms of the whirlpool on the floor stay at half strength: without it, it would be the darkest thing. The wall of the ramp must not pass x 4.2: the launcher
+is behind it.
 
 ### 10.3 Le Tour du monde en 80 jours · Around the World in Eighty Days
 
@@ -625,8 +626,10 @@ with the clock: nobody is ever late. At the very end it turns back by one flap: 
 | Snow and sledge, move | (5.9, 5) | slope of 1.2, sledge with a small sail | `f4f7fa`, wood |
 
 **Light.** Clear sun from the right, blue morning shade, no lamp. **Sounds, for later.** `steam`, `rail-joint` in the rhythm of the train, `gong` long and low,
-`paddle`, `flap` of the calendar, one bell of a clock for the end. **Traps.** No balloon: it is not in the book. People of the countries crossed are not shown as
-decoration: only places, animals and vehicles are. The canvas moves only between two steps.
+`paddle`, `flap` of the calendar, one bell of a clock for the end.
+
+**Traps.** No balloon: it is not in the book. People of the countries crossed are not shown as decoration: only places, animals and vehicles are. The canvas moves
+only between two steps.
 
 ### 10.4 L’Odyssée · The Odyssey
 
@@ -669,8 +672,10 @@ enough to miss, never enough to lose.
 | Argos the dog, moves | on `dog` | lying, 1.2 long; he lifts his head and sends the ball back | fur `b8a48a` |
 
 **Light.** Noon from the right, white stone sends light back under everything; one lamp, the fire of the cave. **Sounds, for later.** `wind` two breaths that differ,
-`lyre` three notes, `stone-roll`, `axe` twelve small bells that rise, waves behind. **Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The
-wind changes its *drawing* first, its force 400 ms later. The row of axes hides the ball under rings: they are open at the top.
+`lyre` three notes, `stone-roll`, `axe` twelve small bells that rise, waves behind.
+
+**Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The wind changes its *drawing* first, its force 400 ms later. The row of axes hides the
+ball under rings: they are open at the top.
 
 ### 10.5 Les Mille et Une Nuits · The Thousand and One Nights
 
@@ -716,8 +721,10 @@ touches nothing still arrives somewhere good.
 | Egg and nest, move | (-2.75, 9.9) | dome of 0.8, 1.2 high, in twigs | ceramic `f4ead6`, straw |
 
 **Light.** Moon from the right, blue; the warm lights are the terrace, the cave and the windows. **Sounds, for later.** `sign` three notes, `stone-door`, `carpet`
-cloth in the wind, `lid`, `crack`, crickets behind. **Traps.** No spirit comes out of the lamp: smoke only. The princess of the tale has her own name in Galland and
-does not appear. No letters are drawn on the tiles or the carpet.
+cloth in the wind, `lid`, `crack`, crickets behind.
+
+**Traps.** No spirit comes out of the lamp: smoke only. The princess of the tale has her own name in Galland and does not appear. No letters are drawn on the tiles
+or the carpet.
 
 ### 10.6 Le Livre des contes · The Book of Tales
 
@@ -762,8 +769,10 @@ cottage with a lit window.
 | Musicians, move | `donkey` `hound` `cat` `rooster` | flat figures of 0.65, asleep on a step until they are hit | paper, four tones |
 
 **Light.** A reading lamp above: warm in the middle, dark around, as in a bedroom. The moon and the windows of the scenery are cut out and lit from behind. **Sounds,
-for later.** `page` paper that turns, `latch`, `pebble` a drop, one voice for each animal, all four together at the end. **Traps.** The dwarfs, fairies and
-princesses of films have names and dresses of their own: none here. The wolf is chased, not killed. A paper figure hit by the ball hops; it never tears.
+for later.** `page` paper that turns, `latch`, `pebble` a drop, one voice for each animal, all four together at the end.
+
+**Traps.** The dwarfs, fairies and princesses of films have names and dresses of their own: none here. The wolf is chased, not killed. A paper figure hit by the ball
+hops; it never tears.
 
 ### 10.7 Les Neuf Mondes · The Nine Worlds
 
@@ -811,9 +820,10 @@ for 120 ms.
 | Thor's goat, moves | on `goat` | lowers its horns and sends the ball back | fur `d9d2c6` |
 
 **Light.** Cold and green from above, one warm point at the anvil, one blue at the well. **Sounds, for later.** `hammer` a clear strike, `ice` a crack that travels,
-`bridge` seven notes, `horn`, wind behind. **Traps.** No runic letters: several of them have been taken over by hate groups; pictures say more to a child anyway. The
-hammer is the one of the texts, short in the handle: not the square block and the leather strap of comics and films. The ice is light: lamps need their dark ring
-here more than anywhere.
+`bridge` seven notes, `horn`, wind behind.
+
+**Traps.** No runic letters: several of them have been taken over by hate groups; pictures say more to a child anyway. The hammer is the one of the texts, short in
+the handle: not the square block and the leather strap of comics and films. The ice is light: lamps need their dark ring here more than anywhere.
 
 ### 10.8 De la Terre à la Lune · From the Earth to the Moon
 
@@ -859,8 +869,10 @@ off the lower edge, a wire brings it back to Earth and the Moon goes up again in
 
 **Light.** The Moon itself is the key light: when it comes down, the shadows shorten (direction from (0, 0.72, -0.69) to (0, 0.95, -0.3) in 600 ms); drawn again once
 at the end of the move, as a new `still` key. **Sounds, for later.** `furnace`, `ring` three times rising, `gun` deep and round, never sharp, `crater` a soft drum,
-silence on the Moon. **Traps.** The three seconds in the gun are part of the story, not a countdown: rings, no numbers. While the Moon is down it hides the far third
-of the table: allowed only because the single ball is on it. No face on the Moon, no rocket: a shell and a gun.
+silence on the Moon.
+
+**Traps.** The three seconds in the gun are part of the story, not a countdown: rings, no numbers. While the Moon is down it hides the far third of the table:
+allowed only because the single ball is on it. No face on the Moon, no rocket: a shell and a gun.
 
 ### 10.9 Alice au pays des merveilles · Alice in Wonderland
 
@@ -907,9 +919,10 @@ and its shadow changes with it.
 | Hedgehog, moves | on `hedgehog` | rolls up and sends the ball back | fur `8a6a4a` |
 
 **Light.** Sun of the late afternoon from the left, grass that sends green light back, no lamp. **Sounds, for later.** `drink`, `bite`, `flap`, `cup` on its saucer,
-`card` paper that falls, a wood pigeon behind. **Traps.** Alice is not drawn, nor the Queen, nor the Cat: the player is Alice. If a cat is added one day, take the
-tabby of the first pictures, not the striped one of a film. The view must say why a ball bounced on the door: the knob shakes and the arrow of the bottle lights up
-again.
+`card` paper that falls, a wood pigeon behind.
+
+**Traps.** Alice is not drawn, nor the Queen, nor the Cat: the player is Alice. If a cat is added one day, take the tabby of the first pictures, not the striped one
+of a film. The view must say why a ball bounced on the door: the knob shakes and the arrow of the bottle lights up again.
 
 ### 10.10 Le Livre de la jungle · The Jungle Book
 
@@ -956,8 +969,10 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 | River | under the right lane | running water, two stones | water `4f8f86` |
 
 **Light.** Low sun from the right through the leaves, green shade; the pot is the lamp, and the torches glow. **Sounds, for later.** `scale` a dry slide, `chatter`
-monkeys, `flame`, `growl` low and short, frogs and drops behind. **Traps.** The monkeys have no king, Kaa is not a villain and nobody sings: those come from a film
-of 1967. The tiger is chased with fire and light, never burnt. Leaves around the frame must not cover the lanes.
+monkeys, `flame`, `growl` low and short, frogs and drops behind.
+
+**Traps.** The monkeys have no king, Kaa is not a villain and nobody sings: those come from a film of 1967. The tiger is chased with fire and light, never burnt.
+Leaves around the frame must not cover the lanes.
 
 ## 11. Distance from known tables
 

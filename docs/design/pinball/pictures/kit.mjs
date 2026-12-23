@@ -305,15 +305,40 @@ export function lantern(w, x, y, z, s = 1, light = hex('ffc766')) {
   w.scale(s);
   w.use(M.brass, hex('dba94e'), 3);
   const lathe = (points, sides = 14, crease = 0.3) => w.lathe(0, 0, 0, points, sides, crease);
-  lathe([[0.19, 0], [0.19, 0.05], [0.13, 0.09], [0.13, 0.12]]);
-  lathe([[0.15, 0.4], [0.16, 0.43], [0.06, 0.53], [0.055, 0.58], [0, 0.59]]);
+  lathe([
+    [0.19, 0],
+    [0.19, 0.05],
+    [0.13, 0.09],
+    [0.13, 0.12],
+  ]);
+  lathe([
+    [0.15, 0.4],
+    [0.16, 0.43],
+    [0.06, 0.53],
+    [0.055, 0.58],
+    [0, 0.59],
+  ]);
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + 0.6;
     w.cylinder(Math.cos(a) * 0.125, 0.26, Math.sin(a) * 0.125, 0.014, 0.3, 6, 0.004);
   }
-  tube(w, Array.from({ length: 9 }, (_, i) => [0.13 * Math.cos((i * Math.PI) / 8), 0.5 + 0.2 * Math.sin((i * Math.PI) / 8), 0]), 0.012, 5);
+  tube(
+    w,
+    Array.from({ length: 9 }, (_, i) => [0.13 * Math.cos((i * Math.PI) / 8), 0.5 + 0.2 * Math.sin((i * Math.PI) / 8), 0]),
+    0.012,
+    5,
+  );
   w.use(M.glow, light, 0, 1.6);
-  lathe([[0.09, 0.12], [0.105, 0.24], [0.085, 0.38], [0, 0.4]], 12, -1);
+  lathe(
+    [
+      [0.09, 0.12],
+      [0.105, 0.24],
+      [0.085, 0.38],
+      [0, 0.4],
+    ],
+    12,
+    -1,
+  );
   w.pop();
   w.sprites.push({ at: [x, y + 0.26 * s, z], r: 1.5 * s, c: [1, 0.6, 0.22], a: 0.5, pow: 2, bias: 1.2 });
 }
