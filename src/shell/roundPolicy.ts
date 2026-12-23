@@ -10,6 +10,8 @@ import { t } from './learning/texts';
 import { closedTitle, closureOf, isFromLimits } from './limits/closure';
 import { usesGift } from './limits/limits';
 import { createLimitPolicy } from './limits/policy';
+import { rememberResults } from './results/store';
+import { planStart } from './startPlan';
 
 export interface RoundRules {
   policy: SessionPolicy;
@@ -62,5 +64,9 @@ export function combineRules(store: LearningStore, meta: GameMeta, options: Opti
 
 export function createRoundRules(meta: GameMeta, options: Options): RoundRules {
   const { policy, minutes } = combineRules(learning, meta, options);
-  return { policy: combinePolicies(rememberRounds, policy), minutes };
+  const place = () => {
+    const { part, level } = planStart(meta, options.peek());
+    return part && { part: options.peek()[part.id], level: level ? options.peek()[level.id] : '' };
+  };
+  return { policy: combinePolicies(rememberRounds, rememberResults(place), policy), minutes };
 }
