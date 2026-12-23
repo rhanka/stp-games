@@ -138,6 +138,7 @@ jobs:
         env:
           STEPS: check
 
+  # The types and the build, as in CI.
   check:
     needs: [build, proof]
     if: ${{ needs.proof.outputs.run == '' }}
