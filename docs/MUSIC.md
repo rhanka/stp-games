@@ -1,7 +1,7 @@
 # Music and sounds
 
 Everything heard is computed on the device with Web Audio: no audio file, no dependency, no network call. The code is in `src/audio/`,
-loaded apart after the first tap of a round with the sound on. `src/shell/sound/` connects it to the rounds.
+loaded apart when a round starts with some sound on, and kept offline with the app. `src/shell/sound/` connects it to the rounds.
 
 | File | Holds |
 | --- | --- |
@@ -9,50 +9,55 @@ loaded apart after the first tap of a round with the sound on. `src/shell/sound/
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
-| `mixer.ts` | Volumes, compressor, ceiling, stop without a click |
+| `engine.ts` | The whole of it for the shell: a world, its tension, pause, end, effects |
+| `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
-| `shell/sound/sound.ts` | Loads the engine, mutes it, stops it with the page |
-| `shell/sound/round.ts` | Follows a session: opening, tension, pause, end, effects |
+| `shell/sound/worlds.ts` | The world of each game, one line each |
+| `shell/sound/settings.ts` | What the player chose |
+| `shell/sound/sound.ts` | Loads the engine, and decides when it can be heard: gestures, pauses, hidden page, calls |
+| `shell/sound/round.ts` | Follows a session: opening, tension, pause, end |
+| `shell/sound/SoundControls.tsx` | The button, and the choice of Music and Effects |
 
-## What a game declares
+## What a game has
 
-```ts
-music: { mood: 'dynamic' },                          // 'dynamic', 'thoughtful' or 'calm'
-music: { mood: 'thoughtful', world: 'horloge' },     // a world by its id
-```
-
-Nothing is mandatory. Without `music`, the first line that fits the categories of the game decides:
-
-| Category | Mood | World |
-| --- | --- | --- |
-| Adresse | dynamic | Saute-ruisseau |
-| Calcul | thoughtful | La petite horloge |
-| Cartes, Mémoire | calm | Au coin du feu |
-| Réflexion | thoughtful | Jardin d’hiver |
-| None | calm | Au coin du feu |
-
-Two optional members make the sound follow a game more closely:
+The music of a game is one line of `src/shell/sound/worlds.ts`: its id and a world. A game without a line is silent, and shows no button for the
+sound. The game itself declares nothing. Two optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
-  faster. Example: the lap in `src/games/course/`, the pieces left in `src/games/echecs/`. Without it, the music varies by itself.
-- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `win`. Call it when its cause
-  becomes visible, never for something that is only heard. `soundOf`, in `src/gl3d/board/sounds.ts`, gives the effect of a list of `BoardEvent`.
+  faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut. Without it, the music varies by itself.
+- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`. A second argument
+  gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
 
-A game without any call still answers: a light tap when an input changes the status, and a pickup when the score rises in a lively game.
-Do not play the end of the round: the shell does.
+Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the
+strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
+Do not play the end of the round: the shell does. The seconds that a session runs unseen make no sound, and neither does a tutorial.
+
+An effect that comes again and again gets softer, down to a third of its level, and is itself again after some seconds. The bumpers go through the notes of a
+small tune, so that a long rally is not one note repeated.
+
+| Games | World | Effects |
+| --- | --- | --- |
+| Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
+| Petit Saut | Saute-ruisseau | Hop, lantern, closed way, end |
+| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
+| Aligne 4, Reversi | Jardin d’hiver | Not yet |
+| Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
+| Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
+| Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
+| Course | La fanfare des lampions | Not yet |
 
 ## The worlds
 
 All five are original compositions, written for this project directly in the score format. No existing work, theme or recording was
 transcribed or imitated.
 
-| World | Id | Mood | Character | Source |
-| --- | --- | --- | --- | --- |
-| Saute-ruisseau | `ruisseau` | dynamic | Plucked tune that hops, G major, 112 | Original, stp-games |
-| La fanfare des lampions | `fanfare` | dynamic | Horns and marimba, light street-band drums, F major, 126 | Original, stp-games |
-| Jardin d’hiver | `jardin` | thoughtful | Slow piano over a pad, D major, 66 | Original, stp-games |
-| La petite horloge | `horloge` | thoughtful | Two regular voices that answer each other, C major, in three, 92 | Original, stp-games |
-| Au coin du feu | `coin-du-feu` | calm | Slow waltz, piano and harp, B flat major, 80 | Original, stp-games |
+| World | Id | Character | Source |
+| --- | --- | --- | --- |
+| Saute-ruisseau | `ruisseau` | Plucked tune that hops, G major, 112 | Original, stp-games |
+| La fanfare des lampions | `fanfare` | Horns and marimba, light street-band drums, F major, 126 | Original, stp-games |
+| Jardin d’hiver | `jardin` | Slow piano over a pad, D major, 66 | Original, stp-games |
+| La petite horloge | `horloge` | Two regular voices that answer each other, C major, in three, 92 | Original, stp-games |
+| Au coin du feu | `coin-du-feu` | Slow waltz, piano and harp, B flat major, 80 | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
@@ -62,24 +67,41 @@ a modern edition or a recording, and give its title, composer and dates in the t
 - The round opens with a short introduction, then the sections of `form` follow each other for ever. Each time through, `turns` moves
   the key. No eight bars come back identical within ten minutes.
 - Every change waits for the next beat. The notes are written about a quarter of a second ahead, so the wait is one beat at most, plus that.
-- In a pause, only the tracks marked `murmur` go on, quietly, for eight bars. Then the music sleeps until the player comes back.
-- A win, a loss and any other end have their own figure. The loss is gentle and ends on the major chord, as the others do.
+- A pause is a fade of 0.24 s, then nothing: no note, no timer, no node left in the graph, and the audio hardware rests 0.4 s after the touch.
+  The music goes on from the start of the bar that was heard.
+- To go from 2D to 3D and back is the same round: the music does not notice. A round that starts again starts its music again.
+- A win, a loss and any other end have their own figure. The loss is gentle and ends on the major chord, as the others do. With the music
+  off and the effects on, two short effects take their place.
 - A round stopped by the educational mode, or left, fades out.
+- An update of the app waits for the catalogue: it never cuts a round, nor its music.
 
-## Comfort
+## When it is heard
 
-- Nothing is created, loaded or played before a tap, a click or a key of the player.
-- One button of the bar cuts everything in one tap. It is also in the pause panel and, with both volumes, at the end of the catalogue.
-- The choices stay on the device, in the `localStorage` entry `stp-games.sound`: `{ version: 1, muted, music, effects }`.
-- A hidden, frozen or closed page stops at once. The music comes back with the next tap, not by itself.
+- Nothing is created or loaded before a round starts, which is always a gesture of the player.
+- A hidden, frozen or closed page is silent at once, without the fade.
+- A call, or anything else that takes the sound away, stops the context: its state is no longer `running` (`interrupted` on an iPhone), and
+  `navigator.audioSession`, where it exists, says the same. The round is then paused. The system may start the context again by itself after the call:
+  it is put back to rest. Only "Reprendre" brings the music back.
+- When the engine cannot be loaded, or without Web Audio, the round goes on in silence. The next round, or the next return from a pause, tries again.
+
+## What the player chooses
+
+- The sound is on at the first visit, and soft: around -30 dB under full scale, the effects a little above the music. A tablet at half volume then
+  stays under a conversation. The device has its own volume, so there is no slider: music and effects are on or off.
+- One round button at the top of the page of a game, before the first note, turns everything off, or on again as it was. "Musique" and "Bruitages" are apart in
+  "Réglages" on that page, and in the sheet of the pause, right under "Reprendre". The bar of a round has no button of its own: Pause is already there,
+  silent at once, and the choices are one touch further.
+- The choices stay on the device, in the `localStorage` entry `stp-games.sound`: `{ version: 1, muted, music, effects }`, three booleans.
+- Silence is never lost. An entry that cannot be read, or that another version wrote, means silence unless it says otherwise. Another tab can add silence, never
+  take it away. When the storage is cleared elsewhere, the open tab writes its choice again.
 - Where the browser has `navigator.audioSession` (Safari), the sound is declared `ambient`: it respects the silent switch of the phone
   and mixes with the music of the player. Other browsers do not tell a page that the phone is silent.
-- A page cannot know that a screen reader is speaking. The tutorial therefore has no music at all, only effects.
+- A page cannot know that a screen reader is speaking. The tutorial therefore makes no sound at all.
 
 ## Add a world
 
 1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start.
-2. Add it to `WORLDS` in `src/audio/worlds/index.ts`. The first world of a mood is the default of that mood.
+2. Add it to `WORLDS` and `WorldId` in `src/audio/worlds/index.ts`, then name it in `src/shell/sound/worlds.ts` for the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.
 5. Add a line to the table above, with the source. Then listen to it, on a phone too: the tests cannot tell whether it is pleasant.
@@ -114,4 +136,7 @@ context follows the specification with a simpler detector, so its levels are clo
 
 Each sound is computed once, in slices of a few milliseconds, then played as a buffer: a note costs one source and one gain.
 The echo is part of the sample. One compressor serves everything. A world holds about fifty samples, and the previous ones are forgotten.
-The audio hardware rests twelve seconds after the last round. The load on a real phone is not measured yet.
+The audio hardware rests during a pause, and twelve seconds after the end of a round. On a desktop computer, a world is made in 60 to 130 ms, its longest sample in 26 ms; one
+picture is drawn between two slices. The load on a real phone is not measured yet.
+
+`e2e/sound.spec.ts` listens to a round in a browser: level of the music, silence of the pause, change of view, no connection.
