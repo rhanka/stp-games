@@ -27,6 +27,8 @@ export interface Layout {
 }
 
 const [KEY, GAP] = [54, 6];
+/** Of the row under an upright board: each button has the room of its word, and the undo that of its arrow too. */
+const SHARES: Readonly<Record<ButtonId, number>> = { map: 0.18, again: 0.25, undo: 0.32, hint: 0.25 };
 /** Of the buttons at each side of a flat screen, with their margin. */
 const SIDE = 118;
 /** 44 px and 12 px on a phone of 568 x 320. In a lesson the bar is above the stage, which is then lower still. */
@@ -38,13 +40,19 @@ const cardIn = (width: number, height: number, wide: number, key: number): Box =
 export function layoutOf({ width, height, wide, over }: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
   const card = cardIn(width, height, 300, KEY);
   if (!wide) {
-    const key = (width - 8 - 3 * GAP) / 4;
+    const room = width - 8 - 3 * GAP;
+    let x = 4;
+    const next = (id: ButtonId): Box => {
+      const box = { x, y, width: room * SHARES[id], height: KEY };
+      x += box.width + GAP;
+      return box;
+    };
     const y = height - KEY - 2;
     return {
       wide, low: false, size: 16, width, height, card,
       head: { x: 8, y: 2, width: width - 16, height: 40 },
       board: { x: 4, y: 46, width: width - 8, height: y - 8 - 46 },
-      buttons: Object.fromEntries(BUTTONS.map((id, i) => [id, { x: 4 + i * (key + GAP), y, width: key, height: KEY }])) as Record<ButtonId, Box>,
+      buttons: Object.fromEntries(BUTTONS.map((id) => [id, next(id)])) as Record<ButtonId, Box>,
     };
   }
   const low = over.left > 0 ? over.left > 0.35 * height : width > 2.1 * height;

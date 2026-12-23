@@ -52,6 +52,15 @@ describe('stars', () => {
 const PHONES = [[740, 360], [640, 360], [568, 320]].flatMap(([width, height]) => [false, true].map((lesson) => ({ name: `${width}x${height}${lesson ? ' lesson' : ''}`, ...placeWide({ width: width - 24, height: height - 24 - (lesson ? 60 : 0) }, 540, null, !lesson) })));
 
 describe('layout', () => {
+  it('leaves the room of the arrow and of the word of the undo on an upright phone', () => {
+    const { map, again, undo, hint } = upright.buttons;
+    // 78 with the widest of the letters seen, those of the pictures of the checks.
+    expect(undo.width).toBeGreaterThanOrEqual(78 + 2 * 10);
+    expect(Math.min(again.width, hint.width)).toBeGreaterThanOrEqual(62 + 2 * 8);
+    expect(map.x).toBe(4);
+    expect(Math.max(...[map, again, undo, hint].map((box) => box.x + box.width))).toBeCloseTo(upright.width - 4);
+  });
+
   it('has buttons of 44 px and letters of 12 px on a phone held flat', () => {
     for (const { name, scale, shape } of PHONES) {
       const layout = layoutOf(shape);
