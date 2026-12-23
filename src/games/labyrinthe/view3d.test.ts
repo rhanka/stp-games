@@ -11,7 +11,7 @@ import module from './index';
 import { cellCentre, FIELD_HEIGHT, HEDGE, HUD_HEIGHT, mazeLayout, padButton, VIEW } from './layout';
 import { cellIndex, createWorld, isOpen, LEVELS, queueDirection, stepWorld, type LevelId, type Maze, type World } from './rules';
 import { drawScene, paletteFor } from './view';
-import { createView3D, gardenCamera, HEIGHTS } from './view3d';
+import { createView3D, gardenCamera, HEIGHTS, LIGHT_HEIGHT } from './view3d';
 
 const { meta } = module;
 const create = (seed: number, vue: string, niveau = 'facile') =>
@@ -157,10 +157,10 @@ describe('3D view', () => {
       const z = row - (rows - 1) / 2;
       for (const x of [-(cols - 1) / 2, 0, (cols - 1) / 2]) {
         // The heart of a light; moths fly higher. The ray to the eye has to be over the leaves before the hedge in front.
-        project(camera, x, 0.3, z, at);
+        project(camera, x, LIGHT_HEIGHT, z, at);
         expect(pickGround(camera, at[0], at[1], over, HEIGHTS.leaves)).toBe(true);
         expect(over[2] - z).toBeLessThan(0.5 - HEDGE / 2);
-        project(camera, x + 0.34, 0.3, z, aside);
+        project(camera, x + 0.34, LIGHT_HEIGHT, z, aside);
         expect((aside[0] - at[0]) * CSS).toBeGreaterThan(5);
       }
     }
@@ -382,6 +382,7 @@ describe('picture of the catalogue', () => {
       const [xs, ys]: number[][] = [[], []];
       for (const call of r.calls) {
         if (call.method === 'poly' && colors.some((color) => same(color, call.args[1]))) {
+          if (call.args[0][1] < HUD_HEIGHT) continue; // one of the lives
           call.args[0].forEach((value, i) => (i % 2 === 0 ? xs : ys).push(value));
         } else if (call.method === 'circle' && colors.some((color) => same(color, call.args[3]))) {
           const [x, y, radius] = call.args;
