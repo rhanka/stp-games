@@ -58,7 +58,7 @@ const KEPT = [1, 0.6, 0.4] as const;
 export const fewer = (count: number, cut: Cut, least = 3) => (cut && count > least ? Math.max(least, Math.round(count * KEPT[cut])) : count);
 
 /** A plate without its lower side, which nobody sees, nor the triangles that a cut of 0 leaves as thin as a line. */
-function topOf(mesh: Mesh): Mesh {
+export function topOf(mesh: Mesh): Mesh {
   const { vertices: v, indices } = mesh;
   const kept: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
@@ -69,6 +69,13 @@ function topOf(mesh: Mesh): Mesh {
   }
   return { ...mesh, indices: new Uint16Array(kept) };
 }
+
+/** Its poles are at 0 exactly: no triangle without a surface. */
+const globe = (sides: number, rings: number) => lathe(arcOf([0, 0], 1, -90, 90, rings).map(([x, z]) => [x > 1e-9 ? x : 0, -z] as const), sides);
+/** Of radius 1, for each cut, made once for every round. The ball that plays is rounder than the rest at the lowest levels: it is what the player follows. */
+export const BALLS = [globe(28, 18), globe(17, 12), globe(16, 8)] as const;
+/** Those that wait their turn, up to four, and other small round things: one mesh, so one call for all of them. */
+export const BEADS = [globe(18, 10), globe(14, 8), globe(10, 6)] as const;
 
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
@@ -197,7 +204,7 @@ export class Painter {
   fill(corners: readonly Place[], color: Color, from?: Place) {
     const count = corners.length;
     // Four corners see each other: two triangles are enough.
-    const plain = this.cut > 0 && count < 5 && !from;
+    const plain = count < 5 && !from;
     const middle = from ?? [corners.reduce((sum, [x]) => sum + x, 0) / count, corners.reduce((sum, [, z]) => sum + z, 0) / count];
     const area = corners.reduce((sum, [x, z], i) => sum + x * corners[(i + 1) % count][1] - z * corners[(i + 1) % count][0], 0);
     const { indices, first } = this.face(color, [...(plain ? [] : middle), ...corners.flat()]);
@@ -243,20 +250,60 @@ export class Painter {
   }
 }
 
-/** A disc of veils on each other, flat, of radius 1: a glow that also shows on a light floor, where a halo adds nothing. `VEILS` times its alpha in the middle. */
-function veils(): Mesh {
+/** Rows of a net over a height: one mesh, with its own light. `fit` moves a place that must not stay where it is. */
+export function field(
+  xs: readonly number[], zs: readonly number[], height: (x: number, z: number) => number, keeps: (x: number, z: number) => boolean, fit = (x: number, z: number): Place => [x, z],
+) {
+  const points: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const e = 0.05;
+  for (const row of zs) for (const column of xs) {
+    const [x, z] = fit(column, row);
+    points.push(x, height(x, z), z);
+    const [a, b] = [(height(x - e, z) - height(x + e, z)) / (2 * e), (height(x, z - e) - height(x, z + e)) / (2 * e)];
+    const length = Math.hypot(a, 1, b);
+    normals.push(a / length, 1 / length, b / length);
+  }
+  const wide = xs.length;
+  for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < wide; i++) {
+    if (!keeps((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue;
+    const at = j * wide + i;
+    indices.push(at, at + 1, at + wide + 1, at, at + wide + 1, at + wide);
+  }
+  return soup(points, normals, indices);
+}
+/** Close steps around the table, and long ones to the sides of a wide screen. */
+export const across = (steps: number) => [-60, -40, -28, -20, -15, ...times(steps + 1, (i) => -11.5 + (i * 23) / steps), 15, 20, 28, 40, 60];
+export const between = (from: number, to: number, steps: number) => times(steps + 1, (i) => lerp(from, to, i / steps));
+
+/** Stones on the floor, no two alike. `sides`: fewer for those that are far away. */
+export function rocks(w: Pen, places: readonly Place[], color: Color, small: number, large: number, seed: number, sides = 11) {
+  const chance = dice(seed);
+  for (const [x, z] of places) w.at(x, 0, z, () => w.scaled(chance(small, large), chance(small, large) * 0.8, chance(small, large), () => {
+    w.use('stone', blend(color, hex('7a7683'), chance() * 0.5), chance(0, 50));
+    w.lump(0, 0.3, 0, 0.6, Math.floor(chance(0, 99)), sides, 0.24);
+  }), chance(0, 6));
+}
+
+/** Discs on each other, flat, of radius 1 at most. */
+function veils(sides: number, rings: number): Mesh {
   const points: number[] = [];
   const indices: number[] = [];
-  for (let k = 0; k < VEILS; k++) for (let i = 0; i < 16; i++) {
-    const [a, radius] = [(-i * TURN) / 16, 1 - k / VEILS];
+  for (let k = 0; k < rings; k++) for (let i = 0; i < sides; i++) {
+    const [a, radius] = [(-i * TURN) / sides, 1 - k / rings];
     points.push(Math.cos(a) * radius, 0, Math.sin(a) * radius);
-    if (i > 1) indices.push(k * 16, k * 16 + i - 1, k * 16 + i);
+    if (i > 1) indices.push(k * sides, k * sides + i - 1, k * sides + i);
   }
   return soup(points, points.map((_, axis) => (axis % 3 === 1 ? 1 : 0)), indices);
 }
-export const VEILS = 6;
-/** One for every round and every lamp. */
-export const VEIL = veils();
+/** How much of the floor they cover, one by one. */
+const covered = (sides: number, rings: number) => times(rings, (k) => (1 - k / rings) ** 2).reduce((sum, area) => sum + area) * (sides / 2) * Math.sin(TURN / sides);
+/**
+ * A glow that also shows on a light floor, where a halo adds nothing: for the lamps and the trail. For each cut, one mesh for every round: 84, 40 and
+ * 24 triangles, more than twenty times in a busy picture. `strong`: multiplies its alpha, so that fewer discs give as much light.
+ */
+export const VEILS = ([[16, 6], [12, 4], [10, 3]] as const).map(([sides, rings]) => ({ mesh: veils(sides, rings), strong: covered(16, 6) / covered(sides, rings) }));
 
 /** Walls along places, with a round post at each corner. `top`: a line of another colour in their upper side. */
 export function wall(w: Pen, places: readonly Place[], height: number, thick: number, material: Material, color: Color, { top, seed = 1 }: { top?: Color; seed?: number } = {}) {
@@ -295,31 +342,31 @@ export function ring(w: Pen, [cx, cz]: Place, inner: number, outer: number, heig
 }
 
 /** The frame around the playfield, 0.85 high. */
-export function frame(w: Pen, wood: Color, brass: Color) {
+export function frame(w: Pen, body: Material, wood: Color, brass: Color) {
   const [height, thick, near] = [0.85, 0.62, 21.5];
-  w.use('varnish', wood, 4);
+  w.use(body, wood, 4);
   ring(w, [0, 5], 5, 5 + thick, height);
   for (const s of [-1, 1]) {
     const x = s * (5 + thick / 2);
     // Each piece of wood has its grain along its length.
-    w.use('varnish', wood, 4 + s);
+    w.use(body, wood, 4 + s);
     w.bar([x, 5], [x, near + 0.4], 0, height, thick);
     w.use('brass', brass, 2);
     w.bar([x, 5], [x, near], height - 0.004, 0.03, 0.07);
     w.box(x, height / 2 + 0.02, near + 0.36, thick + 0.05, height + 0.03, 0.74, 0.09);
     w.lathe(x, height + 0.05, near + 0.36, [[0.17, 0], [0.16, 0.05], [0.1, 0.09], [0, 0.1]]);
-    w.use('varnish', wood, 8);
+    w.use(body, wood, 8);
     w.box(x, height + 0.03, near + 0.36, thick * 0.55, 0.05, 0.4);
   }
   w.use('brass', brass, 2);
   ring(w, [0, 5], 5 + thick / 2 - 0.035, 5 + thick / 2 + 0.035, 0.03, height - 0.008, 0.008);
-  w.use('varnish', wood, 9);
+  w.use(body, wood, 9);
   w.box(0, height / 2 - 0.02, near + 0.35, 10 + 2 * thick, height + 0.02, 0.7, 0.08);
 }
 
 /** Post of a sling: turned wood under a brass knob. */
-function post(w: Pen, [x, z]: Place, height: number, r: number, wood: Color, brass: Color) {
-  w.use('varnish', wood, x * 3 + z);
+function post(w: Pen, [x, z]: Place, height: number, r: number, body: Material, wood: Color, brass: Color) {
+  w.use(body, wood, x * 3 + z);
   w.lathe(x, 0, z, [[r * 1.35, 0], [r * 1.35, 0.05], [r, 0.12], [r * 0.86, height * 0.5], [r, height * 0.82], [r, height]], 12);
   w.use('brass', brass, 1);
   w.lathe(x, height, z, [[r * 1.15, 0], [r * 1.15, 0.04], [r * 0.9, 0.1], [r * 0.45, 0.15], [0, 0.165]], 12);
@@ -329,8 +376,8 @@ function post(w: Pen, [x, z]: Place, height: number, r: number, wood: Color, bra
 const slingOf = (side: number) => LOWER.sling.map((place) => (side ? mirror(place) : place));
 
 /** What stays of a sling while its ropes bend. */
-export function slingPosts(w: Pen, side: number, wood: Color, brass: Color) {
-  for (const place of slingOf(side)) post(w, place, 0.5, 0.11, wood, brass);
+export function slingPosts(w: Pen, side: number, body: Material, wood: Color, brass: Color) {
+  for (const place of slingOf(side)) post(w, place, 0.5, 0.11, body, wood, brass);
 }
 
 /** Two ropes around the posts, and a plate over them. */
@@ -358,12 +405,12 @@ export function sling(w: Pen, side: number, rope: Color, top: Color, line: Color
 }
 
 /** What closes both sides of the lower third: a ledge from the frame to the line that the ball follows, with a brass edge. */
-export function shoulders(w: Pen, wood: Color, brass: Color, height = 0.44) {
+export function shoulders(w: Pen, body: Material, wood: Color, brass: Color, height = 0.44) {
   const line = LOWER.guide;
   const [ex, ez] = line.at(-1)!;
   const outline: Place[] = [...line, [ex - 0.2, ez + 0.3], [ex - 0.2, 19.8], [-5, 19]];
   for (const m of [(place: Place) => place, mirror]) {
-    w.use('varnish', wood, 1);
+    w.use(body, wood, 1);
     w.slab(outline.map(m), height / 2, height, 0.04);
     w.use('brass', brass, 2);
     w.tube(line.map(m).map(([x, z]) => [x, height - 0.02, z]), 0.06, 8);
@@ -371,15 +418,15 @@ export function shoulders(w: Pen, wood: Color, brass: Color, height = 0.44) {
 }
 
 /** The near end: two sloping plates, the groove of the balls in reserve on the left, the porthole of the story on the right. */
-export function apron(w: Pen, wood: Color, plateColor: Color, brass: Color, enamel: Color) {
+export function apron(w: Pen, body: Material, wood: Color, plateColor: Color, brass: Color, enamel: Color) {
   for (const m of [(place: Place) => place, mirror]) {
     const outline = ([[-5, 19], [-1.55, 20.7], [-1.55, 21.5], [-5, 21.5]] as const).map(m);
-    w.use('varnish', plateColor, 3);
+    w.use(body, plateColor, 3);
     w.slab(outline, 0.52, 0.12, 0.03);
     w.use('brass', brass, 1);
     w.rod([outline[0][0], 0.6, outline[0][1] + 0.12], [outline[1][0], 0.6, outline[1][1] + 0.12], 0.03);
   }
-  w.use('varnish', wood, 2);
+  w.use(body, wood, 2);
   w.box(AXIS, 0.28, 21.3, 2.4, 0.56, 0.4);
   w.use('brass', brass, 4);
   w.rod([-4.55, 0.6, 20.62], [-2.75, 0.6, 20.95], 0.2, 10);
@@ -411,7 +458,7 @@ export function flipper(w: Pen, length: number, body: Color, band: Color, brass:
 }
 
 /** The direction of a line in space at one of its points, seen from above. */
-const sideAt = (points: readonly Vec3[], i: number): readonly [number, number] => {
+export const sideAt = (points: readonly Vec3[], i: number): readonly [number, number] => {
   const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]];
   const length = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
   return [(b[2] - a[2]) / length, (a[0] - b[0]) / length];

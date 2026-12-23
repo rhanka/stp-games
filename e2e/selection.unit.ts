@@ -42,7 +42,8 @@ test('a change of the version alone plays the witness; with any other one beside
     expect(after).not.toBe(before);
     return select(ids, [...change('docs/releases/99.0.0.md'), { file, before, after }], none).games;
   };
-  const bump = (text: string) => text.replaceAll(`"version": "${JSON.parse(read('package.json')).version}"`, '"version": "99.0.0"');
+  // Of the project alone: a dependency may have the same number.
+  const bump = (text: string) => text.replaceAll(/("name": "stp-games",\n\s+"version": ")[^"]+/g, '$199.0.0');
   const main = bump(read('package.json'));
   const lock = bump(read('package-lock.json'));
   expect(play('package.json', main)).toEqual([WITNESS]);

@@ -133,7 +133,7 @@ test.describe('catalogue on a phone', () => {
     await page.reload();
     await expect(titles(page).first()).toHaveText('Briques du jardin');
 
-    await page.getByText('Vos choix restent sur cet appareil').tap();
+    await page.getByText('Tes choix restent sur cet appareil').tap();
     await page.getByRole('button', { name: 'Effacer mes choix' }).tap();
     await expect(page.locator('.pin[aria-pressed="true"]')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.length)).toBe(0);

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GameOption } from '../core/contract';
+import { frenchFaults } from '../core/testing';
 import { needsLines, levelRank, planStart } from './startPlan';
 import { en, fr } from './startTexts';
 
@@ -13,12 +14,12 @@ function plan(options: GameOption[], values: Record<string, string> = {}) {
 }
 
 it('has nothing to choose for a game without options', () => {
-  expect(plan([])).toEqual({ level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan([])).toEqual({ part: null, level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('puts easy, medium and hard on the table with their rank, whatever their place, and the rest under it', () => {
   const options = [option('mode', ['a', 'b']), option('niveau', SCALE), option('vue', ['2d', '3d']), option('regles', ['x', 'y'])];
-  expect(plan(options)).toEqual({ level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: false });
+  expect(plan(options)).toEqual({ part: null, level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: false });
   expect(plan([option('level', ['easy', 'medium', 'hard'])]).ranked).toBe(true);
 });
 
@@ -45,13 +46,19 @@ it('leaves the levels in their place when two people play', () => {
 it('uses the levels of the size of grid, and shows none for a size that has one only', () => {
   const options = [option('size', ['4', '6', '9']), option('level6', ['easy', 'medium', 'hard'], { option: 'size', value: '6' }), option('level9', ['easy', 'medium', 'hard'], { option: 'size', value: '9' })];
   expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: false });
-  expect(plan(options, { size: '4' })).toEqual({ level: undefined, row: 'size', settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan(options, { size: '4' })).toEqual({ part: null, level: undefined, row: 'size', settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('never loses an option that applies, and never shows the view on the table', () => {
   const options = [option('vue', ['2d', '3d']), option('decor', ['a', 'b', 'c'], { option: 'vue', value: '3d' }), option('mode', ['a', 'b'])];
   expect(plan(options, { vue: '2d' })).toMatchObject({ level: 'mode', row: undefined, settings: ['vue'] });
   expect(plan(options, { vue: '3d' })).toMatchObject({ level: 'decor', row: 'mode', settings: ['vue'] });
+});
+
+it('sets apart what each choice downloads', () => {
+  const options = [option('table', ['a', 'b']), option('niveau', SCALE), option('doigts', ['un', 'deux'])];
+  const { part, level, row, settings } = planStart({ options, parts: { option: 'table', first: 'a' } }, {});
+  expect([part?.id, level?.id, row?.id, settings]).toEqual(['table', 'niveau', 'doigts', []]);
 });
 
 it('gives one star for each step of the level, and the level under it', () => {
@@ -75,5 +82,6 @@ it('gives several lines to many choices and to long words', () => {
 
 it('has the same texts in both languages', () => {
   expect(Object.keys(en)).toEqual(Object.keys(fr));
-  for (const text of Object.values(en)) expect(text).toMatch(/\S/);
+  for (const text of [...Object.values(fr), ...Object.values(en)].map((text) => (typeof text === 'string' ? text : text('7' as never)))) expect(text).toMatch(/\S/);
+  expect(frenchFaults([fr.best(7), fr.wonAt('x')])).toEqual([]);
 });

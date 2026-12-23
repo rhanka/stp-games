@@ -3,6 +3,8 @@ import type { GameMeta, GameOption } from '../core/contract';
 import { optionApplies } from '../core/options';
 
 export interface StartPlan {
+  /** What each choice downloads: a story, a world. Pictures over the levels. */
+  part: GameOption | null;
   level: GameOption | null;
   /** True for easy, medium and hard: each choice then shows its rank in stars. */
   ranked: boolean;
@@ -37,7 +39,7 @@ export interface Rank {
 }
 
 /** Null without such a level, or when two people play. */
-export function levelRank(meta: Pick<GameMeta, 'options'>, values: Readonly<Record<string, string>>): Rank | null {
+export function levelRank(meta: Pick<GameMeta, 'options' | 'parts'>, values: Readonly<Record<string, string>>): Rank | null {
   const { level, ranked, waiting } = planStart(meta, values);
   if (!level || !ranked || waiting) return null;
   const index = level.choices.findIndex(({ value }) => value === values[level.id]);
@@ -46,8 +48,9 @@ export function levelRank(meta: Pick<GameMeta, 'options'>, values: Readonly<Reco
   return { stars: index + 1, label: level.choices[index].label, easier: under ? { option: level.id, value: under.value, label: under.label } : null };
 }
 
-export function planStart({ options = [] }: Pick<GameMeta, 'options'>, values: Readonly<Record<string, string>>): StartPlan {
-  const own = options.filter((option) => option.id !== VIEW);
+export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'parts'>, values: Readonly<Record<string, string>>): StartPlan {
+  const part = options.find(({ id }) => id === parts?.option) ?? null;
+  const own = options.filter((option) => option.id !== VIEW && option !== part);
   const applying = own.filter((option) => optionApplies(option, values));
   const scale = applying.find(isScale);
   const absent = scale ? undefined : own.find((option) => isScale(option) && !applying.includes(option));
@@ -58,6 +61,7 @@ export function planStart({ options = [] }: Pick<GameMeta, 'options'>, values: R
   const row = others.find(({ choices }) => choices.length === 2 || choices.length === 3) ?? null;
   const view = options.filter((option) => option.id === VIEW && optionApplies(option, values));
   return {
+    part,
     level,
     ranked: level !== null && isScale(level),
     pawns: level?.choices.length === 3 && level.choices.every(({ label }) => label.length <= PLATE),

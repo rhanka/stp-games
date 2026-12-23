@@ -27,13 +27,15 @@ export const MESSAGE = TOAST + GAP;
 export const ROOM = TOAST + 2;
 /** Narrower than this, a message is not beside a box: it is over it. */
 const ASIDE = 240;
+/** The same for the messages in their usual writing: two lines hold the longest one on a phone of 320 px, whose stage has this width. */
+const ASIDE_WHOLE = 296;
 
 /**
  * The box is as large as the stage allows. What it leaves is shared above and below it, and the message comes just above it. The buttons
  * of a view take the room under the box: on a tall stage it is then low, with the message between them and all the rest of the room over it.
  * Only when no side has enough room for the buttons does the box get smaller, by what is missing. A game without them leaves its room to the
- * message too, on a phone held upright: `says` is false where nothing is said over the scene. On a wide stage, a message without room goes
- * over the box.
+ * message too, on a phone held upright: `says` is false where nothing is said over the scene. On a wide stage, a message without room above
+ * the box is at its left when the buttons are at its right, at the top; it only goes over the box when that side is too narrow for it.
  */
 export function placeBoard(stage: Size, view: Size, row: Size | null = null, column: Size | null = null, says = true): Placed {
   const largest = Math.min(stage.width / view.width, stage.height / view.height);
@@ -80,7 +82,9 @@ export function placeBoard(stage: Size, view: Size, row: Size | null = null, col
   function beside(scale: number, column: Size): Placed {
     const width = view.width * scale;
     const left = Math.min((stage.width - width) / 2, stage.width - column.width - GAP - width);
-    return { scale, left, controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 }, ...middle(scale) };
+    const placed: Placed = { scale, left, controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 }, ...middle(scale) };
+    if (placed.message.height >= TOAST || left - GAP < ASIDE_WHOLE) return placed;
+    return { ...placed, message: { top: 0, height: TOAST, width: left - GAP } };
   }
 }
 

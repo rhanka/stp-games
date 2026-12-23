@@ -140,9 +140,12 @@ export function drawCup(r3: Renderer3D): void {
   r3.pop();
 }
 
-/** What stands on the table, for a board whose far side is `back` metres from its middle. The group of the caller stands on the table. */
-export function drawThings(r3: Renderer3D, back: number): void {
-  for (let i = 0; i < THINGS.length; i++) {
+/**
+ * What stands on the table, for a board whose far side is `back` metres from its middle. The group of the caller stands on the table.
+ * `lampOnly`: something of the game is where the books and the cup would be.
+ */
+export function drawThings(r3: Renderer3D, back: number, lampOnly = false): void {
+  for (let i = 0; i < (lampOnly ? 1 : THINGS.length); i++) {
     const { at, draw } = THINGS[i];
     r3.push();
     r3.translate(at.x, 0, -back - at.away);

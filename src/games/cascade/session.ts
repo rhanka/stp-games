@@ -4,7 +4,7 @@ import type { Action, GameContext, GameInstance, InputEvent, Outcome } from '../
 import { drawGame } from './draw';
 import { buttonAt, type ButtonId } from './layout';
 import {
-  clearScore, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
+  clearScore, COLUMNS, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
   removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
 } from './rules';
 import { CLEAR_TIME, DROP_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
@@ -16,6 +16,8 @@ const SHIFT_DELAY = 0.22;
 const SHIFT_REPEAT = 0.07;
 /** A piece that has landed can be adjusted this many times before the lock delay stops restarting. */
 const MAX_ADJUSTMENTS = 10;
+/** A symbol in these rows is near the top. */
+export const HIGH_ROWS = 4;
 
 /** Gestures on the well, in logical units and seconds. */
 const TAP_SLOP = 12;
@@ -84,6 +86,8 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   let lowestRow = 0;
   /** Where the present piece came in. */
   let firstRow = 0;
+  /** The player has heard that the pile is high. */
+  let high = false;
 
   const heldKeys = new Set<ButtonId>();
   let heldPointer: ButtonId | null = null;
@@ -118,6 +122,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
       enter('fall');
     } else {
       status.value = 'Le puits est plein.';
+      ctx.sound?.('error');
       releaseAll();
       enter('over');
     }
@@ -129,7 +134,12 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     if (!clears) {
       // The report of a chain stays on screen until the next landing.
       if (state.chain === 0) status.value = 'Forme une ligne ou un groupe de 5.';
+      const before = high;
+      high = state.grid.slice(0, HIGH_ROWS * COLUMNS).some(Boolean);
       spawn();
+      if (state.phase === 'over') return;
+      if (high && !before) ctx.sound?.('warn');
+      else if (state.chain === 0) ctx.sound?.('move');
       return;
     }
     state.clears = clears;
@@ -140,6 +150,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     clearedCells += clears.cells.length;
     const level = state.calm ? 1 : levelFor(clearedCells);
     status.value = describeClears(clears, state.chain, state.gained, level > state.level ? level : null);
+    // The rest of a chain follows by itself.
+    if (state.chain === 2 || level > state.level) ctx.sound?.('step');
+    else if (state.chain === 1) ctx.sound?.('pickup');
     state.level = level;
     enter('clear');
   }

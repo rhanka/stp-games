@@ -27,7 +27,7 @@ export interface Spacing {
 /** From one column to the next: 47.6 CSS px at 360 x 640. */
 export const FLAT: Spacing = { left: 3, pitch: 51, tableau: TABLEAU_Y, bottom: 431, open: 30, hidden: { most: 12, least: 5.6 }, beside: 25 };
 /** 48 units are one metre. The lip of the shelf hides what is just before it. */
-export const SOLID: Spacing = { left: 0, pitch: 52, tableau: 87, bottom: 520, open: 38, hidden: { most: 17, least: 9.6 }, beside: 24.4 };
+export const SOLID: Spacing = { left: -6, pitch: 54, tableau: 87, bottom: 500, open: 38, hidden: { most: 17, least: 9.6 }, beside: 24.4 };
 
 /** Reach around a card or a pile, 22 CSS px at 360 x 640: a strip of a run then has a 44 px target. */
 export const AIM = 24;

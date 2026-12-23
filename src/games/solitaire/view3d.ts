@@ -31,13 +31,16 @@ const TOP = -13;
 const FOOT = SOLID.bottom + 7;
 const MIDDLE_X = VIEW.width / 2;
 const MIDDLE_Y = (TOP + FOOT) / 2;
-const SIZE: BoardSize = { columns: (6 * SOLID.pitch + CARD.width + 14) / UNITS, rows: (FOOT - TOP) / UNITS };
+const SIZE: BoardSize = { columns: (6 * SOLID.pitch + CARD.width + 10) / UNITS, rows: (FOOT - TOP) / UNITS };
 const AREA = { x: 0, y: 2, width: VIEW.width, height: BUTTON.y - 44 };
 /** On the part of the cloth that the deal leaves empty. */
-const HELP_Y = BUTTON.y - 80;
+const HELP_Y = BUTTON.y - 94;
 const BESIDE = 3;
-const PITCH = (56 * Math.PI) / 180;
-const CONVERGE = 0.8;
+/** Less height on a wide screen, where the tray would touch the buttons at its side. */
+const SHORTER = 14;
+/** Low, and with little perspective: the far row is then nearly as wide as the near one, and each column has its 44 CSS px at 360 x 640. */
+const PITCH = (50 * Math.PI) / 180;
+const CONVERGE = 0.94;
 
 /** Metres. */
 const THICK = SHAPE.thickness;
@@ -47,6 +50,8 @@ const PRESSED = THICK / 2;
 const PICKED = 0.13;
 const HELD = 0.55;
 const HELD_TILT = 0.12;
+/** From the middle of the tray: the cards in hand go no further, whatever the finger does. */
+const FURTHEST = SIZE.rows;
 
 /** Seconds. */
 const FLIGHT = 0.3;
@@ -157,6 +162,8 @@ export function createView3D(table: Table): View3D {
   let freeY = 0;
   let freeWidth = VIEW.width;
   let isWide = false;
+  /** Reduced motion, told by the last frame. */
+  let calm = false;
 
   // Places --------------------------------------------------------------------------------------------------------
 
@@ -226,11 +233,18 @@ export function createView3D(table: Table): View3D {
     });
   };
 
-  /** How far the finger has brought the cards, on the plane where they are held. */
+  const holds = (x: number, y: number) => groundAt(camera, x, y, HELD, point) && Math.hypot(point[0], point[2]) < FURTHEST;
+  /** How far the finger has brought the cards, on the plane where they are held. Near the horizon and over it, they wait at the last place on its way. */
   const dragged = ({ startX, startY, x, y }: Finger): [number, number] => {
-    if (!groundAt(camera, startX, startY, HELD, point)) return [0, 0];
+    if (!holds(startX, startY)) return [0, 0];
     const [fromX, , fromZ] = point;
-    return groundAt(camera, x, y, HELD, point) ? [point[0] - fromX, point[2] - fromZ] : [0, 0];
+    let way = 1;
+    if (!holds(x, y)) {
+      way = 0;
+      for (let step = 0.5; step > 1e-6; step /= 2) if (holds(startX + (x - startX) * (way + step), startY + (y - startY) * (way + step))) way += step;
+      holds(startX + (x - startX) * way, startY + (y - startY) * way);
+    }
+    return [point[0] - fromX, point[2] - fromZ];
   };
 
   /** Follows the round: every card that has another place is on its way there. Called before anything is shown or touched. */
@@ -322,7 +336,7 @@ export function createView3D(table: Table): View3D {
       Object.assign(pose, motion.pose);
       if (one.faceUp) one.known = true;
       else if (!motion.busy) one.known = false;
-      if (shake?.cards.includes(card)) pose.x += 0.06 * Math.sin(shake.time * Math.PI * 4) * (1 - shake.time);
+      if (!calm && shake?.cards.includes(card)) pose.x += 0.06 * Math.sin(shake.time * Math.PI * 4) * (1 - shake.time);
       if (depth === 1) continue;
       const to = (from: number, goal: number) => goal + (from - goal) * depth;
       pose.x = to(pose.x, worldX(one.flatX + CARD.width / 2));
@@ -422,6 +436,7 @@ export function createView3D(table: Table): View3D {
     },
     input: (event, isFree) => camera.input(event, isFree),
     update(dt, reducedMotion) {
+      calm = reducedMotion;
       refresh();
       for (const { motion } of cards) {
         if (reducedMotion) motion.settle();
@@ -437,7 +452,7 @@ export function createView3D(table: Table): View3D {
         [freeX, freeWidth, freeY] = [free.x, free.width, free.y];
         const left = Math.min(0, free.x + BESIDE);
         const top = Math.min(AREA.y, free.y + AREA.y);
-        camera.fitTo({ x: left, y: top, width: Math.max(VIEW.width, free.x + free.width - BESIDE) - left, height: AREA.y + AREA.height - top });
+        camera.fitTo({ x: left, y: top, width: Math.max(VIEW.width, free.x + free.width - BESIDE) - left, height: AREA.y + AREA.height - top - (free.width > 1.5 * VIEW.width ? SHORTER : 0) });
         isWide = free.width / 2 / camera.base.pose.scale > WIDE;
         theme = null;
       }
@@ -447,7 +462,8 @@ export function createView3D(table: Table): View3D {
         const { stage, ...look } = isWide ? lookAround(colors.look) : colors.look;
         cast = createCast({ ...look, set: 'solitaire', stage: { min: stage!.min, max: [stage!.max[0], 2.6, stage!.max[2]] } });
       }
-      if (r3.reducedMotion) {
+      calm = r3.reducedMotion;
+      if (calm) {
         refresh();
         for (const { motion } of cards) motion.settle();
         camera.update(0, true);

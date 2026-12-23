@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { showsScene } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { STEP, advance, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
+import { STEP, advance, createEar, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import type { Area } from '../../gl3d/types';
 import { shade } from '../../gl3d/moods';
@@ -13,7 +13,7 @@ import { BACK_COLORS, INKS, PAPER } from './cards3d';
 import { createDeal } from './deals';
 import module, { type SolitaireGame, createGame } from './index';
 import { BUTTON, buttonX, CARD, createLayout, flat, SOLID } from './layout';
-import { bestTarget, cardsAt, type Column, COLUMNS, deal, DECK, hiddenCount, isWon, type Move, play, type Source, type State, SUITS } from './rules';
+import { bestTarget, cardsAt, type Column, COLUMNS, deal, DECK, hiddenCount, isWon, type Move, play, type Source, type State, SUITS, targetsOf } from './rules';
 import { solve } from './solver';
 import { type Table, createView3D } from './view3d';
 import type { Scene } from './view';
@@ -195,7 +195,143 @@ describe('one round, two views', () => {
   });
 });
 
+describe('the sounds', () => {
+  it('are those of the 2D view, once for each action, however often the scene is drawn', () => {
+    const rounds = ['2d', '3d'].map((vue) => {
+      const ear = createEar();
+      const options = { donne: 'gagnable', tirage: 'trois', vue };
+      const game = createGame(createTestContext({ seed: 1, meta, options, sound: ear.sound }));
+      const layout = vue === '2d' ? flat : solid;
+      const frames = (seconds: number) => {
+        for (let time = 0; time < seconds; time += STEP) {
+          game.update(STEP);
+          for (let i = 0; i < 2; i++) scene(game);
+        }
+      };
+      let state = dealOf(1, options);
+      const heard = [ear.of(() => frames(1.2)), ear.of(() => tap(game, button('undo').x, button('undo').y))];
+      for (const [i, move] of solve(state, 3000)!.slice(0, 20).entries()) {
+        heard.push(ear.of(() => {
+          playByTouch(game, layout, state, move, i % 3 !== 0);
+          frames(0.2);
+        }));
+        state = play(state, move)!;
+      }
+      heard.push(ear.of(() => {
+        tap(game, button('undo').x, button('undo').y);
+        frames(0.2);
+      }));
+      return heard;
+    });
+    expect(rounds[1]).toEqual(rounds[0]);
+    const [dealt, ...actions] = rounds[1];
+    expect(dealt).toEqual([]);
+    expect(actions.map(({ length }) => length)).toEqual(Array(22).fill(1));
+    expect(new Set(actions.flat())).toEqual(new Set(['error', 'card', 'pickup']));
+  });
+
+  it('say once that a card has no place, touched or dragged', () => {
+    const ear = createEar();
+    const game = createGame(createTestContext({ seed: 5, meta, sound: ear.sound }));
+    advance(game, 2);
+    const state = dealOf(5, {});
+    const from = sourcesOf(state).find((source) => targetsOf(state, source).length === 0)!;
+    const { x, y } = grip(solid, state, from);
+    const at = game.seen(x, y);
+    const heard = (act: () => void) => ear.of(() => {
+      act();
+      for (let i = 0; i < 20; i++) {
+        game.update(STEP);
+        scene(game);
+      }
+    });
+    expect(heard(() => tap(game, at.x, at.y))).toEqual(['error']);
+    expect(heard(() => drag(game, at, { x: at.x, y: at.y + 90 }))).toEqual(['error']);
+  });
+});
+
 describe('touch', () => {
+  const sheets = (r3: Notes) => r3.shapes('mesh').filter(({ size }) => Math.abs(size[0] - 1) < 0.01 && Math.abs(size[1] - CARD.height / CARD.width) < 0.01);
+
+  it('keeps the cards on the way of the finger, over the far edge and past the horizon too', () => {
+    const state = dealOf(5, {});
+    const from: Source = { pile: 'column', index: 3, count: 1 };
+    const at = grip(solid, state, from);
+    const finger = { startX: 0, startY: 0, x: 0, y: 0 };
+    const { view, look } = viewOf(state, {}, { cards: cardsAt(state, from), finger });
+    // The lowest view: the horizon is in reach of the finger.
+    view.camera.turn({ phase: 'down', x: 180, y: 400 });
+    view.camera.turn({ phase: 'move', x: 180, y: 200 });
+    view.camera.turn({ phase: 'cancel', x: 0, y: 0 });
+    for (let i = 0; i < 60; i++) view.update(STEP, false);
+    const down = view.seen(at.x, at.y);
+    Object.assign(finger, { startX: down.x, startY: down.y, x: down.x, y: down.y });
+    const cardIn = () => {
+      for (let i = 0; i < 12; i++) view.update(STEP, false);
+      // The highest: it is held over the others, and over the shelf.
+      return sheets(look()).reduce((most, one) => (one.position[1] > most.position[1] ? one : most)).position[2];
+    };
+    let last = cardIn();
+    const first = last;
+    for (let y = down.y; y > -900; y -= 40) {
+      finger.y = y;
+      const next = cardIn();
+      expect(next, `finger at ${y}`).toBeLessThanOrEqual(last + 1e-3);
+      last = next;
+    }
+    expect(last).toBeLessThan(first - 3);
+    expect(last).toBeGreaterThan(-13);
+  });
+
+  it('puts the cards back when the view changes during a drag, and the finger then holds nothing', () => {
+    const flatPicture = (game: SolitaireGame) => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return JSON.stringify(r.calls);
+    };
+    const state = dealOf(5, {});
+    const at = grip(solid, state, { pile: 'column', index: 3, count: 1 });
+    for (const change of [(game: SolitaireGame) => game.view!.turn({ key: 'switch', phase: 'down' }), (game: SolitaireGame) => game.view!.show('2d')]) {
+      const [game, other] = [start({}, 5), start({}, 5)];
+      const said = game.status.value;
+      const down = game.seen(at.x, at.y);
+      game.input({ type: 'pointer', phase: 'down', ...down });
+      game.input({ type: 'pointer', phase: 'move', x: down.x + 30, y: down.y + 60 });
+      advance(game, 0.2);
+      change(game);
+      change(other);
+      for (const one of [game, other]) advance(one, 1);
+      game.input({ type: 'pointer', phase: 'move', x: down.x + 60, y: down.y + 90 });
+      expect(flatPicture(game)).toBe(flatPicture(other));
+      game.input({ type: 'pointer', phase: 'up', x: down.x + 60, y: down.y + 90 });
+      expect([game.status.value, game.score.value]).toEqual([said, 0]);
+      expect(flatPicture(game)).toBe(flatPicture(other));
+    }
+  });
+
+  it('shakes a refused card, and not with reduced motion', () => {
+    const state = dealOf(5, {});
+    const cards = cardsAt(state, { pile: 'column', index: 3, count: 1 });
+    const places = (reducedMotion: boolean, time: number | null) => {
+      const { view } = viewOf(state, { shake: time === null ? null : { cards, time } });
+      return JSON.stringify(sheets(scene({ render: () => {}, render3d: (r3) => view.draw(r3) }, { reducedMotion })).map(({ position }) => position));
+    };
+    expect(places(false, 0.1)).not.toBe(places(false, null));
+    expect(places(true, 0.1)).toBe(places(true, null));
+  });
+
+  it('gives 44 CSS px to each pile and to each column, on a phone of 360 x 640', () => {
+    const { view } = viewOf(dealOf(1, {}));
+    const scale = 336 / 360;
+    // The scene has the whole width of the screen, not only the one of the stage.
+    const r3 = new Notes({ ...meta.view });
+    Object.defineProperty(r3, 'free', { value: { x: -12 / scale, y: 0, width: 360 / scale, height: 540 } });
+    view.draw(r3);
+    const least = Math.min(...[solid.STOCK.y, solid.STOCK.y + CARD.height, SOLID.tableau, SOLID.tableau + 120].flatMap((y) => Array.from({ length: COLUMNS - 1 }, (_, i) =>
+      (view.seen(solid.columnX(i + 1) + 1, y + 1).x - view.seen(solid.columnX(i) + 1, y + 1).x) * scale)));
+    expect(least).toBeGreaterThanOrEqual(44);
+  });
+
   const FREES: Area[] = [{ x: 0, y: 0, width: 360, height: 486 }, { x: -12, y: 0, width: 384, height: 540 }, { x: -300, y: -4, width: 960, height: 500 }];
 
   it('takes the very card that is seen, in every position, however the table is turned', () => {

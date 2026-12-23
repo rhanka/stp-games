@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap, testTheme } from '../../core/testing';
+import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap, testTheme } from '../../core/testing';
 import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
@@ -290,6 +290,29 @@ it('gives neither the number nor the distance of a stone whose number is hidden:
   ]);
 });
 
+it('says no false side after Up, Down or a first arrow, whichever it is', () => {
+  for (const first of ['left', 'right', 'up', 'down'] as const) {
+    const game = create({ niveau: 'c' }, 1, '20|2,2,-3,4,4,5|8||');
+    press(game, 'right');
+    for (let hops = 0; hops < 2; hops++) { // on 4, and the numbers go
+      for (const action of ['primary', 'right', 'right', 'primary'] as const) press(game, action);
+      advance(game, 3);
+    }
+    const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+    tapCard(game, 3, 6); // a finger chooses: nothing is pointed at any more
+    // The outline comes on the frog: she is told without a side, and nothing has moved.
+    expect(after(first)).toBe('Caillou 4, la rainette.');
+    expect(after('left')).toBe('Caillou 4, la rainette.');
+    after('right');
+    expect(after('right')).toBe('Caillou sans numéro à droite.');
+    expect(after('up')).toBe('Caillou sans numéro à droite.'); // Up goes nowhere from a stone
+    expect(after('right')).toBe('À droite, caillou sans numéro.');
+    expect(after('left')).toBe('Caillou sans numéro à gauche.');
+    expect(after('down')).toBe('4 bonds, carte 2 sur 4.');
+    expect(after('up')).toBe('Caillou 4, la rainette.');
+  }
+});
+
 it('completes the tutorial by touch and by keyboard', () => {
   expect(checkTutorial(module)).toEqual([]);
   const done: string[] = [];
@@ -433,4 +456,35 @@ it('is finished by every child, sooner or later', () => {
     expect(mean(({ time }) => time)).toBeGreaterThan(lengths[level][0]);
     expect(mean(({ time }) => time)).toBeLessThan(lengths[level][1]);
   }
+});
+
+it('gives one sound to a card, to a way however long, to what comes of it and to a crossing', () => {
+  const ear = createEar();
+  const listen = (niveau: Level, prepared: string) => module.create(createTestContext({ seed: 1, meta, options: { niveau }, prepared, sound: ear.sound }));
+  const card = (game: GameInstance, index: number) => ear.of(() => tapCard(game, index, 4));
+  const stone = (game: GameInstance, place: number) => ear.of(() => {
+    tapStone(game, place);
+    advance(game, 2);
+  });
+  const count = listen('b', TEN);
+  expect(card(count, 2)).toEqual(['card']);
+  expect(card(count, 2), 'put down').toEqual(['card']);
+  card(count, 2);
+  expect(stone(count, 3), 'three hops, and right').toEqual(['hop', 'pickup']);
+  expect(ear.of(() => {
+    tap(count, ...middle(UNDO));
+    advance(count, 2);
+  }), 'one leap back').toEqual(['hop']);
+  card(count, 2);
+  expect(stone(count, 4), 'another stone').toEqual(['hop', 'tap']);
+
+  const step = listen('a', TEN);
+  card(step, 1);
+  expect(stone(step, 2), 'not the next stone').toEqual(['tap']);
+  expect(stone(step, 1)).toEqual(['hop']);
+  expect(stone(step, 2)).toEqual(['hop', 'pickup']);
+
+  const short = listen('b', '3|3,1,2,1|||');
+  card(short, 0);
+  expect(stone(short, 3), 'on the flag').toEqual(['hop', 'step']);
 });

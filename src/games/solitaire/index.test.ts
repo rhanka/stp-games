@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, tap, type TestContextInit, testTheme } from '../../core/testing';
+import type { GameContext, GameInstance } from '../../core/contract';
+import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, press, tap, type TestContextInit, testTheme } from '../../core/testing';
 import { contrast, mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { woodsOf } from '../../gl/wood';
@@ -23,8 +23,8 @@ const CSS_SCALE = 336 / 360;
 const flatContext = (init: TestContextInit) => createTestContext({ ...init, options: { vue: '2d', ...init.options } });
 
 type Options = Record<string, string>;
-function start(seed: number, options: Options = {}): { game: GameInstance; state: State } {
-  const game = module.create(flatContext({ seed, meta, options }));
+function start(seed: number, options: Options = {}, sound?: GameContext['sound']): { game: GameInstance; state: State } {
+  const game = module.create(flatContext({ seed, meta, options, sound }));
   const context = flatContext({ seed, meta, options });
   const state = createDeal(context.random, context.options.donne === 'gagnable' ? 'gagnable' : 'hasard', context.options.tirage === 'trois' ? 3 : 1);
   return { game, state };
@@ -65,9 +65,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const picture = (game: GameInstance) => JSON.stringify(draw(game, true).calls);
 
 /** Finds the first deal and source that satisfy a condition. */
-function find(condition: (state: State, from: Source, targets: Target[]) => boolean, options: Options = {}) {
+function find(condition: (state: State, from: Source, targets: Target[]) => boolean, options: Options = {}, sound?: GameContext['sound']) {
   for (let seed = 1; seed < 400; seed++) {
-    const { game, state } = start(seed, options);
+    const { game, state } = start(seed, options, sound);
     for (let index = 0; index < 7; index++) {
       const from: Source = { pile: 'column', index, count: 1 };
       if (condition(state, from, targetsOf(state, from))) return { game, state, from, targets: targetsOf(state, from) };
@@ -566,4 +566,61 @@ describe('legibility at 360 x 640', () => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(module.meta)).toBe('calm');
+});
+
+describe('sounds', () => {
+  it('gives one sound to a card that moves, to one that joins its family and to a refusal', () => {
+    const ear = createEar();
+    const { game, state } = start(11, { donne: 'gagnable' }, ear.sound);
+    expect(ear.of(() => { advance(game, 3); })).toEqual([]); // the deal
+    expect(ear.of(() => pushButton(game, 'undo'))).toEqual(['error']);
+    let current = state;
+    const heard = new Set<string>();
+    for (const move of solve(state, 3000)!) {
+      const next = play(current, move)!;
+      const ready = finishMoves(next) !== null && hiddenCount(next) === 0;
+      const effect = ready ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card';
+      const played = () => ear.of(() => {
+        playByTouch(game, current, move, false);
+        advance(game, 1);
+      });
+      expect(played(), move.type).toEqual([effect]);
+      if (heard.size === 0) {
+        expect(ear.of(() => pushButton(game, 'undo'))).toEqual(['card']);
+        played();
+      }
+      heard.add(effect);
+      current = next;
+      if (ready) break;
+    }
+    expect([...heard].sort()).toEqual(['card', 'pickup', 'step']);
+  });
+
+  it('plays the automatic finish as one movement', () => {
+    const ear = createEar();
+    const { game, state } = start(21, { donne: 'gagnable' }, ear.sound);
+    let current = state;
+    let last: string[] = [];
+    for (const move of solve(state, 3000)!) {
+      if (finishMoves(current)) break;
+      last = ear.of(() => playByTouch(game, current, move, false));
+      current = play(current, move)!;
+    }
+    expect(last).toEqual(['step']);
+    expect(ear.of(() => {
+      pushButton(game, 'middle');
+      advance(game, 60);
+    })).toEqual(['card']);
+    expect(game.outcome.value?.result).toBe('won');
+  });
+
+  it('refuses a card without a place, tapped or dragged, and says nothing when one is put back', () => {
+    const ear = createEar();
+    const none = find((_, __, targets) => targets.length === 0, {}, ear.sound);
+    const at = grip(none.state, none.from);
+    expect(ear.of(() => tap(none.game, at.x, at.y))).toEqual(['error']);
+    expect(ear.of(() => drag(none.game, at, 60, 200))).toEqual(['error']);
+    const one = find((_, __, targets) => targets.length === 1 && targets[0].pile === 'column', {}, ear.sound);
+    expect(ear.of(() => drag(one.game, grip(one.state, one.from), 4, 260))).toEqual([]);
+  });
 });

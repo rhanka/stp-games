@@ -38,13 +38,15 @@ export interface Progress {
   /** Furthest row in each world. */
   readonly best: Readonly<Record<WorldId, number>>;
   readonly missions: MissionState;
+  /** Most things sent flying in one round as a giant. */
+  readonly tossed: number;
 }
 
 const forWorlds = (value: (id: WorldId) => number) => Object.fromEntries(WORLD_IDS.map((id) => [id, value(id)])) as Record<WorldId, number>;
 
 const NOTHING: Progress = {
   hero: 'herisson', hat: null, trail: null, opened: [], hats: [], trails: [], things: [], worlds: [], lanterns: 0, prints: 0, best: forWorlds(() => 0),
-  missions: FIRST_MISSIONS,
+  missions: FIRST_MISSIONS, tossed: 0,
 };
 
 const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0);
@@ -126,7 +128,7 @@ export function parseProgress(text: string | null): Progress | null {
     ...NOTHING,
     opened: known(HERO_IDS, data.opened), hats: known(HAT_IDS, data.hats), trails: known(TRAIL_IDS, data.trails), things: known(THING_IDS, data.things),
     worlds: known(WORLD_IDS, data.worlds), lanterns: count(data.lanterns), prints: count(data.prints), best: forWorlds((id) => count(rows[id])),
-    missions: readMissions(data.missions),
+    missions: readMissions(data.missions), tossed: count(data.tossed),
   });
   return dressed(progress, data.hero, data.hat, data.trail);
 }
@@ -155,7 +157,7 @@ export const merge = (a: Progress, b: Progress): Progress => withPath({
   hero: a.hero, hat: a.hat, trail: a.trail, missions: a.missions,
   opened: union(HERO_IDS, a.opened, b.opened), hats: union(HAT_IDS, a.hats, b.hats), trails: union(TRAIL_IDS, a.trails, b.trails),
   things: union(THING_IDS, a.things, b.things), worlds: union(WORLD_IDS, a.worlds, b.worlds),
-  lanterns: Math.max(a.lanterns, b.lanterns), prints: Math.max(a.prints, b.prints), best: forWorlds((id) => Math.max(a.best[id], b.best[id])),
+  lanterns: Math.max(a.lanterns, b.lanterns), prints: Math.max(a.prints, b.prints), tossed: Math.max(a.tossed, b.tossed), best: forWorlds((id) => Math.max(a.best[id], b.best[id])),
 });
 
 /** How far the player is from opening a hero by its own goal. The path opens it too. */
@@ -186,6 +188,8 @@ export interface Gain {
   /** All the feats of the outing, now and at the last call. */
   feats?: Feats;
   before?: Feats;
+  /** Things sent flying in a round as a giant. */
+  tossed?: number;
 }
 
 export interface News {
@@ -225,6 +229,8 @@ export function createProgress(storage: () => Storage): ProgressStore {
       return null;
     }
   };
+  /** Not in a world that is still closed. */
+  const canPlay = ({ world }: Mission) => !world || isWorldOpen(current, world);
   const load = (key: string) => attempt((store) => store.getItem(key));
   const read = (): Progress => {
     const first = migrate(load(FIRST_KEY));
@@ -259,22 +265,22 @@ export function createProgress(storage: () => Storage): ProgressStore {
       if (trail !== current.trail && (trail === null || current.trails.includes(trail))) write({ ...latest(), trail });
     },
     change(place) {
-      write({ ...latest(), missions: change(current.missions, place) });
+      write({ ...latest(), missions: change(current.missions, place, canPlay) });
     },
     renew() {
-      const missions = renew(current.missions);
+      const missions = renew(current.missions, canPlay);
       if (missions !== current.missions) write({ ...latest(), missions });
     },
     finishes: (world, feats, before) => advanceMissions(current.missions, world, feats, before).finished.length > 0,
-    add({ world, row, lanterns, prints = printsOf(0, lanterns), feats = NONE, before = NONE }) {
+    add({ world, row, lanterns, prints = printsOf(0, lanterns), feats = NONE, before = NONE, tossed = 0 }) {
       const { state: missions, finished } = advanceMissions(current.missions, world, feats, before);
       const moved = missions.active.some((id) => (missions.counts[id] ?? 0) !== (current.missions.counts[id] ?? 0));
-      if (lanterns <= 0 && prints <= 0 && row <= current.best[world] && !moved) return { rewards: [], missions: [] };
+      if (lanterns <= 0 && prints <= 0 && row <= current.best[world] && tossed <= current.tossed && !moved) return { rewards: [], missions: [] };
       const from = latest();
       const to = withPath({
         ...from,
         missions, lanterns: from.lanterns + lanterns, prints: from.prints + prints + finished.length * PRINTS.mission,
-        best: { ...from.best, [world]: Math.max(from.best[world], row) },
+        best: { ...from.best, [world]: Math.max(from.best[world], row) }, tossed: Math.max(from.tossed, tossed),
       });
       write(to);
       const fresh = (type: RewardType) => (to[LISTS[type]] as readonly string[])

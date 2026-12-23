@@ -17,7 +17,7 @@
  * draws only the target number, as its largest text.
  */
 import { signal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
+import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, SoundEffect } from '../../core/contract';
 import { worded, type Words } from '../../core/words';
 import { withAlpha } from '../../gl/color';
 import { drawButton as drawIvory, drawUndo, inkOf } from '../../gl/ivory';
@@ -243,7 +243,7 @@ const meta: GameModule['meta'] = {
 
 type Phase = 'pick' | 'flower' | 'fall' | 'done';
 
-function createGame(ctx: { random: () => number; options: Readonly<Record<string, string>> }): GameInstance {
+function createGame(ctx: GameContext): GameInstance {
   const level = parseLevel(ctx.options.level);
   const statusSignal = signal('');
   const scoreSignal = signal(0);
@@ -339,6 +339,11 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
   }
 
+  /** A path that reaches the target flowers, whatever brought it there. */
+  function hear(effect: SoundEffect): void {
+    ctx.sound?.(phase === 'flower' ? 'pickup' : effect);
+  }
+
   function tryAddTile(coord: Coord, viaMove = false): void {
     const existing = pathTiles.findIndex((tile) => sameTile(tile, coord));
     if (existing >= 0) {
@@ -353,11 +358,14 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       }
       // the hint marker stays available until the target changes
       afterPathChange();
+      hear('card');
       return;
     }
     const last = pathTiles[pathTiles.length - 1];
     if (last && !areAdjacent(last, coord)) {
       statusSignal.value = 'Choisis une tuile voisine.';
+      // A finger that slides says it again at each of its movements.
+      if (!viaMove) hear('tap');
       return;
     }
     pathTiles = [...pathTiles, coord];
@@ -365,6 +373,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       hintTile = null;
     }
     afterPathChange();
+    hear(currentValue() > target ? 'tap' : 'move');
   }
 
   function undoTile(): void {
@@ -375,9 +384,11 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
     pathTiles = pathTiles.slice(0, -1);
     afterPathChange();
+    hear('card');
   }
 
   function clearPath(): void {
+    if (pathTiles.length > 0) hear('card');
     pathTiles = [];
     afterPathChange();
   }

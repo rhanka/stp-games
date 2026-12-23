@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D } from '../../core/contract';
+import { isSettled } from '../../gl3d/board/seat';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { type Analysis, createAnalysis, placedBefore } from './analysis';
 import { createDeal } from './deals';
@@ -250,11 +251,15 @@ export function createGame(ctx: GameContext): SolitaireGame {
     const text = move.type === 'move' ? `${describe(move.from, move.to)}.` : move.type === 'recycle' ? 'La pioche est refaite.' : null;
     const before = seen();
     const previous = state;
+    const couldFinish = finish !== null;
     history.push(previous);
     state = next;
     settle(previous, before);
-    // The automatic finish keeps one sentence instead of announcing every card.
-    if (!running) status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+    // The automatic finish keeps one sentence, and one sound, instead of announcing every card.
+    if (!running) {
+      status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+      ctx.sound?.(finish && !couldFinish ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card');
+    }
     if (isWon(state)) {
       running = null;
       status.value = 'Toutes les familles sont rangées !';
@@ -270,6 +275,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
   function undo(): void {
     const previous = history.pop();
     if (!previous) {
+      ctx.sound?.('error');
       status.value = 'Rien à annuler.';
       return;
     }
@@ -277,18 +283,24 @@ export function createGame(ctx: GameContext): SolitaireGame {
     const undone = state;
     state = previous;
     settle(undone, before);
+    ctx.sound?.('card');
     status.value = 'Coup annulé.';
   }
 
   function refuse(cards: readonly Card[]): void {
     shake = { cards, time: 0 };
+    ctx.sound?.('error');
     status.value = `Pas de place pour : ${cardName(cards[0])}`;
   }
 
   function useStock(): void {
     const move = stockMove(state);
-    if (move) commit(move);
-    else status.value = 'La pioche est vide.';
+    if (move) {
+      commit(move);
+      return;
+    }
+    ctx.sound?.('error');
+    status.value = 'La pioche est vide.';
   }
 
   /** The hinted place when the hint is about these cards, else the best one. */
@@ -342,6 +354,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
       held = null;
       running = [...finish!];
       pause = 0;
+      ctx.sound?.('card');
       status.value = 'Les cartes se rangent toutes seules.';
     } else if (middle() === 'stop') {
       const placed = placedCount(state);
@@ -402,6 +415,13 @@ export function createGame(ctx: GameContext): SolitaireGame {
     fly(before, state);
   }
 
+  /** A change of view during a drag: each view has its own places, so the cards are back in theirs, and the finger holds nothing any more. */
+  function letGo(): void {
+    if (!gesture) return;
+    gesture = null;
+    flights.clear();
+  }
+
   function pointerUp(current: Gesture): void {
     const { source, button, x, y } = current;
     if (source && current.dragging) {
@@ -411,7 +431,10 @@ export function createGame(ctx: GameContext): SolitaireGame {
         return;
       }
       putBack();
-      if (targets.length === 0) status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      if (targets.length === 0) {
+        ctx.sound?.('error');
+        status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      }
       return;
     }
     gesture = null;
@@ -572,10 +595,8 @@ export function createGame(ctx: GameContext): SolitaireGame {
       if (flights.size > 0 || (won === null && solid.busy)) return;
       if (isWon(state)) won = (won ?? 0) + dt;
       ending.delay -= dt;
-      if (ending.delay <= 0 && (reducedMotion || !solid.busy)) {
-        solid.camera.endChange();
-        outcome.value = ending.outcome;
-      }
+      // In 2D nobody sees the camera: it keeps nobody waiting.
+      if (ending.delay <= 0 && (reducedMotion || !solid.busy) && isSettled(solid.camera, inFlat() ? Infinity : -ending.delay)) outcome.value = ending.outcome;
       return;
     }
     if (running) {
@@ -664,7 +685,18 @@ export function createGame(ctx: GameContext): SolitaireGame {
     status,
     score,
     outcome,
-    view: { shown: solid.camera.shown, moved: solid.camera.moved, turn: solid.camera.turn, show: (view) => solid.camera.show(view, true) },
+    view: {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn(event) {
+        if ('key' in event && event.key === 'switch') letGo();
+        solid.camera.turn(event);
+      },
+      show(view) {
+        letGo();
+        solid.camera.show(view, true);
+      },
+    },
     seen: (x, y) => (inFlat() ? { x, y } : solid.seen(x, y)),
     input,
     update,

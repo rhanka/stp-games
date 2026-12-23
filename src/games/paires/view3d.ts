@@ -44,10 +44,14 @@ const TOWARDS = 1.05 / Math.tan(PITCH);
 
 /** Seconds. */
 const OPENING = 0.42;
+/** After a touch, the face shows from here on: the card is upright, half way of its turn. */
+export const SHOWS_AT = OPENING / 2;
 /** Two cards that differ stay in the air, then lie down open in their place, so that the eye keeps the face and the place together. */
 const LIES_AT = 1.55;
 const LYING = 0.32;
 const TURNING_BACK = 0.52;
+/** The same for the first of two cards that turn back. */
+export const HIDES_AT = TURNING_BACK / 2;
 const ONE_AFTER_THE_OTHER = 0.16;
 /** A pair: a moment to see that both are the same, a jump, and home. */
 const SEEN = 0.16;
@@ -100,6 +104,8 @@ interface Shown {
   /** Its place in the tray, on its back and on its face. */
   closed: CardPose;
   open: CardPose;
+  /** It has come over its place: before, a finger there meets nothing. */
+  dealt: boolean;
   /** Its face may be seen now. */
   known: boolean;
   /** 1 when it turns with the eye. */
@@ -157,7 +163,7 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
     const pile = createPose({ y: lying + (count - 1 - index) * shape.thickness, spin: 0.05 * wobble(index, 2), turn: Math.PI });
     const motion = createMotion(shape, pile);
     motion.go({ to: closed, time: DEALING, after: 0.12 + index * DEAL_STEP, arc: 0.35 * wide, ease: 'soft' });
-    return { phase: 'hidden', motion, closed, open, known: false, faces: false, facing: 0, sealed: null, sparks: null, pose: createPose(pile) };
+    return { phase: 'hidden', motion, closed, open, dealt: false, known: false, faces: false, facing: 0, sealed: null, sparks: null, pose: createPose(pile) };
   });
 
   const inAir = ({ open }: Shown, height = FLOAT_HEIGHT): CardPose => {
@@ -209,6 +215,7 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
 
   const settleCard = (card: Shown) => {
     card.motion.settle();
+    card.dealt = true;
     card.facing = card.faces ? 1 : 0;
     if (card.phase === 'hidden') card.known = card.faces = false;
     if (card.phase === 'matched') card.faces = false;
@@ -247,7 +254,7 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
     pose.wide = to(pose.wide, 1);
     pose.long = to(pose.long, rect.height / flatScale / shape.length);
   };
-  /** What a touch meets: a hidden card in its place, even while it still comes there, the others as they are drawn. */
+  /** What a touch meets: a hidden card in its place, even while it still turns back, the others as they are drawn. */
   const touched = (index: number) => {
     const card = shown[index];
     return card.phase === 'hidden' ? card.closed : card.pose;
@@ -258,15 +265,17 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
     for (let i = 0; i < count; i++) place(shown[i], i);
   };
 
+  /** The card of a place, or -1 while the place is still empty. */
+  const dealtAt = (index: number) => (shown[index].dealt || shown[index].phase !== 'hidden' ? index : -1);
   const pick = (x: number, y: number): number => {
     refresh();
     const seen = cardAt(camera, shape, count, touched, x, y);
-    if (seen >= 0) return seen;
+    if (seen >= 0) return dealtAt(seen);
     // Between two cards, or on the edge of one: the nearest.
     if (!groundAt(camera, x, y, lying, point)) return -1;
     const col = Math.floor(point[0] / (PITCH_X * wide) + cols / 2);
     const row = Math.floor(point[2] / (PITCH_Z * wide) + rows / 2);
-    return col >= 0 && col < cols && row >= 0 && row < rows ? row * cols + col : -1;
+    return col >= 0 && col < cols && row >= 0 && row < rows ? dealtAt(row * cols + col) : -1;
   };
   /** A drag from here turns the view: nothing would answer a tap. */
   const isFree = (x: number, y: number): boolean => {
@@ -328,8 +337,10 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
         const card = shown[i];
         if (reducedMotion) settleCard(card);
         card.motion.update(dt);
+        const { pose } = card.motion;
+        card.dealt ||= Math.hypot(pose.x - card.closed.x, pose.z - card.closed.z) < wide / 2;
         // It turns with the eye while it is held in the air, and lies as its place asks.
-        if (card.phase === 'revealed') card.faces = card.motion.pose.tilt > 0.05 || card.motion.pose.turn > 0;
+        if (card.phase === 'revealed') card.faces = pose.tilt > 0.05 || pose.turn > 0;
         else card.faces = card.phase === 'matched' && card.sealed !== null && card.sealed < -HOME;
         const goal = card.faces ? 1 : 0;
         card.facing += (goal - card.facing) * (1 - Math.exp(-FACING * dt));
