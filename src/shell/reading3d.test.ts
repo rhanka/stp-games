@@ -17,12 +17,15 @@ it('finds the 3D games', () => {
   expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining(['briques', 'course', 'echecs', 'mahjong', 'mot-mystere', 'petit-saut']));
 });
 
+/** A game with its own colours in both themes measures them in its own directory. Its texts are on grounds of the theme. */
+const OWN_COLOURS = ['degringolade'];
 /** A game with a mood of its own has things of its own colours, in a room: it is measured below. */
-const inRoom = solid.filter((module) => {
+const inMood = solid.filter((module) => {
   const game = module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
   return new RecordingRenderer3D(module.meta.view).record(game).look?.mood !== undefined;
 });
-const plain = solid.filter((module) => !inRoom.includes(module));
+const inRoom = inMood.filter(({ meta }) => !OWN_COLOURS.includes(meta.id));
+const plain = solid.filter((module) => !inMood.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
 it('has a room for the boards, and leaves the other games as they were', () => {

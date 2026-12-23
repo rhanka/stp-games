@@ -139,6 +139,8 @@ Its texts and its buttons still come from the theme.
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; one of them is the [educational mode](LEARNING_MODE.md).
+- With `?mesure` before the `#` of the address, a line shows the pictures per second and the time from a touch to its picture, on the
+  device in hand (`src/shell/measure.ts`). The delay of the touch screen and of the display themselves is not in it.
 - Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
 
 ## Help

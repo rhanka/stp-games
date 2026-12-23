@@ -9,6 +9,7 @@ import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
+import { showMeasure, wantsMeasure } from './measure';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import { type Placed, type Size, placeBoard } from './placeBoard';
 
@@ -53,10 +54,12 @@ export function GameCanvas({ meta, session, children, controls }: GameCanvasProp
       // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
       if (whole === true && !shown.scene) fit();
       else shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
+      measure?.drawn();
     };
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
+    const measure = wantsMeasure(window.location?.search) ? showMeasure(element, container) : null;
     let shown: OpenedView<GLRenderer>;
     try {
       shown = openView(session, (scene, events) => new GLRenderer(element, {
@@ -69,6 +72,7 @@ export function GameCanvas({ meta, session, children, controls }: GameCanvasProp
     } catch (error) {
       console.error(error);
       session.block(NO_VIEW);
+      measure?.dispose();
       return () => session.block(null);
     }
     const { renderer } = shown;
@@ -162,6 +166,7 @@ export function GameCanvas({ meta, session, children, controls }: GameCanvasProp
     });
 
     return () => {
+      measure?.dispose();
       input.dispose();
       stopInterrupt();
       stopFocus();

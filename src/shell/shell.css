@@ -365,6 +365,19 @@ form {
   padding-block: var(--st-foundation-spacing-2);
 }
 
+/* Only with `?mesure` in the address. */
+.measure {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 2px 8px;
+  background: var(--st-semantic-surface-raised);
+  color: var(--st-semantic-text-primary);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 /* What a tutorial step points at. The light edges keep it visible on any colour of the game. */
 .target {
   position: absolute;
