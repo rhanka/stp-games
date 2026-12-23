@@ -23,9 +23,11 @@ function skirts(w: Pen, { rails }: World, { body, wall: wood }: Scenery['colors'
   w.use(body, wood, 3);
   for (const { pts, sides: [left, right, end] } of rails) {
     if (!end) continue;
-    for (const side of [left, right]) for (let i = 1; i < side.length; i++) {
-      const [[ax, az], [bx, bz]] = [side[i - 1], side[i]];
-      const [low, high] = [pts[2 * i - 2][1], pts[2 * i][1]]; // a wall has every second point
+    const step = w.cut ? 2 : 1;
+    for (const side of [left, right]) for (let i = 0; i + 1 < side.length; i += step) {
+      const j = Math.min(side.length - 1, i + step);
+      const [[ax, az], [bx, bz]] = [side[i], side[j]];
+      const [low, high] = [i, j].map((n) => Math.max(0.2, pts[2 * n][1])); // a wall has every second point; a low edge beside the mouth
       const long = Math.hypot(bx - ax, bz - az);
       w.at((ax + bx) / 2, (low + high) / 2 - 0.45, (az + bz) / 2, () => w.box(0, 0, 0, long + 0.02, 0.8, 0.1, 0), Math.atan2(az - bz, bx - ax), 0, Math.atan2(high - low, long));
     }

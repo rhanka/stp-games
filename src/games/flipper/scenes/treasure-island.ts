@@ -636,7 +636,7 @@ export function treasureIsland(world: World): Scenery {
   };
 
   return {
-    mood: SUNSET, lamps: [cave], trail: hex('ffa63a'), colors,
+    mood: SUNSET, lamps: [cave], covered: 13, trail: hex('ffa63a'), colors,
     parts: ['helm', 'plank', 'crossing', 'wire', 'stake1', 'stake2', 'stake3', 'stake4', 'cave', 'barrel1', 'barrel2', 'barrel3', 'pit', 'chest', 'goat'],
     floor: chart,
     still(w) {

@@ -606,7 +606,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       }
       reef.forEach(([x, z, turn], i) => {
         w.use('stone', blend(STONE, hex('3d6470'), chance()), chance(0, 50));
-        w.at(x, 0, z, () => w.scaled(0.36, 0.42, 0.15, () => w.lump(0, 0.3, 0, 0.8, i, 9, 0.15)), turn * RAD);
+        w.at(x, 0, z, () => w.scaled(0.36, 0.42, 0.125, () => w.lump(0, 0.3, 0, 0.8, i, 9, 0.15)), turn * RAD);
         if (w.cut > 1 && i % 4) return;
         if (i % 2 === 0) coral(w, chance, x, 0.4, z, chance(0.7, 0.95), CORALS[i % 5], 1);
         else if (i % 4 === 1) sponge(w, chance, x, 0.4, z, 0.34, CORALS[(i + 1) % 5]);
