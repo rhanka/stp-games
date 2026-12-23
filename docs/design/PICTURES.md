@@ -27,9 +27,10 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters | 360 x 840 | 3.9 to 6.0 | 12.5, 14.3 |
 | `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 5.9 to 9.9 | 44.5, 46.8 |
 | `star-full`, `star-empty` | 108 x 108 | 3.4, 4.4 | 7.8 |
+| `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.5 | 8.0 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
-One light, 22 games: 265 kB by day, 271 in the evening, without `nap`. Both: 398. The start of a game loads one place, one shade and three characters: 34 to 48 kB.
+One light, 22 games: 273 kB by day, 280 in the evening, without `nap`: the limit is reached. Both: 408. The start of a game loads one place, one shade and three characters: 34 to 48 kB.
 
 ## 3. Nothing of this in the core
 
@@ -74,7 +75,7 @@ SHARP_FROM=/path/to/a/project/with/sharp/package.json node docs/design/pictures/
 ```
 
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
-letters and the numbers on the pieces. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller.
+letters and the numbers on the pieces. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture.
 A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
 
 ## 7. Not verified

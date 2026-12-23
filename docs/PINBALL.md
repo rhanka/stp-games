@@ -47,7 +47,7 @@ is allowed and never blocks the flippers.
 
 | Option | Choices | Note |
 | --- | --- | --- |
-| `table` | the ten stories, default `ile-au-tresor` | big pictures, one per story |
+| `table` | the ten stories, default `ile-au-tresor`; two are there today | big pictures, one per story, over the levels, with the best result at each level |
 | `niveau` | `facile` Easy, `moyen` Medium (default), `difficile` Hard: the levels calm, classic and quick of this page | see 4.4 |
 | `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
 | `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
@@ -272,7 +272,7 @@ stopped; median scores from 448 to 826.
 | Table | Calm child | Calm adult | Classic child | Classic adult | Quick adult | Quick fan | Shortest time to reach a goal: calm, classic |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
-| Twenty Thousand Leagues | 100 %, 110 s | 100 %, 73 s | 67 %, 140 s | 79 %, 99 s | 46 %, 111 s | 67 %, 97 s | 167, 50 ms |
+| Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
 | Eighty Days | 100 %, 100 s | 100 %, 97 s | 88 %, 140 s | 88 %, 106 s | 71 %, 161 s | 79 %, 107 s | 150, 67 ms |
 | The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
@@ -543,7 +543,7 @@ of the still scenery until the finale.
 <img src="design/pinball/plans/twenty-thousand-leagues.svg" width="270" align="right" alt="Plan of the table Twenty Thousand Leagues">
 
 The table lies on the sea floor, beside the submarine. The ball goes in through the hatch, crosses the lit salon, and comes out in another world, where it falls
-slowly. **Complete: ready to build.** Shapes: `pictures/twenty-thousand-leagues.mjs`.
+slowly. **Built.** Shapes: `pictures/twenty-thousand-leagues.mjs` at first, then `src/games/flipper/scenes/twenty-thousand-leagues.ts`.
 
 **The toy: the dive.** The first step plays in the shallows: the light of a lagoon, the usual weight. When the ball enters the hatch, it rolls for 2.6 s through the
 salon, seen through the large window, with a warm light that follows it. During these 2.6 s the whole scene sinks: the light goes from `before` to `mood` of
@@ -595,6 +595,12 @@ at the far wall. The lamps of the scene are the salon and the pearl; jellyfish o
 
 **Sounds, for later.** `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
 rises; behind, the hum of the engines, then nothing but bubbles.
+
+**As built**, against the lines above. Everything had the same blue in the first pictures: the sand is now light, the ship dark iron with ribs of copper, and the floor goes from the
+turquoise of the shallows to the dark blue around the whirlpool. The plates are a round dome of iron at (-0.25, 4.6), knocked from every side: the ball stayed behind the flat piece of
+hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
+depth, in 3D and in 2D: the lagoon, the wonders, the deep. With reduced motion the dive has no middle: the light changes once. 91,000 to 101,700 triangles in the bench at the highest
+level, and less than the limit in every picture of the tests. 14.4 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,

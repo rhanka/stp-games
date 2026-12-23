@@ -246,6 +246,8 @@ stakes stand exactly where the targets are. 86,000 still triangles at most, 12,0
 
 ## F. Twenty Thousand Leagues
 
+**Done**, with the choice of the table on the page before a round. "As built" in 10.2 says what changed.
+
 **Read** 10.2, then `pictures/twenty-thousand-leagues.mjs`. The picture shows step 3, deep under water; the first step plays in the shallows: `node
 twenty-thousand-leagues.mjs 1 out.png shallows`.
 

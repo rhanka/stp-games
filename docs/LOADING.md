@@ -33,7 +33,7 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has one.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -41,6 +41,10 @@ A game whose options offer several stories or worlds does not download them all:
 | Offline | As the game | Kept from then on, like a large game, and brought to each new version |
 | In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
 | Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
+
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
+device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
 
 The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
 "Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
@@ -81,7 +85,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 34 to 48 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 376 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 408 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -124,7 +128,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | The 3D part, which the games in 3D share | 20 kB |
 | Painted pictures, for one light | 280 kB |
-| One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
+| One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, not counted in its game | 15 kB |
@@ -141,13 +145,15 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 109.1 |
+| Page, with its scripts, styles and two fonts | 110.7 |
 | The 3D part | 19.1 |
-| Painted pictures by day, with the 22 boxes | 265.3 |
-| Painted pictures in the evening, with the same boxes | 271.7 |
-| All of them once, with their addresses | 399.6 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.1 |
-| All the games, with these scripts and the 3D part once | 374.5 |
+| Painted pictures by day, with the 22 boxes and the two parts | 273.3 |
+| Painted pictures in the evening, with the same boxes and parts | 279.7 |
+| All of them once, with their addresses | 407.6 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.2 |
+| All the games, with these scripts and the 3D part once | 389.2 |
+
+The painted pictures of the evening are 0.3 kB under their limit: the picture of a third table does not fit without a lighter picture elsewhere, or another limit.
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -166,7 +172,7 @@ The games below are without the 3D part.
 | demineur | 7.2 | 7.1 |
 | echecs | 30.3 | 16.8 |
 | envahisseurs | 23.0 | 21.6 |
-| flipper | 29.4, and 13.4 for its part `ile-au-tresor` | 27.3 |
+| flipper | 30.1; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.4 | 28.0 |
 | jardin-des-nombres | 4.5 | 4.4 |
 | labyrinthe | 13.9 | 12.5 |
 | mahjong | 14.8 | 14.1 |
