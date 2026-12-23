@@ -95,7 +95,7 @@ The shell shows every help text, over the scene and against the box of the game.
 | `text` | One French sentence, 60 characters at most |
 | `keys` | The same gesture with the keyboard, same limits, shown on a wide screen that was not touched last |
 | `start` | New game: `options`, `seed` (1 by default) and `prepared`. Without it, the current game goes on |
-| `target` | Rectangle outlined over the canvas, in logical units. In 3D, `target3d(target)` of the game says where this place is seen now; the outline follows it at each frame. Without it, the rectangle is the same in both views |
+| `target` | Rectangle outlined over the canvas, in logical units. In 3D, `target3d(target)` of the game says where this place is seen now; the outline follows it at each frame. Without it, the rectangle is the same in both views. A game made of parts can answer with the place of the part that is played, in both views |
 | `action` | Completes the step when the game reports it. Without it, the player reads and presses "Suivant" |
 
 The game receives two optional members in its context, only during a tutorial:

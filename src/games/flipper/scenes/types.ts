@@ -1,5 +1,6 @@
 /** What a table adds to the shared view in 3D: its hour, its colours, its scenery and what moves in it. Section 7.1 of docs/PINBALL.md. */
 import type { Color } from '../../../gl/types';
+import type { Material } from '../../../gl3d/materials';
 import type { Mood } from '../../../gl3d/moods';
 import type { Lamp, Renderer3D } from '../../../gl3d/types';
 import type { Painter, Pen } from '../kit';
@@ -27,6 +28,8 @@ export interface TableView {
 }
 
 export interface Colors {
+  /** What the frame, the walls and the posts are made of. */
+  readonly body: Material;
   readonly wood: Color;
   readonly brass: Color;
   readonly shoulder: Color;
@@ -36,15 +39,27 @@ export interface Colors {
   readonly flipper: Color;
   readonly band: Color;
   readonly apron: Color;
+  /** Glass of an arrow that asks for nothing: it must never call louder than the lit one. */
+  readonly quiet: Color;
 }
 
 export interface Scenery {
   readonly mood: Mood;
+  /** For a table whose light changes with the story: one of a few moods made once, never a new one in a frame. */
+  moodAt?(view: TableView): Mood;
+  /** For a dark table: the ball is white and gives this share of light by itself. */
+  shine?(view: TableView): number;
+  /** Under water, the ball leaves bubbles. */
+  readonly bubbles?: boolean;
+  /** Nearer than this row, nothing stands over the floor: a ball further away shows through what is before it. Default: 7. */
+  readonly covered?: number;
   readonly lamps: readonly Lamp[];
   readonly trail: Color;
   readonly colors: Colors;
   /** The picture of the floor. */
   floor(p: Painter): void;
+  /** What stands on both shoulders, in the place of the lanterns. */
+  shoulders?(w: Pen): void;
   /** What never moves, on the table and around it. It draws the walls and the arcs of the table, and the parts named in `parts`. */
   still(w: Pen): void;
   /** What moves, at each frame: models by `still`, so that each one costs one call. */

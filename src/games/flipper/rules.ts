@@ -2,7 +2,7 @@
  * The story of a table: steps made of goals, small points, balls. The same rules for the ten tables. Pure, on top of `physics.ts`. Port of
  * `docs/design/pinball/rules.mjs`, which stays the reference.
  */
-import { createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
+import { type Ball, createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
 import type { GroupDef } from './tables/types';
 
 /** Points stay small: a round ends between 300 and 1,200. */
@@ -54,6 +54,17 @@ export interface Round {
   wants(id: string): boolean;
   /** One update of 1/60 s. */
   update(): void;
+}
+
+/** For the views: times that a goal of the step is still to be reached, 0 when it belongs to another one. */
+export function leftOf({ left }: Pick<Round, 'left'>, goal: string): number {
+  for (const { id, count } of left) if (id === goal) return count;
+  return 0;
+}
+/** The ball that a rail carries now. */
+export function riding({ balls }: Pick<Sim, 'balls'>, rail: string): Ball | undefined {
+  for (const b of balls) if (b.rail?.part.id === rail) return b;
+  return undefined;
 }
 
 export function createRound(world: World, seed = 1): Round {

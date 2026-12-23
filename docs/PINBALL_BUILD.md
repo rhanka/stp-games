@@ -235,7 +235,7 @@ things to `draw`.
 **Tests.** The deck is under the ball during the whole crossing, less than 0.05 away. The gangplank touches the floor whenever a ball can reach its mouth. The four
 stakes stand exactly where the targets are. 86,000 still triangles at most, 12,000 moving.
 
-**As built.** 30 to 36 calls and 94,000 triangles in the busiest pictures, still and moving together. What differs from the picture, on purpose:
+**As built.** 33 to 36 calls and 96,000 triangles in the busiest pictures, still and moving together, with two balls. What differs from the picture, on purpose:
 
 - the wire stops above the lane instead of going to its end, for the reason given in lot D;
 - the arrows that ask for nothing are quiet, and a lamp that is earned carries a tick;
@@ -245,6 +245,8 @@ stakes stand exactly where the targets are. 86,000 still triangles at most, 12,0
 **Done when** a person who sees the two pictures for two seconds cannot say which one is the reference, and nobody asks where to shoot.
 
 ## F. Twenty Thousand Leagues
+
+**Done**, with the choice of the table on the page before a round. "As built" in 10.2 says what changed.
 
 **Read** 10.2, then `pictures/twenty-thousand-leagues.mjs`. The picture shows step 3, deep under water; the first step plays in the shallows: `node
 twenty-thousand-leagues.mjs 1 out.png shallows`.

@@ -8,6 +8,9 @@
  * Each world adds one small rule, given by its `Course`: springs, ice, belts or dives. They are properties of the rows, known by
  * the planner, so the proof that there is always a way through holds for every world.
  *
+ * Two rare pick-ups change the play for a moment: a kite carries the hero over the rows, a seed makes a giant of it. Neither can end
+ * a round, and both put the hero back where the planner knows a way on. The rows themselves never depend on what the player does.
+ *
  * What comes, in which order and how dense it is, is decided in chapters.ts. The traffic of a group of lanes goes a little faster
  * further on: all its periods are divided by the same `haste`, so its cycle is shorter and the proof still holds.
  */
@@ -52,6 +55,13 @@ export const LOOKAHEAD = 18;
 export const FLIGHT = { rows: 15, speed: 2.5, least: 6, most: 8, warn: 1.5, steer: 7, lanterns: 8, reach: 0.9 } as const;
 /** The first kite waits from this row on for a calm chapter, then there are this many rows between two of them. */
 const KITES = { first: 20, least: 60, spread: 51 } as const;
+/**
+ * A seed makes the hero as big as a house for a while. Each hop then goes over `rows` rows, or `side` columns, and clears the row
+ * where it lands and what stands within `reach` columns on the rows beside it: carts and crates are toys, they fly, bounce and
+ * settle. Nothing can stop a giant nor hurt it. At the end it leaps to a free cell of a meadow, and is small again.
+ */
+export const GIANT = { time: 10, round: 60, warn: 2, hop: 0.55, leap: 0.7, rows: 2, side: 2, reach: 2.2, near: 1.5 } as const;
+const SEEDS = { first: 45, least: 90, spread: 61, apart: 25 } as const;
 
 /** Free columns between the hedgehog and a cart that make a near miss: behind one that has passed, before one that arrives. */
 const NEAR = { behind: 0.32, before: 0.6 } as const;
@@ -100,7 +110,7 @@ export interface Meadow {
 }
 
 export interface Gift {
-  kind: 'kite';
+  kind: 'kite' | 'seed';
   column: number;
 }
 
@@ -149,6 +159,34 @@ export interface Flight {
   readonly lanterns: { readonly row: number; readonly x: number; taken: boolean }[];
 }
 
+export interface Giant {
+  /** Seconds left, and in all. */
+  left: number;
+  readonly time: number;
+  /** On its last leap. */
+  leaving: boolean;
+}
+
+/** Something that a giant has sent flying. The views read its way from its age alone. */
+export interface Thrown {
+  readonly what: 'cart' | 'block';
+  readonly row: number;
+  readonly x: number;
+  /** Where it settles, in columns from `x`. */
+  readonly reach: number;
+  /** Time of the world when it left the ground. */
+  readonly at: number;
+  readonly cargo: Kind;
+  readonly size: number;
+  readonly belt: boolean;
+  readonly backwards: boolean;
+}
+/** The oldest ones are forgotten: they have settled long ago. */
+const MOST_THROWN = 40;
+
+/** `geant`: one minute as a giant, and the score is what flies. */
+export type Mode = 'balade' | 'geant';
+
 /** How often each thing has happened. The views compare the numbers to start their effects: no event to allocate. */
 export interface Tally {
   hops: number;
@@ -159,12 +197,18 @@ export interface Tally {
   flights: number;
   /** Lanterns gathered in flight: they count in `lanterns` too. */
   sky: number;
+  giants: number;
+  /** Things that the hops of a giant sent flying: its score. */
+  tossed: number;
+  /** All that flew, also what came against a giant that stood still. */
+  flown: number;
 }
 
 export interface World {
   readonly random: () => number;
   readonly pace: Pace;
   readonly course: Course;
+  readonly mode: Mode;
   readonly rows: Row[];
   /** What the rows are about, from the first one to the last one made. */
   readonly outline: Outline;
@@ -180,15 +224,17 @@ export interface World {
     next: Direction | null;
   };
   flight: Flight | null;
-  /** From which row on the next kite can come. */
-  readonly rare: { kite: number };
+  giant: Giant | null;
+  readonly thrown: Thrown[];
+  /** From which row on the next kite and the next seed can come. */
+  readonly rare: { kite: number; seed: number };
   /** Furthest row reached safely: the score. */
   best: number;
   readonly tally: Tally;
   /** Rows whose lantern was gathered. */
   readonly gathered: Set<number>;
-  /** Set when the hedgehog rolls up. The traffic then stands still. */
-  end: { cause: 'cart' | 'water'; elapsed: number } | null;
+  /** Set when the hedgehog rolls up, or when the minute of a giant is over. The traffic then stands still. */
+  end: { cause: 'cart' | 'water' | 'time'; elapsed: number } | null;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -522,14 +568,19 @@ const gapIn = (random: () => number, chapter: Chapter, gentle: boolean, level: n
 const blocksIn = (random: () => number, chapter: Chapter, level: number) =>
   randomInt(random, chapter.idea === 'calm' ? 3 : 3 + Math.round(level * 3) + (isAbout(chapter, 'crowd') ? 1 : 0));
 
+/** A giant starts among many things. */
+const levelIn = ({ mode, pace }: World, index: number) => (mode === 'geant' ? clamp(levelAt(index, pace), 0.6, 0.75) : levelAt(index, pace));
+const isGentle = ({ mode }: World, chapter: Chapter, index: number) => mode === 'balade' && chapter.first && index - chapter.from < 2;
+
 /** One group of lanes and the meadow after it, checked by the planner. */
-function makeSection(random: () => number, { pace, course, rows }: World, chapter: Chapter, springs: number): Row[] {
+function makeSection(random: () => number, world: World, chapter: Chapter, springs: number): Row[] {
+  const { pace, course, rows } = world;
   const index = rows.length;
   const before = rows[index - 1] as Meadow;
-  const level = levelAt(index, pace);
-  const climb = climbAt(index, pace);
+  const level = levelIn(world, index);
+  const climb = world.mode === 'geant' ? 0 : climbAt(index, pace);
   const haste = hasteAt(index, pace);
-  const gentle = chapter.first && index - chapter.from < 2;
+  const gentle = isGentle(world, chapter, index);
   const crowded = isAbout(chapter, 'crowd');
   const local = courseIn(course, chapter);
   const paths = PATHS[chapter.idea];
@@ -576,11 +627,11 @@ function makeSection(random: () => number, { pace, course, rows }: World, chapte
 const extraIn = (random: () => number, chapter: Chapter, level: number) =>
   chapter.idea === 'calm' || isAbout(chapter, 'narrow') ? randomInt(random, 3) : random() < 0.75 - level * 0.5 ? randomInt(random, 3) : 0;
 
-/** Puts a kite on the way, in a calm chapter only: whoever does not want it walks around it. */
+/** Puts a kite or a seed on the way, in a calm chapter only: whoever does not want it walks around it. */
 function placeGifts(world: World, chapter: Chapter, from: number): void {
   const { rows, rare, random } = world;
-  if (chapter.idea !== 'calm') return;
-  for (let index = Math.max(from, rare.kite); index < rows.length; index++) {
+  if (chapter.idea !== 'calm' || world.mode === 'geant') return;
+  for (let index = Math.max(from, Math.min(rare.kite, rare.seed)); index < rows.length; index++) {
     const row = rows[index];
     if (row.kind !== 'meadow') continue;
     // Not where a spring throws the hero: one takes a kite because one wants to.
@@ -588,21 +639,25 @@ function placeGifts(world: World, chapter: Chapter, from: number): void {
     const thrown = thrower.kind === 'meadow' ? thrower.spring : -1;
     const free = openColumns(row).filter((column) => column !== row.lantern && column !== thrown);
     if (free.length < 2) continue;
-    row.gift = { kind: 'kite', column: pick(random, free) };
-    rare.kite = index + KITES.least + randomInt(random, KITES.spread);
+    // The seed first when both could come: it is the rarer one.
+    const kind = index >= rare.seed ? 'seed' : 'kite';
+    row.gift = { kind, column: pick(random, free) };
+    const [mine, other, { least, spread }] = kind === 'seed' ? (['seed', 'kite', SEEDS] as const) : (['kite', 'seed', KITES] as const);
+    rare[mine] = index + least + randomInt(random, spread);
+    rare[other] = Math.max(rare[other], index + SEEDS.apart);
     return;
   }
 }
 
 /** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
-  const { rows, random, course, outline, pace } = world;
+  const { rows, random, course, outline } = world;
   while (rows.length < count) {
     const chapter = nextChapter(outline, random, rows.length);
-    const level = levelAt(rows.length, pace);
+    const level = levelIn(world, rows.length);
     const extra = extraIn(random, chapter, level);
-    const springs = springsIn(course, chapter);
-    const gentle = chapter.first && rows.length - chapter.from < 2;
+    const springs = world.mode === 'geant' ? 0 : springsIn(course, chapter);
+    const gentle = isGentle(world, chapter, rows.length);
     const from = rows.length;
     rows.push(...makeSection(random, world, chapter, extra === 0 ? springs : 0));
     for (let left = extra - 1; left >= 0; left--) {
@@ -619,23 +674,27 @@ export function ensureRows(world: World, count: number): void {
   }
 }
 
-export function createWorld(random: () => number, pace: Pace, course: Course = {}): World {
+export function createWorld(random: () => number, pace: Pace, course: Course = {}, mode: Mode = 'balade'): World {
   const start = { trail: START_COLUMN, blockCount: 2 };
   const world: World = {
-    random, pace, course,
+    random, pace, course, mode,
     rows: [makeMeadow(random, start), makeMeadow(random, start)],
-    outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0), pace),
+    outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0), pace, mode === 'geant'),
     time: 0,
     hog: { row: 0, x: START_COLUMN, facing: 'up', hop: null, bump: null, next: null },
     flight: null,
-    rare: { kite: KITES.first },
+    giant: mode === 'geant' ? { left: GIANT.round, time: GIANT.round, leaving: false } : null,
+    thrown: [],
+    rare: { kite: KITES.first, seed: SEEDS.first },
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
   link(world.rows[0] as Meadow, world.rows[1] as Meadow);
   ensureRows(world, LOOKAHEAD);
+  // A giant needs room to stand: what was there is no toy that has flown.
+  if (mode === 'geant') for (const row of world.rows.slice(0, 2) as Meadow[]) row.blocks = row.blocks.map((block, column) => (Math.abs(column - START_COLUMN) <= GIANT.reach ? 0 : block));
   return world;
 }
 
@@ -659,11 +718,14 @@ export function requestHop(world: World, direction: Direction): HopResult {
     flight.aim = clamp(flight.aim + (direction === 'left' ? -1 : 1), 0, LAST);
     return 'started';
   }
+  // Its time is over at the landing, not at the step after it: a key held down would find the moment between the two, again and again.
+  if (world.giant && (world.giant.leaving || world.giant.left === 0)) return 'ignored';
   if (hog.hop) {
     hog.next = direction;
     return 'queued';
   }
   hog.facing = direction;
+  if (world.giant) return stride(world, direction);
   const toRow = hog.row + (direction === 'up' ? 1 : direction === 'down' ? -1 : 0);
   const toX = hopTarget(rowAt(world, toRow), hog.x, direction);
   if (toX === null) {
@@ -676,6 +738,122 @@ export function requestHop(world: World, direction: Direction): HopResult {
   hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX, elapsed: 0, time: hopTime(to, direction), close };
   world.tally.hops++;
   return 'started';
+}
+
+/** The hop of a giant: nothing is in its way but the two sides and the start. */
+function stride(world: World, direction: Direction): HopResult {
+  const { hog } = world;
+  const side = direction === 'left' ? -GIANT.side : direction === 'right' ? GIANT.side : 0;
+  const toX = clamp(Math.round(hog.x) + side, 1, LAST - 1);
+  const toRow = Math.max(0, hog.row + (direction === 'up' ? GIANT.rows : direction === 'down' ? -GIANT.rows : 0));
+  if (toRow === hog.row && Math.abs(toX - hog.x) < 0.5) {
+    hog.bump = 0;
+    return 'blocked';
+  }
+  hog.bump = null;
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX, elapsed: 0, time: GIANT.hop, close: false };
+  world.tally.hops++;
+  return 'started';
+}
+
+function toss(world: World, what: Thrown['what'], row: number, x: number, cargo: Kind, lane: Lane | null, size = 1): void {
+  const { hog, thrown, tally } = world;
+  tally.flown++;
+  // Away from the giant, each a little further or nearer than the one before.
+  const away = x === hog.x ? (tally.flown % 2 ? 1 : -1) : Math.sign(x - hog.x);
+  thrown.push({
+    what, row, x, cargo, size, at: world.time, reach: away * (1.1 + (tally.flown % 4) * 0.45), belt: lane?.belt ?? false, backwards: lane !== null && lane.velocity < 0,
+  });
+  if (thrown.length > MOST_THROWN) thrown.shift();
+}
+
+/** `all` takes everything in view on the row. */
+function isHit(lane: Lane, item: Item, time: number, x: number, reach: number, all: boolean): boolean {
+  const at = itemX(lane, item, time);
+  return all ? at > -1.5 && at < LAST + 1.5 : Math.abs(at - x) < reach + item.size / 2;
+}
+
+/** Sends away what stands near a giant: `whole` for all of the row under its feet. What floats stays: one must get back. Returns how many things flew. */
+function clear(world: World, reach: number, whole: boolean): number {
+  const { hog, time, tally } = world;
+  const { flown } = tally;
+  for (let index = Math.max(0, hog.row - 1); index <= hog.row + 1; index++) {
+    const row = rowAt(world, index);
+    const all = whole && index === hog.row;
+    if (row.kind === 'meadow') {
+      const blocks = row.blocks as (Kind | 0)[];
+      for (let column = 0; column < COLUMNS; column++) {
+        const block = blocks[column];
+        if (!block || (!all && Math.abs(column - hog.x) > reach)) continue;
+        blocks[column] = 0;
+        toss(world, 'block', index, column, block, null);
+      }
+    } else if (row.kind === 'path') {
+      let hits = 0;
+      for (let i = 0; i < row.items.length; i++) {
+        const item = row.items[i];
+        if (!isHit(row, item, time, hog.x, reach, all)) continue;
+        hits++;
+        toss(world, 'cart', index, itemX(row, item, time), item.cargo || 1, row, item.size);
+      }
+      if (hits > 0) row.items = row.items.filter((item) => !isHit(row, item, time, hog.x, reach, all));
+    }
+  }
+  return tally.flown - flown;
+}
+
+/**
+ * Columns of a meadow row from which one can go on. The proof of the course does not hold any more where a giant has cleared the
+ * ground: on ice, a missing crate makes a slide longer.
+ */
+function waysOn(world: World, index: number): number[] {
+  const { rows } = world;
+  const row = rows[index] as Meadow;
+  const end = rows.findIndex((other, i) => i > index && other.kind === 'meadow');
+  const after = rows[end] as Meadow;
+  const next = end === index + 1 ? waysOn(world, end) : [];
+  const known = new Map<string, boolean>();
+  return landings(row).filter((column) => {
+    const before = { ...row, trail: column };
+    const open = openColumns(before);
+    const part = open.join();
+    let on = known.get(part);
+    if (on === undefined) {
+      on = end === index + 1 ? open.some((one) => next.includes(one)) : findCrossing(before, rows.slice(index + 1, end) as Lane[], after) !== null;
+      known.set(part, on);
+    }
+    return on;
+  });
+}
+
+/** The end of a giant: one more leap, to the nearest cell of this meadow or of a next one from which a way goes on. */
+function leave(world: World, giant: Giant): void {
+  const { hog } = world;
+  if (world.mode === 'geant') {
+    world.end = { cause: 'time', elapsed: END_TIME };
+    return;
+  }
+  let toRow = hog.row;
+  let cells: number[] = [];
+  for (; ; toRow++) {
+    ensureRows(world, toRow + LOOKAHEAD);
+    if (rowAt(world, toRow).kind === 'meadow') cells = waysOn(world, toRow);
+    if (cells.length > 0) break;
+  }
+  giant.leaving = true;
+  hog.facing = 'up';
+  hog.next = null;
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX: nearest(cells, hog.x), elapsed: 0, time: GIANT.leap, close: false };
+}
+
+/** Lanterns within reach of a giant, on the rows it has just landed on. */
+function gatherAll({ hog, rows, gathered, tally }: World): void {
+  for (let index = Math.max(0, hog.row - 1); index <= hog.row; index++) {
+    const row = rows[index];
+    if (row.kind !== 'meadow' || row.lantern < 0 || Math.abs(row.lantern - hog.x) > GIANT.near || gathered.has(index)) continue;
+    gathered.add(index);
+    tally.lanterns++;
+  }
 }
 
 /** Rolls the hedgehog up when a cart touches it or when no log carries it. */
@@ -698,9 +876,11 @@ function settle(world: World, landing: boolean): void {
   }
 }
 
+const nearest = (columns: readonly number[], x: number) => columns.reduce((best, column) => (Math.abs(column - x) < Math.abs(best - x) ? column : best));
+
 /** Free columns of a meadow row where the hero can come down. From each of them, a way goes on: see `makeSection`. */
 const landings = (row: Row): number[] =>
-  row.kind === 'meadow' ? Array.from({ length: COLUMNS }, (_, column) => column).filter((column) => !row.blocks[column] && column !== row.spring) : [];
+  row.kind === 'meadow' ? Array.from({ length: COLUMNS }, (_, column) => column).filter((column) => !row.blocks[column] && column !== row.spring && column !== row.gift?.column) : [];
 
 function takeOff(world: World): void {
   const { hog, tally } = world;
@@ -733,7 +913,7 @@ function soar(world: World, flight: Flight, dt: number): void {
   flight.elapsed = Math.min(flight.time, flight.elapsed + dt);
   if (!flight.landing && flight.time - flight.elapsed <= FLIGHT.warn) {
     flight.landing = true;
-    flight.aim = landings(rowAt(world, flight.toRow)).reduce((best, column) => (Math.abs(column - flight.x) < Math.abs(best - flight.x) ? column : best));
+    flight.aim = nearest(landings(rowAt(world, flight.toRow)), flight.x);
   }
   flight.x += clamp(flight.aim - flight.x, -FLIGHT.steer * dt, FLIGHT.steer * dt);
   flight.row = flight.fromRow + ((flight.toRow - flight.fromRow) * flight.elapsed) / flight.time;
@@ -765,7 +945,7 @@ function gather(world: World, from: number): void {
   tally.lanterns++;
 }
 
-/** Gathers the lantern of a meadow row, on the way of a slide too, then lets a spring or a kite take the hero. */
+/** Gathers the lantern of a meadow row, on the way of a slide too, then lets a spring, a kite or a seed take the hero. */
 function arrive(world: World, hop: Hop): void {
   const { hog, tally } = world;
   const row = rowAt(world, hog.row);
@@ -773,8 +953,17 @@ function arrive(world: World, hop: Hop): void {
   const from = hop.fromRow === hop.toRow ? hop.fromX : hop.toX;
   gather(world, from);
   if (row.gift && row.gift.column >= Math.min(from, hog.x) && row.gift.column <= Math.max(from, hog.x)) {
+    const { kind } = row.gift;
     delete row.gift;
-    takeOff(world);
+    hog.next = null;
+    if (kind === 'kite') {
+      takeOff(world);
+    } else {
+      world.giant = { left: GIANT.time, time: GIANT.time, leaving: false };
+      tally.giants++;
+      hog.x = clamp(hog.x, 1, LAST - 1);
+      tally.tossed += clear(world, GIANT.reach, false);
+    }
     return;
   }
   if (row.spring !== hog.x) return;
@@ -801,7 +990,16 @@ export function stepWorld(world: World, dt: number): void {
     hog.bump += dt;
     if (hog.bump >= BUMP_TIME) hog.bump = null;
   }
+  const { giant } = world;
+  // The minute of a round begins with the first hop.
+  if (giant && !giant.leaving && world.tally.hops > 0) giant.left = Math.max(0, giant.left - dt);
   if (!hog.hop) {
+    if (giant) {
+      // What comes against its feet flies too, but only a hop scores: nothing is won by waiting.
+      if (world.tally.hops > 0) clear(world, GIANT.near, false);
+      if (giant.left === 0) leave(world, giant);
+      return;
+    }
     const row = rowAt(world, hog.row);
     // At the edge of the view the hedgehog trots in place on the log until the log has gone by.
     if (carries(row)) hog.x = clamp(hog.x + row.velocity * dt, 0, LAST);
@@ -815,6 +1013,21 @@ export function stepWorld(world: World, dt: number): void {
   hog.x = hop.toX;
   hog.hop = null;
   world.tally.landings++;
+  if (giant) {
+    world.best = Math.max(world.best, hog.row);
+    if (giant.leaving) {
+      world.giant = null;
+      gather(world, hog.x);
+    } else {
+      world.tally.tossed += clear(world, GIANT.reach, true);
+      gatherAll(world);
+    }
+    ensureRows(world, hog.row + LOOKAHEAD);
+    const next = hog.next;
+    hog.next = null;
+    if (next && giant.left > 0) requestHop(world, next);
+    return;
+  }
   settle(world, true);
   if (!world.end) {
     if (hop.close) world.tally.nears++;

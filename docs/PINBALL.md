@@ -47,7 +47,7 @@ is allowed and never blocks the flippers.
 
 | Option | Choices | Note |
 | --- | --- | --- |
-| `table` | the ten stories, default `ile-au-tresor` | big pictures, one per story |
+| `table` | the ten stories, default `ile-au-tresor`; two are there today | big pictures, one per story, over the levels, with the best result at each level |
 | `niveau` | `facile` Easy, `moyen` Medium (default), `difficile` Hard: the levels calm, classic and quick of this page | see 4.4 |
 | `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
 | `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
@@ -143,7 +143,7 @@ back 200 ms before the ball is free. Never with reduced motion.
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
 shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
-same arrow. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
+same arrow. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
 ## 4. Physics
 
@@ -272,7 +272,7 @@ stopped; median scores from 448 to 826.
 | Table | Calm child | Calm adult | Classic child | Classic adult | Quick adult | Quick fan | Shortest time to reach a goal: calm, classic |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
-| Twenty Thousand Leagues | 100 %, 110 s | 100 %, 73 s | 67 %, 140 s | 79 %, 99 s | 46 %, 111 s | 67 %, 97 s | 167, 50 ms |
+| Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
 | Eighty Days | 100 %, 100 s | 100 %, 97 s | 88 %, 140 s | 88 %, 106 s | 71 %, 161 s | 79 %, 107 s | 150, 67 ms |
 | The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
@@ -391,15 +391,28 @@ why the lot of the engine starts with `still` (section 8).
 **The cut.** `kit.ts` reads `r.level` and gives each `Pen` its `cut`: 0 at high and medium, 1 at low, 2 at plain. The pen itself takes two sides out of five
 from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the lower side of the plates, and gives sharp edges to the boxes at 2. A scene asks
 `w.cut` for the rest: at 1, nothing stands outside the frame but the ground, the sea and the sky; at 2, the small things of the floor go too. Never cut: the
-flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball keeps 16 sides. At plain nothing
-glows, so the lamps have their full colours there.
+flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball has 28, 17 or 16 sides, those that wait and the
+pearls fewer. The discs of the trail and of the lamps are piles of thin circles: six of 16 sides, four of 12 at 1, three of 10 at 2, each a little stronger, so that
+they give as much light. At plain nothing glows, so the lamps have their full colours there.
 
 The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes in a round only if the renderer itself goes
 down a level, in that very frame: the lights and the size of the picture change there anyway. The level comes back between two rounds only, and the next round makes the
 models of its own cut. `look.set` names the cut, so the renderer frees those of the other one. High and medium share theirs: only the shadows are drawn again.
 `levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
 
-Treasure Island in its busiest picture, 360 x 640, software rendering on two cores:
+**The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, and the
+most balls wait (Easy has five). Two balls roll all the time. One goes up the ramp and through its ride; the other stays on the floor, never slower than 26 units/s, so its trail is
+always whole (the view draws the trail of the first ball only). The view gets enough hits for its 40 sparks to fly in every picture, and the lamps of the lanes are lit. The last goals
+of a step are reached together: four arms still fall, with four green lamps, when the whirlpool begins. This is more than a round can show. `view3d.test.ts` draws every update of three
+such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The size of the screen
+and the theme change nothing in these counts. The worst pictures:
+
+| | All triangles | Outside the models | Draw calls |
+| --- | --- | --- | --- |
+| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 36 |
+| Twenty Thousand Leagues: high, low, plain | 99,388, 44,654, 24,190 | 8,986, 5,418, 3,510 | 39, 37, 39 |
+
+Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
 | | High | Medium | Low | Plain |
 | --- | --- | --- | --- | --- |
@@ -545,7 +558,7 @@ of the still scenery until the finale.
 <img src="design/pinball/plans/twenty-thousand-leagues.svg" width="270" align="right" alt="Plan of the table Twenty Thousand Leagues">
 
 The table lies on the sea floor, beside the submarine. The ball goes in through the hatch, crosses the lit salon, and comes out in another world, where it falls
-slowly. **Complete: ready to build.** Shapes: `pictures/twenty-thousand-leagues.mjs`.
+slowly. **Built.** Shapes: `pictures/twenty-thousand-leagues.mjs` at first, then `src/games/flipper/scenes/twenty-thousand-leagues.ts`.
 
 **The toy: the dive.** The first step plays in the shallows: the light of a lagoon, the usual weight. When the ball enters the hatch, it rolls for 2.6 s through the
 salon, seen through the large window, with a warm light that follows it. During these 2.6 s the whole scene sinks: the light goes from `before` to `mood` of
@@ -595,8 +608,16 @@ salon, seen through the large window, with a warm light that follows it. During 
 **Light.** Two lights speak: cold from the surface, warm from the salon. Everything the ball can touch has a warm or a bright colour on a blue floor; the haze begins
 at the far wall. The lamps of the scene are the salon and the pearl; jellyfish only glow. The first step has the clear light of `before`.
 
-**Sounds, for later.** `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
+**Sounds.** `dive` when the ball goes under with the ship, at the top of the ramp; `splash` when an arm is pushed back: `sounds` in the part. The rest is that of every table.
+For later: `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
 rises; behind, the hum of the engines, then nothing but bubbles.
+
+**As built**, against the lines above. Everything had the same blue in the first pictures: the sand is now light, the ship dark iron with ribs of copper, and the floor goes from the
+turquoise of the shallows to the dark blue around the whirlpool. The plates are a round dome of iron at (-0.25, 4.6), knocked from every side: the ball stayed behind the flat piece of
+hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
+depth, in 3D and in 2D: the lagoon, the wonders, the deep. Both views ask `twenty-thousand-leagues.dive.ts` for it, so the needle and the blue go down together during the ride, and up
+together at the end; a test follows both through a whole story. A shut shell shows nothing of its pearl in either view. With reduced motion the dive has no middle: the light changes
+once. 99,388 triangles in the worst picture, when the arms fall and the whirlpool begins, after the far corals, the fish, the beads and the limbs of the squid were made lighter: 7.6 tells how it is found. 14.7 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,

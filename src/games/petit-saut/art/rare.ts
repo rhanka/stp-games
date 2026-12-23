@@ -3,7 +3,7 @@ import type { Renderer3D } from '../../../gl3d/types';
 import { drawModel, type Model, type Paint, type Part } from './model';
 import { build, type Look, type Twin } from './twin';
 
-export const RARE_PAINT: Paint = { r: 0xf0605c, y: 0xffcf4a, u: 0x3fa7c9, w: 0xfff6e6, b: 0x7a4f3a };
+export const RARE_PAINT: Paint = { r: 0xf0605c, y: 0xffcf4a, u: 0x3fa7c9, w: 0xfff6e6, b: 0x7a4f3a, n: 0xb87848, g: 0x7ccf5c, G: 0x55a848 };
 
 /** A paper kite. The soft one is a square, turned on its tip when it is drawn: a slanted edge cannot be written as a box. */
 export const KITE: Twin = {
@@ -22,6 +22,36 @@ export const KITE: Twin = {
     ...www...
     ...www...
     ....w....`]],
+};
+
+/** A seed with its two first leaves, in a pot of light: whoever takes it grows. */
+export const SEED: Twin = {
+  soft: [
+    ['ball', 'b', 0, 0.26, 0, 0.27, 0.27, 0.27], ['ball', 'n', 0.05, 0.3, 0.09, 0.2, 0.2, 0.2], ['box', 'w', 0.12, 0.38, 0.24, 0.07, 0.09, 0.04],
+    ['can', 'g', 0, 0.58, 0, 0.035, 0.2],
+    ['ball', 'g', 0.17, 0.74, 0, 0.17, 0.05, 0.1], ['ball', 'G', -0.17, 0.74, 0, 0.17, 0.05, 0.1],
+  ],
+  cubes: [[0, 1, `
+    ..bbb..
+    .bnnbb.
+    .bnnbb.
+    ..bbb..`], [2, 2, `
+    ..nwb..
+    ..bnb..
+    .......`], [0, 0, `
+    GG...gg
+    .GG.gg.
+    ...g...
+    .......
+    .......
+    .......
+    .......`], [1, 1, `
+    .G...g.
+    .......
+    .......
+    .......
+    .......
+    .......`]],
 };
 
 export const buildKite = (look: Look): Model => build(KITE, look);

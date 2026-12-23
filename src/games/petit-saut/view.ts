@@ -14,12 +14,15 @@ import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, FLIGHT, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, FLIGHT, GIANT, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
-import { KITE, RARE_PAINT } from './art/rare';
+import { crowned } from './art/hats';
+import { GIANTS } from './art/giants';
+import { KITE, RARE_PAINT, SEED } from './art/rare';
+import { flyAway, type Toss, TOSS_TIME } from './motion';
 import { drawPiece, LABEL, LABEL_LEFT, piecesOf } from './pieces';
 import type { WorldData } from './worlds/world';
 
@@ -113,6 +116,7 @@ interface Pictures {
   spring: Painted;
   lantern: Painted;
   kite: Painted;
+  seed: Painted;
 }
 
 const itemKey = (item: Item, { belt, velocity }: Lane) =>
@@ -148,6 +152,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     spring: make(data.spring),
     lantern: make(LANTERN),
     kite: pictureOf(KITE, 'right', tones.heroColor(RARE_PAINT), tones.shade),
+    seed: pictureOf(SEED, 'right', tones.heroColor(RARE_PAINT), tones.shade),
   };
 }
 
@@ -249,8 +254,22 @@ function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
 
 /** Texts and buttons, the same over both views. */
 export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color): void {
-  const { lanterns } = world.tally;
-  if (lanterns > 0) {
+  const { lanterns, tossed } = world.tally;
+  if (world.giant) {
+    // A crate instead of the lantern: how many things have flown. In a round of giants that is the score, which the page already shows.
+    if (tossed > 0 && world.mode === 'balade') {
+      const { text: ink } = piecesOf(r.theme);
+      const text = String(tossed);
+      PILL.width = 48 + r.measureText(text, 18, LABEL);
+      PILL.x = VIEW.width - 8 - PILL.width;
+      const { x } = PILL;
+      const y = drawPiece(r, PILL, 'ivory');
+      r.rect(x + 11, y - 8, 17, 17, r.theme.warning, SOFT);
+      r.line(x + 12.5, y - 6.5, x + 26.5, y + 7.5, 2.5, ink);
+      r.line(x + 26.5, y - 6.5, x + 12.5, y + 7.5, 2.5, ink);
+      r.text(text, x + 34, y, 18, ink, LABEL_LEFT);
+    }
+  } else if (lanterns > 0) {
     // On the right: the milestones are on the left.
     const { text: ink } = piecesOf(r.theme);
     const text = String(lanterns);
@@ -264,6 +283,7 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
     r.text(text, x + 34, y, 18, ink, LABEL_LEFT);
   }
   const { flight } = world;
+  if (world.giant && world.tally.hops > 0) drawTimer(r, world.giant.left, world.giant.time, GIANT.warn);
   if (flight) drawTimer(r, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
   drawPad(r, pressed, ground);
 }
@@ -311,7 +331,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       } else if (column === meadow.gift?.column) {
         r.circle(x, feet, 19, tones.glow);
         r.circle(x, feet, 13, tones.specks.star);
-        drawSprite(r, pictures.kite, x, feet - 10, CUBE * 0.8);
+        if (meadow.gift?.kind === 'seed') drawSprite(r, pictures.seed, x, feet - 2);
+        else drawSprite(r, pictures.kite, x, feet - 10, CUBE * 0.8);
       } else if (column === meadow.lantern) {
         if (world.gathered.has(index)) continue;
         r.circle(x, feet, 17, tones.glow);
@@ -413,6 +434,10 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
   const drawHero = () => {
     const still = r.reducedMotion;
     stage.look(still);
+    if (still ? world.giant : stage.grown > 0.5) {
+      drawGiant();
+      return;
+    }
     const { place, moment } = stage;
     const { facing } = world.hog;
     const x = screenX(place.x);
@@ -435,6 +460,46 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
     shadow(x, base - place.under * RISE, Math.max(16, 28 - place.lift * 10), 13);
     drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
+  };
+
+  const toss: Toss = { way: 0, lift: 0, turn: 0, size: 1 };
+  const drawThrown = () => {
+    for (let i = 0; i < world.thrown.length; i++) {
+      const { what, row, x, reach, at, cargo, size, belt, backwards } = world.thrown[i];
+      const age = world.time - at;
+      if (age > TOSS_TIME) continue;
+      flyAway(toss, age, reach > 0 ? 1 : -1, r.reducedMotion);
+      const picture = what === 'block' ? pictures.blocks[cargo] : pictures.carts.get(size * 1000 + cargo * 100 + (belt ? 10 : 0) + (backwards ? 1 : 0));
+      if (!picture || toss.size < 0.03) continue;
+      const px = screenX(x + reach * toss.way);
+      const feet = frontY(row) - elevation(rowAt(world, row)) - ROW_DEPTH / 2;
+      shadow(px, feet + 5, size * CELL * 0.8 * toss.size, 18 * toss.size);
+      drawSprite(r, picture, px, feet - toss.lift * RISE, CUBE * toss.size, toss.turn % (Math.PI * 2));
+    }
+  };
+
+  const giants = new Map<Facing, Painted>();
+  let giantTones: Tones | null = null;
+  const drawGiant = () => {
+    const { place, moment } = stage;
+    const creature = GIANTS[data.id];
+    const { facing } = world.hog;
+    if (giantTones !== tones) {
+      giantTones = tones;
+      giants.clear();
+    }
+    let picture = giants.get(facing);
+    if (!picture) {
+      const { rig, paint } = crowned(creature, creature.crown, hat());
+      picture = pictureOf(rig, facing, tones.heroColor(paint), tones.shade);
+      giants.set(facing, picture);
+    }
+    const x = screenX(place.x);
+    const base = frontY(place.row) - ROW_DEPTH / 2 + 12;
+    const grown = r.reducedMotion ? 1 : 0.5 + 0.5 * stage.grown;
+    const cube = CUBE * creature.size * 0.8 * grown * (moment.air < 0 && moment.landed < 0.16 ? 0.96 : 1);
+    shadow(x, base - 6, picture.sprite.height * cube * 0.8, 30);
+    drawSprite(r, picture, x, base - (place.ground + place.lift) * RISE, cube);
   };
 
   const drawFlight = () => {
@@ -510,7 +575,11 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
         if (index === gate - 1) drawGate(y - ROW_DEPTH);
-        if (index === heroRow && !world.flight) drawHero();
+        if (index === heroRow && !world.flight && !world.giant) drawHero();
+      }
+      if (world.giant) {
+        drawThrown();
+        drawHero();
       }
       if (world.flight) {
         // Over all the rows.

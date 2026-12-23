@@ -14,6 +14,8 @@ export interface WorldTexts {
   ahead: { meadow: string; path: string; stream: string; special: string };
   /** Names of the two chapters that only this world has: its rule, and the veil that hides the far rows. 24 characters at most. */
   chapters: { twist: string; veil: string };
+  /** What the seed turns a hero into: 20 characters at most. */
+  giant: string;
   /** Status when the hero falls in the water: 38 characters at most. */
   splash: string;
   /** The small rule of this world, in one sentence for the game page. */

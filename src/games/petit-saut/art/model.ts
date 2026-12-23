@@ -7,6 +7,10 @@
  * - no slanted view of a road seen from the side: our camera stands right behind the hero, and the rows stay level;
  * - no coin, no machine that gives a hero by chance, no price;
  * - no known dinosaur, snowman, octopus or hedgehog from a film, a toy or a game: ours are drawn from the animal, with our colours;
+ * - no monster of a film: no ape on a tower, no lizard with a ray or a roar, no burning town. Our giants are four animals of their
+ *   world, glad to be big. What they touch is a toy without a driver: it bounces and stands up again, nothing breaks, nobody runs;
+ * - no engine on the back, no weapon, no coins in lines: our flight hangs under a kite, among lanterns;
+ * - no flash, no countdown that calls a child back: a small goal waits as long as one likes;
  * - no colours, letters or layouts of rows copied from a picture of another game.
  * Hopping from row to row between things that move is an old and free mechanic; the drawings on top of it are not.
  *

@@ -49,7 +49,7 @@ const costOf = (index: number) => 8 + index;
 let sum = 0;
 export const PATH: readonly PathStep[] = REWARDS.map((reward, i) => ({ reward, at: (sum += costOf(i)) }));
 
-export const PRINTS = { rows: 10, lantern: 2, mission: 10 } as const;
+export const PRINTS = { rows: 10, lantern: 2, mission: 10, tossed: 10 } as const;
 /** Footprints of one outing, missions aside. */
 export const printsOf = (row: number, lanterns: number): number => Math.floor(row / PRINTS.rows) + lanterns * PRINTS.lantern;
 

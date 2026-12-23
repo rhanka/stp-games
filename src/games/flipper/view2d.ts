@@ -6,10 +6,11 @@ import type { Color, Renderer } from '../../gl/types';
 import { type Brush, type FlatView, PLAIN } from './flat';
 import { hex } from './kit';
 import {
-  ARC, type Ball, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
+  ARC, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
 } from './physics';
 import { type Arrow, arrowAt, LANES, SAVER, STORY } from './lamps';
-import type { Round } from './rules';
+import { ENDED } from './motion';
+import { leftOf, riding, type Round } from './rules';
 import type { Place } from './tables/types';
 
 /** Logical units for one unit of the table, and the place of its origin. */
@@ -62,16 +63,18 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const spare: { x: number; z: number }[] = [];
   const shake = { dx: 0, dz: 0, left: 0 };
   let time = 0;
+  /** Seconds since the story was told, or -1. */
+  let told = -1;
   /** How far the lamps have gone down once the last ball is lost. */
   let dim = 0;
 
   const view: FlatView = {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
-    carrier: 0,
+    carrier: 0, time: 0, step: 0, told: -1,
+    left: (goal) => leftOf(round, goal),
+    riding: (rail) => riding(sim, rail),
   };
-  const isCarried = (b: Ball) => b.rail?.part.id === look.carries!.rail;
-  const carrying = () => (look.carries ? sim.balls.find(isCarried) : undefined);
 
   /** Where a part is, without its `aim`. For a ride, where it begins. */
   const centres = parts.map(({ def: { at, p, mouth, path } }): Place => {
@@ -362,6 +365,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
         if (part && (e.type === 'hit' || e.type === 'pass' || e.type === 'catch')) flash[part.index] = 1;
       }
       for (const e of round.events) {
+        if (e.type === 'told') told = 0;
         if (e.type !== 'goal') continue;
         const [x, z] = centre(e.id);
         rings.push({ x, z, age: 0 });
@@ -374,6 +378,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     },
     update(dt) {
       time += dt;
+      if (told >= 0) told += dt;
       for (let i = 0; i < flash.length; i++) if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt / (parts[i].kind === 'lane' ? LAMP : HIT));
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].age += dt) > REACHED) rings.splice(i, 1);
       shake.left = Math.max(0, shake.left - dt);
@@ -387,7 +392,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
         trail.push(place);
       }
       if (trail.length > (speed > FAST ? TRAIL : 0)) spare.push(trail.shift()!);
-      const carried = carrying();
+      const carried = look.carries && riding(sim, look.carries.rail);
       if (carried) view.carrier = carried.s / carried.rail!.len;
       else if (look.carries) view.carrier = Math.max(0, view.carrier - dt / look.carries.back);
     },
@@ -395,6 +400,9 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       r = renderer;
       used = 0;
       const still = r.reducedMotion;
+      view.time = still ? 0 : time;
+      view.step = round.step;
+      view.told = still && told >= 0 ? ENDED : told;
       const push = still ? 0 : 4 * wave(1 - shake.left / PUSH);
       ox = ORIGIN.x + (shake.left > 0 ? push * shake.dx : 0);
       oy = ORIGIN.y + (shake.left > 0 ? push * shake.dz : 0);
