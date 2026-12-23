@@ -516,9 +516,10 @@ describe('recorded layout', () => {
         if (
           call.method === 'rect' &&
           call.args[0] === rect.x &&
-          call.args[1] === rect.y &&
+          call.args[1] >= rect.y &&
           call.args[2] === rect.width &&
-          call.args[3] === rect.height
+          call.args[1] + call.args[3] <= rect.y + rect.height &&
+          !call.args[5]?.stroke
         ) {
           buttonStart = i;
           break;
@@ -550,14 +551,14 @@ describe('recorded layout', () => {
   it('drops the button icon when the group does not fit, never the label', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     const narrow = { x: 0, y: 0, width: 72, height: 50 };
-    const layout = layoutButton(r, narrow, 'Annuler', 'undo');
+    const layout = layoutButton(r, narrow, 'Annuler', 'hint');
     expect(layout.iconCenterX).toBeNull();
     expect(layout.labelSize).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
     const width = r.measureText('Annuler', layout.labelSize, { weight: 'bold' });
     expect(layout.labelX).toBeGreaterThanOrEqual(6);
     expect(layout.labelX + width).toBeLessThanOrEqual(narrow.width - 6);
     // a roomy button keeps icon and label, centred as one group
-    const wide = layoutButton(r, { x: 0, y: 0, width: 110, height: 50 }, 'Annuler', 'undo');
+    const wide = layoutButton(r, { x: 0, y: 0, width: 110, height: 50 }, 'Annuler', 'hint');
     expect(wide.iconCenterX).not.toBeNull();
     expect(wide.labelSize).toBe(16);
   });

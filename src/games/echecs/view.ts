@@ -1,5 +1,6 @@
 /** Draws a game of chess. Reads the scene, never changes it. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { drawGround } from '../../gl3d/board/seat';
 import {
@@ -66,9 +67,10 @@ export function drawFlat(r: Renderer, scene: Scene): void {
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const colors = palette(r.theme);
   const top = -scene.bottom as Side;
-  drawTaken(r, scene, top, 25, BOARD, room);
-  drawTaken(r, scene, scene.bottom, TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height / 2, TAKE_BACK_BUTTON.x - 8, room);
-  drawTakeBack(r, scene, colors);
+  // One above the other, as the players are: beside the button, never over what stands on the table.
+  drawTaken(r, scene, top, TAKEN_Y[0], room);
+  drawTaken(r, scene, scene.bottom, TAKEN_Y[1], room);
+  drawTakeBack(r, scene);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
 }
 
@@ -239,57 +241,32 @@ function drawFocus(r: Renderer, scene: Scene, colors: Palette): void {
   drawFocusBox(r, { ...squarePosition(scene.focus.square, scene.bottom), width: SQUARE, height: SQUARE }, colors);
 }
 
-const hex = (value: string): Color => [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16) / 255).concat(1) as unknown as Color;
-/** The ivory of the buttons that the page lays around the board: the values of src/shell/theme/games.css, which a canvas does not read. */
-export const IVORY = {
-  day: { light: hex('#fffaf0'), dark: hex('#f0dcb6'), edge: hex('#b48748'), ring: hex('#a26f1f'), text: hex('#2c1a0f') },
-  evening: { light: hex('#f9ebce'), dark: hex('#dfc493'), edge: hex('#7a5628'), ring: hex('#8d6220'), text: hex('#2c1a0f') },
-} as const;
-/** How far a button stands above the table. */
-const EDGE = 3;
-
+const TAKEN_Y = [TAKE_BACK_BUTTON.y + 12, TAKE_BACK_BUTTON.y + 36] as const;
 const MATERIAL = [0, 1, 3, 3, 5, 9, 0];
 
-/** The pieces that a player has taken, on their side of the board, and the material lead. The page says who plays. */
-function drawTaken(r: Renderer, scene: Scene, side: Side, y: number, width: number, room: number): void {
+/** The pieces that a player has taken, and the material lead. The page says who plays. */
+function drawTaken(r: Renderer, scene: Scene, side: Side, y: number, room: number): void {
   const { theme } = r;
   const { match } = scene;
   const taken = match.history
     .filter(({ piece, captured }) => captured && Math.sign(piece) === side)
     .map(({ captured }) => captured)
     .sort((a, b) => Math.abs(b) - Math.abs(a));
-  const step = Math.min(14, (width - 50) / Math.max(1, taken.length));
+  const width = TAKE_BACK_BUTTON.x - 8;
+  const step = Math.min(13, (width - 50) / Math.max(1, taken.length));
   let lead = 0;
   for (const piece of match.position.board) lead += MATERIAL[Math.abs(piece)] * Math.sign(piece) * side;
   if (!taken.length && lead <= 0) return;
   // As small as it can be, so that the room is seen around it.
-  drawGround(r, 0, y - 14, Math.min(width, 16 + taken.length * step + (lead > 0 ? 24 : 0)), 28, room);
-  taken.forEach((piece, i) => drawPiece(r, piece, 13 + i * step, y, 21));
+  drawGround(r, 0, y - 11, Math.min(width, 16 + taken.length * step + (lead > 0 ? 24 : 0)), 22, room);
+  taken.forEach((piece, i) => drawPiece(r, piece, 13 + i * step, y, 20));
   if (lead > 0) {
     r.text(`+${lead}`, 13 + taken.length * step + 2, y, 12, theme.textSecondary, { align: 'left', weight: 'bold' });
   }
 }
 
-/** Without a move to take back, the piece lies flat and its ink is pale: the same place, the same words. */
-function drawTakeBack(r: Renderer, scene: Scene, colors: Palette): void {
-  const box = TAKE_BACK_BUTTON;
-  const { light, dark, edge, ring, text } = r.theme.dark ? IVORY.evening : IVORY.day;
-  const ready = scene.canTakeBack;
-  const height = box.height - EDGE;
-  const radius = height / 2;
-  const top = ready ? box.y : box.y + EDGE;
-  const face = mix(light, dark, ready ? 0.3 : 0.6);
-  const ink = ready ? text : mix(text, face, 0.35);
-  if (ready) r.rect(box.x, box.y + EDGE, box.width, height, edge, { radius });
-  r.rect(box.x, top, box.width, height, face, { radius });
-  r.rect(box.x, top, box.width, height, ready ? ring : mix(ring, face, 0.35), { radius, stroke: 2 });
-  const y = top + height / 2;
-  const x = box.x + (box.width - 19 - r.measureText('Annuler', 14, { weight: 'bold' })) / 2;
-  r.line(x, y, x + 12, y, 2, ink);
-  r.line(x, y, x + 5, y - 5, 2, ink);
-  r.line(x, y, x + 5, y + 5, 2, ink);
-  r.text('Annuler', x + 19, y, 14, ink, { align: 'left', weight: 'bold' });
-  if (scene.focus?.onButton) drawFocusBox(r, box, colors, box.height / 2);
+function drawTakeBack(r: Renderer, scene: Scene): void {
+  drawUndo(r, TAKE_BACK_BUTTON, scene.canTakeBack ? 'ready' : 'flat', false, scene.focus?.onButton);
 }
 
 function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette): void {

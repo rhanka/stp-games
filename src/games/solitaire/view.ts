@@ -1,5 +1,6 @@
 /** Draws the table: slots, cards at rest, moving cards, the dragged run and the buttons. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
 import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
@@ -135,11 +136,8 @@ function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene)
   return frames;
 }
 
-function drawIcon(r: Renderer, icon: Button['icon'], cx: number, cy: number, color: Color): void {
-  if (icon === 'undo') {
-    arc(r, cx, cy + 1, 6.5, -Math.PI * 0.75, Math.PI * 0.75, 2.4, color);
-    r.poly([cx - 8.5, cy + 1.5, cx - 0.5, cy + 1.5, cx - 8.5, cy - 6.5], color);
-  } else if (icon === 'hint') {
+function drawIcon(r: Renderer, icon: Exclude<Button['icon'], 'undo'>, cx: number, cy: number, color: Color): void {
+  if (icon === 'hint') {
     r.circle(cx, cy - 2.5, 6.5, color, { stroke: 2.2 });
     r.line(cx, cy + 3.5, cx, cy + 5, 5, color);
     r.line(cx - 2, cy + 8.5, cx + 2, cy + 8.5, 2, color);
@@ -154,26 +152,24 @@ function drawIcon(r: Renderer, icon: Button['icon'], cx: number, cy: number, col
 
 export const ICON = { width: 18, gap: 7, margin: 8 };
 
-function drawButton(r: Renderer, button: Button, focused: boolean): void {
-  const { theme } = r;
-  const { width, height } = BUTTON;
+function drawAction(r: Renderer, button: Button, focused: boolean): void {
+  const { width } = BUTTON;
   const x = buttonX(button.id);
-  const y = BUTTON.y + (button.pressed ? 1.5 : 0);
-  const color = button.strong ? theme.accentText : button.enabled ? theme.text : theme.textMuted;
-  r.rect(x, y, width, height, button.strong ? theme.accent : theme.raised, { radius: 10 });
-  if (focused) {
-    r.rect(x, y, width, height, theme.text, { radius: 10, stroke: 3 });
-    if (button.strong) r.rect(x + 3, y + 3, width - 6, height - 6, theme.accentText, { radius: 8, stroke: 1.5 });
-  } else if (!button.strong) {
-    r.rect(x, y, width, height, button.enabled ? theme.borderStrong : theme.border, { radius: 10, stroke: button.pressed ? 2.5 : 1.5 });
+  const box = { x, ...BUTTON };
+  const look = button.strong ? 'strong' : button.enabled ? 'ready' : 'flat';
+  if (button.icon === 'undo') {
+    drawUndo(r, box, look, button.pressed, focused, 16, undefined, button.label);
+    return;
   }
+  const middle = drawButton(r, box, look, button.pressed, focused);
+  const color = inkOf(r.theme, look);
   const room = width - 2 * ICON.margin - ICON.width - ICON.gap;
   const wide = r.measureText(button.label, 16, { weight: 'bold' });
   const size = Math.max(13, Math.min(16, (16 * room) / wide));
   const total = ICON.width + ICON.gap + r.measureText(button.label, size, { weight: 'bold' });
   const left = x + (width - total) / 2;
-  drawIcon(r, button.icon, left + ICON.width / 2, y + height / 2, color);
-  r.text(button.label, left + ICON.width + ICON.gap, y + height / 2, size, color, { align: 'left', weight: 'bold' });
+  drawIcon(r, button.icon, left + ICON.width / 2, middle, color);
+  r.text(button.label, left + ICON.width + ICON.gap, middle, size, color, { align: 'left', weight: 'bold' });
 }
 
 export function drawScene(r: Renderer, scene: Scene): void {
@@ -222,7 +218,7 @@ export function drawScene(r: Renderer, scene: Scene): void {
     else drawBack(r, cx, cy, null);
   }
 
-  for (const button of scene.buttons) drawButton(r, button, scene.cursor?.button === button.id);
+  for (const button of scene.buttons) drawAction(r, button, scene.cursor?.button === button.id);
 
   if (lifted) {
     const height = CARD.height + (lifted.cards.length - 1) * lifted.step;

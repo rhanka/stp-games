@@ -11,7 +11,7 @@ import {
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
-import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
@@ -136,6 +136,7 @@ export function createView3D(table: Table): View3D {
   scene.board.forEach((piece, square) => { cells[cellOf(square)] = piece; });
   const playback = createPlayback(cells, COLUMNS, { jump: JUMP });
   const arc = createArc(camera, SIZE);
+  const help = createHelp('Glisse la table pour tourner autour du plateau.', HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused. */
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: DRAG_LIFT, scale: 1.08, fall: 0, yaw: 0, flip: 0 };
@@ -295,6 +296,7 @@ export function createView3D(table: Table): View3D {
       sit(dt, reducedMotion);
       spots.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
+      if (!isFlat()) help.update(dt);
     },
     draw(r3) {
       scene = table.scene();
@@ -340,7 +342,7 @@ export function createView3D(table: Table): View3D {
       }
       const { mark } = scene;
       if (mark && projectBadge(camera, SIZE, cellOf(mark.square), point)) drawQuestion(r, colors, point[0], point[1], mark.progress);
-      if (table.showsHelp && !camera.turned) drawHelp(r, 'Glissez la table pour tourner autour du plateau.', HELP_Y);
+      if (table.showsHelp && !camera.turned) help.draw(r, opacity);
       if (opacity < 1) r.opacity(1);
     },
   };

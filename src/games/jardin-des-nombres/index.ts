@@ -19,6 +19,7 @@
 import { signal } from '@preact/signals';
 import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
 import { withAlpha, mix } from '../../gl/color';
+import { drawButton as drawIvory, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color } from '../../gl/types';
 import {
   COLS,
@@ -152,10 +153,10 @@ export function layoutEquation(
   return { text, size: fitSize(r, text, 23, maxWidth, 'bold') };
 }
 
-export type ButtonIcon = 'hint' | 'undo' | 'clear';
+export type ButtonIcon = 'hint' | 'clear';
 
 /** Icon extents and the gap kept between icon and label, in logical units. */
-const ICON_WIDTH: Record<ButtonIcon, number> = { hint: 14, undo: 17, clear: 12 };
+const ICON_WIDTH: Record<ButtonIcon, number> = { hint: 14, clear: 12 };
 const ICON_GAP = 8;
 /** Padding kept between the centred icon+label group and every button edge. */
 export const BUTTON_MIN_PADDING = 8;
@@ -449,9 +450,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
 
   function drawButton(r: Renderer, rect: ButtonRect, label: string, icon: ButtonIcon): void {
     const theme = r.theme;
-    const cy = rect.y + rect.height / 2;
-    r.rect(rect.x, rect.y, rect.width, rect.height, theme.raised, { radius: 14 });
-    r.rect(rect.x, rect.y, rect.width, rect.height, theme.borderStrong, { radius: 14, stroke: 2 });
+    const cy = drawIvory(r, rect, 'ready');
     const layout = layoutButton(r, rect, label, icon);
     if (layout.iconCenterX !== null) {
       const iconX = layout.iconCenterX;
@@ -460,15 +459,12 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
           [iconX, cy - 8, iconX + 7, cy, iconX, cy + 8, iconX - 7, cy],
           theme.warning,
         );
-      } else if (icon === 'undo') {
-        r.line(iconX + 8, cy, iconX - 3, cy, 3.5, theme.accent);
-        r.poly([iconX - 9, cy, iconX - 1, cy - 6, iconX - 1, cy + 6], theme.accent);
       } else {
         r.line(iconX - 6, cy - 6, iconX + 6, cy + 6, 3.5, theme.error);
         r.line(iconX - 6, cy + 6, iconX + 6, cy - 6, 3.5, theme.error);
       }
     }
-    r.text(label, layout.labelX, cy + 1, layout.labelSize, theme.text, { weight: 'bold', align: 'left' });
+    r.text(label, layout.labelX, cy + 0.5, layout.labelSize, inkOf(theme, 'ready'), { weight: 'bold', align: 'left' });
   }
 
   function drawTile(
@@ -628,7 +624,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
 
     drawButton(r, BUTTON_HINT, 'Indice', 'hint');
-    drawButton(r, BUTTON_UNDO, 'Annuler', 'undo');
+    drawUndo(r, BUTTON_UNDO, phase === 'pick' && pathTiles.length > 0 ? 'ready' : 'flat', false, false, BUTTON_FONT_SIZE);
     drawButton(r, BUTTON_CLEAR, 'Effacer', 'clear');
     const helpLines = ['Flèches ou glisser : tracer un chemin.', 'Entrée : choisir · Retour arrière : annuler.'];
     for (const [index, line] of helpLines.entries()) {

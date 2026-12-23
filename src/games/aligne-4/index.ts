@@ -36,7 +36,7 @@ function create(ctx: GameContext): GameInstance {
 
   const turnText = () => {
     if (computer === null) return `Au tour des ${NAMES[player]}.`;
-    return player === computer ? 'L’ordinateur réfléchit…' : 'À vous de jouer, avec les Ronds.';
+    return player === computer ? 'L’ordinateur réfléchit…' : 'À toi de jouer, avec les Ronds.';
   };
   const status = signal(turnText());
   const outcome = signal<Outcome | null>(null);
@@ -65,7 +65,7 @@ function create(ctx: GameContext): GameInstance {
     if (computer === null) return { result: 'won', message: `Les ${NAMES[player]} ont aligné quatre jetons.` };
     return player === computer
       ? { result: 'lost', message: 'L’ordinateur a aligné quatre jetons.' }
-      : { result: 'won', message: 'Vous avez aligné quatre jetons.' };
+      : { result: 'won', message: 'Tu as aligné quatre jetons.' };
   };
 
   const land = () => {

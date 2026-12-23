@@ -12,7 +12,7 @@ import {
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
-import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
@@ -67,10 +67,6 @@ function createColors(theme: Theme, camera: BoardCamera): Colors {
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
   };
 }
-/** Seconds that the line of help stays when the player does not turn the board, the last ones to fade. */
-export const HELP_TIME = 6;
-const HELP_FADE = 0.4;
-
 /** Of the last move: yellower than any of the woods. */
 const LAST: Color = [0.95, 0.76, 0.16, 1];
 
@@ -143,8 +139,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   /** Side to which the board is given. It follows the game once the last move has been shown. */
   let facing = scene.bottom;
   const arc = createArc(camera, SIZE);
-  /** Seconds of help that were shown. */
-  let helped = 0;
+  const help = createHelp(HELP, HELP_Y);
   /** 1 when the pieces lie on their squares, to become their 2D drawing. */
   let lying = 0;
   /** The mark of a check waits for the end of the move that gives it. */
@@ -301,7 +296,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       }
       spots.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
-      if (!isFlat()) helped += dt;
+      if (!isFlat()) help.update(dt);
     },
     draw(r3) {
       useTheme(r3.theme);
@@ -346,12 +341,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (mark && findBadge(mark.square)) {
         drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress, colors);
       }
-      if (scene.showsHelp && !camera.turned && helped < HELP_TIME) {
-        const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - helped) / HELP_FADE);
-        if (left < 1) r.opacity(opacity * left);
-        drawHelp(r, HELP, HELP_Y);
-        if (left < 1) r.opacity(opacity);
-      }
+      if (scene.showsHelp && !camera.turned) help.draw(r, opacity);
       if (opacity < 1) r.opacity(1);
     },
   };

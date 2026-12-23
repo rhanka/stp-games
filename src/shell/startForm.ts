@@ -13,7 +13,7 @@ export function createStartForm(meta: GameMeta) {
     /** French sentence to show beside the option `vue`, or null. */
     viewNote: computed(() =>
       failed3D.value && options.value.vue === '2d'
-        ? 'La vue 3D n’a pas pu s’afficher sur cet appareil : choisissez 3D pour réessayer.'
+        ? 'La vue 3D n’a pas pu s’afficher sur cet appareil : choisis 3D pour réessayer.'
         : null),
     choose(id: string, value: string) {
       batch(() => {

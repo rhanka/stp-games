@@ -170,7 +170,7 @@ describe('what must not be reported', () => {
       r.circle(36, 125, 7, theme.accent);
       tile(r, 'around');
       r.text('Touchez une tuile', 150, 320, 16, theme.textSecondary);
-    }, { title: 'Jardin', score: 'Score : 40', status: 'À vous de jouer.' });
+    }, { title: 'Jardin', score: 'Score : 40', status: 'À toi de jouer.' });
     expect(defects).toEqual([]);
   });
 

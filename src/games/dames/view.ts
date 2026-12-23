@@ -1,5 +1,6 @@
 /** Layout, hit testing and drawing. No state is changed here. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { drawGround } from '../../gl3d/board/seat';
 import { type Side, WHITE, columnOf, isKing, rowOf, squareAtCell } from './rules';
@@ -7,14 +8,14 @@ import { type Side, WHITE, columnOf, isKing, rowOf, squareAtCell } from './rules
 export const CELL = 33;
 export const VIEW = { width: 336, height: 432 };
 export const BOARD = { x: 3, y: 43, size: CELL * 10 };
-const TOP_BAR_Y = 20;
-const BOTTOM_BAR_Y = 406;
 /** The board of the 3D view, its frame and its pieces, between the two bars, with room under it for the arc. */
 export const SEATED_AREA = { x: 0, y: 36, width: VIEW.width, height: 296 };
 /** The line that says how to turn around the board. */
 export const HELP_Y = 365;
 /** The only button. 48 logical units stay above 44 CSS px down to a scale of 0.92. */
 export const BACK_BUTTON = { x: 215, y: 382, width: 118, height: 48 };
+/** What each player has taken, one above the other as the players are: beside the button, never over what stands on the table. */
+const TAKEN_Y = [BACK_BUTTON.y + 12, BACK_BUTTON.y + 36] as const;
 const PIECE_RADIUS = 13;
 
 export interface Target {
@@ -170,35 +171,23 @@ export function drawQuestion(r: Renderer, palette: Palette, cx: number, cy: numb
   r.text('?', cx, cy, 11 * scale, palette.paper, { weight: 'bold' });
 }
 
-const capturesOf = (bar: PlayerBar) => `Prises : ${bar.captures}`;
+const TAKEN_SIZE = 9;
 
-function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, room: number): void {
-  const text = capturesOf(bar);
-  drawGround(r, 0, y - 16, 46 + r.measureText(text, 14), 32, room);
-  drawPiece(r, palette, bar.side, 18, y);
-  r.text(text, 38, y, 14, r.theme.text, { align: 'left' });
-}
-
-function drawBackButton(r: Renderer, enabled: boolean): void {
-  const { theme } = r;
-  const { x, y, width, height } = BACK_BUTTON;
-  if (enabled) r.rect(x, y, width, height, theme.accent, { radius: 10 });
-  else r.rect(x, y, width, height, theme.border, { radius: 10, stroke: 1.5 });
-  const color = enabled ? theme.accentText : theme.textMuted;
-  const middle = y + height / 2;
-  r.line(x + 16, middle, x + 28, middle, 2, color);
-  r.line(x + 16, middle, x + 21, middle - 5, 2, color);
-  r.line(x + 16, middle, x + 21, middle + 5, 2, color);
-  r.text('Annuler', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
+/** What a player has taken, once there is something: nothing is written over the table for a zero. */
+function drawTaken(r: Renderer, palette: Palette, bar: PlayerBar, y: number, room: number): void {
+  if (bar.captures === 0) return;
+  const text = `Prises : ${bar.captures}`;
+  drawGround(r, 0, y - 11, 38 + r.measureText(text, 14), 22, room);
+  drawPiece(r, palette, bar.side, 14, y, TAKEN_SIZE);
+  r.text(text, 30, y, 14, r.theme.text, { align: 'left' });
 }
 
 /** Pieces taken and button: the same over the 2D board and over the 3D one, where each has a ground. `room` is 0 over the 2D board. */
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const palette = paletteOf(r.theme);
-  drawGround(r, BACK_BUTTON.x, BACK_BUTTON.y, BACK_BUTTON.width, BACK_BUTTON.height, room);
-  drawBar(r, palette, scene.top, TOP_BAR_Y, room);
-  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, room);
-  drawBackButton(r, scene.canGoBack);
+  drawTaken(r, palette, scene.top, TAKEN_Y[0], room);
+  drawTaken(r, palette, scene.bottom, TAKEN_Y[1], room);
+  drawUndo(r, BACK_BUTTON, scene.canGoBack ? 'ready' : 'flat');
 }
 
 /** The 2D board and all that is on it, but for the piece in hand. */

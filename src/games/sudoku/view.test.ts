@@ -2,11 +2,12 @@ import themeCss from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
+import { type ButtonLook, drawButton } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import roundCss from '../../shell/theme/round.css?raw';
 import { createSudoku, type SudokuGame } from './game';
 import { drawPuzzle, levelsOf } from './grids';
-import { BOARD, PANEL_KEYS, PLAY_KEYS, VIEW, cellAt, cellBox, keyAt, type KeyId } from './layout';
+import { BOARD, PANEL, PANEL_KEYS, PLAY_KEYS, VIEW, cellAt, cellBox, keyAt, type KeyId } from './layout';
 import { SIZES, geometryOf, uniqueSolution, type Size } from './rules';
 import { en, fr, type SymbolMode, type Texts } from './texts';
 import { contrast } from './view';
@@ -307,8 +308,9 @@ describe('what the drawing says', () => {
     const puzzle = drawPuzzle(createRandom(4), size, level);
     return createSudoku({ puzzle, mode: 'digits', markConflicts: true, texts: fr });
   };
+  /** On the board: the keys under it have rings of their own. */
   const frames = (calls: DrawCall[], stroke: number) =>
-    calls.flatMap((call) => (call.method === 'rect' && call.args[5]?.stroke === stroke ? [[call.args[0], call.args[1]]] : []));
+    calls.flatMap((call) => (call.method === 'rect' && call.args[5]?.stroke === stroke && call.args[1] < PANEL.y ? [[call.args[0], call.args[1]]] : []));
 
   it('frames the cell that the release will choose', () => {
     const game = start(9);
@@ -331,17 +333,22 @@ describe('what the drawing says', () => {
       const call = draw(game, testTheme).find((c) => c.method === 'rect' && c.args[0] === key.x && c.args[1] === key.y);
       return call?.method === 'rect' ? call.args[4] : null;
     };
+    const faceOf = (look: ButtonLook) => {
+      const r = createRecordingRenderer(VIEW);
+      drawButton(r, { x: 0, y: 0, width: 50, height: 46 }, look);
+      return r.calls.find((c) => c.method === 'rect' && c.args[1] === 0)!.args[4];
+    };
     const cell = game.state.grid.indexOf(0);
     const { x, y } = cellBox(9, cell);
     tapAt(game, { x: x + 5, y: y + 5 });
     tapAt(game, keyPoint(game, 5));
     expect(game.state.grid[cell]).toBe(5);
-    expect(fillOf(5)).toEqual(testTheme.raised);
-    expect(fillOf('digitFirst')).toEqual(testTheme.raised);
+    expect(fillOf(5)).toEqual(faceOf('ready'));
+    expect(fillOf('digitFirst')).toEqual(faceOf('ready'));
     tapAt(game, keyPoint(game, 'digitFirst'));
     tapAt(game, keyPoint(game, 5));
-    expect(fillOf(5)).toEqual(testTheme.accent);
-    expect(fillOf('digitFirst')).toEqual(testTheme.accent);
+    expect(fillOf(5)).toEqual(faceOf('strong'));
+    expect(fillOf('digitFirst')).toEqual(faceOf('strong'));
   });
 
   it('frames every cell of an elimination, and dashes every cell that it cleans', () => {
