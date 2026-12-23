@@ -44,6 +44,8 @@ That run must have played what can have changed **since the last published versi
 before this commit whose own release workflow succeeded. The rule is the one of the pull requests ([VISUAL_QA.md](VISUAL_QA.md)); a version that cannot be found asks for every game.
 The notes of the release name the games that were played. Each release is marked as the latest by the workflow itself, since GitHub alone would go by the number.
 
+No proof is an answer, and the release then plays everything. A job `proof` that fails, or reaches its limit of 5 minutes, is none: the release stops, and must be started again. In the run of `main`, the same failure only means that everything is played.
+
 A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
 
 ### What a release does not check any more, and what catches it
@@ -72,7 +74,7 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | --- | --- |
 | The commit to release is the merge of one pull request into `main`, from a branch of this repository | a squash, a rebase, a push, a fork |
 | No other pull request ever had the same branch and commit | another target, which could run another workflow |
-| It changes only the site (`src/`, `public/`, `index.html`), documents, unit tests and the version of the project | a change of the workflows, of `e2e/`, `scripts/`, a configuration or a package: such a run would judge itself |
+| It changes only the site (`src/`, `public/`, `index.html`), documents, unit tests and the version of the project | a change of the workflows, of `e2e/`, `scripts/`, a configuration or a package: such a run would judge itself. The proof reads this with the files of the commit to release: it stops a mistake, not someone who can merge a change of `e2e/proof.ts` itself |
 | A run of `ci.yml` for that pull request, by the event `pull_request` | another workflow, a run on `main` or on demand, which may play some games only |
 | Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit, nor a job or a step that has already failed in one that goes on or was cancelled | a partial run, a red run that was started again until it passed |
 | The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs, in a log that goes in its order to its last line | a log that is missing, cut or expired, jobs that differ |

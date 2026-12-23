@@ -147,6 +147,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | First and last job | 25 | 60, estimated for a large sheet |
 
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
+The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198.
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
@@ -156,6 +157,8 @@ The tests needed once run in the job of the witness, Sudoku: one view and a shor
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
 check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
+
+The times below are computed from the costs above, not measured:
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
