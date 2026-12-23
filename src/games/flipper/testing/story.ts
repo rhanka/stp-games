@@ -1,6 +1,6 @@
-/** A whole story with two balls, told by the rules themselves: what a picture shows at its busiest. For tests only. */
+/** A whole story with a ball on the floor and one on each way of the table, told by the rules themselves: what a picture shows at its busiest. For tests only. */
 import { STEP } from '../../../core/testing';
-import { compile, type LevelName, type PartKind, type SimEventType } from '../physics';
+import { compile, type LevelName, type PartKind, type Rail, type SimEventType } from '../physics';
 import { createRound, type Round } from '../rules';
 import type { Table } from '../tables/types';
 import type { View3D } from '../view3d';
@@ -13,8 +13,8 @@ const REACHED: Readonly<Partial<Record<PartKind, SimEventType>>> = {
 const [FIRST, GOAL, LAST, HIT, AFTER] = [10, 45, 330, 7, 240];
 /** Units per second: over what asks for a trail, on every table. */
 const QUICK = 26;
-/** For the view alone. A hit throws four sparks: ten of them light all those there are, again before the first one is out. A lamp of the lanes lasts 15 updates. */
-const [SPARKS, HITS, LANE] = [20, 10, 8];
+/** For the view alone. A hit throws four sparks: ten of them light all those there are, again before the first one is out. A lamp of the lanes lasts 15 updates. What moves when a ball reaches a part is started again before it is at rest. */
+const [SPARKS, HITS, LANE, STIR] = [20, 10, 8, 90];
 
 /** The moment of a picture: the step, or `told`, the seconds since it began, and the updates since the story did. */
 export interface Moment { readonly step: number; readonly told: boolean; readonly seconds: number; readonly since: number }
@@ -22,11 +22,12 @@ export interface Moment { readonly step: number; readonly told: boolean; readonl
 /**
  * Plays the table from its first step to `AFTER` updates after its end. The goals are reached by events added to those of the physics, so the rules
  * bring and take the parts away, and the last goals of a step are reached together, so that their lamps turn green while those of the next step light.
- * Two balls really roll. The first one stays on the floor, among the bumpers, never slower than `QUICK`: its trail is always whole. The other one goes
- * up the first ramp and on through its ride, again and again. Neither reaches a goal by itself: each step lasts until all of it is there.
- * The bumpers are hit all the time; the view gets more hits than the rules, so that all the sparks fly and the lamps of the lanes are lit in every
- * picture. At `calm`, the most balls wait their turn. `last`: updates before the last goals of a step; another number, and the steps begin with the
- * second ball elsewhere on its way. `see` gets each update, once the view has read it.
+ * The balls really roll. The first one stays on the floor, among the bumpers, never slower than `QUICK`: its trail is always whole. Another one goes
+ * up the first ramp and on through its ride, again and again, and so does one more on each ride that this way does not reach: more than a round can
+ * show, so that a train and a ball on the quay are in one picture with all the rest. None reaches a goal by itself: each step lasts until all of it is there.
+ * The bumpers are hit all the time; the view gets more hits than the rules, so that all the sparks fly, the lamps of the lanes are lit and the things
+ * beside the ways move in every picture. At `calm`, the most balls wait their turn. `last`: updates before the last goals of a step; another number, and the steps begin with the
+ * other balls elsewhere on their ways. `see` gets each update, once the view has read it.
  */
 export function tell(table: Table, viewOf: (round: Round) => View3D, see: (view: View3D, moment: Moment, round: Round) => void, level: LevelName = 'calm', last = LAST) {
   const world = compile(table, level);
@@ -34,7 +35,14 @@ export function tell(table: Table, viewOf: (round: Round) => View3D, see: (view:
   const view = viewOf(round);
   const { sim } = round;
   const bumpers = world.parts.filter(({ kind }) => kind === 'bumper');
-  const ramp = world.rails.find(({ part }) => part.def.mouth && !part.def.floor);
+  /** The rails that follow each other from the first ramp, then those of each other ride. */
+  const ways: Set<Rail>[] = [];
+  for (const start of [world.rails.find(({ part }) => part.def.mouth && !part.def.floor), ...world.rails.filter(({ ride }) => ride)]) {
+    if (!start || ways.some((way) => way.has(start))) continue;
+    const way = new Set([start]);
+    for (const { to, fork } of way) for (const id of [to, ...(fork ?? [])]) if (id && world.byId[id].rail) way.add(world.byId[id].rail!);
+    ways.push(way);
+  }
   let ids: string[] = [];
   const real = sim.step;
   sim.step = () => {
@@ -49,13 +57,17 @@ export function tell(table: Table, viewOf: (round: Round) => View3D, see: (view:
   /** A ball that is lost, caught or down from its rail makes room for a new one at the next picture. */
   const roll = () => {
     const free = sim.balls.find(({ live, rail, hole }) => live && !rail && !hole);
-    const high = sim.balls.find(({ live, rail }) => live && rail);
+    const high = ways.map((way) => sim.balls.find(({ live, rail }) => live && rail && way.has(rail)));
     sim.balls.length = 0;
     if (free) sim.balls.push(free);
     else sim.add({ x: 0.6, z: 8, vx: 3, vz: -QUICK });
-    if (high) sim.balls.push(high);
-    else if (ramp) sim.add({ x: ramp.pts[0][0], y: ramp.pts[0][1], z: ramp.pts[0][2], rail: ramp, v: 34 });
-    else if (sim.balls.length < 2) sim.add({ x: 0, z: 9, vz: -20 });
+    high.forEach((ball, i) => {
+      const [rail] = ways[i];
+      const [[x, y, z]] = rail.pts;
+      if (ball) sim.balls.push(ball);
+      else sim.add({ x, y, z, rail, v: 34 });
+    });
+    if (sim.balls.length < 2) sim.add({ x: 0, z: 9, vz: -20 });
     const [ball] = sim.balls;
     const speed = Math.hypot(ball.vx, ball.vz);
     if (speed >= QUICK) return;
@@ -77,6 +89,7 @@ export function tell(table: Table, viewOf: (round: Round) => View3D, see: (view:
       const { id, def: { at } } = bumpers[i % bumpers.length];
       sim.events.push({ type: 'hit', id, x: at![0], z: at![1], speed: 9, ball: null });
     }
+    if (t % STIR === 0) for (const { id, kind } of world.parts) if (kind === 'target' || kind === 'lane') sim.events.push({ type: REACHED[kind]!, id, x: 0, z: 9, speed: 9, ball: null });
     if (t % LANE === 0) for (const id of ['inL', 'inR']) sim.events.push({ type: 'pass', id, x: 0, z: 0, speed: 9, ball: null });
     view.see();
     view.update(STEP);

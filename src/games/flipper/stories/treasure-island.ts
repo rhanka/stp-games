@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'L’Île au trésor', from: 'D’après Robert Louis Stevenson, 1883',
   steps: {
     chest: { name: 'Le coffre du marin', goal: 'Ouvre les trois serrures du vieux coffre.', done: 'Une carte ! Elle montre une île et une croix rouge.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Ben Gunn avait mis le trésor à l’abri. Il est à toi !',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'Treasure Island', from: 'After Robert Louis Stevenson, 1883',
   steps: {
     chest: { name: 'The seaman’s chest', goal: 'Open the three locks of the old chest.', done: 'A map! It shows an island and a red cross.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'Ben Gunn had moved the treasure to safety. It is yours!',
 };
+
+export const story = spoken({ fr, en });

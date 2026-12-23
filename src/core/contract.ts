@@ -31,7 +31,7 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'low' | 'middle' | 'high';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'low' | 'middle' | 'high';
 
 export interface GameMeta {
   id: string;                       // equals the directory name

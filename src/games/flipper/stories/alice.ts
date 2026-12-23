@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Alice au pays des merveilles', from: 'D’après Lewis Carroll, 1865',
   steps: {
     burrow: { name: 'Le lapin pressé', goal: 'Suis le lapin, puis tombe dans le terrier.', done: 'En bas, une porte bien trop petite.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Ce n’étaient que des cartes, et un long rêve d’été.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'Alice in Wonderland', from: 'After Lewis Carroll, 1865',
   steps: {
     burrow: { name: 'The hurried rabbit', goal: 'Follow the rabbit, then fall down its hole.', done: 'Below, a door that is much too small.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'They were only cards, and one long summer dream.',
 };
+
+export const story = spoken({ fr, en });

@@ -1,13 +1,22 @@
-// Runs when the site is built: the texts of the shell go in a file for each language, with the cards of the games, and the page loads one.
+// Runs when the site is built: the texts of the shell go in a file for each language, with the cards of the games, and the page loads one. So do
+// those of a game made of parts: one file for the game and one for each part, by language.
 import { readdir, readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { LANGUAGES } from '../../core/i18n.ts';
 
 const VIRTUAL = 'virtual:language-';
+/** The texts of a game, or of one of its parts, then the list of those files: `virtual:words-fr/<game>`, `virtual:words-fr/<game>/<part>`. */
+const WORDS = 'virtual:words-';
+const ALL_WORDS = 'virtual:words';
 /** The line that src/core/i18n.ts asks for at the end of a file of texts. */
 const SPOKEN = /^export const (\w+) = (.*)spoken\(\{ fr, en \}\);$/m;
-/** The games keep both languages in their own script: a round then needs no other file. */
-const OURS = /\/src\/shell\/[^?]*\.tsx?$/;
+/** The other games keep both languages in their own script: a round then needs no other file. */
+const OURS = /\/src\/(?:shell|games)\/[^?]*\.tsx?$/;
+/** What such a file has beside its texts would be lost: a file with more, as that of the chess, or that imports code, stays whole in the script of its game. */
+const MORE = /^export (?!type\b|interface\b|const (?:fr|en)\b|const \w+ = .*spoken\(\{ fr, en \}\);$)/m;
+/** Code that comes with the texts: a file of texts runs before the page, and would drag it along. */
+const OTHERS = /^import (?!type\b).*from '([^']+)';$/gm;
+const othersOf = (code: string) => [...code.matchAll(OTHERS)].map(([, from]) => from).filter((from) => !from.endsWith('/core/i18n'));
 const ASKED = /\?language=(fr|en)$/;
 const CARDS = 'virtual:cards';
 
@@ -19,16 +28,40 @@ export const withoutTexts = (code: string, name: string): string => {
 /** The source with one language, as its default export. */
 export const inOneLanguage = (code: string, language: string): string => code.replace(SPOKEN, () => `export default ${language};`);
 
-async function filesOfTexts(directory: string): Promise<string[]> {
+async function filesOfTexts(directory: string, alone = false): Promise<string[]> {
   const files = (await readdir(directory, { recursive: true })).map((file) => file.replaceAll('\\', '/')).filter((file) => /\.tsx?$/.test(file) && !/\.test\.ts$/.test(file)).sort();
-  const spoken = await Promise.all(files.map(async (file) => SPOKEN.test(await readFile(`${directory}/${file}`, 'utf8'))));
+  const spoken = await Promise.all(files.map(async (file) => {
+    const code = await readFile(`${directory}/${file}`, 'utf8');
+    return SPOKEN.test(code) && !(alone && (MORE.test(code) || othersOf(code).length > 0));
+  }));
   return files.filter((_, index) => spoken[index]);
+}
+
+/**
+ * Of each game made of parts, by `<game>` or `<game>/<value>`: its files of texts, from `src/`. Those at the top of its directory are of the game, and
+ * those that a part imports by itself are of the part.
+ */
+export async function wordsOf(src: string): Promise<Map<string, string[]>> {
+  const found = new Map<string, string[]>();
+  for (const { name: game } of (await readdir(`${src}/games`, { withFileTypes: true })).filter((entry) => entry.isDirectory())) {
+    const files = await readdir(`${src}/games/${game}`);
+    if (!files.includes('parts')) continue;
+    const texts = await filesOfTexts(`${src}/games/${game}`, true);
+    const named = (list: readonly string[]) => list.map((file) => `games/${game}/${file}`);
+    found.set(game, named(texts.filter((file) => !file.includes('/'))));
+    for (const part of (await readdir(`${src}/games/${game}/parts`)).sort()) {
+      const code = await readFile(`${src}/games/${game}/parts/${part}`, 'utf8');
+      found.set(`${game}/${part.replace(/\.ts$/, '')}`, named(texts.filter((file) => code.includes(` from '../${file.replace(/\.tsx?$/, '')}'`))));
+    }
+  }
+  return new Map([...found].filter(([, list]) => list.length > 0));
 }
 
 /** Outside a build, each source holds both languages and picks one: the virtual files are then empty. */
 export function shellLanguages(): Plugin {
   let root = '';
   let isBuild = false;
+  let words = new Map<string, string[]>();
   return {
     name: 'stp-games:languages',
     enforce: 'pre',
@@ -36,8 +69,24 @@ export function shellLanguages(): Plugin {
       root = config.root;
       isBuild = config.command === 'build';
     },
-    resolveId: (id) => (LANGUAGES.some((language) => id === VIRTUAL + language) ? `\0${id}` : null),
+    async buildStart() {
+      if (isBuild) words = await wordsOf(`${root}/src`);
+    },
+    resolveId: (id) => (id === ALL_WORDS || id.startsWith(WORDS) || LANGUAGES.some((language) => id === VIRTUAL + language) ? `\0${id}` : null),
     async load(id) {
+      if (id === `\0${ALL_WORDS}`) {
+        const files = (name: string) => LANGUAGES.map((language) => `${language}: () => import('${WORDS}${language}/${name}')`).join(', ');
+        return `export default { ${[...words.keys()].map((name) => `'${name}': { ${files(name)} }`).join(', ')} };`;
+      }
+      if (id.startsWith(`\0${WORDS}`)) {
+        const [, language, name] = /-(\w+)\/(.*)$/.exec(id)!;
+        const files = words.get(name)!;
+        return [
+          "import { tell } from '/src/core/i18n.ts';",
+          ...files.map((file, index) => `import texts${index} from '/src/${file}?language=${language}';`),
+          ...files.map((file, index) => `tell('${file}', texts${index});`),
+        ].join('\n');
+      }
       if (!id.startsWith(`\0${VIRTUAL}`)) return null;
       if (!isBuild) return 'export {};';
       const language = id.slice(VIRTUAL.length + 1);
@@ -55,9 +104,10 @@ export function shellLanguages(): Plugin {
       const asked = ASKED.exec(id)?.[1];
       const path = id.replaceAll('\\', '/').replace(ASKED, '');
       if (!OURS.test(path) || !SPOKEN.test(code)) return null;
-      if (!asked) return { code: withoutTexts(code, path.split('/src/shell/')[1]), map: null };
-      // It runs before the page: it would drag the page along.
-      const other = [...code.matchAll(/^import (?!type\b).*from '([^']+)';$/gm)].map(([, from]) => from).find((from) => !from.endsWith('/core/i18n'));
+      const name = path.split(/\/src\/(?:shell\/)?/).at(-1)!;
+      if (name.startsWith('games/') && ![...words.values()].flat().includes(name)) return null;
+      if (!asked) return { code: withoutTexts(code, name), map: null };
+      const [other] = othersOf(code);
       if (other) throw new Error(`${path} holds texts, and imports ${other}: only a type can be imported there`);
       return { code: inOneLanguage(code, asked), map: null };
     },

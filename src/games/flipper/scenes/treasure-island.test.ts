@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createRandom } from '../../../core/random';
 import { STEP } from '../../../core/testing';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { curve, compile } from '../physics';
 import { createRound } from '../rules';
-import { apart, drawn, DRAWN, onFloor, openScene, type Triangle } from '../testing/space';
+import { drawn, DRAWN, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
-import { lensFor } from '../../../gl3d/stage';
 import { solidView } from '../testing/parts';
+import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
   const round = createRound(compile(table, 'classic'), seed);
@@ -101,80 +100,17 @@ it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays t
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
-  const { view, sim, round } = open(11);
-  const near = onFloor(drawn(view, openScene(level)), 0.12, 0.6, 0.4);
-  const first = [...sim.on];
-  const random = createRandom(5);
-  const seen = new Set<string>();
-  const wrong: string[] = [];
-  for (let i = 0; i < 24_000; i++) {
-    if (i % 20 === 0) sim.hold(random() < 0.5 ? -1 : 1, random() < 0.5);
-    if (sim.balls.length === 0) sim.add();
-    if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
-    sim.step();
-    for (const { x, z, rail, hole, r } of sim.balls) {
-      const key = `${Math.round(x * 5)} ${Math.round(z * 5)}`;
-      // The flippers and the ropes of the slings come to the ball, and the helm is there to be turned by it.
-      if (rail || hole || z > 14 || (x < -4 && Math.abs(z - 6.4) < 0.8) || seen.has(key) || sim.on.some((on, at) => on !== first[at])) continue;
-      seen.add(key);
-      const gap = Math.min(...near(x, z).map((t) => apart(t, x, r, z)), 9);
-      if (gap < r - 0.13) wrong.push(`${x.toFixed(2)} ${z.toFixed(2)}: ${gap.toFixed(2)}`);
-    }
-  }
-  expect(round.over).toBe(false);
-  expect(seen.size).toBeGreaterThan(400);
+  const { over, places, wrong } = crossed(table, level, (x, z) => x < -4 && Math.abs(z - 6.4) < 0.8); // the helm, there to be turned
+  expect(over).toBe(false);
+  expect(places).toBeGreaterThan(400);
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
-  const { view, sim } = open(11);
-  // As the camera of view3d.ts sees them: across, up, and one over the distance, that grows towards the eye.
-  const [pitch, turned] = [(52 * Math.PI) / 180, 11];
-  const lens = lensFor(0.66, 22, pitch);
-  const seen = (x: number, y: number, z: number, nearer = 0) => {
-    const back = (z - turned) * Math.cos(pitch) + y * Math.sin(pitch);
-    const near = 1 / (1 - lens * back);
-    return [x * near, (y * Math.cos(pitch) - (z - turned) * Math.sin(pitch)) * near, 1 / (1 / near - lens * nearer)];
-  };
-  const cells = new Map<string, number[][]>();
-  for (const t of drawn(view, openScene(level))) {
-    const s = [seen(t[0], t[1], t[2]), seen(t[3], t[4], t[5]), seen(t[6], t[7], t[8])];
-    const [x0, x1, y0, y1] = [0, 1].flatMap((axis) => [Math.min(...s.map((p) => p[axis])), Math.max(...s.map((p) => p[axis]))]).map(Math.floor);
-    if (x1 < -7 || x0 > 7) continue;
-    for (let i = Math.max(-7, x0); i <= Math.min(7, x1); i++) for (let j = y0; j <= y1; j++) {
-      const list = cells.get(`${i} ${j}`);
-      if (list) list.push(s.flat());
-      else cells.set(`${i} ${j}`, [s.flat()]);
-    }
-  }
-  const hidden = ([x, y, near]: number[]) => (cells.get(`${Math.floor(x)} ${Math.floor(y)}`) ?? []).some(([ax, ay, an, bx, by, bn, cx, cy, cn]) => {
-    const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d;
-    const v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d;
-    return u >= 0 && v >= 0 && u + v <= 1 && an + u * (bn - an) + v * (cn - an) > near;
-  });
-  const places: { x: number; y: number; z: number; rail: boolean }[] = [];
-  for (const { part, pts } of sim.world.rails) if (!part.def.ride) for (const [x, y, z] of pts) places.push({ x, y: y + 0.3, z, rail: true });
-  const random = createRandom(5);
-  sim.balls.length = 0;
-  for (let i = 0; i < 12_000; i++) {
-    if (i % 20 === 0) sim.hold(random() < 0.5 ? -1 : 1, random() < 0.5);
-    if (sim.balls.length === 0) sim.add();
-    if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
-    sim.step();
-    // From 19.2 on, a lost ball rolls under the apron.
-    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole && z < 19.2) places.push({ x, y: r, z, rail: false });
-  }
-  const bad: string[] = [];
-  let behind = 0;
-  for (const { x, y, z, rail } of places) {
-    if (!hidden(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
-    behind++;
-    if (!(rail || z < 13) || hidden(seen(x, y, z, 6))) bad.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
-  }
-  expect(places.length).toBeGreaterThan(1000);
+it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
+  const { places, behind, lost } = hidden(table, level, 13, low ? 19.7 : 19.2, low);
+  expect(places).toBeGreaterThan(1000);
   expect(behind, 'the leaves of the palms do hide the wire').toBeGreaterThan(5);
-  expect(bad).toEqual([]);
+  expect(lost).toEqual([]);
 });
 
 it('opens the chest on the map, lights the cave after the crossing, and lets the hole appear only once it is dug', () => {
