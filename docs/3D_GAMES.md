@@ -78,6 +78,30 @@ not carry it. On a good device it draws exactly what `SceneRenderer` draws. Unde
 - **Things that glide.** `between(ahead)` of a game comes before each frame with the seconds since the last update: draw a ball between its last two places, and a thing under
   the hand a little ahead of it.
 
+### The same for a camera that goes forward
+
+Such a scene has nothing to keep in a picture, and the game often writes over it. It gives `scene: ScaledRenderer` (`src/gl3d/scaled.ts`): **Petit Saut**. The canvas has the
+pixels of the best level at every step, so texts and buttons stay sharp and nothing on the page changes its size. The scene alone is drawn beside the canvas, with four samples
+for each pixel, then laid on the canvas under the 2D shapes; under the first step, this picture is smaller. The canvas has one sample for each pixel (`beside`): four of them, for a picture
+that is smooth already, cost 6 ms without a graphics card. The 2D shapes have smooth edges of their own, and `poly` gets a hair around it there. A device that refuses the picture draws
+on the canvas.
+
+| Step | Level | Scene, each side | What the picture loses |
+| --- | --- | --- | --- |
+| 0 | high | 1 | nothing |
+| 1 | high | 0.72 | sharpness of the scene |
+| 2 | medium | 0.72 | half the comparisons of a shadow |
+| 3 | low | 0.72 | the shadows of the maps |
+| 4 | low | 0.6 | sharpness of the scene |
+| 5 | plain | 0.55 | the lights |
+
+- The share is that of the 1.1 million pixels that a canvas can have, not of the level: a phone, whose screen is small, has 1.2 pixels for one of the page at step 3, for 1.25 before.
+- The choice is that of the pinball, `FluidMeter`, with this list of steps. `most` on a step says which frame is still good enough there: 40 ms at step 4, so that a phone
+  that shows 25 pictures per second keeps its lights.
+- `src/gl3d/stepped.ts` holds what both renderers do with a step, `src/gl3d/offscreen.ts` the pictures beside the canvas.
+- A game that draws less at a lower level keeps what is already seen, and draws less of what comes: `dressed` in the view of Petit Saut.
+- Order matters where a scene is one batch of boxes: near things first, and what hides before what is hidden. `fillOf` in `src/gl3d/testFill.ts` counts the pixels.
+
 ## 1. Briques
 
 **On `main`** since the merge of `briques-3d`, built from the first version of this brief: the source is now `src/games/briques/view3d.ts`. Its camera stays: 60° and

@@ -44,6 +44,7 @@ export interface GameMeta {
   rules: Words[];                   // short rules; Words: src/core/words.ts, see Help
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
+  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
@@ -92,6 +93,14 @@ export interface GameContext {
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
+/** The box of a game now, in logical units. */
+export interface GameShape {
+  readonly width: number;
+  readonly height: number;
+  readonly wide: boolean;                   // the whole stage of a screen held flat; false: the box is `meta.view`
+  readonly over: { readonly left: number; readonly right: number }; // how far down the pieces of the page go in the two upper corners
+}
+
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`. */
 export interface GameView {
   readonly shown: ReadonlySignal<ShownView>;
@@ -109,6 +118,8 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
+  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -140,7 +151,7 @@ export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
-  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
@@ -229,6 +240,21 @@ Run npm commands one at a time across lanes: `flock ~/.cache/stp-games.lock npm 
 No container, no watch process left running, no browser bench unless the task asks for one check.
 Commit messages are in English and carry no attribution to an AI or an agent.
 
+## Wide screens
+
+A tablet or a computer held flat shows an upright box as a band in the middle. A new game has `meta.wide`, and is told the shape of its box:
+
+- In 3D the scene goes to the edges of the screen, with no band and no frame, and the camera frames what is played as large as the stage allows.
+  In 2D and on a board, what is played has the full height, and the score, the buttons, the tray, the reserve and the messages go to the sides.
+- What is played takes at least 45 % of the stage at 1280 x 800, 1280 x 720 and 1024 x 768. `src/shell/wide.test.ts` holds it for the
+  whole catalogue. A game whose playing area is truly tall has the full height and a living scenery with its panels at the sides.
+- The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
+- **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
+  the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
+- An upright screen keeps `meta.view`, with exactly the same picture.
+
+[WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
+
 ## 2D and 3D (v0.1)
 
 Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
@@ -236,7 +262,8 @@ meshes, orthographic or perspective camera, moods (linear light, tone curve, bac
 A game with a `render3d` gives the shared renderer in its module, `scene: SceneRenderer`: this import loads it with the game, since it is not in
 the page ([LOADING.md](LOADING.md)). A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
-The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out.
+The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out,
+or the stage itself on a screen held flat, for a game with `meta.wide`.
 Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
 neutral light, where a level face has the colour of the theme.
 When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.
