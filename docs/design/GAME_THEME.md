@@ -62,7 +62,7 @@ Ivory on the wall is only 2.8 by day: the icon in `ivory-text` carries the meani
 
 `--g-letters`, the number of letters of a title, makes a long name smaller: "Jardin des nombres" keeps to one line. Both fonts have the SIL Open Font License 1.1, without a reserved name; the licences are beside the files and the copyright is kept inside them. Subset: the 143 and 146 characters of French and English. Weight: Caprasimo **15.7 kB**, Gabarito **13.5 kB**. To make them again, with Node alone: `node subset.mjs in.woff out.woff2`, from `@fontsource/caprasimo` and `@fontsource/gabarito` 5.3.1.
 
-**Offline**: they are files of the build, with a hash in their name, kept by the service worker with the page; no other site is asked. Until they are there, `font-display: swap` shows Georgia and the system font. The host already allows fonts of the same origin; the policy written in `docs/RELEASE.md` and in `src/pwa/headers.ts` does not yet say `font-src 'self'`.
+**Offline**: they are files of the build, with a hash in their name, kept by the service worker with the page; no other site is asked. One that comes too late waits for the next visit (`font-display: optional`; Georgia and the system font until then), so no text changes its place. The host already allows fonts of the same origin; the policy written in `docs/RELEASE.md` and in `src/pwa/headers.ts` does not yet say `font-src 'self'`.
 
 ## 4. Pieces
 
@@ -79,9 +79,12 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 | `g-pin` | target 44 at the top right corner of a box, disc of 32 that shows | the pin, a button beside the link and above it: touching it never opens the game. Not pinned: a white outline on a dark disc (4.5 or more on any picture). Pinned: brass, filled icon, `aria-pressed` | `IconButton` |
 | `g-capsule` | 48 high, 84 wide or more | whose turn, or the score | none, stays in stp-games |
 | `g-toast` | 46 high or more, 336 wide at most | the message of the moment | `Toast`: a place over a scene, no title |
-| `g-stars`, `g-star` | 84, 104, 84; five targets of 48 to give a rating | stars of a round; my rating | `Rating`: its stars are under 44 |
+| `g-stars`, `g-star` | 84, 104, 84 | the stars of a round | none, stays in stp-games |
 | `g-find`, `g-field` | 320 x 48, icon 24 | the search | `Search`: a look over a picture |
-| `g-panel` | 640 wide at most, margins 20 | what is read | `Card`, `Modal` |
+| `g-panel`, and `g-sheet` around it | 640 wide at most, margins 20; over a scene, at its foot, radius 28 at the top | what is read; pause, rating | `Card`, `Modal`: at the foot of the screen |
+| `g-path` | steps of 28, the present one 40, gap 24 | the steps of a tutorial: a tick, a number, an empty ring | `Stepper`: without words, over a scene |
+| `g-mark` | five of 56 | my rating: native radio buttons under the stars | `Rating`: its stars are under 44 |
+| `g-switch`, `g-stepper`, `g-gauge`, `g-card`, `g-ideas` | 68 x 36; two `g-round` of 44; 14 high; radius 16; discs of 60 | settings of the parents, waiting, a break | `Switch`, `NumberInput`, `ProgressBar`: an edge |
 
 ## 5. Screens
 
@@ -99,10 +102,12 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 **Play.** The scene fills the screen. Over it, at y 12: Pause, `g-capsule` in the middle, Rules. The name of the game is a hidden `h1`.
 - *Whose turn*: two tokens of 40 in the capsule. The one who plays has a dark disc and a brass ring, the other is at 55 %; a hidden status says "À toi de jouer, avec les blancs." A game without turns shows its score, in Gabarito 22.
 - *Message*: a toast above the bottom row. It leaves after 3.4 s (6 s above 40 letters) or at the next touch of the board; a touch of the capsule shows it again, so nothing is lost with time.
-- *Bottom row*, y 580: "2D / 3D" at x 12, "Vue de base" at 188 when the view has moved, turn left at 244, turn right at 300; or the actions of the game (Annuler, Indice) as chips. The scene keeps its important part between y 68 and 518.
-- *Pause*: the scene darkens; at the bottom, a panel: Play "Reprendre", then slabs "Recommencer", "Comment jouer", "Quitter la partie".
+- *Bottom row*, y 580: turn left at x 12, turn right at 72, "Vue de base" between them and "2D / 3D" (100 wide, at 248) when the view has moved; or the actions of the game as two chips of 150. To take back a move is "Annuler" in every game: "Reprendre" is the word of the pause. The scene keeps its important part between y 68 and 518.
+- *Pause*: the scene darkens; at the bottom, a panel 344 high with a pawn asleep on its edge: Play "Reprendre", then slabs of 52 "Recommencer", "Comment jouer", "Quitter la partie".
 
-**End of a round**, over the last picture of the game, which stays visible: three stars at y 8, the result (`g-result`) at y 118, one line at y 168 ("Gagné au niveau Moyen"), then home, settings and Play "Rejouer" at y 570. Stars are the rank of the level that was won, one to three: no new rule to learn. A game without levels, a draw or a loss shows none: the result, one kind line, and the same buttons. Minutes earned and the invitation to rate are slabs under the line.
+**End of a round**, over the last picture of the game, which stays visible: three stars at y 8, the result (`g-result`) at y 118, one line at y 168 ("Gagné au niveau Moyen"), then home, settings and Play "Rejouer" at y 570. Stars are the rank of the level that was won, one to three: no new rule to learn. A game without levels, a draw or a loss shows none: the result at y 52, one kind line at 104, and the same buttons. A loss says "Pas cette fois" and may offer one chip, "Essayer en Facile", never touched in advance. Minutes earned and the invitation to rate are slabs under the line.
+
+**The other screens** (tutorial, rating, minutes, parents, install, a game that is not here) are in `game-theme.html`, with their briefs in lot 5.
 
 **Evening** changes colours and pictures, never a place or a size. **At 320**, tiles shrink and nothing is cut. **From 640**, pictures keep their height and melt into the shade.
 
@@ -112,8 +117,8 @@ Press 80 ms. Release, choose, open: 420 ms on a spring (`game-motion-easing`). T
 
 ## 7. With the design system
 
-Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. To add there, proposed in `ds-proposal/`: the `game.*` roles, an edge and a pressed state, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, and a way to ship only the variables that are read: the app reads about 61 of the 3,219 of `sent-tech.css`, which is 22.7 kB of the 74.3 kB of the core.
+Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. What is missing there is in `ds-proposal/README.md`, with a theme in its own format (`ds-proposal/packages/theme-games/`, the same values as the sheet of the app): an edge and a pressed state for `Button`, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, tags that can be read in the evening. Only the variables that are read go online: the filter of the build (`src/shell/build/variables.ts`, lot 1) makes 1.5 kB of the 22.3 kB of `sent-tech.css`, and 1.9 of the 27.2 of the theme.
 
 ## 8. Not verified
 
-The sheet was parsed and weighed (4.8 kB compressed), but not run in a browser: sizes come from the metrics of the fonts and from calculation. To look at first: the `fieldset` used as a grid with its `legend`, the dock over the scene, the icons through `use`, the fonts under the content policy.
+The sheet was parsed and weighed (5.7 kB compressed), but not run in a browser: sizes come from the metrics of the fonts and from calculation. To look at first: the `fieldset` used as a grid with its `legend`, the dock over the scene, the icons through `use`, the fonts under the content policy.

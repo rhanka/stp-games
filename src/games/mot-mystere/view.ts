@@ -250,6 +250,9 @@ export interface Palette {
   soil: Color;
   ground: Color;
   groundLight: Color;
+  /** Over the scene, then under it, where the texts and the letters are. */
+  sky: Color;
+  meadow: Color;
 }
 
 export function createPalette(theme: Theme): Palette {
@@ -266,6 +269,8 @@ export function createPalette(theme: Theme): Palette {
     soil: mix(theme.pieces[1], dark, 0.55),
     ground: mix(theme.pieces[4], theme.background, 0.62),
     groundLight: mix(theme.pieces[4], theme.background, 0.45),
+    sky: mix(theme.pieces[0], theme.background, 0.8),
+    meadow: mix(theme.pieces[4], theme.background, 0.82),
   };
 }
 
@@ -351,7 +356,7 @@ function drawFlower(r: Renderer, p: Palette, info: ViewInfo): void {
 /** The 2D flower scene. Clears the canvas; the 3D view replaces this with its own scene. */
 export function drawScene(r: Renderer, info: ViewInfo): void {
   const p = createPalette(r.theme);
-  r.clear();
+  r.clear(p.sky);
   // Sky decor: a soft sun and two clouds.
   r.circle(316, 36, 15, mix(r.theme.pieces[5], r.theme.background, 0.35));
   for (let i = 0; i < 8; i++) {
@@ -514,7 +519,7 @@ function drawBottomLine(r: Renderer, info: ViewInfo): void {
     line = texts.placedCount(state.placed.length, state.letters.length);
   }
   const size = fitSize(r, line, 14, VIEW.width - 24);
-  r.text(line, VIEW.width / 2, 511, size, r.theme.textSecondary);
+  r.text(line, VIEW.width / 2, 510, size, r.theme.textSecondary);
 }
 
 function drawEndPanel(r: Renderer, info: ViewInfo): void {
@@ -544,7 +549,7 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
  * In 3D it paints the lower background first (the shell must not clear over the scene).
  */
 export function drawUI(r: Renderer, info: ViewInfo): void {
-  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, r.theme.background);
+  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, createPalette(r.theme).meadow);
   drawClue(r, info);
   drawSlots(r, info);
   if (info.state.mode === 'deviner') drawKeyboard(r, info);

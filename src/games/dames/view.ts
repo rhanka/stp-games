@@ -23,11 +23,10 @@ export interface Target {
   victim: number | null;
 }
 
+/** What a player has taken. The page says who plays. */
 export interface PlayerBar {
-  name: string;
   side: Side;
   captures: number;
-  active: boolean;
 }
 
 export interface Scene {
@@ -164,14 +163,11 @@ export function drawQuestion(r: Renderer, palette: Palette, cx: number, cy: numb
 
 const capturesOf = (bar: PlayerBar) => `Prises : ${bar.captures}`;
 
-function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, twoLines: boolean): void {
-  const { theme } = r;
-  if (bar.active) r.poly([4, y - 7, 4, y + 7, 12, y], theme.accent);
-  drawPiece(r, palette, bar.side, 30, y);
-  r.text(bar.name, 52, twoLines ? y - 9 : y, 15, theme.text, { align: 'left', weight: bar.active ? 'bold' : 'normal' });
-  const captures = capturesOf(bar);
-  if (twoLines) r.text(captures, 52, y + 10, 13, theme.textSecondary, { align: 'left' });
-  else r.text(captures, VIEW.width - 6, y, 13, theme.textSecondary, { align: 'right' });
+function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, room: number): void {
+  const text = capturesOf(bar);
+  drawGround(r, 0, y - 16, 46 + r.measureText(text, 14), 32, room);
+  drawPiece(r, palette, bar.side, 18, y);
+  r.text(text, 38, y, 14, r.theme.text, { align: 'left' });
 }
 
 function drawBackButton(r: Renderer, enabled: boolean): void {
@@ -184,20 +180,15 @@ function drawBackButton(r: Renderer, enabled: boolean): void {
   r.line(x + 16, middle, x + 28, middle, 2, color);
   r.line(x + 16, middle, x + 21, middle - 5, 2, color);
   r.line(x + 16, middle, x + 21, middle + 5, 2, color);
-  r.text('Revenir', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
+  r.text('Annuler', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
 }
 
-/** Players and button: the same over the 2D board and over the 3D one, where each has a ground. `room` is 0 over the 2D board. */
+/** Pieces taken and button: the same over the 2D board and over the 3D one, where each has a ground. `room` is 0 over the 2D board. */
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const palette = paletteOf(r.theme);
-  // The room is seen between the name and the captures.
-  const [name, captures] = [r.measureText(scene.top.name, 15, { weight: scene.top.active ? 'bold' : 'normal' }), r.measureText(capturesOf(scene.top), 13)];
-  drawGround(r, 0, TOP_BAR_Y - 15, 62 + name, 30, room);
-  drawGround(r, VIEW.width - captures - 16, TOP_BAR_Y - 15, captures + 16, 30, room);
-  drawGround(r, 0, BOTTOM_BAR_Y - 24, BACK_BUTTON.x - 6, 48, room);
   drawGround(r, BACK_BUTTON.x, BACK_BUTTON.y, BACK_BUTTON.width, BACK_BUTTON.height, room);
-  drawBar(r, palette, scene.top, TOP_BAR_Y, false);
-  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, true);
+  drawBar(r, palette, scene.top, TOP_BAR_Y, room);
+  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, room);
   drawBackButton(r, scene.canGoBack);
 }
 

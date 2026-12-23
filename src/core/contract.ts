@@ -101,6 +101,8 @@ export interface GameInstance {
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
   view?: GameView;                          // only for a view that changes inside the round
+  turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
+  robot?: 0 | 1;                            // the one of the two that the computer plays, if any
   dispose(): void;
 }
 

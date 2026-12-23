@@ -36,7 +36,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     if (i > 0) {
       // The end panel has just appeared, and ignores a press that comes too soon.
       await settled(page);
-      await page.getByRole('button', { name: 'Options', exact: true }).tap();
+      await page.getByRole('button', { name: 'Réglages', exact: true }).tap();
     }
     for (const label of choices) await choose(label);
     await start();

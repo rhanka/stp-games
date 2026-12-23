@@ -2,7 +2,6 @@
   "known": {
     "small": "fruits, length and messages from 10 to 11.6 px",
     "padding": "messages, 2.8 and 3.5 px from their edge",
-    "shrink": "the board keeps 39 % of its surface at the end",
     "canvas-target": "squares of 15 px; they are not to be touched"
   }
 }

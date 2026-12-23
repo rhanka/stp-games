@@ -13,7 +13,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await tap(x, y);
     await expect(status).toHaveText(answer);
   }
-  await expect(page.getByRole('heading', { name: 'Gagné', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
   await expect(page.getByText(OUTCOME)).toBeVisible();
 };
 

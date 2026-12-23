@@ -559,6 +559,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       stage.effects.each(drawOne);
     },
     drawOver(r, pressed) {
+      if (r.theme !== theme) useTheme(r.theme);
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         if (!hasSign(index)) continue;
         const z = -index - SIGN_BACK;
@@ -571,7 +572,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         }
       }
       if (record > 0 && project(camera, COLUMNS - 1, 0.3, -(record + 0.5), point)) drawRecord(r, texts, record, point[1]);
-      drawControls(r, world, pressed);
+      drawControls(r, world, pressed, tones.foot);
     },
   };
 }

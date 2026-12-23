@@ -109,6 +109,8 @@ export interface GameInstance {
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
   view?: GameView;                          // only for a view that changes inside the round
+  turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
+  robot?: 0 | 1;                            // the one of the two that the computer plays, if any
   dispose(): void;
 }
 
@@ -191,7 +193,7 @@ meshes, orthographic or perspective camera, moods (linear light, tone curve, bac
 A game with a `render3d` gives the shared renderer in its module, `scene: SceneRenderer`: this import loads it with the game, since it is not in
 the page ([LOADING.md](LOADING.md)). A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
-The canvas of a 3D game covers the whole screen, behind the header and the message; `meta.view` stays the box where the game is laid out.
+The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out.
 Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
 neutral light, where a level face has the colour of the theme.
 When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.

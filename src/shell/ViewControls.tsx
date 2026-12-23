@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { GameView, ViewKey } from '../core/contract';
 import type { Session } from '../core/session';
 import { failed3D } from './openView';
+import { texts } from './roundTexts';
+import { Icon } from './theme/Icon';
 
 /** Milliseconds between two steps of a button held down: as fast as a key. */
 export const TURN_EVERY = 1000 / 6;
@@ -40,23 +42,23 @@ export function ViewControls({ view, session, turns = true, onView }: ViewContro
   const press = (key: ViewKey) => session.turn({ key, phase: 'down' });
   return (
     // The canvas keeps the focus of a mouse, so that the keys still play.
-    <div class="view-controls" role="group" aria-label="Vue" onMouseDown={(event) => event.preventDefault()}>
+    <div class="view-controls" role="group" aria-label={texts.view} onMouseDown={(event) => event.preventDefault()}>
       {turns && (
         <>
-          <TurnButton turn="left" label="Tourner la vue à gauche" off={flat} session={session} />
-          <TurnButton turn="right" label="Tourner la vue à droite" off={flat} session={session} />
+          <TurnButton turn="left" label={texts.turnLeft} off={flat} session={session} />
+          <TurnButton turn="right" label={texts.turnRight} off={flat} session={session} />
           <button
             type="button"
-            class={`button button-secondary view-base${flat || !view.moved.value ? ' view-off' : ''}`}
+            class={`g-round view-base${flat || !view.moved.value ? ' view-off' : ''}`}
             disabled={flat || !view.moved.value}
             onClick={() => press('base')}
           >
-            Vue de base
+            <Icon name="base" /><span class="visually-hidden">{texts.base}</span>
           </button>
         </>
       )}
-      <button type="button" class="button button-secondary view-switch" aria-label="Vue 3D" aria-pressed={!flat} onClick={() => press('switch')}>
-        <span class={flat ? 'view-shown' : ''}>2D</span>/<span class={flat ? '' : 'view-shown'}>3D</span>
+      <button type="button" class="g-chip view-switch" aria-label={texts.solid} aria-pressed={!flat} onClick={() => press('switch')}>
+        <span class={flat ? 'view-shown' : ''}>2D</span><span class={flat ? '' : 'view-shown'}>3D</span>
       </button>
     </div>
   );
@@ -81,7 +83,7 @@ function TurnButton({ turn, label, off, session }: TurnButtonProps) {
   return (
     <button
       type="button"
-      class={`button button-secondary${off ? ' view-off' : ''}`}
+      class={`g-round${off ? ' view-off' : ''}`}
       aria-label={label}
       disabled={off}
       onPointerDown={(event) => {
@@ -98,13 +100,7 @@ function TurnButton({ turn, label, off, session }: TurnButtonProps) {
         if (event.detail === 0) step(); // from the keyboard, or from a screen reader: no pointer came before
       }}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {/* An arrow around the board, drawn for the left. */}
-        <g transform={turn === 'right' ? 'matrix(-1 0 0 1 24 0)' : undefined}>
-          <path d="M4 9c0 3.5 3.6 6 8 6s8-2.5 8-6" />
-          <path d="M8 6 4 9l-2-4.5" />
-        </g>
-      </svg>
+      <Icon name={`turn-${turn}`} />
     </button>
   );
 }

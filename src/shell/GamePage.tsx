@@ -18,7 +18,7 @@ import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
 import { useSettle } from './settle';
 import { createStartForm } from './startForm';
-import { planStart } from './startPlan';
+import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
 import { texts } from './startTexts';
 import { Icon } from './theme/Icon';
@@ -92,12 +92,18 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     );
   }
   if (inRound) {
+    const rank = levelRank(meta, options);
     return (
       <PlayScreen
         meta={played}
         session={session}
         state={state}
         minutes={rules.minutes}
+        rank={rank}
+        onEasier={() => {
+          if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
+          session.start(form.options.value);
+        }}
         onHelp={() => setHelp(true)}
         onView={(view) => form.choose('vue', view)}
       />

@@ -1,12 +1,71 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { settled } from './driver';
+import { directory, ids } from './catalogue';
+import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
 
 const titles = (page: Page) => page.locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
+
+/** The names of a game, in French, then in English when its texts have it. */
+const namesOf = (id: string) => ['index.ts', 'texts.ts'].map((file) => join(directory, id, file)).filter((file) => existsSync(file))
+  .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/^ +title: '(.+)',$/gm)].map(([, name]) => name));
+
+test.describe('the bar of a round on a phone of 360 px', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+  // One game with a score, and one with two players, whose tokens stand on both sides of the name.
+  for (const { id, lines } of [{ id: 'serpent', lines: 1 }, { id: 'reversi', lines: 2 }]) {
+    test(`shows the whole name of any game, in French and in English, as in ${id}`, async ({ page }) => {
+      const names = [...new Set(ids.flatMap((game) => {
+        const own = namesOf(game);
+        expect(own, `the name of ${game}`).not.toEqual([]);
+        return own;
+      }))];
+      expect(names).toEqual(expect.arrayContaining(['Le remorqueur des comètes', 'The Comet Tug', 'Jardin des nombres', 'Minesweeper']));
+      await page.goto(`./#/jeu/${id}`);
+      await new Driver(page, 'phone', id).start();
+      await page.evaluate(() => document.fonts.ready);
+      // Written and measured at once: the game has no time to write its own score again.
+      const wrong = await page.evaluate(({ names, lines }) => {
+        const capsule = document.querySelector<HTMLElement>('.play-bar .g-capsule')!;
+        const name = capsule.querySelector<HTMLElement>('.g-capsule-name')!;
+        const score = capsule.querySelector('.score');
+        const before = { name: name.textContent, letters: name.style.getPropertyValue('--g-letters'), score: score?.lastChild?.textContent };
+        const place = document.querySelector('.stage')!.getBoundingClientRect().top;
+        const [left, right] = [...document.querySelectorAll('.play-bar > button.g-round')].map((button) => button.getBoundingClientRect());
+        if (score) score.lastChild!.textContent = '9999999';
+        const wrong: string[] = [];
+        for (const text of names) {
+          name.textContent = text;
+          name.style.setProperty('--g-letters', String(text.length));
+          const say = (what: string) => wrong.push(`${text}: ${what}`);
+          const box = capsule.getBoundingClientRect();
+          if (box.left < left.right || box.right > right.left) say('the capsule is over a button');
+          for (const element of [name, ...(score ? [score.lastChild!] : [])]) {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const rows = [...range.getClientRects()];
+            if (rows.length < 1 || rows.length > (element === name ? lines : 1)) say(`${rows.length} lines`);
+            for (const row of rows) if (row.left < box.left || row.right > box.right || row.top < box.top || row.bottom > box.bottom) say(`${element.textContent} is cut`);
+          }
+          for (const element of [name, capsule]) if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0) say('wider than its place');
+          if (parseFloat(getComputedStyle(name).fontSize) < 12) say('under 12 px');
+          if (document.querySelector('.stage')!.getBoundingClientRect().top !== place) say('the board has moved');
+        }
+        name.textContent = before.name;
+        name.style.setProperty('--g-letters', before.letters);
+        if (score) score.lastChild!.textContent = before.score!;
+        return wrong;
+      }, { names, lines });
+      expect(wrong).toEqual([]);
+    });
+  }
+});
 
 test.describe('catalogue on a phone', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });

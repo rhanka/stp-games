@@ -1,4 +1,4 @@
-// Where the canvas and the box of the game lie, with a page that has a layout but no style: shell.css is read by shell.test.ts.
+// Where the canvas and the box of the game lie, with a page that has a layout but no style: theme/round.css is read by shell.test.ts.
 import { signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
@@ -42,10 +42,8 @@ const box = (element: FakeElement) => {
   if (element.getAttribute('class') === 'stage') return STAGE;
   if (element.classes.has('stage-column') || element.getAttribute('class') === 'stage-controls') return buttonsBox(element);
   const [width, height] = [parseFloat(element.style.width), parseFloat(element.style.height)];
-  // Where shell.css puts it: in the middle, or where the page says.
   const { left, top } = element.style;
-  if (left) return { left: STAGE.left + parseFloat(left), top: STAGE.top + parseFloat(top), width, height };
-  return { left: STAGE.left + (STAGE.width - width) / 2, top: STAGE.top + (STAGE.height - height) / 2, width, height };
+  return { left: STAGE.left + parseFloat(left), top: STAGE.top + parseFloat(top), width, height };
 };
 Object.defineProperties(FakeElement.prototype, {
   getBoundingClientRect: { value(this: FakeElement) { return box(this); } },
@@ -73,7 +71,8 @@ async function open(vue: '2d' | '3d', controls?: string) {
   calls.length = 0;
   await act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
   const [stage] = page.root.querySelectorAll('div');
-  return { stage, board: stage.querySelectorAll('div')[0], buttons: stage.querySelectorAll('div')[1], canvas: one('canvas') };
+  const [board, message, buttons] = stage.querySelectorAll('div');
+  return { stage, board, message, buttons, canvas: one('canvas') };
 }
 const last = (name: string) => calls.findLast((call) => call.name === name)?.args;
 afterEach(() => act(() => render(null, page.root as unknown as Element)));
@@ -110,27 +109,37 @@ it('puts the canvas back in its box when the scene cannot come back', async () =
   expect(last('frame')![1]).toBeUndefined();
 });
 
-it('puts the buttons under the box, which keeps its size and its place in 2D and in 3D', async () => {
+it('puts the buttons under the box and the message between them: the box keeps its size and its place in 2D and in 3D', async () => {
   for (const vue of ['2d', '3d'] as const) {
-    const { stage, board, buttons, canvas } = await open(vue, 'Vue');
-    expect(stage.classes.has('stage-placed')).toBe(true);
-    // 690 px for a box of 400 and a row of 44: the box is just over the row, and the room is over the box.
-    expect(board.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '238px' });
+    const { stage, board, message, buttons, canvas } = await open(vue, 'Vue');
+    expect(stage.classes.has('stage-under')).toBe(true);
+    // 690 px for a box of 400, a message of 58 and a row of 44: all the rest of the room is over the box.
+    expect(board.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '188px' });
+    expect(message.style).toMatchObject({ top: '588px', height: '50px' });
     expect(buttons.style).toMatchObject({ left: '40px', top: '646px' });
     expect(buttons.classes.has('stage-column')).toBe(false);
     if (vue === '2d') {
-      expect(canvas.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '238px' });
+      expect(canvas.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '188px' });
     } else {
       expect(canvas.style.left).toBeFalsy();
-      expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 338, width: 380 }]);
-      expect(last('setFree')).toEqual([{ x: 0, y: -119, width: 190, height: 323 }]); // up to the buttons
+      expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 288, width: 380 }]);
+      expect(last('setFree')).toEqual([{ x: 0, y: -94, width: 190, height: 323 }]); // up to the buttons
     }
     await act(() => render(null, page.root as unknown as Element));
   }
 });
 
-it('keeps the box in the middle of the stage without buttons', async () => {
-  const { stage, board } = await open('3d');
-  expect(stage.classes.has('stage-placed')).toBe(false);
-  expect(board.style.left).toBeFalsy();
+it('keeps the box in the middle of the stage without buttons, with the message over it', async () => {
+  const { stage, board, message } = await open('3d');
+  expect(stage.classes.has('stage-under')).toBe(false);
+  expect(board.style).toMatchObject({ left: '0px', top: '145px' });
+  expect(message.style).toMatchObject({ top: '0px', height: '137px' });
+});
+
+it('shows a flat board as a card on the table, and a scene without edge', async () => {
+  expect((await open('2d')).stage.classes.has('stage-flat')).toBe(true);
+  await act(() => render(null, page.root as unknown as Element));
+  const { stage, canvas } = await open('3d');
+  expect(stage.classes.has('stage-flat')).toBe(false);
+  expect(canvas.style.clipPath).toBe('inset(0)');
 });

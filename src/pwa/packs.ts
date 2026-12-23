@@ -155,7 +155,7 @@ export const LIMITS = { core: 130 * KB, scene: 20 * KB, light: 40 * KB, part: 15
 export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
-export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB } as const;
+export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB } as const;
 
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);

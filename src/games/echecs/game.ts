@@ -13,7 +13,7 @@ import {
 } from './rules';
 import { Search, type Level } from './search';
 import {
-  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, sideName,
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
 } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type View3D } from './view3d';
@@ -46,6 +46,8 @@ export class ChessGame implements GameInstance, Scene {
   readonly status = signal('');
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
+  readonly turn = signal<0 | 1>(0);
+  readonly robot: 0 | 1 | undefined;
 
   readonly match: Match;
   bottom: Side;
@@ -85,6 +87,7 @@ export class ChessGame implements GameInstance, Scene {
     if (mode === 'duo') this.human = null;
     else if (camp === 'hasard') this.human = ctx.random() < 0.5 ? WHITE : BLACK;
     else this.human = camp === 'noirs' ? BLACK : WHITE;
+    this.robot = this.human === null ? undefined : this.human === WHITE ? 1 : 0;
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
@@ -107,11 +110,6 @@ export class ChessGame implements GameInstance, Scene {
     this.listeners.add((events) => solid.show(events));
     this.announce();
     this.startThinking();
-  }
-
-  playerName(side: Side): string {
-    if (this.human === null) return sideName(side);
-    return side === this.human ? 'Toi' : `Ordinateur (${this.level})`;
   }
 
   get canTakeBack(): boolean {
@@ -463,6 +461,7 @@ export class ChessGame implements GameInstance, Scene {
 
   private announce(tookBack = false): void {
     const { match, human } = this;
+    this.turn.value = match.turn === WHITE ? 0 : 1;
     this.status.value = match.ending ? describeEnding(match.ending, match.turn, human) : describeTurn(match, human, tookBack);
   }
 

@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract';
 import { createTutorial, type Tutorial } from '../core/tutorial';
-import { BarTitle, Button, Message } from './components';
+import { Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
+import { Icon } from './theme/Icon';
+import { groundOf } from './theme/painted';
+import { placeOf } from './theme/places';
 
 interface HelpActions {
   playLabel: string;
@@ -76,12 +79,15 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
 
   const position = `Étape ${index + 1} sur ${steps.length}`;
   return (
-    <main class="play">
-      <div class="play-body" ref={body}>
+    <main class="g-theme play">
+      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
+      <div class="play-body play-lesson" ref={body}>
         <header class="play-bar">
-          <BarTitle title={meta.title} />
-          {step && <p class="score">{position}</p>}
-          <Button onClick={onLeave}>Fermer</Button>
+          <button type="button" class="g-round" onClick={onLeave}><Icon name="close" /><span class="visually-hidden">Fermer</span></button>
+          <div class="g-capsule">
+            <h1 class="g-capsule-name" style={{ '--g-letters': meta.title.length }}>{meta.title}</h1>
+            {step && <p class="score">{position}</p>}
+          </div>
         </header>
         <Message>
           <p class="step" role="status">
@@ -98,11 +104,12 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
         <div class="end-actions">
           {step ? (
             <>
+              <button key="retry" type="button" class="g-chip" onClick={tutorial.retry}><Icon name="again" />Refaire</button>
               <button
                 key="next"
                 ref={nextButton}
                 type="button"
-                class="button button-primary"
+                class="g-play"
                 onClick={() => {
                   byButton.current = true;
                   tutorial.next();
@@ -110,10 +117,9 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
               >
                 {index === steps.length - 1 ? 'Terminer' : 'Suivant'}
               </button>
-              <Button key="retry" onClick={tutorial.retry}>Refaire</Button>
             </>
           ) : (
-            <Button key="play" tone="primary" onClick={onPlay}>{playLabel}</Button>
+            <button key="play" type="button" class="g-play" onClick={onPlay}><Icon name="play" />{playLabel}</button>
           )}
         </div>
       </div>

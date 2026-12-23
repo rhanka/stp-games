@@ -31,11 +31,11 @@ export const PLAYED = 17;
 const UNSEEN = 4;
 
 /** Throws unless a lost round was really played: its lights were gathered by touches, in the pictures as on the end panel. */
-function expectPlayedLoss(panel: string | null, bar: string | null, gathered: number) {
+function expectPlayedLoss(panel: string | null, gathered: number) {
   const [, lights, points, score] = /^Tu as ramassé (\d+) lucioles? pour (\d+) points?.* Score : (\d+)\.$/.exec(panel ?? '') ?? [];
   if (!lights) throw new Error(`The round was not won, and its end panel is not the one of a loss: “${panel}”`);
-  if (points !== score || bar !== `Score : ${score}` || Number(score) < Number(lights)) {
-    throw new Error(`The round was lost, and its scores do not agree: “${panel}”, and “${bar}” above the garden`);
+  if (points !== score || Number(score) < Number(lights)) {
+    throw new Error(`The round was lost, and its scores do not agree: “${panel}”`);
   }
   if (Math.abs(Number(lights) - gathered) > UNSEEN) {
     throw new Error(`The round was lost, and its end panel tells ${lights} lights where the pictures showed ${gathered} go out`);
@@ -53,7 +53,7 @@ function expectPlayedLoss(panel: string | null, bar: string | null, gathered: nu
  * `rules.test.ts`, with the robot of `person.ts`, also at a slow pace. So a loss is accepted here, but only a played one: see PLAYED.
  *
  * Each turn of the loop starts from a new picture, and nothing of the game is copied here: there is no state to repair, so the
- * script cannot stop playing. It ends in three ways only: "Gagné", "Perdu", or LIMIT, which is a failure.
+ * script cannot stop playing. It ends in three ways only: "Gagné !", "Pas cette fois", or LIMIT, which is a failure.
  * `play.test.ts` runs this very file against the real rules at several rhythms.
  */
 const play: PlayFullRound = async ({ page, choose, start, tap }) => {
@@ -125,8 +125,8 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
     }
     await page.waitForTimeout(Math.max(0, RHYTHM - (Date.now() - asked)));
   }
-  if (!(await page.getByRole('heading', { name: 'Gagné', exact: true }).isVisible())) {
-    expectPlayedLoss(await page.locator('#end-message').textContent(), await page.locator('.score').textContent(), gathered);
+  if (!(await page.getByRole('heading', { name: 'Gagné !', exact: true }).isVisible())) {
+    expectPlayedLoss(await page.locator('#end-message').textContent(), gathered);
   }
 };
 

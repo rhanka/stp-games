@@ -417,7 +417,7 @@ describe('game instance, 2D view', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     expect(r.calls.length).toBeGreaterThan(20);
-    expect(r.texts().some((text) => text.startsWith('Score'))).toBe(true);
+    expect(r.texts().some((text) => text.startsWith('Score'))).toBe(false); // the page shows it
     expect(r.texts().some((text) => text.includes('Niveau 1'))).toBe(true);
     expect(findBall(r)).not.toBeNull();
     const paddle = findPaddle(r);

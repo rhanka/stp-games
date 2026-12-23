@@ -76,7 +76,7 @@ describe.each(named(boards))('%s, in its room', (_, module) => {
           ? [[0, 0, 0, 1], [1, 1, 1, 1]].map((far) => mix(far as unknown as Color, [ground.color[0], ground.color[1], ground.color[2], 1], ground.color[3]))
           : [burnt && Math.hypot(burnt.x - x, burnt.y - y) < 1 ? mix(wood, burnt.color, burnt.color[3]) : wood];
         // These buttons cannot be pressed yet: they are written lighter.
-        const least = text === 'Revenir' || text === 'Reprendre' ? 3 : 4.5;
+        const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
       expect(written).toBeGreaterThan(10);

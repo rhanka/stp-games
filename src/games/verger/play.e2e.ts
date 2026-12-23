@@ -59,7 +59,7 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
     }
     if (await end.isVisible()) break;
   }
-  await expect(page.getByRole('heading', { name: 'Gagné', exact: true }), 'the round was not won').toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true }), 'the round was not won').toBeVisible();
 };
 
 export default play;
