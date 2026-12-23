@@ -205,6 +205,17 @@ export function tap(game: GameInstance, x: number, y: number): void {
   game.input({ type: 'pointer', phase: 'up', x, y });
 }
 
+/** Every string of a value, however deep. A function says nothing: give an example of what it returns. */
+const stringsOf = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(stringsOf) : [];
+const FORMAL = /(?<!\p{L})(?:vous|votre|vos|êtes|(?:re)?dites|(?:re)?faites|(?!(?:chez|assez|nez)(?!\p{L}))\p{L}+ez)(?!\p{L})/iu;
+const LOOSE = /(?<!\u00a0)[:!?;»]|«(?!\u00a0)/;
+const KEY = /clavier|Entrée|Espace|Retour arrière|flèches|flèche (?:gauche|droite|du )|touche [A-Z](?!\p{L})/iu;
+
+/** The French that a player must not read: "vous", a sign that a line could start with, or a key outside the texts for the keyboard (`keys`). */
+export const frenchFaults = (texts: unknown, keys = false): string[] =>
+  stringsOf(texts).filter((text) => FORMAL.test(text) || LOOSE.test(text) || (!keys && KEY.test(text)));
+
 /** Longest French text of a tutorial step or of a hint. */
 export const HELP_LIMIT = 60;
 

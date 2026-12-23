@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
 import module from './index';
@@ -95,13 +95,13 @@ describe('mistakes', () => {
     }
     tapStone(game, 3);
     advance(game, 0.3);
-    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
+    expect(game.status.value).toBe('Oui, 3 ! Bien vu.');
   });
 
   it('says that the start was counted, and lands where the card says', () => {
     const game = create({ niveau: 'b' }, 1, '10|1,2,3,4|9|0|');
     tapCard(game, 2, 4);
-    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
+    expect(game.status.value).toBe('3 bonds : où arrives-tu ?');
     tapStone(game, 2); // stone 3, the second one after the frog on 1
     expect(game.status.value).toBe('Le 1 est le départ, pas un bond.');
     advance(game, 2);
@@ -125,7 +125,7 @@ describe('mistakes', () => {
     tapCard(game, 0, 4);
     tapStone(game, 1);
     advance(game, 0.5);
-    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
+    expect(game.status.value).toBe('Oui, 4 ! Bien vu. Une baie !');
     tap(game, ...middle(RESTART));
     expect(game.status.value).toBe('Retour sur 0.');
   });
@@ -141,7 +141,7 @@ describe('mistakes', () => {
       if (niveau === 'a') tapStone(game, 4);
       tapStone(game, 5);
       advance(game, 1);
-      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
+      expect(game.status.value).toBe('Oui, 5 ! Bien vu.');
     }
   });
 
@@ -151,7 +151,7 @@ describe('mistakes', () => {
     tapStone(game, 1);
     expect(game.status.value).toBe(fr.tooFar);
     tapCard(game, 0, 3);
-    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
+    expect(game.status.value).toBe('2 bonds en arrière : où arrives-tu ?');
   });
 
   it('answers every touch, even one that changes nothing', () => {
@@ -277,7 +277,9 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
     const statuses = [t.start, t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen)];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
     for (const help of [...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    if (t === fr) expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(3)])).toEqual([]);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
+    if (t === fr) expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
     for (const level of LEVELS) expect(t.won(BANDS[level].length)).toMatch(/^(Quatre|Cinq|Four|Five) /);
   }
 });
