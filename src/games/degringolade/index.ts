@@ -16,8 +16,7 @@ import { createSteps, SCENES } from './tutorial';
 import { type KartId, type Level, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
-import { createCourse, drawCourse } from './road3d';
-import { VILLE } from './ville3d';
+import type { Part, World } from './scenery';
 
 const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
   { kart: 'comete', pilot: 'suie' }, { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
@@ -36,6 +35,7 @@ const meta: GameMeta = {
   categories: ['adresse'],
   fingers: 2,
   draft: true,
+  parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
@@ -91,9 +91,9 @@ function create(ctx: GameContext): GameInstance {
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race);
-  let course: ReturnType<typeof createCourse> | null = null;
+  const world: World = (ctx.part as Part)(track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
-  const look: SceneLook = { mood: VILLE.mood, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  const look: SceneLook = { mood: world.mood, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
@@ -237,7 +237,6 @@ function create(ctx: GameContext): GameInstance {
       return { x: x - r, y: y - r, width: 2 * r, height: 2 * r };
     },
     render3d(r3) {
-      course ??= createCourse(track, VILLE);
       if (!shape.wide) free = r3.free;
       const turn = honour >= 0 ? Math.PI + (r3.reducedMotion ? 0 : 0.42 * Math.sin(honour * 0.7 - 0.6))
         : r3.reducedMotion || race.time > GREET.to ? 0 : Math.PI * (1 - smooth((race.time - GREET.from) / (GREET.to - GREET.from))) - 0.35 * (1 - smooth((race.time - GREET.from + 1.4) / 1.8));
@@ -253,7 +252,7 @@ function create(ctx: GameContext): GameInstance {
       }
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       r3.begin(camera, look);
-      drawCourse(r3, course, camera.sight, honour >= 0 ? PODIUM.s : mine.s, show.clock, race.time < 0);
+      world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0, show.clock);
       if (honour >= 0) drawPodium(r3, show, race, track, PODIUM.s, order, seat);
       else {
         drawShow(r3, show, race, track, seat, camera.sight);

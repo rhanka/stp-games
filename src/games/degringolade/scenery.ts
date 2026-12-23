@@ -2,6 +2,7 @@
 import type { Mood } from '../../gl3d/moods';
 import type { Model } from '../../gl3d/renderer';
 import type { Renderer3D } from '../../gl3d/types';
+import type { Sight } from './road3d';
 import type { Paint } from './solid';
 import type { Track } from './track';
 
@@ -27,6 +28,17 @@ export interface Scenery {
   /** At each frame, with nothing created: discs of light (`halo`), people, what moves. `s` is where the player is, `clock` is in seconds. */
   live(r3: Renderer3D, track: Track, s: number, clock: number): void;
 }
+
+/** A place ready to be seen, along one track. */
+export interface World {
+  readonly mood: Mood;
+  /** Whom the data comes from, when its licence asks for it. */
+  readonly credit?: string;
+  /** All that the eye sees but the machines and what lies on the road. With `warm`, more is made ready in each frame. */
+  draw(r3: Renderer3D, sight: Sight, s: number, warm: boolean, clock: number): void;
+}
+/** What each file of `parts/` gives. */
+export type Part = (track: Track) => World;
 
 export interface RoadPaints {
   readonly road: Paint;

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import module from './index';
+import { withParts } from '../../core/parts';
+import game from './index';
+import paris from './parts/paris';
 import { en, fr } from './texts';
 
+const module = withParts(game, () => paris);
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
