@@ -37,6 +37,8 @@ import type { Prop, WorldData } from './worlds/world';
 
 /** Rows drawn in front of the camera target and behind it. */
 const ROWS_AHEAD = 10.6;
+/** The longer lens shows less far. */
+const LONG_AHEAD = 9.3;
 const ROWS_BEHIND = 7;
 /** Of the upright picture: its target is ahead of the hero, which leaves more room for what comes. A little more when it runs. */
 const BASE = uprightSight(VIEW.width, FIELD_HEIGHT);
@@ -253,7 +255,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** Row at the target of the camera of an upright box: how far things are drawn, and with which details, never depends on the box. */
   const middleRow = () => nearer - camera.target[2];
   const firstRow = () => Math.floor(middleRow()) - ROWS_BEHIND;
-  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + ROWS_AHEAD + HIGH.rows * heightNow()));
+  const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (cubes ? LONG_AHEAD : ROWS_AHEAD) + HIGH.rows * heightNow()));
 
   const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
   const creature = GIANTS[data.id];
