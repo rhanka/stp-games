@@ -39,7 +39,21 @@ Every release builds the site, tests what makes the archive (`npm run test:archi
   run, commit tested, commit released, tree, build. This takes about 3 minutes.
 - Otherwise, or in doubt, the release does it all itself, from the archive, in parallel jobs. This takes about 10 minutes.
 
+The games in the browser are those that can have changed **since the last published version**, and the witness. `e2e/published.ts` finds that version: the newest one before this commit whose own release workflow
+succeeded. The rule is the one of the pull requests ([VISUAL_QA.md](VISUAL_QA.md)): a change outside the directories of the games plays every game, and so does a version that cannot be found. The notes of the release name the games.
+
 A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
+
+### What a release does not check any more, and what catches it
+
+A game whose files have not changed since the last published version, when nothing that the games share has changed either, is not played again: it was played for that version, or for one before it. So a slow or red test of
+one game does not hold another one. What is not seen before such a release: a game that breaks another one without any import, a test that fails only from time to time, a new version of the browser. What catches it:
+
+1. the run of every game on `main`, every day at 07:23 UTC, on demand and after a merge if it is left to its end: a red one names the game in its job;
+2. the short check of the archive, for a site that does not open;
+3. the previous version, which the host can serve again at once ([Roll back](#roll-back)).
+
+A red run of `main` does not stop the release of another game by itself: look at it.
 
 ### What a proof is
 
@@ -52,14 +66,15 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | Finished, green, first attempt, each job a success; no other red or repeated run of either | a partial run, a red run that was started again until it passed |
 | The commit that every job took, read in the lines that the checkout writes before any code of the repository runs | a log that expired, jobs that differ |
 | For a pull request, this commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release | `main` moved after the test, a merge finished by hand |
-| Each game in a job that succeeded | a run on demand of some games |
+| Each game to play in a job that succeeded | a run on demand of other games, a pull request on one game when several were merged since the last version |
 | The same build: every job of CI writes the SHA-256 of the site it plays, whatever its commit (`scripts/site.mjs`), and the release has the same one | another version of Node or of a dependency |
 
 The build is reproducible: two computers give the same files. With another commit, only `index.html`, which holds it, and `sw.js`, which holds the hash of the page, change; `scripts/site.mjs` leaves
 out these values and nothing else. So the archive itself cannot have the same sum as a file of CI, but its site has.
 
 What remains is trust in the content of `main`: the workflow and the scripts that a pull request ran are the ones of its tree, so they can lie only if the merge brings that same lie into `main`, where a review can see it.
-To try the decision on a past commit, with Node 22.18 or later and `gh`: `COMMIT=$(git rev-parse v0.24.4) node e2e/proof.ts`.
+To try the decision on a past commit, with Node 22.18 or later and `gh`: `COMMIT=$(git rev-parse v0.24.4) node e2e/proof.ts`,
+and `node e2e/published.ts` in the same way.
 
 There is no secret to manage: GitHub issues short-lived tokens to each job.
 In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop

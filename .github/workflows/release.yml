@@ -97,18 +97,28 @@ jobs:
     outputs:
       run: ${{ steps.proof.outputs.run }}
       shards: ${{ steps.plan.outputs.shards }}
+      games: ${{ steps.plan.outputs.games }}
+      since: ${{ steps.published.outputs.since }}
     steps:
+      # The whole history and the tags, to compare with the last published version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      # Without BASE or GAMES: every game, shared between the jobs of `browser`.
+      - id: published
+        run: node e2e/published.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+      # The games that can have changed since that version, by the rule of the pull requests. Without a version to compare with: every game.
       - id: plan
         run: node e2e/plan.ts
         env:
+          BASE: ${{ steps.published.outputs.base }}
           STEPS: check
       - id: proof
         run: node e2e/proof.ts
@@ -275,12 +285,14 @@ jobs:
           COMMIT: ${{ needs.build.outputs.commit }}
           # One JSON string, written by scripts/notes.mjs. Data only: it goes through this variable and a file, never through a command.
           NOTES: ${{ needs.build.outputs.notes }}
+          GAMES: ${{ needs.proof.outputs.games }}
+          SINCE: ${{ needs.proof.outputs.since }}
           PLAYED: ${{ needs.proof.outputs.run || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
         run: |
           {
             jq --raw-output --exit-status strings <<< "$NOTES"
             printf '\n%s\n' "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md" \
-              "Every game was played in a browser by $PLAYED"
+              "Games that can have changed since ${SINCE:-the beginning}, played in a browser by $PLAYED: ${GAMES//,/, }"
           } > notes.md
           gh release create "v$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" \

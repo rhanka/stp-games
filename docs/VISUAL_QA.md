@@ -18,8 +18,8 @@ game with the status text and the actions played under them. The table is also i
 | Every day at 07:23 UTC | all |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given |
 
-A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, or `package.json` and `package-lock.json` with
-another `"version"` of the project and no other difference (a release needs every game anyway). Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
+A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, a unit test (`*.test.ts`, `*.unit.ts`), or `package.json` and `package-lock.json` with
+another `"version"` of the project and no other difference. Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
 and a game whose files are imported by other code (`commonGames` reads the imports). The summary of the job `plan` gives the reason.
 
 What is proved where:
@@ -28,9 +28,9 @@ What is proved where:
 | --- | --- | --- |
 | Pull request, required to merge | all | the changed ones and the witness, or all |
 | CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
-| Release | all, by the run of CI for the same tree, or by itself | all, in the same way, and always one game from the archive ([RELEASE.md](RELEASE.md)) |
+| Release | all, by the run of CI for the same tree, or by itself | those that can have changed since the last published version and the witness, in the same way; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
-So a defect that a game causes in another one, without any import, is seen after the merge, before the release: look at the run of `main`.
+So a defect that a game causes in another one, without any import, is seen by the run of `main`, after the merge or the next night, and no more before the release: look at that run.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
 (Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
@@ -141,6 +141,7 @@ This page has no figure that changes with each game. These commands print the pr
 node e2e/plan.ts                        # every game
 GAMES=serpent,sudoku node e2e/plan.ts   # a pull request on serpent, with the witness
 STEPS=check node e2e/plan.ts            # a release that plays every game itself
+BASE=v0.24.4 STEPS=check node e2e/plan.ts   # a release after that version
 ```
 
 **A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge puts nothing online: a [release](RELEASE.md) does.
@@ -161,7 +162,7 @@ The jobs are small enough for each step to end before its limit on a slow runner
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
-3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
+3 + 10 + 2 = 15 minutes: every game that can have changed is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
 They are skipped when a run of CI already played the same tree. `npm run e2e:archive` then plays two short tests on the archive.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.

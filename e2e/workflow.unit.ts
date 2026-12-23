@@ -48,7 +48,8 @@ test('only a pull request is compared, and a run on main goes to its end', () =>
 
 test('a release is signed only after every part of its browser check, or a proof', () => {
   const parts = jobsOf(release);
-  expect(parts.get('proof')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n {6}- id: proof\n/); // no BASE, no GAMES: every game
+  expect(parts.get('proof')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}BASE: \$\{\{ steps\.published\.outputs\.base \}\}\n {10}STEPS: check\n {6}- id: proof\n/); // no GAMES
+  expect(parts.get('proof')).toContain('fetch-depth: 0\n'); // without the tags, every game
   for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.plan.outputs.games }}']) {
     expect(parts.get('proof')).toContain(line.replace('@', '$'));
   }
@@ -109,7 +110,7 @@ test('the lines for the host come first in the notes, as data; without them, no 
     chmodSync(join(bin, 'gh'), 0o755);
     const publish = (NOTES: string) => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
       cwd: directory, stdio: 'pipe',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GITHUB_REPOSITORY: 'owner/name' },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GAMES: 'briques,serpent', SINCE: 'v1.2.2', GITHUB_REPOSITORY: 'owner/name' },
     });
     for (const missing of ['', 'null', 'not JSON']) expect(() => publish(missing), missing).toThrow();
     expect(existsSync(join(directory, 'called'))).toBe(false);
@@ -117,7 +118,7 @@ test('the lines for the host come first in the notes, as data; without them, no 
     const lines = 'A game: $(touch hacked) `touch hacked` "; touch hacked; "\n--draft \\n %s $HOME\n\'EOF\' é';
     publish(JSON.stringify(lines));
     expect(readFileSync(join(directory, 'notes.md'), 'utf8'))
-      .toBe(`${lines}\n\nHow to verify this version: https://github.com/owner/name/blob/abc/docs/RELEASE.md\n\nEvery game was played in a browser by the-run\n`);
+      .toBe(`${lines}\n\nHow to verify this version: https://github.com/owner/name/blob/abc/docs/RELEASE.md\n\nGames that can have changed since v1.2.2, played in a browser by the-run: briques, serpent\n`);
     const args = readFileSync(join(directory, 'called'), 'utf8');
     expect(args).toContain('--notes-file\nnotes.md\n--generate-notes\n');
     expect(args).not.toContain('hacked');

@@ -10,10 +10,10 @@ export const WITNESS = 'sudoku';
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
-/** Read by nobody in the browser: the unit tests, always complete, check them. */
-const HARMLESS = /^(docs\/|[^/]+\.md$)/;
+/** Read by nobody in the browser: the documents, and the unit tests themselves, which always all run. */
+const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)/;
 /**
- * Files that may change their version alone, for a release: the release needs every game, whatever the pull request played.
+ * Files that may change their version alone, for a release: every other change since the last published version is seen beside it.
  * plan.ts gives both versions of them.
  */
 export const VERSIONED = ['package.json', 'package-lock.json'];
