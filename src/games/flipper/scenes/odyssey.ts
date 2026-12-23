@@ -82,22 +82,21 @@ function roll(w: Pen) {
   }, 0.012), 0, -0.85);
 }
 /** The great cup: its middle, how far it leans back, its radius. */
-const CUP = { at: [0, 0.9, -5.3] as Vec3, lean: -0.75, r: 3.7 } as const;
+const CUP = { lean: -0.75, r: 3.7 } as const;
+/** Its place and its size, then those for the low camera of a wide screen, that sees little over the arch: there it is small, beside the table. */
+const PLACES = [[0, 0.9, -5.3, 1], [10, 1.2, 0.6, 0.34]] as const;
 function rim(w: Pen) {
-  w.at(...CUP.at, () => {
-    w.at(0, 0, 0, () => {
-      w.use('enamel', BLACK, 2);
-      w.lathe(0, 0, 0, [[CUP.r * 1.33, -0.9], [CUP.r * 1.36, 0.1], [CUP.r * 1.3, 0.2], [CUP.r * 1.03, 0.05], [CUP.r * 1.02, -0.3]], 64);
-    }, 0, Math.PI / 2);
-    w.at(0, 0, 0.17, () => upright(w, (p) => {
-      const around = (r: number) => (s: number, t: number) => [Math.cos(s * TURN) * (r - 0.54 * t), Math.sin(s * TURN) * (r - 0.54 * t)] as const;
-      key(p, [40, 30, 20][w.cut], around(CUP.r * 1.265), 0.11, CLAY);
-      p.path(times(60, (i) => around(CUP.r * 1.07)(i / 60, 0)), 0.07, CLAY, true);
-    }));
-    // Two handles, as those of any cup.
-    w.use('enamel', BLACK, 3);
-    for (const s of [-1, 1]) w.tube(times(13, (i): Vec3 => [s * CUP.r * (1.28 + 0.46 * Math.sin((i * Math.PI) / 12) ** 0.8), 0.5 + 1.1 * Math.cos((i * Math.PI) / 12) + 0.35 * Math.sin((i * Math.PI) / 12), -0.25]), 0.24, 9);
-  }, 0, CUP.lean);
+  w.at(0, 0, 0, () => {
+    w.use('enamel', BLACK, 2);
+    w.lathe(0, 0, 0, [[CUP.r * 1.33, -0.9], [CUP.r * 1.36, 0.1], [CUP.r * 1.3, 0.2], [CUP.r * 1.03, 0.05], [CUP.r * 1.02, -0.3]], 64);
+  }, 0, Math.PI / 2);
+  w.at(0, 0, 0.17, () => upright(w, (p) => {
+    const around = (r: number) => (s: number, t: number) => [Math.cos(s * TURN) * (r - 0.54 * t), Math.sin(s * TURN) * (r - 0.54 * t)] as const;
+    key(p, [40, 30, 20][w.cut], around(CUP.r * 1.265), 0.11, CLAY);
+  }));
+  // Two handles, as those of any cup.
+  w.use('enamel', BLACK, 3);
+  for (const s of [-1, 1]) w.tube(times(13, (i): Vec3 => [s * CUP.r * (1.28 + 0.46 * Math.sin((i * Math.PI) / 12) ** 0.8), 0.5 + 1.1 * Math.cos((i * Math.PI) / 12) + 0.35 * Math.sin((i * Math.PI) / 12), -0.25]), 0.24, 9);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the scenery of the steps
@@ -399,7 +398,7 @@ export function odyssey(world: World): Scenery {
   const gaze: [number, number] = [0, 0];
 
   const show = models({
-    roll, island, flock, cliffs, home, neck, gale, ship, sail, ram, leg, boulder, siren, mouth, axe, bag, dog, head,
+    roll, rim, island, flock, cliffs, home, neck, gale, ship, sail, ram, leg, boulder, siren, mouth, axe, bag, dog, head,
     dolphin: (w) => cutOut(w, 'dolphin'),
     oar: (w) => {
       w.use('wood', 'c08a55', 1);
@@ -434,12 +433,15 @@ export function odyssey(world: World): Scenery {
   const cloth: typeof show.cloth = (r) => show.cloth(r, rows);
 
   /** Its middle leans back, and turns over as a coin: its edge never comes out of the rim. */
-  const onCup = (r: Renderer3D, now: number, show: () => void) => {
+  const onCup = (r: Renderer3D, turn: number, show: () => void) => {
+    const { clear, width, height } = r.free;
+    const [x, y, z, size] = PLACES[+(clear === true && width > height)];
     r.push();
-    r.translate(...CUP.at);
+    r.translate(x, y, z);
     r.rotateX(CUP.lean);
-    r.translate(0, 0, -CUP.r * Math.abs(Math.sin(flip(now))));
-    r.rotateY(flip(now));
+    r.scale(size);
+    r.translate(0, 0, -CUP.r * Math.abs(Math.sin(turn)));
+    r.rotateY(turn);
     show();
     r.pop();
   };
@@ -449,7 +451,7 @@ export function odyssey(world: World): Scenery {
     const time = r.keeps ? 0 : view.time;
     const setting = Math.min(3, Math.round(now));
     const low = -3.4 * (1 - stands(now, setting));
-    onCup(r, now, () => {
+    onCup(r, flip(now), () => {
       if (shown === 2) r.rotateZ(-view.time * 0.5);
       show.face(r, shown);
     });
@@ -475,7 +477,6 @@ export function odyssey(world: World): Scenery {
       for (const x of [-4.7, -4.6, -4.5]) w.rod([x, 0.66, 14.9], [x, 0.66, 14.1], 0.018, 4);
     },
     still(w) {
-      rim(w);
       // The key around the frame.
       const strip = (at2: (s: number, t: number) => readonly [number, number], count: number) => {
         const p = new Painter(w.cut);
@@ -530,6 +531,7 @@ export function odyssey(world: World): Scenery {
           const base = z < -1 ? 0.5 : z < 0 ? 0.2 : -0.47 * gap - 0.1;
           stand(r, show.roll, 0.34 * gap * Math.sin(a) + (i % 2) * gap * 0.7, base + (z < 0 ? 0.09 * rough : 0.05) * Math.cos(a), z, 0, 0, 0, 1, i % 2 ? 0.1 : 0);
         }
+        onCup(r, 0, () => show.rim(r));
         if (!(now % 1) && shown !== 2) cup(r, view);
       },
     },
@@ -544,7 +546,7 @@ export function odyssey(world: World): Scenery {
       if (now % 1 || shown === 2 || (r.keeps && time - turned < SETTLES)) cup(r, view);
       if (shown === 1) {
         looks(view, gaze);
-        onCup(r, now, () => stand(r, show.iris, gaze[0] * CUP.r, -gaze[1] * CUP.r, 0.06, 0, 0, 0, CUP.r * 1.03, 0.12));
+        onCup(r, flip(now), () => stand(r, show.iris, gaze[0] * CUP.r, -gaze[1] * CUP.r, 0.06, 0, 0, 0, CUP.r * 1.03, 0.12));
       }
       // On a sea that stays still, foam goes by.
       if (r.keeps) for (let i = 0; i < 12; i++) {
