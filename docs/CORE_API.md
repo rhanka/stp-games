@@ -43,7 +43,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - `update` stops while the game is paused and as soon as `outcome` is not null. The state that ended the round is
   drawn once, then again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
 - The status is always there for the screen readers. The eyes see it for a few seconds over the scene, when its words change; a number that
-  changes in it is not a new message, and a touch on the board or on the capsule closes it or brings it back. Keep `status` under 100 characters.
+  changes in it is not a new message, and a touch on the board or on the capsule closes it or brings it back. Keep `status` under 66 characters:
+  a message has two lines at most, for which the shell keeps 52 px out of the box of the game on a phone held upright.
 - A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
   then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
@@ -68,7 +69,7 @@ demand: see [LOADING.md](LOADING.md).
 The shell shows every help text, over the scene and against the box of the game. Do not draw small help texts in the canvas.
 
 - `hint`, optional in `GameInstance`, is the help of the moment: "Touche une tuile voisine.", or `''` for none. It appears with the
-  status and is not announced, so `status` must be enough by itself. At most 60 characters, and 100 together with the status.
+  status and is not announced, so `status` must be enough by itself. At most 60 characters. Above 66 together with the status, it comes after it.
 - `tutorial`, optional in `GameMeta`, is a list of three to six steps, as data. The shell plays them in the real game behind
   "Comment jouer". Without it, the shell shows `rules`. `src/games/aligne-4/tutorial.ts` is an example.
 

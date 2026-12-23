@@ -95,7 +95,16 @@ export interface Palette {
   dark: Color;
 }
 
+const palettes = new WeakMap<Theme, Palette>();
+
+/** The palette of a theme, mixed once and kept: a frame builds none. */
 export function paletteOf(theme: Theme): Palette {
+  let palette = palettes.get(theme);
+  if (!palette) palettes.set(theme, (palette = createPalette(theme)));
+  return palette;
+}
+
+function createPalette(theme: Theme): Palette {
   const paper = theme.dark ? theme.text : theme.background;
   const ink = theme.dark ? theme.background : theme.text;
   return {
