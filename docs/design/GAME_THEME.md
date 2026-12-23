@@ -117,7 +117,7 @@ Press 80 ms. Release, choose, open: 420 ms on a spring (`game-motion-easing`). T
 
 ## 7. With the design system
 
-Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. To add there, proposed in `ds-proposal/`: the `game.*` roles, an edge and a pressed state, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, and a way to ship only the variables that are read: the app reads about 61 of the 3,219 of `sent-tech.css`, which is 22.7 kB of the 74.3 kB of the core.
+Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. What is missing there is in `ds-proposal/README.md`, with a theme in its own format (`ds-proposal/packages/theme-games/`, the same values as the sheet of the app): an edge and a pressed state for `Button`, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, tags that can be read in the evening. Only the variables that are read go online: the filter of the build (`src/shell/build/variables.ts`, lot 1) makes 1.5 kB of the 22.3 kB of `sent-tech.css`, and 1.9 of the 27.2 of the theme.
 
 ## 8. Not verified
 

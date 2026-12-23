@@ -44,7 +44,7 @@ After `premium-render` (scene on the whole screen) and `orbit` (`ViewControls`).
 
 ## Lot 4. Colours of the canvases and of the other pages
 
-The values of `.g-theme` move to `:root`, with `data-category1` to `8`. A script of the build writes only the variables that the sources read, in place of `sent-tech.css`: about 21 kB less. Done when the tests of the contrast of the pieces pass in both lights, and the parents pages were looked at.
+The values of `.g-theme` move to `:root`, with `data-category1` to `8`. Only the variables that the sources read go online: `src/shell/build/variables.ts`, made in lot 1, already does it. Done when the tests of the contrast of the pieces pass in both lights, and the parents pages were looked at.
 
 ## Lot 5. The other screens
 
@@ -78,4 +78,4 @@ Boxes, featured games, shelf, places of the start screen, level characters, star
 
 ## Lot 7. The package
 
-When the design system team has accepted `ds-proposal/`, `@sentropic/design-system-theme-games` replaces the values of the local sheet. The classes that it takes over leave the sheet one by one.
+When the design system team has accepted `ds-proposal/`, its `games.css` replaces `sent-tech.css` and the first section of the local sheet, but for the spring in `linear()`; `<html>` gets `data-st-theme="games"`, and the filter of the build the new name of the file. Its version 0.23.3 also repairs the block for the dark mode of the device, so `cssMinify: false` can leave `vite.config.ts`; on 22 December 2026 npm still had 0.23.0. The classes that it takes over leave the sheet one by one.
