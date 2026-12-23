@@ -59,10 +59,19 @@ test('without a comparison, the unit tests of every game', () => {
   for (const changes of [null, []]) expect(testedBy(ids, changes, graph).games).toEqual(ids);
 });
 
+test('for the builder of a game: the tests of its family, which can be the only ones that it has', () => {
+  const family = graphOf([...listFiles(), 'src/family/family.test.ts', 'src/family/rules.ts', 'src/family/other.test.ts'], (file) =>
+    (file === 'src/games/briques/rules.ts' ? `${readText(file)}\nimport '../../family/rules';` : file.startsWith('src/family/') ? '' : readText(file)));
+  const added = (id: string) => filesFor(id, family).filter((file) => file.startsWith('src/family/'));
+  expect(added('briques')).toEqual(['src/family/family.test.ts']);
+  expect(added('serpent')).toEqual([]);
+});
+
 test.each(ids)('for the builder of %s: its tests, those beside what it uses, and no test of another game', (id) => {
   const files = filesFor(id, graph);
   expect(files.filter((file) => gameOf(file) === id)).toEqual([...graph.uses.keys()].filter((file) => gameOf(file) === id && isTest(file)));
   expect(files.filter((file) => (gameOf(file) ?? id) !== id)).toEqual([]);
-  expect(files).toEqual(expect.arrayContaining(['src/core/loop.test.ts', 'e2e/hands.unit.ts', 'e2e/plays.unit.ts']));
+  expect(files).toEqual(expect.arrayContaining(['e2e/hands.unit.ts', 'e2e/plays.unit.ts']));
+  expect(files.some((file) => /^src\/(core|gl3d)\//.test(file))).toBe(true);
   expect(new Set(files).size).toBe(files.length);
 });
