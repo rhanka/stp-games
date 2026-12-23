@@ -19,7 +19,7 @@ game with the status text and the actions played under them. The table is also i
 
 A game is played **whole**, or by the **short check**.
 
-- Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
+- Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: avis-de-beau-temps, briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
   solitaire. No browser test wins or loses a round of those; their rules have unit tests.
 - Short check (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture and writes no error. The same round is played twice on the phone, from the same seed and with the same frames (`e2e/twins.ts`): the canvas must show something else
   with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
