@@ -503,8 +503,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     r3.push();
     r3.translate(flight.aim, ground + 0.75 + (still ? 0 : 0.12 * Math.sin(stage.clock * 6)), -flight.toRow);
-    r3.rotateX(Math.PI);
-    r3.cone(0, 0, 0, 0.26, 0.42, color);
+    if (cubes) {
+      // Seen from above, steps around a point are a square: these are flat and face the camera, as the milestones do.
+      r3.rotateX(-PITCH);
+      r3.box(0, 0.3125, 0, 0.25, 0.375, 0.125, color, 0);
+      for (let step = 0; step < 3; step++) r3.box(0, 0.0625 - step * 0.125, 0, 0.625 - step * 0.25, 0.125, 0.125, color, 0);
+    } else {
+      r3.rotateX(Math.PI);
+      r3.cone(0, 0, 0, 0.26, 0.42, color);
+    }
     r3.pop();
   };
 

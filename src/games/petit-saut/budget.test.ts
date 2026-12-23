@@ -2,13 +2,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, createTestContext, press } from '../../core/testing';
+import { advance, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D, type RecordingRenderer3D } from '../../gl3d/testing';
 import { PAGES } from './chooser';
 import module from './index';
 import { PATH } from './path';
 import { progress } from './progress';
-import { createWorld, ensureRows } from './rules';
+import { createWorld, ensureRows, requestHop, stepWorld } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
 import { createView3D } from './view3d';
@@ -16,11 +16,8 @@ import { WORLDS } from './worlds';
 
 const { meta } = module;
 const LOOKS = ['pixels', 'doux'] as const;
-/**
- * The soft look goes over the 60,000 of `SceneStats` in the most crowded rows of the valley, and stays far from the 100,000 of the
- * limit. To lower to 50,000 once the detail of the far rows follows the load of the picture.
- */
-const COURSE = { pixels: 40_000, doux: 68_000 } as const;
+/** Under the 60,000 of `SceneStats`: the detail of the far rows follows the load of the picture. */
+const COURSE = { pixels: 45_000, doux: 58_000 } as const;
 const JOURNEY = { pixels: 12_000, doux: 25_000 } as const;
 
 beforeEach(() => progress.erase());
@@ -55,6 +52,39 @@ describe('the triangle budget', () => {
       }
     }
     expect(veiled).toBeGreaterThan(20);
+  });
+
+  it.each(LOOKS)('holds under a kite, from the hop to the landing: %s', (look) => {
+    let landings = 0;
+    for (const data of WORLDS) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
+        ensureRows(world, 60);
+        const stage = createStage(world, () => 'herisson', () => 'bulles');
+        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+        const r3 = createRecordingRenderer3D(meta.view);
+        const at = world.rows.findIndex((row) => row.kind === 'meadow' && row.gift?.kind === 'kite');
+        const row = world.rows[at];
+        if (row?.kind !== 'meadow' || !row.gift) throw new Error(`${data.id} ${seed}: no kite`);
+        // The hero comes from the side, over a cell made free.
+        world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
+        world.hog.row = world.best = at;
+        world.hog.x = row.gift.column === 0 ? 1 : row.gift.column - 1;
+        for (let i = 0; i < 40; i++) view.follow(0.1);
+        requestHop(world, row.gift.column === 0 ? 'left' : 'right');
+        for (let i = 0; i < 60 || world.flight; i++) {
+          stepWorld(world, STEP);
+          stage.update(STEP);
+          view.follow(STEP);
+          if (i % 10 !== 0) continue;
+          if (world.flight?.landing) landings++;
+          const { triangles } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
+          expect(triangles, `${data.id} ${seed} step ${i}`).toBeLessThan(COURSE[look]);
+          if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} step ${i}`).toEqual([]);
+        }
+      }
+    }
+    expect(landings).toBeGreaterThan(20);
   });
 
   it.each(LOOKS)('holds at every step of the path of rewards: %s', (aspect) => {
