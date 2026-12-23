@@ -187,7 +187,7 @@ const module: GameModule = {
       step(0, 'launcher', { x: 276, y: 440, width: 48, height: 190 }, 'launched'),
       step(1, 'left', { x: 48, y: 420, width: 122, height: 200 }, 'left'),
       step(2, 'right', { x: 190, y: 420, width: 98, height: 200 }, 'right'),
-      step(3, 'goal', { x: 48, y: 352, width: 70, height: 60 }, 'goal', { doigts: 'ensemble' }),
+      step(3, 'goal', { x: 36, y: 340, width: 96, height: 90 }, 'goal', { doigts: 'ensemble' }),
       step(4, 'push', { x: 60, y: 200, width: 230, height: 260 }, 'pushed'),
     ],
   },
