@@ -11,13 +11,17 @@ export interface SoundSettings {
   readonly effects: boolean;
 }
 
+/** At the first visit. This line alone decides: with `muted: true`, a round is silent until the player asks for the sound. */
 export const DEFAULTS: SoundSettings = { muted: false, music: true, effects: true };
 
 export const isHeard = ({ muted, music, effects }: SoundSettings) => !muted && (music || effects);
 export const hearsMusic = ({ muted, music }: SoundSettings) => !muted && music;
 export const hearsEffects = ({ muted, effects }: SoundSettings) => !muted && effects;
 
-/** An entry that cannot be read may have held the choice of silence: without an answer of its own, it means silence. */
+/**
+ * An entry that cannot be read, or that another version wrote, may have held the choice of silence: it means silence. It stays as it is on the
+ * device until the player chooses.
+ */
 export function parseSettings(text: string | null): SoundSettings {
   if (text === null) return DEFAULTS;
   let data: unknown;
@@ -26,7 +30,8 @@ export function parseSettings(text: string | null): SoundSettings {
   } catch {
     data = null;
   }
-  const { muted, music, effects } = (data ?? {}) as Record<string, unknown>;
+  const { version, muted, music, effects } = (data ?? {}) as Record<string, unknown>;
+  if (version !== VERSION) return { ...DEFAULTS, muted: true };
   return {
     muted: typeof muted === 'boolean' ? muted : true,
     music: typeof music === 'boolean' ? music : DEFAULTS.music,
@@ -66,8 +71,11 @@ export function createSettings(storage: () => Storage): SettingsStore {
       // Nothing to keep it in.
     }
   };
-  /** This tab may have slept while another one chose silence. */
-  const latest = () => quieter(state.peek(), parseSettings(read()));
+  /** This tab may have slept while another one chose silence. Nothing kept is not a choice: the one of this tab stays. */
+  const latest = () => {
+    const kept = read();
+    return kept === null ? state.peek() : quieter(state.peek(), parseSettings(kept));
+  };
   return {
     state,
     toggleAll() {
@@ -84,7 +92,7 @@ export function createSettings(storage: () => Storage): SettingsStore {
     receive(text) {
       // The whole storage was cleared, not the choice of this tab.
       if (text === null) {
-        if (state.peek() !== DEFAULTS) set(state.peek());
+        if (state.peek() !== DEFAULTS && read() === null) set(state.peek());
         return;
       }
       state.value = quieter(state.peek(), parseSettings(text));

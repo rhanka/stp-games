@@ -9,9 +9,15 @@ function open(initial?: string) {
   return { entries, tab, kept: () => entries.get(STORAGE_KEY) ?? null };
 }
 const ON = { muted: false, music: true, effects: true };
+/** What a player has who has already heard a round: these tests do not depend on the first visit. */
+const HEARD = JSON.stringify({ version: 1, ...ON });
+
+it('is on at the first visit, music and effects', () => {
+  expect(open().tab().state.value).toEqual({ muted: false, music: true, effects: true });
+});
 
 it('keeps the choices on the device, each part on its own', () => {
-  const { tab, kept } = open();
+  const { tab, kept } = open(HEARD);
   const first = tab();
   expect(first.state.value).toEqual(ON);
   first.toggle('music');
@@ -23,7 +29,7 @@ it('keeps the choices on the device, each part on its own', () => {
 });
 
 it('brings back what was there before the silence, and both when nothing was', () => {
-  const settings = open().tab();
+  const settings = open(HEARD).tab();
   settings.toggle('music');
   settings.toggleAll();
   settings.toggleAll();
@@ -35,7 +41,7 @@ it('brings back what was there before the silence, and both when nothing was', (
 });
 
 it('brings back one part alone when it is asked for after silence', () => {
-  const settings = open().tab();
+  const settings = open(HEARD).tab();
   settings.toggleAll();
   settings.toggle('effects');
   expect(settings.state.value).toEqual({ muted: false, music: false, effects: true });
@@ -44,12 +50,31 @@ it('brings back one part alone when it is asked for after silence', () => {
 it('never loses a choice of silence: an entry that cannot be read means silence', () => {
   expect(parseSettings(null)).toEqual(DEFAULTS);
   for (const text of ['', 'x', '3', 'null', '[]', '{"version":1}', '{"version":1,"muted":"yes"}']) expect(parseSettings(text).muted, text).toBe(true);
-  expect(parseSettings('{"version":2,"muted":true,"volume":4}')).toEqual({ ...ON, muted: true });
   expect(parseSettings('{"version":1,"muted":false,"music":99,"effects":false}')).toEqual({ ...ON, effects: false });
 });
 
+it('takes an entry of another version for silence, and leaves it as it is until the player chooses', () => {
+  for (const text of ['{"version":2,"muted":false,"music":true,"effects":true}', '{"version":"1","muted":false}', '{"muted":false}', '{"version":0,"muted":false,"music":false}']) {
+    const { entries, tab, kept } = open(text);
+    const settings = tab();
+    expect(settings.state.value, text).toEqual({ ...ON, muted: true });
+    settings.receive(text);
+    settings.receive(null); // late news of a storage that was cleared, then written by that other version
+    expect(kept(), text).toBe(text);
+    settings.toggle('music');
+    expect(JSON.parse(kept()!)).toEqual({ version: 1, muted: false, music: true, effects: false });
+    // A tab with sound on hears of it: silent too, and nothing written.
+    entries.set(STORAGE_KEY, HEARD);
+    const other = tab();
+    entries.set(STORAGE_KEY, text);
+    other.receive(text);
+    expect(other.state.value.muted, text).toBe(true);
+    expect(kept(), text).toBe(text);
+  }
+});
+
 it('takes silence from another tab, never sound', () => {
-  const { tab, kept } = open();
+  const { entries, tab, kept } = open(HEARD);
   const [here, there] = [tab(), tab()];
   there.toggleAll();
   here.receive(kept());
@@ -58,13 +83,14 @@ it('takes silence from another tab, never sound', () => {
   here.receive(kept());
   expect(here.state.value.muted).toBe(true);
   // The whole storage is cleared elsewhere: the silence chosen here is written again.
+  entries.clear();
   here.receive(null);
   expect(here.state.value.muted).toBe(true);
   expect(tab().state.value.muted).toBe(true);
 });
 
 it('does not undo the silence of another tab that it has not heard of', () => {
-  const { tab } = open();
+  const { tab } = open(HEARD);
   const [asleep, other] = [tab(), tab()];
   other.toggleAll();
   asleep.toggle('music'); // off: less sound still
@@ -75,6 +101,10 @@ it('does not undo the silence of another tab that it has not heard of', () => {
 
 it('lasts for the visit without a storage', () => {
   const settings = createSettings(() => { throw new Error('No storage'); });
+  if (settings.state.value.muted) settings.toggleAll();
+  settings.toggle('music');
+  // The first visit is not a choice that comes back with each touch, whatever it is.
+  expect(settings.state.value).toEqual({ ...ON, music: false });
   settings.toggleAll();
   expect(settings.state.value.muted).toBe(true);
   settings.receive(null);
