@@ -146,6 +146,26 @@ export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => (
       paint: (m, x, y, z, nx, ny) => { if (m < 13) { const i = m - 10, [sx, sz] = S3[i], base = mixC(lin('#efe6d2'), lin('#d3c6ab'), noise(x * 7, y * 7, z * 7)); if (ny > 0.8) decal(g[i], (x - sx) / 0.6 + 0.5, (z - sz) / 0.58 + 0.5, base, 0.2); else setC(base, 0.2); return; } setC(m === 20 ? lin('#4f9f52') : m === 21 ? lin('#d6304a') : m === 22 ? lin('#3f8f4f') : m === 30 ? lin('#6cc04a') : m === 31 ? lin('#e9f2b8') : m === 32 ? [1, 1, 1] : m === 33 ? INK : m === 34 ? lin('#f2a13c') : lin('#f2a08c'), m === 30 ? 0.42 : m === 33 ? 0.6 : 0.25); if (m >= 30) C.wrap = 0.35; },
     };
   } },
+  // a bear who asked for thirteen marbles: a box of ten, and three
+  'dix-par-boite': { bg: ['#3a9488', '#23706a'], cam: [0.25, 2.55, 5.0, 0.02, 0.62, 0.15, 33], build: () => ({
+    put: (x, y, z, put) => {
+      const u = x + 0.02, w = z + 0.5;
+      put(smin(ell(u, y - 0.46, w, 0.56, 0.54, 0.5), ell(u, y - 0.12, w, 0.5, 0.2, 0.46), 0.1), 1); put(sdBox2(len2(u, w) - 0.27, y - 0.93, 0.07, 0.05, 0.04), 2);
+      put(ell(u, y - 1.27, w, 0.52, 0.47, 0.47), 3);
+      for (const s of [-1, 1]) {
+        put(ell(u - s * 0.4, y - 1.66, w + 0.02, 0.2, 0.2, 0.13), 3); put(ell(u - s * 0.4, y - 1.66, w - 0.1, 0.12, 0.12, 0.06), 4);
+        put(sdCap(u, y, w, s * 0.5, 0.62, 0.1, s * 0.62, 0.5, 0.62, 0.13), 1); put(len3(u - s * 0.62, y - 0.5, w - 0.74) - 0.155, 3);
+        put(len3(u - s * 0.19, y - 1.36, w - 0.4) - 0.085, 5); put(len3(u - s * 0.19, y - 1.365, w - 0.44) - 0.06, 6); put(len3(u - s * 0.2 + 0.03, y - 1.395, w - 0.492) - 0.018, 5);
+        put(len3(u - s * 0.36, y - 1.17, w - 0.32) - 0.065, 7);
+      }
+      put(ell(u, y - 1.15, w - 0.4, 0.2, 0.145, 0.13), 4); put(ell(u, y - 1.225, w - 0.52, 0.065, 0.048, 0.045), 6);
+      put(max(len2(len2(u, y - 1.19) - 0.1, w - 0.52) - 0.014, y - 1.135), 6);
+      const bx = x, bz = z - 0.68; put(max(sdBox(bx, y - 0.2, bz, 0.96, 0.2, 0.45, 0.06), -sdBox(bx, y - 0.36, bz, 0.87, 0.24, 0.36, 0.03)), 8); put(sdBox(bx, y - 0.22, bz - 0.46, 0.2, 0.07, 0.025, 0.02), 2);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) put(len3(bx - (i - 2) * 0.342, y - 0.32, bz - (j - 0.5) * 0.345) - 0.166, j ? 10 : 9);
+      for (const [a, b] of [[0.62, 1.52], [0.98, 1.36], [0.25, 1.62]]) put(len3(x - a, y - 0.166, z - b) - 0.166, 9);
+    },
+    paint: (m, x, y, z) => { setC(m === 1 ? lin('#2f72b8') : m === 2 ? BRASS : m === 3 ? lin('#d79f5e') : m === 4 ? lin('#f8ead0') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#f0892b') : m === 9 ? lin('#d8333f') : lin('#2f63b8'), m >= 9 ? 0.75 : 0.4, m === 2 ? 0.25 : 0); if (m === 3 || m === 4) C.wrap = 0.35; },
+  }) },
   // a little tug, its crystals, and a comet
   asteroides: { bg: ['#43357a', '#1c1740'], cam: [0.1, 1.6, 6.5, 0.1, 1.14, 0, 33], night: true, floor: ['#2b2359', '#2b2359'], stars: true, build: () => ({
     put: (X, Y, Z, put) => {

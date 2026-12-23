@@ -99,7 +99,7 @@ export function settingOf(camera: TableCamera, width: number, top: number, back:
 }
 
 /** The table from side to side of the screen and down to its foot, whatever the screen, with the lamp, the books and the cup of the house at its far side. */
-export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pick<Setting, 'top' | 'back'>): void {
+export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back, lampOnly }: Pick<Setting, 'top' | 'back' | 'lampOnly'>): void {
   const { free } = r3;
   const far = -back - BEHIND;
   const near = Math.min(camera.distance * 0.7, Math.max(4, camera.groundAt(Math.max(r3.height, free.y + free.height) + BEYOND, top)));
@@ -117,7 +117,7 @@ export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pi
   }
   r3.material('satin');
   r3.translate(0, top, 0);
-  drawThings(r3, back);
+  drawThings(r3, back, lampOnly);
   r3.pop();
 }
 
@@ -194,6 +194,25 @@ export function drawPaper(r: Renderer, room: Room, x: number, y: number, width: 
   r.rect(x + 1, y + 4, width - 2, height, room.veil, rounded(radius));
   r.rect(x, y, width, height, room.paper, rounded(radius));
   r.rect(x, y, width, height, room.paperEdge, outline(radius, 1.5));
+}
+
+const kite = [0, 0, 0, 0, 0, 0, 0, 0];
+/** A star of brass with an edge of ink, for something done well. `radius` goes to its points. */
+export function drawStar(r: Renderer, { ink, paints }: Room, x: number, y: number, radius: number): void {
+  for (let layer = 0; layer < 2; layer++) {
+    const far = layer === 0 ? radius : radius * 0.74;
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+      kite[0] = x;
+      kite[1] = y;
+      for (let k = 0; k < 3; k++) {
+        const reach = k === 1 ? far : far * 0.52;
+        kite[2 + 2 * k] = x + reach * Math.cos(angle + ((k - 1) * Math.PI) / 5);
+        kite[3 + 2 * k] = y + reach * Math.sin(angle + ((k - 1) * Math.PI) / 5);
+      }
+      r.poly(kite, layer === 0 ? ink : paints.yellow.face);
+    }
+  }
 }
 
 const faded = (color: Color, alpha: number): Color => (alpha < 1 ? withAlpha(color, alpha) : color);

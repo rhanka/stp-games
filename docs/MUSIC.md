@@ -43,7 +43,7 @@ small tune, so that a long rally is not one note repeated.
 | Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
 | Aligne 4, Reversi | Jardin d’hiver | Not yet |
-| Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
+| Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe, Dix par boîte | La petite horloge | Not yet |
 | Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
 | Bond par bond, Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
 | Course | La fanfare des lampions | Not yet |
