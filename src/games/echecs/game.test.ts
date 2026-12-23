@@ -411,8 +411,9 @@ describe('options', () => {
       const values = resolveOptions(meta, { mode });
       return meta.options!.filter((option) => optionApplies(option, values)).map(({ id }) => id);
     };
-    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp', 'vue']);
-    expect(shown('duo')).toEqual(['mode', 'plateau', 'vue']);
+    expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp', 'vue', 'camera']);
+    expect(shown('duo')).toEqual(['mode', 'plateau', 'vue', 'camera']);
+    expect(optionApplies(meta.options!.find(({ id }) => id === 'camera')!, resolveOptions(meta, { vue: '2d' }))).toBe(false);
     expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(['Facile', 'Moyen', 'Difficile']);
   });
 

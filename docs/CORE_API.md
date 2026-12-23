@@ -12,8 +12,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | Test helpers (test files only) | `../../core/testing` |
 | `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
-| `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
-| `createBoardCamera`, `pickSquare`, `projectBadge`, `nearSide`, `drawBoard`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `pickRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
+| `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `projectBadge`, `nearSide`, `drawBoard`, `drawTable`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
 | `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
@@ -202,21 +202,31 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
   keeps its `yaw` when it moves; the third argument of `createPlayback` gives the first one, for instance half a turn for one side.
 - **Order matters**: put a `captured` before the `moved` that takes it, so that it leaves while the other piece arrives. A
-  `captured` after the last `moved` leaves at the end. Two `moved` of one piece follow each other; those of two pieces overlap.
+  `captured` after the last `moved` leaves at the end. It tips over and rolls off the board, on the
+  side with fewer pieces. Two `moved` of one piece follow each other; those of two pieces overlap.
 - **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
   every animation: draw that one with reduced motion. Actions wait for each other, faster when several wait.
+  A move is an arc of about half a second, with a small rebound; `drawDust` shows the `dust` of a pose.
+  A `promoted` starts when its move lands, and a check `hops` once the new piece shows: less than 0.9 s in all.
   Call `settle()` when the player touches the board: an animation never blocks an input. Keep `outcome` null while `busy`.
   With reduced motion, call `settle()` in `update` too, so that the clock of the game does not wait for movements nobody sees.
-- **Camera**: `createBoardCamera(view, size, area, back)` fits the board in the width. The lines of its projection are parallel, so
-  the far squares are as large as the near ones: 41 x 34 CSS px for 8 columns at 360 px. `face(back, dt)` turns the board to
-  the other player; the touch stays right while it turns. Do not call it between the `down` and the `up` of a pointer: the
-  finger would end on another square.
-- **Touch**: `pickSquare` means what is seen under the finger. A piece up to 1.2 squares tall never covers the centre of the square
-  behind it, only its near edge; there, the touch means the piece, never a move to the square behind. If the piece is of no
-  use now, the square behind is meant. A useful square answers up to `reach`. Leave out `heightAt` while a piece is dragged.
-- **Drawing**: `drawBoard` asks for the colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are
-  the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
-  draw the piece with its foot on the origin, inside a radius of 0.3, then call `pop`. A piece that lies down stays on its square.
+- **Camera**: `createSeatedCamera(view, size, { fit, back, arrives })` shows the board in perspective, as from a chair: 54 degrees above
+  the horizon, a field of view of 40 degrees, the far edge at 0.75 of the near one, which takes the width of `fit`. For 8 columns at
+  360 px, squares go from 38 x 35 CSS px in front to 29 x 22 at the back. `arrives` starts from above and sits down in 0.8 s.
+  `createBoardCamera(view, size, area, back)` looks from higher, with parallel lines: every square is 41 x 34. Échecs offers both with
+  its option `camera`. `face(back, dt)` turns the board to the other player; the touch stays right while it turns. Do not call it
+  between the `down` and the `up` of a pointer: the finger would end on another square.
+- **Touch**: `pickSquare` sends a ray under the finger: it meets the pieces first, exactly as they are drawn, then the board, and the
+  nearest useful one wins. `pieces.solidAt` gives their volume: make it once per piece with `createSolid(draw)` (`gl3d/solid.ts`), from the
+  function that draws it; `liftAt` tells how high a chosen piece is held. So a head means its own piece, never a move to the square behind, and an idle piece lets the touch through. With nothing
+  useful under the finger, the nearest useful square answers, up to `reach`. Leave out `pieces` while a piece is dragged.
+- **Hidden squares**: from a chair, a piece 1.42 squares tall hides the middle of the square behind it, but never the head of a piece
+  0.88 tall. `findOpenSpot` gives the place where a mark on an empty square stays in sight; a touch there means that square.
+  A tap that chooses a piece must not also play, even when a mark shows up under the finger: see `squareHeld` in `game.ts`.
+- **Light**: pass `BOARD_LIGHT` to the look: `pushPiece` throws the shadow of a piece on the side away from it, as long as the piece is tall.
+- **Drawing**: `drawTable` lays a table under a seated board. `drawBoard` takes the `rim` of the camera, and asks for the
+  colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
+  draw the piece with its foot on the origin, inside a radius of 0.32, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
   while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
 

@@ -18,8 +18,8 @@ import type { Kind } from './tiles';
 const PITCH = Math.PI / 3;
 const LEAN = 0.25;
 /** Size of a tile, with the gap to the next one. */
-const HEIGHT = 0.45;
-const DEPTH = 1.28;
+export const HEIGHT = 0.45;
+export const DEPTH = 1.28;
 const GAP = 0.03;
 const RADIUS = 0.07;
 /** Height of the lowest mark over the tile, then of each next one over the one before. */

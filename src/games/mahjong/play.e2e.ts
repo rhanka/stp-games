@@ -1,38 +1,20 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { PlayFullRound } from '../../../e2e/play';
+import { CHOICES, OUTCOME, planOf } from './fullRound';
 
-const COLUMNS = 7;
-const ROWS = 11;
-/** Share of the canvas above the buttons. */
-const BOARD = 0.87;
-
-/**
- * The smallest board in 3D, with pictures. The script does not know where the tiles are: it taps a grid of points and reads the names in
- * the status. Each picture is there twice, so the second time a name comes up, the pair is known.
- */
+/** Empties the smallest board in 3D, two taps for each pair. Every tap must give the answer of the rules before the next one. */
 const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
-  await choose('Nid, 24 tuiles');
-  await choose('3D');
+  // Written by e2e/fixtures.ts, which gives this seed to the first round.
+  const seed = test.info().annotations.find(({ type }) => type === 'seed')?.description;
+  if (!seed) throw new Error('The seed of the round is not known');
+  for (const label of CHOICES) await choose(label);
   await start();
-  const end = page.getByRole('heading', { name: 'Gagné', exact: true });
-  const points = Array.from({ length: COLUMNS * ROWS }, (_, i) => [((i % COLUMNS) + 0.5) / COLUMNS, ((Math.floor(i / COLUMNS) + 0.5) / ROWS) * BOARD] as const);
-  const seen = new Map<string, readonly [number, number]>();
-  const read = async (point: readonly [number, number]) => {
-    await tap(...point);
-    return (await status.textContent()) ?? '';
-  };
-  for (let round = 0; round < 12 && !(await end.isVisible()); round++) {
-    for (const point of points) {
-      const text = await read(point);
-      if (text.startsWith('La table est vide')) break;
-      if (!text.endsWith('son double ?')) continue;
-      const before = seen.get(text);
-      // Either the twin, or the same tile seen from another point: then nothing leaves, and the walk goes on.
-      if (before && /^(Bravo|La table)/.test(await read(before))) seen.delete(text);
-      else seen.set(text, point);
-    }
+  for (const { x, y, status: answer } of planOf(Number(seed))) {
+    await tap(x, y);
+    await expect(status).toHaveText(answer);
   }
-  await expect(end).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné', exact: true })).toBeVisible();
+  await expect(page.getByText(OUTCOME)).toBeVisible();
 };
 
 export default play;
