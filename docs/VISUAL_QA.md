@@ -51,7 +51,7 @@ A game with the option `vue` is filmed twice, in 2D and in 3D, on the three scre
 The player knows nothing of the game: it taps, swipes or presses keys in a fixed order, and the seed comes from the name of the test. Time is
 real, so a game that moves by itself can differ a little between two runs. To end the round, the script `src/games/<id>/play.e2e.ts` is used when it
 exists; otherwise the player sweeps the canvas for at most ten seconds.
-A script ends its round in 60 seconds at most: the film stops it after 70, with its start. It plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
+A script ends its round in 60 seconds at most: the film stops it after 70, with its start. A script that is stopped ends before the page closes (`endLeft` in `e2e/driver.ts`). It plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
 that uses `page.keyboard`. A game with a goal, such as a puzzle, needs both scripts to have its end filmed.
 
 The red square under each picture is 44 CSS px at the scale of the picture.
