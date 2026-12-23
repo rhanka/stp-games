@@ -128,7 +128,7 @@ export const en: Texts = {
   optionView: 'View',
   page: 'Page',
   pageOf: (page, pages) => `Page ${page} of ${pages}.`,
-  task: 'Read, and put each thing in its place.',
+  task: 'Read, and put each thing where it goes.',
   only: 'One thing only: find it, and place it.',
   alone: (thing) => `Only one: ${the(thing, 'en')} is back.`,
   chosen: (thing) => `${capital(the(thing, 'en'))}: where does it go?`,
