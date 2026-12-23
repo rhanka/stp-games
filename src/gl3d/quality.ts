@@ -44,13 +44,16 @@ const TRIAL = 30;
 const TRIAL_LIMIT = 19;
 const SLOW = 20;
 const SLOW_FRAMES = 45;
-/** Both limits of the last level with lights: a phone that shows 30 images per second keeps them. */
+/** Both limits of `low`, the last level with lights, instead of 19 and 20: a phone that shows 30 images per second keeps them. */
 const SLOW_WITHOUT = 40;
-/** One frame longer than this is a pause, another tab or a hitch. Several in a row are a device far too slow, which must not wait for an average. */
+/**
+ * A frame longer than this is long. The first one of a row never counts: it builds the shaders, or follows a pause or a hidden page. The
+ * next ones are a device far too slow, which must not wait for an average.
+ */
 const GAP = 100;
-/** Milliseconds of such frames in a row that are enough to go down, and what one of them counts at most: so there are always two or more. */
-const STRUGGLE = 500;
-const MOST_OF_ONE = STRUGGLE / 2;
+/** Milliseconds of long frames that count, in one row, that are enough to go down by two levels, or to the last one when they are longer than `FAR`. */
+const STRUGGLE = 1500;
+const FAR = 250;
 /** The average of a round that leaves room for more. */
 const FAST = 17.5;
 /** Frames that make an average worth keeping. */
@@ -146,7 +149,10 @@ export class WorkClock {
   }
 }
 
-/** The level of one opened view. It never goes up while the view is open. */
+/**
+ * The level of one opened view. It never goes up while the view is open. One that comes from a few long frames is for this view only, until
+ * the device proves slow there too: a good one that had a bad start finds its level again in the next view.
+ */
 export class QualityMeter {
   private readonly store: Store | null;
   private readonly now: () => number;
@@ -154,7 +160,12 @@ export class QualityMeter {
   private seen = 0;
   private sum = 0;
   private slow = 0;
+  /** Long frames in a row, and the milliseconds of those that count. */
+  private row = 0;
   private struggle = 0;
+  /** Whether the level may be kept for the next view, and until then, how many more slow frames than others it had. */
+  private sure = true;
+  private late = 0;
   private total = 0;
   private frames = 0;
 
@@ -179,12 +190,21 @@ export class QualityMeter {
   add(interval: number, work?: number): boolean {
     if (!(interval > 0)) return false;
     const milliseconds = costOf(interval, work);
-    if (milliseconds > GAP) {
-      this.struggle += Math.min(milliseconds, MOST_OF_ONE);
-      // Each level costs about half of the one above: at once to the one that can do, instead of one slow trial after the other.
-      return this.struggle >= STRUGGLE && this.lower(milliseconds >= MOST_OF_ONE ? LEVELS.length : 2);
+    if (!this.sure) {
+      this.late = Math.max(0, this.late + (milliseconds > SLOW ? 1 : -1));
+      if (this.late >= TRIAL) {
+        this.sure = true;
+        this.save();
+      }
     }
-    this.struggle = 0;
+    if (milliseconds > GAP) {
+      if (this.row++ > 0) this.struggle += milliseconds;
+      if (this.struggle < STRUGGLE) return false;
+      // Each level costs about half of the one above: at once to the one that can do, instead of one slow trial after the other.
+      // No start has that many long frames: such a row is a proof by itself.
+      return this.lower(milliseconds > FAR ? LEVELS.length : 2, this.row > WARM_UP);
+    }
+    this.row = this.struggle = 0;
     const last = this.level === 'low';
     this.seen++;
     if (this.seen <= WARM_UP) return false;
@@ -197,19 +217,20 @@ export class QualityMeter {
   }
 
   /** Goes down by some levels, as far as there are any. Returns false at the lowest one. */
-  private lower(steps: number): boolean {
+  private lower(steps: number, sure = this.sure): boolean {
     const at = LEVELS.indexOf(this.level);
-    this.slow = this.struggle = 0;
+    this.slow = this.row = this.struggle = 0;
     if (at === 0) return false;
     Object.assign(this.kept, { level: LEVELS[Math.max(0, at - steps)], since: this.now(), last: null });
-    this.seen = this.sum = this.total = this.frames = 0;
-    this.save();
+    this.seen = this.sum = this.total = this.frames = this.late = 0;
+    this.sure = sure;
+    if (this.sure) this.save();
     return true;
   }
 
   /** At the end of the view: keeps how fast it was, for the next one. */
   end() {
-    if (this.frames < ENOUGH) return;
+    if (this.frames < ENOUGH || !this.sure) return;
     this.kept.last = this.total / this.frames;
     this.save();
   }
