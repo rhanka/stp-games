@@ -282,7 +282,9 @@ export function compile(table, levelName = 'classic') {
     const ez = after[2] - pts[end - 1][2];
     const el = length(ex, ez) || 1;
     const up = d.roof ?? 0.5;
-    chain(up ? [g0, [(g0[0] + g1[0]) / 2 + (ex / el) * up, (g0[1] + g1[1]) / 2 + (ez / el) * up], g1] : [g0, g1], side);
+    const close = up ? [g0, [(g0[0] + g1[0]) / 2 + (ex / el) * up, (g0[1] + g1[1]) / 2 + (ez / el) * up], g1] : [g0, g1];
+    made.sides.push(close);
+    chain(close, side);
   }
 
   const floors = (table.floors ?? [{}]).map((f) => ({ pull: f.pull ?? PULL, cells: Array.from({ length: COLUMNS * ROWS }, () => []) }));

@@ -7,12 +7,12 @@ export default {
     { p: [[-4, 5], [-4, 8.4], [-3.45, 9.2]] }, //             reef between the lane of Atlantis and the clam
     { p: [[-2.46, 7.2], [-2.42, 5.9], [-2.75, 5.3], [-3.97, 4.55]] }, // rocks behind the clam: a ball only comes from its front
     { p: [[-2.35, 1.76], [-2.25, 1.7]] }, //                  last rock of the reef, at the end of the arc
-    { p: [[4.2, 4.7], [2.95, 5.55]] }, //                     foot of the ramp: a ball that falls there rolls to the left
+    { p: [[4.2, 5.7], [2.91, 6.19]] }, //                     foot of the ramp: a ball that falls there rolls to the left
   ],
   arcs: [{ c: [0, 5], r: 4, a: [125, 180] }],
   parts: {
     atlantis: { kind: 'lane', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
-    hatch: { kind: 'rail', mouth: [[2.66, 9], [4.14, 9]], wide: 1.1, solid: 0.9, roof: 0, to: 'salon',
+    hatch: { kind: 'rail', mouth: [[2.66, 9], [4.14, 9]], wide: 1.1, solid: 0.75, roof: 0, to: 'salon',
       path: [[3.4, 0, 9], [3.5, 0.15, 8], [3.52, 0.75, 6.2], [3.52, 1.4, 4.2], [3.45, 1.82, 2.4], [3.2, 1.9, 0.75]] },
     salon: { kind: 'rail', ride: 2.6, to: 'lock', path: [[3.2, 1.9, 0.75], [0, 1.9, -0.2], [-3.2, 1.9, -1.15]] },
     lock: { kind: 'rail', max: 9, out: 5,

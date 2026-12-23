@@ -4,7 +4,7 @@ export default {
   sides: { left: 'chest', right: 'goat' },
   walls: [
     { p: [[-4, 5], [-4, 8], [-3.4, 8.9]] }, //                rock between the pier and the gangplank
-    { p: [[-2.95, 2.3], [-2.3, 4.3]] }, //                    rock under the high part of the gangplank
+    { p: [[-4, 5.2], [-2.25, 5.8]] }, //                      rock where the gangplank gets too low: a ball under it rolls back to the right
     { p: [[0.72, 4.85], [0.3, 6.1]] }, //                     porch of the cave
     { p: [[3.02, 4.95], [3.2, 5.4], [3.2, 7.25]] },
   ],
@@ -15,7 +15,7 @@ export default {
   parts: {
     helm: { kind: 'spinner', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
     pier: { kind: 'lane', p: [[3.2, 6.4], [4.2, 6.4]], aim: [3.4, 9.3] },
-    plank: { kind: 'rail', mouth: [[-3.38, 8.9], [-1.9, 8.9]], wide: 1.1, solid: 1.18, roof: 0, to: 'crossing',
+    plank: { kind: 'rail', mouth: [[-3.38, 8.9], [-1.9, 8.9]], wide: 1.1, solid: 0.75, roof: 0, to: 'crossing',
       path: [[-2.64, 0, 8.9], [-2.8, 0.15, 7.9], [-2.85, 0.65, 6.2], [-2.9, 1.2, 4.2], [-2.9, 1.65, 2], [-2.8, 1.88, 0], [-2.6, 1.8, -1.5]] },
     crossing: { kind: 'rail', ride: 3, to: 'wire', path: [[-2.6, 1.8, -1.5], [-0.4, 1.8, -1.6], [1.7, 1.8, -1.5]] },
     wire: { kind: 'rail', max: 9, out: 5,

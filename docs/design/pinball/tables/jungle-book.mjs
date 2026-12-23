@@ -12,7 +12,7 @@ export default {
   parts: {
     trail: { kind: 'lane', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
     river: { kind: 'lane', p: [[3.1, 6.2], [4.2, 6.2]], aim: [3.4, 9.3] },
-    kaaL: { kind: 'rail', mouth: [[-3.15, 8.7], [-1.45, 8.7]], wide: 1.1, solid: 0.9, max: 9, out: 5, swap: 'kaaR',
+    kaaL: { kind: 'rail', mouth: [[-3.15, 8.7], [-1.45, 8.7]], wide: 1.1, solid: 0.75, max: 9, out: 5, swap: 'kaaR',
       path: [...WAY_IN, [-2.7, 1.5, 2.2], [-3.7, 1.5, 1.9], [-4.4, 1.42, 3.6], [-4.55, 1.32, 5.6], [-4.5, 1.2, 7.8], [-4.4, 1.1, 9.9], [-4.1, 0.98, 11.6],
         [-3.75, 0.62, 13.1], [-3.7, 0.08, 14.3]] },
     kaaR: { kind: 'rail', mouth: [[-3.15, 8.7], [-1.45, 8.7]], max: 9, out: 5, swap: 'kaaL', off: true,
