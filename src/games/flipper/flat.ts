@@ -20,6 +20,9 @@ export interface FlatView {
   on(id: string): boolean;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */
   carrier: number;
+  /** The step of the story, from 0, and whether it has been told to its end. */
+  readonly step: number;
+  readonly told: boolean;
 }
 export interface FlatTable {
   /** Beyond the arch, around the cabinet, floor. */

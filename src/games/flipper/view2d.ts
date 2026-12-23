@@ -65,6 +65,8 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
     carrier: 0,
+    get step() { return round.step; },
+    get told() { return round.told; },
   };
   const isCarried = (b: Ball) => b.rail?.part.id === look.carries!.rail;
   const carrying = () => (look.carries ? sim.balls.find(isCarried) : undefined);
