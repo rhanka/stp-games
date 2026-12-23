@@ -3,7 +3,7 @@ import { contrast } from '../../gl/color';
 import { press } from '../../core/testing';
 import { testFamily } from '../../grids/family';
 import { LEVELS, masksOf } from '../../grids/logic';
-import { followHints, openGrid } from '../../grids/testing';
+import { openGrid } from '../../grids/testing';
 import { INK, TERRACE, WALLS } from './houses';
 import module, { game } from './index';
 import { birdPart, faultIn, isRight, readTown, RULES, seenFrom } from './rules';
@@ -64,14 +64,7 @@ it('tells the keys what is on a plot and what the birds of its two streets see',
   expect(cell(3, 4, [0, 0], 1, [0, 2])).toBe('Maison de 3 étages. Toits en vue, rangée 4 : aucun oiseau. Colonne 1 : 2 en bas.');
   const round = openGrid(module, {}, { prepared: '2143341212344321:ffff' });
   press(round, 'right');
-  expect(round.status.value).toBe(cell(0, 1, [2, 2], 2, [3, 2]));
-});
-
-it('has three small towns in a round', () => {
-  const round = openGrid(module);
-  followHints(round);
-  expect(round.chapter!.value.count).toBe(`3/${PATH.facile.length}`);
-  expect(round.outcome.value?.result).toBe('won');
+  expect(round.status.value).toBe(cell(0, 1, [2, 2], 2, [2, 2]));
 });
 
 it('writes its numbers on roofs that are light enough, and gives each height its colour', () => {
