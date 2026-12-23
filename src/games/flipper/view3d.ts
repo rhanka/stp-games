@@ -57,9 +57,8 @@ const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
-/** Under the planks of a ramp: a soft dark ball, or a pale one where the table is dark, with the planks still seen over it. */
-const BENEATH: Color = [0.07, 0.08, 0.13, 0.5];
-const PALE: Color = [PEARL[0], PEARL[1], PEARL[2], 0.32];
+/** Under the planks of a ramp: a soft ball of dark steel, with the planks still seen over it. */
+const BENEATH: Color = [0.07, 0.11, 0.22, 0.5];
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -257,7 +256,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     r.translate(x, y, z);
     r.scale(radius);
     r.material(dull ? 'matte' : shine ? 'ceramic' : 'steel');
-    r.glow(shine);
+    r.glow(dull ? 0 : shine);
     r.mesh(mesh, 0, 0, 0, shine && color === STEEL ? PEARL : color);
     r.pop();
   }
@@ -276,8 +275,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     }
     if (q.rail || (q.z < (scene.covered ?? 7) + (low ? HIDES : 0) && !q.hole)) {
       const under = beneath(q, x, z);
-      const last = shine ? PALE : BENEATH;
-      for (let i = 0; i < 4; i++) dimmed[i] = THROUGH[i] + (last[i] - THROUGH[i]) * under;
+      for (let i = 0; i < 4; i++) dimmed[i] = THROUGH[i] + (BENEATH[i] - THROUGH[i]) * under;
       halo(r, x, y, z, 2, SHEEN, 0.55 * (1 - under));
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;

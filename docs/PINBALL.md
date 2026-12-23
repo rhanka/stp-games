@@ -150,8 +150,8 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
 five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
 
-**Under and over.** A ball on a ramp is bright, whole, with its shadow on the planks. A ball under one is seen through the planks: soft and dull at half strength, dark
-on a light table and pale on a dark one, without its halo, and the planks show over it. It turns from one to the other over the edge of the planks.
+**Under and over.** A ball on a ramp is bright, whole, with its shadow on the planks. A ball under one is seen through the planks: soft, dull and
+dark at half strength, without its halo, and the planks show over it. It turns from one to the other over the edge of the planks.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
