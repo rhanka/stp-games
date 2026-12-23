@@ -1,12 +1,12 @@
 /**
- * What more than one table needs around its floor: a light that turns, a sky, trees, houses, the hull of a ship, waves of a theatre, smoke, and a
+ * What more than one table needs around its floor: a light that turns, a sky, trees, houses, the hull of a ship, waves of a theatre, smoke, eyes, and a
  * thing that follows a line. It comes with the game, through kit.ts, so that a table to come only says where they stand.
  */
 import type { Color } from '../../gl/types';
 import type { Mood } from '../../gl3d/moods';
 import { soup } from '../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
-import { blend, dice, hex, lerp, type Pen, times, TURN } from './kit';
+import { blend, dice, hex, lerp, Painter, type Pen, times, TURN } from './kit';
 import { curve } from './physics';
 import type { Point } from './tables/types';
 
@@ -277,4 +277,23 @@ export function along({ points, at }: Track, distance: number, into: [number, nu
   for (let k = 0; k < 3; k++) into[k] = lerp(a[k], b[k], t);
   into[3] = Math.atan2(a[2] - b[2], b[0] - a[0]);
   return into;
+}
+
+/** A flat picture that stands up, drawn as one of the floor: x to the right, z down. */
+export const upright = (w: Pen, draw: (p: Painter) => void, step = 0.004, glow = 0) => {
+  const p = new Painter(w.cut);
+  draw(p);
+  w.at(0, 0, 0, () => p.draw(w, 'satin', step, glow, true), 0, Math.PI / 2);
+};
+/** A line that turns in on itself: wool, a cheek, a wind. */
+export const snail = (p: Painter, x: number, z: number, size: number, wide: number, color: Color) =>
+  p.path(times(10, (i) => [x + Math.cos(i * 0.7) * size * (1 - i * 0.08), z + Math.sin(i * 0.7) * size * (1 - i * 0.08)] as const), wide, color);
+/** The two eyes of a face that looks towards +z. */
+export function eyes(w: Pen, across: number, y: number, z: number, size: number, white: Color, black: Color) {
+  for (const s of [-1, 1]) {
+    w.use('ceramic', white, 1);
+    w.lump(s * across, y, z, size, 1, 8, 0);
+    w.use('ceramic', black, 1);
+    w.lump(s * across, y + 0.01, z + size * 0.8, size * 0.55, 1, 6, 0);
+  }
 }

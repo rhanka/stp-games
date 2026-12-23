@@ -76,6 +76,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const view: FlatView = {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
+    pace: world.level.pace, ball: () => sim.balls[0],
     carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
     age: (id) => (calm ? ENDED : ages[byId[id].index]),
     left: (goal) => leftOf(round, goal),
@@ -250,7 +251,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
 
   /** What lies flat on a floor, then what stands on it. */
   function partsOf(floor: number) {
-    for (const zone of world.zones) if (zone.floor === floor && sim.on[zone.part.index]) b.disc(zone.x, zone.z, zone.r, withAlpha(look.zone, 0.35));
+    for (const zone of world.zones) if (zone.floor === floor && sim.on[zone.part.index]) b.disc(zone.x, zone.z, zone.r, withAlpha(look.zone, 0.35 * look.zone[3]));
     for (const spot of world.spots) {
       if (spot.floor !== floor || !sim.on[spot.part.index]) continue;
       b.disc(spot.x, spot.z, spot.r + 0.06, look.ink);

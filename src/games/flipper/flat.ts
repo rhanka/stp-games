@@ -44,8 +44,35 @@ export function shape(b: Brush, x: number, z: number, angle: number, corners: re
   }
   b.poly(corner, color);
 }
+/** A brush that puts what it draws somewhere, wider and taller, turned: `placing()(b, x, z, wide, tall, turn).poly(…)`. One for all, so that a frame makes nothing. */
+export function placing() {
+  const corners: number[] = [];
+  let [b, x, z, wide, tall, s, c] = [undefined as unknown as Brush, 0, 0, 1, 1, 0, 1];
+  const placed = {
+    poly(points: readonly number[], color: Color) {
+      corners.length = points.length;
+      for (let i = 0; i < points.length; i += 2) {
+        const across = points[i] * wide;
+        const down = points[i + 1] * tall;
+        corners[i] = x + across * c - down * s;
+        corners[i + 1] = z + across * s + down * c;
+      }
+      b.poly(corners, color);
+    },
+  } as Brush;
+  return (brush: Brush, atX: number, atZ: number, w = 1, t = w, turn = 0): Brush => {
+    b = brush;
+    x = atX;
+    z = atZ;
+    wide = w;
+    tall = t;
+    s = Math.sin(turn);
+    c = Math.cos(turn);
+    return placed;
+  };
+}
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
-export interface FlatView extends Pick<TableView, 'time' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
+export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */

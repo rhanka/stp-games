@@ -105,7 +105,7 @@ it('ends inside the last turn with a short movement, never a jump: the planet go
 });
 
 /** A moment of the journey, with nothing on its way. */
-const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
+const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
 
 it('shows the three bands of the sky at the side of the planet', () => {
   const look = eightyDaysFlat();
