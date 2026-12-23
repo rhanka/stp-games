@@ -24,6 +24,13 @@ it('keeps the texts of the page readable over any scene', () => {
   }
 });
 
+it('gives the buttons of the view 44 px, and lets the touches between them through', () => {
+  const block = (selector: string) => css.split(`\n${selector} {`).slice(1).map((rest) => rest.split('}')[0]).join('');
+  for (const side of ['width', 'height']) expect(block('.view-controls .button')).toContain(`min-${side}: 2.75rem;`);
+  expect(block('.stage-controls')).toContain('pointer-events: none;');
+  expect(block('.stage-controls .button')).toContain('pointer-events: auto;');
+});
+
 it('lets the touches through the box of the game to a canvas that covers the page, safe areas included', () => {
   const block = (selector: string) => css.split(`\n${selector} {`).slice(1).map((rest) => rest.split('}')[0]).join('');
   expect(block('.board')).toContain('pointer-events: none;');

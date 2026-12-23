@@ -14,7 +14,7 @@ interface ViewControlsProps {
   onView(view: '2d' | '3d'): void;
 }
 
-/** Under the canvas of a game whose view turns, and goes from 3D to 2D. Not there where 3D cannot be shown. */
+/** Beside the board of a game whose view turns, and goes from 3D to 2D. Not there where 3D cannot be shown. */
 export function ViewControls({ view, session, onView }: ViewControlsProps) {
   const choose = useRef(onView);
   choose.current = onView;

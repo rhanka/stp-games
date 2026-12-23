@@ -310,6 +310,26 @@ form {
   pointer-events: none;
 }
 
+/* The buttons of a view that turns, in the room that the box leaves. `placeBoard` gives the place of both. */
+.stage-placed {
+  place-items: start;
+}
+
+.stage-placed > :is(canvas, .board, .stage-controls) {
+  position: relative;
+}
+
+.stage-controls {
+  grid-area: 1 / 1;
+  width: max-content;
+  height: max-content;
+  pointer-events: none;
+}
+
+.stage-controls .button {
+  pointer-events: auto;
+}
+
 /* A scene is drawn on the whole screen, behind the rest of the page. The box of the game stays where it was. */
 .play-body:has(.stage-solid) {
   position: relative;
@@ -374,8 +394,14 @@ form {
   gap: var(--st-foundation-spacing-2);
 }
 
+.stage-column .view-controls {
+  flex-direction: column;
+}
+
 .view-controls .button {
   min-width: 2.75rem;
+  min-height: 2.75rem;
+  outline-offset: -3px; /* the stage cuts what goes over its sides */
   padding-inline: var(--st-foundation-spacing-3);
   user-select: none;
   -webkit-user-select: none;

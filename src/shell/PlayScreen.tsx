@@ -60,10 +60,13 @@ export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: Pl
           {game.hint && <p class="hint">{game.hint}</p>}
         </Message>
         <RoundNotice minutes={minutes} />
-        <GameCanvas meta={meta} session={session}>
+        <GameCanvas
+          meta={meta}
+          session={session}
+          controls={game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
+        >
           <ViewNews paused={phase === 'paused'} />
         </GameCanvas>
-        {game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
         {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
