@@ -365,8 +365,8 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
 
 describe('game instance', () => {
   // The pictures compared here are those of the 2D view; view3d.test.ts covers the other one.
-  const create = (seed: number, options: Record<string, string> = {}) =>
-    module.create(createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } }));
+  const create = (seed: number, options: Record<string, string> = {}, part?: unknown) =>
+    module.create({ ...createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } }), ...(part !== undefined && { part }) });
 
   it('plays full rounds by keyboard through a long course to a gentle end', () => {
     for (const [rythme, monde] of WORLDS.flatMap(({ id }) => [['calme', id], ['vif', id]] as const)) {
@@ -408,8 +408,8 @@ describe('game instance', () => {
 
   const ENDINGS = [fr.heroes.herisson.rest, dataOf('jardin').texts.fr.splash];
   /** Hops forward until the hedgehog rolls up, and stops on that very step. */
-  const playToRollUp = (seed: number) => {
-    const game = create(seed);
+  const playToRollUp = (seed: number, part?: unknown) => {
+    const game = create(seed, {}, part);
     for (let i = 0; i < 30_000 && !ENDINGS.includes(game.status.value); i++) {
       if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
       game.update(STEP);
@@ -466,8 +466,11 @@ describe('game instance', () => {
 
   it('sets the outcome only after the last animation', () => {
     const causes = new Set<string>();
+    // A garden without its two obstacles: what shivers near the hero is in the next test, so that it hides nothing here.
+    const garden = dataOf('jardin');
+    const plain = { ...garden, course: { ...garden.course, traps: [] } };
     for (let seed = 1; seed <= 12; seed++) {
-      const game = playToRollUp(seed);
+      const game = playToRollUp(seed, plain);
       causes.add(game.status.value);
       const still = shown(game);
       expect(game.outcome.value).toBeNull();
@@ -482,9 +485,31 @@ describe('game instance', () => {
       const [moving, reduced] = [draw(game, false), draw(game, true)];
       expect(moving.map((call) => call.method)).toEqual(reduced.map((call) => call.method));
       const target = numbers(reduced);
-      expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(2.1); // an obstacle nearby shivers by 2 at most, and not with reduced motion
+      expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(0.5);
     }
     expect([...causes].sort()).toEqual([...ENDINGS].sort());
+  });
+
+  it('ends on the same picture beside an obstacle, but for the shiver of one that warns: sideways, and never with reduced motion', () => {
+    let shivers = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const game = playToRollUp(seed);
+      advance(game, END_TIME + 2 * STEP);
+      const [moving, reduced] = [draw(game, false), draw(game, true)];
+      expect(moving.map((call) => call.method)).toEqual(reduced.map((call) => call.method));
+      const offsets = new Set<string>();
+      moving.forEach(({ args }, i) => args.forEach((value: unknown, place: number) => {
+        const still: unknown = reduced[i].args[place];
+        if (typeof value !== 'number' || typeof still !== 'number' || Math.abs(value - still) < 0.5) return;
+        expect(place, `seed ${seed}: a call moves by something else than its x`).toBe(0);
+        expect(Math.abs(value - still), `seed ${seed}`).toBeLessThanOrEqual(1.5 + 1e-6);
+        offsets.add((value - still).toFixed(6));
+      }));
+      // All that differs belongs to things that shiver together, at the one beat of the gates.
+      expect(offsets.size, `seed ${seed}`).toBeLessThanOrEqual(1);
+      shivers += offsets.size;
+    }
+    expect(shivers).toBeGreaterThan(0);
   });
 
   it('cuts the last animation short on a tap, once it has been seen', () => {
