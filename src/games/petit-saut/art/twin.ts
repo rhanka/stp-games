@@ -1,7 +1,7 @@
 /** One thing in both looks, and the jointed bodies of the heroes. Built on demand: a round only pays for what it shows. */
 import type { Color } from '../../../gl/types';
 import type { Renderer3D } from '../../../gl3d/types';
-import { compile, drawModel, type Model, paint, type Part } from './model';
+import { compile, drawModel, type Model, paint, type Part, weightOf } from './model';
 import { mergeVoxels, readVoxels, type View } from './voxels';
 
 export type Look = 'doux' | 'pixels';
@@ -157,6 +157,10 @@ export function buildRig(rig: Rig, look: Look): BuiltRig {
     ball: rig.ball ? make(rig.ball) : null,
   };
 }
+
+/** Triangles of all its parts. */
+export const weighRig = ({ body, head, limbs, top }: BuiltRig): number =>
+  [body, head, top, ...(limbs ?? [])].reduce((sum, model) => sum + (model ? weightOf(model) : 0), 0);
 
 export function paintRig({ body, head, limbs, top, ball }: BuiltRig, colorOf: (letter: string) => Color): void {
   for (const model of [body, head, top, ball, ...(limbs ?? [])]) if (model) paint(model, colorOf);

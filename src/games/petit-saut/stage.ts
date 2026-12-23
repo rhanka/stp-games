@@ -3,7 +3,7 @@
  * It moves in `update` only, so drawing twice gives the same picture.
  */
 import { chapterAt, isAbout } from './chapters';
-import { createEffects, type Effects } from './effects';
+import { createEffects, type Effects, SHOCK } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
 import type { TrailId } from './path';
@@ -212,7 +212,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
         if (big) {
           shake = 1;
           effects.ring(hog.x, HEIGHTS[row.kind] + 0.03, -hog.row, GIANT.near);
-          effects.burst(row.kind === 'stream' ? 'drop' : 'dust', hog.x, HEIGHTS[row.kind] + 0.1, -hog.row, 14, 2.4);
+          effects.burst(row.kind === 'stream' ? 'drop' : 'dust', hog.x, HEIGHTS[row.kind] + 0.1, -hog.row, SHOCK, 2.4);
         } else if (!end) {
           if (row.kind === 'stream') {
             effects.ring(hog.x, 0.02, -hog.row, 0.5);

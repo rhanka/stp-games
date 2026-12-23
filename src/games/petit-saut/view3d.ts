@@ -11,8 +11,8 @@ import { drawModel, type Model, paint, weightOf } from './art/model';
 import { crowned } from './art/hats';
 import { GIANTS } from './art/giants';
 import { buildKite, drawKite, RARE_PAINT, SEED } from './art/rare';
-import { build, buildFar, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose } from './art/twin';
-import { drawSpeck, isTrail } from './effects';
+import { build, buildFar, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
+import { drawSpeck, isTrail, weighShock } from './effects';
 import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, VIEW } from './layout';
@@ -53,7 +53,7 @@ export const sightAt = (ahead: number) => (DISTANCE + ahead * Math.cos(PITCH)) *
 
 /** Rows beyond the target of the camera where the lightest models begin: already half in the haze. */
 const DISTANT = 3.5;
-/** Triangles left to the things on the rows. The ground, the hero, the air and the effects take less than 15,000. */
+/** Triangles left to the things on the rows, and to a giant. The ground with its usual marks, the hero, the air and the effects take less than 20,000 more. */
 const LOAD = 33_000;
 
 const BOTTOM = -0.6;
@@ -65,10 +65,10 @@ const SIGN_TEXT = 0.42;
 /** Heights in the box of the game, in units, between which a milestone comes out of the ground: over the box, the message of the page would hide it. */
 const SIGN_RISE = { from: 10, to: 34 } as const;
 
-/** Triangles of what is drawn on the ground of a lane, over the usual marks. */
-const DRESSING: Partial<Record<GroundTones['pattern'], number>> = { returns: 220 };
-/** Triangles of a giant: the heaviest creature, the puffs of two landings and the dust. */
-const GIANT_LOAD = 9_500;
+/** Triangles of the marks on the ground of a lane, at most and in the widest row. The others stay under `USUAL`. */
+export const MARKS: Readonly<Partial<Record<GroundTones['pattern'], number>>> = { prints: 396, glass: 648, planks: 576, returns: 348 };
+/** What every lane has: it is in the part of the picture that is not counted. */
+export const USUAL = 300;
 /** Toys in the air that keep their details. */
 const NEWEST = 6;
 /** Rows behind the middle of the picture where the toys are out of it. */
@@ -225,9 +225,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const creature = GIANTS[data.id];
   /** With the hat of the hero: it is still the same one. */
   const giantArt = () => crowned(creature, creature.crown, hat);
+  /** Triangles of the creature with its hat, measured on its models. */
+  let giantWeight = 0;
+  const shock = weighShock(cubes);
   const giantRig = (): BuiltRig => {
     if (!models.giant) {
       models.giant = buildRig(giantArt().rig, look);
+      giantWeight = weighRig(models.giant);
       paintRig(models.giant, tones.heroColor(giantArt().paint));
     }
     return models.giant;
@@ -308,7 +312,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const built = cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
       if (built) sum += built.weights[level] * 0.8;
     }
-    return sum + (DRESSING[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0);
+    return sum + Math.max(0, (MARKS[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0) - USUAL);
   };
 
   /** The toy that stands for a thing sent away. */
@@ -319,7 +323,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const isNew = (i: number) => world.thrown.length - i <= NEWEST;
   /** The creature, its puffs and all that flies. */
   const weighGiant = () => {
-    let sum = GIANT_LOAD;
+    giantRig();
+    let sum = giantWeight + shock;
     for (let i = 0; i < world.thrown.length; i++) {
       const toy = isFlying(world.thrown[i]) ? toyOf(world.thrown[i]) : null;
       if (toy) sum += toy.weights[isNew(i) ? 1 : 2];

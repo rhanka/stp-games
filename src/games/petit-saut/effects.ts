@@ -80,6 +80,11 @@ export function createEffects(): Effects {
   };
 }
 
+/** What a giant raises when it lands: the ring and the dust, in specks. */
+export const SHOCK = 14;
+/** Triangles of the rings and of the dust of two landings: the second one comes before the first one has gone. */
+export const weighShock = (square: boolean): number => 2 * 12 * (SHOCK + (square ? 4 : 5 * PUFFS));
+
 export const isTrail = (kind: Speck): kind is 'trail' | 'wake' => kind === 'trail' || kind === 'wake';
 
 /** Draws one speck in the scene. A ring is a square of four bars with the cubes, a disc otherwise. */

@@ -8,10 +8,10 @@ import { PAGES } from './chooser';
 import module from './index';
 import { PATH } from './path';
 import { progress } from './progress';
-import { createWorld, ensureRows, requestHop, stepWorld } from './rules';
-import { createStage } from './stage';
+import { createWorld, ensureRows, isMarked, requestHop, stepWorld } from './rules';
+import { createStage, HEIGHTS } from './stage';
 import { fr } from './texts';
-import { createView3D } from './view3d';
+import { createView3D, MARKS, USUAL } from './view3d';
 import { WORLDS } from './worlds';
 
 const { meta } = module;
@@ -84,6 +84,38 @@ describe('the triangle budget', () => {
       }
     }
     expect(landings).toBeGreaterThan(20);
+  });
+
+  it('counts the marks on the ground of the lanes as they are drawn', () => {
+    /** Most triangles on one lane, for each pattern. */
+    const most: Record<string, number> = {};
+    for (const data of WORLDS) {
+      const world = createWorld(createRandom(1), 'calme', data.course);
+      ensureRows(world, 200);
+      // Bare lanes: what is left is the ground.
+      for (const row of world.rows) if (row.kind !== 'meadow') row.items = [];
+      const stage = createStage(world, () => 'herisson');
+      const view = createView3D(world, { data, look: 'doux', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      for (let row = 0; row < 170; row += 5) {
+        world.hog.row = row;
+        for (let i = 0; i < 40; i++) view.follow(0.1);
+        const boxes = r3.record({ render3d: view.draw } as unknown as GameInstance).shapes('box');
+        for (let index = row; index < row + 12; index++) {
+          const lane = world.rows[index];
+          if (lane.kind === 'meadow') continue;
+          const { pattern } = data.ground[isMarked(lane) ? 'special' : lane.kind]!;
+          const marks = boxes.filter(({ position: [, y, z], size: [, height] }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && height <= 0.1);
+          most[pattern] = Math.max(most[pattern] ?? 0, marks.length * 12);
+        }
+      }
+    }
+    for (const [pattern, triangles] of Object.entries(most)) {
+      const counted = MARKS[pattern as keyof typeof MARKS];
+      expect(triangles, pattern).toBeLessThanOrEqual(counted ?? USUAL);
+      if (counted) expect(triangles, pattern).toBeGreaterThan(counted * 0.85);
+    }
+    expect(Object.keys(most)).toEqual(expect.arrayContaining(Object.keys(MARKS)));
   });
 
   it.each(LOOKS)('holds at every step of the path of rewards: %s', (aspect) => {
