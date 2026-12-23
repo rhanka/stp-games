@@ -1,0 +1,67 @@
+/** What a scene really draws, as triangles in the world. For tests only. */
+import { testTheme } from '../../../core/testing';
+import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
+import type { View3D } from '../view3d';
+
+/** Three places of three numbers. */
+export type Triangle = readonly number[];
+
+export const openScene = (reducedMotion = false) => new Scene({ view: { width: 360, height: 640 }, theme: testTheme, reducedMotion });
+
+/** The opaque triangles of one frame, models with their baked places. `only`: names of models. */
+export function drawn(view: View3D, scene = openScene()): Triangle[] {
+  scene.reset();
+  view.render(scene, null);
+  const out: Triangle[] = [];
+  for (const batch of scene.batches) {
+    if (batch.count === 0 || batch.translucent || batch.shape === 'shadow') continue;
+    const { vertices, indices, first, count } = trianglesOf(batch);
+    const wide = batch.model ? MODEL_FLOATS : 6;
+    for (let n = 0; n < batch.count; n++) {
+      const m = batch.data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
+      const at = (index: number) => {
+        const p = [0, 1, 2].map((axis) => vertices[index * wide + axis] * (batch.model ? 1 : m[12 + axis]));
+        return [0, 4, 8].map((row) => m[row] * p[0] + m[row + 1] * p[1] + m[row + 2] * p[2] + m[row + 3]);
+      };
+      const known = new Map<number, number[]>();
+      const place = (index: number) => known.get(index) ?? (known.set(index, at(index)), known.get(index)!);
+      for (let i = first; i < first + count; i += 3) out.push([0, 1, 2].flatMap((k) => place(indices[i + k])));
+    }
+  }
+  return out;
+}
+
+/** The nearest place of a triangle to a point, as a distance. */
+export function apart(t: Triangle, x: number, y: number, z: number): number {
+  const [ax, ay, az] = [t[0], t[1], t[2]];
+  const u = [t[3] - ax, t[4] - ay, t[5] - az];
+  const v = [t[6] - ax, t[7] - ay, t[8] - az];
+  const w = [x - ax, y - ay, z - az];
+  const dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const [uu, uv, vv, wu, wv] = [dot(u, u), dot(u, v), dot(v, v), dot(w, u), dot(w, v)];
+  const d = uu * vv - uv * uv;
+  const [s, r] = d > 1e-12 ? [(vv * wu - uv * wv) / d, (uu * wv - uv * wu) / d] : [-1, -1];
+  const to = (a: number, b: number) => Math.hypot(w[0] - a * u[0] - b * v[0], w[1] - a * u[1] - b * v[1], w[2] - a * u[2] - b * v[2]);
+  if (s >= 0 && r >= 0 && s + r <= 1) return to(s, r);
+  const clamp = (k: number) => Math.min(1, Math.max(0, k || 0));
+  const k = clamp((dot(w, v) - dot(w, u) + uu - uv) / (uu - 2 * uv + vv));
+  return Math.min(to(clamp(wu / uu), 0), to(0, clamp(wv / vv)), to(1 - k, k));
+}
+
+/** Triangles by square of the floor, those that have a part between two heights. */
+export function onFloor(triangles: readonly Triangle[], low: number, high: number, reach: number) {
+  const cells = new Map<number, Triangle[]>();
+  const key = (i: number, j: number) => i * 1000 + j;
+  for (const t of triangles) {
+    if (Math.max(t[1], t[4], t[7]) < low || Math.min(t[1], t[4], t[7]) > high) continue;
+    const [x0, x1] = [Math.min(t[0], t[3], t[6]) - reach, Math.max(t[0], t[3], t[6]) + reach].map((n) => Math.floor(n * 2));
+    const [z0, z1] = [Math.min(t[2], t[5], t[8]) - reach, Math.max(t[2], t[5], t[8]) + reach].map((n) => Math.floor(n * 2));
+    if (x1 < -14 || x0 > 14 || z1 < -6 || z0 > 50) continue;
+    for (let i = Math.max(-14, x0); i <= Math.min(14, x1); i++) for (let j = Math.max(-6, z0); j <= Math.min(50, z1); j++) {
+      const list = cells.get(key(i, j));
+      if (list) list.push(t);
+      else cells.set(key(i, j), [t]);
+    }
+  }
+  return (x: number, z: number): readonly Triangle[] => cells.get(key(Math.floor(x * 2), Math.floor(z * 2))) ?? [];
+}

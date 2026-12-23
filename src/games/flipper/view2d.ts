@@ -3,30 +3,19 @@
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
 import type { Color, Renderer } from '../../gl/types';
-import { type Brush, flatTable, type FlatView, hex } from './flat';
+import { type Brush, flatTable, type FlatView } from './flat';
+import { hex } from './kit';
 import {
-  ARC, AXIS, type Ball, DISC, type Flipper, GATE, LOWER, mirror, PIVOT, type Rail, radians, SIDES, sincos, type Solid, THICK, type World,
+  ARC, type Ball, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
 } from './physics';
-import { middle, type Round } from './rules';
+import { type Arrow, arrowAt, LANES, SAVER, STORY } from './lamps';
+import type { Round } from './rules';
 import type { Place } from './tables/types';
 
 /** Logical units for one unit of the table, and the place of its origin. */
 export const UNIT = 26;
 export const ORIGIN = { x: 180, y: 66 } as const;
 
-/** Place and direction of the arrow of a goal: 1.3 units before it, on the line from the flippers. `goal`: the part to shoot at. */
-export function arrowAt(world: World, goal: string): { x: number; z: number; dx: number; dz: number } {
-  const to = middle(world, goal);
-  const [x, z] = [to.x - AXIS, to.z - PIVOT.z];
-  const length = Math.sqrt(x * x + z * z) || 1;
-  const [dx, dz] = [x / length, z / length];
-  return { x: to.x - 1.3 * dx, z: to.z - 1.3 * dz, dx, dz };
-}
-
-/** Lamps of the floor: section 7.3. */
-const STORY: readonly Place[] = [[-1.3, 14.15], [-0.7, 13.98], [-0.1, 13.98], [0.5, 14.15]];
-const SAVER: Place = [-0.4, 20.35];
-const LANES: readonly (readonly [id: string, at: Place])[] = [['inL', [-3.77, 14.75]], ['inR', [2.97, 14.75]]];
 const TO_DO = hex('ffc400');
 const DONE = hex('2fae66');
 const TO_COME = hex('d9e2ea');
@@ -143,7 +132,7 @@ export function createView2D(round: Round): View2D {
     ({ radius: 5 + grow, sides: [-5 - grow, 5, 5 + grow, 5, 5 + grow, 21.4 + grow, -5 - grow, 21.4 + grow], color }));
   const APRON = [[-5, 19.2, -3.7, 19.2, -1.9, 21.4, -5, 21.4], [4.2, 19.2, 2.9, 19.2, 1.1, 21.4, 4.2, 21.4]];
   /** The arrow of each goal of a step: made again only when the goals change. */
-  const arrows = new Map<string, ReturnType<typeof arrowAt>>();
+  const arrows = new Map<string, Arrow>();
   const arrowOf = (id: string) => {
     let made = arrows.get(id);
     if (!made) arrows.set(id, (made = arrowAt(world, id)));

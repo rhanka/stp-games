@@ -4,13 +4,9 @@
  */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
+import { hex } from './kit';
 import { curve, radians, sincos } from './physics';
 import type { Place } from './tables/types';
-
-export const hex = (value: string): Color => {
-  const n = parseInt(value, 16);
-  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
-};
 
 /** Draws in units of the table. */
 export interface Brush {

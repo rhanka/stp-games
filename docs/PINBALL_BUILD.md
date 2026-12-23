@@ -200,6 +200,20 @@ without it, except the shadows of what moves.
 of the ball's ways: a test throws 200 balls and asks the recording renderer for anything nearer than the radius of the ball. Each event of 7.4 moves what it says and
 comes back. Reduced motion shows only ends. No triangle budget over 7.6. The same round in 2D and in 3D gives the same `status`, `score` and `outcome`.
 
+**As built.**
+
+- The files: `kit.ts` (shapes and the painter of floors), `cabinet.ts` (the machine), `lamps.ts`, `motion.ts`, `view3d.ts`, and `scenes/`: one file for a table, and
+  `plain.ts` for those nobody has drawn yet.
+- A ball that a wire carries is drawn down to 0.6 above the floor, and the wire stops there: lower, its legs and its rails stand in a lane where balls roll. The legs
+  lean on the wall beside it.
+- Light on a floor in full sun: `halo` adds light and does not show on something already bright. Lamps, trail and cave use `veils`, a pile of translucent discs. Halos
+  stay for the lanterns and the sparks. For the same reason a lit lamp has a darker colour than the one it seems to have.
+- The arrows that ask for nothing have the colour of the sand; the one to shoot at is amber with a dark outline. Four red arrows and an amber one asked where to look.
+- The change 2D / 3D is a crossfade of 0.25 s during which the ball waits. Both views follow the round all the time. With reduced motion, it is at once.
+- Scenes are imported by the game, not on demand: a game may not call `import()`. The game weighs 39.7 kB of its 40 with one table drawn. The next ones, about 10 kB
+  each, need either another limit or a scene that is loaded when its table is chosen. **To decide before lot F.**
+- The upper floors of the other tables are left to their own lots: `plain` draws their walls.
+
 **Done when** the ten tables can be played in 3D with bare walls, and the picture of one of them is good enough to be shown.
 
 **Traps.** A flipper drawn by an easing instead of its angle in the physics lies to the hand. A wall drawn thicker than 0.12 at the height of the ball makes it

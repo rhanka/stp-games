@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { InputEvent } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import { createTutorial } from '../../core/tutorial';
+import { RecordingRenderer3D } from '../../gl3d/testing';
 import { prepareCover } from '../../shell/catalogue/cover';
 import module from './index';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES } from './tables';
-import { arrowAt, createView2D } from './view2d';
+import { arrowAt } from './lamps';
+import { createView2D } from './view2d';
 
 const { meta } = module;
 const open = (options: Record<string, string> = {}, seed = 1) => module.create(createTestContext({ meta, options, seed }));
@@ -92,7 +94,8 @@ describe('the options', () => {
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
     expect(labels('table')).toBeUndefined(); // one story is no choice
     expect(meta).toMatchObject({ draft: true, fingers: 2 });
-    expect(meta.rules.at(-1)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(meta.rules.at(-1)).toMatch(/touche V/);
   });
   it('gives five balls at the easy level', () => {
     expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tirez, puis lâchez !');
@@ -218,5 +221,59 @@ describe('the tutorial', () => {
       expect(tutorial.completed.peek(), `after ${wait} s`).toBe(true);
       tutorial.stop();
     }
+  });
+});
+
+describe('the two views', () => {
+  const both = (game: Game) => {
+    const flat = createRecordingRenderer(meta.view);
+    game.render(flat);
+    if (game.view!.shown.value !== '2d') new RecordingRenderer3D(meta.view).record(game);
+    return flat.calls.length;
+  };
+
+  it('opens in 3D, and goes to 2D and back without a change in the round', () => {
+    const [still, moving] = [open({}, 4), open({}, 4)];
+    const { view } = moving;
+    expect(view!.shown.value).toBe('3d');
+    for (const game of [still, moving]) {
+      press(game, 'primary');
+      advance(game, 1);
+    }
+    expect(both(moving)).toBe(0);
+    const before = [moving.status.value, moving.score.value];
+    for (const to of ['2d', '3d']) {
+      view!.turn({ key: 'switch', phase: 'down' });
+      view!.turn({ key: 'switch', phase: 'up' });
+      expect(view!.shown.value).toBe('both');
+      moving.update(STEP);
+      expect(both(moving)).toBeGreaterThan(0);
+      // The ball waits until the other view is there: the round then goes on from the same place.
+      let steps = 1;
+      while (view!.shown.value === 'both') {
+        moving.update(STEP);
+        steps++;
+      }
+      expect(steps * STEP).toBeLessThan(0.3);
+      expect(view!.shown.value).toBe(to);
+      expect([moving.status.value, moving.score.value]).toEqual(before);
+    }
+    // Two updates were already played, each at the end of a change.
+    advance(moving, 6);
+    for (let i = 0; i < 2; i++) still.update(STEP);
+    advance(still, 6);
+    expect([moving.status.value, moving.score.value, moving.hint!.value]).toEqual([still.status.value, still.score.value, still.hint!.value]);
+  });
+
+  it('comes back at once when the key is pressed twice', () => {
+    const { view } = open();
+    for (let i = 0; i < 2; i++) view!.turn({ key: 'switch', phase: 'down' });
+    expect(view!.shown.value).toBe('3d');
+  });
+
+  it('gives the same round in 2D and in 3D', () => {
+    const [a, b] = ['2d', '3d'].map((vue) => playToTheEnd({ niveau: 'difficile', vue }, byFinger, 7));
+    expect(b.seen).toEqual(a.seen);
+    expect(b.game.outcome.value).toEqual(a.game.outcome.value);
   });
 });

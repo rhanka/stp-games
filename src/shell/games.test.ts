@@ -109,7 +109,8 @@ for (const [path, module] of Object.entries(modules)) {
           r.reset();
           game.render(r);
           expect(JSON.stringify(r.calls)).toBe(first);
-          expect(r.calls.length).toBeGreaterThan(0);
+          // A scene in 3D may need nothing over it.
+          if (game.view?.shown.peek() !== '3d') expect(r.calls.length).toBeGreaterThan(0);
           if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
           // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
           if (game.render3d) expect(module.scene, 'a game with a scene gives the 3D renderer').toBe(SceneRenderer);

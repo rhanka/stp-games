@@ -1,11 +1,13 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, Outcome, TutorialStep } from '../../core/contract';
+import type { GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { createHands, waits } from './hands';
 import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
 import { COMMON_FR as TEXTS } from './texts';
 import { createView2D } from './view2d';
+import { createView3D } from './view3d';
 
 const LEVEL: Readonly<Record<string, LevelName>> = { facile: 'calm', moyen: 'classic', difficile: 'quick' };
 
@@ -14,6 +16,8 @@ const DONE = 3.4;
 const NEWS = 2;
 const TOLD = 1.6;
 const OVER = 0.6;
+/** From 3D to 2D and back: the ball waits. */
+const CROSSING = 0.25;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
@@ -35,12 +39,25 @@ function create(ctx: GameContext): GameInstance {
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
-  const view = createView2D(round);
+  // Both follow the round, so that each one is right as soon as it is shown.
+  const flat = createView2D(round);
+  const solid = createView3D(round);
+  /** How much of the flat view is over the one in 3D, from 0 to 1, and where it goes. */
+  let ink = options.vue === '2d' ? 1 : 0;
+  let wanted = ink;
+  let calm = false;
+  const nameOf = (): ShownView => (ink === 0 ? '3d' : ink === 1 ? '2d' : 'both');
+  const shown = signal<ShownView>(nameOf());
+  /** The table never turns. */
+  const moved = signal(false);
 
   const hands = createHands({
     sim: { balls: sim.balls, hold: sim.hold, launch: sim.launch, nudge(dx, dz) {
       const pushed = sim.nudge(dx, dz);
-      if (pushed) view.push(dx, dz);
+      if (pushed) {
+        flat.push(dx, dz);
+        solid.push(dx, dz);
+      }
       return pushed;
     } },
     together: options.doigts === 'ensemble',
@@ -119,13 +136,21 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     update(dt) {
+      if (ink !== wanted) {
+        const step = calm ? 1 : dt / CROSSING;
+        ink = wanted > ink ? Math.min(1, ink + step) : Math.max(0, ink - step);
+        shown.value = nameOf();
+        if (ink !== wanted) return;
+      }
       if (outcome.peek()) return;
       hands.update(dt);
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
       frozen = false;
       round.update();
-      view.see();
-      view.update(dt);
+      flat.see();
+      solid.see();
+      flat.update(dt);
+      solid.update(dt);
       news.left = Math.max(0, news.left - dt);
       praise.left = Math.max(0, praise.left - dt);
       read();
@@ -141,7 +166,29 @@ function create(ctx: GameContext): GameInstance {
       if (end.outcome.result === 'won') hint.value = ''; // the end panel says it
       outcome.value = end.outcome;
     },
-    render: (r) => view.render(r, hands.pull),
+    render(r) {
+      calm = r.reducedMotion;
+      if (ink === 0) return;
+      if (ink < 1) r.opacity(ink);
+      flat.render(r, hands.pull);
+      if (ink < 1) r.opacity(1);
+    },
+    render3d(r3) {
+      calm = r3.reducedMotion;
+      solid.render(r3, hands.pull);
+    },
+    view: {
+      shown, moved,
+      turn(event) {
+        if (!('key' in event) || event.key !== 'switch' || event.phase !== 'down') return;
+        wanted = 1 - wanted;
+        shown.value = ink === wanted ? nameOf() : 'both'; // both are drawn from the next frame on
+      },
+      show(view) {
+        ink = wanted = view === '2d' ? 1 : 0;
+        shown.value = view;
+      },
+    },
     dispose: () => {},
   };
 }
@@ -166,7 +213,6 @@ const module: GameModule = {
     // The ball never stops, and the hands follow it.
     energy: 'lively',
     fingers: 2,
-    // Until the view in 3D of lot D: every game with a 3D view opens in 3D.
     draft: true,
     options: [
       ...(READY.length > 1 ? [storyOption] : []), // a single story is no choice
@@ -178,16 +224,18 @@ const module: GameModule = {
         id: 'doigts', label: TEXTS.options.doigts, default: 'cotes',
         choices: (['cotes', 'ensemble'] as const).map((value) => ({ value, label: TEXTS.options[value] })),
       },
+      { id: 'vue', label: TEXTS.options.vue, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
     ],
     tutorial: [
-      step(0, 'launcher', { x: 276, y: 440, width: 48, height: 190 }, 'launched'),
+      step(0, 'launcher', { x: 276, y: 440, width: 82, height: 190 }, 'launched'),
       step(1, 'left', { x: 48, y: 420, width: 122, height: 200 }, 'left'),
-      step(2, 'right', { x: 190, y: 420, width: 98, height: 200 }, 'right'),
-      step(3, 'goal', { x: 36, y: 340, width: 96, height: 90 }, 'goal', { doigts: 'ensemble' }),
+      step(2, 'right', { x: 176, y: 420, width: 112, height: 200 }, 'right'),
+      step(3, 'goal', { x: 36, y: 340, width: 96, height: 106 }, 'goal', { doigts: 'ensemble' }),
       step(4, 'push', { x: 60, y: 200, width: 230, height: 260 }, 'pushed'),
     ],
   },
   create,
+  scene: SceneRenderer,
   cover: {
     seed: 3,
     area: { x: 40, y: 40, size: 280 },

@@ -46,6 +46,7 @@ export const COMMON_FR: Common = {
     'Une balle ne se perd qu’entre les deux flippers.',
     'Quatre étapes, et l’histoire est racontée.',
     'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
+    'La touche V passe de la 3D à la 2D, sans arrêter la partie.',
   ],
   options: {
     table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
@@ -78,6 +79,7 @@ export const COMMON_EN: Common = {
     'A ball is lost only between the two flippers.',
     'Four steps, and the story is told.',
     'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
+    'The V key goes from 3D to 2D, without ending the round.',
   ],
   options: {
     table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',

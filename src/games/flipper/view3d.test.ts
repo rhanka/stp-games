@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { darkTestTheme, STEP, testTheme } from '../../core/testing';
+import { contrast } from '../../gl/color';
+import { moodOf, shade } from '../../gl3d/moods';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import { hex } from './kit';
+import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
+import { createRound } from './rules';
+import { TABLE_NAMES, TABLES, type TableName } from './tables';
+import { apart, drawn, onFloor, openScene } from './testing/space';
+import { createView3D } from './view3d';
+
+const open = (name: TableName = 'treasure-island', seed = 3) => {
+  const round = createRound(compile(TABLES[name], 'classic'), seed);
+  const view = createView3D(round);
+  const step = (times = 1) => {
+    for (let i = 0; i < times; i++) {
+      round.update();
+      view.see();
+      view.update(STEP);
+    }
+  };
+  return { round, sim: round.sim, world: round.sim.world, view, step };
+};
+const record = (view: ReturnType<typeof createView3D>, r = new RecordingRenderer3D({ width: 360, height: 640 })) => r.record({ render3d: (r3) => view.render(r3, null) });
+
+/** Where a place of the table is on the view. */
+const shownAt = (r: RecordingRenderer3D) => {
+  const [{ projection: p, view: v }] = r.camera!.views;
+  return (x: number, y: number, z: number): [number, number] => {
+    const e = [0, 1, 2, 3].map((i) => v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]);
+    const c = [0, 1, 2, 3].map((i) => p[i] * e[0] + p[4 + i] * e[1] + p[8 + i] * e[2] + p[12 + i] * e[3]);
+    return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 320];
+  };
+};
+
+describe('the camera', () => {
+  it('gives the far end two thirds of the near one, and shows the whole table with the top of the ship', () => {
+    const r = record(open().view);
+    const at = shownAt(r);
+    const wide = (z: number) => at(5, 0, z)[0] - at(-5, 0, z)[0];
+    expect(wide(0) / wide(22)).toBeGreaterThan(0.64);
+    expect(wide(0) / wide(22)).toBeLessThan(0.68);
+    for (const [px, py, pz] of [[-5.62, 0.85, 21.9], [5.62, 0.85, 21.9], [0, 5, -1.6]]) {
+      const [x, y] = at(px, py, pz);
+      expect(Math.min(x, 360 - x, y, 640 - y)).toBeGreaterThan(-0.01);
+    }
+    // A ball of 15 units at the far end, and of 20 at the flippers.
+    expect(at(0.36, 0, 0)[0] - at(-0.36, 0, 0)[0]).toBeGreaterThan(14);
+    expect(at(0.36, 0, 18.6)[0] - at(-0.36, 0, 18.6)[0]).toBeGreaterThan(20);
+  });
+
+  it('moves by four units at most when the table is pushed, then comes back, and never with reduced motion', () => {
+    const { view } = open();
+    const [lively, calm] = [false, true].map((reducedMotion) => new RecordingRenderer3D({ width: 360, height: 640, reducedMotion }));
+    const rest = shownAt(record(view, lively))(0, 0, 11);
+    view.push(1, 0);
+    let most = 0;
+    for (let i = 0; i < 11; i++) {
+      view.update(STEP);
+      most = Math.max(most, shownAt(record(view, lively))(0, 0, 11)[0] - rest[0]);
+      expect(shownAt(record(view, calm))(0, 0, 11)[0]).toBeCloseTo(rest[0], 3);
+    }
+    expect(most).toBeGreaterThan(3);
+    expect(most).toBeLessThanOrEqual(4.001);
+    expect(shownAt(record(view, lively))(0, 0, 11)[0]).toBeCloseTo(rest[0], 3);
+  });
+});
+
+/** Places along the middle of a solid. */
+const placesOf = (s: Solid): [number, number][] => {
+  if (s.k === DISC) return Array.from({ length: 12 }, (_, i) => [s.cx + s.r * Math.cos(i * 0.5236), s.cz + s.r * Math.sin(i * 0.5236)]);
+  if (s.k === ARC) {
+    const [from, to] = [Math.atan2(s.sz, s.sx), Math.atan2(s.ez, s.ex)];
+    let turn = to - from;
+    if (turn > 0) turn -= 2 * Math.PI; // from the end to the start, as in `compile`
+    return Array.from({ length: 12 }, (_, i) => [s.cx + s.r * Math.cos(from + (turn * i) / 11), s.cz + s.r * Math.sin(from + (turn * i) / 11)]);
+  }
+  const steps = Math.max(2, Math.ceil(s.len / 0.25));
+  return Array.from({ length: steps + 1 }, (_, i) => [s.ax + ((s.bx - s.ax) * i) / steps, s.az + ((s.bz - s.az) * i) / steps]);
+};
+
+it.each(TABLE_NAMES)('shows something wherever the ball is stopped: %s', (name) => {
+  const { world, sim, view } = open(name);
+  // Up to the height where a ramp stops the ball that is under it.
+  const near = onFloor(drawn(view), 0.02, 1.35, 0.4);
+  const bare: string[] = [];
+  for (const s of world.solids) {
+    // The gate of the launcher and what a table hides for now stop nothing that is seen; an upper floor comes with its table.
+    if (s.k === GATE || s.floor !== 0 || (s.part && !sim.on[s.part.index])) continue;
+    if (s.k === SEG && s.len < 0.05) continue;
+    for (const [x, z] of placesOf(s)) {
+      if (x > 5.05 || x < -5.05 || z > 21.4 || z < 0) continue;
+      const gap = Math.min(...near(x, z).map((t) => apart([t[0], 0, t[2], t[3], 0, t[5], t[6], 0, t[8]], x, 0, z)), 9);
+      if (gap > 0.16) bare.push(`${s.part?.id ?? 'wall'} ${x.toFixed(2)} ${z.toFixed(2)}: ${gap.toFixed(2)}`);
+    }
+  }
+  expect(bare).toEqual([]);
+});
+
+it('stays under the budget, by day and in the evening, for each step of the story', () => {
+  for (const theme of [testTheme, darkTestTheme]) {
+    const { view, round } = open();
+    const r = new RecordingRenderer3D({ width: 360, height: 640, theme });
+    for (let step = 0; step < 4; step++) {
+      round.step = step;
+      round.told = step === 3;
+      record(view, r);
+      const { triangles, still, drawCalls } = r.stats();
+      expect(drawCalls).toBeLessThanOrEqual(40);
+      expect(triangles).toBeLessThanOrEqual(100_000);
+      expect(triangles - still).toBeLessThanOrEqual(12_000);
+    }
+  }
+});
+
+it('makes no model again from one frame to the next', () => {
+  const { view, step } = open();
+  const scene = openScene();
+  const models = () => scene.batches.filter(({ model }) => model).map(({ model }) => model);
+  drawn(view, scene);
+  const first = models();
+  step(120);
+  drawn(view, scene);
+  expect(models().filter((model) => !first.includes(model)).length).toBe(0);
+});
+
+it('keeps the ball brighter or darker than what it rolls on', () => {
+  const { view } = open();
+  const mood = moodOf(record(view).look);
+  const ball = shade(mood, [0, 1, 0], hex('c4cad4'), { lit: 1, air: 1, material: 'steel' });
+  const edge = shade(mood, [0, -0.5, 0.87], hex('c4cad4'), { lit: 0, air: 0.5, material: 'steel' });
+  for (const floor of ['e6c98f', '86b0a3', '4a2b1e']) {
+    const under = shade(mood, [0, 1, 0], hex(floor), { lit: 1, air: 1, material: 'satin' });
+    expect(Math.max(contrast(ball, under), contrast(edge, under)), floor).toBeGreaterThan(1.8);
+  }
+});
+
+describe('what moves', () => {
+  it('answers a bumper at once, and is at rest again after half a second', () => {
+    const { view, sim } = open();
+    const boxes = () => record(view).shapes('mesh').filter(({ position: [x, , z] }) => Math.hypot(x + 1.3, z - 2.9) < 0.9).map(({ position }) => position);
+    const rest = boxes();
+    sim.events.push({ type: 'hit', id: 'barrel1', x: -1.3, z: 3.7, speed: 9, ball: null });
+    view.see();
+    expect(boxes()).not.toEqual(rest);
+    sim.events.length = 0;
+    for (let i = 0; i < 30; i++) view.update(STEP);
+    expect(boxes()).toEqual(rest);
+  });
+
+  it('shows only ends with reduced motion: no spark, no trail, the same picture whatever the time', () => {
+    const { view, sim } = open();
+    const r = new RecordingRenderer3D({ width: 360, height: 640, reducedMotion: true });
+    const seen = () => JSON.stringify(record(view, r).shapes().map(({ position, color, glow }) => [position, color, glow]));
+    const rest = seen();
+    sim.events.push({ type: 'hit', id: 'chest', x: -4, z: 12, speed: 9, ball: null });
+    view.see();
+    sim.events.length = 0;
+    expect(seen()).toBe(rest);
+    for (let i = 0; i < 20; i++) view.update(STEP);
+    expect(seen()).toBe(rest);
+  });
+});
