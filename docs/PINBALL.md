@@ -401,9 +401,11 @@ Treasure Island in its busiest picture, 360 x 640, software rendering on two cor
 | | High | Medium | Low | Plain |
 | --- | --- | --- | --- | --- |
 | Triangles before the cut | 94,222 | 94,222 | 94,222 | 94,222 |
-| Triangles | 94,222 | 94,222 | 34,036 | 22,900 |
-| One frame, before | 1,197 ms | 912 ms | 395 ms | 68 ms |
-| One frame | 1,183 ms | the same | 325 ms | 37 ms |
+| Triangles | 94,222 | 94,222 | 34,374 | 23,590 |
+| One frame, before | 1,376 ms | 726 ms | 415 ms | 68 ms |
+| One frame | 1,241 ms | 711 ms | 343 ms | 38 ms |
+
+The device was busy with other work: two measures of the same picture can differ by a tenth. The pictures at high and medium are the same as before, to the pixel at high.
 
 ## 8. What the core and the engine lack
 
