@@ -208,12 +208,27 @@ A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and 
 | `combine` | one thing of the bag, then another, or a place of the picture | the step itself |
 | `set` | a wheel, a crank or a key turned with the finger | `right: { turns }`, 1 to 6 |
 | `set` and `code` with `right: 'answer'` | the slots of the question: see "Six looks" | the step itself |
+| the same, `control: 'discs'` | round discs that a finger turns, the chosen picture under a mark | an icon for each option |
+| the same, `control: 'taps'` | handles, a quarter of a turn from shut to open; a level shows what is left once every clue is known | an icon for each slot, `weighs` |
 | `look` | a picture on the whole sheet | `picture`, `alt` |
 | `move` | a light over a dark picture, until each thing has been seen | `picture`, `alt`, `finds`: `x` and `y` from 0 to 100, and a name |
-| `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `rest` |
+| `move`, `how: 'reach'` | a thing that hangs, led by the finger to its place | the same, one find, and `from` |
+| `move`, `how: 'throw'` | a thing pulled back like a sling, then let go; a miss is free and shows the whole way | the same |
+| `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `low`, `middle`, `high`, `rest`; `watch` for a light, without a sound |
 
 A move without these members is played with the plain control: one button. So a scenario can name a gesture that is not drawn yet. Each gesture works with a finger and with the
 keyboard, and has no price. After a thing is brought, only a mechanism to turn.
+
+Two steps can share one place of a picture, the same object in `spots`: the last one that is open is shown.
+
+## What is loaded
+
+The page loads a story in one language. The first file holds the engine, the first pictures and the story; it stays under the 40 kB of a small game. All the rest is
+asked for while the round goes, kept offline with the app, and has the limit of a part, 15 kB for each file.
+
+- `src/games/<id>/later.ts` exports by default pictures that the round can do without for a moment. The texts say all that they show.
+- With `play.page`, the build cuts the story at the step that leads to the first page (`cutStory` in `src/shell/build/stories.ts`). The texts that nobody can read
+  before that step are in a second file. If it is not there in time, the round and its clock wait, and the page says so.
 
 ## The clock
 
@@ -228,7 +243,8 @@ The owner decided it on 23 December 2026: an escape game lasts from 15 to 90 min
   written before the player pays it, and the minutes are shown when they are added. Once a step has reached `most`, no price is written any more.
 - **The same mistake counts once.** A touch that tries nothing, a locked step, a part of the right things and an answer while a clue is missing cost nothing.
 - **To try everything is never the short way.** With the clock, a new wrong answer that costs no minute makes the player wait 20 seconds before the next one: past `most`, or from
-  the fourth one while a clue is missing. The button says how long, and the clock runs. The 216 ways to set a padlock would take more than an hour.
+  the fourth one while a clue is missing. The button says how long, and the clock runs. The wait and the
+  answers already tried are in the saved position. The 216 ways to set a padlock would take more than an hour.
 - At the end: time, penalties, hints and a rank. Comet: within 60 % of the length, without a paid hint. Compass: within the length. Lantern: within one and a half
   times. Anchor: everybody else who finished. A scenario with `clock.end` says its own sentence instead. The best result stays on the device.
 - Without the clock, the game is the same and nothing costs anything.

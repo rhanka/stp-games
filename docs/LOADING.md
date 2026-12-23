@@ -176,7 +176,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Painted pictures, for one light | 280 kB |
 | Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
-| Small game | 40 kB |
+| Small game, a story counted in one language | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
@@ -233,6 +233,7 @@ The games below are without the 3D part.
 | mot-mystere | 33.3 | 29.6 |
 | paires | 30.5 | 12.5 |
 | petit-saut | 75.5, for a limit of 80 | 71.2 |
+| poudre-d-escampette | 39.6; its parts: `descente` 4.2, `jour` 3.6, `libre` 4.5 | 32.1 |
 | reversi | 23.3 | 8.8 |
 | serpent | 9.0 | 5.9 |
 | solitaire | 37.7 | 18.7 |

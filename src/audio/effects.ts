@@ -80,6 +80,10 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   },
   // The flippers of a pinball: heard at each press, so hardly more than the finger on the wood.
   flip: { level: 0.16, make: sound(0.09, (out) => knock(out, 210, 1)) },
+  // Three tones of a bell or of a pipe, far apart: what they say is always seen too.
+  low: { level: 0.34, tuned: true, make: sound(0.75, (out) => chime(out, 60, 1, 0.5)) },
+  middle: { level: 0.3, tuned: true, make: sound(0.65, (out) => chime(out, 67, 1, 0.42)) },
+  high: { level: 0.26, tuned: true, make: sound(0.55, (out) => chime(out, 76, 1, 0.34)) },
   // A bumper. The notes of its steps agree with any music in a major key.
   bump: {
     level: 0.26,

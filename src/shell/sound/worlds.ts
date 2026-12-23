@@ -40,6 +40,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   degringolade: 'neons',
   'course/plage': 'rivage',
   'course/montagne': 'canyon',
+  'poudre-d-escampette': 'fanfare', // the band of the village waits at the finish
 };
 
 /** `place`: where the round takes place, as the game says it. Without a line of its own, it has the music of the game. */
