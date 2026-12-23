@@ -79,7 +79,8 @@ export function gameCatalogue(): CataloguePlugin {
         return fr.byShelf({ fr: fr.data, en: en.data });
       };
       const shelf = id.startsWith('\0') && SHELF.exec(id.slice(1))?.[1];
-      if (shelf) return asJson((await shelves())[shelf]);
+      // The page names the file to the worker, which keeps it.
+      if (shelf) return `${asJson((await shelves())[shelf])}\nexport const address = import.meta.url;`;
       const [, name, language] = (id.startsWith('\0') && ASKED.exec(id.slice(1))) || [];
       if (!name) return null;
       if (!language) {

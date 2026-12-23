@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { spoken } from '../../core/i18n';
-import { insist, keepSeenBoxes } from '../../pwa/update';
+import { insist, noteShelf } from '../../pwa/update';
 import { painted } from '../theme/painted';
 import type { Picture } from './picture';
 import type { Solid } from './solid';
@@ -25,9 +25,9 @@ export async function loadShelf(id: string): Promise<void> {
     const load = (await (shelves ??= insist(drawn))).default[id];
     if (!load || asked.has(load)) return;
     asked.add(file = load);
-    const { default: boxes } = await insist(load);
+    const { default: boxes, address } = await insist(load);
     pictures.value = { ...pictures.peek(), ...boxes };
-    keepSeenBoxes(); // the worker may have come while the file was on its way
+    noteShelf(address);
   } catch (error) {
     shelves = undefined;
     asked.delete(file);

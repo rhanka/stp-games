@@ -97,25 +97,29 @@ test.describe('without a connection', () => {
   test.use({ networkErrors: true });
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
+    const shelves = new Set<string>();
+    page.on('request', (request) => {
+      if (request.url().includes('_virtual_shelf-')) shelves.add(request.url());
+    });
     await page.goto('./');
     // A box that a game has drawn is kept once it was near the screen: the player looks at the first shelf. The others wait for a game opened with a connection.
     await expect(page.locator('.cover canvas.cover-drawn').first()).toBeAttached();
     await page.getByText('Jeux sur cet appareil').tap();
     await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => page.evaluate(async () => {
-      const boxes = performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('_virtual_shelf-'));
-      return boxes.length > 0 && (await Promise.all(boxes.map((name) => caches.match(name)))).every(Boolean);
-    })).toBe(true);
-    const unseen = await page.locator('.cover canvas:not(.cover-drawn)').evaluateAll((all) => all.map((canvas) => canvas.closest('a')!.getAttribute('href')));
+    expect(shelves.size).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(async (files) => (await Promise.all(files.map((file) => caches.match(file)))).every(Boolean), [...shelves])).toBe(true);
+    const asked = (await Promise.all([...shelves].map(async (file) => (await page.request.get(file)).text()))).join();
+    const drawn = await page.locator('.cover canvas').evaluateAll((all) => all.map((canvas) => canvas.closest('a')!.getAttribute('href')!));
+    const unseen = drawn.filter((href) => !new RegExp(`\\W${href.split('/').pop()}\\W`).test(asked)); // on a shelf that nobody has asked for
     await context.setOffline(true);
     const driver = new Driver(page, 'phone', 'serpent');
     await page.goto('./#/jeu/serpent');
     await driver.start();
     await driver.quit();
     await page.reload();
-    // The painted pictures are all there, those of the other light too, and the drawn boxes already seen.
+    // The painted pictures are all there, those of the other light too, and all the boxes of the shelves already seen.
     for (const cover of await page.locator('.cover').all()) {
-      if (unseen.includes(await cover.evaluate((element) => element.closest('a')!.getAttribute('href')))) continue;
+      if (unseen.includes(await cover.evaluate((element) => element.closest('a')!.getAttribute('href')!))) continue;
       await cover.scrollIntoViewIfNeeded();
       await expect(cover.locator('.cover-drawn')).toBeVisible();
     }
