@@ -1,5 +1,5 @@
 /** The card under a finger, as it is drawn now: lying, tilted or in the air. */
-import { pickRay } from '../picking';
+import { eyeRay } from '../picking';
 import type { Camera, MutableVec3 } from '../types';
 import type { CardPose, CardShape } from './card';
 
@@ -14,12 +14,21 @@ function back(v: MutableVec3, a: number, b: number, angle: number): void {
   v[b] = second * cos - first * sin;
 }
 
+/** Writes in `out` the point of the horizontal plane at `height` that is seen at `x`, `y`, beside the view too. */
+export function groundAt({ views }: Camera, x: number, y: number, height: number, out: MutableVec3): boolean {
+  if (!eyeRay(views[0], x, y, start, along)) return false;
+  const at = (height - start[1]) / along[1];
+  if (!(at >= 0 && at <= 1)) return false;
+  for (let i = 0; i < 3; i++) out[i] = start[i] + along[i] * at;
+  return true;
+}
+
 /** Index of the card that is seen at `x`, `y`, the nearest to the eye, or -1. The thickness does not count: the edges are thin. */
-export function cardAt(camera: Camera, { width, length }: CardShape, count: number, poseOf: (index: number) => Readonly<CardPose>, x: number, y: number): number {
+export function cardAt({ views }: Camera, { width, length }: CardShape, count: number, poseOf: (index: number) => Readonly<CardPose>, x: number, y: number): number {
   let found = -1;
   let nearest = Infinity;
   for (let i = 0; i < count; i++) {
-    if (!pickRay(camera, x, y, start, along)) return -1;
+    if (!eyeRay(views[0], x, y, start, along)) return -1;
     const pose = poseOf(i);
     start[0] -= pose.x;
     start[1] -= pose.y;

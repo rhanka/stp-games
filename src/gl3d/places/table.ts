@@ -78,7 +78,7 @@ const litBands = Array.from({ length: BANDS }, (_, i): Color => {
   return [0, 1, 2, 3].map((at) => SHADE[0][at] + (SHADE[1][at] - SHADE[0][at]) * share) as unknown as Color;
 });
 
-function drawLamp(r3: Renderer3D): void {
+export function drawLamp(r3: Renderer3D): void {
   const lit = r3.theme.dark;
   r3.push();
   r3.material('brass');
@@ -107,7 +107,7 @@ function drawLamp(r3: Renderer3D): void {
   r3.pop();
 }
 
-function drawBooks(r3: Renderer3D): void {
+export function drawBooks(r3: Renderer3D): void {
   let foot = 0;
   for (let i = 0; i < COVERS.length; i++) {
     const width = 2.5 - 0.2 * i;
@@ -127,7 +127,7 @@ function drawBooks(r3: Renderer3D): void {
   }
 }
 
-function drawCup(r3: Renderer3D): void {
+export function drawCup(r3: Renderer3D): void {
   r3.push();
   r3.material('ceramic');
   r3.mesh(saucer(), 0, 0, 0, CHINA);

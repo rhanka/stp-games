@@ -23,9 +23,12 @@ test.each(ids)('the tables hold what %s says of itself', (id) => {
 });
 
 // If it is renamed, it must be replaced there: it carries the tests that run once, which would be skipped in silence.
-test('the witness exists, with the script that the ratings need', () => {
+test('the witness exists, with the script that the ratings need, and is light: every pull request plays it', () => {
   expect(ids).toEqual(expect.arrayContaining([WITNESS]));
   expect(existsSync(scriptOf(WITNESS))).toBe(true);
+  // With a second view, the check of each pull request lasts three minutes more: then take another game.
+  expect(shapeOf(WITNESS)).toMatchObject({ views: 1 });
+  expect(shapeOf(WITNESS).long).toBeUndefined();
 });
 
 test('the costs name real files', () => {

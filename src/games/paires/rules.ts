@@ -111,12 +111,12 @@ export const FINISH_VISIBLE_SECONDS = 0.3;
 export function layoutBoard(cardCount: number, viewWidth: number, viewHeight: number): BoardLayout {
   const { cols, rows } = gridForCards(cardCount);
   const gap = 8;
-  const panelY = 76;
-  const panelHeight = viewHeight - panelY - 8;
+  const panelY = 54;
+  const panelHeight = viewHeight - panelY - 6;
   const areaX = 16;
   const areaY = panelY + 8;
   const areaWidth = viewWidth - areaX * 2;
-  const areaHeight = viewHeight - 16 - areaY;
+  const areaHeight = viewHeight - 10 - areaY;
   const cardWidth = (areaWidth - (cols - 1) * gap) / cols;
   const rawHeight = (areaHeight - (rows - 1) * gap) / rows;
   const cardHeight = Math.min(rawHeight, cardWidth * 1.3);

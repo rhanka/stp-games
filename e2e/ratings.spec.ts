@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullRounds } from './games';
+import { WITNESS } from './selection';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const star = (page: Page, count: number) => page.getByRole('radio', { name: `${count} ${count === 1 ? 'étoile' : 'étoiles'} sur 5`, exact: true });
@@ -52,9 +53,9 @@ test.describe('ratings on a phone', () => {
   test('invites after a round, and never again after a refusal', async ({ page }) => {
     // Two or three full rounds.
     test.setTimeout(180_000);
-    const driver = new Driver(page, 'phone', 'aligne-4');
+    const driver = new Driver(page, 'phone', WITNESS);
     const invitation = page.locator('.rating-invitation');
-    const play = () => fullRounds.get('aligne-4')!({
+    const play = () => fullRounds.get(WITNESS)!({
       page,
       status: driver.status,
       choose: (label) => driver.choose(label),
@@ -78,7 +79,7 @@ test.describe('ratings on a phone', () => {
     await expect(button(page, 'Noter ce jeu')).toBeVisible();
     await settled(page);
     await button(page, 'Noter ce jeu').tap();
-    const dialog = page.getByRole('dialog', { name: 'Noter Aligne 4' });
+    const dialog = page.getByRole('dialog', { name: 'Noter Sudoku' });
     await settled(page);
     await star(page, 2).tap();
     await driver.expectNoOverflow('rating dialog');

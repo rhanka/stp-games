@@ -128,7 +128,7 @@ describe('option parsing and layout', () => {
 
   it('lays out non-overlapping cards inside the view, each easy to tap', () => {
     for (const count of [12, 16, 24]) {
-      const layout = layoutBoard(count, 360, 640);
+      const layout = layoutBoard(count, 360, 484);
       expect(layout.cards).toHaveLength(count);
       for (const rect of layout.cards) {
         expect(rect.width).toBeGreaterThanOrEqual(60);
@@ -136,7 +136,7 @@ describe('option parsing and layout', () => {
         expect(rect.x).toBeGreaterThanOrEqual(0);
         expect(rect.y).toBeGreaterThanOrEqual(0);
         expect(rect.x + rect.width).toBeLessThanOrEqual(360);
-        expect(rect.y + rect.height).toBeLessThanOrEqual(640);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(484);
       }
       for (let i = 0; i < layout.cards.length; i++) {
         for (let j = i + 1; j < layout.cards.length; j++) {

@@ -2,8 +2,11 @@
 import { posix } from 'node:path';
 import { fits, type GameShape, PARALLEL, playSeconds, type Step, STEPS, weightOf } from './cost.ts';
 
-/** Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. catalogue.unit.ts checks that it exists. */
-export const WITNESS = 'aligne-4';
+/**
+ * Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. A game with one view and
+ * a short round, because every pull request waits for it: catalogue.unit.ts checks that. The 3D of the common code has view.spec.ts, on chess.
+ */
+export const WITNESS = 'sudoku';
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
