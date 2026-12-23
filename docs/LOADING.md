@@ -183,7 +183,7 @@ The games below are without the 3D part.
 | dix-par-boite | 23.4 | 12.1 |
 | echecs | 33.7 | 16.7 |
 | envahisseurs | 24.2 | 21.7 |
-| flipper | 34.0; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 14.9 | 31.8 |
+| flipper | 34.0; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 14.9 | 31.9 |
 | jardin-des-nombres | 7.4 | 4.6 |
 | labyrinthe | 15.0 | 12.5 |
 | mahjong | 15.8 | 14.0 |

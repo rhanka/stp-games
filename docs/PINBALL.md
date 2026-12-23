@@ -144,7 +144,7 @@ back 200 ms before the ball is free. Never with reduced motion.
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
 shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
 same arrow. A table can paint its floor in 2D with the same function as in 3D (`traced` in `flat.ts`), and draw what stands around it (`behind`, `things`) with the moments of the 3D view: `since`, `age`,
-`left`, `riding`. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
+`left`, `riding`. A colour that changes comes from the brush (`mix`, `withAlpha`), which writes it in the same arrays at each frame. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
 ## 4. Physics
 
@@ -403,16 +403,17 @@ models of its own cut. `look.set` names the cut, so the renderer frees those of 
 
 **The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, and the
 most balls wait (Easy has five). Two balls roll all the time. One goes up the ramp and through its ride; the other stays on the floor, never slower than 26 units/s, so its trail is
-always whole (the view draws the trail of the first ball only). The view gets enough hits for its 40 sparks to fly in every picture, and the lamps of the lanes are lit. The last goals
+always whole (the view draws the trail of the first ball only). A ride that the ramp does not lead to has a ball of its own: on Eighty Days, a third one is in the train while the second
+goes up the quay. The view gets enough hits for its 40 sparks to fly in every picture, the lamps of the lanes are lit, and the targets and the lanes move what is beside them. The last goals
 of a step are reached together: four arms still fall, with four green lamps, when the whirlpool begins. This is more than a round can show. `view3d.test.ts` draws every update of three
 such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The size of the screen
 and the theme change nothing in these counts. The worst pictures:
 
 | | All triangles | Outside the models | Draw calls |
 | --- | --- | --- | --- |
-| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 36 |
-| Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 39, 37, 39 |
-| Eighty Days: high, low, plain | 87,032, 42,880, 24,214 | 8,014, 4,398, 3,126 | 40 |
+| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
+| Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
+| Eighty Days: high, low, plain | 88,948, 43,640, 24,674 | 9,930, 5,158, 3,586 | 38 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -683,7 +684,9 @@ The map is seen from above the pole, so that a journey to the east goes round it
 even degrees, in `docs/design/pinball/coasts.mjs`; the game keeps them as letters, and a test compares the two. The passport lies between the slings, and the stamps print there: a sail, a
 temple, a palm. The station has a large clock over the leaves of the calendar: 1, 24, 57, 80 with the story, and 79 once it is told.
 
-The wagon takes the ball at the station and tips it out on its side at the end of the rails. The far part of the quay ramp is a bridge that stands up while the train passes under it. The gong
+The wagon comes down to the station for its ball, stays under it for the whole ride, leaves the engine at the end of the rails to take it down to the floor, and leans there to let it out. The
+far part of the quay ramp is a bridge that stands up while the train passes under it, but never under a ball. A story that ends inside the last turn of the planet makes it five times faster:
+planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The gong
 is asked once, once and three times, the steamer once, twice, twice, the elephant and the sledge twice at the hard level only. A short wall at (-3, 2.35) gives a round end to the arc of the
 elephant: the physics has none for an arc, and the ball went through its tip.
 
