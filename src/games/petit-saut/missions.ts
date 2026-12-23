@@ -34,6 +34,7 @@ export const MISSIONS: readonly Mission[] = [
   { id: 'loin', feat: 'row', goal: 40, scope: 'outing' },
   { id: 'rivieres-6', feat: 'rivers', goal: 5, scope: 'outing' },
   { id: 'ciel', feat: 'sky', goal: 6, scope: 'total' },
+  { id: 'geant', feat: 'tossed', goal: 25, scope: 'total' },
   { id: 'balade-8', feat: 'lanterns', goal: 8, scope: 'outing' },
 ];
 export const missionOf = (id: string): Mission | undefined => MISSIONS.find((mission) => mission.id === id);

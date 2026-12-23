@@ -5,7 +5,7 @@ import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { tied, worded } from '../../core/words';
-import { LONGEST_WAIT, ROUNDS } from './fullRound';
+import { GIANT_ROUND, LONGEST_WAIT, ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
@@ -294,16 +294,20 @@ const acts = (game: GameInstance, mirror: World) => ({
   },
 });
 
-/** Waits for the end of a flight. False when the hero stands on the ground. */
+/** Goes on until the end of a flight, or of a giant. False when the hero stands on the ground at its own size. */
 function glide(game: GameInstance, mirror: World): boolean {
-  if (!mirror.flight) return false;
-  while (mirror.flight) acts(game, mirror).wait(PLAN_STEP);
+  const { act, wait } = acts(game, mirror);
+  if (!mirror.flight && !mirror.giant) return false;
+  while (mirror.flight || mirror.giant) {
+    if (mirror.giant) act('up');
+    wait(PLAN_STEP);
+  }
   return true;
 }
 
 /**
- * Steps to a column, slides included, along the shortest way that keeps off the springs. Returns false when a kite lay on that way:
- * the hero then stands further on.
+ * Steps to a column, slides included, along the shortest way that keeps off the springs. Returns false when a kite or a seed lay on
+ * that way: the hero then stands further on.
  */
 function walkTo(game: GameInstance, mirror: World, column: number): boolean {
   const { act, wait } = acts(game, mirror);
@@ -334,12 +338,14 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
   const walk = (column: number) => walkTo(game, mirror, column);
   while (mirror.hog.row < goal) {
     const from = mirror.hog.row;
-    const before = mirror.rows[from] as Meadow;
+    // From where the hero stands: after a flight or a giant, it can be on another part of the row than the trail.
+    const before = { ...(mirror.rows[from] as Meadow), trail: mirror.hog.x };
     const end = mirror.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
     const lanes = mirror.rows.slice(from + 1, end) as Lane[];
     const after = mirror.rows[end] as Meadow;
     if (lanes.length === 0) {
-      if (!walk(openColumns(before).find((column) => entryColumns(after).includes(column))!)) continue;
+      const free = openColumns(before).filter((column) => !after.blocks[column] && column !== after.spring);
+      if (!walk(free.find((column) => entryColumns(after).includes(column)) ?? free[0])) continue;
       act('up');
       wait(PLAN_STEP);
     } else {
@@ -379,7 +385,7 @@ describe('game instance', () => {
         row = mirror.hog.row;
         const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
         lanes = mirror.rows.slice(row + 1, next) as Lane[];
-        plan = findCrossing(mirror.rows[row] as Meadow, lanes, mirror.rows[next] as Meadow)!;
+        plan = findCrossing({ ...(mirror.rows[row] as Meadow), trail: mirror.hog.x }, lanes, mirror.rows[next] as Meadow)!;
       } while (!walkTo(game, mirror, plan.column));
       advance(game, untilStart(plan, lanes, mirror));
       press(game, 'up');
@@ -587,8 +593,8 @@ describe('full rounds of the browser test', () => {
 
   it('plays another world, another look and another hero in the second round, both in 3D', () => {
     const [first, second] = ROUNDS.map(({ choices }) => ({ ...Object.fromEntries(module.meta.options!.map((o) => [o.id, o.default])), ...optionsOf(choices) }));
-    expect(first).toEqual({ monde: 'jardin', aspect: 'pixels', rythme: 'vif', vue: '3d' });
-    expect(second).toEqual({ monde: 'vallee', aspect: 'doux', rythme: 'vif', vue: '3d' });
+    expect(first).toEqual({ monde: 'jardin', jeu: 'balade', aspect: 'pixels', rythme: 'vif', vue: '3d' });
+    expect(second).toEqual({ monde: 'vallee', jeu: 'balade', aspect: 'doux', rythme: 'vif', vue: '3d' });
   });
 
   /** Plays both rounds of a visit. `frame` gives the seconds between two pictures, `late` how many the runner waits. */
@@ -633,6 +639,20 @@ describe('full rounds of the browser test', () => {
       expect(session.state.value.phase, `seed ${seed}, round ${round}`).toBe('ended');
       // Row 1 when the hop ends in the water, row 2 otherwise: luck never carries the round further.
       expect([1, 2]).toContain(game.score.value);
+      session.stop();
+      if (round > 0) return;
+
+      session.start(optionsOf(GIANT_ROUND.choices));
+      const minute = session.state.value;
+      if (minute.phase !== 'playing') throw new Error('The minute of a giant did not start');
+      for (const { when, tap: spot } of GIANT_ROUND.hops) {
+        while (!when.test(minute.game.status.value) && seconds < limit) tick();
+        for (let i = late(); i > 0; i--) tick();
+        expect(minute.game.status.value, `seed ${seed}`).toMatch(when);
+        const at = { x: spot.x * VIEW.width, y: spot.y * VIEW.height };
+        session.input({ type: 'pointer', phase: 'down', ...at });
+        session.input({ type: 'pointer', phase: 'up', ...at });
+      }
       session.stop();
     });
     return { seconds, statuses, wait: Math.max(...waits) };

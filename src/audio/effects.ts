@@ -113,6 +113,26 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.5);
     }),
   },
+  // Going under water: a long note that sinks, in a breath of air, then three bubbles that rise.
+  dive: {
+    level: 0.34,
+    tuned: true,
+    make: sound(1.4, (out) => {
+      addGlide(out, frequencyOf(67), frequencyOf(48), 0.35, 1, 1);
+      addNoise(out, { level: 0.5, decay: 0.8, low: 150, high: 700, attack: 0.15 });
+      [0.5, 0.72, 0.88].forEach((from, i) => addGlide(out, 380 + 90 * i, 760 + 180 * i, 0.06, 0.3, 0.14, from));
+      addRoom(out, 0.2, 0.6);
+    }),
+  },
+  // Something large and soft is pushed back into the water.
+  splash: {
+    level: 0.34,
+    make: sound(0.45, (out) => {
+      addGlide(out, 330, 120, 0.06, 1, 0.28);
+      addNoise(out, { level: 0.7, decay: 0.26, low: 250, high: 1800, attack: 0.01 });
+      addGlide(out, 420, 840, 0.05, 0.35, 0.14, 0.2);
+    }),
+  },
   // Two notes that come home: the round is over, and that is all it says.
   end: {
     level: 0.34,

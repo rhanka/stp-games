@@ -290,6 +290,29 @@ it('gives neither the number nor the distance of a stone whose number is hidden:
   ]);
 });
 
+it('says no false side after Up, Down or a first arrow, whichever it is', () => {
+  for (const first of ['left', 'right', 'up', 'down'] as const) {
+    const game = create({ niveau: 'c' }, 1, '20|2,2,-3,4,4,5|8||');
+    press(game, 'right');
+    for (let hops = 0; hops < 2; hops++) { // on 4, and the numbers go
+      for (const action of ['primary', 'right', 'right', 'primary'] as const) press(game, action);
+      advance(game, 3);
+    }
+    const after = (action: Parameters<typeof press>[1]) => (press(game, action), game.status.value);
+    tapCard(game, 3, 6); // a finger chooses: nothing is pointed at any more
+    // The outline comes on the frog: she is told without a side, and nothing has moved.
+    expect(after(first)).toBe('Caillou 4, la rainette.');
+    expect(after('left')).toBe('Caillou 4, la rainette.');
+    after('right');
+    expect(after('right')).toBe('Caillou sans numéro à droite.');
+    expect(after('up')).toBe('Caillou sans numéro à droite.'); // Up goes nowhere from a stone
+    expect(after('right')).toBe('À droite, caillou sans numéro.');
+    expect(after('left')).toBe('Caillou sans numéro à gauche.');
+    expect(after('down')).toBe('4 bonds, carte 2 sur 4.');
+    expect(after('up')).toBe('Caillou 4, la rainette.');
+  }
+});
+
 it('completes the tutorial by touch and by keyboard', () => {
   expect(checkTutorial(module)).toEqual([]);
   const done: string[] = [];

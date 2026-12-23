@@ -4,6 +4,8 @@
 <circle cx="-0.5" cy="9.7" r="1.9" fill="#8fcfda" opacity=".35"/>
 <path d="M-5 6.4L-4 6.4" fill="none" stroke="#5c9a4a" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".18 .16"/>
 <path d="M-4 5L-4 8.4L-3.45 9.2" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-2.46 7.2L-2.42 5.9L-2.75 5.3L-3.97 4.55" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-2.35 1.76L-2.25 1.7" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M4.2 4.7L2.95 5.55" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-2.29 1.72L-2.6 1.96L-2.88 2.22L-3.13 2.51L-3.35 2.82L-3.55 3.15L-3.71 3.5L-3.84 3.86L-3.93 4.24L-3.98 4.62L-4 5" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M4.2 20.55L5 20.55" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
@@ -21,10 +23,11 @@
 <path d="M4.2 4.7L4.2 21.4" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-3.18 14.2L-2.25 16.9" fill="none" stroke="#d4552f" stroke-width="0.18" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2.38 14.2L1.45 16.9" fill="none" stroke="#d4552f" stroke-width="0.18" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-0.95 4.86L0.45 5.16" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="-0.25" cy="4.6" r="0.68" fill="#d4552f"/>
+<circle cx="-0.25" cy="4.6" r="0.41" fill="#f7d9a8"/>
 <path d="M-3.92 6.75L-2.5 7.3" fill="none" stroke="#8c49a3" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="-3.1" cy="6.05" r="0.5" fill="#1f2c3d"/>
-<circle cx="-3.1" cy="6.05" r="0.31" fill="#0c131c"/>
+<circle cx="-3.15" cy="6.35" r="0.56" fill="#1f2c3d"/>
+<circle cx="-3.15" cy="6.35" r="0.35" fill="#0c131c"/>
 <circle cx="1" cy="2.75" r="0.62" fill="#d4552f"/>
 <circle cx="1" cy="2.75" r="0.37" fill="#f7d9a8"/>
 <circle cx="2.45" cy="3.35" r="0.62" fill="#d4552f"/>
@@ -53,12 +56,12 @@
 <circle cx="4.63" cy="20.1" r="0.36" fill="#c9ced6" stroke="#2b2118" stroke-width=".05"/>
 <text x="-4.5" y="6.84" font-size="0.3" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">atlantis</text>
 <circle cx="-4.5" cy="6.05" r="0.23" fill="#2b2118"/><text x="-4.5" y="6.17" font-size=".34" text-anchor="middle" fill="#fff">2</text>
-<text x="-0.25" y="5.43" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">plates</text>
-<circle cx="-0.25" cy="4.69" r="0.23" fill="#2b2118"/><text x="-0.25" y="4.81" font-size=".34" text-anchor="middle" fill="#fff">1</text>
+<text x="-0.25" y="4.7" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">plates</text>
+<circle cx="-0.25" cy="4.15" r="0.23" fill="#2b2118"/><text x="-0.25" y="4.27" font-size=".34" text-anchor="middle" fill="#fff">1</text>
 <text x="-3.21" y="7.44" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">clam</text>
 <circle cx="-3.21" cy="6.71" r="0.23" fill="#2b2118"/><text x="-3.21" y="6.83" font-size=".34" text-anchor="middle" fill="#fff">2</text>
-<text x="-3.1" y="6.27" font-size="0.28" text-anchor="middle" stroke="#1f2c3d" stroke-width=".12" paint-order="stroke" fill="#fff">pearl</text>
-<circle cx="-3.1" cy="5.79" r="0.23" fill="#2b2118"/><text x="-3.1" y="5.91" font-size=".34" text-anchor="middle" fill="#fff">2</text>
+<text x="-3.15" y="6.57" font-size="0.28" text-anchor="middle" stroke="#1f2c3d" stroke-width=".12" paint-order="stroke" fill="#fff">pearl</text>
+<circle cx="-3.15" cy="6.09" r="0.23" fill="#2b2118"/><text x="-3.15" y="6.21" font-size=".34" text-anchor="middle" fill="#fff">2</text>
 <text x="1" y="2.85" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">jelly1</text>
 <text x="2.45" y="3.45" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">jelly2</text>
 <text x="1.55" y="4.95" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">jelly3</text>

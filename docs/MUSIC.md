@@ -24,8 +24,8 @@ The music of a game is one line of `src/shell/sound/worlds.ts`: its id and a wor
 sound. The game itself declares nothing. Two optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
-  faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut. Without it, the music varies by itself.
-- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`. A second argument
+  faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
+- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`. A second argument
   gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
@@ -40,9 +40,11 @@ small tune, so that a long rally is not one note repeated.
 | Games | World | Effects |
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
-| Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
-| Aligne 4, Reversi | Jardin d’hiver | Not yet |
+| Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
+| Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
+| Reversi | Jardin d’hiver | Not yet |
+| Dix par boîte | La petite horloge | Not yet |
 | Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
 | Sudoku | La petite horloge | A digit, a pencil mark or a digit taken back, a repeated digit that is shown or a touch without effect, the grid complete |
 | Jardin des nombres | La petite horloge | A tile added, a path taken back, a total too high or a tile too far, a flower |
@@ -81,6 +83,8 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `step` | Three rising notes | A stage is reached |
 | `pop` | A drop of water that ends on a note, which changes each time | Something light goes away: a bubble, fruits, a ship |
 | `warn` | The same note twice, in the middle | A danger that can be seen comes near |
+| `dive` | A note that sinks | The ball goes down in the ship (pinball) |
+| `splash` | A short stir of water | An arm lets go (pinball) |
 
 ## The worlds
 

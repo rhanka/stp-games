@@ -1,23 +1,22 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
-import { withAlpha } from '../../gl/color';
-import { drawDisc, drawHole, drawMarkRing, drawSign, drawTable, woodsOf } from '../../gl/wood';
+import type { GameContext, GameInstance, GameModule, GameView, InputEvent, Outcome, Renderer } from '../../core/contract';
+import { isSettled } from '../../gl3d/board/seat';
+import { soundsOf } from '../../gl3d/board/sounds';
+import type { Renderer3D } from '../../gl3d/types';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { createThinker, type Level, type Thinker } from './computer';
-import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, ROWS, winningCells, type Player } from './rules';
+import { bounceAt, GRAVITY, landingSpeed } from './fall';
+import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, winningCells, type Player } from './rules';
 import { replay, tutorial } from './tutorial';
+import { CELL, centreY, columnAt, drawFlat, type Scene, TOP, VIEW } from './view';
+import { createView3D } from './view3d';
 
-const CELL = 48;
-const TOP = 56; // room for the piece waiting above the board
-const VIEW = { width: COLUMNS * CELL, height: TOP + ROWS * CELL };
-const RADIUS = 19;
-
-const GRAVITY = 2600; // logical units per second squared
 const CELEBRATION = 0.9; // seconds between the last move and the end of the round
 
 const NAMES: Record<Player, string> = { 1: 'Ronds', 2: 'Croix' };
 
-const centreX = (column: number) => (column + 0.5) * CELL;
-const centreY = (row: number) => TOP + (row + 0.5) * CELL;
+/** Middle of the disc that waits, in logical units. */
+const WAITING = TOP / 2;
 
 function create(ctx: GameContext): GameInstance {
   const computer: Player | null = ctx.options.mode === 'ordinateur' ? 2 : null;
@@ -27,11 +26,14 @@ function create(ctx: GameContext): GameInstance {
   let board = prepared ? replay(prepared) : emptyBoard();
   let player: Player = prepared.length % 2 === 0 ? 1 : 2;
   let column = 3;
-  let falling: { cell: number; player: Player; y: number; speed: number } | null = null;
+  let falling: { cell: number; player: Player; y: number; speed: number; heard: boolean } | null = null;
   let thinker: Thinker | null = null; // only during the turn of the computer
   let pressed = false;
   let blocks = false; // the falling piece takes the cell that would make the other side win
   let winners: number[] = [];
+  /** The last disc that landed: it bounces for a moment, and nothing waits for it. */
+  let landed: { cell: number; time: number; speed: number } | null = null;
+  let reducedMotion = false;
   let ending: { outcome: Outcome; delay: number } | null = null;
 
   const turnText = () => {
@@ -41,6 +43,16 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(turnText());
   const outcome = signal<Outcome | null>(null);
   const turn = signal<0 | 1>(player === 1 ? 0 : 1);
+
+  /** An arrow goes to the next column on that side of the screen. */
+  const move = (across: 1 | -1) => select(Math.min(COLUMNS - 1, Math.max(0, column + solid.step(across))));
+
+  const hear = ctx.sound && soundsOf(ctx.sound, COLUMNS, () => 0);
+  /** Heard once, when the disc is in its cell. Without movements, it is seen there at once. */
+  const hearDisc = (disc: NonNullable<typeof falling>) => {
+    if (!disc.heard) hear?.([{ type: 'placed', piece: disc.player, at: disc.cell }]);
+    disc.heard = true;
+  };
 
   const canPlay = () => !falling && !ending && player !== computer;
 
@@ -52,7 +64,8 @@ function create(ctx: GameContext): GameInstance {
     }
     blocks = winningCells(drop(board, target, opponent(player))).length > 0;
     board = drop(board, target, player);
-    falling = { cell: row * COLUMNS + target, player, y: TOP / 2, speed: 0 };
+    falling = { cell: row * COLUMNS + target, player, y: WAITING, speed: 0, heard: false };
+    if (reducedMotion) hearDisc(falling);
   };
 
   const select = (target: number) => {
@@ -68,8 +81,11 @@ function create(ctx: GameContext): GameInstance {
       : { result: 'won', message: 'Tu as aligné quatre jetons.' };
   };
 
-  const land = () => {
+  const land = (disc: NonNullable<typeof falling>) => {
+    const { cell } = disc;
+    hearDisc(disc);
     falling = null;
+    landed = { cell, time: 0, speed: landingSpeed((centreY(Math.floor(cell / COLUMNS)) - WAITING) / CELL) };
     winners = winningCells(board);
     if (player !== computer) {
       ctx.did?.('drop');
@@ -88,13 +104,36 @@ function create(ctx: GameContext): GameInstance {
     status.value = turnText();
   };
 
-  const columnAt = (x: number, y: number) =>
-    x >= 0 && x < VIEW.width && y >= 0 && y <= VIEW.height ? Math.floor(x / CELL) : null;
+  /** What the views read. The same object each time: a frame makes none. */
+  const shown: Scene = { board, falling, landed: null, aimed: null, player, winners, fresh: true };
+  const bouncing = { cell: 0, height: 0 };
+  const scene = (): Scene => {
+    if (landed) {
+      bouncing.cell = landed.cell;
+      bouncing.height = bounceAt(landed.time, landed.speed);
+    }
+    shown.board = board;
+    shown.falling = falling;
+    shown.landed = landed && bouncing;
+    shown.aimed = canPlay() ? column : null;
+    shown.player = player;
+    shown.winners = winners;
+    shown.fresh = !board.some((cell) => cell !== 0);
+    return shown;
+  };
+  const solid = createView3D(scene);
+  if (ctx.options.vue === '2d') solid.camera.show('2d', true);
+  const { camera } = solid;
+  const in3D = () => camera.shown.peek() !== '2d';
 
   const input = (event: InputEvent) => {
+    if (solid.input(event)) {
+      pressed = false;
+      return;
+    }
     if (event.type === 'action' && event.phase === 'down') {
-      if (event.action === 'left') select(Math.max(0, column - 1));
-      else if (event.action === 'right') select(Math.min(COLUMNS - 1, column + 1));
+      if (event.action === 'left') move(-1);
+      else if (event.action === 'right') move(1);
       else if ((event.action === 'primary' || event.action === 'down') && canPlay()) play(column);
     } else if (event.type === 'pointer') {
       if (event.phase === 'down') pressed = canPlay(); // a press during another turn does not count later
@@ -102,7 +141,7 @@ function create(ctx: GameContext): GameInstance {
         pressed = false;
         return;
       }
-      const target = columnAt(event.x, event.y);
+      const target = in3D() ? solid.columnAt(event.x, event.y) : columnAt(event.x, event.y);
       if (target !== null) select(target);
       if (event.phase === 'up') {
         // The finger can slide to another column; leaving the board cancels the move.
@@ -113,60 +152,54 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const update = (dt: number) => {
+    if (landed) landed.time += dt;
     if (falling) {
-      falling.speed += GRAVITY * dt;
+      falling.speed += GRAVITY * CELL * dt;
       falling.y += falling.speed * dt;
-      if (falling.y >= centreY(Math.floor(falling.cell / COLUMNS))) land();
+      if (falling.y >= centreY(Math.floor(falling.cell / COLUMNS))) land(falling);
     } else if (ending) {
       ending.delay -= dt;
-      if (ending.delay <= 0) outcome.value = ending.outcome;
+      if (ending.delay <= 0 && isSettled(camera, -ending.delay)) outcome.value = ending.outcome;
     } else if (thinker) {
       const target = thinker.think();
-      if (target === null) return;
-      thinker = null;
-      play(target);
+      if (target !== null) {
+        thinker = null;
+        play(target);
+      }
     }
+    solid.update(dt, reducedMotion);
   };
 
+  /** While the view changes, the 2D grid appears over the scene. */
   const render = (r: Renderer) => {
-    const { pale, hole, shine, shades, seam } = woodsOf(r.theme);
-    drawTable(r);
-    if (canPlay()) drawPiece(r, centreX(column), TOP / 2, player);
-    // The board: a thick plate of light wood, with a slit over each column.
-    r.rect(0, TOP - 4, VIEW.width, ROWS * CELL + 4, pale.light, { radius: 10 });
-    r.rect(0, TOP - 2.5, VIEW.width, ROWS * CELL + 2.5, pale.face, { radius: 10 });
-    r.rect(0, TOP + ROWS * CELL - 4, VIEW.width, 4, pale.edge, { radius: 2 });
-    for (let i = 0; i < ROWS * 2; i++) {
-      const y = TOP + 13 + i * (CELL / 2) + ((i * 5) % 7);
-      const from = ((i * 41) % 9) * 12 + 6;
-      r.rect(from, y, VIEW.width - 6 - ((i * 23) % 7) * 14 - from, 1, shades[0]);
-    }
-    for (let i = 1; i < COLUMNS; i++) r.rect(i * CELL - 0.5, TOP + 6, 1, ROWS * CELL - 14, seam);
-    if (canPlay()) r.rect(column * CELL + 2, TOP - 1, CELL - 4, ROWS * CELL - 3, shine, { radius: 8 });
-
-    board.forEach((cell, index) => {
-      const x = centreX(index % COLUMNS);
-      const y = centreY(Math.floor(index / COLUMNS));
-      drawHole(r, x, y, RADIUS + 0.5, pale);
-      const moving = falling?.cell === index && !r.reducedMotion;
-      if (cell === 0 || moving) return;
-      const wins = winners.includes(index);
-      drawPiece(r, x, y, cell);
-      if (wins) drawMarkRing(r, x, y, RADIUS + 2);
-      else if (winners.length > 0) r.circle(x, y, RADIUS + 0.5, withAlpha(hole, 0.6));
-    });
-    if (falling && !r.reducedMotion) drawPiece(r, centreX(falling.cell % COLUMNS), falling.y, falling.player);
+    ({ reducedMotion } = r);
+    const { ink } = camera;
+    solid.drawOver(r);
+    if (ink === 0) return;
+    if (ink < 1) r.opacity(ink);
+    drawFlat(r, scene());
+    if (ink < 1) r.opacity(1);
+  };
+  const render3d = (r3: Renderer3D) => {
+    ({ reducedMotion } = r3);
+    solid.draw(r3);
   };
 
-  return { status, score: signal(null), outcome, turn, robot: computer === null ? undefined : 1, input, update, render, dispose: () => {} };
-}
+  const view: GameView = {
+    shown: camera.shown,
+    moved: camera.moved,
+    // A change of view or two fingers never play a move.
+    turn(event) {
+      if (event.phase === 'down') pressed = false;
+      camera.turn(event);
+    },
+    show(next) {
+      pressed = false;
+      camera.show(next, true);
+    },
+  };
 
-/** The mark tells the sides apart without the colour. */
-function drawPiece(r: Renderer, x: number, y: number, player: Player) {
-  const { red, yellow } = woodsOf(r.theme);
-  const tone = player === 1 ? red : yellow;
-  drawDisc(r, x, y - 1, RADIUS - 1, tone, false);
-  drawSign(r, x, y - 0.5, RADIUS - 1, player === 1 ? 'ring' : 'cross', tone);
+  return { status, score: signal(null), outcome, turn, robot: computer === null ? undefined : 1, input, update, render, render3d, view, dispose: () => {} };
 }
 
 const module: GameModule = {
@@ -181,6 +214,8 @@ const module: GameModule = {
       'Le premier qui aligne quatre jetons gagne : en ligne, en colonne ou en diagonale.',
       'Si la grille est pleine sans alignement, il y a égalité.',
       ['Touche une colonne pour y lâcher un jeton.', 'Au clavier : flèches gauche et droite, puis Entrée.'],
+      'En 3D, fais glisser la table pour tourner autour de la grille. Avec deux doigts, tu peux partir de n’importe où.',
+      ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
     ],
     tutorial,
     players: '1-2',
@@ -203,9 +238,16 @@ const module: GameModule = {
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
       },
+      {
+        id: 'vue',
+        label: 'Vue',
+        choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+        default: '3d',
+      },
     ],
   },
   create,
+  scene: SceneRenderer,
 };
 
 export default module;
