@@ -97,5 +97,9 @@ it('moves nothing when the player asks for calm', () => {
 
 it('brings the message of a round from above: under it lies what the game draws at the top of its box', () => {
   expect(css).toMatch(/\n {2}\.stage-message \.g-toast \{\n {4}animation-name: message-come;/);
-  expect(/@keyframes message-come \{\n {2}from \{([^}]*)\}/.exec(css)![1]).toMatch(/translate: 0 -[\d.]+rem;/);
+  // At the top of the stage, for two thumbs, it has the gap under the bar and no more.
+  const [, fall] = /--g-fall: -([.\d]+)rem;/.exec(css.slice(css.indexOf('.stage-hands .stage-message {')))!;
+  const [, gap] = /gap: ([.\d]+)rem;/.exec(css.slice(css.indexOf('.play-body {')))!;
+  expect(Number(fall)).toBeLessThanOrEqual(Number(gap));
+  expect(/@keyframes message-come \{\n {2}from \{([^}]*)\}/.exec(css)![1]).toMatch(/translate: 0 var\(--g-fall, -[\d.]+rem\);/);
 });
