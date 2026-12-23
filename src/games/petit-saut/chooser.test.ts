@@ -3,6 +3,7 @@ import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { PAGES } from './chooser';
+import { createGifts } from './gifts';
 import { HERO_IDS, UNLOCKS } from './heroes';
 import module from './index';
 import { CHOOSE, MISSION_ROWS, TABS, TAKE, VIEW } from './layout';
@@ -10,6 +11,8 @@ import { MISSIONS } from './missions';
 import { HAT_IDS, PATH, THING_IDS, TRAIL_IDS } from './path';
 import { progress } from './progress';
 import { en, fr, nameOf } from './texts';
+import { createTones } from './tones';
+import { WORLDS } from './worlds';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 3) => module.create(createTestContext({ seed, meta, options }));
@@ -193,9 +196,24 @@ describe('the camp', () => {
     expect(createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(full).stats().instances).toBeGreaterThan(few * 2);
   });
 
+  it('makes the picture of a reward once, not at every frame', () => {
+    const r = createRecordingRenderer(meta.view);
+    const tones = createTones(WORLDS[0], r.theme);
+    let made = 0;
+    const gifts = createGifts('pixels');
+    gifts.retone({ ...tones, heroColor: (paint) => (made++, tones.heroColor(paint)) });
+    const frame = () => PATH.forEach((_, step) => gifts.draw(r, step, true, 100, 100, 4, 1));
+    frame();
+    const first = made;
+    expect(first).toBeGreaterThan(20);
+    frame();
+    expect(made).toBe(first);
+  });
+
   it('reaches every page by touch and by keyboard, each one 44 CSS px wide and high', () => {
     const scale = 336 / VIEW.width;
-    expect(Math.min(VIEW.width / PAGES.length, TABS.height, 50, MISSION_ROWS[1].y - MISSION_ROWS[0].y, TAKE.height, CHOOSE.height) * scale).toBeGreaterThanOrEqual(43.8);
+    expect(Math.min(VIEW.width / PAGES.length, TABS.height, 66, MISSION_ROWS[1].y - MISSION_ROWS[0].y, TAKE.height, CHOOSE.height) * scale).toBeGreaterThanOrEqual(44);
+    expect(MISSION_ROWS[2].y + MISSION_ROWS[2].height).toBeLessThan(TAKE.y);
     const game = create();
     const byKey: string[] = [];
     for (const _ of PAGES) {

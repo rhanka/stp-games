@@ -71,18 +71,21 @@ export interface Gifts {
 export function createGifts(look: Look): Gifts {
   const gifts: (Gift | undefined)[] = [];
   let tones: Tones;
+  const dark = () => tones.shade;
+  /** Only to make a gift: a frame that shows one again allocates nothing. */
+  const colorsOf = (reward: Reward, open: boolean) =>
+    open ? tones.heroColor(reward.type === 'hero' ? wearing(reward.id, null).paint : paintOf(reward)) : dark;
   const find = (step: number, open: boolean, flat: boolean): Gift => {
     const key = step * 2 + (open ? 1 : 0);
     const { reward } = PATH[step];
     const gift = (gifts[key] ??= { model: null, rig: null, picture: null, size: sizeOf(reward), lift: liftOf(reward) });
-    const colorOf = open ? tones.heroColor(reward.type === 'hero' ? wearing(reward.id, null).paint : paintOf(reward)) : () => tones.shade;
     if (reward.type === 'trail') return gift;
     if (flat) {
-      gift.picture ??= pictureOf(reward.type === 'hero' ? wearing(reward.id, null).rig : twinOf(reward)!, 'down', colorOf, tones.shade);
+      gift.picture ??= pictureOf(reward.type === 'hero' ? wearing(reward.id, null).rig : twinOf(reward)!, 'down', colorsOf(reward, open), tones.shade);
     } else if (reward.type === 'hero') {
-      if (!gift.rig) paintRig((gift.rig = buildRig(wearing(reward.id, null).rig, look)), colorOf);
+      if (!gift.rig) paintRig((gift.rig = buildRig(wearing(reward.id, null).rig, look)), colorsOf(reward, open));
     } else if (!gift.model) {
-      paint((gift.model = build(twinOf(reward)!, look)), colorOf);
+      paint((gift.model = build(twinOf(reward)!, look)), colorsOf(reward, open));
     }
     return gift;
   };
