@@ -57,6 +57,25 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     }
   });
 
+  it('ends its ramp, and puts its rocks under it, only where the largest ball has no room further down', () => {
+    const r = largest(world);
+    for (const rail of ramps) {
+      const room = boards(rail);
+      const ways = waysOf(rail);
+      // The end: a ball that rolls down against it, then 0.3 further. A point in its middle only turns the ball away.
+      const { x, z, nx, nz } = ways[2 * rail.sides[0].length - 3];
+      const up = r - 0.3;
+      expect(room(x - nz * up, z + nx * up, r), 'at the end').toBeLessThanOrEqual(r + 0.08);
+      // The walls of the table under the boards that climb: 0.2 more of height than the end, for the slope that they need.
+      const climb = ways.slice(0, ways.findIndex(({ y }, i) => i > 0 && y < ways[i - 1].y - 1e-6) >>> 0);
+      const wrong = (TABLES[name].walls ?? []).filter(({ floor }) => !floor).flatMap(({ p }) => along(p)).filter(([px, pz]) => climb.some((way) => {
+        const [across, down] = [(px - way.x) * way.nx + (pz - way.z) * way.nz, (px - way.x) * way.nz - (pz - way.z) * way.nx];
+        return Math.abs(down) < 0.12 && Math.abs(across) < way.half && way.y > 0.95 + 2 * (r - 0.36);
+      }));
+      expect(wrong.map(([px, pz]) => `${px.toFixed(1)} ${pz.toFixed(1)}`), 'rocks').toEqual([]);
+    }
+  });
+
   it.each(DRAWN)('shows a wall wherever one stops the ball under its ramp: %s', (level) => {
     if (!ramps.length) return;
     const near = onFloor(drawn(solidView(createRound(world, 1)), openScene(level)), 0, 0.8, 0.4);
@@ -91,7 +110,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
       const { pts, sides } = rail;
       const last = 2 * sides[0].length - 2;
       for (let i = 1; i < pts.length && pts[i][1] < 1.4; i++) {
-        if (Math.abs(i - last) < 2) continue;
+        if (i === last) continue; // the edge itself
         const hidden = hides(pts[i][0], pts[i][2]);
         if (i < last) expect(hidden, `${i} of ${last}`).toBeGreaterThan(0.8);
         else expect(hidden, `${i} of ${last}`).toBeLessThan(0.6);
@@ -106,12 +125,17 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     let under = 0;
     for (const rail of ramps) {
       const room = boards(rail);
-      for (const size of new Set([0.36, largest(world)])) for (const { x, y, z, nx, nz } of waysOf(rail)) {
+      // Every place at the first step, with each size; then every step of the story as it is, at one place out of four, also with the fastest shot.
+      const tries = [...new Set([0.36, largest(world)])].map((size) => ({ state: states[0], size, every: 1, ways: [[1.4, 5], [1.4, 14], [1.4, 40], [0.2, 0]] }));
+      tries.push(...states.slice(1).map((state) => ({ state, size: 0, every: 4, ways: [[1.4, 14], [1.4, 40]] })));
+      for (const { state, size: asked, every, ways } of tries) for (const [n, { x, y, z, nx, nz }] of waysOf(rail).entries()) {
         if (y > 1.6 || z < 1) break;
-        for (const side of [-1, 1]) for (const [out, speed] of [[1.4, 5], [1.4, 14], [0.2, 0]]) {
+        if (n % every) continue;
+        for (const side of [-1, 1]) for (const [out, speed] of ways) {
           const [px, pz] = [x + nx * side * out, z + nz * side * out];
           const sim = createSim(world, sent + 1);
-          states[0].prepare(sim);
+          state.prepare(sim);
+          const size = asked || sim.size;
           sim.size = size;
           if (px < -4.6 || px > 3.8 || room(px, pz, size) < size || world.solids.some((s) => s.floor === 0 && (!s.part || sim.on[s.part.index]) && distance(s, px, pz) < size)) continue;
           const b = sim.add({ x: px, z: pz, vx: -nx * side * speed, vz: -nz * side * speed });
@@ -119,7 +143,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
           let low = false;
           for (let t = 0; t < 3600 && b.live && (b.z < 16.6 || b.rail || b.hole) && !sim.stuck; t++) {
             sim.step();
-            if (b.rail || b.hole || t > 600) continue;
+            if (b.rail || b.hole) continue;
             const gap = Math.hypot(b.x - x, b.z - z) < 3 ? room(b.x, b.z, size) : 9;
             if (gap < 0.9) low = true;
             // The mouth is where a ball does touch the boards: it goes up on them.
