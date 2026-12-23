@@ -694,7 +694,7 @@ const DEBUTS = [8, 15] as const;
 /** Springs wait until then: one of them throws the hero over a single lane, and so over what it has to learn. */
 const isLearning = ({ mode, course, met }: World, index: number) => mode === 'balade' && met < (course.traps?.length ?? 0) && index + 7 >= DEBUTS[met];
 /** Chance that a group is about an obstacle of the world, once it has been met. */
-const trapsIn = (chapter: Chapter) => (isAbout(chapter, 'twist') ? 0.3 : chapter.idea === 'calm' ? 0.35 : 0.45);
+const trapsIn = (chapter: Chapter) => (isAbout(chapter, 'twist') ? 0.4 : 0.6);
 
 /** One group of lanes and the meadow after it, checked by the planner. */
 function makeSection(random: () => number, world: World, chapter: Chapter, springs: number): Row[] {

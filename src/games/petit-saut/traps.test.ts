@@ -29,6 +29,7 @@ describe('the obstacles of each world', () => {
     expect(course.traps).toHaveLength(2);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
     for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(kind !== 'waves' && kind !== 'gusts');
+    const times = new Map<string, number>();
     for (const pace of PACES) {
       for (let seed = 1; seed <= 60; seed++) {
         const world = createWorld(createRandom(seed), pace, course);
@@ -41,10 +42,12 @@ describe('the obstacles of each world', () => {
           expect(world.rows[at - 1].kind).toBe('meadow');
           const end = world.rows.findIndex((row, i) => i > at && row.kind === 'meadow');
           expect(kinds.slice(at, end).every((other) => other === kind)).toBe(true);
-          expect(kinds.filter((other) => other === kind).length).toBeGreaterThan(3);
+          times.set(kind, (times.get(kind) ?? 0) + kinds.filter((other, i) => other === kind && kinds[i - 1] !== kind).length);
         }
       }
     }
+    // Again and again after that: each of them about every forty rows.
+    for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
   it('are ten, all different, and never in the minute of a giant', () => {

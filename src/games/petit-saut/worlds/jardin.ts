@@ -442,16 +442,13 @@ export const jardin: WorldData = {
       cbbccbbc`]]),
     pads: cubed([1, 0.9, 0.1], [
       [0, 2, `
-        ggggggggg
-        ..GGGGG..`],
-      [3, 3, `
         .ggggggg.
-        .........`],
-      [4, 4, `
+        ...GGG...`],
+      [3, 3, `
         ..ggggg..
         .........`],
       [0, 0, `
-        jjjjj....
+        .jjjj....
         .........`],
       [2, 2, `
         .z.......
