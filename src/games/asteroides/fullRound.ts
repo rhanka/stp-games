@@ -87,5 +87,40 @@ export function planOf(seed: number): PlannedLaunch {
   return { ...round, choices: [...choices, fr.ways.barre] };
 }
 
+/** Seconds of a long frame that count for the game: past them, it slows down. See MAX_BACKLOG in src/core/loop.ts. */
+export const LONGEST_FRAME = 0.1;
+/** Milliseconds. The last limit of a drift, for a browser that is stuck: one picture a second is enough to end the longest one before. */
+export const LAST_LIMIT = 300_000;
+/** Milliseconds between two looks. */
+const LOOK_EVERY = 250;
+
+/** What the script can ask to the browser. */
+export interface Watched {
+  /** Seconds that the game has been able to play: those of the frames, each one up to LONGEST_FRAME. */
+  played(): Promise<number>;
+  ended(): Promise<boolean>;
+  wait(milliseconds: number): Promise<void>;
+  /** Milliseconds. */
+  now(): number;
+}
+
+/**
+ * Waits for the end of the drift. It counts the time of the game, not of the clock: a slow browser only makes it longer, and a game that
+ * goes on past the end that the rules give is broken, however fast the browser is.
+ */
+export async function followDrift({ played, ended, wait, now }: Watched, planned: number): Promise<void> {
+  // A frame that is too long can lose a step, and the end panel comes a little after the end.
+  const most = planned * 1.25 + 5;
+  const last = now() + LAST_LIMIT;
+  for (;;) {
+    // In this order: the round had all this time to end.
+    const seconds = await played();
+    if (await ended()) return;
+    if (seconds > most) throw new Error(`The rules end the round after ${planned.toFixed(1)} s, and it goes on after ${seconds.toFixed(1)} s of play`);
+    if (now() > last) throw new Error(`The browser has only shown ${seconds.toFixed(1)} s of play in ${LAST_LIMIT / 1000} s`);
+    await wait(LOOK_EVERY);
+  }
+}
+
 /** With the keyboard: Enter launches straight ahead, and no key is held after it. */
 export const keyboardPlanOf = (seed: number): PlannedRound => best(TRIPS.map((trip) => drift(seed, trip, 'hand', null)));

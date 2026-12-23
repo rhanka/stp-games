@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedOf } from '../../../e2e/seed';
 import { createRandom } from '../../core/random';
 import { createSession } from '../../core/session';
-import { keyboardPlanOf, planOf, type PlannedRound } from './fullRound';
+import { followDrift, keyboardPlanOf, LAST_LIMIT, LONGEST_FRAME, planOf, type PlannedRound } from './fullRound';
 import module from './index';
 import { VIEW } from './layout';
 
@@ -34,6 +34,33 @@ function follow(seed: number, vue: string, plan: PlannedRound, launch: (session:
   return { outcome: game.outcome.value, seconds };
 }
 
+/** Plays the launch of the plan in a browser that draws `pace` pictures per second, then follows it as the script does. */
+async function watch(seed: number, pace: number, broken = false) {
+  const plan = planOf(seed);
+  const session = createSession(module, { seed: () => seed });
+  session.start({ ...optionsOf(plan), vue: '3d' });
+  const at = { x: plan.x * VIEW.width, y: plan.y * VIEW.height };
+  session.input({ type: 'pointer', phase: 'down', ...at });
+  session.input({ type: 'pointer', phase: 'up', ...at });
+  let clock = 0;
+  let played = 0;
+  await followDrift({
+    played: async () => played,
+    ended: async () => session.state.value.phase === 'ended',
+    async wait(milliseconds) {
+      const frames = pace > 0 ? Math.max(1, Math.round((milliseconds / 1000) * pace)) : 0;
+      for (let i = 0; i < frames; i++) {
+        if (!broken) session.tick(1 / pace);
+        played += Math.min(1 / pace, LONGEST_FRAME);
+      }
+      clock += frames > 0 ? (frames / pace) * 1000 : milliseconds;
+    },
+    now: () => clock,
+  }, plan.seconds);
+  const state = session.state.value;
+  return { message: state.phase === 'ended' && state.outcome.message, expected: plan.outcome, seconds: clock / 1000, planned: plan.seconds };
+}
+
 const seeds = [seedOf('full round › asteroides'), seedOf('small › asteroides in 3D') + 3, ...Array.from({ length: 12 }, (_, i) => i * 7919)];
 
 describe('full round of the browser test', () => {
@@ -62,6 +89,20 @@ describe('full round of the browser test', () => {
       expect(outcome?.message, `seed ${seed}`).toBe(plan.outcome);
       expect(seconds).toBeLessThan(30);
     }
+  });
+
+  it.each([60, 11, 10.3, 7, 3, 1])('ends in the script too, in a browser that draws %d pictures per second', async (pace) => {
+    for (const seed of seeds.slice(0, 5)) {
+      const { message, expected, seconds, planned } = await watch(seed, pace);
+      expect(message, `seed ${seed}`).toBe(expected);
+      if (pace < 5) expect(seconds).toBeGreaterThan(planned * 2);
+    }
+  });
+
+  it('fails on a round that does not end, after the time of the rules, and on a browser that shows nothing any more', async () => {
+    await expect(watch(seeds[0], 60, true)).rejects.toThrow(/goes on after/);
+    await expect(watch(seeds[0], 2, true)).rejects.toThrow(/goes on after/);
+    await expect(watch(seeds[0], 0)).rejects.toThrow(`in ${LAST_LIMIT / 1000} s`);
   });
 
   it('sees that the round is not the one of the seed, or that the tug went elsewhere', () => {
