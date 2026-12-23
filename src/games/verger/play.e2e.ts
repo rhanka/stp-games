@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
+import { answers, gameClock, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 import { unlessEnded } from '../../../e2e/touch';
+import { tied } from '../../core/words';
+import { fr } from './texts';
 
 /**
  * Level 1 is a 6 x 7 rectangle with three kinds of fruit and a small harvest
@@ -21,46 +23,66 @@ const centre = (col: number, row: number): [number, number] => [
   (ORIGIN_Y + (row + 0.5) * CELL) / VIEW_H,
 ];
 
-const PAIRS: [number, number, number, number][] = [];
-for (let r = 0; r < ROWS; r++) {
-  for (let c = 0; c < COLS - 1; c++) PAIRS.push([c, r, c + 1, r]);
-  for (let c = 0; c < COLS; c++) PAIRS.push([c, r, c, Math.min(ROWS - 1, r + 1)]);
-}
-const uniquePairs = PAIRS.filter((pair, i) => {
-  const [a, b, c, d] = pair;
-  return !(a === c && b === d) && PAIRS.findIndex((p) => p[0] === a && p[1] === b && p[2] === c && p[3] === d) === i;
-});
+type Cell = readonly [col: number, row: number];
+type Pair = readonly [Cell, Cell];
+/** Each fruit with the one on its right, then with the one below. */
+const PAIRS: readonly Pair[] = Array.from({ length: COLS * ROWS }, (_, cell): Cell => [cell % COLS, Math.floor(cell / COLS)]).flatMap(([col, row]) => [
+  ...(col < COLS - 1 ? [[[col, row], [col + 1, row]]] as const : []),
+  ...(row < ROWS - 1 ? [[[col, row], [col, row + 1]]] as const : []),
+]);
+
+/** Pairs for the whole round: 200 simulated ones took 22 usually, and 52 at most. The game waits for the player, so its round is not limited by its time. */
+const MOST_PAIRS = 80;
+/** What the status says of the round when it has nothing else to say: the moves that are left, then the harvest. */
+const MOVES = /^(\d+) coups?\b/;
+const [SELECTED, INVALID, HINT] = [fr.msgSelected, fr.msgInvalid, fr.msgHint].map(tied);
+/** Seconds of play from the answer to a good pair to the end of its fall, when nothing else follows. The game says so when there is more. */
+const FALL = 0.6;
 
 /**
- * Pairs for the whole round: 200 simulated ones took 53 usually, and 117 at most. The game waits for the player, so its round is not limited by its
- * time: a slow runner would reach that limit with a game that is right.
+ * Tries the neighbouring pairs in turn until the orchard is gathered. The game answers each touch in its status, and the script waits for this answer: a touch
+ * that is lost fails, even when the round could be won without it.
  */
-const MOST_PAIRS = 160;
-
-/** Two players' worth of patience: tap each neighbouring pair in turn until the orchard is gathered. */
-const play: PlayFullRound = async ({ page, choose, start, tap }) => {
+const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   test.setTimeout(TEST_LIMIT);
   await choose('2D');
   await start();
   const end = page.locator('.end');
-  let attempts = 0;
-  const look = limitPlay(await gameClock(page), Infinity, { about: () => ` and ${attempts - 1} pairs` });
-  for (let cycle = 0; attempts < MOST_PAIRS; cycle++) {
-    const offset = (cycle * 17) % uniquePairs.length;
-    const ordered = [...uniquePairs.slice(offset), ...uniquePairs.slice(0, offset)];
-    for (const [c1, r1, c2, r2] of ordered) {
-      if (attempts++ >= MOST_PAIRS) break;
-      if (await look(() => end.isVisible())) break;
-      const [x1, y1] = centre(c1, r1);
-      const [x2, y2] = centre(c2, r2);
-      // A long fall can end the round after the last look, and before either tap: the result is judged below.
-      await unlessEnded(tap(x1, y1));
-      await unlessEnded(tap(x2, y2));
-      // Let the swap, the gathering and the fall finish before the next pair.
-      await page.waitForTimeout(480);
-      if (await end.isVisible()) break;
-    }
-    if (await end.isVisible()) break;
+  const clock = await gameClock(page);
+  const until = answers(clock, (milliseconds) => page.waitForTimeout(milliseconds));
+  const read = async () => tied((await status.textContent())?.trim() ?? '');
+  let said = '';
+  let over = false;
+  /** Waits for what the game says, or for the end of the round. */
+  const hear = (isAnswer: () => boolean | Promise<boolean>) => until(async () => {
+    over = await end.isVisible();
+    said = over ? '' : await read();
+    return over || isAnswer();
+  });
+  // A long fall can end the round just before the tap: the result is judged below.
+  const touch = ([col, row]: Cell) => unlessEnded(tap(...centre(col, row)));
+  const movesIn = (text: string) => Number(MOVES.exec(text)?.[1] ?? NaN);
+  let moves = movesIn(await read());
+
+  let waiting: Pair[] = [];
+  /** The fruit that the game keeps chosen after a pair that lines up nothing. A touch beside it would be another pair. */
+  let kept: Cell | null = null;
+  const isFar = ([col, row]: Cell) => !kept || Math.abs(col - kept[0]) + Math.abs(row - kept[1]) > 1;
+  for (let count = 0; count < MOST_PAIRS && !over; count++) {
+    if (!waiting.some(([one]) => isFar(one))) waiting = [...waiting, ...PAIRS];
+    const [[one, other]] = waiting.splice(waiting.findIndex(([first]) => isFar(first)), 1);
+    await touch(one);
+    await hear(() => said === SELECTED);
+    if (over) break;
+    // The pair is refused, or it costs a move. The first of the two sentences can also leave by itself: that is no answer, nor is the hint of the game.
+    await touch(other);
+    await hear(() => said === INVALID || movesIn(said) < moves || !(MOVES.test(said) || [SELECTED, HINT].includes(said)));
+    kept = said === INVALID ? one : null;
+    if (kept || over) continue;
+    moves--;
+    // A touch during the fall follows its fruit to another place: the next one waits.
+    const from = await clock.played();
+    await hear(async () => MOVES.test(said) && await clock.played() >= from + FALL);
   }
   await expect(end, `No end after ${MOST_PAIRS} pairs`).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true }), 'the round was not won').toBeVisible();

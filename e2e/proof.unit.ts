@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { checkedOut, type Commit, decide, gitHub, type GitHub, type Job, type Pull, type Run, siteOf, type Wanted } from './proof';
+import { type Commit, decide, gitHub, type GitHub, type Job, patient, type Pull, reasonOf, type Run, toldBy, type Wanted } from './proof';
 import type { Change } from './selection';
 
 const sha = (letter: string) => letter.repeat(40);
 const [commit, base, head, merge, tree, other] = ['c', 'b', 'a', 'e', 'd', 'f'].map(sha);
 const site = '1'.repeat(64);
 const repository = 'rhanka/stp-games';
-const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], short: [], untested: [], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
+const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], short: [], untested: (one) => (one === base ? [] : null), site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
 
 const run: Run = {
   id: 1, html_url: `https://github.com/${repository}/actions/runs/1`, path: '.github/workflows/ci.yml', event: 'pull_request', head_branch: 'feature',
@@ -24,14 +24,14 @@ const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)
 /** The log of a job, as GitHub gives it. */
 const time = '2026-12-23T15:17:25.0164824Z ';
 const log = (tested: string, played = site, number = 7) => ['\uFEFF##[group]Runner Image', `[command]/usr/bin/git checkout --progress --force refs/remotes/pull/${number}/merge`,
-  '[command]/usr/bin/git log -1 --format=%H', tested, 'Run node scripts/site.mjs', `Site ${played}`, '']
-  .map((line, i) => (i === 0 ? line.replace('\uFEFF', `\uFEFF${time}`) : time + line)).join('\r\n');
+  '[command]/usr/bin/git log -1 --format=%H', tested, 'Run node scripts/site.mjs', `Site ${played}`, '  12 passed (2.0m)', 'Post job cleanup.', 'Cleaning up orphan processes', '']
+  .map((line, i) => (i === 0 ? line.replace('\uFEFF', `\uFEFF${time}`) : line && time + line)).join('\r\n');
 const merged: Commit = { tree: { sha: tree }, parents: [{ sha: base }, { sha: head }], verification: { verified: true } };
 
-interface World { runs?: Run[]; jobs?: Job[]; logs?: (job: Job) => string; merge?: Partial<Commit>; pulls?: Pull[]; twins?: Pull[] }
-function proof({ runs = [run], jobs = full, logs = () => log(merge), merge: change, pulls = [pull], twins = [pull] }: World = {}, more: Partial<Wanted> = {}) {
+interface World { runs?: Run[]; jobs?: Job[]; jobsOf?: Record<number, Job[]>; logs?: (job: Job) => string; merge?: Partial<Commit>; pulls?: Pull[]; twins?: Pull[] }
+function proof({ runs = [run], jobs = full, jobsOf = {}, logs = () => log(merge), merge: change, pulls = [pull], twins = [pull] }: World = {}, more: Partial<Wanted> = {}) {
   const github: GitHub = {
-    runs: (sha) => runs.filter((one) => one.head_sha === sha), jobs: () => jobs, log: logs,
+    runs: (sha) => runs.filter((one) => one.head_sha === sha), jobs: ({ id }) => jobsOf[id] ?? (id === run.id ? jobs : []), log: logs,
     commit: (sha) => (sha === merge ? { ...merged, ...change } : { ...merged, tree: { sha: other } }),
     pullsOf: () => pulls, pullsFrom: () => twins,
   };
@@ -51,12 +51,18 @@ test('a run of main proves nothing by itself: it may have been asked for some ga
 test('trees are compared, not commits: main that moved after the test, or a merge changed by hand, proves nothing', () => {
   expect(proof({ merge: { tree: { sha: other } } })).toContain('tested another tree');
   expect(proof({}, { tree: other })).toContain('tested another tree');
-  // The same tree in the end, but the unit tests were chosen by comparison with another commit.
-  expect(proof({ merge: { parents: [{ sha: other }, { sha: head }] } })).toContain('another commit of main');
+  expect(proof({ merge: { parents: [{ sha: other }, { sha: head }] } })).toContain('cannot be read');
 });
 
 test('the unit tests of a game that changed in an earlier pull request are not proved by this one', () => {
-  expect(proof({}, { untested: ['paires'] })).toContain('did not run the unit tests of paires');
+  expect(proof({}, { untested: () => ['paires'] })).toContain('did not run the unit tests of paires');
+});
+
+test('a branch that holds another one, merged before it: its run compared with an older commit of main, and tested the same tree', () => {
+  // Pull request 88, on top of 87: the tree is the one of the release, so all depends on the unit tests that this comparison asked for.
+  const older = { merge: { parents: [{ sha: other }, { sha: head }] } };
+  expect(proof(older, { untested: (one) => (one === other ? [] : null) })).toBe(1);
+  expect(proof(older, { untested: (one) => (one === other ? ['briques'] : []) })).toContain('did not run the unit tests of briques');
 });
 
 test('the tested commit is the merge that GitHub made of this pull request', () => {
@@ -135,6 +141,18 @@ test('a red or repeated run, of main or of the pull request, refuses the green o
   expect(proof({ runs: [] })).toBeTypeOf('string');
 });
 
+test('a failed job counts, even while its run goes on or once it was cancelled', () => {
+  // The job `browser` sums up the others: it fails in every run that is cancelled, and says nothing more.
+  for (const one of [run, main]) {
+    for (const conclusion of [null, 'cancelled']) {
+      const other = { ...one, id: 3, conclusion };
+      const jobs = (last: string | null): Record<number, Job[]> => ({ 3: [{ id: 31, name: 'play (1, petit-saut)', conclusion: 'success' }, { id: 32, name: 'play (2, serpent,paires)', conclusion: last }, { id: 33, name: 'browser', conclusion: 'failure' }] });
+      for (const red of ['failure', 'timed_out']) expect(proof({ runs: [run, other], jobsOf: jobs(red) }), `${conclusion} ${red}`).toBe(`run 3: the job play (2, serpent,paires) is ${red}`);
+      for (const quiet of ['success', 'cancelled', 'skipped', null]) expect(proof({ runs: [run, other], jobsOf: jobs(quiet) }), `${conclusion} ${quiet}`).toBe(1);
+    }
+  }
+});
+
 test('a run that did not play every game, or with a job that is not green, proves nothing', () => {
   for (const missing of full.filter(({ name }) => /^(check|browser|play)/.test(name))) expect(proof({ jobs: full.filter((one) => one !== missing) }), missing.name).toBeTypeOf('string');
   for (const one of full) for (const conclusion of ['skipped', 'failure', null]) expect(proof({ jobs: full.map((job) => (job === one ? { ...job, conclusion } : job)) }), one.name).toBeTypeOf('string');
@@ -163,11 +181,40 @@ test('every job must have played the same commit and the same build as the relea
 });
 
 test('a line written later in the log changes nothing to the commit; two builds are none', () => {
-  expect(checkedOut(log(merge) + log(other, site, 8))).toEqual({ commit: merge, pull: 7 });
-  expect(checkedOut(log('not a commit') + log(other))).toBeNull();
-  expect(checkedOut(log(commit).replace('refs/remotes/pull/7/merge', 'refs/remotes/origin/main'))).toBeNull();
-  expect(siteOf(log(merge))).toBe(site);
-  expect(siteOf(log(merge) + log(merge, '2'.repeat(64)))).toBeNull();
+  expect(toldBy(log(merge))).toEqual({ commit: merge, pull: 7, site });
+  expect(toldBy(log(merge) + log(other, site, 8))).toEqual({ commit: merge, pull: 7, site: null });
+  expect(toldBy(log('not a commit') + log(other))).toBeNull();
+  expect(toldBy(log(commit).replace('refs/remotes/pull/7/merge', 'refs/remotes/origin/main'))).toBeNull();
+  expect(toldBy(log(merge) + log(merge, '2'.repeat(64)))!.site).toBeNull();
+});
+
+test('a log that is cut proves nothing, wherever it is cut', () => {
+  const whole = log(merge);
+  const lines = whole.split('\r\n');
+  expect(toldBy(`${whole}${time}Terminate orphan process: pid (2146) (node)\r\n`)).toEqual({ commit: merge, pull: 7, site });
+  for (let count = 0; count < lines.length - 1; count++) {
+    const cut = lines.slice(0, count).join('\r\n');
+    expect(toldBy(cut), `${count} lines`).toBeNull();
+    expect(proof({ logs: ({ id }) => (id === 3 ? cut : whole) }), `${count} lines`).toContain('in a whole log');
+  }
+  const after = lines.findIndex((line) => line.includes('Site ')); // right after the build
+  expect(proof({ logs: () => lines.slice(0, after + 1).join('\r\n') })).toContain('in a whole log');
+  expect(toldBy(`${whole}${time}another line\r\n`)).toBeNull();
+});
+
+test('the lines of a log count in their order only', () => {
+  const lines = log(merge).split('\r\n');
+  const at = (part: string) => lines.findIndex((line) => line.includes(part));
+  const [checkout, asked, built, over] = [at('git checkout'), at('git log'), at('Site '), at('orphan')];
+  const moved = (from: number, count: number, to: number) => {
+    const rest = lines.toSpliced(from, count);
+    return rest.toSpliced(to > from ? to - count : to, 0, ...lines.slice(from, from + count)).join('\r\n');
+  };
+  expect(toldBy(moved(asked, 2, checkout)), 'the commit before the checkout').toBeNull();
+  expect(toldBy(moved(checkout, 1, over)), 'the checkout after the build').toBeNull();
+  expect(toldBy(moved(built, 1, checkout))!.site, 'the build before the checkout').toBeNull();
+  expect(proof({ logs: () => moved(asked, 2, checkout) })).toContain('in a whole log');
+  expect(proof({ logs: () => moved(built, 1, checkout) })).toContain('the same build');
 });
 
 /** The answers of the API, by address: a function can throw. */
@@ -197,6 +244,24 @@ test('the whole answers of the API are a proof; anything missing or cut is none,
   // More jobs or runs than the page shows, and a page of pull requests that is full.
   for (const part of ['workflows/ci.yml/runs', '/jobs?']) expect(fromApi(part, (text) => text.replace('"total_count":', '"total_count":1')), part).toContain('not whole');
   expect(fromApi('pulls?state=all', () => JSON.stringify(Array(100).fill(pull)))).toContain('not whole');
+});
+
+test('an answer that fails is asked again, twice, and the reason of GitHub is told', () => {
+  const waits: number[] = [];
+  let asked = 0;
+  const failing = (times: number) => patient((path: string) => {
+    if (asked++ < times) throw new Error('Command failed: gh api repos/x/logs\ngh: Resource not accessible by integration (HTTP 403)\n');
+    return path;
+  }, (milliseconds) => void waits.push(milliseconds));
+  expect(failing(2)('logs')).toBe('logs');
+  expect([asked, waits]).toEqual([3, [2000, 5000]]);
+  asked = 0;
+  expect(() => failing(9)('logs')).toThrow('HTTP 403');
+  expect(asked).toBe(3);
+  // The first line alone hid it in Release 51414201445.
+  asked = 0;
+  expect(decide(wanted, gitHub(failing(99)))).toBe('no proof could be read: Error: Command failed: gh api repos/x/logs gh: Resource not accessible by integration (HTTP 403)');
+  expect(reasonOf('x'.repeat(9999))).toHaveLength(500);
 });
 
 test('CI writes what is read here', () => {

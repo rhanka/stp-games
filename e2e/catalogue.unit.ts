@@ -16,6 +16,12 @@ test.each(ids)('%s has a view3d.ts exactly when it offers the option vue', async
   expect(labels ?? [null]).toEqual(viewsOf(id));
 });
 
+test('the guide names the games whose round is never played to its end', () => {
+  const guide = readFileSync(join(import.meta.dirname, '../docs/VISUAL_QA.md'), 'utf8').replace(/\s+/g, ' ');
+  const [, names] = /games have none today: ([^.]+)\./.exec(guide)!;
+  expect(names.split(/, | and /)).toEqual(ids.filter((id) => !existsSync(scriptOf(id))));
+});
+
 test.each(ids)('the tables hold what %s says of itself', (id) => {
   const { round, known } = readChecks(join(directory, id, 'checks.json'));
   expect(LONG_ROUNDS[id]).toBe(round?.seconds);

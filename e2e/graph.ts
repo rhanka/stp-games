@@ -5,15 +5,18 @@ import { join, posix } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 const TOPS = ['src', 'e2e', 'scripts', 'public', 'docs'];
-const CODE = /\.(tsx?|m?js|css|html)$/;
+export const CODE = /\.(tsx?|m?js|css|html)$/;
 export const isTest = (file: string) => /\.(test|unit)\.tsx?$/.test(file);
 export const gameOf = (file: string) => /^src\/games\/([^/]+)\/./.exec(file)?.[1];
 
-/** Every file that another one can name, from the root of the project. */
+/** At the root of the project, what the build and the tests start from. */
+const ROOTS = /^(index\.html|(vite|playwright.*)\.config\.ts)$/;
+/** Whether another file can name this one, from the root of the project. */
+export const isListed = (file: string) => TOPS.some((top) => file.startsWith(`${top}/`)) || ROOTS.test(file);
 export const listFiles = (): string[] => [
   ...TOPS.flatMap((top) => readdirSync(join(root, top), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
     .map((entry) => posix.join(top, posix.relative(join(root, top), entry.parentPath), entry.name))),
-  ...readdirSync(root).filter((file) => /^(index\.html|(vite|playwright.*)\.config\.ts)$/.test(file)),
+  ...readdirSync(root).filter((file) => ROOTS.test(file)),
 ].sort();
 export const readText = (file: string) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : '');
 
@@ -63,8 +66,25 @@ export function graphOf(files: readonly string[], read: (file: string) => string
     }
     own.delete(file);
   }
+  return graphFrom(uses);
+}
+
+/** What was used before a change, or is after it: the removal of a file, or of its import, still counts for those that used it. */
+export function together(...graphs: readonly Graph[]): Graph {
+  const uses = new Map<string, Map<string, 'name' | 'pattern'>>();
+  for (const graph of graphs) {
+    for (const [file, own] of graph.uses) {
+      const all = uses.get(file) ?? new Map<string, 'name' | 'pattern'>();
+      uses.set(file, all);
+      for (const [other, how] of own) if (all.get(other) !== 'name') all.set(other, how);
+    }
+  }
+  return graphFrom(uses);
+}
+
+function graphFrom(uses: Graph['uses']): Graph {
   const reach: Graph['reach'] = (from, stop = () => false) => {
-    const seen = new Set([...from].filter((file) => known.has(file)));
+    const seen = new Set([...from].filter((file) => uses.has(file)));
     // A set goes on over what is added to it.
     for (const file of seen) for (const [next, how] of uses.get(file)!) if (!stop(next, file, how)) seen.add(next);
     return seen;
@@ -74,7 +94,6 @@ export function graphOf(files: readonly string[], read: (file: string) => string
 
 /** Who uses each file, once the site is built and played. Unit tests are left out: they never reach the browser. */
 export interface Users {
-  readonly files: ReadonlySet<string>;
   /** The files that each game runs: its code, its parts, its script. */
   readonly games: ReadonlyMap<string, ReadonlySet<string>>;
   /** Behind every game: the page, its build, and what plays all the games. */
@@ -89,18 +108,29 @@ export interface Users {
 export const PLAYERS = ['games.spec.ts', 'short.spec.ts', 'ergonomics.spec.ts', 'visual/visual.qa.ts'].map((file) => `e2e/${file}`);
 const CHOOSERS = ['plan.ts', 'units.ts', 'proof.ts', 'published.ts'].map((file) => `e2e/${file}`);
 
+/**
+ * Shared files that the graph does not reach, because no run of the CI has anything of them in its browser: types alone, what only unit tests use, licences, the
+ * page of the report, and the measures of a wide screen, which are taken by hand. Any other file that it does not reach plays every game: a use that the graph misses must never pass for no use at all.
+ * In one text: a path alone between quotes would be a use of the file by this one.
+ */
+export const UNSEEN: ReadonlySet<string> = new Set(`
+  e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.wide.config.ts
+  src/audio/testing.ts src/audio/worlds/render.ts src/ergo/approximate.ts src/gl3d/board/events.ts src/gl3d/testContext.ts src/gl3d/testFill.ts
+  src/gl3d/testing.ts src/gl3d/types.ts src/pwa/testSite.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
+  src/shell/fonts/gabarito-LICENSE.txt src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
+`.trim().split(/\s+/));
+
 export function usersOf(graph: Graph, ids: readonly string[]): Users {
   const files = [...graph.uses.keys()];
   // The shell, the build and the tests go through all the games by a pattern: that is the catalogue. A game named by its path is a true use.
   const stop = (file: string, by: string, how: 'name' | 'pattern') => isTest(file) || (how === 'pattern' && gameOf(file) !== undefined && gameOf(by) === undefined);
   const specs = files.filter((file) => /^e2e\/[^/]+\.spec\.ts$/.test(file) && !PLAYERS.includes(file));
+  const everywhere = graph.reach(['index.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.visual.config.ts', ...PLAYERS], stop);
+  // What the page loads of each game, by these patterns: its index.ts, its parts, what comes later, its story. Then its script, by its name.
+  const loaded = [...everywhere].flatMap((by) => [...graph.uses.get(by)!].filter(([file, how]) => stop(file, by, how) && !isTest(file)).map(([file]) => file));
   return {
-    files: new Set(files),
-    games: new Map(ids.map((id) => {
-      const own = `src/games/${id}/`;
-      return [id, graph.reach(files.filter((file) => file.startsWith(own) && /^(index\.ts|play\.e2e\.ts|parts\/[^/]+\.ts)$/.test(file.slice(own.length))), stop)];
-    })),
-    everywhere: graph.reach(['index.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.visual.config.ts', ...PLAYERS], stop),
+    games: new Map(ids.map((id) => [id, graph.reach([`src/games/${id}/play.e2e.ts`, ...loaded.filter((file) => gameOf(file) === id)], stop)])),
+    everywhere,
     once: graph.reach(specs, stop),
     choosing: graph.reach(CHOOSERS, stop),
   };

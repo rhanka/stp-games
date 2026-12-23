@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { type GameShape, PARALLEL } from './cost';
-import { graphOf, type Users, usersOf } from './graph';
+import { graphOf, readUsers, together, type Users, usersOf } from './graph';
 import { seedOf } from './seed';
 import { type Change, playedBy, QUICK_SECONDS, REPRESENTATIVES, requested, select, split, toPlay, WITNESS } from './selection';
 
@@ -12,7 +12,7 @@ const ids = ['a-sa-place', 'aligne-4', 'asteroides', 'briques', 'cascade', 'pair
 const project: Record<string, string> = {
   'index.html': '<script src="./src/main.tsx"></script>',
   'src/main.tsx': "import './core/input'; import { games } from './shell/games';",
-  'src/shell/games.ts': "import.meta.glob('../games/*/index.ts');",
+  'src/shell/games.ts': "import.meta.glob(['../games/*/index.ts', '../games/*/parts/*.ts', '../games/*/later.ts', '../games/*/scenario.json']);",
   'src/core/input.ts': '', 'src/gl/wood.ts': '', 'src/gl3d/cards.ts': "import type { Mark } from './types';", 'src/gl3d/types.ts': '', 'src/gl/color.ts': '', 'src/core/spare.ts': '',
   'vite.config.ts': "import './src/pwa/plugin.ts'; const include = ['src/**/*.test.ts'];", 'src/pwa/plugin.ts': "readFile(`${root}/src/pwa/sw.js`)", 'src/pwa/sw.js': '',
   'playwright.config.ts': '', 'playwright.visual.config.ts': '',
@@ -24,6 +24,7 @@ const project: Record<string, string> = {
   'src/games/serpent/index.ts': "import '../../gl/color'; import '../cascade/rules'; import '../../gl/wood';",
   'src/games/paires/parts/one.ts': "import '../../../gl3d/cards';",
   'src/games/paires/play.e2e.ts': "import '../../gl/wood';",
+  'src/games/cascade/later.ts': "import '../../gl/late';", 'src/gl/late.ts': '',
 };
 const users: Users = usersOf(graphOf(Object.keys(project), (file) => project[file]), ids);
 const others = ids.filter((id) => !REPRESENTATIVES.includes(id));
@@ -43,6 +44,7 @@ test('a file that some games share plays them whole, and no other', () => {
   const play = (...files: string[]) => select(ids, change(...files), users);
   expect(play('src/gl/wood.ts')).toEqual({ games: ['paires', 'serpent', WITNESS], short: [], reports: [], reason: 'changed: src/gl/wood.ts for paires, serpent; and the witness' }); // one by its script
   expect(play('src/gl3d/cards.ts').games).toEqual(['paires', WITNESS]); // through a part
+  expect(play('src/gl/late.ts').games).toEqual(['cascade', WITNESS]); // through what comes later
   expect(play('src/games/cascade/rules.ts').games).toEqual(['cascade', 'serpent', WITNESS]); // a game that another one uses
   expect(play('src/gl/wood.ts', 'src/games/briques/rules.ts').games).toEqual(['briques', 'paires', 'serpent', WITNESS]);
 });
@@ -56,6 +58,22 @@ test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/pwa/p
     expect(both.short).toEqual(others.filter((id) => id !== 'briques'));
   });
 
+test('a file that was removed plays the games that used it before', () => {
+  const before = { ...project, 'src/core/old.ts': '', 'src/games/briques/index.ts': "import '../../core/old';", 'docs/old.md': '', 'src/games/cascade/rules.ts': "read('docs/old.md')" };
+  const both = usersOf(together(graphOf(Object.keys(project), (file) => project[file]), graphOf(Object.keys(before), (file) => before[file as keyof typeof before])), ids);
+  expect(select(ids, change('src/core/old.ts'), both)).toMatchObject({ games: ['briques', WITNESS], short: [] });
+  expect(select(ids, change('docs/old.md'), both).games).toEqual(['cascade', 'serpent', WITNESS]);
+  expect(select(ids, change('src/core/old.ts'), users).games).toEqual(ids); // without what was there before
+});
+
+test('on the real project: what the build reads to make the cards in each language is behind every game', () => {
+  const real = readUsers(ids);
+  for (const file of ['src/shell/build/catalogue.en.ts', 'src/shell/build/catalogue.ts', 'src/core/english.ts']) {
+    const { games, short } = select(ids, change(file), real);
+    expect([...games, ...short].sort(), file).toEqual(ids);
+  }
+});
+
 test('the reports are for the games whose own files changed, and for those of the four that a shared file plays', () => {
   const reports = (...files: string[]) => select(ids, change(...files), users).reports;
   expect(reports('src/games/briques/rules.ts')).toEqual(['briques']); // not the witness
@@ -66,13 +84,13 @@ test('the reports are for the games whose own files changed, and for those of th
   expect(select(ids, change('src/gl/wood.ts'), shared)).toMatchObject({ games: ['asteroides', 'paires', 'serpent', WITNESS], reports: ['asteroides'] });
 });
 
-test.each(['e2e/voice.spec.ts', 'e2e/ear.ts', 'src/gl3d/types.ts', 'src/core/spare.ts'])('a change of %s, which no game runs, plays the witness with the shared tests', (file) => {
+test.each(['e2e/voice.spec.ts', 'e2e/ear.ts', 'src/gl3d/types.ts'])('a change of %s, which no game runs, plays the witness with the shared tests', (file) => {
   expect(select(ids, change(file), users).games).toEqual([WITNESS]);
   expect(select(ids, change(file), users).short).toEqual([]);
 });
 
 test.each([
-  'src/new/file.ts', 'src/core/removed.ts', 'src/core/input.test.helper.ts', 'vite.test.ts', 'e2e/plan.ts', 'e2e/selection.ts', 'e2e/proof.ts', 'e2e/published.ts', 'e2e/unknown.ts',
+  'src/new/file.ts', 'src/core/spare.ts', 'src/core/removed.ts', 'src/core/input.test.helper.ts', 'vite.test.ts', 'e2e/plan.ts', 'e2e/selection.ts', 'e2e/proof.ts', 'e2e/published.ts', 'e2e/unknown.ts',
   'scripts/release.mjs', 'package.json', 'package-lock.json', 'tsconfig.json', '.nvmrc', '.github/workflows/ci.yml', '.gitignore',
   'unknown', 'other/README.md', 'src/games/README.md', 'src/games/shared.ts', 'src/games/removed/index.ts',
 ])('a change of %s plays every game', (file) => {

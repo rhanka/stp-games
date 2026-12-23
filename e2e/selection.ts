@@ -1,6 +1,6 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
 import { checkOf, fits, type GameShape, PARALLEL, playSeconds, reportsOf, type Step, STEP_LIMITS, STEPS, sum, type Unit, type View, wallOf } from './cost.ts';
-import { gameOf, type Users } from './graph.ts';
+import { gameOf, UNSEEN, type Users } from './graph.ts';
 
 /**
  * Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. A game with one view and
@@ -15,7 +15,7 @@ export const REPRESENTATIVES: readonly string[] = [WITNESS, 'a-sa-place', 'align
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
 export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
-/** Read by nobody in the browser: the documents, and the unit tests themselves, which always all run. */
+/** Read by nobody in the browser, unless the graph says so: the documents, and the unit tests themselves, which always all run. */
 const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)/;
 /**
  * Files that may change their version alone, for a release: every other change since the last published version is seen beside it.
@@ -122,8 +122,9 @@ export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|
  * - a file that some games share plays these games whole;
  * - a file behind every game, such as the shell, plays the REPRESENTATIVES whole, and gives each other game the short check;
  * - the reports are for the games whose own files changed, and for those of the REPRESENTATIVES that a shared file plays;
- * - what chooses or proves, a dependency, a workflow, a file that is not known, or no comparison: every game, whole.
- * `changes` is null when there is no comparison.
+ * - what chooses or proves, a dependency, a workflow, a file that the graph does not reach, or no comparison: every game, whole. Only the files of UNSEEN
+ *   are known to have no effect.
+ * `changes` is null when there is no comparison. `users` holds the uses before the changes and after them: see compare in changes.ts.
  */
 export function select(ids: readonly string[], changes: readonly Change[] | null, users: Users): Selection {
   const every = (why: string): Selection => ({ games: [...ids], short: [], reports: [...ids], reason: `every game: ${why}` });
@@ -134,7 +135,7 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
   let common: string | null = null;
   for (const change of changes) {
     const { file } = change;
-    if (HARMLESS.test(file) || onlyVersion(change)) continue;
+    if (onlyVersion(change)) continue;
     const id = gameOf(file);
     if (users.choosing.has(file) || (id !== undefined && !ids.includes(id))) return every(`${file} changed`);
     const own = ids.filter((game) => game === id || users.games.get(game)!.has(file));
@@ -146,7 +147,7 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
       }
       const text = id && own.length === 1 ? id : `${file} for ${own.join(', ')}`;
       if (!why.includes(text)) why.push(text);
-    } else if (!users.once.has(file) && !(/^(src|e2e)\//.test(file) && users.files.has(file))) return every(`${file} changed`);
+    } else if (!HARMLESS.test(file) && !users.once.has(file) && !UNSEEN.has(file)) return every(`${file} changed`);
   }
   if (common !== null) {
     for (const game of REPRESENTATIVES) {

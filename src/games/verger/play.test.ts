@@ -1,50 +1,24 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import type { FullRound } from '../../../e2e/play';
-import { RoundEnded } from '../../../e2e/touch';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { simulate } from '../../../e2e/simulate';
+import game from './index';
 import play from './play.e2e';
 
-// The script only asks whether something is visible.
-vi.mock('@playwright/test', () => ({
-  test: { setTimeout: () => {} },
-  expect: (target: { isVisible(): Promise<boolean> }, message: string) => ({
-    toBeVisible: async () => {
-      if (!(await target.isVisible())) throw new Error(message);
-    },
-  }),
-}));
-
+vi.mock('@playwright/test', async () => (await import('../../../e2e/simulate')).playwright);
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
-/** A round that ends just before the tap number `last`, which the driver then refuses. */
-async function playUntil(last: number, title: string, refusal: Error = new RoundEnded()) {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  let taps = 0;
-  const ended = () => taps >= last;
-  const began = Date.now();
-  const page = {
-    evaluateHandle: async () => ({ evaluate: async () => (Date.now() - began) / 1000 }),
-    locator: () => ({ isVisible: async () => ended() }),
-    getByRole: (_role: string, { name }: { name: string }) => ({ isVisible: async () => ended() && name === title }),
-    waitForTimeout: async (ms: number) => void vi.advanceTimersByTime(ms),
-  };
-  const tap = async () => {
-    taps++;
-    if (ended()) throw refusal;
-  };
-  const error = await play({ page, choose: async () => {}, start: async () => {}, tap } as unknown as FullRound)
-    .then(() => '', (thrown: Error) => thrown.message);
-  return { error, taps };
-}
-
-it.each([5, 6])('wins when the round ends between the look and the tap %i', async (last) => {
-  expect(await playUntil(last, 'Gagné !')).toEqual({ error: '', taps: 6 });
+it('wins on every seed, and fails when the round is not won', async () => {
+  for (let seed = 1; seed <= 40; seed++) await simulate(game, play, seed);
+  await expect(simulate(game, play, 1, { lost: true })).rejects.toThrow('the round was not won');
 });
 
-it('stops at once and fails when that round is not won, or when the tap fails for another reason', async () => {
-  expect(await playUntil(5, 'Pas cette fois')).toEqual({ error: 'the round was not won', taps: 6 });
-  expect(await playUntil(5, 'Gagné !', new Error('it fell on a link'))).toEqual({ error: 'it fell on a link', taps: 5 });
+it('sees the touches that are lost, even in a round that could be won without them', async () => {
+  // With the first five touches of every ten lost, the former script won this round after 155 pairs.
+  await expect(simulate(game, play, 1804174910, { drop: (touch) => touch % 10 >= 1 && touch % 10 <= 5 })).rejects.toThrow('No answer after 8 s of play, answer 1 of the game');
 });
 
-it('says that the round has no end after enough pairs, whatever the time of each one', async () => {
-  expect(await playUntil(Infinity, '')).toEqual({ error: 'No end after 160 pairs', taps: 320 });
+it.each([1, 7, 1804174910])('sees a single touch that is lost, whichever it is: seed %i', async (seed) => {
+  const { touches } = await simulate(game, play, seed);
+  // The last one can come while the winning fall ends: the game needs it no more.
+  for (let lost = 1; lost < touches; lost++) await expect(simulate(game, play, seed, { drop: (touch) => touch === lost }), `touch ${lost}`).rejects.toThrow('No answer after 8 s of play');
 });

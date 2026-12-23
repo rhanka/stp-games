@@ -3,16 +3,20 @@
 // STEPS: the parts that the jobs run, separated by commas, for example `check`; empty for all.
 import { appendFileSync } from 'node:fs';
 import { ids, shapeOf } from './catalogue.ts';
-import { changesOf } from './changes.ts';
+import { compare } from './changes.ts';
 import { runSeconds, STEPS } from './cost.ts';
-import { readUsers } from './graph.ts';
+import { usersOf } from './graph.ts';
 import { requested, select, split } from './selection.ts';
 
 const odd = ids.filter((id) => !/^[a-z0-9-]+$/.test(id));
 if (odd.length > 0) throw new Error(`Directory names must match [a-z0-9-]+: ${odd.join(', ')}`);
 
 const asked = requested(process.env.GAMES, ids);
-const { games, short, reports, reason } = asked ? { games: asked, short: [], reports: asked, reason: 'asked for by name' } : select(ids, changesOf(process.env.BASE), readUsers(ids));
+const chosen = () => {
+  const { changes, graph } = compare(process.env.BASE);
+  return select(ids, changes, usersOf(graph, ids));
+};
+const { games, short, reports, reason } = asked ? { games: asked, short: [], reports: asked, reason: 'asked for by name' } : chosen();
 const steps = process.env.STEPS ? process.env.STEPS.split(',').map((name) => {
   const step = STEPS.find((known) => known === name);
   if (!step) throw new Error(`Unknown step: ${name}`);

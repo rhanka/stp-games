@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: a release can use it as a proof, as it uses the run of the pull request.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: it is the only one that plays every game after a merge.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -26,8 +26,8 @@ const noStyle: Plugin = {
 };
 
 type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[] };
-/** A fresh start for each language: a game reads its texts as it is loaded. */
-const SOURCES = { fr: 'catalogue.ts', en: 'catalogue.en.ts' } as const satisfies Record<Language, string>;
+/** A fresh start for each language: a game reads its texts as it is loaded. Whole paths: e2e/graph.ts reads them here. */
+const SOURCES = { fr: 'src/shell/build/catalogue.ts', en: 'src/shell/build/catalogue.en.ts' } as const satisfies Record<Language, string>;
 
 /**
  * Provides the cards and the pictures of the games without their code. The games run here, once for each language, each time the site is built:
@@ -40,7 +40,7 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'withoutBox' | 'behindBox'>>(`${root}/src/shell/build/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'withoutBox' | 'behindBox'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
     return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets] };
   }

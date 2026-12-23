@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { ids } from './catalogue';
-import { gameOf, isTest } from './graph';
+import { compare } from './changes';
+import { gameOf, graphOf, isTest, listFiles, readText, together } from './graph';
 import { WITNESS } from './selection';
 import { filesFor, readGraph, testedBy } from './units';
 
@@ -29,6 +30,29 @@ test.each([
   '.nvmrc', '.github/workflows/ci.yml', 'scripts/site.mjs', 'src/core/removed.ts', 'src/games/removed/index.ts', 'unknown',
 ])('a change of %s runs the unit tests of every game', (file) => {
   expect(tested('src/games/briques/rules.ts', file)).toEqual(ids);
+});
+
+test('a file that was removed runs the tests of the games that used it', () => {
+  // The reference of a table of the pinball, read by tables.test.ts through a pattern.
+  const file = 'docs/design/pinball/tables/alice.mjs';
+  const now = graphOf(listFiles().filter((name) => name !== file), readText);
+  const before = graphOf([...new Set([...listFiles(), file])], readText);
+  expect(testedBy(ids, [{ file }], together(now, before)).games).toEqual(['flipper', WITNESS]);
+  expect(testedBy(ids, [{ file: 'docs/CORE_API.md' }], together(now, before)).games).toEqual([WITNESS]);
+});
+
+test('a shared file that nothing reaches runs the tests of every game, unless it is known to have no effect', () => {
+  const alone = graphOf([...listFiles(), 'src/core/alone.ts'], readText);
+  expect(testedBy(ids, [{ file: 'src/core/alone.ts' }], alone).games).toEqual(ids);
+  expect(testedBy(ids, [{ file: 'src/shell/fonts/gabarito-LICENSE.txt' }], alone).games).toEqual([WITNESS]);
+});
+
+test('the files of a commit are read from git', () => {
+  const { changes, graph: both } = compare('HEAD');
+  expect(changes).toEqual([]);
+  expect(both.uses.has('src/core/input.ts')).toBe(true);
+  expect(compare('no such commit').changes).toBeNull();
+  expect(compare(undefined).changes).toBeNull();
 });
 
 test('without a comparison, the unit tests of every game', () => {

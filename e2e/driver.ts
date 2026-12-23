@@ -14,6 +14,8 @@ const SCREENSHOTS = 'e2e-output/screenshots';
 
 /** Fewer changed pixels than this is noise, not a move. */
 const VISIBLE_CHANGE = 50;
+/** CSS pixels of a side of a part that expectPartsDrawn looks at. */
+const PART = 64;
 
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
@@ -284,6 +286,20 @@ export class Driver {
     }
     const name = `${this.device} › ${this.id}${this.view ? ` in ${this.view}` : ''}`;
     if (longest > SLOW_LOOK) console.log(`${name}: slow look at the canvas ${inSeconds(longest)}`);
+  }
+
+  /**
+   * A few small parts of the box, until one of them is drawn: on a tablet, a look at the whole canvas costs four times as much as on a phone, and reading its
+   * pixels most of the time of the check. Blank everywhere: the game did not draw at its new size.
+   */
+  async expectPartsDrawn(where: string) {
+    const { x, y, width, height } = (await this.board.boundingBox())!;
+    const spots = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75], [0.5, 0.15], [0.5, 0.85], [0.15, 0.5], [0.85, 0.5]];
+    for (const [across, down] of spots) {
+      const clip = { x: x + across * width - PART / 2, y: y + down * height - PART / 2, width: PART, height: PART };
+      if (drawnShare(decodePng(await this.page.screenshot({ clip }))) > 0.005) return;
+    }
+    throw new Error(`${where}: the canvas is blank in ${spots.length} parts of ${PART} px`);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */

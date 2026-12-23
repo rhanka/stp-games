@@ -52,7 +52,8 @@ With a proof, a game is not played again when no file that it uses has changed s
 played whole and the others get the short check. So a slow or red test of one game does not hold another one. What is not seen before such a release:
 
 - a game that breaks another one without any import, in the browser or in its unit tests;
-- a change of a file behind every game that breaks one of the others late in its round, on a desktop or with the keyboard: the short check only opens it by touch and tries a gesture;
+- a change of a file behind every game that breaks one of the others late in its round, on a desktop or with the keyboard: the short check only opens it by touch and tries some gestures, with the pictures in 3D at the level *Fluide*;
+- the end of a round in a browser for the games without a full-round script, which [VISUAL_QA.md](VISUAL_QA.md) names;
 - a test that fails only from time to time, a new version of the browser.
 
 What catches it:
@@ -73,13 +74,13 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | No other pull request ever had the same branch and commit | another target, which could run another workflow |
 | It changes only the site (`src/`, `public/`, `index.html`), documents, unit tests and the version of the project | a change of the workflows, of `e2e/`, `scripts/`, a configuration or a package: such a run would judge itself |
 | A run of `ci.yml` for that pull request, by the event `pull_request` | another workflow, a run on `main` or on demand, which may play some games only |
-| Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit | a partial run, a red run that was started again until it passed |
-| The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs | a log that is missing, cut or expired, jobs that differ |
-| This commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release | `main` moved after the test, a merge finished by hand |
-| The unit tests of every game that changed since the last published version: the pull request reaches all these games by itself, compared with the same commit of `main` | several games merged since the last version |
+| Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit, nor a failed job in one that goes on or was cancelled | a partial run, a red run that was started again until it passed |
+| The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs, in a log that goes in its order to its last line | a log that is missing, cut or expired, jobs that differ |
+| This commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release. A branch can hold another one that was merged before it | `main` received something else after the test, a merge finished by hand |
+| The unit tests of every game that changed since the last published version: the run reached all these games by itself, from the commit of `main` that it compared with | several games merged since the last version |
 | Each game to play in a job that succeeded | a pull request on one game when several were merged since the last version |
 | The same build: every job that plays writes the SHA-256 of the site, whatever its commit (`scripts/site.mjs`), and the release has the same one | another version of Node or of a dependency |
-| Whole answers of the API of GitHub | an error, a list that is cut |
+| Whole answers of the API of GitHub, each asked three times at most | an error, which the summary of the job `proof` gives in the words of GitHub, a list that is cut |
 
 The games to play are chosen after this decision, never before: without a proof, there is no short list.
 

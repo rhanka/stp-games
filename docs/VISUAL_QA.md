@@ -17,24 +17,32 @@ game with the status text and the actions played under them. The table is also i
 | Every day at 07:23 UTC | all, whole |
 | On demand: Actions, CI, *Run workflow* | all, or the ids given, whole |
 
-A game is played **whole** (phone, desktop, each view, a full round), or by the **short check** (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture, writes no error, and has the right size on a phone and on a
-tablet. The pixels of the canvas are looked at on the phone; on the tablet, the place and the proportions of the board, the width of the page and the errors. In a pull request:
+A game is played **whole**, or by the **short check**.
+
+- Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
+  solitaire. No browser test wins or loses a round of those; their rules have unit tests.
+- Short check (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture and writes no error. The same round is played twice on the phone, from the same seed and with the same frames (`e2e/twins.ts`): the canvas must show something else
+  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
+  some small parts of the canvas are looked at: one of them must be drawn. The pictures in 3D have the level *Fluide*.
+
+In a pull request:
 
 | Changed file | Played whole | Short check |
 | --- | --- | --- |
 | In `src/games/<id>/` | this game, and any other one that uses the file | |
 | Shared by some games, such as `src/gl3d/board/` | the games that use it | |
-| Behind every game: the shell, the input, the sound, the build of the page, the driver of the tests | four games, `REPRESENTATIVES` in `e2e/selection.ts` | all the others |
-| Only for the tests run once, such as `e2e/voice.spec.ts`, or used by nothing that runs | | |
-| What chooses or proves (`e2e/plan.ts`, `e2e/proof.ts` and what they import), `scripts/`, a dependency, a configuration, a workflow, a file removed or not known | all | |
-| `docs/`, a `.md` at the root, a unit test, the version of the project alone | | |
+| Behind every game: the shell, the input, the sound, `public/`, the build of the page with `vite.config.ts`, the driver of the tests, the configurations of Playwright | four games, `REPRESENTATIVES` in `e2e/selection.ts` | all the others |
+| Only for the tests run once, such as `e2e/voice.spec.ts`, or in `UNSEEN`, the short list of `e2e/graph.ts`: types, helpers of the unit tests, licences, measures taken by hand | | |
+| What chooses or proves (`e2e/plan.ts`, `e2e/proof.ts` and what they import), `scripts/`, a dependency, `tsconfig.json`, a workflow, and any other file that the graph does not reach | all | |
+| Removed | as before its removal: the games that used it | the same |
+| `docs/`, a `.md` at the root, a unit test, unless something in the browser reads it; the version of the project alone | | |
 
 The films and the [ergonomics checker](ERGONOMICS.md) take over half of the time of a game, and only report. In a pull request they are made for the games whose own files change and, when a shared file changes, for the games of `REPRESENTATIVES` that
 use it. A run of every game makes them all. The check, the checker and the films of a game, and its two views, can be in different jobs: `play (…)` checks games, `short (…)` gives the short check and `look (…)` only reports.
 
 One witness, `WITNESS`, is played whole in every case, and its job runs once the tests of the shell itself: catalogue, loading, sound, ratings, educational mode.
 Who uses a file is read from the imports (`e2e/graph.ts`), never from a list: a new game or a new file needs no edit. An import of types alone does not count, since nothing is left of it in the browser. `e2e/graph.unit.ts` compares
-the graph with the imports that the bundler follows. The summary of the job `plan` gives the reason of each choice.
+the graph with the imports that the bundler follows, and with the files that the build reads to make up the cards of each language. The uses before the change and after it count together (`e2e/changes.ts`). The summary of the job `plan` gives the reason of each choice.
 
 What is proved where:
 
@@ -45,7 +53,7 @@ What is proved where:
 | Release | by the run of its pull request for the same tree, when it ran the unit tests of every game that changed since the last published version; or all, by itself | by that run, what the table above asks for since the last published version; without such a proof, all, whole; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
 The unit tests of a game are those of its directory, with its cases in `e2e/hands.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
-through all of them, a dependency, a configuration or what chooses. `TEST_GAMES=serpent npm run check` does the same on a computer.
+through all of them, a dependency, a configuration, what chooses or a file that the graph does not reach. `TEST_GAMES=serpent npm run check` does the same on a computer.
 
 So two kinds of defects are seen by the run of `main` alone, after the merge or the next night, and no more before the release: one that a game causes in another without any import, and one that a file behind every game causes
 late in the round of a game that only had the short check. Look at that run: when a game is red, its summary begins with its name and its failed tests (`e2e/red-reporter.ts`), and an annotation gives them too.

@@ -33,7 +33,7 @@ test('the short check takes some seconds for each view, and has no report', () =
   const [plainGame] = plain(1);
   expect(checkOf({ ...plainGame, once: [10, 6] }, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat] });
   expect(playSeconds([checkOf(solid, true)])).toBe(COST.short.solid + COST.short.flat / 2);
-  expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 3);
+  expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 2);
 });
 
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {

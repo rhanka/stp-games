@@ -3,8 +3,8 @@
 // vite.config.ts, hands.unit.ts and plays.unit.ts read it.
 import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
-import { changesOf } from './changes.ts';
-import { gameOf, graphOf, isTest, listFiles, type Graph, readText, usersOf } from './graph.ts';
+import { compare } from './changes.ts';
+import { gameOf, graphOf, isTest, listFiles, type Graph, readText, UNSEEN, usersOf } from './graph.ts';
 import { type Change, onlyVersion, WITNESS } from './selection.ts';
 
 /** The unit tests that go through all the games, one after the other. Without their directory here, or this file would seem to use them. */
@@ -29,13 +29,16 @@ export function testsOf(graph: Graph, ids: readonly string[]) {
 /**
  * The games to test for these changes, and the witness, so that the list is never empty:
  * - a game whose own files changed, or that uses a changed file, in its code or in its tests;
- * - every game, when the change is in what goes through all of them, in what chooses, in a dependency or a configuration, when a file is not known, or
- *   without a comparison.
+ * - every game, when the change is in what goes through all of them, in what chooses, in a dependency or a configuration, when the graph does not reach the
+ *   file, or without a comparison.
+ * `graph` holds the uses before the changes and after them: see compare in changes.ts.
  */
 export function testedBy(ids: readonly string[], changes: readonly Change[] | null, graph: Graph): Tests {
   if (!changes?.length) return { games: [...ids], reason: 'every game: no comparison' };
-  const { choosing } = usersOf(graph, ids);
+  const { choosing, everywhere, once, games: played } = usersOf(graph, ids);
   const { games, through } = testsOf(graph, ids);
+  /** Its place is known, although no unit test of a game uses it. */
+  const elsewhere = (file: string) => [everywhere, once, UNSEEN, ...played.values()].some((files) => files.has(file));
   const found = new Set([WITNESS]);
   const why = new Set<string>();
   for (const change of changes) {
@@ -43,7 +46,7 @@ export function testedBy(ids: readonly string[], changes: readonly Change[] | nu
     if (onlyVersion(change)) continue;
     const id = gameOf(file);
     const own = ids.filter((game) => game === id || games.get(game)!.has(file));
-    const known = own.length > 0 || isTest(file) || /^docs\/|^[^/]+\.md$|^public\//.test(file) || (/^(src|e2e)\//.test(file) && graph.uses.has(file));
+    const known = own.length > 0 || isTest(file) || /^docs\/|^[^/]+\.md$|^public\//.test(file) || (/^(src|e2e)\//.test(file) && elsewhere(file));
     if (!known || choosing.has(file) || through.has(file)) return { games: [...ids], reason: `every game: ${file} changed` };
     for (const game of own) found.add(game);
     if (own.length > 0) why.add(id && own.length === 1 ? id : `${file} for ${own.length} games`);
@@ -61,7 +64,8 @@ export function filesFor(id: string, graph: Graph = readGraph()): string[] {
 export const readGraph = () => graphOf(listFiles(), readText);
 
 if (process.argv[1] === import.meta.filename) {
-  const { games, reason } = testedBy(ids, changesOf(process.env.BASE), readGraph());
+  const { changes, graph } = compare(process.env.BASE);
+  const { games, reason } = testedBy(ids, changes, graph);
   const text = `Unit tests of ${games.length} of ${ids.length} games, and all the others (${reason}).`;
   console.log(text);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `games=${games.join(',')}\n`);

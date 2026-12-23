@@ -70,8 +70,11 @@ export async function follow(look: Look, come: () => Promise<boolean>, wait: (mi
   while (!(await look(come))) await wait(LOOK_EVERY);
 }
 
-/** Seconds of play that a game has to answer a touch: its movement, its joy and what comes next. */
-export const ANSWER_PLAY = 10;
+/**
+ * Seconds of play that a game has to answer a touch: its movement, its joy and what comes next, up to five seconds. Less than the time after which a game
+ * helps by itself, or this help would pass for the answer to a touch that was lost.
+ */
+export const ANSWER_PLAY = 8;
 
 /**
  * For a game that waits for the player: waits for its answer to each touch, or fails after ANSWER_PLAY seconds of play. The whole round has no limit

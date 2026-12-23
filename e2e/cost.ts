@@ -25,8 +25,8 @@ export type Step = (typeof STEPS)[number];
 export const COST = {
   /** For each view, then the full round of a script. */
   check: { phone: 31, desktop: 19, script: 20 },
-  /** The short check, for each view: an estimate, half of the phone test, until a run of the CI gives its times. */
-  short: { flat: 14, solid: 18 },
+  /** The short check, for each view, which it opens twice: an estimate, two thirds of the phone test, until a run of the CI gives its times. */
+  short: { flat: 22, solid: 30 },
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
