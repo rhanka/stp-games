@@ -718,7 +718,8 @@ export function requestHop(world: World, direction: Direction): HopResult {
     flight.aim = clamp(flight.aim + (direction === 'left' ? -1 : 1), 0, LAST);
     return 'started';
   }
-  if (world.giant?.leaving) return 'ignored';
+  // Its time is over at the landing, not at the step after it: a key held down would find the moment between the two, again and again.
+  if (world.giant && (world.giant.leaving || world.giant.left === 0)) return 'ignored';
   if (hog.hop) {
     hog.next = direction;
     return 'queued';

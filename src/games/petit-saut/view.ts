@@ -468,13 +468,13 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       const { what, row, x, reach, at, cargo, size, belt, backwards } = world.thrown[i];
       const age = world.time - at;
       if (age > TOSS_TIME) continue;
-      flyAway(toss, age, 0, r.reducedMotion);
+      flyAway(toss, age, reach > 0 ? 1 : -1, r.reducedMotion);
       const picture = what === 'block' ? pictures.blocks[cargo] : pictures.carts.get(size * 1000 + cargo * 100 + (belt ? 10 : 0) + (backwards ? 1 : 0));
       if (!picture || toss.size < 0.03) continue;
       const px = screenX(x + reach * toss.way);
       const feet = frontY(row) - elevation(rowAt(world, row)) - ROW_DEPTH / 2;
       shadow(px, feet + 5, size * CELL * 0.8 * toss.size, 18 * toss.size);
-      drawSprite(r, picture, px, feet - toss.lift * RISE, CUBE * toss.size);
+      drawSprite(r, picture, px, feet - toss.lift * RISE, CUBE * toss.size, toss.turn % (Math.PI * 2));
     }
   };
 
