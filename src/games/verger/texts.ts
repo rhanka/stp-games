@@ -134,7 +134,7 @@ export const en: Texts = {
   rulesFruit: [
     'Tap a fruit, then a neighbour to swap them, or swipe from a fruit to its neighbour.',
     'Line up three of the same fruit or more: they are harvested, and the others fall.',
-    'Four in a line leave an arrow fruit, which takes its whole row or column with it.',
+    'Four in a line leave a special fruit, which takes its whole row or column with it.',
     'Five in a line leave a basket, which harvests every fruit of one kind.',
     'Swap two special fruits to combine them: find out what happens!',
     'A crate breaks when the fruit inside is harvested. Free them all to finish the level.',

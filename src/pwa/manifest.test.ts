@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import page from '../../index.html?raw';
 import source from '../../public/manifest.webmanifest?raw';
+import english from '../../public/manifest.en.webmanifest?raw';
 import theme from '../shell/theme/games.css?raw';
 
 const images = import.meta.glob<string>('../../public/icons/*.png', { query: '?inline', import: 'default', eager: true });
@@ -24,6 +25,13 @@ describe('manifest', () => {
 
   it('has no id: browsers resolve it against the origin, which other sites share, and default to start_url', () => {
     expect(manifest).not.toHaveProperty('id');
+  });
+
+  it('is the same app in English: only what is read changes', () => {
+    const { name, description, lang, ...same } = JSON.parse(english);
+    expect({ ...manifest, ...same }).toEqual(manifest);
+    expect(Object.keys(JSON.parse(english))).toEqual(Object.keys(manifest));
+    expect([name, description, lang]).toEqual(['Family games', expect.stringContaining('Free games'), 'en']);
   });
 
   it('declares PNG icons with their real size, maskable included', () => {

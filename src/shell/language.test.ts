@@ -5,13 +5,15 @@ import { chooseLanguage, languageOf, parseChoice, STORAGE_KEY, takeLanguage } fr
 let kept: Record<string, string>;
 let refuse: boolean;
 const reload = vi.fn();
-const page = { documentElement: { lang: 'fr' } };
+const manifest = { setAttribute: vi.fn() };
+const page = { documentElement: { lang: 'fr' }, querySelector: () => manifest };
 const browser = (...languages: string[]) => vi.stubGlobal('navigator', { languages });
 
 beforeEach(() => {
   kept = {};
   refuse = false;
   reload.mockClear();
+  manifest.setAttribute.mockClear();
   vi.stubGlobal('document', page);
   vi.stubGlobal('location', { reload });
   vi.stubGlobal('localStorage', {
