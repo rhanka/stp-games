@@ -499,11 +499,11 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
   model(r3, 'podium');
   const beside = order.includes(seat) ? order : [...order, seat];
   beside.forEach((seat, i) => {
-    // Who is not among the three is there too, on the road, turned to look at them.
-    const [x, y] = STEPS[i] ?? [2.9, 0];
+    // Who is not among the three is there too, on the road before them, on the side that is far from the eye.
+    const [x, y] = STEPS[i] ?? [-1.7, 0];
     r3.push();
-    r3.translate(x, y, i < 3 ? 0 : -3.4);
-    if (i === 3) r3.rotateY(0.5);
+    r3.translate(x, y, i < 3 ? 0 : -4);
+    if (i === 3) r3.rotateY(-0.3);
     r3.scale(SIZE);
     if (i < 3 && !r3.reducedMotion) r3.translate(0, Math.max(0, Math.sin(show.clock * (5.5 - i) + i)) * (i === 0 ? 0.22 : 0.1), 0);
     drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, true);
