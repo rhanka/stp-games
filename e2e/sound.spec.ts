@@ -9,6 +9,44 @@ test.use({ ...phone, networkErrors: true });
 /** Decibels under full scale: music is heard above the first one, a quiet room is under the second one. */
 const [MUSIC, QUIET] = [-50, -100];
 
+test('a hidden page and a call pause the round in silence until "Reprendre", and the music needs no answer to start', async ({ page }) => {
+  await listen(page);
+  await page.addInitScript(() => {
+    // The choice of a player who wants the sound: the other test looks at a first visit.
+    localStorage.setItem('stp-games.sound', JSON.stringify({ version: 1, muted: false, music: true, effects: true }));
+    // As on an iPhone: the context starts, and the promise never says so.
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function () {
+      void resume.call(this);
+      return new Promise(() => {});
+    };
+  });
+  const driver = new Driver(page, 'phone', 'echecs', '2D');
+  await driver.openFromCatalogue();
+  await driver.start();
+  const heard = () => expect.poll(async () => (await hear(page, 0.5)).level, { message: 'no music', timeout: 20_000 }).toBeGreaterThan(MUSIC);
+  await heard();
+  const waits = async (what: string, leave: () => Promise<void>, back: () => Promise<void>) => {
+    await leave();
+    await expect(page.getByRole('dialog', { name: 'Pause' }), what).toBeVisible();
+    await back();
+    await settled(page);
+    await page.touchscreen.tap(180, 60); // a touch, but not on "Reprendre"
+    await page.waitForTimeout(450);
+    const rest = await hear(page, 1.5);
+    expect(rest.level, what).toBeLessThan(QUIET);
+    expect(rest.states, what).toEqual(['suspended']);
+    await driver.resume();
+    await heard();
+  };
+  const show = (hidden: boolean) => page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await waits('hidden', () => show(true), () => show(false));
+  await waits('call', () => page.evaluate(() => window.ear.contexts[0].suspend()), () => page.evaluate(() => void window.ear.contexts[0].resume()));
+});
+
 test('a round has its music, which stops with the pause and goes on after a change of view, without a connection too', async ({ page, context }) => {
   test.setTimeout(120_000); // a 3D scene drawn without a graphics card
   const engines: string[] = [];
