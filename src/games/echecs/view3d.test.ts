@@ -567,10 +567,13 @@ describe('touch follows the drawing', () => {
           const covered = fill(shapes);
           const xs = shapes.flatMap(([ax, , bx, , cx]) => [ax, bx, cx]);
           const ys = shapes.flatMap(([, ay, , by, , cy]) => [ay, by, cy]);
+          // Once for all the touches: a queen has thousands of triangles.
+          const [left, right] = [Math.max(1, Math.floor(Math.min(...xs)) - 12), Math.min(meta.view.width - 1, Math.max(...xs) + 12)];
+          const [top, bottomEdge] = [Math.max(1, Math.floor(Math.min(...ys)) - 6), Math.max(...ys) + 6];
           const wrong: unknown[] = [];
           let [inside, outside] = [0, 0];
-          for (let y = Math.max(1, Math.floor(Math.min(...ys)) - 6); y <= Math.max(...ys) + 6; y += EVERY) {
-            for (let x = Math.max(1, Math.floor(Math.min(...xs)) - 12); x <= Math.min(meta.view.width - 1, Math.max(...xs) + 12); x += EVERY) {
+          for (let y = top; y <= bottomEdge; y += EVERY) {
+            for (let x = left; x <= right; x += EVERY) {
               const hits = AROUND.filter(([dx, dy]) => covered(x + dx, y + dy)).length;
               if (hits > 0 && hits < AROUND.length) continue; // on the outline, within the tolerance
               const ground = pickCell(r3.camera!, x, y, SIZE);
