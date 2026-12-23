@@ -32,6 +32,16 @@ const PAUSE_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
+/** Every key that a player who knows nothing of the game presses: none of them may change the view. */
+export const GENERIC_KEYS: readonly string[] = [...KEYS, ...SWEEP_KEYS];
+
+/** The buttons beside the board of a game whose view turns: src/shell/ViewControls.tsx. The generic inputs never press them. */
+const VIEW_BUTTONS = {
+  left: '.view-controls [aria-label="Tourner la vue à gauche"]',
+  right: '.view-controls [aria-label="Tourner la vue à droite"]',
+  base: '.view-controls .view-base',
+  switch: '.view-controls .view-switch',
+} as const;
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -88,6 +98,8 @@ export class Driver {
   private readonly id: string;
   private readonly view: string | null;
   private readonly canvas: Locator;
+  /** The box of the game. In 3D the canvas is larger: it covers the screen. */
+  private readonly board: Locator;
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
   private readonly endPanel: Locator;
@@ -102,6 +114,7 @@ export class Driver {
     this.view = view;
     this.status = page.locator('.status');
     this.canvas = page.locator('.stage canvas');
+    this.board = page.locator('.stage .board');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
@@ -286,6 +299,22 @@ export class Driver {
   async tap(x: number, y: number) {
     this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
     await touchCanvas(this.page, (box) => this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height));
+  }
+
+  /** Presses a button of the view on the phone, with a single touch: throws when it is not the one under the finger. */
+  async pressView(button: keyof typeof VIEW_BUTTONS) {
+    this.actions.push(`view: ${button}`);
+    await touchOnly(this.page, VIEW_BUTTONS[button], `the button "${button}" of the view`, ({ x, y, width, height }) =>
+      this.page.touchscreen.tap(x + width / 2, y + height / 2));
+  }
+
+  viewButton(button: keyof typeof VIEW_BUTTONS): Locator {
+    return this.page.locator(VIEW_BUTTONS[button]);
+  }
+
+  /** What the player sees of the game: its box, without the buttons around it. */
+  async picture(): Promise<Pixels> {
+    return (await this.look()).pixels;
   }
 
   /** Repeats a move until the round ends. */
@@ -475,6 +504,6 @@ export class Driver {
   }
 
   private async look(): Promise<Look> {
-    return { status: await this.status.textContent(), pixels: decodePng(await this.canvas.screenshot()) };
+    return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
   }
 }

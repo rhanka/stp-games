@@ -24,9 +24,9 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   test.setTimeout(TEST_LIMIT);
   /** For both rounds. */
   const last = Date.now() + LAST_LIMIT;
-  const canvas = page.locator('.stage canvas');
-  const look = async () => crop(decodePng(await canvas.screenshot()), FIELD);
-  const heroIn = async () => crop(decodePng(await canvas.screenshot()), HERO_AREA);
+  const board = page.locator('.stage .board');
+  const look = async () => crop(decodePng(await board.screenshot()), FIELD);
+  const heroIn = async () => crop(decodePng(await board.screenshot()), HERO_AREA);
   /** The emptiest part of the scene: 0 when it has a single colour. */
   const emptiest = (scene: Pixels) => Math.min(...Array.from({ length: TILES * TILES }, (_, i) =>
     drawnShare(crop(scene, { x: (i % TILES) / TILES, y: Math.floor(i / TILES) / TILES, width: 1 / TILES, height: 1 / TILES }))));

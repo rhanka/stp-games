@@ -37,15 +37,20 @@ type Area = Picture['area'];
 function record(draw: (r: Renderer) => void, theme: Theme, view: Picture['view'], area: Area) {
   const colors: string[] = [];
   let marks: Mark[] = [];
+  let shown = 1;
   // One number for each call that has a colour: the two themes are compared call by call.
-  const paint = (color: Color) => colors.push(toHex(color)) - 1;
+  const paint = ([r, g, b, a]: Color) => colors.push(toHex([r, g, b, a * shown])) - 1;
   const seen = (left: number, top: number, right: number, bottom: number) => {
     if (![left, top, right, bottom].every(Number.isFinite)) throw new Error('A picture has a position that is not a number');
     return right > area.x && left < area.x + area.size && bottom > area.y && top < area.y + area.size;
   };
   draw({
     theme, ...view, reducedMotion: false,
+    opacity(value) {
+      shown = value;
+    },
     clear(color = theme.background) {
+      if (shown < 1) throw new Error('A picture starts from a plain ground: clear with an opacity is for a drawing over a scene');
       marks = [['c', paint(color)]]; // everything drawn before is hidden
     },
     rect(x, y, width, height, color, { radius = 0, rotation = 0, stroke = 0 } = {}) {

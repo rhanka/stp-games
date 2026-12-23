@@ -1,7 +1,7 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
-import type { GameModule } from '../core/contract';
+import { type GameModule, showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
@@ -16,8 +16,8 @@ it('finds games by directory', () => {
 
 const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
   expect(instances).toBeGreaterThan(0);
-  expect(drawCalls).toBeLessThan(200);
-  expect(triangles).toBeLessThanOrEqual(50_000);
+  expect(drawCalls).toBeLessThanOrEqual(40);
+  expect(triangles).toBeLessThanOrEqual(60_000);
 };
 
 for (const [path, module] of Object.entries(modules)) {
@@ -56,7 +56,7 @@ for (const [path, module] of Object.entries(modules)) {
     it('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
-        expect(game.render3d, 'the pictures are drawn in 2D').toBeUndefined();
+        expect(showsScene(game), 'the pictures are drawn in 2D').toBe(false);
         const r = createRecordingRenderer(meta.view);
         game.render(r);
         expect(Math.min(area.x, area.y)).toBeGreaterThanOrEqual(0);
@@ -103,7 +103,8 @@ for (const [path, module] of Object.entries(modules)) {
           game.render(r);
           expect(JSON.stringify(r.calls)).toBe(first);
           expect(r.calls.length).toBeGreaterThan(0);
-          if (game.render3d) {
+          if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
+          if (showsScene(game)) {
             // The 2D calls lie over the scene: a clear would erase it.
             expect(r.calls.some((call) => call.method === 'clear')).toBe(false);
             const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion });
@@ -113,7 +114,7 @@ for (const [path, module] of Object.entries(modules)) {
           }
         }
         // The view is the one of the variant, or else the default of the game.
-        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(context.options.vue === '3d');
+        if (meta.options?.some(({ id }) => id === 'vue')) expect(showsScene(game)).toBe(context.options.vue === '3d');
         expect(game.status.value.trim()).not.toBe('');
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);
@@ -121,7 +122,7 @@ for (const [path, module] of Object.entries(modules)) {
           expect((game.hint?.value ?? '').length).toBeLessThanOrEqual(HELP_LIMIT);
         }
         game.render(createRecordingRenderer(meta.view));
-        if (game.render3d) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());
+        if (showsScene(game)) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());
         game.dispose();
       } finally {
         forbidden.mockRestore();

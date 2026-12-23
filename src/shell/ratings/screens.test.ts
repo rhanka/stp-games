@@ -41,7 +41,7 @@ function round(id: string, phase: 'playing' | 'paused' | 'ended') {
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
   const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };
-  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, key: `${phase}-${Math.random()}` });
+  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
 }
 
 let entries: Map<string, string>;

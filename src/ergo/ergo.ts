@@ -52,8 +52,9 @@ export function start(source: FrameSource, visible: boolean): void {
   let family = '';
   let measure: MeasureText | null = null;
   const report = (): FrameReport | null => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.stage canvas');
-    if (!canvas || !last) return null;
+    // In 3D the canvas covers the screen: the box of the game gives the scale.
+    const box = document.querySelector('.stage .board');
+    if (!box || !last) return null;
     const { view, theme, calls } = last;
     if (!measure || theme.fontFamily !== family) {
       family = theme.fontFamily;
@@ -71,7 +72,7 @@ export function start(source: FrameSource, visible: boolean): void {
       mode: theme.dark ? 'dark' : 'light',
       screen: { width: window.innerWidth, height: window.innerHeight },
       view,
-      scale: canvas.getBoundingClientRect().width / view.width,
+      scale: box.getBoundingClientRect().width / view.width,
       phoneScale: phoneScale(view),
       defects,
       texts: texts.map(({ value, size, box }) => ({ value, size, box })),
@@ -85,7 +86,7 @@ export function start(source: FrameSource, visible: boolean): void {
     overlay = wanted ? createOverlay(report) : null;
   };
   const board = () => {
-    const box = document.querySelector('.stage canvas')?.getBoundingClientRect();
+    const box = document.querySelector('.stage .board')?.getBoundingClientRect();
     return box ? { width: box.width, height: box.height } : null;
   };
   window.stpErgo = { report, page: () => inspectPage(readPage()), board, boardAtEnd: () => (last ? endBoard(last.view) : null), show };

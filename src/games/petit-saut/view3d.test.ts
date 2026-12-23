@@ -167,6 +167,7 @@ describe('3D view', () => {
       expect(cubes.story).toEqual(soft.story);
       expect(cubes.camera).toBe(soft.camera);
       expect(cubes.shapes.some(({ shape }) => shape === 'roundedBox' || shape === 'sphere' || shape === 'cone')).toBe(false);
+      expect(cubes.shapes.filter(({ shape, radius }) => shape === 'box' && radius !== 0), 'cut edges in the big pixels').toEqual([]);
       expect(soft.shapes.some(({ shape }) => shape === 'sphere')).toBe(true);
     }
   });

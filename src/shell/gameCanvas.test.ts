@@ -1,0 +1,132 @@
+// Where the canvas and the box of the game lie, with a page that has a layout but no style: shell.css is read by shell.test.ts.
+import { signal } from '@preact/signals';
+import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { GameModule, Outcome } from '../core/contract';
+import { createSession } from '../core/session';
+import type { GLRendererInit } from '../gl/renderer';
+import { FakeElement, installPage, one, page } from './testPage';
+
+const calls: { name: string; args: unknown[] }[] = [];
+let events: GLRendererInit;
+vi.mock('../gl/theme', () => ({ readTheme: () => ({}) }));
+vi.mock('../gl/renderer', () => ({
+  GLRenderer: class {
+    constructor(_: unknown, init: GLRendererInit) { events = init; }
+    resize(...args: unknown[]) { calls.push({ name: 'resize', args }); }
+    setFree(...args: unknown[]) { calls.push({ name: 'setFree', args }); }
+    frame(...args: unknown[]) { calls.push({ name: 'frame', args }); }
+    dispose() {}
+  },
+}));
+installPage();
+vi.stubGlobal('ResizeObserver', class {
+  private readonly run: () => void;
+  constructor(run: () => void) { this.run = run; }
+  observe() { this.run(); }
+  disconnect() {}
+});
+Object.assign(window, { devicePixelRatio: 2 });
+
+// A phone of 400 x 800: the stage lies between a header of 100 px and the bottom, with 10 px on each side.
+const STAGE = { left: 10, top: 100, width: 380, height: 690 };
+const buttonsBox = (element: FakeElement) => {
+  const inColumn = element.classes.has('stage-column');
+  const [width, height] = element.childNodes.length === 0 ? [0, 0] : inColumn ? [120, 200] : [300, 44];
+  return { left: STAGE.left + parseFloat(element.style.left), top: STAGE.top + parseFloat(element.style.top), width, height };
+};
+const box = (element: FakeElement) => {
+  if (element.localName === 'canvas') return { left: 0, top: 0, width: 400, height: 800 };
+  if (element.getAttribute('class') === 'stage') return STAGE;
+  if (element.classes.has('stage-column') || element.getAttribute('class') === 'stage-controls') return buttonsBox(element);
+  const [width, height] = [parseFloat(element.style.width), parseFloat(element.style.height)];
+  // Where shell.css puts it: in the middle, or where the page says.
+  const { left, top } = element.style;
+  if (left) return { left: STAGE.left + parseFloat(left), top: STAGE.top + parseFloat(top), width, height };
+  return { left: STAGE.left + (STAGE.width - width) / 2, top: STAGE.top + (STAGE.height - height) / 2, width, height };
+};
+Object.defineProperties(FakeElement.prototype, {
+  getBoundingClientRect: { value(this: FakeElement) { return box(this); } },
+  clientWidth: { get(this: FakeElement) { return box(this).width; } },
+  clientHeight: { get(this: FakeElement) { return box(this).height; } },
+  offsetWidth: { get(this: FakeElement) { return box(this).width; } },
+  offsetHeight: { get(this: FakeElement) { return box(this).height; } },
+});
+const { GameCanvas } = await import('./GameCanvas');
+
+async function open(vue: '2d' | '3d', controls?: string) {
+  const module: GameModule = {
+    meta: {
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 },
+      options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
+    },
+    create: (ctx) => ({
+      status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), input() {}, update() {}, render() {}, dispose() {},
+      render3d: ctx.options.vue === '3d' ? () => {} : undefined,
+    }),
+  };
+  const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
+  session.start({});
+  calls.length = 0;
+  await act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
+  const [stage] = page.root.querySelectorAll('div');
+  return { stage, board: stage.querySelectorAll('div')[0], buttons: stage.querySelectorAll('div')[1], canvas: one('canvas') };
+}
+const last = (name: string) => calls.findLast((call) => call.name === name)?.args;
+afterEach(() => act(() => render(null, page.root as unknown as Element)));
+
+it('gives the canvas the size of the box of the game in 2D', async () => {
+  const { stage, board, canvas } = await open('2d');
+  expect(stage.classes.has('stage-solid')).toBe(false);
+  for (const { style } of [board, canvas]) expect(style).toMatchObject({ width: '380px', height: '400px' });
+  expect(last('resize')).toEqual([380, 400, 2]);
+  expect(last('setFree')).toBeUndefined();
+  expect(last('frame')![1]).toBeUndefined();
+});
+
+it('spreads the canvas of a scene on the whole screen, with the box of the game where it was', async () => {
+  const { stage, board, canvas } = await open('3d');
+  expect(stage.classes.has('stage-solid')).toBe(true);
+  expect(board.style).toMatchObject({ width: '380px', height: '400px' });
+  expect(canvas.style.width).toBeFalsy();
+  expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 245, width: 380 }]);
+  expect(last('setFree')).toEqual([{ x: 0, y: -72.5, width: 190, height: 345 }]);
+  expect(last('frame')![1]).toBeTypeOf('function');
+});
+
+it('puts the canvas back in its box when the scene cannot come back', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { stage, canvas } = await open('3d');
+  events.onLost();
+  events.onRestore(new Error('no scene'));
+  expect(stage.classes.has('stage-solid')).toBe(false);
+  expect(canvas.style).toMatchObject({ width: '380px', height: '400px' });
+  expect(last('resize')).toEqual([380, 400, 2]);
+  expect(last('frame')![1]).toBeUndefined();
+});
+
+it('puts the buttons under the box, which keeps its size and its place in 2D and in 3D', async () => {
+  for (const vue of ['2d', '3d'] as const) {
+    const { stage, board, buttons, canvas } = await open(vue, 'Vue');
+    expect(stage.classes.has('stage-placed')).toBe(true);
+    // 690 px for a box of 400 and a row of 44: the box is just over the row, and the room is over the box.
+    expect(board.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '238px' });
+    expect(buttons.style).toMatchObject({ left: '40px', top: '646px' });
+    expect(buttons.classes.has('stage-column')).toBe(false);
+    if (vue === '2d') {
+      expect(canvas.style).toMatchObject({ width: '380px', height: '400px', left: '0px', top: '238px' });
+    } else {
+      expect(canvas.style.left).toBeFalsy();
+      expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 338, width: 380 }]);
+      expect(last('setFree')).toEqual([{ x: 0, y: -119, width: 190, height: 323 }]); // up to the buttons
+    }
+    await act(() => render(null, page.root as unknown as Element));
+  }
+});
+
+it('keeps the box in the middle of the stage without buttons', async () => {
+  const { stage, board } = await open('3d');
+  expect(stage.classes.has('stage-placed')).toBe(false);
+  expect(board.style.left).toBeFalsy();
+});

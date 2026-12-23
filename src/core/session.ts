@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D } from './contract';
+import type { GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -88,11 +88,15 @@ export interface Session {
    * After the end of a round, the options wait for the next one. Returns all the options.
    */
   change(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
+  /** Changes the options of the next rounds, and leaves the current game alone. */
+  keep(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
   pause(): void;
   resume(): void;
   /** Pauses the round until `block(null)`, which leaves it paused. */
   block(reason: string | null): void;
   input(event: InputEvent): void;
+  /** Turns the view of a game that has one. */
+  turn(event: ViewEvent): void;
   /**
    * Registers the release of held keys and pointers. It runs before the round is paused, left or replaced,
    * while the game still receives input. Returns the removal.
@@ -232,6 +236,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     });
   };
 
+  const noteActed = () => {
+    const second = Math.floor(activeSeconds);
+    if (second !== lastActed) actedSeconds++;
+    lastActed = second;
+  };
+
   const pause = () => {
     if (state.peek().phase !== 'playing') return;
     interrupt();
@@ -254,6 +264,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       }
       return options;
     },
+    keep: (changes) => (options = resolveOptions(module.meta, { ...options, ...changes })),
     pause,
     block(reason) {
       blocked.value = reason;
@@ -264,15 +275,16 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     input(event) {
       if (state.peek().phase !== 'playing') return;
-      if (event.type === 'swipe' || event.phase === 'down') {
-        const second = Math.floor(activeSeconds);
-        if (second !== lastActed) actedSeconds++;
-        lastActed = second;
-      }
+      if (event.type === 'swipe' || event.phase === 'down') noteActed();
       guard(() => {
         current?.input(event);
         settle();
       });
+    },
+    turn(event) {
+      if (state.peek().phase !== 'playing' || !current?.view) return;
+      if (event.phase === 'down') noteActed();
+      guard(() => current?.view?.turn(event));
     },
     onInterrupt(release) {
       interrupt = release;

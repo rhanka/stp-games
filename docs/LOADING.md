@@ -103,35 +103,35 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 111.0 |
+| Page, with its scripts, styles and two fonts | 129.0 |
 | Painted pictures by day, with the 21 boxes | 249.8 |
 | Painted pictures in the evening, with the same boxes | 256.2 |
-| All of them once, with their addresses | 383.7 |
-| Scripts shared by several games: camera, picking, colours | 2.0 |
-| All the games, with these scripts once | 302.1 |
+| All of them once, with their addresses | 384.0 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 13.8 |
+| All the games, with these scripts once | 314.1 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`).
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | aligne-4 | 3.6 | 3.5 |
-| asteroides | 25.5 | 23.5 |
-| briques | 10.1 | 8.1 |
-| bulles | 22.4 | 21.0 |
+| asteroides | 24.9 | 23.5 |
+| briques | 9.5 | 8.1 |
+| bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
-| course | 19.4 | 17.4 |
-| dames | 7.8 | 7.7 |
+| course | 18.8 | 17.4 |
+| dames | 24.6 | 11.4 |
 | demineur | 7.2 | 7.1 |
-| echecs | 22.3 | 20.3 |
-| envahisseurs | 23.6 | 21.6 |
+| echecs | 29.8 | 16.6 |
+| envahisseurs | 23.0 | 21.6 |
 | jardin-des-nombres | 4.5 | 4.4 |
-| labyrinthe | 14.6 | 12.6 |
-| mahjong | 15.4 | 14.1 |
-| mot-mystere | 30.2 | 28.8 |
+| labyrinthe | 14.0 | 12.6 |
+| mahjong | 14.8 | 14.1 |
+| mot-mystere | 29.5 | 28.8 |
 | paires | 5.9 | 5.8 |
-| petit-saut | 52.8, for a limit of 80 | 50.8 |
+| petit-saut | 52.3, for a limit of 80 | 50.9 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
 | solitaire | 10.5 | 10.4 |
 | sudoku | 11.6 | 11.5 |
-| verger | 17.6 | 15.6 |
+| verger | 17.0 | 15.6 |

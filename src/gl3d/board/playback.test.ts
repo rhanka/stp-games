@@ -140,7 +140,7 @@ describe('playback', () => {
   });
 
   it('keeps the direction of a piece when it moves, and pivots it on demand', () => {
-    const playback = createPlayback([1, 0, 0, -1], 4, (piece) => (piece < 0 ? Math.PI : 0));
+    const playback = createPlayback([1, 0, 0, -1], 4, { yawOf: (piece) => (piece < 0 ? Math.PI : 0) });
     playback.push([{ type: 'moved', piece: -1, from: 3, to: 2 }]);
     expect(find(playback.settled, -1)).toMatchObject({ square: 2, yaw: Math.PI });
     playback.push([{ type: 'turned', at: 0, piece: 1, yaw: 1 }, { type: 'moved', piece: 1, from: 0, to: 1 }]);

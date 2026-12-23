@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGeometry, SHAPES, triangles, VERTEX_FLOATS } from './geometry';
 
 const geometry = buildGeometry();
+const radiusOf = (shape: string) => (shape === 'roundedBox' || shape === 'bevelBox' ? 0.2 : 0);
 type Point = [number, number, number];
 
 /** Same formula as the vertex shader. */
@@ -19,7 +20,7 @@ const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 describe.each(SHAPES)('%s', (shape) => {
   const { first, count } = geometry.ranges[shape];
-  const radius = shape === 'roundedBox' ? 0.2 : 0;
+  const radius = radiusOf(shape);
 
   it('has outward counterclockwise triangles and unit normals', () => {
     expect(count % 3).toBe(0);
@@ -51,12 +52,17 @@ describe.each(SHAPES)('%s', (shape) => {
   });
 });
 
+it('cuts the edges of a box with 44 triangles', () => {
+  expect(triangles(geometry, 'box')).toBe(12);
+  expect(triangles(geometry, 'bevelBox')).toBe(44);
+});
+
 it.each(SHAPES.filter((shape) => shape !== 'shadow'))('closes %s: every edge is shared by two triangles', (shape) => {
   const { first, count } = geometry.ranges[shape];
   const edges = new Map<string, number>();
   const key = (point: Point) => point.map((value) => Math.round(value * 1e4) + 0).join(',');
   for (let i = first; i < first + count; i += 3) {
-    const points = corners(i, [1, 1, 1], shape === 'roundedBox' ? 0.2 : 0).map(({ position }) => key(position));
+    const points = corners(i, [1, 1, 1], radiusOf(shape)).map(({ position }) => key(position));
     points.forEach((from, j) => {
       const to = points[(j + 1) % 3];
       edges.set(`${from}>${to}`, (edges.get(`${from}>${to}`) ?? 0) + 1);

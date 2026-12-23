@@ -82,7 +82,18 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       />
     );
   }
-  if (inRound) return <PlayScreen meta={played} session={session} state={state} minutes={rules.minutes} onHelp={() => setHelp(true)} />;
+  if (inRound) {
+    return (
+      <PlayScreen
+        meta={played}
+        session={session}
+        state={state}
+        minutes={rules.minutes}
+        onHelp={() => setHelp(true)}
+        onView={(view) => form.choose('vue', view)}
+      />
+    );
+  }
   if (closure) {
     return (
       <TimeUp

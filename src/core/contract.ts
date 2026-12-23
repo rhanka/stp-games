@@ -7,6 +7,16 @@ import type { Energy } from './energy';
 export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
+/** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
+export type ViewKey = 'left' | 'right' | 'up' | 'down' | 'base' | 'switch';
+/** `both` during the change from one to the other. */
+export type ShownView = '2d' | '3d' | 'both';
+
+/** For the view of a game, not for its rules. */
+export type ViewEvent =
+  | { phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // the middle of two fingers, logical units
+  | { key: ViewKey; phase: 'down' | 'up' };
+
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
@@ -63,6 +73,16 @@ export interface GameContext {
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
+/** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`, called only while 3D is shown. */
+export interface GameView {
+  readonly shown: ReadonlySignal<ShownView>;
+  /** The player has turned the view away from its base: the shell offers to come back. */
+  readonly moved: ReadonlySignal<boolean>;
+  turn(event: ViewEvent): void;
+  /** Shows a view at once, for instance when 3D cannot start. */
+  show(view: '2d' | '3d'): void;
+}
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
@@ -73,6 +93,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  view?: GameView;                          // only for a view that changes inside the round
   dispose(): void;
 }
 
@@ -89,5 +110,9 @@ export interface GameCover {
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
 }
+
+/** Whether the game asks for a scene now. */
+export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'render3d'>): boolean =>
+  (view ? view.shown.peek() !== '2d' : render3d !== undefined);
 
 export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance; cover?: GameCover }

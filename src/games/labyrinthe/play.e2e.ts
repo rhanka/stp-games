@@ -61,7 +61,7 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   await choose('Facile');
   await choose('2D');
   await start();
-  const canvas = page.locator('.stage canvas');
+  const board = page.locator('.stage .board');
   const end = page.locator('.end');
   const look = createEyes(testTheme, 'facile');
 
@@ -84,7 +84,7 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   while (!(await over(() => end.isVisible()))) {
     const asked = Date.now();
     // CSS pixels are enough, and four times fewer to read.
-    const sight = look(decodePng(await canvas.screenshot({ scale: 'css' })), asked);
+    const sight = look(decodePng(await board.screenshot({ scale: 'css' })), asked);
     const seen = (asked + Date.now()) / 2;
     const shown = sight.lights.filter(Boolean).length;
     gathered += Math.max(0, left - shown);

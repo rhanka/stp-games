@@ -113,6 +113,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
+| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
@@ -129,7 +130,7 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 2 | 320 s | 512 s | 7.2 min |
+| Pull request, one game | 2 | 2 | 360 s | 576 s | 7.8 min |
 | Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |

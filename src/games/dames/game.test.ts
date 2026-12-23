@@ -10,7 +10,7 @@ import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
 import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
-const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
+const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } });
 const DUO = { opponent: 'duo' };
 
 /** Cells given as [square 1 to 50, content]. */

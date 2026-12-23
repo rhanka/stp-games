@@ -1,11 +1,17 @@
 // The shield runs in a browser. Here it meets a small stand-in for the page, where a test chooses what is under the finger.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { VIEW_KEYS } from '../src/core/input';
+import { GENERIC_KEYS } from './driver';
 import { pauseRound, playUntilEnd, RoundEnded, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 const BOX = { x: 10, y: 20, width: 300, height: 400 };
-const canvas = { localName: 'canvas', textContent: '', getBoundingClientRect: () => BOX };
+/** In 3D the canvas covers the screen, and the box of the game is a part of it. */
+const canvas = { localName: 'canvas', textContent: '', getBoundingClientRect: () => ({ x: 0, y: 0, width: 360, height: 640 }), contains: (other: unknown) => other === canvas };
+const board = { getBoundingClientRect: () => BOX };
+const arrow = { localName: 'svg', textContent: '' };
+const turn = { localName: 'button', textContent: '', getBoundingClientRect: () => ({ x: 40, y: 580, width: 44, height: 44 }), contains: (other: unknown) => other === turn || other === arrow };
 const link = { localName: 'a', textContent: 'Autres jeux' };
-const pause = { localName: 'button', textContent: 'Pause', getBoundingClientRect: () => ({ x: 280, y: 8, width: 70, height: 48 }) };
+const pause = { localName: 'button', textContent: 'Pause', getBoundingClientRect: () => ({ x: 280, y: 8, width: 70, height: 48 }), contains: (other: unknown) => other === pause };
 let present = true;
 let ended = false;
 /** The events that reach the page, after the shield. */
@@ -18,7 +24,10 @@ beforeEach(() => {
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
   vi.stubGlobal('document', {
-    querySelector: (selector: string) => (selector === '.end' ? (ended ? {} : null) : !present ? null : selector === '.play-bar button' ? pause : canvas),
+    querySelector: (selector: string) => {
+      if (selector === '.end') return ended ? {} : null;
+      return present ? { '.play-bar button': pause, '.stage canvas': canvas, '.stage .board': board, '.turn': turn }[selector] ?? null : null;
+    },
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -70,6 +79,21 @@ test('stops a touch when the end screen comes between the look and the finger', 
 test('stops a touch on anything else, and names it', async () => {
   await expect(touchCanvas(page, async () => tapOn(link))).rejects.toThrow('it fell on a “Autres jeux”, not on the canvas');
   expect(received).toEqual([]);
+});
+
+test('never presses a button of the view, which lies over the canvas of a 3D game', async () => {
+  for (const target of [turn, arrow]) await expect(touchCanvas(page, async () => tapOn(target))).rejects.toThrow('not on the canvas');
+  expect(received).toEqual([]);
+  // The only way: to ask for it. The finger can be on its drawing.
+  const touch = vi.fn(async () => tapOn(arrow));
+  await touchOnly(page, '.turn', 'the button', touch);
+  expect(touch).toHaveBeenCalledWith(turn.getBoundingClientRect());
+  expect(received).toHaveLength(5);
+});
+
+test('has no key of the view among the generic ones', () => {
+  expect(GENERIC_KEYS.filter((key) => key in VIEW_KEYS)).toEqual([]);
+  expect(Object.keys(VIEW_KEYS)).toContain('KeyV');
 });
 
 test('counts as given the touch that ends the round, and stops its late click', async () => {

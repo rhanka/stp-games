@@ -31,7 +31,7 @@ const HURRY = 1.6;
 
 /** In squares. */
 const LIFT = 0.5;
-/** Above the tallest piece. */
+/** Above the tallest piece of a chess set. */
 const JUMP = 1.5;
 const CARRY = 0.45;
 const BOUNCE = 0.07;
@@ -92,13 +92,23 @@ export interface Playback {
   settle(): void;
 }
 
+/** Seconds before a piece that goes this far, in squares, touches the board again. */
+export const travelTime = (distance: number): number => TRAVEL + TRAVEL_SQUARE * distance;
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const between = (a: number, b: number, t: number) => a + (b - a) * t;
 const byGone = ({ gone }: Actor) => !gone;
 
-/** `board` gives the piece on each square, 0 for none. `yawOf` gives the direction that a piece faces when it enters. */
-export function createPlayback(board: ArrayLike<number>, columns: number, yawOf: (piece: number) => number = () => 0): Playback {
+export interface PlaybackInit {
+  /** Direction that a piece faces when it enters. Default: 0. */
+  yawOf?(piece: number): number;
+  /** How high a piece passes over the others, in squares. Default: 1.5. */
+  jump?: number;
+}
+
+/** `board` gives the piece on each square, 0 for none. */
+export function createPlayback(board: ArrayLike<number>, columns: number, { yawOf = () => 0, jump = JUMP }: PlaybackInit = {}): Playback {
   const columnOf = (square: number) => square % columns;
   const rowOf = (square: number) => Math.floor(square / columns);
 
@@ -156,7 +166,7 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
         const after = pieces.filter((other) => !other.gone && other.row === row && other.column > column).length;
         const toLeft = before === after ? column < columns / 2 : before < after;
         const goal = toLeft ? -0.5 - BEYOND : columns - 0.5 + BEYOND;
-        const over = (toLeft ? before : after) > 0 ? JUMP : 0.12;
+        const over = (toLeft ? before : after) > 0 ? jump : 0.12;
         const edge = Math.abs((goal - column) - (toLeft ? -BEYOND : BEYOND)) / Math.abs(goal - column);
         add(actor, start, LEAVING, (shown, t) => {
           const way = clamp((t - 0.1) / 0.9) ** 1.3;
@@ -192,8 +202,8 @@ export function createPlayback(board: ArrayLike<number>, columns: number, yawOf:
         const origin = event.dropped ?? from;
         const [column, row, toColumn, toRow] = [columnOf(origin), rowOf(origin), columnOf(to), rowOf(to)];
         const distance = Math.max(Math.abs(toColumn - column), Math.abs(toRow - row));
-        const duration = (carried ? LANDING : TRAVEL) + TRAVEL_SQUARE * distance;
-        const height = jumps ? JUMP : LIFT + 0.04 * distance;
+        const duration = carried ? LANDING + TRAVEL_SQUARE * distance : travelTime(distance);
+        const height = jumps ? jump : LIFT + 0.04 * distance;
         const start: number = !previous ? end : previous.to === from ? previous.end : previous.start + STAGGER;
         actor.square = to;
         add(actor, start, duration + DUST, (shown, all) => {

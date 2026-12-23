@@ -24,6 +24,12 @@ A game must not import another game.
 
 ```ts
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
+export type ViewKey = 'left' | 'right' | 'up' | 'down' | 'base' | 'switch';
+export type ShownView = '2d' | '3d' | 'both'; // both: during the change
+/** For the view of a game, not for its rules. */
+export type ViewEvent =
+  | { phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // the middle of two fingers, logical units
+  | { key: ViewKey; phase: 'down' | 'up' };
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
@@ -80,6 +86,14 @@ export interface GameContext {
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
+/** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`. */
+export interface GameView {
+  readonly shown: ReadonlySignal<ShownView>;
+  readonly moved: ReadonlySignal<boolean>;  // away from the base view: the shell offers to come back
+  turn(event: ViewEvent): void;
+  show(view: '2d' | '3d'): void;            // at once, for instance when 3D cannot start
+}
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
@@ -90,6 +104,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  view?: GameView;                          // only for a view that changes inside the round
   dispose(): void;
 }
 
@@ -116,6 +131,7 @@ export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInst
 
 Batched 2D in logical units, origin top left: `clear`, `rect` (optional corner radius, rotation), `circle`, `line`, `poly` (convex),
 `text` (glyph atlas built from system fonts), plus `r.theme`, the colours read from the design system CSS variables.
+`opacity` applies to the calls that follow, until the end of the frame.
 It handles device pixel ratio, resize and WebGL context loss.
 Games take colours from `r.theme`; a colour must never be the only way to tell two pieces apart.
 
@@ -159,12 +175,24 @@ Commit messages are in English and carry no attribution to an AI or an agent.
 ## 2D and 3D (v0.1)
 
 Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
-meshes, orthographic or perspective camera, one directional light, soft shadows, picking from screen to board.
+meshes, orthographic or perspective camera, moods (linear light, tone curve, backdrop, haze), cast shadows, picking from screen to board.
 A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
-A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`.
+The canvas of a 3D game covers the whole screen, behind the header and the message; `meta.view` stays the box where the game is laid out.
+Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
+neutral light, where a level face has the colour of the theme.
+When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.
+A game with both views offers them as an option `vue` with the choices `2d` and `3d`, and has a `render3d` only for `3d`,
+unless it has a `view`.
 Such a game opens in 3D: the default of `vue` is `3d`, and 2D stays one tap away in the options. The choice of the player wins over
 the default. When 3D cannot start on a device, or cannot come back after a lost context, the shell starts the same round again in 2D
 by itself, without an error message. Until the page is loaded again, games then open in 2D, unless the player chooses 3D again.
+A game with a `view` changes between 2D and 3D inside the round, as Échecs and Dames do. It always has `render` and `render3d`, and the
+shell calls the second one only while `view.shown` is not `2d`. Its `render` calls `clear` only when the view is flat, or under an
+`opacity` below 1. The shell draws the buttons in the room that the box leaves on the stage, under it or beside it: on a
+phone of 360 x 640 the box is as large as without them. It sends two fingers and the keys of the view to `view.turn`. When 3D
+fails, the same round goes on in 2D, in the same position.
+The choice of 2D or 3D is kept on the device for each game, in the `localStorage` entry `stp-games.view`: `{ version: 1, views }`, where
+`views` gives `2d` or `3d` for the id of a game. The start form and a change inside the round write it. A damaged entry is ignored.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.
 Every game stays playable without a server and has no means of payment.

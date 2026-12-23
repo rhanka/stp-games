@@ -21,9 +21,11 @@ export function createPainter(width: number): Renderer & { picture: Picture } {
   const channels = 3;
   const data = new Uint8Array(width * height * channels);
 
+  let ink = 1;
+
   /** Paints the pixels of a box, in logical units, whose centre is `inside`. */
   const fill = (x0: number, y0: number, x1: number, y1: number, color: Color, inside?: (x: number, y: number) => boolean) => {
-    const alpha = color[3];
+    const alpha = color[3] * ink;
     const [r, g, b] = [color[0] * 255, color[1] * 255, color[2] * 255];
     const lastX = Math.min(width - 1, Math.ceil(x1 * scale));
     const lastY = Math.min(height - 1, Math.ceil(y1 * scale));
@@ -46,6 +48,9 @@ export function createPainter(width: number): Renderer & { picture: Picture } {
     theme: testTheme,
     ...VIEW,
     reducedMotion: false,
+    opacity(value) {
+      ink = value;
+    },
     clear: (color = testTheme.background) => fill(0, 0, VIEW.width, VIEW.height, color),
     rect(x, y, w, h, color, { radius = 0, stroke = 0 } = {}) {
       const within = (px: number, py: number, inset: number) => {
