@@ -6,7 +6,7 @@ import type { Ball, Mode, Play } from '../mode';
 import { save } from '../progress';
 import type { Level, Ride } from '../rules';
 import { planOfRide } from '../runs';
-import { texts } from '../texts';
+import { texts } from '../modeTexts';
 import { MODELS } from '../works3d';
 
 /** Metres per second of the ball at the start, then what a kilometre adds, and its most. */
@@ -60,9 +60,9 @@ const mode: Mode = {
         if (caught > 0) {
           caught += DT;
           rider.fall = 0.5;
-          rider.s = ball.s + 0.4;
+          rider.s = ball.s - 0.3;
           rider.x = ball.x;
-          rider.y = ball.y + ball.size * 0.35;
+          rider.y = ball.y + ball.size * 0.75;
         }
         for (const event of events) {
           if (event.type === 'burst') counts.snowmen++;

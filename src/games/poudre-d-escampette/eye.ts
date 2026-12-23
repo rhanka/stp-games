@@ -40,6 +40,8 @@ export function createEye(ride: Ride): Eye {
   const { rider, slope } = ride;
   let [x, s, y] = [rider.x, rider.s, rider.y];
   let around = 0;
+  /** At the station, the skier stands beside or over what is to be read: from 0 to 1. */
+  let station = 1;
   let [heading, dip, lean, field, back, up, jolt, clock] = [0, Math.atan(slope.plan.steep) * 0.86, 0, FIELD.calm, EYE.back - 1.9, EYE.up - 0.75, 0, 0];
   const box = { ...VIEW };
   const spot = [0, 0, 0];
@@ -101,6 +103,7 @@ export function createEye(ride: Ride): Eye {
       field = near(field, FIELD.calm + (FIELD.fast - FIELD.calm) * clamp((speed - 13) / 16, 0, 1), 2.5, dt);
       // At the finish, it walks around the skier to see the face.
       if (now.finish !== null) around = near(around, 2.65, 0.9, dt);
+      station = near(station, waiting ? 1 : 0, 3, dt);
       jolt = Math.max(0, jolt - dt * 3);
       clock += dt;
     },
@@ -117,14 +120,15 @@ export function createEye(ride: Ride): Eye {
       const [sin, cos] = [Math.sin(way), Math.cos(way)];
       const shake = calm ? 0 : jolt * jolt * 0.2;
       const far = back * (1 + 0.1 * around);
-      place.x = x - sin * far + shake * Math.sin(clock * 53);
+      const flat = box.width > box.height;
+      place.x = x + (flat ? 1.3 * station : 0) - sin * far + shake * Math.sin(clock * 53);
       const behind = s - cos * far;
       const floor = slope.ground(place.x, behind) + 1.3;
       const roof = slope.piece(Math.floor(s / 48)).idea === 'u' ? 0.9 : 0;
       place.y = Math.max(floor, y + Math.tan(dip) * far * 0.72 * Math.cos(around) + up * (1 - 0.15 * around) - roof + shake * Math.sin(clock * 41));
       place.z = -behind;
       // What is looked at: over the snow, some metres in front of the skier.
-      const pitch = Math.atan2(place.y - (y + 0.9 - Math.tan(dip) * EYE.ahead * Math.cos(around)), far + EYE.ahead * (1 - around * 0.3)) - (high > wide ? 0.035 : 0.075);
+      const pitch = Math.atan2(place.y - (y + 0.9 - Math.tan(dip) * EYE.ahead * Math.cos(around)), far + EYE.ahead * (1 - around * 0.3)) - (high > wide ? 0.035 - 0.19 * station : 0.075 - 0.05 * station);
       orbit(own.view, place.x, place.y, place.z, -way, pitch, 0);
       const angle = calm ? 0 : lean;
       const [c, n] = [Math.cos(angle), Math.sin(angle)];

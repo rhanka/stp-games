@@ -59,13 +59,15 @@ export function stepPose(pose: Pose, { rider, slope, finish }: Ride): void {
 }
 
 /** A string of points that the wind and the weight pull: from the neck. */
-function stepScarf({ tail, crouch, lean, breath, born }: Pose, rider: Rider): void {
+function stepScarf({ tail, turn, crouch, lean, breath, born }: Pose, rider: Rider): void {
   const { heading } = rider;
   const reach = 0.17;
+  // Behind the neck, also when it looks at the player.
+  const behind = 0.42 * Math.cos(turn);
   const high = 1.2 - crouch * 0.3;
-  tail[0] = rider.x + Math.cos(heading) * lean * high * 0.8 - Math.sin(heading) * 0.42;
+  tail[0] = rider.x + Math.cos(heading) * lean * high * 0.8 - Math.sin(heading) * behind;
   tail[1] = rider.y + high * (1 - 0.35 * Math.abs(lean));
-  tail[2] = -(rider.s - Math.cos(heading) * 0.42);
+  tail[2] = -(rider.s - Math.cos(heading) * behind);
   for (let i = 1; i < SCARF; i++) {
     const [to, from] = [i * 3, i * 3 - 3];
     if (!born) for (let axis = 0; axis < 3; axis++) tail[to + axis] = tail[axis] + (axis === 2 ? i * reach : 0);

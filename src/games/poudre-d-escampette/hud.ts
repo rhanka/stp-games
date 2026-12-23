@@ -14,22 +14,28 @@ const PANEL = withAlpha(INK, 0.74);
 const SHADES = [0x2ea35a, 0x2f7df0, 0xe8383f, 0x15161f].map(paint);
 
 /** Where all lies in the box: the station keeps its width, in the middle. */
-export interface Layout { width: number; height: number; middle: number; bottom: number; top: number }
+export interface Layout { wide: boolean; width: number; height: number; middle: number; bottom: number; top: number }
 export const layoutOf = ({ width, height, wide, over }: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout =>
-  ({ width, height, middle: width / 2, bottom: height, top: wide ? 14 : Math.max(over.left, over.right) + 14 });
+  ({ wide, width, height, middle: width / 2, bottom: height, top: wide ? 14 : Math.max(over.left, over.right) + 14 });
 export const UPRIGHT = layoutOf({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
 
 const GO = { width: 210, height: 54, up: 64 };
 const CARD = { width: 316, height: 92, up: 164 };
 const HERO = { up: 226, side: 128, reach: 30 };
 
+/** On a screen held flat, the card is at the right, and the skier at the left of it. */
+const cardX = ({ wide, width, middle }: Layout) => (wide ? width - CARD.width / 2 - 14 : middle);
+const heroX = ({ wide, width, middle }: Layout) => (wide ? (width - CARD.width - 14) / 2 : middle);
+
 export type Touched = 'go' | 'run-' | 'run+' | 'hero-' | 'hero+' | null;
 /** Everything can be touched with a wide thumb: 48 units at the least. */
-export function touchedAt({ middle, bottom }: Layout, x: number, y: number): Touched {
-  const [across, up] = [x - middle, bottom - y];
+export function touchedAt(layout: Layout, x: number, y: number): Touched {
+  const { bottom } = layout;
+  const [across, up, beside] = [x - cardX(layout), bottom - y, x - heroX(layout)];
+  const own = layout.wide ? 84 : HERO.up;
   if (up <= GO.up + 4 && up >= 0 && Math.abs(across) <= GO.width / 2) return 'go';
   if (up <= CARD.up && up > CARD.up - CARD.height && Math.abs(across) <= CARD.width / 2) return Math.abs(across) < CARD.width / 2 - 62 ? null : across < 0 ? 'run-' : 'run+';
-  if (Math.abs(up - HERO.up) <= HERO.reach && Math.abs(Math.abs(across) - HERO.side) <= HERO.reach) return across < 0 ? 'hero-' : 'hero+';
+  if (Math.abs(up - own) <= HERO.reach && Math.abs(Math.abs(beside) - HERO.side) <= HERO.reach) return beside < 0 ? 'hero-' : 'hero+';
   return null;
 }
 
@@ -59,9 +65,11 @@ function lock(r: Renderer, x: number, y: number) {
 }
 
 /** `missing`: stars to win before this hero comes. */
-export function drawStation(r: Renderer, { middle, bottom }: Layout, run: Run, runs: number, hero: HeroId, missing: number): void {
+export function drawStation(r: Renderer, layout: Layout, run: Run, runs: number, hero: HeroId, missing: number): void {
   const [name, note] = texts.heroes[hero];
-  const y = bottom - HERO.up;
+  const { bottom } = layout;
+  let middle = heroX(layout);
+  const y = bottom - (layout.wide ? 84 : HERO.up);
   for (const side of [-1, 1]) {
     r.circle(middle + side * HERO.side, y, 24, PANEL);
     arrow(r, middle + side * HERO.side, y, side, WHITE);
@@ -73,6 +81,7 @@ export function drawStation(r: Renderer, { middle, bottom }: Layout, run: Run, r
   r.rect(middle - wide / 2, y + 10, wide, 21, PANEL, { radius: 10 });
   r.text(line, middle, y + 21, size, missing ? GOLD : WHITE, { weight: 'label' });
 
+  middle = cardX(layout);
   const top = bottom - CARD.up;
   r.rect(middle - CARD.width / 2, top, CARD.width, CARD.height, PANEL, { radius: 18 });
   if (runs > 1) for (const side of [-1, 1]) arrow(r, middle + side * (CARD.width / 2 - 22), top + CARD.height / 2, side, WHITE);

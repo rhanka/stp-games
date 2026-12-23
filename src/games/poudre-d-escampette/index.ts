@@ -120,7 +120,7 @@ function create(ctx: GameContext): GameInstance {
     start();
     if (prepared === 'sky') {
       const { rider } = ride;
-      Object.assign(rider, { s: 60, x: slope.centre(60), vs: 17, air: true, vy: 6.5 });
+      Object.assign(rider, { s: 60, x: slope.centre(60), vs: 17, air: true, vy: 6.5, flight: 1 });
       rider.y = slope.ground(rider.x, 60) + 5.5;
       frozen = true;
     }

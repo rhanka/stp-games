@@ -2,7 +2,7 @@ import type { Mode, Play } from '../mode';
 import { createGhost, createTrace } from '../ghost';
 import { allStars, save, starsOf } from '../progress';
 import { doorsOf, GOALS, RUNS } from '../runs';
-import { texts } from '../texts';
+import { texts } from '../modeTexts';
 
 const mode: Mode = {
   runs: (saved, level) => RUNS.map(({ id, shade, hour, plan, par, needs }) => {
