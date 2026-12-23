@@ -1,6 +1,7 @@
 // Both languages on the smallest screen: the language of the browser, the choice in the settings, and the places of every title and button.
 import type { Page } from '@playwright/test';
 import type { Language } from '../src/core/i18n';
+import { SAME_TITLES } from '../src/shell/sameTitles';
 import { ids } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
@@ -11,6 +12,12 @@ const SITE = {
   fr: { locale: 'fr-CA', title: 'Jeux en famille', play: 'Jouer', settings: 'Réglages des parents' },
   en: { locale: 'en-CA', title: 'Family games', play: 'Play', settings: 'Parent settings' },
 } as const;
+
+/** The name of a game in both languages, from its own texts. */
+const titlesOf = async (id: string) => {
+  const { fr, en } = (await import(`../src/games/${id}/texts.ts`)) as Record<Language, { title: string }>;
+  return { fr: fr.title, en: en.title };
+};
 
 /** The words that go past the screen or past their own place, sideways or behind an edge that hides them. */
 const cut = (page: Page) => page.evaluate(() => {
@@ -53,6 +60,11 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page).toHaveTitle(title);
       await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', language === 'fr' ? /\/manifest\.webmanifest$/ : /\/manifest\.en\.webmanifest$/);
+      // What the browser itself reads: the name of this language, and an identity at the root of the host, which is the first page of the published site.
+      const { url, manifest } = await (await page.context().newCDPSession(page)).send('Page.getAppManifest');
+      expect([url, manifest?.name, manifest?.id]).toEqual([
+        new URL(language === 'fr' ? 'manifest.webmanifest' : 'manifest.en.webmanifest', page.url()).href, title, new URL('/', page.url()).href,
+      ]);
       await expect(page.locator('a.card h3').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const wrong = (await cut(page)).map((what) => `catalogue: ${what}`);
@@ -62,9 +74,10 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
       wrong.push(...(await cut(page)).map((what) => `settings: ${what}`));
 
       for (const id of ids) {
-        const before = await page.locator('h1').innerText();
+        const titles = await titlesOf(id);
+        expect(titles.fr === titles.en, `${titles.fr}: the same title in both languages`).toBe(SAME_TITLES.includes(titles.fr));
         await page.evaluate((hash) => { location.hash = hash; }, `#/jeu/${id}`);
-        await expect(page.locator('h1'), `the page of ${id}`).not.toHaveText(before);
+        await expect(page.locator('h1'), `the page of ${id}`).toContainText(titles[language]);
         await expect(page.getByRole('button', { name: play, exact: true })).toBeEnabled();
         wrong.push(...(await cut(page)).map((what) => `${id}: ${what}`));
       }

@@ -40,8 +40,8 @@ export const fr = {
 };
 
 export const en: typeof fr = {
-  description: 'Free and open games for the whole family, without ads.',
-  newVersion: 'A new version is ready. It will be in place the next time you open the games, at the latest.',
+  description: 'Free games for the whole family, with no ads.',
+  newVersion: 'A new version is ready. It will apply by your next visit, at the latest.',
   update: 'Update now',
   install: 'Install',
   installThere: 'Install on iPhone or iPad',

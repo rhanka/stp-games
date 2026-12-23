@@ -129,7 +129,7 @@ const enFruits: Texts['fruits'] = ['Apples', 'Pears', 'Plums', 'Strawberries', '
 
 export const en: Texts = {
   title: 'Fruit Picking',
-  summary: 'Swap the fruit of the orchard, line it up to harvest it, and go from level to level.',
+  summary: 'Swap the fruit of the orchard, line them up to harvest them, and go from level to level.',
   learning: 'Spotting lines, foreseeing what will fall and what the special fruits will do.',
   rulesFruit: [
     'Tap a fruit, then a neighbour to swap them, or swipe from a fruit to its neighbour.',

@@ -4,6 +4,7 @@
   "description": "Free games for the whole family, with no advertising, that work without a connection.",
   "lang": "en",
   "dir": "ltr",
+  "id": "/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

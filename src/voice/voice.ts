@@ -3,6 +3,7 @@
  * file, as a game in 3D brings its renderer: `voice` in src/core/contract.ts. docs/VOICE.md has the rules, and the traps of the browsers.
  */
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
+import { language } from '../core/i18n';
 import type { Session } from '../core/session';
 import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
@@ -49,9 +50,6 @@ export interface Voice {
   dispose(): void;
 }
 
-/** The language of the page, which is also that of the browser once the page speaks both. */
-const pageLang = (): Lang => (document.documentElement.lang?.startsWith('en') ? 'en' : 'fr');
-
 /** Android writes "fr_FR". */
 const tagOf = (lang: string) => lang.replace('_', '-').toLowerCase();
 
@@ -85,7 +83,7 @@ function readHeard(): Record<string, number> {
 }
 
 export function createVoice({ id, start, session, allowed, lower }: VoiceInit): Voice {
-  const lang = pageLang();
+  const lang = language;
   const words = texts[lang];
   const synth: SpeechSynthesis | undefined = attempt(() => window.speechSynthesis);
   const listeners = new AbortController();

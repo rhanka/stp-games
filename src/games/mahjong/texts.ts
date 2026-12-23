@@ -105,7 +105,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   title: 'Twin Tiles',
-  summary: 'A mahjong solitaire: take the tiles away two by two until the table is empty.',
+  summary: 'Mahjong solitaire: take the tiles away two by two until the table is empty.',
   learning: 'Observe, compare drawings and foresee what each choice does to the rest.',
   rules: [
     'Touch two tiles with the same drawing to take them away.',

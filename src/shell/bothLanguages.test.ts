@@ -4,6 +4,7 @@ import type { GameModule } from '../core/contract';
 import type { Language } from '../core/i18n';
 import type { DrawCall } from '../core/testing';
 import { toldBy, TWO_LINES } from './message';
+import { SAME_TITLES } from './sameTitles';
 
 const LANGUAGES = ['fr', 'en'] as const;
 
@@ -15,7 +16,7 @@ const FOREIGN = { fr: ENGLISH, en: FRENCH };
 /** Names, a move of chess, and the accents that a rule speaks of. */
 const ANYWHERE = /Léo|Pépin|Zélie|[Ee]n passant|such as ç with C or ê with E|^(?:fr|en)$/g;
 /** The same word in both languages. */
-const SAME = ['Solitaire', 'Reversi', 'Sudoku', 'Cascade', 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 12'];
+const SAME = [...SAME_TITLES, 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 12'];
 /** Games whose words to read or to write have their own option. The words of the other language are then meant to be there. */
 const WORDS = 'langue';
 
@@ -167,6 +168,8 @@ describe.each(ids)('%s', (id) => {
 
 it('gives each game its own name in both languages', () => {
   for (const language of LANGUAGES) expect(new Set(site[language].cards.map(({ title }) => title)).size).toBe(ids.length);
+  const untranslated = ids.map((id) => LANGUAGES.map((language) => gameOf(language, id).meta.title)).filter(([fr, en]) => fr === en).map(([title]) => title);
+  expect(untranslated.sort()).toEqual([...SAME_TITLES].sort());
 });
 
 const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>(['../games/*/texts.ts', '../games/*/stories/*.ts', '!../games/*/stories/index.ts'], { eager: true });
@@ -182,7 +185,20 @@ it('has every sentence in both languages, also those that no first moment shows'
   }
 });
 
-const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
+const voices = import.meta.glob<string>('../games/*/voice.ts', { query: '?raw', import: 'default', eager: true });
+
+it('says every sentence of a voice in both languages', () => {
+  expect(Object.keys(voices).length).toBeGreaterThan(0);
+  for (const [file, code] of Object.entries(voices)) {
+    const [fr, en] = LANGUAGES.map((language) => [...code.matchAll(new RegExp(`\\b${language}: (\\[[^\\]]*\\]|'[^']*')`, 'g'))].flatMap(([, value]) => [...value.matchAll(/'([^']*)'/g)].map(([, text]) => text)));
+    expect(fr.length, file).toBeGreaterThan(1);
+    expect(en.length, file).toBe(fr.length);
+    expect(left(fr, 'fr'), file).toEqual([]);
+    expect(left(en, 'en'), file).toEqual([]);
+  }
+});
+
+const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
 
 it('writes no sentence in the code of a game: all of them are with the texts', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(150);

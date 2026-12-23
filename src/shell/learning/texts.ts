@@ -132,8 +132,8 @@ const en: LearningTexts = {
   },
   reward: {
     earned: (minutes) => `Well done, ${minutesEn(minutes)} more for the other games.`,
-    filled: (minutes) => `Well done, your store is now full: ${minutesEn(minutes)}.`,
-    full: 'Your store of minutes is full: no need to earn more.',
+    filled: (minutes) => `Well done, your minute balance is now full: ${minutesEn(minutes)}.`,
+    full: 'Your minute balance is full: no need to earn more.',
     short: 'That was a very short round: it adds no minutes.',
   },
 
@@ -174,14 +174,14 @@ const en: LearningTexts = {
     on: 'Turn on the educational mode',
     amounts: {
       perRound: 'Minutes earned per educational round',
-      stock: 'Minutes in store, at most',
+      stock: 'Minute balance, at most',
       perDay: 'Minutes of other games per day, at most',
     },
     earning: (active, acted) =>
-      `A round of an educational game counts on three conditions: it goes to its end, won or not; it lasts at least ${active} seconds, without the pauses; there is at least one press, by finger, mouse or keyboard, in at least ${acted} of these seconds. It adds nothing when the store is full.`,
+      `A round of an educational game counts on three conditions: it goes to its end, won or not; it lasts at least ${active} seconds, without the pauses; there is at least one press, by finger, mouse or keyboard, in at least ${acted} of these seconds. It adds nothing when the balance is full.`,
     unchecked: 'The site checks nothing else: not the effort, not the quality of the play, not who is playing. A round lost on purpose can therefore count.',
     now: 'Right now',
-    balance: (minutes) => `In store: ${minutesEn(minutes)}.`,
+    balance: (minutes) => `Minute balance: ${minutesEn(minutes)}.`,
     gift: (minutes) => `Given by an adult: ${minutesEn(minutes)}.`,
     used: (minutes, perDay) => `Used today: ${minutesEn(minutes)} of ${perDay}.`,
     unlock: 'Question for adults',

@@ -116,7 +116,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   lang: 'en',
-  title: 'Write It, Poof!',
+  title: 'Write It, Ta-da!',
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
   learning: 'In English, joining the first sound of a word and the rest; in French, syllables. Writing words, then reading them again.',
   rules: [

@@ -1,19 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import index from '../../index.html?raw';
 import { language, speak } from '../core/i18n';
 import { chooseLanguage, languageOf, parseChoice, STORAGE_KEY, takeLanguage } from './language';
 
 let kept: Record<string, string>;
 let refuse: boolean;
 const reload = vi.fn();
-const manifest = { setAttribute: vi.fn() };
-const page = { documentElement: { lang: 'fr' }, querySelector: () => manifest };
+const links: { rel?: string; href?: string }[] = [];
+const page = { documentElement: { lang: 'fr' }, createElement: () => ({}), head: { append: (link: object) => void links.push(link) } };
 const browser = (...languages: string[]) => vi.stubGlobal('navigator', { languages });
 
 beforeEach(() => {
   kept = {};
   refuse = false;
   reload.mockClear();
-  manifest.setAttribute.mockClear();
+  links.length = 0;
   vi.stubGlobal('document', page);
   vi.stubGlobal('location', { reload });
   vi.stubGlobal('localStorage', {
@@ -44,6 +45,16 @@ it('says the language in the page, for the screen readers and the voices', () =>
   browser('fr-FR');
   takeLanguage();
   expect([language, page.documentElement.lang]).toEqual(['fr', 'fr']);
+});
+
+it('names the app in the language of the page, with one link that is right from the start', () => {
+  for (const [tag, href] of [['fr', './manifest.webmanifest'], ['en', './manifest.en.webmanifest']]) {
+    links.length = 0;
+    browser(tag);
+    takeLanguage();
+    expect(links).toEqual([{ rel: 'manifest', href }]);
+  }
+  expect(index).not.toMatch(/rel="?manifest/);
 });
 
 it('keeps the choice of the player, which wins over the browser, and loads the page again', () => {

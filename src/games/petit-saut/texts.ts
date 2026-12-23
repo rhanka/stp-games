@@ -215,7 +215,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   title: 'Little Hop',
-  summary: 'Help a small hero across worlds full of surprises, one hop at a time.',
+  summary: 'Help a small hero hop across worlds full of surprises, one jump at a time.',
   learning: 'Watch a rhythm, see a move coming and choose the right moment to act.',
   rules: [
     ['Tap the scene to hop forward.', 'Press Enter to hop forward.'],
