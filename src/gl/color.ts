@@ -1,5 +1,8 @@
 import type { Color } from './types';
 
+/** An opaque colour as a style sheet writes it: `0xfffaf0`. */
+export const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
+
 export function withAlpha(color: Color, alpha: number): Color {
   return [color[0], color[1], color[2], alpha];
 }
@@ -21,4 +24,17 @@ export function contrast(a: Color, b: Color): number {
   const first = luminance(a);
   const second = luminance(b);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+/**
+ * The options of a rounded box. They are kept, so that a frame of the game makes no object: a drawing has a few sizes, always the same.
+ * With the colours, which every game loads: a file of its own weighed more than what it holds.
+ */
+const kept = new Map<number, { radius: number; stroke?: number }>();
+
+export function roundOf(radius: number, stroke = 0): { radius: number; stroke?: number } {
+  const key = radius * 1000 + stroke;
+  let options = kept.get(key);
+  if (!options) kept.set(key, (options = stroke ? { radius, stroke } : { radius }));
+  return options;
 }

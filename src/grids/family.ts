@@ -1,0 +1,120 @@
+/** The tests that every game of the family passes. A game calls `testFamily` in its own test file. */
+import { describe, expect, it } from 'vitest';
+import type { GameModule } from '../core/contract';
+import { advance, checkTutorial, createRecordingRenderer, freshObjects, press, tap } from '../core/testing';
+import { createRecordingRenderer3D } from '../gl3d/testing';
+import type { GridGame } from './game';
+import { boardOf, cellRect, layoutFor, UPRIGHT, VIEW } from './layout';
+import { LEVELS, type Puzzle } from './logic';
+import { hintWidth, linesOfText } from './panel';
+import { choicesOf, followHints, measure, middleOf, openGrid } from './testing';
+
+/** A letter of a sentence, in shares of its size: a little more than the fonts of the page. */
+const LETTER = 0.51;
+
+export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModule, { hints }: { hints: readonly string[] }): void {
+  const measures = measure(game);
+
+  describe('its grids', () => {
+    it('have one answer, found without a guess, at the level that is written on them', () => {
+      expect(measures.filter(({ done, right }) => !done || !right)).toEqual([]);
+      // The easy ones are the small ones: they may ask for as much as the medium ones, line by line.
+      expect(measures.filter(({ level, hardest }) => (level === 'facile' ? hardest > 1 : hardest !== LEVELS.indexOf(level))).map(({ level, grid, hardest }) => `${level} ${grid}: ${hardest}`)).toEqual([]);
+    });
+
+    it('are all different', () => {
+      for (const level of LEVELS) {
+        const all = [...game.grids[level], ...(game.days?.[level] ?? [])];
+        expect(new Set(all.map((text) => JSON.stringify(game.read(text, level, 0)))).size).toBe(all.length);
+      }
+    });
+
+    it('leave choices: at least two cells at a time, and few moments with one only', () => {
+      const all = LEVELS.flatMap((level) => game.grids[level].map((text) => choicesOf(game, game.read(text, level, 0))));
+      const mean = (of: (one: typeof all[number]) => number) => all.reduce((sum, one) => sum + of(one), 0) / all.length;
+      expect(mean(({ average }) => average)).toBeGreaterThan(2);
+      expect(mean(({ forced }) => forced)).toBeLessThan(0.5);
+    });
+  });
+
+  describe('its round', () => {
+    it.each(LEVELS)('ends when the hints are followed: %s', (niveau) => {
+      const round = openGrid(module, { niveau });
+      expect(followHints(round)).toBeLessThan(200);
+      expect(round.outcome.value?.result).toBe('won');
+      expect(round.outcome.value!.message.length).toBeGreaterThan(8);
+    });
+
+    it('has a tutorial that can be played, in both views', () => {
+      expect(checkTutorial(module)).toEqual([]);
+    });
+
+    it('explains each deduction in two lines at the most upright, and in the column of a flat screen', () => {
+      const measured = { measureText: (value: string, size: number) => [...value].length * size * LETTER };
+      const over = { left: 100, right: 180 };
+      for (const text of hints) {
+        expect(linesOfText(measured, text, UPRIGHT.hintSize, hintWidth(UPRIGHT)).length, text).toBeLessThanOrEqual(2);
+        for (const width of [618, 744, 830]) {
+          const layout = layoutFor({ width, height: VIEW.height, wide: true, over });
+          const lines = linesOfText(measured, text, layout.hintSize, hintWidth(layout)).length;
+          expect(lines * layout.hintSize * 1.27 + 12, `${text} on ${width}`).toBeLessThan(layout.panelButtons[0].y - layout.panel.y);
+        }
+      }
+    });
+
+    it('takes a move back, and says when there is none', () => {
+      const round = openGrid(module);
+      const undo = () => tap(round, ...middleOf(UPRIGHT.buttons[0]));
+      const drawn = () => {
+        const r = createRecordingRenderer(VIEW);
+        round.render(r);
+        return JSON.stringify(r.calls);
+      };
+      const first = drawn();
+      undo();
+      press(round, 'primary');
+      advance(round, 2);
+      expect(drawn()).not.toBe(first);
+      undo();
+      advance(round, 2);
+      expect(drawn()).toBe(first);
+    });
+
+    it('draws a frame without making objects for the renderer, in both views', () => {
+      for (const vue of ['2d', '3d']) {
+        const round = openGrid(module, { vue });
+        press(round, 'primary');
+        advance(round, 3);
+        expect(freshObjects(createRecordingRenderer(VIEW), (r) => round.render(r)).filter((made) => !made.startsWith('poly'))).toEqual([]);
+        if (vue === '3d') expect(createRecordingRenderer3D(VIEW).record(round).stats().triangles).toBeGreaterThan(1000);
+      }
+    });
+
+    it('stays within the budget of a scene, at every level, with all its gifts and at the end', () => {
+      for (const niveau of LEVELS) {
+        const round = openGrid(module, { niveau, vue: '3d' });
+        const { sheet } = round as unknown as { sheet: { gifts: number; trophy: P | null; puzzle: P } };
+        sheet.gifts = game.texts.gifts.length;
+        sheet.trophy = sheet.puzzle;
+        const cost = () => createRecordingRenderer3D(VIEW).record(round).stats();
+        const costs = [cost()];
+        const { solution } = sheet.puzzle;
+        (round as unknown as { write(values: readonly number[]): void }).write(solution);
+        costs.push(cost());
+        for (const { drawCalls, triangles } of costs) {
+          expect(drawCalls).toBeLessThanOrEqual(40);
+          expect(triangles).toBeLessThanOrEqual(60_000);
+        }
+      }
+    });
+
+    it('has cells that a finger can hold on a phone 360 px wide', () => {
+      const scale = 336 / VIEW.width;
+      for (const level of LEVELS) {
+        const board = game.board(game.read(game.grids[level][0], level, 0));
+        expect(cellRect(board, 0).width * scale, level).toBeGreaterThanOrEqual(24);
+      }
+      expect(boardOf(5, 5).pitch).toBeGreaterThan(44);
+    });
+  });
+}

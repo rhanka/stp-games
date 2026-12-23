@@ -2,12 +2,12 @@
  * The room around a board: a wooden table with a lamp, three books and a cup, and a window behind. In the evening the lamp is lit; by
  * day the window gives the light. It stays around the eye, whichever way the board is turned.
  */
+import { hex } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { type Backdrop, DAY, EVENING } from '../moods';
 import { type Mesh, lathe } from '../shapes';
 import type { Renderer3D, SceneLook } from '../types';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 const toned = ([r, g, b]: Color, tone: number): Color => [Math.min(1, r * tone), Math.min(1, g * tone), Math.min(1, b * tone), 1];
 
 /** Colours of things, the same by day and in the evening: the light changes, not the wood. */

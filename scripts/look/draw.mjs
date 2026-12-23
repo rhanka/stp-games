@@ -7,7 +7,7 @@ import { resolveOptions } from '../../src/core/options';
 import { showsScene } from '../../src/core/contract';
 import { speak } from '../../src/core/i18n';
 import { Scene } from '../../src/gl3d/scene';
-import { placeBoard } from '../../src/shell/placeBoard';
+import { placeBoard, placeWide } from '../../src/shell/placeBoard';
 import { createPainter } from './paint.mjs';
 import { paintScene } from './scene.mjs';
 
@@ -33,11 +33,14 @@ function png(out, wide, high) {
 }
 
 /** `shots`: [{ name, size, dark, options, seed, prepared, play(game, tools) }]. `play` is the source of a function, run in here. */
+/** `cover: true` draws the picture of the catalogue, prepared as src/shell/catalogue/cover.ts does. */
 export async function drawAll(load, shots, folder, ratio) {
   for (const shot of shots) {
     if (shot.language) speak(shot.language);
     const module = await load();
-    const { meta } = module, { size: [width, height] = [360, 640], dark = false, options = {}, seed = 1, prepared, box = false } = shot;
+    const { meta } = module, { size: [width, height] = [360, 640], dark = false, prepared } = shot;
+    const { cover = {} } = shot.cover ? module : {}, options = shot.cover ? { ...cover.options, vue: '2d' } : shot.options, seed = (shot.cover ? cover.seed : shot.seed) ?? 1;
+    const box = shot.cover ? cover.area : shot.box ?? false;
     const said = [];
     const game = module.create({ random: createRandom(seed), options: resolveOptions(meta, options), prepared, did: prepared === undefined ? undefined : (name) => said.push(name) });
     const wait = (seconds) => { for (let left = seconds; left > 0 && !game.outcome.peek(); left -= STEP) game.update(STEP); };
@@ -53,12 +56,16 @@ export async function drawAll(load, shots, folder, ratio) {
     // The bar of the page takes the top, as in src/shell/touch3d.test.ts.
     const tall = height > width, stage = { left: 12, top: tall ? 142 : 118, width: width - 24, height: height - (tall ? 154 : 130) };
     const placed = placeBoard(stage, meta.view, { width: 312, height: 44 }, { width: 128, height: 200 });
-    const scale = box ? width / box.size : placed.scale;
-    const left = box ? -box.x * scale : stage.left + placed.left, top = box ? -box.y * scale : stage.top + placed.top;
-    const view = { width: meta.view.width, height: meta.view.height };
+    // A screen held flat, for a game that has a box for it: docs/WIDE_SCREENS.md.
+    const wide1 = !box && meta.wide && width / height >= 1.2 ? placeWide({ width: width - 24, height: height - 24 }, meta.wide.height, { width: 100, height: 220 }).shape : null;
+    if (wide1) { stage.left = 12; stage.top = 12; stage.width = width - 24; stage.height = height - 24; game.fit(wide1); }
+    const scale = box ? width / box.size : wide1 ? stage.height / wide1.height : placed.scale;
+    const left = box ? -box.x * scale : wide1 ? 12 : stage.left + placed.left, top = box ? -box.y * scale : wide1 ? 12 : stage.top + placed.top;
+    const view = wide1 ? { width: wide1.width, height: wide1.height } : { width: meta.view.width, height: meta.view.height };
     const scene = new Plain({ view, theme, reducedMotion: false });
     if (!box) scene.free = { x: (stage.left - left) / scale, y: (stage.top - top) / scale, width: stage.width / scale, height: (placed.controls?.at === 'below' ? placed.controls.top : stage.height) / scale };
     wait(1.2);
+    if (shot.cover) cover.play?.(tools);
     if (shot.play) new Function('game', 'tools', `with (tools) { ${shot.play} }`)(game, tools);
     const place = { left: left * ratio, top: top * ratio, unit: scale * ratio };
     const start = Date.now();
