@@ -22,8 +22,10 @@ A game is played **whole**, or by the **short check**.
 - Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
   solitaire. No browser test wins or loses a round of those; their rules have unit tests.
 - Short check (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture and writes no error. The same round is played twice on the phone, from the same seed and with the same frames (`e2e/twins.ts`): the canvas must show something else
-  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
-  some small parts of the canvas are looked at: one of them must be drawn. The pictures in 3D have the level *Fluide*.
+  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. It is looked at after every three gestures, so that a gesture and its opposite, which can undo it, are never seen together. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
+  some small parts of the canvas are looked at: one of them must be drawn. The pictures in 3D have the level *Fluide*, and in the games
+  that follow steps (`src/gl3d/fluidMeter.ts`) the last step, without lights: the clock that would find a slow device is held. Their lights are seen when they are played whole.
+  A story of `src/narrative/` (`e2e/kinds.ts`) has its own check: its first scene is drawn, with its picture and its texts in their places on a phone and on a tablet, then a touch on the first thing to do brings other words or a sheet.
 
 In a pull request:
 
