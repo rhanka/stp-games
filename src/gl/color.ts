@@ -1,5 +1,8 @@
 import type { Color } from './types';
 
+/** An opaque colour as a style sheet writes it: `0xfffaf0`. */
+export const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
+
 export function withAlpha(color: Color, alpha: number): Color {
   return [color[0], color[1], color[2], alpha];
 }

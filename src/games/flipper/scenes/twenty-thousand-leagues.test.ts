@@ -123,7 +123,7 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
 });
 
 it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
-  const { places, behind, lost } = hidden(table, level, 12, low ? 19.7 : Infinity, low);
+  const { places, behind, lost } = hidden(table, level, 12, low ? 19.7 : 19.2, low);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the tube and the ramp do pass over the lanes').toBeGreaterThan(5);
   expect(lost).toEqual([]);

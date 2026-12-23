@@ -10,7 +10,7 @@ import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
 import { againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
-import { asked, en, fr } from './texts';
+import { asked, en, fr, questionOf } from './texts';
 import { ASKS, boundsOf } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 
@@ -21,18 +21,18 @@ const create = (options: Record<string, string>, seed = 1, prepared?: string) =>
 const middle = (rect: { x: number; y: number; width: number; height: number }) => [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
 const seconds = (game: GameInstance, limit: number) => advance(game, limit) / 60;
 /** A game in front of an obstacle, with the pieces in the order of the content. The bubble of the first snail is open, as in the tutorial. */
-const at = (obstacle: (typeof OBSTACLES)[number], lang: Lang = 'fr', vue = '3d') => create({ langue: lang, vue }, 1, `${obstacle}|${trayOf(lang, obstacle).pieces.join(',')}|0`);
+const at = (obstacle: string, lang: Lang = 'fr', vue = '3d') => create({ langue: lang, vue }, 1, `${obstacle}|${trayOf(lang, obstacle).pieces.join(',')}|0`);
 const touchPieces = (game: GameInstance, word: string, pieces: readonly string[]) => {
   for (const part of partsOf(word)) tap(game, ...middle(trayRect(pieces.indexOf(part), pieces.length)));
 };
-const say = (game: GameInstance, obstacle: (typeof OBSTACLES)[number], word: string, lang: Lang = 'fr') => {
+const say = (game: GameInstance, obstacle: string, word: string, lang: Lang = 'fr') => {
   touchPieces(game, word, trayOf(lang, obstacle).pieces);
   tap(game, ...middle(BUTTONS.go));
   return game.status.value;
 };
 /** What the status says in front of an obstacle once the bubble is open: its question, and the first thing that helps. */
-const asks = (obstacle: (typeof OBSTACLES)[number], lang: Lang = 'fr', word = trayOf(lang, obstacle).helps[0]) =>
-  `${fr.thinks(fr.obstacles[obstacle], thingOf(lang, joined(partsOf(word)))!, lang)} ${partsOf(word).length === 3 ? 'Trois' : 'Deux'} morceaux.`;
+const asks = (obstacle: string, lang: Lang = 'fr', word = trayOf(lang, obstacle).helps[0]) =>
+  `${fr.thinks(questionOf(obstacle), thingOf(lang, joined(partsOf(word)))!, lang)} ${partsOf(word).length === 3 ? 'Trois' : 'Deux'} morceaux.`;
 const said = (game: GameInstance) => {
   const r = createRecordingRenderer(VIEW);
   game.render(r);
@@ -296,7 +296,7 @@ describe('the thought of the snail', () => {
             const { thing, written } = thoughtOf(state);
             tap(game, ...middle(thoughtRect(written ? thing.word : null)));
             const next = rethink(state);
-            expect(game.status.value).toBe(next ? asked(state.passed > 0 ? fr.second : fr.obstacles[obstacle], thoughtOf(next), lang) : fr.only);
+            expect(game.status.value).toBe(next ? asked(state.passed > 0 ? fr.second : questionOf(obstacle), thoughtOf(next), lang) : fr.only);
             state = next ?? state;
           };
           const touch = (index: number) => {
@@ -308,11 +308,11 @@ describe('the thought of the snail', () => {
             state = hop(state).state;
           };
           seen.add(`${obstacle} ${state.passed}`);
-          expect(game.status.value).toBe(state.passed > 0 ? fr.second : fr.obstacles[obstacle]);
+          expect(game.status.value).toBe(state.passed > 0 ? fr.second : questionOf(obstacle));
           tap(game, ...middle(HINT));
           state = ask(state)!;
           expect(game.status.value).toContain(thoughtOf(state).thing.word);
-          expect([game.written!.value, game.hint!.value]).toEqual([true, state.passed > 0 ? fr.second : fr.obstacles[obstacle]]);
+          expect([game.written!.value, game.hint!.value]).toEqual([true, state.passed > 0 ? fr.second : questionOf(obstacle)]);
           // Not one frame is without it: a letter can be picked from the first one.
           for (const still of [false, true]) check('just after the hint', still);
           for (let i = 0; i < 6; i++) {
@@ -459,7 +459,7 @@ describe('the hint', () => {
   it('comes at 10 s of play and not a step before, touches or not', () => {
     for (const touches of [false, true]) {
       const { game, state } = pair();
-      const question = fr.obstacles[state.round.trays[0].obstacle];
+      const question = questionOf(state.round.trays[0].obstacle);
       const heard: string[] = [];
       const stop = game.status.subscribe((status) => void heard.push(status));
       for (let step = 1; step < HINT_AFTER * 60; step++) {
@@ -507,7 +507,7 @@ describe('the hint', () => {
       let steps = 0;
       while (!game.written!.value) steps += advance(game, STEP);
       expect(steps).toBeLessThan(200);
-      expect([isClosed(game), game.status.value]).toEqual([true, state.passed > 0 ? fr.second : fr.obstacles[state.round.trays[state.at].obstacle]]);
+      expect([isClosed(game), game.status.value]).toEqual([true, state.passed > 0 ? fr.second : questionOf(state.round.trays[state.at].obstacle)]);
       advance(game, HINT_AFTER);
       expect(isClosed(game), `${seen}: its coming in does not count`).toBe(true);
       advance(game, 0.6);
@@ -525,8 +525,8 @@ describe('the hint', () => {
         press(game, 'primary');
       } else open(game);
       expect(isClosed(game)).toBe(false);
-      expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(ask(state)!), 'fr'));
-      expect([game.score.value, game.hint!.value]).toEqual([0, fr.obstacles[state.round.trays[0].obstacle]]);
+      expect(game.status.value).toBe(asked(questionOf(state.round.trays[0].obstacle), thoughtOf(ask(state)!), 'fr'));
+      expect([game.score.value, game.hint!.value]).toEqual([0, questionOf(state.round.trays[0].obstacle)]);
       if (keyboard) {
         // The focus is on the open bubble: Enter asks for another idea.
         const before = game.status.value;
@@ -547,7 +547,7 @@ describe('the hint', () => {
     game.input({ type: 'pointer', phase: 'down', x, y });
     advance(game, 0.2);
     game.input({ type: 'pointer', phase: 'up', x, y });
-    expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(state), 'fr'));
+    expect(game.status.value).toBe(asked(questionOf(state.round.trays[0].obstacle), thoughtOf(state), 'fr'));
   });
 
   it('comes at once with a mistake, and is said after it', () => {
@@ -560,7 +560,7 @@ describe('the hint', () => {
     expect(said(game)).toContain(thoughtOf(after).thing.word);
     expect(game.status.value).toBe(fr.nothing);
     advance(game, 3.6);
-    expect(game.status.value).toBe(asked(fr.obstacles[state.round.trays[0].obstacle], thoughtOf(after), 'fr'));
+    expect(game.status.value).toBe(asked(questionOf(state.round.trays[0].obstacle), thoughtOf(after), 'fr'));
   });
 
   it.each(LANGS.flatMap((lang) => LEVELS.map((level) => [lang, level] as const)))('keeps the answer in %s at level %s until then: picture, boxes, status, help, voice and keys', (lang, level) => {
@@ -572,7 +572,7 @@ describe('the hint', () => {
         while (!isDone(state)) {
           const { obstacle } = state.round.trays[state.at];
           const words = THINGS[lang].map(({ word }) => word);
-          const question = state.passed > 0 ? fr.second : fr.obstacles[obstacle];
+          const question = state.passed > 0 ? fr.second : questionOf(obstacle);
           const pieces = piecesOf(state);
           const texts = new Set<string>();
           const look = () => {

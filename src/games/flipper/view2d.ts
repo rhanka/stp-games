@@ -355,8 +355,13 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       if (rail.ride || !sim.on[rail.part.index]) continue;
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
-      const veil = withAlpha(look.ramp, 0.35);
-      for (let i = 0; ramp && i + 1 < left.length; i++) quad(left[i][0], left[i][1], left[i + 1][0], left[i + 1][1], right[i + 1][0], right[i + 1][1], right[i][0], right[i][1], veil);
+      // A ball rolls under the glass; where it has no room, the ramp is full.
+      const [full, glass] = [withAlpha(mix(look.ramp, look.ink, 0.3), 0.9), withAlpha(look.ramp, 0.5)];
+      for (let i = 0; ramp && i + 1 < left.length; i++) {
+        quad(left[i][0], left[i][1], left[i + 1][0], left[i + 1][1], right[i + 1][0], right[i + 1][1], right[i][0], right[i][1], i + 1 < rail.sides[0].length ? full : glass);
+      }
+      const end = rail.sides[2];
+      for (let i = 1; ramp && i < end.length; i++) b.line(end[i - 1][0], end[i - 1][1], end[i][0], end[i][1], 2 * THICK, look.ink);
       const color = ramp ? look.ramp : look.wire;
       row(left, ramp ? 0.09 : 0.07, color);
       row(right, ramp ? 0.09 : 0.07, color);

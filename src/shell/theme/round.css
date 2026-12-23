@@ -239,6 +239,11 @@ button.g-capsule {
   top: calc(max(.75rem, env(safe-area-inset-top)) + 3.5rem);
 }
 
+/* Beside the pause: in the middle, it would lie over the game. */
+.play-body:not(.play-lesson):has(.stage-wide) .g-listen {
+  margin-inline-end: auto;
+}
+
 .stage-wide .stage-message {
   --g-fall: -.5rem;
   align-content: start;
@@ -321,6 +326,15 @@ button.g-capsule {
 .stage-beside .g-paper {
   justify-self: start;
   max-width: min(17rem, var(--g-beside));
+}
+
+/* On a wide stage, they take the place of the message, in the column of the game: `placeWide`, under the pause and the capsule. */
+.stage.stage-wide .stage-message:has(.g-paper) {
+  top: 116px !important;
+}
+
+.stage-wide .g-paper {
+  max-width: 13.5rem;
 }
 
 .g-paper > span,

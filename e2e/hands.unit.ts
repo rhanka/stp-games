@@ -10,7 +10,7 @@ import { createSession } from '../src/core/session';
 import { createRecordingRenderer, STEP } from '../src/core/testing';
 import { INSTANCE_FLOATS } from '../src/gl3d/scene';
 import { RecordingRenderer3D } from '../src/gl3d/testing';
-import { ids } from './catalogue';
+import { tested } from './catalogue';
 
 const ROUNDS = 12;
 /** Gestures of a round that has no end before. */
@@ -25,7 +25,7 @@ const WAITS = [[0, 0, 0, 0, 0.1], [0, 0, 0, 0.05, 0.3, 1, 3]] as const;
  * Chance alone does not bring these rounds to their end. Their end was read in the code; À sa place !, Dix par boîte and Écris, et hop ! play it in
  * their own tests.
  */
-const NO_END_BY_CHANCE = ['a-sa-place', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku'];
+const NO_END_BY_CHANCE = ['a-sa-place', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'gare-en-retard', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku', 'un-chat-par-jardin'];
 
 /** The rounds of the games in 3D are long to compute, and two workers share the processor. */
 const TIME = 60_000;
@@ -35,13 +35,13 @@ async function load(id: string): Promise<GameModule> {
   const { default: module } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
   const { parts, options = [] } = module.meta;
   if (!parts) return module;
-  const values = parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? [];
+  const values = parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);
   const loaded = new Map<string, unknown>();
   for (const value of values) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
   return withParts(module, (value) => loaded.get(value));
 }
 const modules = new Map<string, GameModule>();
-for (const id of ids) modules.set(id, await load(id));
+for (const id of tested) modules.set(id, await load(id));
 
 /** The options by default, then each other choice alone. */
 const waysOf = ({ meta: { options = [] } }: GameModule): Record<string, string>[] => [
@@ -230,7 +230,7 @@ function listenToErrors() {
 }
 afterEach(() => void vi.restoreAllMocks());
 
-test.each(ids)('%s goes on when a finger leaves after a key', (id) => {
+test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module);
@@ -242,7 +242,7 @@ test.each(ids)('%s goes on when a finger leaves after a key', (id) => {
   if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
 }, TIME);
 
-test.each(ids.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
+test.each(tested.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));

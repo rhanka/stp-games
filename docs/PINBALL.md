@@ -150,13 +150,16 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
 five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
 
+**Under and over.** A ball on a ramp is bright, whole, with its shadow on the planks. A ball under one is seen through the planks: soft, dull and
+dark at half strength, without its halo, and the planks show over it. It turns from one to the other over the edge of the planks.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
 ### 3.3 2D view
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
-shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
+shapes with one darker edge. A ramp is a ribbon at 50 % that passes over the ball, full where the ball has no room, and the ball on it is drawn over everything. Goals keep the same lamps and the
 same arrow. A table can paint its floor in 2D with the same function as in 3D (`traced` in `flat.ts`), and draw what stands around it (`behind`, `things`) with the moments of the 3D view: `since`, `age`,
 `left`, `riding`. A colour that changes comes from the brush (`mix`, `withAlpha`), which writes it in the same arrays at each frame. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
@@ -234,7 +237,7 @@ export default {
 ```
 
 Every part may have `floor`, `off` (absent at the start) and `aim` (where to shoot when its middle is hidden). Rails have `path`, a smooth line through points [x, y,
-z]; `mouth`, the line where the ball enters; `wide`, the inner width; `solid`, the height under which the ramp is a wall for the floor; `max`, the speed at which it
+z]; `mouth`, the line where the ball enters; `wide`, the inner width; `solid`, the height under which the ramp is a wall for the floor (rule 10); `max`, the speed at which it
 lets the ball down; `out`, `spread`, `to`, `ride`, `fork`, `swap`, `lands`.
 
 ### 5.2 Story
@@ -265,6 +268,9 @@ Learned by trying; the validator proves them.
 7. Nothing solid enters the lane of the launcher: a rail wall that passed its edge by 0.04 stopped balls there.
 8. Nothing under a ramp counts for the story: the player could not see it.
 9. A ball that changes its size can be anywhere when it changes: every closed room has a flap, never a plain door.
+10. Under a ramp, what stops the ball is what is seen. The walls end where the largest ball of the table has room under the boards: `solid` 0.75 for a ball of 0.72,
+    0.9 for the 0.88 of Alice. `skirts` in `cabinet.ts` draws boards exactly on those walls, and the flat view fills the ramp there. `testing/ramps.test.ts` checks
+    every table.
 
 ## 6. The validator
 
@@ -296,6 +302,11 @@ stopped; median scores from 448 to 826.
 | From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
+
+**After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
+Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
+49 % and quick fan 78 then 73 % (400 rounds); Twenty Thousand Leagues, 73 then 64 %, 93 then 95 %, 36 then 32 %, 71 then 79 %. Calm stays at 100 %. All the tables
+stay inside the limits, and no ball stops.
 
 **What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
 table that a robot tells half as often as the others needs an easier step before anybody plays it.

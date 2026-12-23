@@ -56,6 +56,8 @@ const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
+/** Under the planks of a ramp: a soft ball of dark steel, with the planks still seen over it. */
+const BENEATH: Color = [0.07, 0.11, 0.22, 0.5];
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -235,18 +237,25 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let made: ReturnType<typeof make> | null = null;
 
   const glint: [number, number, number, number] = [0, 0, 0, 0];
+  const dimmed: [number, number, number, number] = [0, 0, 0, 0];
+  /** From 0 beside every ramp to 1 under the planks of one. */
+  const beneath = ({ rail, floor }: Ball, x: number, z: number) => {
+    let near = 9;
+    if (!rail && !floor) for (const { sides, pts } of world.rails) if (sides.length) for (const p of pts) if (p[1] > 0.6) near = Math.min(near, Math.hypot(p[0] - x, p[2] - z));
+    return smooth((0.85 - near) / 0.35);
+  };
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
     glint[3] = alpha;
     r.halo(x, y, z, size, glint, flat);
   };
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball, dull = false) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
-    r.material(shine ? 'ceramic' : 'steel');
-    r.glow(shine);
+    r.material(dull ? 'matte' : shine ? 'ceramic' : 'steel');
+    r.glow(dull ? 0 : shine);
     r.mesh(mesh, 0, 0, 0, shine && color === STEEL ? PEARL : color);
     r.pop();
   }
@@ -264,10 +273,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
     if (q.rail || (q.z < (scene.covered ?? 7) + (low ? HIDES : 0) && !q.hole)) {
-      halo(r, x, y, z, 2, SHEEN, 0.55);
+      const under = beneath(q, x, z);
+      for (let i = 0; i < 4; i++) dimmed[i] = THROUGH[i] + (BENEATH[i] - THROUGH[i]) * under;
+      halo(r, x, y, z, 2, SHEEN, 0.55 * (1 - under));
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;
-      sphere(r, x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE), q.r * (1 - share), THROUGH);
+      sphere(r, x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE), q.r * (1 - share), dimmed, undefined, under > 0.5);
     }
     if (calm || !q.rail || q.rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.

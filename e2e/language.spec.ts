@@ -2,9 +2,10 @@
 import type { Page } from '@playwright/test';
 import type { Language } from '../src/core/i18n';
 import { SAME_TITLES } from '../src/shell/sameTitles';
-import { ids } from './catalogue';
+import { ids, inRun } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
+import { titlesOf } from './titles';
 
 test.use({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
@@ -12,12 +13,6 @@ const SITE = {
   fr: { locale: 'fr-CA', title: 'Jeux en famille', play: 'Jouer', settings: 'Réglages des parents' },
   en: { locale: 'en-CA', title: 'Family games', play: 'Play', settings: 'Parent settings' },
 } as const;
-
-/** The name of a game in both languages, from its own texts. */
-const titlesOf = async (id: string) => {
-  const { fr, en } = (await import(`../src/games/${id}/texts.ts`)) as Record<Language, { title: string }>;
-  return { fr: fr.title, en: en.title };
-};
 
 /** The words that go past the screen or past their own place, sideways or behind an edge that hides them. */
 const cut = (page: Page) => page.evaluate(() => {
@@ -85,9 +80,9 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
     });
 
     // Two halves, so that each one ends well within its time on a slow runner.
-    for (const half of [0, 1]) test(`holds the first words of a round of every game, half ${half + 1}`, async ({ page }) => {
+    for (const half of [0, 1]) test(`holds the first words of a round of the games of this run, half ${half + 1}`, async ({ page }) => {
       const wrong: string[] = [];
-      for (const id of ids.filter((_, i) => i % 2 === half)) {
+      for (const id of inRun.filter((_, i) => i % 2 === half)) {
         await page.goto(`./#/jeu/${id}`);
         const start = page.getByRole('button', { name: play, exact: true });
         await expect(start).toBeEnabled();

@@ -101,7 +101,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
         {/* The sentence of the step takes the place of the status, which stays available to screen readers. */}
         {'game' in state && <p class="visually-hidden" role="status">{state.game.status}</p>}
         <GameCanvas meta={meta} session={session}>
-          {waiting && step?.target && <Target key={index} target={step.target} view={meta.view} game={state.game} />}
+          {waiting && step?.target && <Target key={index} target={step.target} meta={meta} game={state.game} />}
         </GameCanvas>
         <div class="end-actions">
           {step ? (
@@ -129,25 +129,27 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
   );
 }
 
-/** In 3D the thing is seen elsewhere, and the player can change the view: the frame then follows it. */
-function Target({ target, view, game }: { target: Rect; view: GameMeta['view']; game: GameInstance }) {
+/** In 3D the thing is seen elsewhere, and the player can change the view: the frame then follows it. So does it on a screen held flat, whose box has another shape. */
+function Target({ target, meta, game }: { target: Rect; meta: GameMeta; game: GameInstance }) {
   const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const { style } = frame.current!;
+    const { style, parentElement } = frame.current!;
+    const { view, wide } = meta;
     const put = (side: 'left' | 'top' | 'width' | 'height', value: number, total: number) => {
       style[side] = `${(value / total) * 100}%`;
     };
     let next = 0;
     const follow = () => {
       const { x, y, width, height } = game.target3d?.(target) ?? target;
-      put('left', x, view.width);
-      put('top', y, view.height);
-      put('width', width, view.width);
-      put('height', height, view.height);
-      if (game.target3d) next = requestAnimationFrame(follow);
+      const box = wide && parentElement?.closest('.stage-wide') ? { width: (wide.height * parentElement.clientWidth) / parentElement.clientHeight, height: wide.height } : view;
+      put('left', x, box.width);
+      put('top', y, box.height);
+      put('width', width, box.width);
+      put('height', height, box.height);
+      if (game.target3d || wide) next = requestAnimationFrame(follow);
     };
     follow();
     return () => cancelAnimationFrame(next);
-  }, [target, view, game]);
+  }, [target, meta, game]);
   return <div class="target" ref={frame} aria-hidden="true" />;
 }

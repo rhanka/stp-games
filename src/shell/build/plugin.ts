@@ -8,9 +8,14 @@ const PICTURES = 'virtual:pictures';
 const SPARE = 'virtual:spare-pictures';
 /** `virtual:cards-en`, for instance. Without a language, a build reads the cards that the file of the language has told. */
 const ASKED = new RegExp(`^(${CARDS}|${PICTURES}|${SPARE})(?:-(fr|en))?$`);
+/** `virtual:shelf-cartes`, or `virtual:shelf-cartes-en` for the boxes with words: what the games of one shelf have drawn. */
+const SHELF = /^virtual:shelf-(.+)$/;
 const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 /** Its values come after, and win. */
 const GAMES = 'src/shell/theme/games.css';
+
+/** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
+const BOX = /\/src\/games\/[^/]+\/box\.ts$/;
 
 export interface CataloguePlugin extends Plugin {
   /** The cards of all the games, for the list of their files. */
@@ -25,9 +30,12 @@ const noStyle: Plugin = {
   load: (id) => (id === '\0no-style' ? '' : null),
 };
 
-type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[] };
-/** A fresh start for each language: a game reads its texts as it is loaded. */
-const SOURCES = { fr: 'catalogue.ts', en: 'catalogue.en.ts' } as const satisfies Record<Language, string>;
+/** JSON.parse reads a large value faster than the engine reads the same value written as code. */
+const asJson = (value: unknown) => `export default JSON.parse(${JSON.stringify(JSON.stringify(value))});`;
+
+type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[]; byShelf: typeof import('./catalogue.ts').byShelf };
+/** A fresh start for each language: a game reads its texts as it is loaded. Whole paths: e2e/graph.ts reads them here. */
+const SOURCES = { fr: 'src/shell/build/catalogue.ts', en: 'src/shell/build/catalogue.en.ts' } as const satisfies Record<Language, string>;
 
 /**
  * Provides the cards and the pictures of the games without their code. The games run here, once for each language, each time the site is built:
@@ -40,9 +48,9 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'withoutBox' | 'behindBox'>>(`${root}/src/shell/build/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
-    return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets] };
+    return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], byShelf: module.byShelf };
   }
 
   return {
@@ -52,22 +60,40 @@ export function gameCatalogue(): CataloguePlugin {
       isBuild = config.command === 'build';
     },
     resolveId(id) {
-      return ASKED.test(id) ? `\0${id}` : null;
+      return ASKED.test(id) || SHELF.test(id) ? `\0${id}` : null;
     },
     async load(id) {
+      if (isBuild && BOX.test(id)) return 'export const box = undefined;';
+      const theme = async () => {
+        const found = await this.resolve(THEME);
+        if (!found) throw new Error(`Not found: ${THEME}`);
+        return found.id;
+      };
+      const read = async (language: Language) => {
+        const one = await (made[language] ??= theme().then((file) => make(file, language)));
+        for (const file of one.files) this.addWatchFile(file);
+        return one;
+      };
+      const shelves = async () => {
+        const [fr, en] = [await read('fr'), await read('en')];
+        return fr.byShelf({ fr: fr.data, en: en.data });
+      };
+      const shelf = id.startsWith('\0') && SHELF.exec(id.slice(1))?.[1];
+      if (shelf) return asJson((await shelves())[shelf]);
       const [, name, language] = (id.startsWith('\0') && ASKED.exec(id.slice(1))) || [];
       if (!name) return null;
       if (!language) {
         if (isBuild && name === CARDS) return `import { toldOf } from '/src/core/i18n.ts';\nexport default toldOf('${CARDS}');`;
         return `import { spoken } from '/src/core/i18n.ts';\nimport fr from '${name}-fr';\nimport en from '${name}-en';\nexport default spoken({ fr, en });`;
       }
-      const theme = await this.resolve(THEME);
-      if (!theme) throw new Error(`Not found: ${THEME}`);
-      const { data, files } = await (made[language as Language] ??= make(theme.id, language as Language));
-      for (const file of files) this.addWatchFile(file);
-      const value = { [CARDS]: data.cards, [PICTURES]: data.pictures, [SPARE]: data.spare }[name];
-      // JSON.parse reads a large value faster than the engine reads the same value written as code.
-      return `export default JSON.parse(${JSON.stringify(JSON.stringify(value))});`;
+      if (name === PICTURES) {
+        // By game, the way to the file of its shelf.
+        const files = Object.entries(await shelves()).filter(([file]) => !/-(fr|en)$/.test(file) || file.endsWith(`-${language}`));
+        const ways = files.map(([file], i) => `const f${i} = () => import('virtual:shelf-${file}');`);
+        return `${ways.join('\n')}\nexport default { ${files.flatMap(([, games], i) => Object.keys(games).map((game) => `'${game}': f${i}`)).join(', ')} };`;
+      }
+      const { data } = await read(language as Language);
+      return asJson(name === CARDS ? data.cards : data.spare);
     },
     watchChange() {
       made = {}; // `npm run dev`

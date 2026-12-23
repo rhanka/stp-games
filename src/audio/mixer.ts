@@ -2,8 +2,8 @@
 
 /** Highest level that can leave the mixer. */
 export const CEILING = 0.96;
-/** Sounds that play or wait for their beat. More would only cost battery: the newest ones are left out. */
-export const MAX_VOICES = 48;
+/** Sounds that play or wait for their beat. A music has 24 of them at most, and the end of a round is written at once, up to 90. More would only cost battery: the newest ones are left out. */
+export const MAX_VOICES = 128;
 /** Seconds to fade when everything must stop at once: long enough not to click, too short to be heard. */
 export const CUT = 0.012;
 /** Seconds to fade when the round is paused: the ear hears an end, and the room is quiet at once. */
@@ -23,11 +23,15 @@ export interface Voice {
   readonly release?: number;
   /** Seconds to rise, for a sound that loops. */
   readonly held?: number;
+  /** It makes room for the sounds that push. */
+  readonly yields?: boolean;
 }
 
 /** A group of voices that stops as one. */
 export interface Take {
   play(voice: Voice): void;
+  /** Lowers the voices that yield to this share of their level, at once, then lets them come back in a fifth of a second. */
+  push(at: number, share: number): void;
   /** Fades from `at`, and is silent `seconds` later: what was planned after that is never heard. Nothing more can be played in it. */
   fade(at: number, seconds: number): void;
   /** Lets its sounds ring to their own end. Nothing more can be played in it. */
@@ -40,6 +44,8 @@ export interface Mixer {
   readonly effects: Take;
   /** Leaves the music that plays to its own end or to its fade, and opens the place of the next one. */
   nextMusic(): Take;
+  /** The music makes room for an effect: down to this share, then back in half a second. */
+  duck(at: number, share: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
   /** Silence, `seconds` from now. No sound, source or gate is left behind, also when the clock of the context has already stopped. */
@@ -81,26 +87,36 @@ export function createMixer(context: BaseAudioContext): Mixer {
     gain.connect(to);
     return gain;
   };
-  const musicVolume = bus(compressor);
+  const ducked = bus(compressor);
+  const musicVolume = bus(ducked);
   const effectsVolume = bus(compressor);
+
+  /** Down in a few milliseconds, then up again: at 95 % after three times `back`. */
+  const dip = ({ gain }: GainNode, at: number, share: number, back: number) => {
+    gain.setTargetAtTime(share, at, 0.006);
+    gain.setTargetAtTime(1, at + 0.035, back);
+  };
 
   const takes = new Set<Take>();
   const count = () => [...takes].reduce((sum, take) => sum + take.voices, 0);
 
   const openTake = (to: AudioNode): Take => {
     const gate = bus(to);
+    let soft: GainNode | undefined; // for the voices that yield
     const sources = new Map<AudioBufferSourceNode, GainNode>();
     const pans = new Map<number, AudioNode>();
     let closing = false;
 
-    const placeOf = (pan: number) => {
-      if (pan === 0) return gate;
-      let place = pans.get(pan);
+    const placeOf = (pan: number, yields = false): AudioNode => {
+      const door = yields ? (soft ??= bus(gate)) : gate;
+      if (pan === 0) return door;
+      const key = pan + (yields ? 9 : 0);
+      let place = pans.get(key);
       if (!place) {
         const panner = context.createStereoPanner();
         panner.pan.value = pan;
-        panner.connect(gate);
-        pans.set(pan, (place = panner));
+        panner.connect(door);
+        pans.set(key, (place = panner));
       }
       return place;
     };
@@ -108,6 +124,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
     const close = () => {
       if (!closing || sources.size > 0) return;
       gate.disconnect();
+      soft?.disconnect();
       for (const place of pans.values()) place.disconnect();
       pans.clear();
       takes.delete(take);
@@ -125,7 +142,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
     };
 
     const take: Take = {
-      play({ buffer, at, level, rate, pan = 0, length, release = 0.05, held }) {
+      play({ buffer, at, level, rate, pan = 0, length, release = 0.05, held, yields }) {
         if (closing || count() >= MAX_VOICES) return;
         const source = context.createBufferSource();
         source.buffer = buffer;
@@ -139,7 +156,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
           gain.gain.linearRampToValueAtTime(level, at + Math.min(held, length ?? held));
         }
         source.connect(gain);
-        gain.connect(placeOf(pan));
+        gain.connect(placeOf(pan, yields));
         const rings = buffer.duration / rate;
         source.start(at);
         if (length !== undefined && (held !== undefined || length < rings)) {
@@ -155,6 +172,9 @@ export function createMixer(context: BaseAudioContext): Mixer {
           gain.disconnect();
           close();
         };
+      },
+      push(at, share) {
+        if (soft) dip(soft, at, share, 0.07);
       },
       fade(at, seconds) {
         closing = true;
@@ -193,6 +213,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
       music.leave();
       return (music = openTake(musicVolume));
     },
+    duck: (at, share) => dip(ducked, at, share, 0.18),
     setVolumes(musicLevel, effectsLevel) {
       const now = context.currentTime;
       musicVolume.gain.setTargetAtTime(musicLevel, now, 0.02);

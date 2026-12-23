@@ -4,8 +4,8 @@ import { EFFECTS, type EffectName } from './effects';
 import { createMixer, CUT, PAUSE } from './mixer';
 import { createPlayer, notesOf, type Player } from './player';
 import { createSamples, inSlices } from './samples';
-import { type Figure, tonicOf } from './score';
-import { type WorldId, WORLDS } from './worlds';
+import { type Figure, tonicOf, type World } from './score';
+import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
 
@@ -39,7 +39,8 @@ const APART = 0.05;
 const TIRED = 0.35;
 const REST = 1.2;
 
-export function createEngine(context: BaseAudioContext): Engine {
+/** `load` gives the score of a music, a file of its own. */
+export function createEngine(context: BaseAudioContext, load: (id: WorldId) => Promise<World> = loadWorld): Engine {
   const mixer = createMixer(context);
   const samples = createSamples(context);
   const latest = new Map<EffectName, { at: number; heat: number; count: number }>();
@@ -67,9 +68,11 @@ export function createEngine(context: BaseAudioContext): Engine {
     if (Math.abs(at - last.at) < APART) return;
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + 1;
     latest.set(name, { at, heat, count: last.count + 1 });
-    const { level, tuned, steps = [0] } = EFFECTS[name];
+    const { level, tuned, steps = [0], duck } = EFFECTS[name];
     const key = tonic + (player?.transpose ?? 0);
     const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
+    // One that is tired is no news: it lowers the music less and less.
+    if (duck !== undefined) mixer.duck(at, 1 - (1 - duck) / heat);
     mixer.effects.play({ buffer, at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
   };
   /** The effects come first, before any music: the player can touch at once, and two makings never share the time between two frames. */
@@ -81,20 +84,24 @@ export function createEngine(context: BaseAudioContext): Engine {
     open(id) {
       leave();
       mixer.hush(0.4); // the last phrase of the round before
-      const world = WORLDS[id];
       const mine = (opening = {});
       const wanted = () => opening === mine;
-      const make = function* (turns: readonly number[]) {
+      const make = function* (world: World, turns?: readonly number[]) {
         for (const [instrument, pitch] of notesOf(world, turns)) yield samples.note(instrument, pitch);
       };
-      tonic = tonicOf(world);
       tension = 0;
-      samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
-      void effectsMade.then(() => inSlices(make([0]), wanted)).then(() => {
+      void Promise.all([load(id), effectsMade]).then(async ([world]) => {
         if (!wanted()) return;
+        samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
+        await inSlices(make(world, [0]), wanted);
+        if (!wanted()) return;
+        tonic = tonicOf(world);
         player = createPlayer(context, mixer, samples, world);
         apply();
-        void inSlices(make(world.turns.slice(1)), wanted);
+        await inSlices(make(world), wanted);
+      }).catch((error: unknown) => {
+        // The round goes on without its music. The next one tries again.
+        console.warn('The music cannot be loaded.', error);
       });
     },
     setTension(next) {

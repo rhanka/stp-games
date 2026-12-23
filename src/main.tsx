@@ -2,8 +2,9 @@ import { render } from 'preact';
 import { followInput } from './core/input';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
+import { language } from './core/i18n';
 import { readPacks, readScene } from './pwa/pack';
-import { stops } from './pwa/update';
+import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
 import { loadPictures } from './shell/catalogue/pictures';
@@ -30,7 +31,7 @@ followInstall();
 document.title = catalogueTexts.home;
 document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = texts.description;
 void loadPictures();
-const packs = readPacks(meta('packs'));
+const packs = readPacks(meta('packs'), language);
 if (packs) {
   void library.open(packs, {
     base: new URL('./', location.href).href,
@@ -42,6 +43,7 @@ if (packs) {
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
+  navigator.serviceWorker?.addEventListener('controllerchange', keepSeenBoxes);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) look();
   });

@@ -10,8 +10,9 @@ declare module 'virtual:spare-pictures' {
   export default pictures;
 }
 
+/** The boxes that the games have made themselves: for each of these games, the file of its shelf. */
 declare module 'virtual:pictures' {
-  const pictures: Readonly<Record<string, import('../catalogue/picture').Picture>>;
+  const pictures: Readonly<Record<string, () => Promise<{ default: Readonly<Record<string, import('../catalogue/solid').Solid>> }>>>;
   export default pictures;
 }
 
@@ -24,7 +25,7 @@ declare module 'virtual:words' {
   export default words;
 }
 declare module 'virtual:pictures-*' {
-  const pictures: Readonly<Record<string, import('../catalogue/picture').Picture>>;
+  const pictures: Readonly<Record<string, () => Promise<{ default: Readonly<Record<string, import('../catalogue/solid').Solid>> }>>>;
   export default pictures;
 }
 declare module 'virtual:spare-pictures-*' {

@@ -3,6 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { ids } from '../e2e/catalogue';
+import { titlesOf } from '../e2e/titles';
 import { readNotes } from './notes.mjs';
 
 const root = join(import.meta.dirname, '..');
@@ -44,10 +46,7 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
 const waiting = (file: string) => /^next-(.+)\.md$/.exec(file)?.[1];
 
 /** Titles of the games, as their texts write them. */
-const titles = readdirSync(join(root, 'src/games')).flatMap((id) => {
-  const file = join(root, 'src/games', id, 'texts.ts');
-  return existsSync(file) ? /^ +title: '([^']+)'/m.exec(readFileSync(file, 'utf8'))?.slice(1) ?? [] : [];
-});
+const titles = (await Promise.all(ids.map(titlesOf))).map(({ fr }) => fr);
 
 it('the lines that wait for a version number are ready to take one, and are never released without it', () => {
   for (const file of readdirSync(releases)) {

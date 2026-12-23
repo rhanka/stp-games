@@ -267,7 +267,7 @@ function trestle(w: Pen) {
     const far = Math.hypot(x, z - 5);
     const near = x < -2.8 && z > 2.6;
     const [out, up] = near ? [4, 0.8] : [5.3, 0.84];
-    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : x > 2.6 && z > 5.6 && z < 7.7 ? [3.2, 0.42, z] : undefined;
+    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : x > 2.6 && z > 6.2 && z < 7.7 ? [3.2, 0.42, z] : undefined;
     const [nx, nz] = sideAt(line, i);
     if (foot) for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
     if (foot && near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
@@ -607,11 +607,6 @@ export function eightyDays(world: World): Scenery {
       w.lathe(MAP[0], 0.04, MAP[1], [[0.2, 0], [0.16, 0.05], [0, 0.07]], 18); // low: a ball rolls over it
       trestle(w);
       plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
-      w.use('wood', '5f4634');
-      ramp.slice(0, hinge + 1).forEach(([x, y, z], i) => {
-        if (y < 0.4 || y > 1.12 || i % 3) return; // a ball rolls under the high part
-        for (const s of [-1, 1]) w.rod([x + s * 0.44, 0, z], [x + s * 0.44, y - 0.05, z], 0.07, 6);
-      });
       wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.62, 0.8], { x: LANE, height: 0.55 });
       slope(w);
       w.at(-6.6, 0, 5.05, () => {

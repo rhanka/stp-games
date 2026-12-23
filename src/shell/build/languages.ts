@@ -12,8 +12,11 @@ const ALL_WORDS = 'virtual:words';
 const SPOKEN = /^export const (\w+) = (.*)spoken\(\{ fr, en \}\);$/m;
 /** The other games keep both languages in their own script: a round then needs no other file. */
 const OURS = /\/src\/(?:shell|games)\/[^?]*\.tsx?$/;
-/** What such a file has beside its texts would be lost: a file with more, as that of the chess, stays whole in the script of its game. */
+/** What such a file has beside its texts would be lost: a file with more, as that of the chess, or that imports code, stays whole in the script of its game. */
 const MORE = /^export (?!type\b|interface\b|const (?:fr|en)\b|const \w+ = .*spoken\(\{ fr, en \}\);$)/m;
+/** Code that comes with the texts: a file of texts runs before the page, and would drag it along. */
+const OTHERS = /^import (?!type\b).*from '([^']+)';$/gm;
+const othersOf = (code: string) => [...code.matchAll(OTHERS)].map(([, from]) => from).filter((from) => !from.endsWith('/core/i18n'));
 const ASKED = /\?language=(fr|en)$/;
 const CARDS = 'virtual:cards';
 
@@ -29,7 +32,7 @@ async function filesOfTexts(directory: string, alone = false): Promise<string[]>
   const files = (await readdir(directory, { recursive: true })).map((file) => file.replaceAll('\\', '/')).filter((file) => /\.tsx?$/.test(file) && !/\.test\.ts$/.test(file)).sort();
   const spoken = await Promise.all(files.map(async (file) => {
     const code = await readFile(`${directory}/${file}`, 'utf8');
-    return SPOKEN.test(code) && !(alone && MORE.test(code));
+    return SPOKEN.test(code) && !(alone && (MORE.test(code) || othersOf(code).length > 0));
   }));
   return files.filter((_, index) => spoken[index]);
 }
@@ -104,8 +107,7 @@ export function shellLanguages(): Plugin {
       const name = path.split(/\/src\/(?:shell\/)?/).at(-1)!;
       if (name.startsWith('games/') && ![...words.values()].flat().includes(name)) return null;
       if (!asked) return { code: withoutTexts(code, name), map: null };
-      // It runs before the page: it would drag the page along.
-      const other = [...code.matchAll(/^import (?!type\b).*from '([^']+)';$/gm)].map(([, from]) => from).find((from) => !from.endsWith('/core/i18n'));
+      const [other] = othersOf(code);
       if (other) throw new Error(`${path} holds texts, and imports ${other}: only a type can be imported there`);
       return { code: inOneLanguage(code, asked), map: null };
     },

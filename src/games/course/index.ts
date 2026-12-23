@@ -59,6 +59,13 @@ function announce(race: Race, event: RaceEvent): string | null {
   }
 }
 
+/** How lively the music is: more at each lap, a little more in the lead, and all of it for the last lap. */
+function tensionOf({ phase, karts: [player] }: Race): number {
+  if (phase === 'countdown') return 0;
+  const lap = lapOf(player);
+  return lap === LAPS ? 1 : 0.15 + 0.3 * (lap - 1) + (player.rank === 1 ? 0.1 : 0);
+}
+
 function conclude(race: Race): Outcome {
   const { rank, finish } = race.karts[0];
   const place = texts.rank(rank);
@@ -82,6 +89,7 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(texts.ready);
   const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);
+  const tension = signal(0);
   let notice = 0;
   let cheer = 0;
 
@@ -90,6 +98,8 @@ function create(ctx: GameContext): GameInstance {
     score: signal(null),
     outcome,
     hint,
+    tension,
+    place: circuit,
     input(event) {
       if (outcome.value) return;
       wheel.input(event);
@@ -102,6 +112,7 @@ function create(ctx: GameContext): GameInstance {
       wheel.step(dt);
       stepRace(race, wheel, dt);
       listen();
+      tension.value = tensionOf(race);
       followKart(lively, race, LIVELY, dt);
       followKart(calm, race, CALM, dt);
       notice = Math.max(0, notice - dt);

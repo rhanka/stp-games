@@ -55,6 +55,7 @@ A game whose options offer several stories or worlds does not download them all:
 `src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has three: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 `vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
+Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -106,7 +107,7 @@ The audio engine, with all its music, is one script that no game has in its list
 and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
-The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
+The [voice](VOICE.md) is a file of the games that speak, as the 3D renderer is of those in 3D: the page has only its button and its paper.
 
 ## Painted pictures
 
@@ -122,6 +123,20 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
 sets, which `style-src 'self'` allows too.
+
+## Boxes drawn by the games
+
+A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by shelf, and a script of 5 kB that draws it: neither is a painted picture.
+
+| When | What |
+| --- | --- |
+| After the first display | the list that says in which file each box is, less than 1 kB |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file; at a first visit, the page names it to the worker once that one is there (`keepSeenBoxes`) |
+| The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
+| At the install of the worker | the painter alone, with every file that it imports, even one that games share. A new version copies the files that have not changed |
+
+**With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
+the first display. This is an estimate from the first boxes, not a measure.
 
 ## Several tabs, several versions
 
@@ -152,72 +167,36 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them, except the 3D part, which has its own. Every game shares the colours (0.1 kB): a request for that file does not tell
+What a game shares with others counts in the limit of each of them, except the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | The 3D part, which the games in 3D share | 20 kB |
+| The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
+| Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
-| Small game | 40 kB |
+| Small game, a story counted in one language | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
 | One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
-featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.2 kB.
+featured on the home page and must stay playable offline.
 
 A game that becomes large leaves the app: players have to download it again.
 
 ## Measured sizes
 
-In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%: these are
-from an official Node, as on GitHub. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
+No size of a game is written here: two branches that each change a game would then change the same lines, and the numbers would be old at the next merge. `npm run build` prints them all, in kB as
+transferred, each beside its limit: the page in each language, the 3D part, the sound, the pictures, what several games share, then each game with what it shares and its own script, and its parts.
+On GitHub, open the job `check` of a run: the table is at its end. To compare two versions, build both.
 
-| | Size |
-| --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 121.3 |
-| The 3D part | 19.7 |
-| The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
-| Painted pictures in the evening, with the same boxes and parts | 244.9 |
-| All of them once, with their addresses | 386.7 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 30.6 |
-| All the games, with these scripts and the 3D part once | 598.3 |
+The version of Node changes the sizes by less than 1%. The Node of a Linux distribution can show 0.6% less than an official one, as on GitHub: near a limit, only the official one tells whether the build passes.
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
 
-The games below are without the 3D part.
-
-| Game | With what it shares | Its own script |
-| --- | --- | --- |
-| a-sa-place | 29.7 | 18.4 |
-| aligne-4 | 22.4 | 7.4 |
-| asteroides | 28.3 | 25.5 |
-| bond-par-bond | 24.3 | 12.7 |
-| briques | 11.7 | 8.9 |
-| bulles | 24.0 | 22.9 |
-| cascade | 10.1 | 7.1 |
-| course | 21.5 | 18.7 |
-| dames | 30.5 | 12.8 |
-| demineur | 11.0 | 7.9 |
-| dix-par-boite | 24.9 | 13.4 |
-| echecs | 38.0; its part: `apprendre` 9.9 | 20.4 |
-| ecris-et-hop | 35.6 | 24.3 |
-| envahisseurs | 26.0 | 23.2 |
-| flipper | 39.1; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 14.8, `tour-du-monde` 15.0; each with its texts in one language | 32.7 |
-| jardin-des-nombres | 8.3 | 5.3 |
-| labyrinthe | 18.7 | 14.6 |
-| mahjong | 17.1 | 15.1 |
-| mot-mystere | 33.5 | 29.8 |
-| paires | 32.6 | 12.4 |
-| petit-saut | 75.0, for a limit of 80 | 71.4 |
-| reversi | 25.4 | 8.7 |
-| serpent | 8.9 | 5.9 |
-| solitaire | 39.8 | 18.6 |
-| sudoku | 15.9 | 12.9 |
-| verger | 19.7 | 17.1 |

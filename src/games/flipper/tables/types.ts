@@ -48,7 +48,7 @@ export interface RailDef extends Common {
   /** Where the ball enters, and in which direction when it is not the one of the path. */
   readonly mouth?: Pair;
   readonly dir?: Place;
-  /** Inner width; height under which the ramp is a wall for the floor; length of its end like a roof. */
+  /** Inner width; height under which the ramp is a wall for the floor, 0.75 for a ball of 0.72; length of its end like a roof. */
   readonly wide?: number;
   readonly solid?: number;
   readonly roof?: number;

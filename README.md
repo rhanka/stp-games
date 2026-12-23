@@ -21,7 +21,9 @@ npm ci
 npm run dev
 ```
 
-`npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
+`npm run check` runs the type check, the unit tests and the production build. CI does the same in parallel jobs, `check` and `units`;
+on a pull request it leaves out the unit tests of the games that the change does not reach.
+While you build a game, `npm run test:game -- <id>` runs the types and the unit tests of this game and of what it uses, which is much shorter.
 CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
 `npm run ergonomics` looks for hidden, cramped or pale texts in the same games: see [the ergonomics checker](docs/ERGONOMICS.md).
 `npm run visual` films them for a [visual review](docs/VISUAL_QA.md), whose contact sheet also shows what that checker found.
