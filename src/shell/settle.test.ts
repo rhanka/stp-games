@@ -68,7 +68,7 @@ it('ignores on the end screen a press that began before it, however long it last
 it('ignores a press in the first moments of the end screen, then answers to the first one', async () => {
   await end();
   await wait(SETTLE_MS - 50);
-  for (const label of ['Rejouer', 'Options', fr.noThanks, fr.rate]) await press(label);
+  for (const label of ['Rejouer', 'Réglages', fr.noThanks, fr.rate]) await press(label);
   expect(phase()).toBe('ended');
   expect(button(fr.noThanks)).toBeDefined();
   expect(dialogOpen()).toBe(false);
@@ -144,14 +144,14 @@ for (const [browser, named] of [['names the finger of a click', true], ['does no
 
     // The old finger leaves after the start of a new press: it does nothing.
     const again = button('Rejouer');
-    send(button('Options'), 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
+    send(button('Réglages'), 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
     send(again, 'pointerup', performance.now(), 0, { id: 1, x: 10 });
     await act(() => send(again, 'click', performance.now(), 1, clicking(1, 10)));
     expect(phase()).toBe('ended');
 
     // The new finger answers, although the old one has just been refused.
-    send(button('Options'), 'pointerup', performance.now(), 0, { id: 2, x: 200 });
-    await act(() => send(button('Options'), 'click', performance.now(), 1, clicking(2, 200)));
+    send(button('Réglages'), 'pointerup', performance.now(), 0, { id: 2, x: 200 });
+    await act(() => send(button('Réglages'), 'click', performance.now(), 1, clicking(2, 200)));
     expect(phase()).toBe('idle');
   });
 
@@ -224,7 +224,7 @@ it('answers at once on a page restored from the cache of the browser', () => wit
   expect(phase()).toBe('playing');
 }));
 
-it('does not open a card of the catalogue with a second tap on "Autres jeux"', async () => {
+it('does not open a card of the catalogue with a second tap on "Tous les jeux"', async () => {
   const go = (hash: string) => act(() => {
     location.hash = hash;
     window.dispatchEvent(new Event('hashchange'));
@@ -247,7 +247,7 @@ it('does not open a card of the catalogue with a second tap on "Autres jeux"', a
   await wait(2000);
   await end();
   await wait(SETTLE_MS + 50);
-  await act(() => tap(one('a', 'Autres jeux')));
+  await act(() => tap(one('a', 'Tous les jeux')));
   await go('#/');
   const card = box();
   opened.mockClear();

@@ -88,10 +88,10 @@ const SCENES = {
       const i = clamp(Math.round(x / 0.5 + 1.5), 0, 3), j = clamp(Math.round((y - 0.42) / 0.46), 0, 3), [cx, cy] = at(i, j), r = len2(x - cx, y - cy);
       d = smax(d, -(r - 0.172), 0.03); put(d, 1);
       put(sdBox(x, y - 0.06, z, 1.28, 0.07, 0.42, 0.05), 1);
-      const f = fill[i + ',' + j]; if (f) { put(sdBox2(r, z, 0.2, 0.05, 0.03), f); put(sdBox2(abs(r - 0.1), abs(z) - 0.055, 0.02, 0.01, 0.005), f === 4 ? 7 : 8); }
-      const [px, py] = at(3, 4.35), q = len2(x - px, y - py); put(sdBox2(q, z, 0.2, 0.05, 0.03), 4); put(sdBox2(abs(q - 0.1), abs(z) - 0.055, 0.02, 0.01, 0.005), 7);
+      const f = fill[i + ',' + j]; if (f) { put(sdBox2(r, z, 0.2, 0.05, 0.03), f); if (f === 4) put(sdBox2(abs(r - 0.1), abs(z) - 0.055, 0.02, 0.01, 0.005), 7); else { const a = (x - cx + y - cy) * 0.7071, b = (x - cx - y + cy) * 0.7071; put(Math.min(sdBox(a, b, abs(z) - 0.055, 0.105, 0.025, 0.012, 0.008), sdBox(b, a, abs(z) - 0.055, 0.105, 0.025, 0.012, 0.008)), 8); } }
+      const [px, py] = at(2, 4.35), q = len2(x - px, y - py); put(sdBox2(q, z, 0.2, 0.05, 0.03), 4); put(sdBox2(abs(q - 0.1), abs(z) - 0.055, 0.02, 0.01, 0.005), 7);
     },
-    paint: (m) => setC(m === 1 ? lin('#2f6fb0') : m === 4 ? lin('#f4e3c4') : m === 5 ? lin('#e4572e') : m === 7 ? lin('#cda66b') : lin('#9c3417'), m === 1 ? 0.42 : 0.5),
+    paint: (m) => setC(m === 1 ? lin('#2f6fb0') : m === 4 ? lin('#f4e3c4') : m === 5 ? lin('#e4572e') : m === 7 ? lin('#a8702f') : lin('#ffe6c8'), m === 1 ? 0.42 : 0.5),
   }; } },
   demineur: { bg: ['#5f8f4a', '#4a7838'], cam: [0, 2.7, 4.9, 0, 0.42, 0.1, 33], build: async () => { const two = await texture(glyph('2', '#2c5f9e'), 128, 128), one = await texture(glyph('1', '#2f7d3f'), 128, 128); return {
     put: (x, y, z, put) => {

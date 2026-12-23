@@ -142,7 +142,7 @@ it('counts the painted pictures light by light, each one within the limit of its
   const check = (more?: Record<string, number>) => checkBudgets(1, [], new Map(), sizes(more), [...sizes(more).keys()]).replace(/ +/g, ' ');
   expect(check()).toContain('\npictures 52.1 kB\n painted, by day 29.0 / 280 kB\n painted, in the evening 27.0 / 280 kB\n');
   expect(() => check({ 'box-a': PAINTED.box + 1 })).toThrow(`box-a-aB_-1234.webp: ${PAINTED.box + 1} bytes, over the limit of ${PAINTED.box}`);
-  expect(() => check({ 'star-full': 1 })).toThrow('over the limit of 0'); // a new kind needs a limit of its own
+  expect(() => check({ 'nap-a': 1 })).toThrow('over the limit of 0'); // a new kind needs a limit of its own
   expect(() => check({ 'all-a': 1 })).toThrow('over the limit of 0');
   const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`hero-${index}-dark`, 24_000]));
   expect(() => check(many)).toThrow(/^Too large to download:\npainted, in the evening: 291000 bytes, over the limit of 280000$/);

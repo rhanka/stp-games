@@ -27,6 +27,25 @@ const isScale = ({ choices }: GameOption) => SCALES.some((scale) => scale.length
 /** More than three choices, or three with a long word, need several lines. */
 export const needsLines = ({ choices }: GameOption) => choices.length > 3 || (choices.length === 3 && choices.some(({ label }) => label.split(' ').some((word) => word.length > PLATE)));
 
+/** The level of a round, when it is easy, medium or hard. */
+export interface Rank {
+  /** One to three: the stars of a round that is won. */
+  stars: number;
+  label: string;
+  /** The level just under it, to propose after a loss. */
+  easier: { option: string; value: string; label: string } | null;
+}
+
+/** Null without such a level, or when two people play. */
+export function levelRank(meta: Pick<GameMeta, 'options'>, values: Readonly<Record<string, string>>): Rank | null {
+  const { level, ranked, waiting } = planStart(meta, values);
+  if (!level || !ranked || waiting) return null;
+  const index = level.choices.findIndex(({ value }) => value === values[level.id]);
+  if (index < 0) return null;
+  const under = level.choices[index - 1];
+  return { stars: index + 1, label: level.choices[index].label, easier: under ? { option: level.id, value: under.value, label: under.label } : null };
+}
+
 export function planStart({ options = [] }: Pick<GameMeta, 'options'>, values: Readonly<Record<string, string>>): StartPlan {
   const own = options.filter((option) => option.id !== VIEW);
   const applying = own.filter((option) => optionApplies(option, values));

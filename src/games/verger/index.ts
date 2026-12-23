@@ -964,7 +964,7 @@ function create(ctx: GameContext): GameInstance {
       });
     }
     drawHud(r, palette, hudInfo);
-    drawButtons(r, T, mode, pressedButton, kbFocus === 'board' ? null : kbFocus);
+    drawButtons(r, palette, T, mode, pressedButton, kbFocus === 'board' ? null : kbFocus);
   };
 
   setLevel(levelId);

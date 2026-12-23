@@ -423,3 +423,20 @@ describe('full rounds', () => {
 it('is calm for the time limits', () => {
   expect(energyOf(toCard(gameModule).meta)).toBe('calm');
 });
+
+it('tells the shell who plays, and which one is the computer', () => {
+  const duo = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+  expect([duo.turn!.value, duo.robot]).toEqual([0, undefined]);
+  tapCell(duo, indexOf(2, 4));
+  advance(duo, 1);
+  expect(duo.turn!.value).toBe(1);
+  const alone = gameModule.create(createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'facile' } }));
+  expect(alone.robot).toBe(1);
+  tapCell(alone, indexOf(2, 4));
+  const turns = [alone.turn!.value];
+  for (let i = 0; i < 8 / STEP; i++) {
+    alone.update(STEP);
+    if (alone.turn!.value !== turns.at(-1)) turns.push(alone.turn!.value);
+  }
+  expect(turns).toEqual([0, 1, 0]);
+});

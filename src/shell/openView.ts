@@ -10,10 +10,10 @@ export const viewNews = signal<string | null>(null);
 /** Time to read it, in milliseconds. */
 export const NEWS_TIME = 10_000;
 
-const NO_START = 'Pas de 3D : cet appareil ou ce navigateur n’arrive pas à l’afficher. Le jeu passe en 2D.';
-const NO_RETURN = 'La 3D s’est interrompue et n’a pas pu reprendre sur cet appareil. Le jeu passe en 2D.';
+const NO_START = 'Pas de 3D sur cet appareil : le jeu passe en 2D.';
+const NO_RETURN = 'La 3D s’est interrompue : le jeu passe en 2D.';
 
-const SIMPLE = 'Lumières simplifiées : cet appareil n’arrive pas à afficher les ombres et les reflets de la 3D. Le jeu reste le même.';
+const SIMPLE = 'Lumières simplifiées sur cet appareil. Le jeu reste le même.';
 
 /** Removes the news once it has been read. The pause panel hides it: the time starts again after the pause. */
 export function expireNews(paused: boolean): (() => void) | undefined {

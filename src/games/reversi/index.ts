@@ -161,7 +161,9 @@ class ReversiGame implements GameInstance {
   private readonly versusComputer: boolean;
   private readonly level: AiLevel;
   private board: Board = initialBoard();
-  private current: Player = 0;
+  /** Who plays. */
+  readonly turn = signal<Player>(0);
+  readonly robot: 1 | undefined;
   private cursor = 0;
   private lastMove: number | null = null;
   private phase: Phase = 'play';
@@ -185,9 +187,18 @@ class ReversiGame implements GameInstance {
   constructor(ctx: GameContext) {
     this.ctx = ctx;
     this.versusComputer = ctx.options.mode !== 'duo';
+    this.robot = this.versusComputer ? 1 : undefined;
     const rawLevel = ctx.options.niveau;
     this.level = rawLevel === 'moyen' || rawLevel === 'difficile' ? rawLevel : 'facile';
     this.restartRound();
+  }
+
+  private get current(): Player {
+    return this.turn.peek();
+  }
+
+  private set current(player: Player) {
+    this.turn.value = player;
   }
 
   private get isAiTurn(): boolean {

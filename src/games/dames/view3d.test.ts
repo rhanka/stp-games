@@ -401,13 +401,13 @@ describe('from 3D to 2D and back, in the round', () => {
     expect(story(true)).toEqual(story(false));
   });
 
-  it('draws the names once, and says how to turn only in 3D, before the first move', () => {
+  it('draws the button once, and says how to turn only in 3D, before the first move', () => {
     const game = start();
     expect(overlay(game).texts()).toContain(HELP);
     change(game);
     advance(game, 0.45);
     expect(game.view.shown.value).toBe('both');
-    expect(overlay(game).texts().filter((text) => text === 'Revenir')).toHaveLength(1);
+    expect(overlay(game).texts().filter((text) => text === 'Annuler')).toHaveLength(1);
     advance(game, 0.3);
     expect(overlay(game).texts()).not.toContain(HELP);
     const played = start();

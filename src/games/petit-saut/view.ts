@@ -214,10 +214,10 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
   r.poly(tip.points, color);
 }
 
-export function drawPad(r: Renderer, pressed: Direction | null): void {
+/** `ground` goes on under the buttons, down to the foot of the screen. */
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
+  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction);
     const main = direction === 'up';
@@ -239,7 +239,7 @@ function drawTimer(r: Renderer, left: number, all: number, warn: number): void {
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null): void {
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color): void {
   const { theme } = r;
   const { lanterns } = world.tally;
   if (lanterns > 0) {
@@ -254,7 +254,7 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
   }
   const { flight } = world;
   if (flight) drawTimer(r, flight.time - flight.elapsed, flight.time, FLIGHT.warn);
-  drawPad(r, pressed);
+  drawPad(r, pressed, ground);
 }
 
 export interface FlatView {
@@ -510,7 +510,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
       }
-      drawControls(r, world, pressed);
+      drawControls(r, world, pressed, tones.ground.meadow.base);
     },
   };
 }

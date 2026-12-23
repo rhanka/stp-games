@@ -415,7 +415,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       const open = ready();
       const y = drawButton(r, TAKE, open, false);
       r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, open ? colors.accentText : colors.text, BOLD);
-      drawPad(r, pressed);
+      drawPad(r, pressed, flat ? tones.ground.meadow.base : tones.foot);
     },
   };
 

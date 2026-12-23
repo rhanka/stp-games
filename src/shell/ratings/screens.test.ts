@@ -41,7 +41,7 @@ function round(id: string, phase: 'playing' | 'paused' | 'ended') {
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
   const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };
-  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
+  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, rank: null, onHelp: () => {}, onEasier: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
 }
 
 let entries: Map<string, string>;
@@ -196,11 +196,11 @@ it('invites at the end of a round only, without taking the focus, and once per v
     expect(text(), phase).not.toContain(fr.rate);
   }
   await show(round('once', 'ended'));
-  expect(buttons()).toEqual([fr.rate, fr.noThanks, fr.save, fr.cancel, 'Rejouer', 'Options']);
+  expect(buttons()).toEqual([fr.rate, fr.noThanks, fr.save, fr.cancel, 'Réglages', 'Rejouer']);
   expect(one('dialog').getAttribute('open')).toBeNull();
   expect(page.focused).toBe(all('section')[0]);
   await show(round('once', 'ended'));
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
 it('shows the invitation at once, in its place', async () => {
@@ -215,7 +215,7 @@ it('never invites again after a dismissal, on a later visit either', async () =>
   await show(round('no', 'ended'));
   await press(fr.noThanks);
   expect(text()).toContain(fr.later);
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
   expect(page.focused?.getAttribute('class')).toBe('rating-invitation');
 
   // Another visit: only the device remembers.
@@ -235,7 +235,7 @@ it('never invites again after a dismissal, on a later visit either', async () =>
 it('does not invite for a game already rated', async () => {
   ratings.put('rated', { stars: 4, comment: '' });
   await show(round('rated', 'ended'));
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
 it('rates from the end panel, in a dialog that only the player opens, and undoes', async () => {
@@ -255,7 +255,7 @@ it('rates from the end panel, in a dialog that only the player opens, and undoes
   await press(fr.undo);
   expect(ratings.get('end')).toBeUndefined();
   expect(text()).toContain(fr.undone);
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
 it('shows the stars on the card, sorts by them, and follows another tab', async () => {
