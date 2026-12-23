@@ -2,7 +2,8 @@
 import type { Spoken } from '../../voice/texts';
 import { createVoice } from '../../voice/voice';
 import { boxesOf, isDone, isOpen, type State, thoughtOf } from './rules';
-import type { ObstacleId, Thing } from './words';
+import { storyOf } from './book';
+import type { FirstId, Thing } from './words';
 
 // "Choisis", not "touche": the same words for a finger, a mouse and the keys.
 const START: Spoken = {
@@ -10,7 +11,7 @@ const START: Spoken = {
   en: ['Write the name of a thing that helps the snail.', 'Choose the pieces of the word, then the big button.'],
 };
 
-const PROBLEM: Readonly<Record<ObstacleId, Readonly<Record<keyof Spoken, string>>>> = {
+const PROBLEM: Readonly<Record<FirstId, Readonly<Record<keyof Spoken, string>>>> = {
   riviere: { fr: 'L’escargot veut traverser la rivière.', en: 'The snail wants to cross the river.' },
   mur: { fr: 'L’escargot veut passer le mur.', en: 'The snail wants to get over the wall.' },
   nuit: { fr: 'L’escargot est dans le noir.', en: 'The snail is in the dark.' },
@@ -43,7 +44,9 @@ const ARRIVED: Spoken = { fr: ['L’escargot est arrivé ! Regarde son jardin.']
 export function taskOf({ state, used }: { readonly state: State; readonly used: unknown }): Spoken {
   if (isDone(state)) return ARRIVED;
   if (used) return PASSING;
-  const problem = PROBLEM[state.round.trays[state.at].obstacle];
+  const { obstacle } = state.round.trays[state.at];
+  const story = storyOf(obstacle);
+  const problem = story ? { fr: story.told.fr[0], en: story.told.en[0] } : PROBLEM[obstacle as FirstId];
   const { length } = state.picked;
   const step = length >= boxesOf(state) ? 2 : length > 0 ? 1 : 0;
   const open = isOpen(state);

@@ -3,6 +3,7 @@
  * a thing that does not help stays in the landscape.
  */
 import { shuffled } from '../../core/random';
+import { drawStories } from './memory';
 import { joined, type Lang, OBSTACLES, partsOf, spells, type Thing, thingOf, type Tray, trayOf } from './words';
 
 export type Level = 'images' | 'libre' | 'deux';
@@ -109,29 +110,46 @@ export function makesSense(lang: Lang, tray: Tray, pieces: readonly string[], pi
   return good([]);
 }
 
-/** Two words with few pieces between them, four if there are any, and other pieces up to `size`, that make words too if there are any: a tray to begin with. */
-function easyTray(random: () => number, lang: Lang, tray: Tray, size: number): { tray: Tray; shown: string[] } {
-  const pairs = tray.helps.flatMap((one, i) => tray.helps.slice(i + 1).map((other) => [one, other]));
+/** Letters of two words that help, each cut counted as one more. */
+const lengthOf = (pair: readonly string[]): number => pair.join('').length;
+const pairsOf = ({ helps }: Tray): string[][] => helps.flatMap((one, i) => helps.slice(i + 1).map((other) => [one, other]));
+/** Letters of the two shortest words that help: the smaller, the easier. */
+export const easeOf = (tray: Tray): number => Math.min(...pairsOf(tray).map(lengthOf));
+
+/** Two words with few pieces between them, four if there are any, `short` ones on request, and other pieces up to `size`, that make words too if there are any: a tray to begin with. */
+function easyTray(random: () => number, lang: Lang, tray: Tray, size: number, short: boolean): { tray: Tray; shown: string[] } {
+  const pairs = pairsOf(tray);
   const sizeOf = (pair: readonly string[]) => new Set(pair.flatMap(partsOf)).size;
   const few = Math.max(4, Math.min(...pairs.map(sizeOf)));
-  const small = pairs.filter((pair) => sizeOf(pair) <= few);
+  const possible = pairs.filter((pair) => sizeOf(pair) <= few);
+  const least = Math.min(...possible.map(lengthOf));
+  const small = possible.filter((pair) => !short || lengthOf(pair) <= least + 2);
   const shown = small[Math.floor(random() * small.length)];
   const pieces = [...new Set(shown.flatMap(partsOf))];
   const others = shuffled(random, tray.pieces.filter((piece) => !pieces.includes(piece)));
   while (pieces.length < size) {
-    const next = Math.max(0, others.findIndex((piece) => makesSense(lang, tray, [...pieces, piece], piece)));
-    pieces.push(...others.splice(next, 1));
+    const next = others.findIndex((piece) => makesSense(lang, tray, [...pieces, piece], piece));
+    // None is of use alone: the two of a word come together, one more than asked for.
+    const both = next < 0 && [...tray.helps, ...tray.appears].map((word) => partsOf(word).filter((part) => others.includes(part))).find(({ length }) => length === 2);
+    for (const piece of both || [others[Math.max(0, next)]]) pieces.push(...others.splice(others.indexOf(piece), 1));
   }
   return { tray: { ...tray, pieces }, shown };
 }
 
-export function createRound(random: () => number, level: Level, lang: Lang): Round {
+/** The stories of a round among all of them, the easy ones first. `seenAt` gives those that the player has seen, for a number that names the round. */
+export function drawRound(random: () => number, lang: Lang, all: readonly string[], seenAt: (key: number) => readonly string[]): readonly string[] {
+  const seen = seenAt(random());
+  const ease = (id: string) => easeOf(trayOf(lang, id));
+  return [...drawStories((list) => shuffled(random, list), all, seen)].sort((a, b) => ease(a) - ease(b));
+}
+
+export function createRound(random: () => number, level: Level, lang: Lang, stories: readonly string[] = shuffled(random, OBSTACLES)): Round {
   const trays: Tray[] = [];
   const shown: string[][] = [];
-  for (const obstacle of shuffled(random, OBSTACLES)) {
+  for (const obstacle of stories) {
     const whole = trayOf(lang, obstacle);
     const size = PIECES[level][trays.length < FIRST ? 0 : 1];
-    const made = size > 0 ? easyTray(random, lang, whole, size) : { tray: whole, shown: [] };
+    const made = size > 0 ? easyTray(random, lang, whole, size, level === 'images') : { tray: whole, shown: [] };
     trays.push({ ...made.tray, pieces: shuffled(random, made.tray.pieces) });
     shown.push(made.shown);
   }
