@@ -124,6 +124,12 @@ export function keepBoxes() {
   workers?.controller?.postMessage('boxes');
 }
 
+/** The boxes that this page has already shown: at a first visit, they come before the worker, which has not seen them pass. */
+export function keepSeenBoxes() {
+  const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  workers?.controller?.postMessage({ seen: performance.getEntriesByType('resource').map(({ name }) => name) });
+}
+
 /** At most one reload for each version: a version that does not take over, or a tab without storage, keeps the notice. */
 async function applyAlone() {
   const worker = newest();

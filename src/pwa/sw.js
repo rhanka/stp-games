@@ -35,8 +35,8 @@ const FILES = '__FILES__';
 /** The files that only large games and parts need: for each one, the same pairs. */
 const GAMES = '__GAMES__';
 /**
- * The boxes that the games draw, by shelf: the same pairs. The install does not wait for them. One is kept once a shelf has shown it, and all of them
- * once the player has opened a game: the page then says so.
+ * The boxes that the games draw, by shelf: the same pairs. The install does not wait for them. One is kept once a shelf has shown it, which the page says
+ * when this worker was not there yet, and all of them once the player has opened a game: the page then says so.
  */
 const BOXES = '__BOXES__';
 
@@ -169,6 +169,7 @@ self.addEventListener('message', (event) => {
   if (event.data === 'apply-update') event.waitUntil(self.skipWaiting());
   // Without a connection, the shelves still to be seen wait for the next game.
   if (event.data === 'boxes' && !RETIRED) event.waitUntil(fill(CACHE, [...boxes]).catch(() => {}));
+  if (event.data?.seen && !RETIRED) event.waitUntil(fill(CACHE, [...boxes].filter(([url]) => event.data.seen.includes(url))).catch(() => {}));
   if (typeof event.data?.clean === 'string' && !RETIRED) {
     event.waitUntil(clean(event.data.clean, event.source).then((done) => event.ports?.[0]?.postMessage(done)));
   }
