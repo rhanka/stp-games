@@ -6,8 +6,8 @@
  * - Install: every built file, except the ergonomics debugger, goes into a cache of its own, checked against its
  *   SHA-256. One missing or mismatched file (a deployment still in progress, for instance) fails the whole install:
  *   the previous version stays in use, and the browser tries again at a later visit.
- * - Wait: the new version never takes over by itself while a page is open, so it cannot interrupt a round. It
- *   applies at the next start, or when the player accepts the notice of the catalogue.
+ * - Wait: the new version never takes over by itself. It applies when a page asks for it: on the catalogue with
+ *   nothing in use (src/shell/autoUpdate.ts), or when the player accepts the notice. Otherwise, at the next start.
  * - Activate: the caches of the older versions are deleted.
  *
  * Recovering from a bad deployment
@@ -64,6 +64,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'apply-update') event.waitUntil(self.skipWaiting());
+  // A page reloads by itself once for each version. A retired worker stays silent: no open page is reloaded for it.
+  if (event.data === 'version' && !RETIRED) event.ports[0].postMessage(VERSION);
 });
 
 self.addEventListener('fetch', (event) => {

@@ -1,10 +1,24 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
+import { versionMeta } from './src/pwa/version.ts';
+
+/** Commit and time of the commit, never the present time: the same commit gives the same build. */
+function gitVersion() {
+  try {
+    return execFileSync('git', ['log', '-1', '--no-show-signature', '--format=%H %ct'], {
+      cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return undefined; // no git, or no repository
+  }
+}
 
 export default defineConfig({
   base: './',
-  plugins: [serviceWorker()],
+  // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), serviceWorker()],
   build: {
     target: 'es2022',
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the

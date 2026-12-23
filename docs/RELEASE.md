@@ -43,6 +43,11 @@ Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such
 The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
 one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
 
+## Which version is on a device
+
+The last line of the catalogue shows the short commit and the time of that commit, never the time of the build: the same commit
+gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <seconds since the epoch>"`, and writes them in `index.html`.
+
 ## Serve it
 
 Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited

@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+class FakeWorker extends EventTarget {
+  state = 'installed';
+  asked: string[] = [];
+  constructor(readonly version: string, private readonly site: Site) {
+    super();
+  }
+  postMessage(message: string, ports?: MessagePort[]) {
+    this.asked.push(message);
+    if (message === 'version') ports![0].postMessage(this.version);
+    if (message === 'apply-update' && !this.site.stuck) this.site.activate(this);
+  }
+  become(state: string) {
+    this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+
+/** The registration, which the tabs of a browser share. */
+class Site extends EventTarget {
+  installing: FakeWorker | null = null;
+  waiting: FakeWorker | null = null;
+  active: FakeWorker | null = new FakeWorker('v1', this);
+  /** The new version never takes over. */
+  stuck = false;
+  update = vi.fn(async () => {});
+  download(version: string) {
+    const worker = new FakeWorker(version, this);
+    this.installing = worker;
+    this.dispatchEvent(new Event('updatefound'));
+    this.installing = null;
+    this.waiting = worker;
+    worker.become('installed');
+    return worker;
+  }
+  activate(worker: FakeWorker) {
+    this.waiting = null;
+    this.active = worker;
+    worker.become('activated');
+  }
+}
+
+const memory = () => {
+  const values = new Map<string, string>();
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), removeItem: (key: string) => void values.delete(key) };
+};
+type Store = ReturnType<typeof memory>;
+const refused = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); }, removeItem() {} } as unknown as Store;
+
+/** Answers of the workers come through real message ports. */
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn++) {
+    await vi.advanceTimersByTimeAsync(0);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+/** Loads the page in a tab. Each tab has its own modules, document, address and session storage. */
+async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
+  vi.resetModules();
+  const page = Object.assign(new EventTarget(), {
+    hidden: false,
+    activeElement: null as { matches(selector: string): boolean } | null,
+    /** Class or role of what is open. */
+    open: null as string | null,
+    querySelector: (selector: string) => (page.open !== null && selector.includes(page.open) ? {} : null),
+  });
+  const location = { hash, reload: vi.fn() };
+  const globals = { window: { scrollY: 0 }, document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
+  /** Gives the globals to this tab, then runs. Two tabs never run in the same turn here. */
+  const enter = async (run: () => void = () => {}) => {
+    for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
+    run();
+    await settle();
+  };
+  await enter();
+  const { route, parseRoute } = await import('./router');
+  const { query } = await import('./catalogue/query');
+  const { keepUpToDate } = await import('./autoUpdate');
+  const { applyUpdate, updateReady } = await import('../pwa/update');
+  const go = (to: string) => enter(() => {
+    location.hash = to;
+    route.value = parseRoute(to);
+  });
+  await enter(() => {
+    route.value = parseRoute(hash);
+    keepUpToDate();
+  });
+  const show = () => enter(() => page.dispatchEvent(new Event('visibilitychange')));
+  return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload };
+}
+
+it('reloads once when the page starts with a waiting version', async () => {
+  const site = new Site();
+  site.waiting = new FakeWorker('v2', site);
+  const tab = await openTab(site);
+  expect(site.active!.version).toBe('v2');
+  expect(tab.reload).toHaveBeenCalledOnce();
+  const again = await openTab(site, { store: tab.store });
+  expect(again.updateReady.value).toBe(false);
+  expect(again.reload).not.toHaveBeenCalled();
+});
+
+it('reloads once when a version becomes ready on the catalogue, and once more for the next version', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  expect(tab.reload).not.toHaveBeenCalled();
+  await tab.enter(() => site.download('v2'));
+  await tab.show();
+  expect(tab.reload).toHaveBeenCalledOnce();
+  expect(tab.store.getItem('stp-games.place')).not.toBeNull();
+  const next = await openTab(site, { store: tab.store });
+  await next.enter(() => site.download('v3'));
+  expect(next.reload).toHaveBeenCalledOnce();
+});
+
+it('never reloads on the page of a game, whatever it shows, then applies the version at the return', async () => {
+  const site = new Site();
+  const tab = await openTab(site, { hash: '#/jeu/dames' });
+  await tab.enter(() => site.download('v2'));
+  await tab.show();
+  await tab.enter(() => tab.page.dispatchEvent(new Event('click')));
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  expect(site.waiting!.asked).toEqual([]);
+  expect(tab.reload).not.toHaveBeenCalled();
+  expect(tab.updateReady.value).toBe(true);
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('does not reload when a game is opened while the version takes over, then reloads at the return', async () => {
+  const site = new Site();
+  site.stuck = true;
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  expect(site.waiting!.asked).toEqual(['version', 'apply-update']);
+  tab.location.hash = '#/jeu/dames'; // before the route knows
+  await tab.enter(() => site.activate(site.waiting!));
+  expect(tab.reload).not.toHaveBeenCalled();
+  await tab.go('#/jeu/dames');
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('waits while a field, a search, a dialog or a section is in use, then a little after the last gesture', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  const uses: [() => void, () => void][] = [
+    [() => (tab.page.activeElement = { matches: (selector) => selector.includes('select') }), () => (tab.page.activeElement = null)],
+    [() => (tab.query.value = 'dames'), () => (tab.query.value = '')],
+    ...['[role="dialog"]', 'dialog[open]', 'details[open]', '.pin-order'].map((open): [() => void, () => void] =>
+      [() => (tab.page.open = open), () => (tab.page.open = null)]),
+  ];
+  uses[0][0]();
+  await tab.enter(() => site.download('v2'));
+  for (const [begin, end] of uses) {
+    begin();
+    await tab.show();
+    expect(tab.reload).not.toHaveBeenCalled();
+    end();
+  }
+  await tab.enter(() => tab.page.dispatchEvent(new Event('focusout')));
+  await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  expect(tab.reload).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('never loops when the version still waits after the reload, and leaves the button', async () => {
+  const site = new Site();
+  site.stuck = true;
+  const store = memory();
+  const first = await openTab(site, { store });
+  const worker = site.download('v2');
+  await first.enter();
+  // The activation never comes: no reload at all, however often the page tries.
+  await first.show();
+  await first.go('#/jeu/dames');
+  await first.go('#/');
+  expect(first.reload).not.toHaveBeenCalled();
+  expect(first.updateReady.value).toBe(true);
+  // It takes over, the page reloads, and the browser still offers the same version.
+  await first.enter(() => worker.become('activated'));
+  expect(first.reload).toHaveBeenCalledOnce();
+  for (let start = 0; start < 3; start++) {
+    site.stuck = false;
+    site.active = new FakeWorker('v1', site);
+    site.waiting = new FakeWorker('v2', site);
+    const tab = await openTab(site, { store });
+    await tab.show();
+    expect(tab.reload).not.toHaveBeenCalled();
+    expect(tab.updateReady.value).toBe(true);
+    if (start === 2) {
+      await tab.enter(() => tab.applyUpdate(() => true));
+      expect(tab.reload).toHaveBeenCalledOnce();
+    }
+  }
+});
+
+it.each([
+  ['cannot be read', refused],
+  ['forgets', { ...memory(), getItem: () => null }],
+])('never reloads by itself when the storage %s, and leaves the button', async (_, store) => {
+  const site = new Site();
+  site.waiting = new FakeWorker('v2', site);
+  const tab = await openTab(site, { store });
+  await tab.show();
+  expect(tab.reload).not.toHaveBeenCalled();
+  expect(tab.updateReady.value).toBe(true);
+  await tab.enter(() => tab.applyUpdate(() => true));
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('does not reload for a worker that does not tell its version', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  const silent = new FakeWorker('v2', site);
+  silent.postMessage = vi.fn();
+  site.waiting = silent;
+  await tab.show();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await settle();
+  expect(tab.reload).not.toHaveBeenCalled();
+  expect(silent.postMessage).toHaveBeenCalledOnce();
+});
+
+it('leaves the round of another tab alone, which reloads at its own return to the catalogue', async () => {
+  const site = new Site();
+  const playing = await openTab(site, { hash: '#/jeu/dames' });
+  const idle = await openTab(site);
+  await idle.enter(() => site.download('v2'));
+  expect(site.active!.version).toBe('v2');
+  expect(idle.reload).toHaveBeenCalledOnce();
+  await playing.show();
+  expect(playing.reload).not.toHaveBeenCalled();
+  await playing.go('#/');
+  expect(playing.reload).toHaveBeenCalledOnce();
+});
+
+it('notices a version applied by another tab while this one was frozen', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  site.active = new FakeWorker('v2', site);
+  await tab.show();
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('looks for a version at the start, when visible again and at the return, at most once a minute', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  expect(site.update).toHaveBeenCalledTimes(1);
+  await tab.show();
+  await tab.go('#/jeu/dames');
+  await tab.go('#/');
+  expect(site.update).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(Date.now() + 60_000);
+  tab.page.hidden = true;
+  await tab.show();
+  expect(site.update).toHaveBeenCalledTimes(1);
+  tab.page.hidden = false;
+  await tab.show();
+  expect(site.update).toHaveBeenCalledTimes(2);
+  await tab.go('#/jeu/dames');
+  vi.setSystemTime(Date.now() + 60_000);
+  site.update.mockRejectedValueOnce(new Error('offline'));
+  await tab.go('#/');
+  expect(site.update).toHaveBeenCalledTimes(3);
+});

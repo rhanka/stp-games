@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
+import { useHold } from '../hold';
 import { StarsInput } from './Stars';
 import { MAX_COMMENT, type Rating, type Stars } from './store';
 import { texts } from './texts';
@@ -14,6 +15,7 @@ interface RatingEditorProps {
 
 /** Stars, which are needed, and a comment, which is not. Nothing is kept before "Enregistrer". */
 export function RatingEditor({ initial, takeFocus = false, onSave, onCancel }: RatingEditorProps) {
+  useHold();
   const [stars, setStars] = useState<Stars | undefined>(initial?.stars);
   const [comment, setComment] = useState(initial?.comment ?? '');
   const [missing, setMissing] = useState(false);

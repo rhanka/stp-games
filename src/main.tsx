@@ -3,8 +3,9 @@ import './shell/shell.css';
 import { render } from 'preact';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
-import { followUpdates } from './pwa/update';
 import { App } from './shell/App';
+import { keepUpToDate } from './shell/autoUpdate';
+import { takePlace } from './shell/catalogue/place';
 import { followColorMode } from './shell/colorMode';
 import { loadGames } from './shell/games';
 import { followHash } from './shell/router';
@@ -23,6 +24,9 @@ if (debug === 'ergo' || debug === 'ergo-data') {
     console.error(error);
   }
 }
-render(<App games={await loadGames()} />, document.getElementById('app')!);
+const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
+const scrollBack = takePlace();
+render(<App games={await loadGames()} version={version} />, document.getElementById('app')!);
+scrollBack();
 // The service worker exists only in a build.
-if (import.meta.env.PROD) void followUpdates();
+if (import.meta.env.PROD) keepUpToDate();

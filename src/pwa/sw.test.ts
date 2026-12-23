@@ -178,6 +178,16 @@ describe('deployments', () => {
     expect(worker.self.skipWaiting).toHaveBeenCalledOnce();
   });
 
+  it('tells its version, unless it is retired', async () => {
+    const site = await publish(build);
+    const answer = vi.fn();
+    await start(site, base).run('message', { data: 'version', ports: [{ postMessage: answer }] });
+    expect(answer.mock.calls).toEqual([[versionOf(site)]]);
+    const retired = template.replace('const RETIRED = false;', 'const RETIRED = true;');
+    await start(await publish(build, retired), base).run('message', { data: 'version', ports: [{ postMessage: answer }] });
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
   it('fails the install on a missing or stale file, then resumes it', async () => {
     const site = await publish(build);
     const script = site['assets/index-1.js'];
