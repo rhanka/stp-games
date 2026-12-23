@@ -180,7 +180,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   };
   let made: ReturnType<typeof make> | null = null;
 
-  const { key: { direction: [kx, ky, kz] } } = scene.mood;
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
@@ -201,6 +200,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
     const y = q.y + q.r - sunk;
     sphere(r, q.x, y, q.z, q.r);
+    const [kx, ky, kz] = mood.key.direction;
     // Its shadow says how high it is; on planks, another one says where it touches them.
     r.shadow(q.x - (kx / ky) * y, 0.045, q.z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
     r.shadow(q.x, q.rail ? q.y + 0.07 : 0.05, q.z, q.r * 1.9, q.r * 1.9);

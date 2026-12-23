@@ -9,7 +9,7 @@ import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, RAD, rocks, sideAt, times, TURN } from '../kit';
+import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, times, TURN } from '../kit';
 import { arch, ENDED, left, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -35,14 +35,9 @@ const DEEP: Mood = {
   exposure: 1.08, saturation: 1.22, vignette: 0.34, shine: 0,
   backdrop: { top: [0.04, 0.3, 0.38], middle: [0.008, 0.095, 0.17], bottom: [0.005, 0.05, 0.1], horizon: 0.17, glow: { x: 0.24, y: -0.06, radius: 0.26, color: [0.1, 0.42, 0.42] } },
 };
-/** Every number of two moods, mixed. */
-const mix = <T>(a: T, b: T, t: number): T => (
-  typeof a === 'number' ? lerp(a, b as number, t) : Array.isArray(a) ? a.map((value, i) => mix(value, (b as unknown[])[i], t))
-    : Object.fromEntries(Object.entries(a as object).map(([key, value]) => [key, mix(value, (b as Record<string, unknown>)[key], t)]))
-) as T;
 const DEPTHS = 60;
 /** From the lagoon to the deep, made once: a frame only chooses. */
-const MOODS = times(DEPTHS + 1, (i) => mix(LAGOON, DEEP, i / DEPTHS));
+const MOODS = moodsOf([LAGOON, DEEP], DEPTHS);
 
 const STEEL = hex('6d93a0');
 const IRON = hex('12303c');
@@ -472,13 +467,6 @@ function fishOf(w: Pen) {
   w.sheet((u, v) => [0.15 + u * 0.14, (v - 0.5) * (0.05 + 0.2 * u), 0], 1, 1);
 }
 
-/** Without the lights there is no backdrop either: the water behind the ship, from the surface down. */
-const water = (from: string, to: string) => (w: Pen) => times(12, (i) => {
-  const [top, low] = [15 - i * 1.6, 15 - (i + 1) * 1.6];
-  w.use('matte', blend(hex(from), hex(to), i / 11), 1);
-  w.mesh(soup([-60, top, -14, 60, top, -14, 60, low, -14, -60, low, -14], times(12, (k) => (k % 3 === 1 ? 1 : 0)), [0, 3, 2, 0, 2, 1]));
-});
-
 /** Shafts of light that fall from the surface, on an upright sheet: some thin veils on each other. */
 function rays(veils: number): Mesh {
   const chance = dice(77);
@@ -556,7 +544,7 @@ export function twentyThousandLeagues(world: World): Scenery {
     squid: model('squid', squid),
     fish: model('fish', fishOf),
     kelp: model('kelp', kelp),
-    clear: model('clear water', water('d9f5e6', '2f97a2')), dark: model('dark water', water('3f9fae', '0b3a56')),
+    clear: model('clear water', skyOf(['d9f5e6', '2f97a2'])), dark: model('dark water', skyOf(['3f9fae', '0b3a56'])),
     // Without the lights of the scene, the sand itself has the blue of the deep.
     shallow: model('clear sand', (w) => bed(w)), sunk: model('dark sand', (w) => bed(w, 0.62)),
     needle: model('needle', (w) => {

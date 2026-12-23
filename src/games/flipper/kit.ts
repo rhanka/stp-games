@@ -11,6 +11,8 @@ import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { AXIS, curve, FLIPPER, LOWER, mirror } from './physics';
 import type { Place, Point } from './tables/types';
 
+export * from './props';
+
 export const TURN = 2 * Math.PI;
 export const RAD = Math.PI / 180;
 /** `count` values, each from its number. */
@@ -133,7 +135,7 @@ export class Pen {
   }
 
   box(x: number, y: number, z: number, width: number, height: number, depth: number, radius?: number) {
-    this.r.box(x, y, z, width, height, depth, this.color, this.cut > 1 ? 0 : this.cut ? undefined : radius);
+    this.r.box(x, y, z, width, height, depth, this.color, this.cut > 1 || radius === 0 ? 0 : this.cut ? undefined : radius);
   }
 
   cylinder(x: number, y: number, z: number, radius: number, height: number) {

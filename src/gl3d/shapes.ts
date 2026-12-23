@@ -102,7 +102,7 @@ export function lathe(profile: readonly Point2[], sides = 20): Mesh {
 }
 
 /** Cuts a simple outline, counterclockwise, into triangles. */
-function triangulate(outline: readonly Point2[]): [number, number, number][] {
+export function triangulate(outline: readonly Point2[]): [number, number, number][] {
   const left = outline.map((_, i) => i);
   const cross = (a: Point2, b: Point2, c: Point2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const triangles: [number, number, number][] = [];
