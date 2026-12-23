@@ -313,7 +313,8 @@ button.g-capsule {
     position: absolute;
     top: 0;
     left: 0;
-    max-width: 17rem;
+    /* Beside the thought of Écris, et hop !, with the button at its left: the height of the screen gives its place, from the middle. */
+    max-width: min(17rem, 50% + 1rem - 24vh);
   }
 }
 

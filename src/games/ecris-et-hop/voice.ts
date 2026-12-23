@@ -1,7 +1,7 @@
 /** What the voice says: what to do now, never the word. docs/VOICE.md */
 import type { Spoken } from '../../voice/texts';
 import { createVoice } from '../../voice/voice';
-import { isDone, type State } from './rules';
+import { isDone, type State, thoughtOf } from './rules';
 import type { ObstacleId } from './words';
 
 const START: Spoken = {
@@ -21,6 +21,8 @@ const NEXT: Spoken = {
   fr: ['Écris ce qu’il a dans sa bulle.', 'Continue le mot, puis touche le grand bouton.'],
   en: ['Write what is in its bubble.', 'Go on with the word, then touch the big button.'],
 };
+/** Every box is full. The word may still be wrong: nothing here says so. */
+const FULL = { fr: 'Relis ton mot, puis touche le grand bouton.', en: 'Read your word again, then touch the big button.' };
 const PASSING: Spoken = { fr: ['Bravo ! L’escargot passe.'], en: ['Well done! The snail gets past.'] };
 const ARRIVED: Spoken = { fr: ['L’escargot est arrivé ! Regarde son jardin.'], en: ['The snail is home! Look at its garden.'] };
 
@@ -29,7 +31,9 @@ export function taskOf({ state, used }: { readonly state: State; readonly used: 
   if (isDone(state)) return ARRIVED;
   if (used) return PASSING;
   const problem = PROBLEM[state.round.trays[state.at].obstacle];
-  const next = state.picked.length > 0 ? 1 : 0;
+  const { length } = state.picked;
+  if (length >= thoughtOf(state).pieces) return { fr: [problem.fr, FULL.fr], en: [problem.en, FULL.en] };
+  const next = length > 0 ? 1 : 0;
   return { fr: [problem.fr, NEXT.fr[next]], en: [problem.en, NEXT.en[next]] };
 }
 

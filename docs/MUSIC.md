@@ -128,6 +128,7 @@ a modern edition or a recording, and give its title, composer and dates in the t
 - A call, or anything else that takes the sound away, stops the context: its state is no longer `running` (`interrupted` on an iPhone), and
   `navigator.audioSession`, where it exists, says the same. The round is then paused, also when the first note had not come yet. The system may start the
   context again by itself after the call: it is put back to rest. Only "Reprendre" brings the music back.
+- While the voice of the page speaks, and for 2 s after it, the round is not paused for that: see [VOICE.md](VOICE.md).
 - With all the sound off there is no context, so a page that stays visible during a call knows nothing of it: that round goes on, in silence.
 - When the engine cannot be loaded, or without Web Audio, the round goes on in silence. The next round, or the next return from a pause, tries again.
 

@@ -9,9 +9,9 @@ import { drawToy, type Toy } from '../../gl3d/toys/toy';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DROP } from './art';
 import { SHELF_Z } from './garden';
-import { GROUND, METRE, PITCH, RAIL, trayRect, VIEW } from './layout';
+import { boxRects, FRAME, GROUND, METRE, PITCH, RAIL, trayRect, VIEW } from './layout';
 import { BOARD, compose, RIVER, ROAD, type Shown } from './stage';
-import { createSkies, grassOf, litTile, onRail, type Skies, skyOf, tilesOf } from './view';
+import { createSkies, grassOf, litTile, type Skies, skyOf, tilesOf } from './view';
 
 const TABLE = -0.34;
 const RAIL_TOP = TABLE + 0.14;
@@ -48,7 +48,9 @@ export function createView3D(shown: Shown): View3D {
   let theme: Theme | null = null;
   let tones: Tones;
   const rail = layOn(camera, RAIL, RAIL_TOP);
-  const slots = [0, 1, 2].map((i) => layOn(camera, { x: RAIL.x + 8 + i * 100, y: RAIL.y + 7, width: 96, height: RAIL.height - 14 }, RAIL_TOP));
+  /** Boxes on the rail, by their number, laid once: each with its hole. */
+  const boxes = [0, 1, 2, 3].map((count) => boxRects(count).map(({ x, y, width, height }) =>
+    [layOn(camera, { x, y, width, height }, RAIL_TOP), layOn(camera, { x: x + FRAME, y: y + FRAME, width: width - 2 * FRAME, height: height - 2 * FRAME }, RAIL_TOP)] as const));
   /** Nests of the trays of each size, laid once. */
   const nests: Laid[][] = Array.from({ length: 10 }, (_, count) => Array.from({ length: count }, (_, i) => layOn(camera, trayRect(i, count), TABLE)));
   const point: MutableVec3 = [0, 0, 0];
@@ -186,7 +188,11 @@ export function createView3D(shown: Shown): View3D {
       r3.material('brass');
       r3.box(rail.x, RAIL_TOP - 0.02, rail.z + rail.depth / 2, rail.width - 0.1, 0.05, 0.03, paints.brass.face);
       r3.material('satin');
-      if (onRail(shown).length === 0) for (let i = 0; i < 3; i++) r3.box(slots[i].x, RAIL_TOP, slots[i].z, slots[i].width, 0.02, slots[i].depth, paints.wood.face, 0.008);
+      for (let i = 0; i < shown.boxes; i++) {
+        const [edge, hole] = boxes[shown.boxes][i];
+        r3.box(edge.x, RAIL_TOP, edge.z, edge.width, 0.03, edge.depth, paints.pine.face, 0.01);
+        r3.box(hole.x, RAIL_TOP + 0.004, hole.z, hole.width, 0.03, hole.depth, well, 0.01);
+      }
       const { pieces } = shown;
       const lit = litTile(shown);
       for (let i = 0; i < pieces.length; i++) {

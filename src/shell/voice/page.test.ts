@@ -2,7 +2,9 @@
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GameInstance } from '../../core/contract';
 import type { Session } from '../../core/session';
+import { thoughtRect } from '../../games/ecris-et-hop/layout';
 import { modules } from '../build/modules';
 import { all, click, installPage, one, page, submit } from '../testPage';
 
@@ -65,6 +67,25 @@ it('explains Écris, et hop ! at its start, says the task of the moment again, a
   cancel.mockClear();
   await act(() => render(null, page.root as unknown as Element));
   expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('goes on while the first touch on the bubble brings another thought, and stops at the second one, as for any act', async () => {
+  await open('ecris-et-hop');
+  await play();
+  const paper = () => all('button').filter((button) => button.getAttribute('class') === 'g-paper');
+  await act(() => { click(one('button', 'Écouter')); });
+  const { x, y, width, height } = thoughtRect(null);
+  const touch = () => act(() => {
+    for (const phase of ['down', 'up'] as const) shown.input({ type: 'pointer', phase, x: x + width / 2, y: y + height / 2 });
+  });
+  const saidOfGame = () => (shown.state.value as { game: GameInstance }).game.status.value;
+  const before = saidOfGame();
+  cancel.mockClear();
+  await touch();
+  expect(saidOfGame()).not.toBe(before);
+  expect([cancel.mock.calls.length, paper().length]).toEqual([0, 1]);
+  await touch();
+  expect([cancel.mock.calls.length, paper().length]).toEqual([1, 0]);
 });
 
 it('is silent once the whole sound is off, and its button says so', async () => {
