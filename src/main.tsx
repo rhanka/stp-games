@@ -4,6 +4,7 @@ import './shell/theme/games.css';
 import './shell/theme/scenery.css';
 import './shell/theme/round.css';
 import { render } from 'preact';
+import { followInput } from './core/input';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
 import { readPacks, readScene } from './pwa/pack';
@@ -18,10 +19,13 @@ import { library } from './shell/library';
 import { prepareScene, whenQuiet } from './shell/loading/early';
 import { followHash } from './shell/router';
 import { placeIcons } from './shell/theme/Icon';
+import { tieTexts } from './shell/typography';
 
 const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
 followColorMode();
+followInput();
+tieTexts();
 placeIcons();
 followHash();
 // Before anything is awaited: the browser offers the installation only once.

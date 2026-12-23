@@ -4,6 +4,7 @@ import { allowed, follow, LAST_LIMIT, limitPlay, LONGEST_FRAME } from '../../../
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { worded } from '../../core/words';
 import { LONGEST_WAIT, ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
@@ -561,7 +562,7 @@ describe('game instance', () => {
       const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
       game.render(r);
       expect(r.calls[0].method).toBe('clear');
-      expect(game.hint!.value).toBe(fr.hint);
+      expect(game.hint!.value).toBe(worded(fr.hint));
       const first = JSON.stringify(r.calls);
       r.reset();
       game.render(r);

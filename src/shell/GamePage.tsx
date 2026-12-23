@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
 import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
+import { rulesFor } from '../core/words';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -181,7 +182,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <p class="g-summary">{meta.summary}</p>
         <GameTags meta={meta} />
         <h2>{texts.rules}</h2>
-        <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

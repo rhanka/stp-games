@@ -80,6 +80,6 @@ describe('the French of the game', () => {
 
   it('names a key only where it speaks of the keyboard', () => {
     const key = /touche [A-Z]|Espace|[Ff]lèche (?:gauche|droite|du )/;
-    expect([...rules, ...steps.map(({ text }) => text)].filter((text) => key.test(text) && !text.startsWith('Au clavier'))).toEqual([]);
+    expect([...rules.flat(), ...steps.map(({ text }) => text)].filter((text) => key.test(text) && !text.startsWith('Au clavier'))).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@
  * colour, and the sentence that says how to open it.
  */
 import type { Color, Renderer, Theme } from '../../gl/types';
+import type { Words } from '../../core/words';
 import { approach, createPerspectiveCamera } from '../../gl3d/camera';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { hatSize, isHat, wearing } from './art/hats';
@@ -71,7 +72,7 @@ export interface Chooser {
   readonly page: Page;
   /** What the status says of it. */
   readonly status: string;
-  readonly hint: string;
+  readonly hint: Words;
   /** A direction, a tap or the main key. Returns true when the player wants to play. */
   press(direction: Direction): boolean;
   tap(x: number, y: number): boolean;
