@@ -12,14 +12,16 @@ import { Shelf } from './catalogue/Shelf';
 import { texts } from './catalogue/texts';
 import { Button } from './components';
 import { MinutesLeft } from './learning/MinutesText';
-import { ParentsPage } from './learning/ParentsPage';
 import { t } from './learning/texts';
 import { QuietNow } from './limits/TimeText';
 import { useOpenings, waitOf } from './limits/Wait';
+import { Awaited } from './loading/Awaited';
 import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
+import { loadRest, rest } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
+import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
 
 /** Shown on the catalogue only, never during a round. */
@@ -104,13 +106,19 @@ function Catalogue({ games, version }: AppProps) {
   );
 }
 
+/** Its script comes after the first page. */
+function Parents({ games }: Pick<AppProps, 'games'>) {
+  if (rest.value) return <rest.value.ParentsPage games={games} />;
+  return <Awaited load={loadRest}><p><a class="back" href={catalogueHref}>{startTexts.back}</a></p></Awaited>;
+}
+
 export function App({ games, version }: AppProps) {
   const current = route.value;
   /** A draft opens by its address only. */
   const listed = games.filter(({ meta }) => !meta.draft);
   if (current.page === 'catalogue') return <Catalogue games={listed} version={version} />;
   if (current.page === 'search') return <SearchView games={listed} />;
-  if (current.page === 'parents') return <ParentsPage games={listed} />;
+  if (current.page === 'parents') return <Parents games={listed} />;
   const card = games.find((game) => game.meta.id === current.id);
   if (card) return <GameEntry key={card.meta.id} card={card} games={listed} />;
   return (

@@ -51,6 +51,14 @@ export function findCore(bundle: Bundle): Set<string> {
   return reach(bundle, [...Object.keys(bundle).filter((name) => bundle[name].isEntry), ...startingWith(bundle, '/src/main.tsx')], false);
 }
 
+/**
+ * The rest of the shell, beside the first page: src/shell/rest.ts and all that it needs. The page asks for it early, and every game has it in its list, first.
+ */
+export const findRest = (bundle: Bundle): string[] => [...reach(bundle, startingWith(bundle, '/src/shell/rest.ts'), false, findCore(bundle))];
+
+/** What is there before the code of any game runs. */
+const findShell = (bundle: Bundle) => new Set([...findCore(bundle), ...findRest(bundle)]);
+
 /** The texts of the shell and the cards of the games, by language: the page loads one of these files. */
 export const findLanguages = (bundle: Bundle): Map<string, string> => new Map(LANGUAGES.flatMap((language) =>
   startingWith(bundle, `virtual:language-${language}`).map((path) => [language, path] as const)));
@@ -68,11 +76,11 @@ const isGame = (path: string, name: string) => path.replaceAll('\\', '/').endsWi
 const startOf = (bundle: Bundle, name: string) => Object.keys(bundle).find((path) => isGame(bundle[path].facadeModuleId ?? '', name));
 
 /**
- * The files of each part of the games, by `<game>/<value>`: what neither the page nor the game itself has. A file that two parts share is in
+ * The files of each part of the games, by `<game>/<value>`: what neither the shell nor the game itself has. A file that two parts share is in
  * both lists. The build stops when the game carries the code of a part, or when no option names it.
  */
 export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<string, string[]> {
-  const core = findCore(bundle);
+  const core = findShell(bundle);
   const found = new Map<string, string[]>();
   for (const { id, parts } of games) {
     const inside = new RegExp(`/src/games/${id}/parts/([^/]+)\\.ts$`);
@@ -95,10 +103,11 @@ export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<str
 /**
  * The files of each game that the page has not loaded already, each one after those it needs. A file shared by several games is in each of
  * their lists. The bundler puts what the page and the games share in the main script: the games import it, and it leads to every game,
- * so the search has to stop there. The first part of a game is among its files; each other one has its own entry. The build stops when a file holds the code of two games, or when the page loads the code of one.
+ * so the search has to stop there. The rest of the shell is in each list, before the game. The first part of a game is among its files; each other one has its own entry. The build stops when a file holds the code of two games, or when the page loads the code of one.
  */
 export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<string, string[]> {
-  const core = findCore(bundle);
+  const core = findShell(bundle);
+  const rest = findRest(bundle);
   for (const [name, file] of Object.entries(bundle)) {
     const inside = gamesIn(file);
     if (inside.length > 1) throw new Error(`${name} holds the code of several games: ${inside.join(', ')}`);
@@ -109,7 +118,7 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
     if (!start || core.has(start)) throw new Error(`The game ${id} has no file of its own in the build`);
     // The page loads the story before the game: src/shell/games.ts. Both languages are kept.
     const stories = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}`));
-    return [id, [...reach(bundle, [...stories, start], true, core)]];
+    return [id, [...rest, ...reach(bundle, [...stories, start], true, core)]];
   }));
   const firsts = new Set(games.map(({ id, parts }) => `${id}/${parts?.first}`));
   for (const [name, files] of findParts(bundle, games)) {
@@ -135,7 +144,7 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
 export function findScene(bundle: Bundle): string[] {
   const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/gl3d/renderer.ts')));
   if (!start) return [];
-  const core = findCore(bundle);
+  const core = findShell(bundle);
   if (core.has(start)) throw new Error(`The page loads the 3D renderer, in ${start}`);
   return [...reach(bundle, [start], false, core)];
 }
@@ -152,10 +161,10 @@ export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
 /** The boxes that the games have drawn, one file for each shelf, loaded when a box of the shelf comes near the screen. */
 export const DRAWN = /^assets\/_virtual_shelf-[^/]*\.js$/;
-/** What draws them, with all that it imports beside the page: the bundler can put a part of it in a file that games share. */
+/** What draws them, with all that it imports beside the shell, which has the 2D renderer: the bundler can put a part of it in a file that games share. */
 export function findPainter(bundle: Bundle): string[] {
   const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/shell/catalogue/solidPainter.ts')));
-  return start ? [...reach(bundle, [start], true, findCore(bundle))] : [];
+  return start ? [...reach(bundle, [start], true, findShell(bundle))] : [];
 }
 
 const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
@@ -164,7 +173,7 @@ const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bund
 export function findSound(bundle: Bundle): string[] {
   const start = startOfSound(bundle);
   if (!start) return [];
-  const core = findCore(bundle);
+  const core = findShell(bundle);
   if (core.has(start)) throw new Error(`The page loads the audio engine, in ${start}`);
   return [...reach(bundle, [start], false, core)];
 }
@@ -172,7 +181,7 @@ export function findSound(bundle: Bundle): string[] {
 /** The files of each music, by the name of its score: a round asks for its own only (src/audio/worlds/index.ts). They are kept offline with the app. */
 export function findMusic(bundle: Bundle): Map<string, string[]> {
   const start = startOfSound(bundle);
-  const loaded = new Set([...findCore(bundle), ...findSound(bundle)]);
+  const loaded = new Set([...findShell(bundle), ...findSound(bundle)]);
   return new Map((start ? bundle[start].dynamicImports ?? [] : []).map((path) => {
     const name = /\/src\/audio\/worlds\/([^/]+)\.ts$/.exec(bundle[path]?.facadeModuleId?.replaceAll('\\', '/') ?? '')?.[1];
     if (!name || loaded.has(path)) throw new Error(`${path} is not a music with a file of its own`);
@@ -183,7 +192,7 @@ export function findMusic(bundle: Bundle): Map<string, string[]> {
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const others = new Set([...packs.values(), findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
+  const others = new Set([findRest(bundle), ...packs.values(), findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
 }
@@ -194,7 +203,7 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
  * the game alone. It is kept offline with the app from the start. The build stops when the game already has it, or when it holds another game.
  */
 export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, string[]> {
-  const core = findCore(bundle);
+  const core = findShell(bundle);
   const found = new Map<string, string[]>();
   for (const id of ids) {
     const texts = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}&rest`));
@@ -217,10 +226,10 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
 const KB = 1000;
 /**
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
- * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
+ * `rest` is what the shell adds to the page before the first game, and `scene` the 3D part, each counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
  * too, and `music` one piece, which only the rounds that play it ask for. `part` is what one choice of a game adds to it, or what it loads later.
  */
-export const LIMITS = { core: 130 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, rest: 45 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -260,7 +269,7 @@ export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
   music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(),
-  painter: readonly string[] = [],
+  painter: readonly string[] = [], rest: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -272,14 +281,14 @@ export function checkBudgets(
     if (limit !== undefined && size > limit) wrong.push(`${name.trim()}: ${size} bytes, over the limit of ${limit}`);
     return `${name.padEnd(28)} ${kB(size).padStart(8)}${limit === undefined ? '' : ` / ${limit / KB}`} kB${note}`;
   };
-  const beside = (files: readonly string[]) => files.filter((path) => !scene.includes(path) && !cities.includes(path));
+  const beside = (files: readonly string[]) => files.filter((path) => !rest.includes(path) && !scene.includes(path) && !cities.includes(path));
   const lists = new Map(games.map(({ id }) => {
     const apart = new Set([...parts].flatMap(([name, files]) => (name.startsWith(`${id}/`) ? files : [])));
     return [id, beside(packs.get(id)!).filter((path) => !apart.has(path))] as const;
   }));
   const all = [...lists.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later))];
+  const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later))];
   const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
   if (images.length > 0) {
     // A device shows one light at a time, but keeps both.
@@ -312,13 +321,13 @@ export function checkBudgets(
 
 /**
  * Written in the page: a page always knows the files of its own version, even once the site has another one.
- * A file that several games share is described once. `later` names the files that the page asks for by itself: src/pwa/pack.ts.
+ * A file that several games share is described once. `scene`, `later` and `rest` name the files that the page asks for by itself: src/pwa/pack.ts.
  */
-export function packsMeta(packs: readonly Pack[], scene: readonly string[] = [], later: readonly string[] = []): string {
+export function packsMeta(packs: readonly Pack[], scene: readonly string[] = [], later: readonly string[] = [], rest: readonly string[] = []): string {
   const files = new Map(packs.flatMap((pack) => pack.files.map((file) => [file[0], file] as const)));
   const places = new Map([...files.keys()].map((path, index) => [path, index]));
   const own = later.flatMap((path) => places.get(path) ?? []);
-  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), ...(own.length > 0 && { own }), games: packs.map(({ only, ...pack }) => ({
+  const list: PackList = { files: [...files.values()], ...(scene.length > 0 && { scene: scene.map((path) => places.get(path)!) }), ...(own.length > 0 && { own }), ...(rest.length > 0 && { rest: rest.map((path) => places.get(path)!) }), games: packs.map(({ only, ...pack }) => ({
     ...pack, files: pack.files.map(([path]) => places.get(path)!),
     ...(only && { only: Object.fromEntries(Object.entries(only).map(([language, paths]) => [language, paths.map((path) => places.get(path)!)])) }),
   })) };

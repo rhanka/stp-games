@@ -1,6 +1,7 @@
 // Draws the boxes that the games have made themselves, with one WebGL context for all of them. A script apart: a shelf where every box is painted never asks for it.
 import { link } from '../../gl/program';
-import { contextRestored, drawPrint } from './painter';
+import { drawPrint } from './painter';
+import { contextRestored } from './queue';
 import { ASPECT, eyeMatrix, FLOATS, lightMatrix, linear, meshOf, placeOf, roomMesh, type Solid, type SolidMesh, SUN } from './solid';
 import { FRAGMENT, LIGHT_FRAGMENT, LIGHT_VERTEX, VERTEX } from './solidShaders';
 

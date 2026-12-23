@@ -1,12 +1,13 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import type { Page } from '@playwright/test';
-import { readOwn, readPacks, readScene } from '../src/pwa/pack';
+import { readEarly, readOwn, readPacks, readScene } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
 const sceneOf = async (page: Page) => readScene(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
+const earlyOf = async (page: Page) => readEarly(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const ownOf = async (page: Page) => readOwn(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 
@@ -24,9 +25,9 @@ test.describe('without a worker', () => {
     const packs = await packsOf(page);
     const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
     const ofGames = files(packs);
-    const scene = await sceneOf(page); // asked for early, by the page itself
+    const early = await earlyOf(page); // asked for by the page itself: the 3D part, and the rest of the shell
     const own = await ownOf(page); // the painter of the boxes can share a file with games: the page needs it without them
-    const ofGamesAlone = (urls: Iterable<string>) => [...new Set(urls)].filter((url) => ofGames.has(url) && !scene.includes(url) && !own.includes(url)).sort();
+    const ofGamesAlone = (urls: Iterable<string>) => [...new Set(urls)].filter((url) => ofGames.has(url) && !early.includes(url) && !own.includes(url)).sort();
     const loaded = () => ofGamesAlone(asked);
     expect(packs.length).toBeGreaterThan(10);
     expect(loaded()).toEqual([]); // not even a file that the games share
