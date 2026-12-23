@@ -523,6 +523,7 @@ export const village: WorldData = {
         stream: 'Rivière devant : saute sur la glace.',
         special: 'Verglas devant : de côté, ça glisse !',
       },
+      chapters: { twist: 'Tout en verglas', veil: 'Rafale de neige' },
       splash: 'Plouf ! Vite, une boisson chaude.',
       twist: 'Au village, un pas de côté sur le verglas glisse de deux cases.',
     },
@@ -535,6 +536,7 @@ export const village: WorldData = {
         stream: 'River ahead: hop onto a floe.',
         special: 'Ice ahead: a side step slides!',
       },
+      chapters: { twist: 'All ice', veil: 'Snow flurry' },
       splash: 'Splash! Quick, a warm drink.',
       twist: 'In the village, a side step on the ice slides two cells.',
     },
@@ -542,6 +544,7 @@ export const village: WorldData = {
   light: {
     sun: [-0.8, 0.75, -0.35], ambient: 0.62, sky: 0x232c5e, fog: { near: 20.5, far: 34 }, shadow: 0x0e1444, shadowStrength: 0.42, glow: 0xffb33e, night: true,
   },
+  veil: 0xb9c8ee,
   ground: {
     meadow: { base: 0xa3b7e6, other: 0x97abdd, side: 0x7f93c9, mark: 0x7084bd, pattern: 'patches' },
     path: { base: 0x646ea6, other: 0x7580b6, side: 0x565f96, mark: 0x505990, pattern: 'ruts' },
@@ -579,6 +582,33 @@ export const village: WorldData = {
   sides: [fir, lamp, fence, drift],
   behind: [fir],
   far: [cottage, bigFir, bigFir],
+  // A big drum: its skin throws whoever lands on it.
+  spring: {
+    shade: [0.8, 0.8, 0.4],
+    soft: [
+      ['can', 'r', 0, 0.17, 0, 0.36, 0.3], ['can', 'y', 0, 0.05, 0, 0.385, 0.07], ['can', 'y', 0, 0.31, 0, 0.385, 0.07], ['can', 'w', 0, 0.355, 0, 0.34, 0.04],
+      ['can', 'u', 0, 0.38, 0, 0.12, 0.02],
+      ...[-1.1, -0.4, 0.4, 1.1].map((a): Part => ['box', 'y', Math.sin(a) * 0.36, 0.18, Math.cos(a) * 0.36, 0.05, 0.22, 0.05]),
+    ],
+    cubes: [
+      [0, 2, `
+        yyyyyyy
+        rrrrrrr
+        yyyyyyy`],
+      [3, 3, `
+        .yyyyy.
+        .rwrwr.
+        .yyyyy.`],
+      [0, 2, `
+        .wwwww.
+        .......
+        .......`],
+      [0, 1, `
+        .wuuuw.
+        .......
+        .......`],
+    ],
+  },
   // An owl.
   flyer: {
     height: 1.8, speed: 1.1, flap: 5, size: 0.95,

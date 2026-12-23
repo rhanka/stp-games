@@ -10,7 +10,7 @@ import * as rules from './rules';
 const STEP = 1 / 60;
 const meadow = (part: Partial<rules.Meadow> = {}): rules.Meadow =>
   ({ kind: 'meadow', blocks: Array<0>(rules.COLUMNS).fill(0), trail: 4, ice: false, spring: -1, lantern: -1, ...part });
-const lane = (part: Partial<rules.Lane>): rules.Lane => ({ kind: 'path', velocity: 0, loop: 24, items: [], ice: false, belt: false, ...part });
+const lane = (part: Partial<rules.Lane>): rules.Lane => ({ kind: 'path', velocity: 0, loop: 24, items: [], ice: false, belt: false, haste: 1, ...part });
 
 /** A round whose second row is chosen here. */
 function open(row: rules.Row) {

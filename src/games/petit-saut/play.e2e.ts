@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { settled } from '../../../e2e/driver';
 import { changedPixels, crop, decodePng, drawnShare, type Pixels } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
 import { FIELD, HERO_AREA, ROUNDS } from './fullRound';
@@ -30,7 +31,11 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
 
   const scenes: Pixels[] = [];
   for (const [i, { choices, hero, hops }] of ROUNDS.entries()) {
-    if (i > 0) await page.getByRole('button', { name: 'Options', exact: true }).tap();
+    if (i > 0) {
+      // The end panel has just appeared, and ignores a press that comes too soon.
+      await settled(page);
+      await page.getByRole('button', { name: 'Options', exact: true }).tap();
+    }
     for (const label of choices) await choose(label);
     await start();
     // The shell goes on in 2D when 3D fails, with this news and no error.

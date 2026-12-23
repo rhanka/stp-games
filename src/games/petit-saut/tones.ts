@@ -25,6 +25,8 @@ export interface GroundTones {
 
 export interface Tones {
   sky: Color;
+  /** What the far rows fade into during a veiled chapter. */
+  veil: Color;
   shadow: Color;
   /** The same colour without its transparency: what a face turned away goes to. */
   shade: Color;
@@ -52,6 +54,7 @@ export function createTones(data: WorldData, theme: Theme): Tones {
   const drop = rgb(data.drop);
   return {
     sky: dim ? mix(rgb(light.sky), DUSK, 0.6) : rgb(light.sky),
+    veil: dim ? mix(rgb(data.veil), DUSK, 0.5) : rgb(data.veil),
     shadow: withAlpha(rgb(light.shadow), light.shadowStrength),
     shade: rgb(light.shadow),
     glow: withAlpha(rgb(light.glow), light.night ? 0.3 : 0.16),
