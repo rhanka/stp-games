@@ -78,6 +78,40 @@ export async function roundClock(page: Page): Promise<RoundClock> {
   return { played: () => round.evaluate(({ seconds }) => seconds), tell: () => round.evaluate(({ seconds, happened }) => ({ seconds, happened })), now: Date.now };
 }
 
+/** For a game that does not wait for the player, and gives him a moment to touch: its time stops there, by itself, until the script has done so. */
+export interface Standstill {
+  /** Lets the time go by, until the status says `text`: to ask before it can. Without a text, the time stops no more. */
+  next(text?: string): Promise<void>;
+  /** The time has stopped there. */
+  stands(): Promise<boolean>;
+}
+
+/**
+ * The page itself stops the time of the game, at the first frame that finds the status: neither a slow look nor a slow touch can come too late. The frames
+ * still come and are still drawn, but they all tell the same time, so the game plays no step. Its touches are real ones, received at once.
+ */
+export async function standstill(page: Page): Promise<Standstill> {
+  const time = await page.evaluateHandle(() => {
+    const ask = window.requestAnimationFrame.bind(window);
+    const time = { wanted: null as string | null, stopped: null as number | null, lost: 0 };
+    window.requestAnimationFrame = (run) => ask((now) => {
+      const text = (document.querySelector('.status')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (time.stopped === null && time.wanted !== null && text === time.wanted) time.stopped = now - time.lost;
+      // The time that has stood still never comes back as one long frame.
+      if (time.stopped !== null) time.lost = now - time.stopped;
+      run(now - time.lost);
+    });
+    return time;
+  });
+  return {
+    next: (text) => time.evaluate((state, wanted) => {
+      state.wanted = wanted;
+      state.stopped = null;
+    }, text === undefined ? null : plain(text)),
+    stands: () => time.evaluate(({ stopped }) => stopped !== null),
+  };
+}
+
 /** Seconds of play to allow when the rules end a round after `planned`: a long frame can lose a step, and the end panel comes a little later. */
 export const allowed = (planned: number) => planned * 1.25 + 5;
 

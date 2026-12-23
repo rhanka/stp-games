@@ -1,7 +1,8 @@
+import type { Page } from '@playwright/test';
 import { afterEach, expect, test, vi } from 'vitest';
-import { ANSWER, ANSWER_PLAY, answers, follow, type Happening, LAST_LIMIT, limitPlay, TEST_LIMIT } from './pace';
+import { ANSWER, ANSWER_PLAY, answers, follow, type Happening, LAST_LIMIT, limitPlay, standstill, TEST_LIMIT } from './pace';
 
-afterEach(() => void vi.useRealTimers());
+afterEach(() => void (vi.useRealTimers(), vi.unstubAllGlobals()));
 
 /** Follows a round of `length` seconds of play, limited to 20, on a page whose game goes `slow` times slower than the clock. */
 async function watch(length: number, slow: number, last?: number) {
@@ -154,4 +155,47 @@ test('a page that never answers a question or a touch ends the wait by itself', 
   expect(await failure(mute.says('Un'), ANSWER)).toBe('The page has not answered in time, answer 1 of the game');
   expect(await failure(mute.touch(async () => {}), ANSWER)).toContain('answer 1 of the game');
   expect(await failure(answers(clock, async () => {}).touch(never), ANSWER)).toBe('The page has not answered in time, answer 1 of the game');
+});
+
+test('the page holds the game at the status that a script waits for, however late the script is', async () => {
+  let frames: ((now: number) => void)[] = [];
+  const shown = { textContent: 'Partie' };
+  vi.stubGlobal('window', { requestAnimationFrame: (run: (now: number) => void) => frames.push(run) });
+  vi.stubGlobal('document', { querySelector: () => shown });
+  const page = { evaluateHandle: async (run: () => object) => {
+    const state = run();
+    return { evaluate: async (read: (state: object, given?: unknown) => unknown, given?: unknown) => read(state, given) };
+  } };
+  const time = await standstill(page as unknown as Page);
+  await time.next('Vague 1 sur 2 : les barques');
+  /** The times that the game is told, 100 ms after 100 ms. */
+  const told: number[] = [];
+  let now = 1000;
+  window.requestAnimationFrame(function tick(at) {
+    told.push(at);
+    window.requestAnimationFrame(tick);
+  });
+  const turn = (count: number) => {
+    for (let i = 0; i < count; i++) {
+      const due = frames;
+      frames = [];
+      for (const run of due) run(now);
+      now += 100;
+    }
+    return told.splice(0);
+  };
+  expect(turn(2)).toEqual([1000, 1100]);
+  expect(await time.stands()).toBe(false);
+  // With the spaces that French asks for.
+  shown.textContent = 'Vague 1 sur 2\u00a0: les barques';
+  expect(turn(50)).toEqual(Array(50).fill(1200));
+  expect(await time.stands()).toBe(true);
+  // It goes on from there, without a jump, and does not stop again for the same status.
+  await time.next('Vague 2 sur 2');
+  expect(await time.stands()).toBe(false);
+  expect(turn(3)).toEqual([1300, 1400, 1500]);
+  shown.textContent = 'Vague 2 sur 2';
+  expect(turn(2)).toEqual([1600, 1600]);
+  await time.next();
+  expect(turn(2)).toEqual([1700, 1800]);
 });

@@ -39,10 +39,12 @@ interface Accidents {
   drop?: (touch: number) => boolean;
   /** Milliseconds of the clock that each touch takes: the game goes on meanwhile. */
   busy?: number;
+  /** For a game with `parts`: what its file gives. */
+  part?: unknown;
 }
 
 /** Plays a script, and says how long it lasted, in seconds, and how many touches it gave. The test uses the false clock of vitest, for `Date` alone. */
-export async function simulate({ meta, create }: GameModule, script: PlayFullRound, seed: number, { lost = false, drop = () => false, busy = TOUCH }: Accidents = {}) {
+export async function simulate({ meta, create }: GameModule, script: PlayFullRound, seed: number, { lost = false, drop = () => false, busy = TOUCH, part }: Accidents = {}) {
   stand.seed = seed;
   let game: GameInstance | undefined;
   const options: Record<string, string> = Object.fromEntries((meta.options ?? []).map(({ id, default: value }) => [id, value]));
@@ -72,7 +74,13 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   const round = {
     page: {
       getByRole: (_role: string, { name }: { name: string }) => element(() => (ended() && name === (lost ? 'Pas cette fois' : 'Gagné !') ? name : null)),
-      locator: () => element(() => game!.outcome.value?.message ?? null),
+      locator: (selector: string) => {
+        const chapter = game!.chapter?.value;
+        if (selector === '.g-capsule-name') return element(() => (chapter ? `${chapter.name} ${chapter.count}` : meta.title));
+        if (selector.startsWith('.stage-controls')) return { count: async () => (options.vue === '3d' ? 1 : 0) };
+        return element(() => game!.outcome.value?.message ?? null);
+      },
+      getByText: (text: string) => ({ first: () => element(() => (game!.outcome.value?.message.includes(text) ? text : null)) }),
       waitForTimeout: async (milliseconds: number) => sleep(milliseconds),
       evaluateHandle: async () => ({ evaluate: async (read: (told: { seconds: number; happened: Happening[] }) => unknown) => read({ seconds: played(), happened }) }),
     },
@@ -82,7 +90,7 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
       options[id] = value;
     },
     start: async () => {
-      game = create(createTestContext({ seed, meta, options }));
+      game = create({ ...createTestContext({ seed, meta, options }), part });
       look(played());
     },
     tap: async (x: number, y: number) => {
