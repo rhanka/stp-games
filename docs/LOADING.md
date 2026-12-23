@@ -33,7 +33,7 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its three tables.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -42,7 +42,8 @@ A game whose options offer several stories or worlds does not download them all:
 | In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
 | Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
 
-The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`), in a row that slides under the finger, ready for ten: the edge of the next one is always seen, and the
+one that is chosen, by touch or with the arrow keys, comes to the middle. For each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
 there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
 device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
 
@@ -154,14 +155,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 116.0 |
+| Page, with its scripts, styles and two fonts | 116.3 |
 | The 3D part | 19.4 |
-| The sound, engine and music | 10.5 |
-| Painted pictures by day, with the 24 boxes and the two parts | 219.1 |
-| Painted pictures in the evening, with the same boxes and parts | 227.2 |
-| All of them once, with their addresses | 332.3 |
+| The sound, engine and music | 10.6 |
+| Painted pictures by day, with the 24 boxes and the three parts | 223.4 |
+| Painted pictures in the evening, with the same boxes and parts | 231.5 |
+| All of them once, with their addresses | 336.6 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.5 |
-| All the games, with these scripts and the 3D part once | 427.7 |
+| All the games, with these scripts and the 3D part once | 445.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -182,7 +183,7 @@ The games below are without the 3D part.
 | dix-par-boite | 23.4 | 12.1 |
 | echecs | 33.7 | 16.7 |
 | envahisseurs | 24.2 | 21.7 |
-| flipper | 30.8; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 28.6 |
+| flipper | 34.0; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 14.9 | 31.8 |
 | jardin-des-nombres | 7.4 | 4.6 |
 | labyrinthe | 15.0 | 12.5 |
 | mahjong | 15.8 | 14.0 |
