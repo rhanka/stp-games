@@ -17,7 +17,7 @@ export interface SeatColors {
 /** The room is placed once, for the base view: it stays there when the player turns the board. */
 export function seatColors(theme: Theme, camera: BoardCamera, size: BoardSize, width: number): SeatColors {
   const shade: MutableVec3 = [0, 0, 0];
-  project(camera.base, ...shadeAt(size.rows / 2, TABLE_TOP), shade);
+  project(camera.base, ...shadeAt(camera.behind, TABLE_TOP), shade);
   return {
     look: tableLook(theme, Math.max(size.columns, size.rows) / 2, { shade: [shade[0], shade[1]], horizon: camera.horizon, width }),
     dust: mix(WOODS.boxwood, WOODS.table, 0.35),
@@ -93,6 +93,6 @@ export function createHelp(text: string, y: number): Help {
 /** One line on the table, for the first moments of a round. */
 function drawHelp(r: Renderer, text: string, y: number): void {
   const width = Math.min(r.width, r.measureText(text, 12) + 16);
-  r.rect((r.width - width) / 2, y - 10, width, 20, withAlpha(r.theme.raised, GROUND), { radius: 10 });
+  r.rect((r.width - width) / 2, y - 11.5, width, 23, withAlpha(r.theme.raised, GROUND), { radius: 11.5 });
   r.text(text, r.width / 2, y, 12, r.theme.text);
 }

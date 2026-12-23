@@ -39,6 +39,8 @@ export interface BoardCamera extends Orbit, Camera {
   readonly rim: number;
   /** Where the far edge of the table is drawn in the base view, in logical units. It stays there when the eye goes down. */
   readonly horizon: number;
+  /** From the middle to the far side of the board, as the things of the table count it. */
+  readonly behind: number;
   /** The base view of the player at the front. */
   readonly base: Camera;
   /** The one of the scene, before it becomes flat. */
@@ -52,13 +54,15 @@ export interface BoardCameraInit extends Pick<OrbitInit, 'back' | 'arrives' | 'f
   fit: Area;
   /** Of the tallest piece, in squares. Default: 1.42. */
   tallest?: number;
+  /** Room for what stands high: the things of the table are this far from the middle, and 2 to 7 more. Default: half of the rows. */
+  behind?: number;
 }
 
 /** Of a frame seen by its corner: the corners stick out, so less of them stays in view and the squares keep their size. */
 const CORNER = 0.6;
 
 function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, rim: number, pitch: number, converge: number): BoardCamera {
-  const { fit, tallest = TALLEST, ...rest } = init;
+  const { fit, tallest = TALLEST, behind = size.rows / 2, ...rest } = init;
   // The corners of the frame, on top and at the foot, then the heads of four pieces. Reused at each turn.
   const points: MutableVec3[] = Array.from({ length: 12 }, (_, i) => [0, i < 4 ? 0 : i < 8 ? -THICKNESS : tallest, 0]);
   const orbit = createOrbit({
@@ -80,8 +84,8 @@ function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, ri
   });
   // The base view of the player at the front, whatever is shown first.
   const base = createOrbit({ view, free: fit, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
-  project(base.camera, 0, -THICKNESS, -(size.rows / 2 + BEHIND), foot);
-  return Object.assign(orbit, { views: orbit.camera.views, rim, horizon: foot[1], base: base.camera, lens: base.camera.pose.lens });
+  project(base.camera, 0, -THICKNESS, -(behind + BEHIND), foot);
+  return Object.assign(orbit, { views: orbit.camera.views, rim, behind, horizon: foot[1], base: base.camera, lens: base.camera.pose.lens });
 }
 
 /** The board from above, with parallel lines: every square keeps the same size on the screen, near or far. */
@@ -435,7 +439,7 @@ export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize):
   const horizon = seated ? camera.horizon : Math.min(free.y, 0) - UNDER_CONTROLS;
   // The far edge keeps its height on the screen when the eye goes up or down: the table is as long as it takes, and as wide.
   const near = Math.max(size.rows / 2 + TABLE_NEAR, inFront(Math.max(r3.height, free.y + free.height) + UNDER_CONTROLS));
-  const far = Math.min(TABLE_MOST, Math.max(size.rows / 2 + BEHIND, -inFront(horizon)));
+  const far = Math.min(TABLE_MOST, Math.max(camera.behind + BEHIND, -inFront(horizon)));
   const aside = Math.max(middle - Math.min(0, free.x), Math.max(r3.width, free.x + free.width) - middle) + UNDER_CONTROLS / 4;
   const half = (aside / scale) * (1 + lens * (far * Math.cos(pitch) - y * Math.sin(pitch)));
   r3.push();
@@ -452,7 +456,7 @@ export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize):
   r3.material('satin');
   if (seated) {
     r3.translate(0, y, 0);
-    drawThings(r3, size.rows / 2);
+    drawThings(r3, camera.behind);
   }
   r3.pop();
   const wide = size.columns + 2 * SEATED_RIM;

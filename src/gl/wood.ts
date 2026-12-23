@@ -28,9 +28,9 @@ export interface Woods {
   readonly walnut: Color;
   readonly walnutGrain: Color;
   readonly frame: Tone;
-  /** A frame of light wood, for a board that stands on the table. */
-  readonly pale: Tone;
-  /** The bottom of a hole. */
+  /** A frame in blue lacquer, for a board that stands on the table. */
+  readonly lacquer: Tone;
+  /** The bottom of a hole in it. */
   readonly hole: Color;
   /** The cloth of a board, and the squares between its squares. */
   readonly felt: Color;
@@ -64,8 +64,8 @@ function createWoods(dark: boolean): Woods {
     walnut,
     walnutGrain: withAlpha(BLACK, 0.13),
     frame: toneOf(dark ? hex(0x3a2116) : hex(0x5c3622), hex(0xfff6e2)),
-    pale: toneOf(lit(0xdba768), ink),
-    hole: dark ? hex(0x1c0f08) : hex(0x35200f),
+    lacquer: toneOf(dark ? hex(0x235a8c) : hex(0x2e70ad), hex(0xfff6e2)),
+    hole: dark ? hex(0x09121d) : hex(0x122a42),
     felt: dark ? hex(0x4a8560) : hex(0x559366),
     feltDark: dark ? hex(0x366a50) : hex(0x3b7350),
     feltLine: withAlpha(BLACK, 0.34),
