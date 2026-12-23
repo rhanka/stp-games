@@ -1,6 +1,7 @@
 /** Over the race: the place and the gadget. The page says the lap, once. Nothing else, in the corners, on nothing: the road is what one looks at. */
 import { tied } from '../../core/words';
 import { withAlpha } from '../../gl/color';
+import { readable } from '../../gl/readable';
 import type { Color, Renderer } from '../../gl/types';
 import type { Area } from '../../gl3d/types';
 import { type Button, THUMB, type Wheel } from './controls';
@@ -16,18 +17,19 @@ const INK = hex(0x0b0a1e);
 const SHADE = withAlpha(INK, 0.42);
 export const CORAL = hex(0xff4f45);
 
-/** A sentence that reads on anything: white, with its shade under it. */
-function say(r: Renderer, text: string, x: number, y: number, size: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
+/** A sentence that reads on anything: white, with its shade under it. Never under 12 CSS pixels. */
+function say(r: Renderer, text: string, x: number, y: number, wanted: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
+  const size = readable(r, wanted);
   r.text(text, x + size * 0.045, y + size * 0.06, size, withAlpha(INK, 0.75), { align, weight: 'title' });
   r.text(text, x, y, size, color, { align, weight: 'title' });
 }
 
 /** Where the buttons are, on this screen: under the right thumb or under the left one, above what the page keeps. */
-export function placeButtons(free: Area, buttons: Wheel['buttons'], left: boolean): void {
+export function placeButtons(r: Renderer, free: Area, buttons: Wheel['buttons'], left: boolean): void {
   const bottom = free.y + free.height;
   const from = (units: number) => (left ? free.x + units : free.x + free.width - units);
-  buttons.use.r = 30;
-  buttons.slide.r = 34;
+  buttons.use.r = readable(r, 60, 44) / 2;
+  buttons.slide.r = readable(r, 68, 44) / 2;
   buttons.slide.x = from(50);
   buttons.slide.y = bottom - 50;
   buttons.use.x = from(46);
@@ -106,7 +108,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
   if (!touched) return; // the button of the slide is for thumbs
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
   round(slide, withAlpha(stage ? STAGES[stage] : WHITE, stage ? 0.9 : 0.28));
-  r.text(texts.slide, slide.x, slide.y, 13, withAlpha(WHITE, 0.72), { weight: 'label' });
+  r.text(texts.slide, slide.x, slide.y, readable(r, 13), withAlpha(WHITE, 0.72), { weight: 'label' });
 }
 
 export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): void {
@@ -117,20 +119,20 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
   } else if (time >= 0 && time < 0.9) say(r, texts.go, x, y, 54, hex(0xb8ff2e));
 }
 
-const CREDIT = { size: 12, line: 16 };
 /** Where the map comes from, at the bottom, while one waits for the start and on the podium: on as many lines as the screen asks. */
 export function drawCredit(r: Renderer, free: Area, text: string): void {
   const lines = [''];
+  const size = readable(r, 12);
   for (const word of tied(text).split(' ')) {
     const longer = `${lines.at(-1)} ${word}`.trim();
-    if (r.measureText(longer, CREDIT.size) <= free.width - 24) lines[lines.length - 1] = longer;
+    if (r.measureText(longer, size) <= free.width - 24) lines[lines.length - 1] = longer;
     else lines.push(word);
   }
   const [x, bottom] = [free.x + free.width / 2, free.y + free.height - 14];
   lines.forEach((line, i) => {
-    const y = bottom - (lines.length - 1 - i) * CREDIT.line;
-    r.text(line, x + 0.6, y + 0.8, CREDIT.size, withAlpha(INK, 0.8), { align: 'center' });
-    r.text(line, x, y, CREDIT.size, WHITE, { align: 'center' });
+    const y = bottom - (lines.length - 1 - i) * size * 1.33;
+    r.text(line, x + 0.6, y + 0.8, size, withAlpha(INK, 0.8), { align: 'center' });
+    r.text(line, x, y, size, WHITE, { align: 'center' });
   });
 }
 

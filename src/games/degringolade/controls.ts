@@ -21,6 +21,8 @@ export interface Wheel {
   /** Seen on the screen: the two buttons, placed by the drawing for the screen that it finds. */
   readonly buttons: { slide: Button; use: Button };
   readonly touched: boolean;
+  /** Which buttons are on the screen now. The place of a hidden one steers, as all the rest does. */
+  readonly shown: { slide: boolean; use: boolean };
   input(event: InputEvent): void;
   step(slideOf: number): Command;
 }
@@ -28,6 +30,7 @@ export interface Wheel {
 export function createWheel(): Wheel {
   const ring = { x: 0, y: 0, pull: 0 };
   const buttons = { slide: { x: VIEW.width - 52, y: VIEW.height - 60, r: 36 }, use: { x: VIEW.width - 44, y: VIEW.height - 142, r: 32 } };
+  const shown = { slide: true, use: true };
   const command: Command = { pull: 0, slide: false, use: false, held: false };
   const held = { left: 0, right: 0, primary: 0 };
   let latest = 0;
@@ -56,6 +59,7 @@ export function createWheel(): Wheel {
     get sliding() { return sliding; },
     get touched() { return touched; },
     buttons,
+    shown,
     input(event) {
       if (event.type === 'action') {
         const { action, phase } = event;
@@ -71,8 +75,8 @@ export function createWheel(): Wheel {
       if (phase === 'down') {
         touched = true;
         const on = ({ x: bx, y: by, r }: Button) => (event.x - bx) ** 2 + (event.y - by) ** 2 < (r + 10) ** 2;
-        if (on(buttons.use)) used = true;
-        else if (on(buttons.slide)) slider = finger;
+        if (shown.use && on(buttons.use)) used = true;
+        else if (shown.slide && on(buttons.slide)) slider = finger;
         else if (thumb < 0) {
           thumb = finger;
           [anchor, x, y] = [event.x, event.x, event.y];

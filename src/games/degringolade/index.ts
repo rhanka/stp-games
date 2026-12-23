@@ -169,7 +169,7 @@ function create(ctx: GameContext): GameInstance {
         }
         if (event.type === 'parry') say(texts.saved, 1);
         if (event.type === 'back') bannered = 0;
-        if (event.type === 'lap' && event.amount === race.laps) {
+        if (event.type === 'lap' && event.amount === race.laps && race.laps > 1 && mine.finish === null) {
           say(texts.last, 1.6);
         }
       }
@@ -216,6 +216,9 @@ function create(ctx: GameContext): GameInstance {
       if (steered > 0.35 && long <= 0.35) ctx.did?.('steer');
       if (race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
       tell();
+      const racing = mine.finish === null && race.time > CREDITED;
+      wheel.shown.slide = racing && wheel.touched;
+      wheel.shown.use = racing && (mine.gadget !== null || mine.opening > 0 || isReady(mine));
       tellShow(show, race, track, race.events);
       stepShow(show, race, track, command.pull, seat, dt);
       followKart(eye, track, mine, race.events, seat, dt);
@@ -249,13 +252,13 @@ function create(ctx: GameContext): GameInstance {
         drawCredit(r, free, texts.credit);
         return;
       }
-      placeButtons(free, wheel.buttons, ctx.options.boutons === 'gauche');
+      placeButtons(r, free, wheel.buttons, ctx.options.boutons === 'gauche');
       drawThumb(r, wheel, mine);
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 10);
       drawRace(r, texts, corner, mine, race.karts.length);
-      if (mine.finish === null && race.time > CREDITED) drawButtons(r, texts, wheel, mine);
+      if (wheel.shown.use || wheel.shown.slide) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
       if (race.time <= CREDITED) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);

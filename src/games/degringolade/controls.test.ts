@@ -53,6 +53,17 @@ it('uses what one holds with a quick push up, once, and keeps the slide', () => 
   expect(uses).toBe(1);
 });
 
+it('steers with a thumb put down where a button is hidden', () => {
+  const wheel = createWheel();
+  wheel.shown.use = wheel.shown.slide = false;
+  for (const { x, y } of [wheel.buttons.use, wheel.buttons.slide]) {
+    wheel.input({ type: 'pointer', phase: 'down', x, y });
+    expect(wheel.ring).toMatchObject({ x, y });
+    expect(wheel.step(0)).toMatchObject({ use: false, slide: false });
+    wheel.input({ type: 'pointer', phase: 'up', x, y });
+  }
+});
+
 it('uses nothing when the thumb only drifts', () => {
   const wheel = createWheel();
   wheel.input(down(80));
