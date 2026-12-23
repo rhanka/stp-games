@@ -19,6 +19,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   cube: 'horloge',
   'sur-la-glace': 'ruisseau',
   'bloc-qui-roule': 'jardin',
+  'dernier-pion': 'coin-du-feu',
   'caisses-au-quai': 'ruisseau', // the water under the planks
   // The calm of cards by the fire.
   solitaire: 'coin-du-feu',
