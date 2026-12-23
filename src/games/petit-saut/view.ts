@@ -5,10 +5,14 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
+import { isHat, wearing } from './art/hats';
 import { chapterAt } from './chapters';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
 import type { Rig, Twin } from './art/twin';
+import { isTrail } from './effects';
 import { HERO_IDS, type HeroId } from './heroes';
+import { HAT_IDS, type HatId, type TrailId } from './path';
+import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
 import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
 import { HEADING, HEIGHTS, type Stage } from './stage';
@@ -46,6 +50,10 @@ const paintSprite = (sprite: Sprite, colorOf: (letter: string) => Color, shade: 
   colors: sprite.letters.map((letter, i) => (sprite.tops[i] ? colorOf(letter) : mix(colorOf(letter), shade, 0.2))),
 });
 
+/** The picture of one thing, or of a whole hero. */
+export const pictureOf = (drawing: Twin | Rig, facing: Facing, colorOf: (letter: string) => Color, shade: Color): Painted =>
+  paintSprite(spriteOf(readVoxels('body' in drawing ? viewsOf(drawing) : drawing.cubes), facing), colorOf, shade);
+
 /** Draws a picture with its feet on `x`, `y`. The runs overlap a little, so that no gap shows between them. */
 export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, y: number, cube = CUBE, turn = 0): void {
   const { runs, height } = sprite;
@@ -67,24 +75,27 @@ export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, 
 }
 
 const FACINGS: readonly Facing[] = ['down', 'right', 'up', 'left'];
-const FORMS = ['plain', 'rolled', 'dark'] as const;
+/** `capless`: the hat alone is dark, since it is not open yet. */
+const FORMS = ['plain', 'rolled', 'dark', 'capless'] as const;
 
 /** Pictures of the heroes, made when they are first shown. A dark one shows the shape of a hero that is not open yet. */
 export function createPortraits() {
   /** By number: a text key would be one more object for each picture. */
   const known = new Map<number, Painted>();
   let theme: Theme | null = null;
-  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, form: 'plain' | 'rolled' | 'dark' = 'plain'): Painted => {
+  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, form: (typeof FORMS)[number] = 'plain', hat: HatId | null = null): Painted => {
     if (next !== theme) {
       theme = next;
       known.clear();
     }
-    const key = (HERO_IDS.indexOf(hero) * FACINGS.length + FACINGS.indexOf(facing)) * FORMS.length + FORMS.indexOf(form);
+    const key = (HERO_IDS.indexOf(hero) * FACINGS.length + FACINGS.indexOf(facing)) * FORMS.length + FORMS.indexOf(form)
+      + (hat ? HAT_IDS.indexOf(hat) + 1 : 0) * HERO_IDS.length * FACINGS.length * FORMS.length;
     let found = known.get(key);
     if (!found) {
-      const { rig, paint } = HERO_ART[hero];
-      const views = form === 'rolled' && rig.ball ? rig.ball.cubes : viewsOf(rig);
-      found = paintSprite(spriteOf(readVoxels(views), facing), form === 'dark' ? () => tones.shade : tones.heroColor(paint), tones.shade);
+      const { rig, paint } = wearing(hero, hat);
+      const colorOf = tones.heroColor(paint);
+      const read = form === 'dark' ? () => tones.shade : form === 'capless' ? (letter: string) => (isHat(letter) ? tones.shade : colorOf(letter)) : colorOf;
+      found = pictureOf(form === 'rolled' && rig.ball ? rig.ball : rig, facing, read, tones.shade);
       known.set(key, found);
     }
     return found;
@@ -140,7 +151,7 @@ const screenX = (x: number) => (x + 0.5) * CELL;
 
 // Written once: an object made in the frame loop is one more for each picture.
 export const BOLD = { weight: 'bold' } as const;
-const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
+export const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
 const LABEL = { radius: 6.5 };
 const LABEL_EDGE = { radius: 6.5, stroke: 1.5 };
 const BUTTON = { radius: 12 };
@@ -234,13 +245,15 @@ export interface FlatView {
 export interface FlatInit {
   data: WorldData;
   hero: () => HeroId;
+  hat: () => HatId | null;
+  trail: () => TrailId | null;
   stage: Stage;
   texts: Texts;
   record: number;
   portraits: ReturnType<typeof createPortraits>;
 }
 
-export function createFlatView(world: World, { data, hero, stage, texts, record, portraits }: FlatInit): FlatView {
+export function createFlatView(world: World, { data, hero, hat, trail, stage, texts, record, portraits }: FlatInit): FlatView {
   let theme: Theme | null = null;
   let tones: Tones;
   let pictures: Pictures;
@@ -357,12 +370,12 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       }
       // The hedgehog rolls once, the others lie down on their back.
       const rolled = HERO_ART[hero()].rig.ball !== undefined;
-      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled ? 'rolled' : 'plain');
+      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled ? 'rolled' : 'plain', hat());
       drawSprite(r, picture, x, feet, CUBE, moment.push * (rolled ? Math.PI * 2 * t : Math.PI * Math.min(1, t * 1.5)));
       return;
     }
     shadow(x, base - place.under * RISE, 28 - place.lift * 10, 13);
-    drawSprite(r, portraits(tones, r.theme, hero(), facing), x, feet);
+    drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
   };
 
   return {
@@ -432,7 +445,8 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
           const px = screenX(x);
           const py = frontY(-z) - ROW_DEPTH / 2 - y * RISE;
           const wide = size * CELL;
-          if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
+          if (isTrail(kind)) drawTrail(r, trail() ?? 'etoiles', kind === 'wake', px, py, wide * (0.4 + 0.6 * left), left * 5);
+          else if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
       }

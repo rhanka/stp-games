@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { PAGES } from './chooser';
 import { HERO_IDS, UNLOCKS } from './heroes';
 import module from './index';
-import { CHOOSE, TAKE, VIEW } from './layout';
+import { CHOOSE, MISSION_ROWS, TABS, TAKE, VIEW } from './layout';
+import { MISSIONS } from './missions';
+import { HAT_IDS, PATH, THING_IDS, TRAIL_IDS } from './path';
 import { progress } from './progress';
-import { en, fr } from './texts';
+import { en, fr, nameOf } from './texts';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 3) => module.create(createTestContext({ seed, meta, options }));
@@ -20,7 +23,14 @@ const middle = ({ x, y, width, height }: typeof TAKE) => [x + width / 2, y + hei
 
 beforeEach(() => progress.erase());
 
-describe('choice of the hero', () => {
+/** Footprints that open the first steps of the path. */
+const openSteps = (steps: number) => progress.add({ world: 'jardin', row: 0, lanterns: 0, prints: PATH[steps - 1].at });
+const toPage = (game: GameInstance, page: (typeof PAGES)[number]) => {
+  if (flat(game).texts().includes(fr.choose)) press(game, 'secondary');
+  for (let i = 0; i < PAGES.indexOf(page); i++) press(game, 'down');
+};
+
+describe('the camp', () => {
   it('opens the first 3D round of a visit, then leaves the way free', () => {
     const first = create();
     expect(first.status.value).toBe(ready('herisson'));
@@ -91,14 +101,15 @@ describe('choice of the hero', () => {
     const game = create();
     for (let i = 0; i < HERO_IDS.indexOf('cactus'); i++) press(game, 'right');
     expect(game.status.value).toBe(fr.showing(fr.heroes.cactus.name, false));
-    expect(flat(game).texts()).toEqual(expect.arrayContaining(['Ramasse 15 lanternes', '0 sur 15', fr.locked]));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining(['15 lanternes, ou étape 12', '0 sur 15', fr.locked]));
     press(game, 'primary');
     expect(game.status.value).toBe(fr.showing(fr.heroes.cactus.name, false));
-    expect(progress.current.hero).toBe('herisson');
-    progress.add('jardin', 0, 15);
+    // The last hero that was open stays the one who plays.
+    expect(progress.current.hero).toBe('tortue');
+    progress.add({ world: 'jardin', row: 0, lanterns: 15 });
     const later = create();
     press(later, 'secondary');
-    for (let i = 0; i < HERO_IDS.indexOf('cactus'); i++) press(later, 'right');
+    for (let i = HERO_IDS.indexOf('tortue'); i < HERO_IDS.indexOf('cactus'); i++) press(later, 'right');
     press(later, 'primary');
     expect(progress.current.hero).toBe('cactus');
   });
@@ -113,6 +124,122 @@ describe('choice of the hero', () => {
       expect(JSON.stringify(draw(false).shapes()), id).not.toBe(moving);
       expect(JSON.stringify(draw(true).shapes()), id).toBe(still);
       press(game, 'right');
+    }
+  });
+
+  it('puts on a hat and a trail, that the round then shows', () => {
+    openSteps(3);
+    const game = create();
+    toPage(game, 'hat');
+    expect(game.status.value).toBe(fr.wearing(fr.bare.hat, true));
+    press(game, 'right');
+    expect(game.status.value).toBe(fr.wearing(fr.hats.paille, true));
+    expect(progress.current.hat).toBe('paille');
+    // The next one is not open: it says where it is, and the hat that was on stays on.
+    press(game, 'right');
+    expect(game.status.value).toBe(fr.wearing(fr.hats.bonnet, false));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.byStep(7), fr.locked]));
+    press(game, 'primary');
+    expect(game.status.value).toBe(fr.wearing(fr.hats.bonnet, false));
+    expect(progress.current.hat).toBe('paille');
+    press(game, 'down');
+    press(game, 'right');
+    expect(progress.current.trail).toBe('petales');
+    const drawn = (g: GameInstance) => createRecordingRenderer3D({ ...meta.view }).record(g).stats().instances;
+    press(game, 'primary');
+    const plain = create({}, 3);
+    expect(drawn(game)).toBe(drawn(plain));
+    press(game, 'up');
+    advance(game, 0.1);
+    progress.follow(null);
+    const without = create({}, 3);
+    press(without, 'up');
+    advance(without, 0.1);
+    expect(drawn(game)).toBeGreaterThan(drawn(without));
+  });
+
+  it('shows the next step of the path and how near it is, and changes a mission at will', () => {
+    openSteps(1);
+    const game = create();
+    toPage(game, 'path');
+    expect(game.status.value).toBe(fr.pathStatus(2, PATH[1].at - PATH[0].at));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining([
+      `Traînée : ${nameOf(fr, PATH[1].reward)}`, fr.step(2, PATH.length), fr.left(9), ...MISSIONS.slice(0, 3).map(({ id }) => fr.missions[id]),
+    ]));
+    const { x, y, width, height } = MISSION_ROWS[1];
+    tap(game, x + width - 20, y + height / 2);
+    expect(progress.current.missions.active).toEqual([MISSIONS[0].id, MISSIONS[3].id, MISSIONS[2].id]);
+    expect(flat(game).texts()).toContain(fr.missions[MISSIONS[3].id]);
+    // With the keys: right points at the first one, the main key changes it, left goes back to playing.
+    press(game, 'right');
+    press(game, 'primary');
+    expect(progress.current.missions.active[0]).toBe(MISSIONS[4].id);
+    press(game, 'left');
+    press(game, 'primary');
+    expect(game.status.value).toBe('Prairie devant : un endroit sûr.');
+  });
+
+  it('fills the house, and shows the shape of the next thing', () => {
+    openSteps(4);
+    const game = create();
+    toPage(game, 'house');
+    expect(game.status.value).toBe(fr.houseStatus(2, THING_IDS.length));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.things.lit, fr.byStep(6)]));
+    const boxes = () => createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(game).stats().instances;
+    const few = boxes();
+    openSteps(PATH.length);
+    const full = create();
+    toPage(full, 'house');
+    expect(createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(full).stats().instances).toBeGreaterThan(few * 2);
+  });
+
+  it('reaches every page by touch and by keyboard, each one 44 CSS px wide and high', () => {
+    const scale = 336 / VIEW.width;
+    expect(Math.min(VIEW.width / PAGES.length, TABS.height, 50, MISSION_ROWS[1].y - MISSION_ROWS[0].y, TAKE.height, CHOOSE.height) * scale).toBeGreaterThanOrEqual(43.8);
+    const game = create();
+    const byKey: string[] = [];
+    for (const _ of PAGES) {
+      byKey.push(game.status.value);
+      press(game, 'down');
+    }
+    const byTap = PAGES.map((_, i) => {
+      tap(game, ((i + 0.5) * VIEW.width) / PAGES.length, TABS.y + TABS.height / 2);
+      return game.status.value;
+    });
+    expect(byTap).toEqual(byKey);
+    expect(new Set(byTap).size).toBe(PAGES.length);
+  });
+
+  it.each(PAGES)('draws the page %s in both looks and in the flat view, with everything open or nothing', (page) => {
+    for (const steps of [0, 12, PATH.length]) {
+      if (steps > 0) openSteps(steps);
+      for (const aspect of ['doux', 'pixels']) {
+        progress.introduced = false;
+        const game = create({ aspect });
+        toPage(game, page);
+        for (let i = 0; i < 18; i++) {
+          const picture = createRecordingRenderer3D(meta.view).record(game);
+          expect(picture.stats().triangles).toBeLessThan(50_000);
+          expect(picture.stats().instances).toBeGreaterThan(20);
+          press(game, 'right');
+          advance(game, 0.2);
+        }
+      }
+      progress.introduced = true;
+      const game = create({ vue: '2d' });
+      toPage(game, page);
+      for (let i = 0; i < 18; i++) {
+        const r = flat(game);
+        for (const { method, args } of r.calls) {
+          if (method !== 'text') continue;
+          const [text, x, , size, , options] = args;
+          expect((size * 336) / VIEW.width, text).toBeGreaterThanOrEqual(12);
+          const wide = r.measureText(text, size, options);
+          const from = options?.align === 'left' ? x : options?.align === 'right' ? x - wide : x - wide / 2;
+          expect(from >= 0 && from + wide <= VIEW.width, text).toBe(true);
+        }
+        press(game, 'right');
+      }
     }
   });
 
@@ -138,14 +265,28 @@ describe('choice of the hero', () => {
       for (const id of HERO_IDS) {
         const { name, rest } = texts.heroes[id];
         const unlock = UNLOCKS[id];
-        const goal = unlock.by === 'row' ? texts.byRow(unlock.goal, unlock.world) : texts.byLanterns(15);
+        const goal = unlock.by === 'row' ? texts.byRow(unlock.goal, unlock.world, 40) : texts.byLanterns(15, 40);
         expect(measureText(name, 24, { weight: 'bold' }), name).toBeLessThan(310);
         expect(measureText(goal, 15), goal).toBeLessThan(310);
         for (const status of [rest, texts.showing(name, true), texts.showing(name, false)]) expect(status.length, status).toBeLessThanOrEqual(38);
       }
+      const wearables = [texts.bare.hat, texts.bare.trail, ...HAT_IDS.map((id) => texts.hats[id]), ...TRAIL_IDS.map((id) => texts.trails[id])];
+      for (const name of [...wearables, ...THING_IDS.map((id) => texts.things[id])]) expect(measureText(name, 24, { weight: 'bold' }), name).toBeLessThan(310);
+      for (const name of wearables) for (const open of [true, false]) expect(texts.wearing(name, open).length, name).toBeLessThanOrEqual(38);
+      for (const status of [texts.pathStatus(40, 48), texts.pathDone, texts.houseStatus(16, 16)]) expect(status.length, status).toBeLessThanOrEqual(38);
+      for (const { reward } of PATH) {
+        const name = nameOf(texts, reward);
+        expect(measureText(`${texts.kinds[reward.type]} : ${name}`, 16, { weight: 'bold' }), name).toBeLessThan(310);
+        expect(texts.rewardOpen(name).length, name).toBeLessThanOrEqual(HELP_LIMIT);
+      }
+      for (const { id } of MISSIONS) {
+        expect(measureText(texts.missions[id], 14.5), id).toBeLessThan(276);
+        expect(texts.missionDone(texts.missions[id]).length, id).toBeLessThanOrEqual(HELP_LIMIT);
+      }
+      for (const page of PAGES) expect(measureText(texts.pages[page], 13.5, { weight: 'bold' }), page).toBeLessThan(VIEW.width / PAGES.length - 6);
       for (const text of [texts.take, texts.locked]) expect(measureText(text, 20, { weight: 'bold' })).toBeLessThan(TAKE.width - 20);
       expect(measureText(texts.choose, 18, { weight: 'bold' })).toBeLessThan(CHOOSE.width - 48);
-      for (const hint of [texts.hint, texts.chooseHint]) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
+      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint]) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
     }
   });
 });

@@ -2,13 +2,14 @@ import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
-import { type Answer, createChooser, drawChooseButton } from './chooser';
+import { createChooser, drawChooseButton } from './chooser';
+import { createCounter, type Feats } from './feats';
 import { CHOOSE, inside, padAt, VIEW } from './layout';
-import type { HeroId } from './heroes';
-import { isOpen, progress, TRACE_TIME } from './progress';
+import { PATH, printsOf, stepsDone } from './path';
+import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
 import { createStage } from './stage';
-import { fr as texts } from './texts';
+import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
 import { worldOf, WORLDS } from './worlds';
@@ -54,46 +55,51 @@ const TAP_SLOP = 16;
 const STRAIGHT = 1.5;
 /** Seconds during which the status says that the way is closed. */
 const NOTICE_TIME = 2.5;
+/** Seconds during which the help tells what has just been won. */
+const NEWS_TIME = 4;
 
 function create(ctx: GameContext): GameInstance {
   const data = worldOf(ctx.options.monde);
   const words = data.texts.fr;
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course);
-  let { hero } = progress.current;
+  // The camp changes them, before the first hop only.
+  let { hero, hat, trail } = progress.current;
+  const wake = () => trail;
   const record = progress.current.best[data.id];
-  const stage = createStage(world, () => hero);
-  const init = { data, stage, texts, record };
+  const stage = createStage(world, () => hero, wake);
+  const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
-  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero }) : null;
-  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, portraits });
-  const openChooser = () => createChooser({ data, look, texts, progress: progress.current, portraits });
-  // In 3D, the first round of a visit starts with the heroes. The next ones start at once, with the same hero.
+  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
+  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits });
+  const openChooser = () => createChooser({ data, look, texts, store: progress, portraits });
+  // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
   let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
   if (chooser) progress.introduced = true;
-  /** A hero can be chosen until the first hop. */
+  /** The camp can be opened until the first hop. */
   const canChoose = () => !chooser && world.tally.hops === 0 && !world.end;
 
   const describe = (): string => {
-    if (chooser) return texts.showing(texts.heroes[chooser.shown].name, isOpen(progress.current, chooser.shown));
+    if (chooser) return chooser.status;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 
-  const nameOf = (idea: Idea) => (idea === 'twist' || idea === 'veil' ? words.chapters[idea] : texts.ideas[idea]);
+  const ideaOf = (idea: Idea) => (idea === 'twist' || idea === 'veil' ? words.chapters[idea] : texts.ideas[idea]);
   /** Number of the chapter that the help names, or -1. */
   let told = -1;
   /** Efforts and rests have one number for both: the player counts the gates. */
   const tellChapter = () => {
     const { outline } = world;
     const at = chapterAt(outline, world.hog.row);
-    if (at === told) return;
+    if (at === told || news > 0) return;
     told = at;
     const { idea, also } = outline.chapters[at];
-    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), nameOf(idea), also && nameOf(also));
+    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
   };
 
+  const counter = createCounter();
   const status = signal(describe());
   const hint = signal(chooser ? texts.chooseHint : texts.hint);
   const best = signal(0);
@@ -107,20 +113,40 @@ function create(ctx: GameContext): GameInstance {
   let notice = 0;
   /** An input that no step has shown yet, such as the choice of a hero. */
   let fresh = false;
-  /** Lanterns already written on the device. */
-  let kept = 0;
+  /** Seconds left for the help about what has just been won. */
+  let news = 0;
+  /** What is already written on the device. */
+  const kept: { lanterns: number; prints: number; feats: Feats } = { lanterns: 0, prints: 0, feats: { ...counter.feats } };
   const opened: string[] = [];
 
   /** Writes what the round has brought. A very short one leaves no trace, nor does a tutorial. */
   function keep(): void {
     if (world.time < TRACE_TIME || ctx.did) return;
     const { lanterns } = world.tally;
-    for (const id of progress.add(data.id, world.best, lanterns - kept)) opened.push(texts.heroes[id].name);
-    kept = lanterns;
+    const prints = printsOf(world.best, lanterns);
+    const { rewards, missions } = progress.add({
+      world: data.id, row: world.best, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
+    });
+    kept.lanterns = lanterns;
+    kept.prints = prints;
+    Object.assign(kept.feats, counter.feats);
+    for (const reward of rewards) opened.push(nameOf(texts, reward));
+    const told = [...rewards.map((reward) => texts.rewardOpen(nameOf(texts, reward))), ...missions.map(({ id }) => texts.missionDone(texts.missions[id]))];
+    if (told.length === 0 || world.end) return;
+    hint.value = told[0];
+    news = NEWS_TIME;
+  }
+
+  /** The next step of the path and how near it is, at the end of the message. */
+  function nextStep(): string | null {
+    const { prints } = progress.current;
+    const step = PATH[stepsDone(prints)];
+    return step ? texts.nextStep(nameOf(texts, step.reward), step.at - prints) : null;
   }
 
   function conclude(): Outcome {
     keep();
+    progress.renew();
     return {
       result: 'finished',
       score: world.best,
@@ -130,26 +156,29 @@ function create(ctx: GameContext): GameInstance {
         lanterns: world.tally.lanterns,
         record: record > 0 && world.best > record ? words.record : null,
         opened,
+        next: nextStep(),
       }),
     };
   }
 
-  /** Shows the heroes, or goes back to the start with the one that was taken. */
-  function choose(open: boolean, taken: HeroId = hero): void {
+  /** Shows the camp, or goes back to the start with what was taken there. */
+  function choose(open: boolean): void {
     chooser = open ? openChooser() : null;
-    if (taken !== hero) {
-      hero = taken;
-      progress.choose(hero);
-      solid?.setHero(hero);
-    }
-    hint.value = open ? texts.chooseHint : texts.hint;
+    const { current } = progress;
+    if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
+    ({ hero, hat, trail } = current);
+    hint.value = chooser?.hint ?? texts.hint;
     status.value = describe();
   }
 
-  /** What the player answers while the heroes are shown. */
-  function answer(result: Answer): void {
-    if (result) choose(false, result.take);
-    else status.value = describe();
+  /** What the player answers in the camp: true to play. */
+  function answer(play: boolean): void {
+    if (play) {
+      choose(false);
+      return;
+    }
+    status.value = describe();
+    hint.value = chooser!.hint;
   }
 
   function hop(direction: Direction): void {
@@ -202,7 +231,7 @@ function create(ctx: GameContext): GameInstance {
         else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
         else hop('up');
       } else if (chooser) {
-        // The heroes follow the finger: a slide to the left brings the next one.
+        // The shelf follows the finger: a slide to the left brings the next one.
         if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'right' : 'left');
       } else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
       else if (Math.abs(dy) >= Math.abs(dx) * STRAIGHT) hop(dy < 0 ? 'up' : 'down');
@@ -213,7 +242,7 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     swipeHandled = false;
     fresh = false;
-    // The world waits while the heroes are shown.
+    // The world waits while the camp is shown.
     if (chooser) {
       chooser.update(dt);
       return;
@@ -221,6 +250,8 @@ function create(ctx: GameContext): GameInstance {
     const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
     stage.update(dt);
+    news = Math.max(0, news - dt);
+    const counted = counter.observe(world, dt);
     const landed = world.tally.landings !== landings;
     // A hop kept for the landing can itself meet a closed way.
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
@@ -232,7 +263,7 @@ function create(ctx: GameContext): GameInstance {
     best.value = world.best;
     if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
-    if (world.tally.lanterns !== lanterns) keep();
+    if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
     if (isOver(world)) outcome.value = conclude();
   }
 
@@ -258,7 +289,9 @@ function create(ctx: GameContext): GameInstance {
     render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,
     dispose() {
       gesture = null;
-      if (!outcome.peek()) keep();
+      if (outcome.peek()) return;
+      keep();
+      progress.renew();
     },
   };
 }

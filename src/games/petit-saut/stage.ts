@@ -6,6 +6,7 @@ import { chapterAt, isAbout } from './chapters';
 import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
+import type { TrailId } from './path';
 import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
@@ -20,6 +21,9 @@ export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_T
 
 /** On the screen: x to the right, y down. */
 export const HEADING: Readonly<Record<Direction, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+/** Specks of each hop with a trail, both colours together. */
+const TRAIL_COUNT = 4;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -49,7 +53,7 @@ export interface Stage {
   look(still: boolean): void;
 }
 
-export function createStage(world: World, hero: () => HeroId): Stage {
+export function createStage(world: World, hero: () => HeroId, trail: () => TrailId | null = () => null): Stage {
   const effects = createEffects();
   const place: Place = { x: 0, row: 0, ground: 0, lift: 0, under: 0 };
   const moment: Moment = { air: -1, landed: 9, waited: 0, end: -1, water: false, push: 1 };
@@ -149,6 +153,10 @@ export function createStage(world: World, hero: () => HeroId): Stage {
             effects.burst('dust', hog.x, ground, -hog.row, row.ice ? 7 : 5, 0.9);
           }
         }
+      }
+      if (tally.hops !== seen.hops && trail()) {
+        effects.burst('trail', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.5);
+        effects.burst('wake', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.6);
       }
       if (tally.springs !== seen.springs) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 8, 1.5);
       if (tally.lanterns !== seen.lanterns) effects.burst('star', hog.x, ground + 0.5, -hog.row, 8, 1.3);

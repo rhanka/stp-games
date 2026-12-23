@@ -6,13 +6,15 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
-import { HERO_ART } from './art/heroes';
+import { hatSize, wearing } from './art/hats';
 import { drawModel, type Model, paint } from './art/model';
 import { build, buildFar, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose } from './art/twin';
-import { drawSpeck } from './effects';
+import { drawSpeck, isTrail } from './effects';
 import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, VIEW } from './layout';
+import type { HatId, TrailId } from './path';
+import { drawTrail3D } from './trails';
 import { poseHero } from './motion';
 import {
   CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
@@ -83,7 +85,7 @@ const cartKey = (size: number, kind: Kind, belt: boolean) => size * 100 + kind *
 const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
-function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
+function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Models {
   const make = (prop: Prop): Built => {
     const model = build(prop, look);
     return { model, lean: buildFar(prop, look, model), shade: prop.shade, glow: prop.glow ?? 0 };
@@ -107,7 +109,7 @@ function buildModels(data: WorldData, look: Look, hero: HeroId): Models {
     spring: make(data.spring),
     lantern: make(LANTERN),
     flyer: buildRig(data.flyer.rig, look),
-    hero: buildRig(HERO_ART[hero].rig, look),
+    hero: buildRig(wearing(hero, hat).rig, look),
   };
 }
 
@@ -118,13 +120,15 @@ export interface View3D {
   /** Texts and buttons over the scene. */
   drawOver(r: Renderer, pressed: Direction | null): void;
   /** Takes another hero, before the first hop. */
-  setHero(hero: HeroId): void;
+  setHero(hero: HeroId, hat: HatId | null): void;
 }
 
 export interface ViewInit {
   data: WorldData;
   look: Look;
   hero: HeroId;
+  hat: HatId | null;
+  trail: () => TrailId | null;
   stage: Stage;
   texts: Texts;
   /** Furthest row of the other rounds in this world, or 0. */
@@ -132,8 +136,8 @@ export interface ViewInit {
 }
 
 export function createView3D(world: World, init: ViewInit): View3D {
-  const { data, look, stage, texts, record } = init;
-  let { hero } = init;
+  const { data, look, stage, texts, record, trail } = init;
+  let { hero, hat } = init;
   const cubes = look === 'pixels';
   const camera = createPerspectiveCamera(VIEW, {
     area: { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT },
@@ -145,7 +149,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     far: 45,
     speed: 7,
   });
-  const models = buildModels(data, look, hero);
+  const models = buildModels(data, look, hero, hat);
   const pose = createPose();
   const wings = createPose();
   const { sun } = data.light;
@@ -167,7 +171,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const firstRow = () => Math.floor(middleRow()) - ROWS_BEHIND;
   const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + ROWS_AHEAD));
 
-  const paintHero = () => paintRig(models.hero, tones.heroColor(HERO_ART[hero].paint));
+  const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
   const useTheme = (next: Theme) => {
     theme = next;
     tones = createTones(data, next);
@@ -466,6 +470,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       cast(r3, place.x + castX * place.lift * 0.5, place.under, z, spread, spread * 0.85, 0.35);
     }
     poseHero(pose, hero, moment);
+    if (hat) pose.top.size = hatSize(hero);
     r3.push();
     r3.translate(place.x, place.ground + place.lift, z);
     // Once the round is over, the face is turned to the camera.
@@ -507,14 +512,17 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   // Kept: a closure made in the frame loop would be one more object for each picture.
   let brush: Renderer3D;
-  const drawOne = (kind: Parameters<typeof drawSpeck>[3], x: number, y: number, z: number, size: number, left: number) =>
-    drawSpeck(brush, tones.specks, cubes, kind, x, y, z, size, left);
+  const drawOne: Parameters<Stage['effects']['each']>[0] = (kind, x, y, z, size, left) => {
+    if (isTrail(kind)) drawTrail3D(brush, trail() ?? 'etoiles', kind === 'wake', x, y, z, size * (0.4 + 0.6 * left), left * 5);
+    else drawSpeck(brush, tones.specks, cubes, kind, x, y, z, size, left);
+  };
 
   return {
     follow: (dt) => camera.follow(goalX(), 0, goalZ(stage.rush), dt),
-    setHero(next) {
+    setHero(next, cap) {
       hero = next;
-      models.hero = buildRig(HERO_ART[hero].rig, look);
+      hat = cap;
+      models.hero = buildRig(wearing(hero, hat).rig, look);
       if (theme) paintHero();
     },
     draw(r3) {
@@ -523,7 +531,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (still) camera.moveTo(goalX(), 0, goalZ(0));
       drawVeil();
       r3.begin(camera, scene);
-      detailed = middleRow() + 1;
+      detailed = middleRow();
       const { chapters } = world.outline;
       for (let at = chapterAt(world.outline, lastRow()); at > 0 && chapters[at].from > firstRow(); at--) {
         if (chapters[at].idea !== 'calm') drawGate(r3, chapters[at].from - 1);

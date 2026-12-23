@@ -87,7 +87,7 @@ describe('3D view', () => {
   });
 
   it.each(['2d', '3d'])('writes nothing smaller than 12 CSS px on a canvas 336 px wide, and nothing outside it: %s', (vue) => {
-    progress.add('jardin', 9, 1);
+    progress.add({ world: 'jardin', row: 9, lanterns: 1 });
     const labels = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
       const game = create(seed, vue);
