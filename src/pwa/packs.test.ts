@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findMusic, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -254,13 +254,21 @@ it('keeps the audio engine apart: neither in the page nor among its pictures, wi
   const heard: Bundle = {
     ...bundle,
     'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/engine-aaaaaaaa.js'] },
-    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/worlds-aaaaaaaa.js'] }),
-    'assets/worlds-aaaaaaaa.js': chunk(),
+    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/notes-aaaaaaaa.js'], dynamicImports: ['assets/tune-aaaaaaaa.js'] }),
+    'assets/notes-aaaaaaaa.js': chunk(),
+    'assets/tune-aaaaaaaa.js': chunk({ facadeModuleId: '/stp-games/src/audio/worlds/tune.ts', imports: ['assets/notes-aaaaaaaa.js'] }),
   };
-  expect(findSound(heard)).toEqual(['assets/worlds-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
-  expect(findLater(heard, new Map())).not.toContain('assets/engine-aaaaaaaa.js');
+  expect(findSound(heard)).toEqual(['assets/notes-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
+  expect([...findMusic(heard)]).toEqual([['tune', ['assets/tune-aaaaaaaa.js']]]);
+  expect(findMusic(bundle).size).toBe(0);
+  for (const name of ['engine', 'tune']) expect(findLater(heard, new Map())).not.toContain(`assets/${name}-aaaaaaaa.js`);
+  // A music that the engine already holds would be loaded by every game.
+  expect(() => findMusic({ ...heard, 'assets/tune-aaaaaaaa.js': chunk() })).toThrow('is not a music with a file of its own');
   expect(() => findSound({ ...heard, 'assets/index-aaaaaaaa.js': { ...page, imports: ['assets/engine-aaaaaaaa.js'] } })).toThrow('The page loads the audio engine');
   const check = (size: number) => checkBudgets(1, [], new Map(), new Map([['engine', size]]), [], [], new Map(), ['engine']).replace(/ +/g, ' ');
   expect(check(9000)).toContain('sound 9.0 / 14 kB');
   expect(() => check(LIMITS.sound + 1)).toThrow('sound');
+  const played = (size: number) => checkBudgets(1, [], new Map(), new Map([['tune', size]]), [], [], new Map(), [], new Map([['tune', ['tune']]])).replace(/ +/g, ' ');
+  expect(played(2000)).toContain('music, tune 2.0 / 2.5 kB');
+  expect(() => played(LIMITS.music + 1)).toThrow('music, tune');
 });
