@@ -1,6 +1,6 @@
 /** Bricks of a town at night: they give light. */
-import { chance, dim, hex, type Paint, pick, type V } from './mason';
-import { type Barrier, every, type Extra, type Lamp, type Person } from './street';
+import { chance, dim, hex, type Paint, pick, type V } from '../mason';
+import { type Barrier, every, type Extra, type Lamp, type Person } from '../street';
 
 const [IRON, BOARD] = [hex(0x15172a), hex(0x0d0e1a)];
 
