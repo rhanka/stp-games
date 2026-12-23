@@ -56,7 +56,7 @@ export const COMMON: Readonly<Record<Lang, Common>> = {
       { text: 'Tirez vers le bas, puis lâchez.', keys: 'Maintenez la flèche du bas, puis lâchez.' },
       { text: 'Touchez à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
       { text: 'Touchez à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
-      { text: 'La flèche ambre montre le but. Visez-la !' },
+      { text: 'Touchez l’écran : la balle part vers la flèche ambre.', keys: 'Appuyez sur Espace : elle part vers la flèche ambre.' },
       { text: 'Glissez vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
     ],
     status: {
@@ -88,7 +88,7 @@ export const COMMON: Readonly<Record<Lang, Common>> = {
       { text: 'Pull down, then let go.', keys: 'Hold the down arrow, then let go.' },
       { text: 'Touch the left side: the left flipper rises.', keys: 'Left arrow: the left flipper rises.' },
       { text: 'Touch the right side: the right flipper rises.', keys: 'Right arrow: the right flipper rises.' },
-      { text: 'The amber arrow shows the goal. Aim at it!' },
+      { text: 'Touch the screen: the ball goes to the amber arrow.', keys: 'Press Space: it goes to the amber arrow.' },
       { text: 'Swipe up: the table moves a little.', keys: 'Up arrow: the table moves a little.' },
     ],
     status: {
