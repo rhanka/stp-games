@@ -42,7 +42,7 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, world: Wo
   };
 }
 
-/** Silence as soon as the page is hidden, frozen or left. Every gesture may help the sound to start. Returns the removal. */
+/** Silence as soon as the page is hidden, frozen or left: the screen of the round pauses it. Every gesture may help the sound to start. Returns the removal. */
 export function followPage(sound: Sound): () => void {
   const listeners = new AbortController();
   const { signal } = listeners;
