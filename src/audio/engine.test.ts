@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { SoundEffect } from '../core/contract';
+import { EFFECTS } from './effects';
 import { createEngine } from './engine';
 import { createTestAudio, measure } from './testing';
 
@@ -20,6 +22,14 @@ async function setup() {
   engine.open('jardin');
   await vi.advanceTimersByTimeAsync(3000);
   return { context, engine, play };
+}
+
+/** An engine whose effects are made, without any music. */
+async function ready() {
+  const { context, audio } = createTestAudio();
+  const engine = createEngine(audio);
+  await vi.advanceTimersByTimeAsync(3000);
+  return { context, engine };
 }
 
 it('plays nothing before the round goes, is silent less than 0.3 s after a pause, and comes back', async () => {
@@ -91,9 +101,38 @@ it('stops at once, also when left while the sounds of a music are still being ma
   expect(await play(0.5)).toBeLessThan(-90);
 });
 
-it('plays one of two identical effects made together, and an end without music', () => {
+it('leaves out an effect that is not made yet: nothing is made inside the call', async () => {
   const { context, audio } = createTestAudio();
+  const made = vi.spyOn(context, 'createBuffer');
   const engine = createEngine(audio);
+  const names = Object.keys(EFFECTS) as SoundEffect[];
+  for (const name of names) engine.effect(name);
+  engine.finish('won');
+  expect(made).not.toHaveBeenCalled();
+  expect(engine.voices).toBe(0);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(made).toHaveBeenCalledTimes(names.length);
+  // What was left out has not tired its effect, nor held back the next one.
+  for (const name of names) engine.effect(name);
+  expect(engine.voices).toBe(names.length);
+  expect(made).toHaveBeenCalledTimes(names.length);
+});
+
+it('makes the effects before the music', async () => {
+  const { context, audio } = createTestAudio();
+  const made = vi.spyOn(context, 'createBuffer');
+  const engine = createEngine(audio);
+  engine.open('fanfare');
+  engine.go();
+  const names = Object.keys(EFFECTS) as SoundEffect[];
+  while (made.mock.calls.length < names.length) await vi.advanceTimersByTimeAsync(1);
+  expect(engine.voices).toBe(0);
+  const lengths = made.mock.calls.slice(0, names.length).map(([, length]) => length);
+  expect(lengths).toEqual(names.map((name) => EFFECTS[name].make().length));
+});
+
+it('plays one of two identical effects made together, and an end without music', async () => {
+  const { context, engine } = await ready();
   engine.effect('move');
   engine.effect('move');
   engine.effect('capture');
@@ -108,9 +147,8 @@ it('plays one of two identical effects made together, and an end without music',
   expect(engine.voices).toBe(2);
 });
 
-it('makes an effect that comes again and again softer, and lets it rest', () => {
-  const { context, audio } = createTestAudio();
-  const engine = createEngine(audio);
+it('makes an effect that comes again and again softer, and lets it rest', async () => {
+  const { context, engine } = await ready();
   const peak = () => {
     engine.effect('flip');
     return measure(context.run(0.15)[0]).peak;
@@ -124,9 +162,8 @@ it('makes an effect that comes again and again softer, and lets it rest', () => 
   expect(peak()).toBeCloseTo(first, 2);
 });
 
-it('is silent when both volumes are at zero', () => {
-  const { context, audio } = createTestAudio();
-  const engine = createEngine(audio);
+it('is silent when both volumes are at zero', async () => {
+  const { context, engine } = await ready();
   engine.setVolumes(0, 0);
   context.run(0.5, true);
   engine.finish('won');

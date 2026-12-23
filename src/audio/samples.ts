@@ -14,7 +14,10 @@ export interface Sample {
 
 export interface Samples {
   note(instrument: InstrumentId, pitch: number | null): Sample;
-  effect(name: EffectName): AudioBuffer;
+  /** Makes an effect, once: a millisecond or more, so never inside a frame of a round. */
+  makeEffect(name: EffectName): void;
+  /** Undefined as long as it is not made. */
+  effect(name: EffectName): AudioBuffer | undefined;
   /** Forgets the notes of the other instruments. */
   keep(instruments: ReadonlySet<InstrumentId>): void;
 }
@@ -61,11 +64,10 @@ export function createSamples(context: BaseAudioContext): Samples {
       const root = rootOf(instrument, pitch);
       return { buffer: bufferOf(instrument, root), rate: root === 0 ? 1 : 2 ** ((pitch! - root) / 12) };
     },
-    effect(name) {
-      let buffer = effects.get(name);
-      if (!buffer) effects.set(name, (buffer = store(EFFECTS[name].make())));
-      return buffer;
+    makeEffect(name) {
+      if (!effects.has(name)) effects.set(name, store(EFFECTS[name].make()));
     },
+    effect: (name) => effects.get(name),
     keep(instruments) {
       for (const instrument of [...notes.keys()]) if (!instruments.has(instrument)) notes.delete(instrument);
     },

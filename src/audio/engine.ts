@@ -21,7 +21,10 @@ export interface Engine {
   finish(result: Outcome['result']): void;
   /** Leaves the music with a short fade. */
   close(): void;
-  /** `after`: seconds to wait, for a sound that must fall together with what is seen. */
+  /**
+   * `after`: seconds to wait, for a sound that must fall together with what is seen. In the first moments of the engine, an effect that is not
+   * made yet is left out: games call this inside a frame, which must not wait for its making.
+   */
   effect(name: SoundEffect, after?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
@@ -57,6 +60,8 @@ export function createEngine(context: BaseAudioContext): Engine {
     player = null;
   };
   const effect = (name: EffectName, after = 0) => {
+    const buffer = samples.effect(name);
+    if (!buffer) return;
     const at = context.currentTime + after;
     const last = latest.get(name) ?? { at: -Infinity, heat: 0, count: 0 };
     if (Math.abs(at - last.at) < APART) return;
@@ -65,11 +70,11 @@ export function createEngine(context: BaseAudioContext): Engine {
     const { level, tuned, steps = [0] } = EFFECTS[name];
     const key = tonic + (player?.transpose ?? 0);
     const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
-    mixer.effects.play({ buffer: samples.effect(name), at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
+    mixer.effects.play({ buffer, at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
   };
-  // The first effect of a round must not wait for its own making.
-  void inSlices((function* () {
-    for (const name of Object.keys(EFFECTS) as EffectName[]) yield samples.effect(name);
+  /** The effects come first, before any music: the player can touch at once, and two makings never share the time between two frames. */
+  const effectsMade = inSlices((function* () {
+    for (const name of Object.keys(EFFECTS) as EffectName[]) yield samples.makeEffect(name);
   })(), () => true);
 
   return {
@@ -85,7 +90,7 @@ export function createEngine(context: BaseAudioContext): Engine {
       tonic = tonicOf(world);
       tension = 0;
       samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
-      void inSlices(make([0]), wanted).then(() => {
+      void effectsMade.then(() => inSlices(make([0]), wanted)).then(() => {
         if (!wanted()) return;
         player = createPlayer(context, mixer, samples, world);
         apply();
