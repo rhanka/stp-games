@@ -130,7 +130,9 @@ test.describe('without a connection', () => {
   });
 
   // The page tells its own language only the files of its story, and the worker keeps those of both.
-  test('the escape games open in the other language, chosen without a connection after a visit in the first one', async ({ page, context }) => {
+  test('the escape games open in the other language, chosen without a connection after a visit in the first one', async ({ context }) => {
+    // Its own page: the choice of a language loads it again, once, and the page of the test must never do that by itself.
+    const page = await context.newPage();
     await page.goto('./#/jeu/bac-endormi');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await page.goto('./');
@@ -170,12 +172,14 @@ test.describe('without a connection', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     await page.screenshot({ path: 'e2e-output/screenshots/loading-other-language-phone.png', fullPage: true });
     await expect(page.getByRole('link', { name: 'All games', exact: true })).toHaveAttribute('href', '#/');
+    // It comes by itself with the connection, and the round begun before is still there.
     await context.setOffline(false);
-    await expect(button(page, 'Play')).toBeEnabled();
+    await expect(button(page, 'Resume')).toBeEnabled();
     // Once is enough.
     await context.setOffline(true);
     await page.reload();
-    await expect(button(page, 'Play')).toBeEnabled();
+    await expect(button(page, 'Resume')).toBeEnabled();
+    await page.close();
   });
 
   test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {
