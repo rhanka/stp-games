@@ -1,0 +1,198 @@
+/** The sentences of the engine itself, in both languages, and the list of those of a scenario. */
+import { language, type Translated } from '../core/i18n';
+import type { Paragraph, Scenario, Step, Text } from './format';
+import type { RankId } from './clock';
+
+const minutes = (count: number) => `${count} min`;
+
+const fr = {
+  places: 'Lieux',
+  bag: 'Sac',
+  notebook: 'Carnet',
+  help: 'Aide',
+  back: 'Page précédente',
+  close: 'Fermer',
+  goOn: 'Continuer',
+  clock: 'Chrono',
+  timed: (count: number) => `Avec chrono, ${minutes(count)}`,
+  calm: 'Sans chrono',
+  // The capsule
+  over: 'dépassé',
+  noClock: 'sans chrono',
+  penalty: (count: number) => `+ ${minutes(count)}`,
+  penaltyTold: (count: number) => `Pénalité : ${minutes(count)}.`,
+  // Mistakes
+  mismatch: 'Ces deux-là ne vont pas ensemble.',
+  almost: 'Il manque encore quelque chose.',
+  noUse: 'Rien à faire avec ça ici.',
+  already: 'Tu l’as déjà fait.',
+  // Questions
+  ready: 'Tu as tous les indices.',
+  notReady: 'Il te manque un indice.',
+  tryIt: 'Essayer',
+  up: 'Monter',
+  down: 'Descendre',
+  more: 'Suivant',
+  less: 'Précédent',
+  costs: (count: number) => `Une erreur coûte ${minutes(count)}.`,
+  erase: 'Effacer',
+  stroke: (count: number, all: number) => `Coup ${count} sur ${all}`,
+  // Gestures
+  turnMore: 'Tourner',
+  turned: (count: number, all: number) => `${count} sur ${all}`,
+  found: (count: number, all: number) => `Trouvé : ${count} sur ${all}`,
+  searchKeys: 'Déplace la lumière avec le doigt ou avec les flèches.',
+  listen: 'Écouter',
+  long: 'long',
+  short: 'court',
+  // Bag and notebook
+  emptyBag: 'Ton sac est vide.',
+  holding: (name: string) => `En main : ${name}.`,
+  joinWith: 'Touche une autre chose pour les assembler, ou un endroit de la scène.',
+  emptyBook: 'Aucun indice pour le moment.',
+  // Hints
+  stuck: 'Où es-tu bloqué ?',
+  nothingStuck: 'Aucune énigme ouverte ici. Regarde partout, et change de lieu.',
+  rungs: ['Ce qu’il faut', 'Un coup de pouce', 'La solution'] as readonly string[],
+  free: 'gratuit',
+  showAnswer: 'Montrer la solution ?',
+  yes: 'Montrer',
+  // The end
+  ending: 'Voir mon résultat',
+  chapter: (name: string) => `Chapitre : ${name}`,
+  result: (time: string, cost: number, hints: number) => `Temps : ${time}. Pénalités : ${minutes(cost)}. Aides : ${hints}.`,
+  calmResult: (hints: number) => `Partie sans chrono. Aides : ${hints}.`,
+  rank: (name: string) => `Rang ${name}`,
+  best: 'Ton meilleur résultat',
+  ranks: { comet: 'Comète', compass: 'Boussole', lantern: 'Lanterne', anchor: 'Ancre' } as Record<RankId, string>,
+  finished: 'Histoire terminée.',
+  // The page of the game
+  length: (count: number, age: number) => `Environ ${minutes(count)}, à partir de ${age} ans.`,
+  rules: [
+    'Observe la scène et touche ce qui t’intrigue : objets, indices et mécanismes.',
+    'Touche une chose de ton sac, puis une autre chose ou un endroit, pour les utiliser ensemble.',
+    'Avec le chrono, une erreur et certaines aides coûtent des minutes. À zéro, la partie continue.',
+    'Bloqué ? L’aide avance par étapes : ce qu’il faut, un coup de pouce, puis la solution.',
+  ] as readonly string[],
+};
+
+export type EngineTexts = typeof fr;
+
+const en: EngineTexts = {
+  places: 'Places',
+  bag: 'Bag',
+  notebook: 'Notebook',
+  help: 'Hints',
+  back: 'Previous page',
+  close: 'Close',
+  goOn: 'Continue',
+  clock: 'Clock',
+  timed: (count) => `With the clock, ${minutes(count)}`,
+  calm: 'No clock',
+  over: 'over',
+  noClock: 'no clock',
+  penalty: (count) => `+ ${minutes(count)}`,
+  penaltyTold: (count) => `Penalty: ${minutes(count)}.`,
+  mismatch: 'These two do not go together.',
+  almost: 'Something is still missing.',
+  noUse: 'Nothing to do with that here.',
+  already: 'You have already done it.',
+  ready: 'You have all the clues.',
+  notReady: 'You are missing a clue.',
+  tryIt: 'Try',
+  up: 'Move up',
+  down: 'Move down',
+  more: 'Next',
+  less: 'Previous',
+  costs: (count) => `A mistake costs ${minutes(count)}.`,
+  erase: 'Erase',
+  stroke: (count, all) => `Stroke ${count} of ${all}`,
+  turnMore: 'Turn',
+  turned: (count, all) => `${count} of ${all}`,
+  found: (count, all) => `Found: ${count} of ${all}`,
+  searchKeys: 'Move the light with your finger or with the arrow keys.',
+  listen: 'Listen',
+  long: 'long',
+  short: 'short',
+  emptyBag: 'Your bag is empty.',
+  holding: (name) => `In your hand: ${name}.`,
+  joinWith: 'Touch another thing to put them together, or a spot in the scene.',
+  emptyBook: 'No clue yet.',
+  stuck: 'Where are you stuck?',
+  nothingStuck: 'No open puzzle here. Look everywhere, and go to another place.',
+  rungs: ['What you need', 'A nudge', 'The solution'],
+  free: 'free',
+  showAnswer: 'Show the solution?',
+  yes: 'Show it',
+  ending: 'See my result',
+  chapter: (name) => `Chapter: ${name}`,
+  result: (time, cost, hints) => `Time: ${time}. Penalties: ${minutes(cost)}. Hints: ${hints}.`,
+  calmResult: (hints) => `Played without the clock. Hints: ${hints}.`,
+  rank: (name) => `${name} rank`,
+  best: 'Your best result',
+  ranks: { comet: 'Comet', compass: 'Compass', lantern: 'Lantern', anchor: 'Anchor' },
+  finished: 'The story is over.',
+  length: (count, age) => `About ${minutes(count)}, from age ${age}.`,
+  rules: [
+    'Look at the scene and touch what puzzles you: things, clues and mechanisms.',
+    'Touch a thing in your bag, then another thing or a spot, to use them together.',
+    'With the clock, a mistake and some hints cost minutes. At zero, the game goes on.',
+    'Stuck? Hints come step by step: what you need, a nudge, then the solution.',
+  ],
+};
+
+/** For the tests. The page has one language all its life: `texts`. */
+export const engineTexts: Translated<EngineTexts> = { fr, en };
+export const texts: EngineTexts = engineTexts[language];
+/** A text of a scenario, in the language of the page. */
+export const spokenText = (text: Text): string => text[language];
+
+/** Every text for the player, with the key that names it: `ponton.text.0`, `cadenas.hints.2`. */
+export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
+  const found: { key: string; text: Text }[] = [];
+  const add = (key: string, text: Text | undefined) => {
+    if (text !== undefined) found.push({ key, text });
+  };
+  const all = (key: string, paragraphs: readonly (Paragraph | Text)[] | undefined) => paragraphs?.forEach((paragraph, at) => add(`${key}.${at}`, paragraph));
+  const step = (one: Step) => {
+    add(`${one.id}.label`, one.label);
+    add(`${one.id}.locked`, one.locked);
+    all(`${one.id}.reply`, one.reply);
+    add(`${one.id}.wrong`, one.wrong);
+    all(`${one.id}.hints`, one.hints);
+    const { gesture, ask } = one;
+    if (gesture) {
+      add(`${one.id}.gesture`, gesture.text);
+      if ('alt' in gesture) add(`${one.id}.gesture.alt`, gesture.alt);
+      if (gesture.kind === 'search') gesture.finds.forEach(({ name }, at) => add(`${one.id}.find.${at}`, name));
+    }
+    if (!ask) return;
+    add(`${one.id}.ask`, ask.text);
+    ask.slots?.forEach((slot) => add(`${one.id}.slot.${slot.id}`, slot.label));
+    Object.entries(ask.words ?? {}).forEach(([id, text]) => add(`${one.id}.word.${id}`, text));
+    ask.rules?.forEach((rule, at) => add(`${one.id}.rule.${at}`, rule.text));
+  };
+  add('title', scenario.title);
+  add('goal', scenario.goal);
+  add('credit', scenario.credit);
+  for (const part of [...(scenario.roles ?? []), ...(scenario.people ?? []), ...(scenario.quests ?? [])]) {
+    add(`${part.id}.name`, part.name);
+    add(`${part.id}.text`, part.text);
+    all(`${part.id}.says`, 'says' in part ? (part.says as Paragraph[]) : undefined);
+  }
+  scenario.chapters?.forEach((chapter) => add(`${chapter.id}.title`, chapter.title));
+  for (const [id, fact] of Object.entries(scenario.facts ?? {})) {
+    add(`${id}.name`, fact.name);
+    add(`${id}.text`, fact.text);
+  }
+  scenario.bag?.forEach(step);
+  for (const scene of scenario.scenes) {
+    add(`${scene.id}.name`, scene.name);
+    add(`${scene.id}.alt`, scene.alt);
+    all(`${scene.id}.text`, scene.text);
+    all(`${scene.id}.hints`, scene.hints);
+    Object.entries(scene.closed ?? {}).forEach(([door, text]) => add(`${scene.id}.closed.${door}`, text));
+    scene.steps?.forEach(step);
+  }
+  return found;
+}
