@@ -6,14 +6,20 @@ import { Scene } from '../gl3d/scene';
 import { type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
-import { pathOf } from './path';
+import { type Path, pathOf } from './path';
 import { PARIS } from './places/paris';
+import { PARIS_POINTS } from './places/parisPoints';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
 
 const path = pathOf(PARIS.knots);
+/** Metres of the radius at i, from the way `reach` metres before and after. */
+const radius = ({ length, wayX, wayZ }: Path, i: number, reach: number): number => {
+  const [a, b] = [(i + length - reach) % length, (i + reach) % length];
+  return (reach * 2) / Math.max(1e-6, Math.abs(Math.atan2(wayX[a] * wayZ[b] - wayZ[a] * wayX[b], wayX[a] * wayX[b] + wayZ[a] * wayZ[b])));
+};
 const THEMES = [CYBERPUNK, TODAY, BELLE_EPOQUE, CARTOON];
 const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
 const sightAt = (s: number) => ({ x: path.x[s] - path.wayX[s] * 6, z: path.z[s] - path.wayZ[s] * 6, lookX: path.wayX[s], lookZ: path.wayZ[s], wide: 1.1 });
@@ -33,16 +39,24 @@ function* drive(city: City, level: Level, step: number) {
 describe('Paris', () => {
   it('is a circuit that one can race on', () => {
     expect(path.length).toBeGreaterThan(1900);
-    let [least, straight] = [Infinity, 0];
-    for (let i = 0; i < path.length; i++) {
-      const [a, b] = [(i + path.length - 5) % path.length, (i + 5) % path.length];
-      const turn = Math.asin(Math.min(1, Math.abs(path.wayX[a] * path.wayZ[b] - path.wayZ[a] * path.wayX[b])));
-      least = Math.min(least, 10 / Math.max(turn, 1e-6));
-      if (turn < 0.05) straight++;
-    }
-    // A game softens the line of its track a little more: the tightest bend is then of 20.5 metres.
-    expect(least).toBeGreaterThan(19);
+    let straight = 0;
+    for (let i = 0; i < path.length; i++) if (radius(path, i, 5) > 200) straight++;
     expect(straight / path.length).toBeLessThan(0.8);
+  });
+
+  it('has no bend under 20 metres, whatever the way to measure it', () => {
+    const dense = pathOf(PARIS_POINTS);
+    const coarse = pathOf(PARIS.knots.map(([x, y, z, half]) => [Math.round(x * 10) / 10, y, Math.round(z * 10) / 10, half] as const));
+    for (const line of [path, dense, coarse]) for (const reach of [4, 5, 6, 8]) {
+      for (let i = 0; i < line.length; i++) if (radius(line, i, reach) < 20.5) throw new Error(`${i} m: ${radius(line, i, reach).toFixed(1)} m, felt over ${reach * 2} m`);
+    }
+  });
+
+  it('is the same road as a list of points and as knots', () => {
+    expect(PARIS_POINTS.length).toBe(path.length);
+    PARIS_POINTS.forEach(([x, y, z, half], i) => {
+      for (const [one, other] of [[x, path.x[i]], [y, path.high[i]], [z, path.z[i]], [half, path.half[i]]]) expect(Math.abs(one - other)).toBeLessThan(0.0051);
+    });
   });
 
   it('has no wall on its road', () => {
