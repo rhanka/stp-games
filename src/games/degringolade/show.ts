@@ -360,6 +360,8 @@ const HEADLIGHT = [0.75, 0.85, 1] as const;
 /** Everything that moves, seen from the kart at `seat`. */
 export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, seat: number, eye: { readonly x: number; readonly z: number }): void {
   const calm = r3.reducedMotion;
+  /** The wet road of a city is translucent and lies over the halos: they are stronger there. */
+  const wet = r3.level === 'high' || r3.level === 'medium';
   const { karts, bodies, foams, boxes, nuts, time } = race;
   const mine = karts[seat];
   const { clock } = show;
@@ -374,6 +376,11 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     stand(r3, track, kart.s, kart.d, 0);
     const slope = Math.atan(read(track.slope, kart.s));
     r3.rotateX(slope);
+    if (i === seat && !kart.air) {
+      // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
+      const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
+      r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
+    }
     markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
@@ -384,11 +391,6 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       if (kart.trick !== 0 && kart.turned < 1) r3.rotateZ(-turn);
       r3.rotateX(clamp(kart.vy * 0.02, -0.22, 0.16));
       r3.translate(0, -0.6, 0);
-    }
-    if (i === seat && !kart.air) {
-      // Our own: a light under it, so that the eye finds it at once in the pack.
-      const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      markRoad(r3, 5, 5, [red, green, blue], 0.4, true);
     }
     if (kart.ride > 0) {
       r3.push();
@@ -431,7 +433,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.push();
       stand(r3, track, ahead, kart.d + pose.nose * 4, 0);
       r3.rotateX(Math.atan(read(track.slope, ahead)));
-      markRoad(r3, 4.5, 8, HEADLIGHT, 0.22, true);
+      r3.halo(0, 0.06, 0, 6.5, [HEADLIGHT[0], HEADLIGHT[1], HEADLIGHT[2], wet ? 0.45 : 0.16], true);
       r3.pop();
     }
   }
