@@ -53,6 +53,7 @@ small tune, so that a long rally is not one note repeated.
 | Le mot mystère | La petite horloge | A letter found, a petal that falls, a letter already tried; a tile placed or taken back |
 | Labyrinthe | La petite horloge | A flower of the evening, moths that stir, the firefly caught, a garden finished |
 | Bond par bond | Saute-ruisseau | A card, one leap for the whole way, the right stone, another one, a crossing |
+| À sa place ! | Au coin du feu | A thing taken, put down, put back; a page understood; for a mistake, the same short touch as for any button |
 | Solitaire | Au coin du feu | A card that moves, one that joins its family, no place, everything visible |
 | Paires | Au coin du feu | A card that turns, a pair |
 | Tuiles jumelles | Au coin du feu | A tile picked, a pair when it meets, tiles that come back, a shuffle, a blocked tile |

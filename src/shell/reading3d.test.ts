@@ -34,7 +34,7 @@ const ROOMS = {
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
   pinball: ['flipper'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
-  toys: ['bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
+  toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
