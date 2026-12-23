@@ -85,6 +85,7 @@ export interface GameContext {
   options: Readonly<Record<string, string>>;
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
+  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -102,6 +103,7 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -183,6 +185,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 
 - Playable by touch alone and by keyboard alone, at 360 x 640 and on desktop. Touch targets at least 44 CSS px.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
+- Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
 - Original names, art, sounds and layouts. No third-party brand in code or UI.
 - Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
 - `npm run check` passes (types, unit tests, build).
