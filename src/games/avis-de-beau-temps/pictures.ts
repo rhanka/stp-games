@@ -283,7 +283,8 @@ const nuit: Picture = {
   },
 };
 
-const LETTERS = { x: 74, y: 112, width: 52, height: 62 };
+/** From above the letter that stands out: the name lies on the wall there. */
+const LETTERS = { x: 74, y: 99, width: 52, height: 75 };
 
 /** The hall: the night rules, the letter box, the board of the alarm, and the door of the maps. */
 const entree: Picture = {
@@ -321,7 +322,13 @@ const entree: Picture = {
       if (i === 2) r.rect(130 + i * 14, 63, 9, 13, isCalm ? ink('#8bd3a6') : blend(ink('#4d1d1c'), ink('#ff6a50'), beat), { radius: 2 });
     }
     for (let i = 0; i < 2; i++) r.rect(130, 82 + i * 6, 64 - i * 22, 2.2, blend(ink('#5b3a2a'), LAMP, 0.45 + 0.55 * beat), { radius: 1 });
-    r.circle(163, 52, 5.6, isCalm ? ink('#5a7f69') : blend(ink('#7c231d'), ink('#ff7a5d'), beat));
+    // The lamp of the alarm: its glass, with the bulb inside, on a base that is screwed to the board.
+    const glass = isCalm ? ink('#5a7f69') : blend(ink('#7c231d'), ink('#ff7a5d'), beat);
+    r.rect(157, 40, 12, 15, glass, { radius: 6 });
+    r.rect(161, 45, 4, 9, blend(glass, SHINE, 0.25 + 0.5 * beat), { radius: 2 });
+    r.line(159.4, 45.5, 159.4, 50, 1, blend(glass, SHINE, 0.5));
+    r.rect(153, 53, 20, 4, ink('#6b4229'), { radius: 1 });
+    r.rect(155, 51, 16, 2.4, BRASS, { radius: 1 });
     // The hooks, the coats and the boots.
     planks(r, 206, 104, 56, 7, ink('#8c5a34'), 1);
     ([['#e0a52f', 216], ['#355f8f', 234], ['#7c4a68', 252]] as const).forEach(([coat, x], i) => {

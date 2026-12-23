@@ -8,7 +8,7 @@
     "en": "Fair Weather Warning"
   },
   "goal": {
-    "fr": "Mets le bon temps dans le lanceur avant 6 h.",
+    "fr": "Mets le bon temps dans le lanceur avant 6 h.",
     "en": "Put the right weather in the launcher before 6 a.m."
   },
   "age": 10,
@@ -222,7 +222,7 @@
         "en": "The invitation"
       },
       "text": {
-        "fr": "« À 10 h, on se marie sur la place. À 11 h, la photo. À midi, les cerfs-volants des enfants. » Au dos, une page blanche qui sent le citron.",
+        "fr": "« À 10 h, on se marie sur la place. À 11 h, la photo. À midi, les cerfs-volants des enfants. » Au dos, une page blanche qui sent le citron.",
         "en": "“At 10, we get married on the square. At 11, the photo. At noon, the children’s kites.” The back is blank and smells of lemon."
       }
     },
@@ -409,7 +409,7 @@
         "en": "Yesterday’s record"
       },
       "text": {
-        "fr": "« Matin : clair. Midi : pas un souffle. Soir : doux. À 23 h, l’aiguille saute sur “tonnerre”, tout près. À 23 h 05, plus rien : ciel vide. »",
+        "fr": "« Matin : clair. Midi : pas un souffle. Soir : doux. À 23 h, l’aiguille saute sur “tonnerre”, tout près. À 23 h 05, plus rien : ciel vide. »",
         "en": "“Morning: clear. Noon: not a breath. Evening: mild. At 11 p.m. the needle jumps to ‘thunder’, very near. At 11:05, nothing: empty sky.”"
       }
     },
@@ -576,7 +576,7 @@
       },
       "text": [
         {
-          "fr": "Ici, on ne met plus de sardines en boîte. On met la météo en bocaux. À 6 h, le lanceur en ouvre un au-dessus du village : voilà le temps du jour.",
+          "fr": "Ici, on ne met plus de sardines en boîte. On met la météo en bocaux. À 6 h, le lanceur en ouvre un au-dessus du village : voilà le temps du jour.",
           "en": "No more tinned sardines here. They put weather in jars. At 6 a.m. the launcher opens one above the village, and that is the weather of the day."
         },
         {
@@ -1967,7 +1967,7 @@
               "en": "Hour by hour: what was announced, and what the needle felt."
             },
             {
-              "fr": "C’est « orage » : à 23 h, l’aiguille a senti le tonnerre.",
+              "fr": "C’est « orage » : à 23 h, l’aiguille a senti le tonnerre.",
               "en": "It is “thunderstorm”: at 11 p.m. the needle felt thunder."
             }
           ]
@@ -2324,7 +2324,7 @@
         },
         {
           "by": "barnabe",
-          "fr": "J’ai mis un bocal dans le lanceur, pour le ranger. Mais je ne passe plus la porte. Et je crois que je ne tiendrai que jusqu’à 6 h.",
+          "fr": "J’ai mis un bocal dans le lanceur, pour le ranger. Mais je ne passe plus la porte. Et je crois que je ne tiendrai que jusqu’à 6 h.",
           "en": "I put a jar in the launcher to store it. But I no longer fit through the door. And I think I can only hold on until 6."
         }
       ],
@@ -2731,7 +2731,7 @@
               "en": "The invitation smells of lemon. Some inks show only in the sun. The sky poster does the rest."
             },
             {
-              "fr": "Soleil à 10 h, averse à 11 h pour l’arc-en-ciel, vent à midi pour les cerfs-volants.",
+              "fr": "Soleil à 10 h, averse à 11 h pour l’arc-en-ciel, vent à midi pour les cerfs-volants.",
               "en": "Sun at 10, a shower at 11 for the rainbow, wind at noon for the kites."
             }
           ]
@@ -2763,7 +2763,7 @@
       },
       "text": [
         {
-          "fr": "Pouf. Au large, l’orage gronde tout seul, ravi. À 10 h, grand soleil. À 11 h, trois gouttes et un arc-en-ciel. À midi, vingt cerfs-volants.",
+          "fr": "Pouf. Au large, l’orage gronde tout seul, ravi. À 10 h, grand soleil. À 11 h, trois gouttes et un arc-en-ciel. À midi, vingt cerfs-volants.",
           "en": "Puff. Far out at sea, the storm rumbles to itself, delighted. At 10, bright sun. At 11, three drops and a rainbow. At noon, twenty kites."
         },
         {
@@ -2799,7 +2799,7 @@
       "most": 5,
       "end": {
         "inTime": {
-          "fr": "6 h pile. Le village ne saura jamais.",
+          "fr": "6 h pile. Le village ne saura jamais.",
           "en": "Six o’clock sharp. The village will never know."
         },
         "over": {
