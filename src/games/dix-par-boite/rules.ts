@@ -7,6 +7,8 @@ import { randomInt } from '../../core/random';
 export type Level = '20' | '50' | '100';
 /** How the order is said, from the easiest: with a picture, in digits, in words, ones first, one ten kept as ones. */
 export type Form = 1 | 2 | 3 | 4 | 5;
+/** The last form in digits. */
+const FIGURES = 2;
 
 export interface Stock { readonly boxes: number; readonly loose: number }
 export type DayEvent = { readonly kind: 'order' | 'delivery'; readonly n: number };
@@ -23,6 +25,8 @@ export interface State {
   readonly hardest: Form;
   /** Orders exact at once in a row since the form last changed. */
   readonly streak: number;
+  /** Orders served without the count of the counter. */
+  readonly stars: number;
   /** Wrong answers to the present order, then to all of them. */
   readonly misses: number;
   readonly tries: number;
@@ -36,12 +40,16 @@ export type Result = 'exact' | 'reversed' | 'tens' | 'ones' | 'other';
 
 export const BOX = 10;
 export const TRAY = 19;
+/** After this many wrong answers to an order, the counter is counted for the player, and the order gives no star. */
+export const COUNTED = 2;
 
 interface Rule {
   start: readonly [number, number];
   /** Numbers asked for by the first customer, then by the last one: they grow little by little in between. */
   first: readonly [number, number];
   last: readonly [number, number];
+  /** What the last customer asks for, when it is not the end of that way: the number that the level promises. */
+  end?: readonly [number, number];
   delivery: readonly [number, number];
   /** Marbles in the stall, at most. */
   most: number;
@@ -58,30 +66,31 @@ interface Rule {
 const day = (start: number, events: string, numbers: readonly number[]): Day =>
   ({ start, events: numbers.map((n, i) => ({ kind: events[i] === 'O' ? 'order' : 'delivery', n })) });
 
-const EVENTS = { 20: 'ODODODODODODODODODO', 50: 'OODODODODODODODODO', 100: 'OODODODODODODODODO' } as const;
+const EVENTS = { 20: 'ODODODODODODODODODO', 50: 'OODODODODODODODODO', 100: 'OODODODODODODODO' } as const;
 export const LEVELS: Readonly<Record<Level, Rule>> = {
   20: {
     start: [14, 19], first: [3, 8], last: [11, 19], delivery: [6, 14], most: 30, events: EVENTS[20], opens: [2, 5], form: 1, hardest: 3,
     spare: day(15, EVENTS[20], [4, 11, 6, 13, 7, 6, 8, 6, 9, 7, 10, 14, 13, 14, 15, 9, 14, 9, 18]),
   },
   50: {
-    start: [31, 49], first: [11, 19], last: [19, 28], delivery: [13, 27], most: 60, events: EVENTS[50], opens: [3, 6], form: 2, hardest: 4,
-    spare: day(37, EVENTS[50], [13, 16, 14, 17, 20, 19, 26, 22, 24, 23, 25, 24, 23, 25, 22, 27, 22, 26]),
+    start: [31, 49], first: [11, 19], last: [42, 49], end: [46, 50], delivery: [13, 49], most: 69, events: EVENTS[50], opens: [3, 6], form: 2, hardest: 4,
+    spare: day(48, EVENTS[50], [11, 15, 19, 18, 44, 25, 22, 32, 18, 34, 27, 35, 38, 36, 30, 39, 49, 50]),
   },
   100: {
-    start: [52, 89], first: [14, 28], last: [31, 47], delivery: [18, 48], most: 99, events: EVENTS[100], opens: [4, 7], form: 3, hardest: 5,
-    spare: day(66, EVENTS[100], [21, 24, 42, 32, 28, 33, 19, 36, 47, 38, 44, 35, 42, 37, 40, 39, 18, 43]),
+    start: [52, 89], first: [14, 28], last: [84, 99], end: [100, 100], delivery: [18, 98], most: 109, events: EVENTS[100], opens: [4, 7], form: 3, hardest: 5,
+    spare: day(79, EVENTS[100], [18, 26, 48, 45, 52, 51, 36, 62, 50, 63, 73, 69, 94, 84, 87, 100]),
   },
 };
 
 /** Numbers that a customer can ask for: `index` goes from 0 to `count` - 1. */
-export function ordersAt({ first, last }: Pick<Rule, 'first' | 'last'>, index: number, count: number): readonly [number, number] {
+export function ordersAt({ first, last, end }: Pick<Rule, 'first' | 'last' | 'end'>, index: number, count: number): readonly [number, number] {
+  if (end && index === count - 1) return end;
   const at = (side: 0 | 1) => Math.round(first[side] + ((last[side] - first[side]) * index) / (count - 1));
   return [at(0), at(1)];
 }
 
-/** The pile has room for nine boxes. */
-const MOST = 99;
+/** The pile and the counter have room for ten boxes each. */
+const MOST = 109;
 
 /** What a day asks for when each order takes its own tens and ones. Null when it cannot be served. */
 export function needs({ start, events }: Day): { opens: number; packs: number; left: number } | null {
@@ -104,34 +113,35 @@ export function needs({ start, events }: Day): { opens: number; packs: number; l
 
 const DRAWS = 3000;
 
-/** A day drawn event by event, always with enough marbles for the customer. Null when no number suits. */
-function drawDay(random: () => number, { start, delivery, most, events, ...rule }: Rule, tens: boolean): Day | null {
+/** A day drawn event by event, always with enough marbles for the customer. Null when no number suits. `tens`: the round numbers from here on are good, and above 0 every order asks for more than the one before. */
+function drawDay(random: () => number, { start, delivery, most, events, ...rule }: Rule, tens: number): Day | null {
   const count = [...events].filter((kind) => kind === 'O').length;
   const from = start[0] + randomInt(random, start[1] - start[0] + 1);
   const numbers: number[] = [];
-  const asked = new Set<number>();
+  const asked: number[] = [];
   let total = from;
   for (const kind of events) {
     const order = kind === 'O';
-    const [low, high] = order ? ordersAt(rule, asked.size, count) : delivery;
+    const next = ordersAt(rule, asked.length, count);
+    const [low, high] = order ? next : delivery;
     const good: number[] = [];
     for (let n = low; n <= high; n++) {
-      if (order ? n <= total && !asked.has(n) && (tens || n % BOX > 0) : total + n <= most) good.push(n);
+      if (order ? n <= total && (tens ? n > (asked.at(-1) ?? 0) && (n >= tens || n % BOX > 0) : !asked.includes(n)) : total + n <= most && total + n >= next[0]) good.push(n);
     }
     if (good.length === 0) return null;
     const n = good[randomInt(random, good.length)];
-    if (order) asked.add(n);
+    if (order) asked.push(n);
     total += order ? -n : n;
     numbers.push(n);
   }
   return day(from, events, numbers);
 }
 
-/** No number is asked for twice, and the first customer can be served without opening a box. The worst seed known needs less than 30 draws. */
+/** No number is asked for twice, and the first customer can be served without opening a box. The worst seed known needs less than 45 draws. */
 export function makeDay(random: () => number, level: Level): Day {
   const rule = LEVELS[level];
   for (let draw = 0; draw < DRAWS; draw++) {
-    const made = drawDay(random, rule, level === '20');
+    const made = drawDay(random, rule, level === '20' ? 0 : Number(level));
     const need = made && made.events[0].n % BOX <= made.start % BOX ? needs(made) : null;
     if (need && need.opens >= rule.opens[0] && need.opens <= rule.opens[1] && need.packs > 1) return made!;
   }
@@ -141,12 +151,25 @@ export function makeDay(random: () => number, level: Level): Day {
 export const stockOf = (n: number): Stock => ({ boxes: Math.floor(n / BOX), loose: n % BOX });
 export const total = ({ boxes, loose }: Stock): number => boxes * BOX + loose;
 export const startDay = ({ start, events }: Day, form: Form, hardest: Form = 5): State =>
-  ({ stock: stockOf(start), counter: { boxes: 0, loose: 0 }, events, at: 0, served: 0, firstTry: 0, form, hardest, streak: 0, misses: 0, tries: 0, exchanges: 0, forms: 0 });
+  ({ stock: stockOf(start), counter: { boxes: 0, loose: 0 }, events, at: 0, served: 0, firstTry: 0, form, hardest, streak: 0, stars: 0, misses: 0, tries: 0, exchanges: 0, forms: 0 });
 
 export const isDone = ({ at, events }: State): boolean => at >= events.length;
 /** Number asked for now, or null between two customers. */
 export const orderOf = ({ at, events }: State): number | null => (events[at]?.kind === 'order' ? events[at].n : null);
-export const nextOrders = ({ at, events }: State): number[] => events.slice(at + 1).filter(({ kind }) => kind === 'order').slice(0, 2).map(({ n }) => n);
+/** Form and streak after an order exact at once. */
+const risen = ({ form, streak, hardest }: Pick<State, 'form' | 'streak' | 'hardest'>) =>
+  (streak === 1 ? { form: Math.min(hardest, form + 1) as Form, streak: 0, hardest } : { form, streak: 1, hardest });
+/** The two orders to come, but none that may be said in words: its figures would give it away. */
+export function nextOrders({ at, events, misses, ...said }: State): number[] {
+  const shown: number[] = [];
+  let way: Pick<State, 'form' | 'streak' | 'hardest'> = said;
+  for (const { n } of events.slice(at + 1).filter(({ kind }) => kind === 'order').slice(0, 2)) {
+    way = misses > 0 && shown.length === 0 ? { ...way, streak: 0 } : risen(way);
+    if (way.form > FIGURES) break;
+    shown.push(n);
+  }
+  return shown;
+}
 
 const moved = (state: State, stock: Stock, counter: Stock = state.counter): State => ({ ...state, stock, counter });
 
@@ -194,11 +217,10 @@ export function give(state: State): { state: State; result: Result } {
     return { state: { ...state, tries, form, streak: 0, misses: state.misses + 1 }, result };
   }
   const atOnce = state.misses === 0;
-  const streak = atOnce ? state.streak + 1 : 0;
   return {
     state: {
-      ...state, tries, counter: { boxes: 0, loose: 0 }, at: state.at + 1, served: state.served + 1, firstTry: state.firstTry + (atOnce ? 1 : 0), misses: 0,
-      form: streak === 2 ? (Math.min(state.hardest, state.form + 1) as Form) : state.form, streak: streak % 2, forms: state.forms + state.form,
+      ...state, tries, counter: { boxes: 0, loose: 0 }, at: state.at + 1, served: state.served + 1, firstTry: state.firstTry + (atOnce ? 1 : 0),
+      stars: state.stars + (state.misses < COUNTED ? 1 : 0), misses: 0, forms: state.forms + state.form, ...(atOnce ? risen(state) : { streak: 0 }),
     },
     result,
   };

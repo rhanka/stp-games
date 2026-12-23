@@ -4,8 +4,8 @@ import { createRandom } from '../../core/random';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
-import module from './index';
-import { AREAS, BUTTONS, type Target, VIEW } from './layout';
+import module, { STUCK } from './index';
+import { AREAS, BUBBLE, BUTTONS, type Target, VIEW } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
 import { en, fr } from './texts';
 
@@ -40,7 +40,7 @@ describe('a full day', () => {
         advance(game, 3);
         expect(game.outcome.value?.result).toBe('won');
         expect(game.score.value).toBe(CUSTOMERS_A_DAY[level]);
-        expect(game.outcome.value?.message).toContain(`${CUSTOMERS_A_DAY[level]} fois du premier coup`);
+        expect(game.outcome.value?.message).toContain(`${CUSTOMERS_A_DAY[level]} étoiles sur ${CUSTOMERS_A_DAY[level]}.`);
       }
     }
   });
@@ -220,12 +220,90 @@ it('says what the arrows of the keyboard point at, never how many, and nothing o
   expect(touched.status.value).toBe(fr.order);
 });
 
-it('hints at the box to open only when marbles are missing', () => {
-  expect(create({}, 1, '23,5,0,0').hint!.value).toBe(fr.hintOpen);
-  expect(create({}, 1, '27,5,0,0').hint!.value).toBe('');
-  const game = create({}, 1, '23,5,0,0');
-  touch(game, 'open');
-  expect(game.hint!.value).toBe('');
+describe('the helps', () => {
+  it('names the box to open after a try that fails or a wait, never before, and only when marbles are missing', () => {
+    const after = (prepared: string, play: (game: GameInstance) => void) => {
+      const game = create({}, 1, prepared);
+      expect(game.hint!.value).toBe('');
+      play(game);
+      return game.hint!.value;
+    };
+    const wrong = (game: GameInstance) => touch(game, 'one', 'give');
+    const wait = (game: GameInstance) => void advance(game, STUCK + 0.1);
+    expect(after('23,5,0,0', wrong)).toBe(fr.hintOpen);
+    expect(after('23,5,0,0', wait)).toBe(fr.hintOpen);
+    expect(after('23,5,0,0', (game) => touch(game, 'one', 'one', 'one'))).toBe('');
+    expect(after('23,5,0,0', (game) => touch(game, 'one', 'one', 'one', 'one'))).toBe(fr.hintOpen); // a fourth marble is not there
+    // Every touch says that the player is at work.
+    expect(after('23,5,0,0', (game) => { advance(game, STUCK - 1); touch(game, 'one'); advance(game, STUCK - 1); })).toBe('');
+    for (const play of [wrong, wait]) {
+      expect(after('27,5,0,0', play)).toBe('');
+      expect(after('23,5,0,0', (game) => { play(game); touch(game, 'open'); })).toBe('');
+    }
+  });
+
+  it('counts the counter after two wrong answers, as it changes, and the order gives no star', () => {
+    const game = create({}, 1, '48,24,0,0');
+    touch(game, 'pile', 'pile', 'one', 'give');
+    expect(game.hint!.value).toBe('');
+    touch(game, 'one', 'give');
+    expect(game.hint!.value).toBe('Comptoir : 2 dizaines, 2 unités.');
+    touch(game, 'one');
+    expect(game.hint!.value).toBe('Comptoir : 2 dizaines, 3 unités.');
+    // It stays in the bubble and on the counter too: the message of the page leaves at the first touch.
+    expect(said(game)).toEqual(expect.arrayContaining(['On veut', 'Tu donnes', '10', '20', '23']));
+    expect(said(game, 16).filter((text) => /^\d$/.test(text))).toEqual(['2', '4', '2', '3']);
+    touch(game, 'one', 'give');
+    expect([game.status.value, game.hint!.value, game.score.value]).toEqual(['Exact : 2 boîtes et 4 billes, 24 !', '', 0]);
+    // The next order starts afresh.
+    expect(said(game)).not.toContain('Tu donnes');
+    advance(game, 5);
+    touch(game, 'five', 'give', 'one', 'one', 'give');
+    expect(game.score.value).toBe(1);
+  });
+
+  it('counts in tens and ones whatever the mix, and says the box that is missing with it', () => {
+    const game = create({}, 1, '33,18,0,0');
+    touch(game, 'one', 'give', 'one', 'give');
+    expect(game.hint!.value).toBe('Comptoir : 2 unités. Une boîte peut s’ouvrir.');
+    touch(game, 'open', 'five', 'five');
+    expect(game.hint!.value).toBe('Comptoir : 1 dizaine, 2 unités.');
+    expect(said(game, 16).filter((text) => /^\d$/.test(text))).toEqual(['1', '8', '1', '2']);
+    touch(game, ...Array.from({ length: 12 }, (): Target => 'loose'));
+    expect(game.hint!.value).toBe('');
+  });
+});
+
+it('shows the star of an order, and none when the counter was counted', () => {
+  const stars = (...targets: Target[]) => {
+    const game = create({}, 1, '48,24,0,0');
+    touch(game, 'pile', 'pile', 'one', 'one', 'one', ...targets, 'one', 'give');
+    advance(game, 0.5);
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    // The tail of the bubble and its edge are of three points.
+    return r.calls.filter(({ method, args }) => method === 'poly' && (args[0] as readonly number[]).length === 8).length;
+  };
+  expect([stars(), stars('give'), stars('give', 'give')]).toEqual([10, 10, 0]);
+});
+
+it('says a hundred in ten boxes, and keeps the largest order drawn on its paper', () => {
+  const game = create({ niveau: '100' }, 1, '109,100,0,0');
+  expect(said(game, 28)).toEqual(['100 billes']);
+  touch(game, ...Array.from({ length: 9 }, (): Target => 'pile'), 'give');
+  expect(said(game)).toEqual(expect.arrayContaining(['On veut', 'Tu donnes', '90']));
+  touch(game, 'pile', 'give');
+  expect(game.status.value).toBe('Exact : 10 boîtes, 100 !');
+  for (const order of [79, 99, 100]) {
+    const drawn = create({ niveau: '100' }, 1, `${order},${order},0,0`);
+    touch(drawn, 'pile', 'give', 'boxes'); // one form easier: with a picture
+    const r = createRecordingRenderer(VIEW);
+    drawn.render(r);
+    const row = r.calls.flatMap((call) => (call.method === 'circle' && call.args[1] < 90 ? [call.args[0] - call.args[2], call.args[0] + call.args[2]] : []));
+    expect(row).toHaveLength(2 * (Math.floor(order / 10) * 10 + (order % 10) * 2));
+    expect(Math.min(...row)).toBeGreaterThan(BUBBLE.x + 6);
+    expect(Math.max(...row)).toBeLessThan(BUBBLE.x + BUBBLE.width - 6);
+  }
 });
 
 it('completes the tutorial by touch and by keyboard', () => {
@@ -283,8 +361,8 @@ describe('drawing', () => {
   });
 
   it('stays within the budget with the most marbles a day can hold', () => {
-    const game = create({ niveau: '100' }, 1, '99,99,0,0');
-    touch(game, ...Array.from({ length: 9 }, (): Target => 'pile'));
+    const game = create({ niveau: '100' }, 1, '109,100,0,0');
+    touch(game, ...Array.from({ length: 10 }, (): Target => 'pile'));
     const r3 = createRecordingRenderer3D(VIEW).record(game);
     expect(r3.stats().triangles).toBeLessThan(60_000);
   });
@@ -301,26 +379,27 @@ describe('drawing', () => {
 
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
-    const mixes = [...Array.from({ length: 47 }, (_, i) => stockOf(i + 1))];
+    const mixes = [...Array.from({ length: 100 }, (_, i) => stockOf(i + 1))];
     const statuses = [
-      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(48), ...Object.values(t.at), ...[t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
-      t.reversed(62, 26), t.reversed(1, 10), t.other(99, 47), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
-      t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 3, loose: 17 }, 47), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
+      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
+      t.reversed(62, 26), t.reversed(1, 10), t.other(109, 100), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
+      t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 8, loose: 19 }, 99), t.otherWay({ boxes: 9, loose: 10 }, 100), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [t.hintOpen, ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
+    for (const help of [t.hintOpen, t.counted(99, true), t.counted(100, true), ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
     // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.
-    if (t === fr) expect(frenchFaults([statuses, t.won(4, stockOf(17)), t.won(0, stockOf(0))])).toEqual([]);
+    if (t === fr) expect(frenchFaults([statuses, t.won(4, 10, stockOf(17)), t.won(1, 10, stockOf(1)), t.won(0, 10, stockOf(0)), t.counted(21, true)])).toEqual([]);
   }
   expect([1, 2, 3, 4, 5].map((form) => fr.orderSaid(26, form as 1))).toEqual(['26 billes', '26 billes', 'vingt-six', '6 unités et 2 dizaines', '1 dizaine et 16 unités']);
   expect([1, 2, 3, 4, 5].map((form) => en.orderSaid(26, form as 1))).toEqual(['26 marbles', '26 marbles', 'twenty-six', '6 ones and 2 tens', '1 ten and 16 ones']);
+  expect([1, 2, 3, 4, 5].map((form) => fr.orderSaid(100, form as 1))).toEqual(['100 billes', '100 billes', 'cent', '10 dizaines', '10 dizaines']);
   // Nothing left over: the box alone.
   expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
   expect(en.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exactly: 10 marbles, or 1 box.');
-  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes : 2 boîtes\.$/);
-  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
-  expect(en.won(1, { boxes: 0, loose: 0 })).toBe('Everyone is served, 1 time on the first try. You have no marbles left!');
+  expect(fr.won(4, 10, { boxes: 2, loose: 0 })).toMatch(/20 billes : 2 boîtes\.$/);
+  expect(fr.won(4, 10, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi : 4 étoiles sur 10. Il te reste 17 billes : 1 boîte et 7.');
+  expect(en.won(1, 10, { boxes: 0, loose: 0 })).toBe('Everyone is served: 1 star out of 10. You have no marbles left!');
 });
 
 /**
@@ -386,11 +465,52 @@ it('is finished by every child, sooner or later', () => {
     const mean = (pick: (day: (typeof days)[number]) => number) => days.reduce((sum, one) => sum + pick(one), 0) / days.length;
     const share = mean(({ done }) => (done ? 1 : 0));
     console.log(
-      `dix-par-boite ${level}: finished ${Math.round(share * 100)} %, ${mean(({ time }) => time).toFixed(0)} s, first try ${Math.round((100 * mean(({ state }) => state.firstTry)) / mean(({ state }) => state.served))} %, ${mean(({ state }) => state.exchanges).toFixed(1)} exchanges`,
+      `dix-par-boite ${level}: finished ${Math.round(share * 100)} %, ${mean(({ time }) => time).toFixed(0)} s, first try ${Math.round((100 * mean(({ state }) => state.firstTry)) / mean(({ state }) => state.served))} %, ${mean(({ state }) => state.stars).toFixed(1)} stars for ${CUSTOMERS_A_DAY[level]}, ${mean(({ state }) => state.exchanges).toFixed(1)} exchanges`,
     );
     expect(share).toBe(1);
     // A minute and a half to two minutes.
     expect(mean(({ time }) => time)).toBeGreaterThan(85);
     expect(mean(({ time }) => time)).toBeLessThan(125);
+  }
+});
+
+/** Puts the boxes that it reads, then adds one marble, gives, and again until it is right. */
+function adder(seed: number, level: Level) {
+  const game = create({ niveau: level }, seed);
+  let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
+  const act = (target: Target, wait = 0) => {
+    touch(game, target);
+    state = apply(state, target);
+    advance(game, wait);
+  };
+  for (let gives = 0; !isDone(state); gives++) {
+    expect(gives).toBeLessThan(200);
+    const order = orderOf(state);
+    if (order === null) {
+      act('pack', 5);
+      continue;
+    }
+    // Under twenty, one marble at a time from the first.
+    const boxes = order < 20 ? 0 : Math.floor(order / 10);
+    while (state.counter.boxes < boxes) act(state.stock.boxes > 0 ? 'pile' : 'pack');
+    if (order > state.counter.boxes * 10 + state.counter.loose) {
+      if (state.stock.loose === 0) act('open');
+      act('one');
+    }
+    act('give', 5);
+  }
+  return { state, game };
+}
+
+it('lets the one who adds a marble and gives, again and again, come to the end with few stars', () => {
+  for (const level of NAMES) {
+    const days = Array.from({ length: 60 }, (_, seed) => adder(seed, level));
+    for (const { game, state } of days) {
+      expect(game.outcome.value?.result).toBe('won');
+      expect(game.score.value).toBe(state.stars);
+    }
+    const stars = days.reduce((sum, { state }) => sum + state.stars, 0) / days.length;
+    console.log(`dix-par-boite ${level}, one marble at a time: finished 100 %, ${stars.toFixed(1)} stars for ${CUSTOMERS_A_DAY[level]}`);
+    expect(stars).toBeLessThan(CUSTOMERS_A_DAY[level] / 3);
   }
 });

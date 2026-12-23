@@ -10,7 +10,7 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { CUSTOMERS } from './art';
 import { AREAS, BUTTONS, type Target, targetAt, VIEW } from './layout';
 import {
-  BOX, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY,
+  BOX, COUNTED, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY,
 } from './rules';
 import { createScene, flights, settleScene, updateScene } from './scene';
 import { texts } from './texts';
@@ -22,6 +22,8 @@ export const THANKS = 1.7;
 const GHOST = 1.1;
 export const DELIVERY = 1.3;
 const ARRIVAL = 0.5;
+/** Seconds without a touch after which a player is thought to be stuck. */
+export const STUCK = 10;
 
 const meta: GameMeta = {
   id: 'dix-par-boite',
@@ -73,7 +75,7 @@ function create(ctx: GameContext): GameInstance {
   const customers = shuffled(ctx.random, CUSTOMERS.map((_, i) => i));
   const first = ctx.prepared ? prepare(ctx.prepared) : startDay(day, LEVELS[level].form, LEVELS[level].hardest);
   const shown: Shown = {
-    state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
+    star: false, state: first, scene: createScene(), order: orderOf(first), form: first.form, said: '', next: '', mistake: null, ghost: false, customer: customers[0], arrival: 1, joy: -1, doubt: -1,
     called: false, focus: null, pressed: null, time: 0,
   };
   const status = signal(texts.order);
@@ -83,6 +85,9 @@ function create(ctx: GameContext): GameInstance {
 
   let phase: 'order' | 'thanks' | 'delivery' | 'waiting' = 'order';
   let timer = 0;
+  /** Seconds since the last touch, and whether the player looks for marbles that are not there: only then is the box that can be opened named. */
+  let idle = 0;
+  let stuck = false;
   let toTake: State['counter'] | null = null;
   /** Things put on the counter, for the key that takes back the last one. */
   const history: ('box' | 'loose')[] = [];
@@ -97,9 +102,11 @@ function create(ctx: GameContext): GameInstance {
     const { state } = shown;
     const { order } = shown;
     const { stock, counter } = state;
+    const asks = phase === 'order' && order !== null;
     // Fewer ones than asked for, on the tray and the counter together, and a box that can be opened.
-    const short = phase === 'order' && order !== null && order % BOX > stock.loose + counter.loose && stock.boxes > 0 && stock.loose < BOX;
-    hint.value = short && !shown.mistake ? texts.hintOpen : '';
+    const short = asks && order % BOX > stock.loose + counter.loose && stock.boxes > 0 && stock.loose < BOX;
+    const given = total(counter);
+    hint.value = asks && state.misses >= COUNTED && given > 0 ? texts.counted(given, short) : short && (stuck || state.misses > 0) ? texts.hintOpen : '';
   };
 
   /** Goes on with the day: a customer, a delivery, or the end. */
@@ -108,12 +115,14 @@ function create(ctx: GameContext): GameInstance {
     shown.ghost = false;
     toTake = null;
     if (isDone(state)) {
-      outcome.value = { result: 'won', message: texts.won(state.firstTry, state.stock) };
+      outcome.value = { result: 'won', message: texts.won(state.stars, state.served, state.stock) };
       return;
     }
     const order = orderOf(state);
     if (order !== null) {
       phase = 'order';
+      idle = 0;
+      stuck = shown.star = false;
       if (shown.order === null) shown.arrival = 0;
       shown.order = order;
       shown.form = state.form;
@@ -156,6 +165,8 @@ function create(ctx: GameContext): GameInstance {
       const after = put(state, count);
       if (!after) {
         status.value = waits ? texts.waiting : count === BOX ? texts.noBox : stock.loose < count ? texts.fewMarbles : texts.counterFull;
+        stuck ||= stock.loose < count && count < BOX;
+        refreshHint();
         return;
       }
       flights.put(scene, state, count);
@@ -212,7 +223,8 @@ function create(ctx: GameContext): GameInstance {
     const { state: after, result } = give(state);
     shown.state = after;
     if (result === 'exact') {
-      score.value = after.served;
+      score.value = after.stars;
+      shown.star = after.stars > state.stars;
       shown.mistake = null;
       shown.joy = 0;
       shown.doubt = -1;
@@ -294,6 +306,7 @@ function create(ctx: GameContext): GameInstance {
 
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
+    idle = 0;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
       if (settle() || outcome.value) return;
@@ -327,6 +340,10 @@ function create(ctx: GameContext): GameInstance {
     if (shown.order !== null && shown.arrival < 1) shown.arrival = Math.min(1, shown.arrival + dt / ARRIVAL);
     if (shown.joy >= 0) shown.joy += dt;
     if (shown.doubt >= 0) shown.doubt += dt;
+    if (phase === 'order' && !stuck && (idle += dt) >= STUCK) {
+      stuck = true;
+      refreshHint();
+    }
     if (phase !== 'thanks' && phase !== 'delivery') return;
     timer -= dt;
     if (toTake && timer < THANKS - 0.4) takeAway();

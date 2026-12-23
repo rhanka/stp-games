@@ -19,7 +19,14 @@ const expectGood = (day: Day, level: Level) => {
   const orders = day.events.filter(({ kind }) => kind === 'order').map(({ n }) => n);
   expect(new Set(orders).size).toBe(orders.length);
   orders.forEach((n, i) => expect(within(n, ordersAt(rule, i, orders.length))).toBe(true));
-  if (level !== '20') expect(orders.every((n) => n % 10 > 0)).toBe(true);
+  if (level !== '20') {
+    // The numbers grow at each order, up to the one of the name of the level, or close to it: only that one is a round number.
+    const top = Number(level);
+    orders.forEach((n, i) => expect(n).toBeGreaterThan(i ? orders[i - 1] : 0));
+    expect(orders.every((n) => n % 10 > 0 || n === top)).toBe(true);
+    expect(orders.at(-1)).toBeGreaterThanOrEqual(level === '100' ? 100 : 46);
+    expect(orders.at(-1)).toBeLessThanOrEqual(top);
+  }
   let marbles = day.start;
   for (const { kind, n } of day.events) {
     if (kind === 'delivery') expect(within(n, rule.delivery)).toBe(true);
@@ -106,11 +113,11 @@ describe('exchanges', () => {
   });
 });
 
-it('has no dead end: from every state of 200 days at level 50, the customer of the moment can be served', () => {
+it.each([['50', 200], ['100', 40]] as const)('has no dead end: from every state at level %s, in %i days, the customer of the moment can be served', (level, days) => {
   const key = ({ stock, counter }: State) => `${stock.boxes},${stock.loose},${counter.boxes},${counter.loose}`;
   let seen = 0;
-  for (let seed = 1; seed <= 200; seed++) {
-    const day = makeDay(createRandom(seed), '50');
+  for (let seed = 1; seed <= days; seed++) {
+    const day = makeDay(createRandom(seed), level);
     let entries = new Map([['', startDay(day, 2)]]);
     for (const { kind, n } of day.events) {
       const states = new Map([...entries.values()].map((one) => [key(one), one]));
@@ -164,6 +171,16 @@ describe('give', () => {
     expect([after.counter, orderOf(after), after.served, after.tries]).toEqual([{ boxes: 6, loose: 2 }, 26, 0, 1]);
   });
 
+  it('gives a star until the counter has been counted, and never stops', () => {
+    const served = (misses: number) => {
+      let now = state(0, 0, 26, { boxes: 2, loose: 5 });
+      for (let i = 0; i < misses; i++) now = give(now).state;
+      const { state: after, result } = give({ ...now, counter: { boxes: 2, loose: 6 } });
+      return [result, after.stars, after.firstTry, after.served, after.misses];
+    };
+    expect([0, 1, 2, 3, 20].map(served)).toEqual([['exact', 1, 1, 1, 0], ['exact', 1, 0, 1, 0], ['exact', 0, 0, 1, 0], ['exact', 0, 0, 1, 0], ['exact', 0, 0, 1, 0]]);
+  });
+
   it('never says an order in a harder way than the level does', () => {
     let now = startDay({ start: 0, events: Array.from({ length: 9 }, () => ({ kind: 'order' as const, n: 5 })) }, 1, 3);
     const forms = Array.from({ length: 8 }, () => (now = give({ ...now, counter: { boxes: 0, loose: 5 } }).state).form);
@@ -185,9 +202,33 @@ describe('give', () => {
   });
 });
 
-it('shows the two orders to come, and counts what the day showed', () => {
+it('shows the orders to come in figures only if they cannot be said in words', () => {
+  const day = LEVELS[50].spare;
+  const next = (form: Form, streak = 0, misses = 0, hardest: Form = 5) => nextOrders({ ...startDay(day, form, hardest), streak, misses });
+  expect([next(1), next(1, 1), next(2), next(2, 1), next(3), next(5)]).toEqual([[15, 18], [15, 18], [15], [], [], []]);
+  // An order corrected starts no streak, and a day that is never said in words shows them all.
+  expect([next(2, 0, 1), next(2, 1, 0, 2), next(3, 0, 1)]).toEqual([[15, 18], [15, 18], []]);
+  // Whatever the answers, an order said in words has never been shown before.
+  for (const level of NAMES) {
+    for (let seed = 1; seed <= 200; seed++) {
+      const random = createRandom(seed);
+      let now = startDay(makeDay(random, level), LEVELS[level].form, LEVELS[level].hardest);
+      const seen = new Set<number>();
+      for (; !isDone(now); now = give({ ...now, counter: stockOf(orderOf(now)!) }).state) {
+        if (orderOf(now) === null) now = { ...now, at: now.at + 1 };
+        if (now.form > 2) expect(seen.has(orderOf(now)!)).toBe(false);
+        for (let misses = Math.floor(random() * 3); ; misses--) {
+          for (const n of nextOrders(now)) seen.add(n);
+          if (misses <= 0) break;
+          now = give({ ...now, counter: { boxes: 0, loose: 0 } }).state;
+        }
+      }
+    }
+  }
+});
+
+it('counts what the day showed', () => {
   const day = LEVELS[100].spare;
-  expect(nextOrders(startDay(day, 3))).toEqual([24, 32]);
   expect(stockOf(72)).toEqual({ boxes: 7, loose: 2 });
   expect(evidence({ ...startDay(day, 3), tries: 6, firstTry: 4, served: 5, exchanges: 3, forms: 10 })).toEqual([
     { skill: 'skill_tens_ones', tries: 6, firstTry: 4, help: 1 },
@@ -197,13 +238,13 @@ it('shows the two orders to come, and counts what the day showed', () => {
   ]);
 });
 
-it('writes the numbers in words, from 0 to 99', () => {
-  expect([0, 1, 16, 17, 21, 30, 71, 77, 80, 81, 91, 99].map(frenchWords)).toEqual([
+it('writes the numbers in words, from 0 to 100', () => {
+  expect([0, 1, 16, 17, 21, 30, 71, 77, 80, 81, 91, 99, 100].map(frenchWords)).toEqual([
     'zéro', 'un', 'seize', 'dix-sept', 'vingt-et-un', 'trente', 'soixante-et-onze', 'soixante-dix-sept', 'quatre-vingts', 'quatre-vingt-un', 'quatre-vingt-onze',
-    'quatre-vingt-dix-neuf',
+    'quatre-vingt-dix-neuf', 'cent',
   ]);
-  expect([0, 1, 12, 15, 21, 40, 71, 77, 80, 81, 91, 99].map(englishWords)).toEqual([
-    'zero', 'one', 'twelve', 'fifteen', 'twenty-one', 'forty', 'seventy-one', 'seventy-seven', 'eighty', 'eighty-one', 'ninety-one', 'ninety-nine',
+  expect([0, 1, 12, 15, 21, 40, 71, 77, 80, 81, 91, 99, 100].map(englishWords)).toEqual([
+    'zero', 'one', 'twelve', 'fifteen', 'twenty-one', 'forty', 'seventy-one', 'seventy-seven', 'eighty', 'eighty-one', 'ninety-one', 'ninety-nine', 'one hundred',
   ]);
-  for (const words of [frenchWords, englishWords]) expect(new Set(Array.from({ length: 100 }, (_, n) => words(n))).size).toBe(100);
+  for (const words of [frenchWords, englishWords]) expect(new Set(Array.from({ length: 101 }, (_, n) => words(n))).size).toBe(101);
 });
