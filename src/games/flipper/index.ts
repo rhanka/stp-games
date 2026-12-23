@@ -1,5 +1,5 @@
 import { computed, signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
+import type { Chapter, GameContext, GameInstance, GameModule, LateView, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { createHands, waits } from './hands';
@@ -22,8 +22,6 @@ const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
-/** When the file of the flat view does not come, before it is asked for again. */
-const AGAIN = 2;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
@@ -49,22 +47,27 @@ function create(ctx: GameContext): GameInstance {
   const listen = createSounds(ctx.sound, round, (id) => world.byId[id]?.kind, sounds);
   // Both follow the round, so that each one is right as soon as it is shown. The flat one comes in a file of its own.
   let flat: View2D | null = null;
-  let coming = false;
-  let again = 0;
-  /** The flat view is there. Else it is asked for. */
-  const flattened = () => {
+  let file: 'absent' | 'coming' | 'failed' = 'absent';
+  const late = signal<LateView | null>(null);
+  const tellLate = () => {
+    late.value = flat || wanted === 0 || file === 'absent' ? null : { phase: file, held: ink === 1 };
+  };
+  /** Makes the flat view, or asks for its file. */
+  const bring = () => {
     if (!flat && FLAT.make) flat = FLAT.make(round, picture());
-    if (flat || coming || again > 0) return flat !== null;
-    coming = true;
-    ctx.later?.().catch(() => {
-      again = AGAIN;
-      // The player stays in the view that is there.
-      if (ink < 1) {
+    if (!flat && file !== 'coming') {
+      file = 'coming';
+      (ctx.later?.() ?? Promise.reject(new Error('no flat view'))).then(bring).catch((error) => {
+        console.warn('The flat view has not come.', error);
+        file = 'failed';
+        tellLate();
+        if (ink === 1) return;
+        // The player stays in the view that is there.
         wanted = 0;
         shown.value = nameOf();
-      }
-    }).finally(() => { coming = false; });
-    return false;
+      });
+    }
+    tellLate();
   };
   const solid = createView3D(round, scenery);
   /** How much of the flat view is over the one in 3D, from 0 to 1, and where it goes. */
@@ -75,7 +78,7 @@ function create(ctx: GameContext): GameInstance {
   const shown = signal<ShownView>(nameOf());
   /** The table never turns. */
   const moved = signal(false);
-  flattened();
+  bring();
 
   const hands = createHands({
     sim: { balls: sim.balls, hold: sim.hold, launch: sim.launch, nudge(dx, dz) {
@@ -169,10 +172,8 @@ function create(ctx: GameContext): GameInstance {
     between: solid.between,
     update(dt) {
       solid.before();
-      if (wanted === 1) again -= dt; // in 3D nobody waits for it
-      const ready = flattened();
-      if (!ready && ink === 1 && wanted === 1) return;
-      if (ink !== wanted && (ready || wanted === 0)) {
+      if (late.peek()?.held) return;
+      if (ink !== wanted && (flat || wanted === 0)) {
         const step = calm ? 1 : dt / CROSSING;
         ink = wanted > ink ? Math.min(1, ink + step) : Math.max(0, ink - step);
         shown.value = nameOf();
@@ -218,14 +219,20 @@ function create(ctx: GameContext): GameInstance {
     },
     target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),
     view: {
-      shown, moved,
+      shown, moved, late,
+      ask: bring,
       turn(event) {
         if (!('key' in event) || event.key !== 'switch' || event.phase !== 'down') return;
         wanted = 1 - wanted;
+        if (wanted === 0 && !flat) ink = 0; // there is nothing to cross from
+        if (wanted === 1) bring();
+        else tellLate();
         shown.value = ink === wanted ? nameOf() : 'both'; // both are drawn from the next frame on
       },
       show(view) {
         ink = wanted = view === '2d' ? 1 : 0;
+        if (wanted === 1) bring();
+        else tellLate();
         shown.value = view;
       },
     },

@@ -264,6 +264,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     }
     current?.input(event);
   };
+  /** The view of the game is not there yet: nothing moves. */
+  const held = () => current?.view?.late?.peek()?.held === true;
   const show = (game: GameInstance) => {
     state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
   };
@@ -341,7 +343,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     input(event) {
       if (state.peek().phase !== 'playing') return;
-      if (event.type === 'swipe' || event.phase === 'down') noteActed();
+      const begins = event.type === 'swipe' || event.phase === 'down';
+      if (begins && held()) return; // what was held down before can still be released
+      if (begins) noteActed();
       if (event.type !== 'swipe' && event.phase === 'down') acted?.(); // a swipe has begun with a finger down
       guard(() => {
         if (module.meta.hands === 'one') inputOfOneHand(event);
@@ -369,7 +373,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       };
     },
     tick(elapsed) {
-      if (state.peek().phase !== 'playing') return;
+      if (state.peek().phase !== 'playing' || held()) return;
       const played = Math.min(Math.max(elapsed, 0), 1);
       activeSeconds += played;
       unspent += played;

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputEvent } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import { createSession } from '../../core/session';
 import { createTutorial } from '../../core/tutorial';
 import { rulesFor } from '../../core/words';
 import { luminance } from '../../gl/color';
@@ -320,35 +321,65 @@ describe('the two views', () => {
   describe('while the file of the flat view is on its way', () => {
     const make = FLAT.make;
     beforeEach(() => { FLAT.make = undefined; });
-    afterEach(() => { FLAT.make = make; });
+    beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+    afterEach(() => { FLAT.make = make; vi.restoreAllMocks(); });
     /** A round whose file comes, or is refused, when the test says it. */
-    const waiting = (vue: string) => {
+    const onItsWay = () => {
       const asked: { resolve(): void; reject(): void }[] = [];
       const later = () => new Promise<void>((resolve, reject) => asked.push({ resolve: () => { FLAT.make = make; resolve(); }, reject: () => reject(new Error('no connection')) }));
-      const game = module.create({ ...createTestContext({ meta, options: { vue }, seed: 4 }), later });
       const settle = () => new Promise((resolve) => setTimeout(resolve));
-      return { game, asked, settle };
+      return { later, asked, settle };
+    };
+    const waiting = (vue: string) => {
+      const way = onItsWay();
+      return { ...way, game: module.create({ ...createTestContext({ meta, options: { vue }, seed: 4 }), later: way.later }) };
     };
 
-    it('holds a round that starts in 2D until it is there, and asks again when it was refused', async () => {
-      const { game, asked, settle } = waiting('2d');
-      press(game, 'primary');
+    it('holds a round that starts in 2D until it is there, its ball and its clock, and asks again only when told to', async () => {
+      const { later, asked, settle } = onItsWay();
+      const spent: number[] = [];
+      const policy = { refusal: () => null, record() {}, spend: (_: string, seconds: number) => { spent.push(seconds); return null; } };
+      const session = createSession({ ...module, later }, { policy, seed: () => 4 });
+      session.start({ vue: '2d' });
+      const { game } = session.state.peek() as { game: Game };
+      const launch = () => { for (const phase of ['down', 'up'] as const) session.input({ type: 'action', action: 'primary', phase }); };
+      const play = (seconds: number) => { for (let n = 0; n < seconds * 60; n++) session.tick(STEP); };
       const before = game.status.value;
-      advance(game, 3);
+      const { late } = game.view!;
+      expect(late!.value).toEqual({ phase: 'coming', held: true });
+      launch();
+      play(3);
       expect(both(game)).toBe(0);
-      expect(game.status.value).toBe(before);
-      expect(asked).toHaveLength(1);
       asked[0].reject();
       await settle();
+      expect(late!.value).toEqual({ phase: 'failed', held: true });
       expect(game.view!.shown.value).toBe('2d'); // perhaps the only view of this device
-      advance(game, 1);
-      expect(asked).toHaveLength(1);
-      advance(game, 2);
+      launch();
+      play(3);
+      expect([game.status.value, asked.length, spent]).toEqual([before, 1, []]);
+      game.view!.ask!();
+      expect(late!.value).toEqual({ phase: 'coming', held: true });
       expect(asked).toHaveLength(2);
       asked[1].resolve();
       await settle();
-      advance(game, STEP);
+      expect(late!.value).toBeNull();
+      play(0.1);
       expect(both(game)).toBeGreaterThan(0);
+      expect(game.status.value).toBe(before); // no launch was kept
+      launch();
+      play(2);
+      expect(game.status.value).not.toBe(before);
+      expect(spent.length).toBeGreaterThan(0);
+    });
+
+    it('lets the player leave the wait for 3D', async () => {
+      const { game, asked, settle } = waiting('2d');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['3d', null]);
+      asked[0].reject();
+      await settle();
+      expect(game.view!.late!.value).toBeNull(); // nobody waits for it
+      const before = game.status.value;
       press(game, 'primary');
       advance(game, 2);
       expect(game.status.value).not.toBe(before);
@@ -361,6 +392,7 @@ describe('the two views', () => {
       game.view!.turn({ key: 'switch', phase: 'down' });
       for (const one of [game, twin]) advance(one, 2);
       expect([game.status.value, game.score.value]).toEqual([twin.status.value, twin.score.value]);
+      expect(game.view!.late!.value).toEqual({ phase: 'coming', held: false });
       asked[0].resolve();
       await settle();
       advance(game, 0.5);
@@ -375,6 +407,16 @@ describe('the two views', () => {
       await settle();
       advance(game, 1);
       expect(game.view!.shown.value).toBe('3d');
+      expect(game.view!.late!.value).toEqual({ phase: 'failed', held: false });
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      expect(asked).toHaveLength(2);
+    });
+
+    it('says nothing to a round in 3D that has asked for nothing', async () => {
+      const { game, asked, settle } = waiting('3d');
+      asked[0].reject();
+      await settle();
+      expect(game.view!.late!.value).toBeNull();
     });
   });
 

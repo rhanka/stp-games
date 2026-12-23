@@ -110,6 +110,8 @@ export interface GameView {
   readonly moved: ReadonlySignal<boolean>;  // away from the base view: the shell offers to come back
   turn(event: ViewEvent): void;
   show(view: '2d' | '3d'): void;            // at once, for instance when 3D cannot start
+  late?: ReadonlySignal<{ phase: 'coming' | 'failed'; held: boolean } | null>; // a flat view in later.ts that is not there yet; `held`: the round waits for it
+  ask?(): void;                             // asks for it again
 }
 
 export interface GameInstance {

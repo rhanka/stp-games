@@ -8,6 +8,7 @@ import { EndPanel } from './EndPanel';
 import { GameCanvas } from './GameCanvas';
 import { placeOf } from './look';
 import { RoundNotice } from './learning/MinutesText';
+import { useLateNews } from './loading/HeldView';
 import { createRoundMessage, type RoundMessage, toldBy } from './message';
 import { expireNews, viewNews } from './openView';
 import { PausePanel } from './PausePanel';
@@ -108,7 +109,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
           filled={Panel !== undefined}
           message={Panel ? undefined : (
             <>
-              <ViewNews paused={phase === 'paused'} />
+              <ViewNews paused={phase === 'paused'} view={game.view} />
               {voice && <VoicePaper voice={voice} />}
               {phase !== 'ended' && !viewNews.value && !told && <Toast message={message} />}
             </>
@@ -148,8 +149,9 @@ function Toast({ message }: { message: RoundMessage }) {
   );
 }
 
-/** Says once why the game is not in 3D. */
-function ViewNews({ paused }: { paused: boolean }) {
+/** Says once why the game is not in 3D, or not in 2D. */
+function ViewNews({ paused, view }: { paused: boolean; view: GameInstance['view'] }) {
+  useLateNews(view);
   const news = viewNews.value;
   useEffect(() => expireNews(paused), [news, paused]);
   // Leaving the round is enough: the next one does not say it again.
