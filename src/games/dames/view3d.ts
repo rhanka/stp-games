@@ -6,18 +6,20 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
+  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawAlarm, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
   pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
-import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
+import { texts } from './texts';
 import { type Palette, type Scene, BOARD, CELL, HELP_Y, SEATED_AREA, VIEW, drawCross, drawQuestion } from './view';
 
 const COLUMNS = 10;
@@ -48,8 +50,12 @@ const THROUGH = 0.45;
 export const cellOf = (square: number): number => rowOf(square) * COLUMNS + columnOf(square);
 const squareOf = (cell: number): number | null => squareAtCell(Math.floor(cell / COLUMNS), cell % COLUMNS);
 
+const BESIDE = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+
 interface Colors extends Palette, SeatColors {
   /** A square whose piece must capture. */
+  light: Color;
+  dark: Color;
   due: Color;
   last: Color;
   white: DiscColors;
@@ -97,6 +103,8 @@ export interface View3D {
   readonly camera: Orbit;
   /** True while something is still seen moving in the scene. */
   readonly busy: boolean;
+  /** The step on the board for an arrow, `across` to the right of the screen and `down` towards the player, as the board is shown now. */
+  step(across: number, down: number): BoardStep;
   /**
    * Dark square meant by a touch, or null, as the board is shown now: a useful one first, or else the nearest. A dragged piece aims
    * at squares, not at other pieces.
@@ -134,6 +142,7 @@ export function createView3D(table: Table): View3D {
   scene.board.forEach((piece, square) => { cells[cellOf(square)] = piece; });
   const playback = createPlayback(cells, COLUMNS, { jump: JUMP });
   const arc = createArc(camera, SIZE);
+  const help = createHelp(texts.help, HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused. */
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: DRAG_LIFT, scale: 1.08, fall: 0, yaw: 0, flip: 0 };
@@ -169,6 +178,24 @@ export function createView3D(table: Table): View3D {
         return square !== null && isUseful(square);
       },
     });
+  /** The rule of the 2D board: a light square means the dark one beside it whose middle is the nearest, on the board itself. */
+  const besideLight = (cell: number, x: number, y: number): number | null => {
+    if (!pickGround(camera, x, y, point)) return null;
+    const row = Math.floor(cell / COLUMNS);
+    const column = cell % COLUMNS;
+    let nearest: number | null = null;
+    let shortest = Infinity;
+    for (const [down, right] of BESIDE) {
+      const square = squareAtCell(row + down, column + right);
+      if (square === null) continue;
+      const distance = Math.hypot(xOf(square) - point[0], zOf(square) - point[2]);
+      if (distance < shortest) {
+        shortest = distance;
+        nearest = square;
+      }
+    }
+    return nearest;
+  };
   const isOpen = (x: number, y: number, isUseful: (square: number) => boolean): boolean => {
     scene = table.scene();
     const cell = pick(x, y, isUseful, CLEAR, standing);
@@ -184,7 +211,6 @@ export function createView3D(table: Table): View3D {
   };
 
   const drawMarks = (r3: Renderer3D) => {
-    const { error } = r3.theme;
     const { lastMove, mustCapture, selected, targets, trail, cursor, mark } = scene;
     if (lastMove) for (const square of [lastMove.from, lastMove.to]) drawFrame(r3, xOf(square), zOf(square), 0.045, 0.02, colors.last);
     for (const square of mustCapture) drawCorners(r3, xOf(square), zOf(square), colors.paper);
@@ -194,8 +220,7 @@ export function createView3D(table: Table): View3D {
     if (targets.length) spots.refresh();
     for (const { square, victim } of targets) {
       if (victim !== null) {
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.08, 0.04, colors.paper);
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, error);
+        drawAlarm(r3, xOf(victim), zOf(victim), 0.455);
       }
       spots.at(cellOf(square), point);
       if (victim !== null) drawRing(r3, point[0], point[2], 0.27, 0.05, 0.03, colors.paper);
@@ -250,13 +275,13 @@ export function createView3D(table: Table): View3D {
   return {
     camera,
     get busy() { return !isFlat() && playback.busy; },
+    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     squareAt(x, y, isUseful, dragging) {
       scene = table.scene();
       const pieces = dragging ? undefined : standing;
       const cell = pick(x, y, isUseful, REACH, pieces);
-      const square = cell < 0 ? null : squareOf(cell);
-      if (square !== null) return square;
-      // Beside every dark square, or on a light one: the nearest dark square, as in 2D.
+      if (cell >= 0) return squareOf(cell) ?? besideLight(cell, x, y);
+      // Beside the board: the nearest dark square within reach.
       const near = pick(x, y, () => true, REACH, pieces);
       return near < 0 ? null : squareOf(near);
     },
@@ -276,6 +301,7 @@ export function createView3D(table: Table): View3D {
       sit(dt, reducedMotion);
       spots.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
+      if (!isFlat()) help.update(dt);
     },
     draw(r3) {
       scene = table.scene();
@@ -321,7 +347,7 @@ export function createView3D(table: Table): View3D {
       }
       const { mark } = scene;
       if (mark && projectBadge(camera, SIZE, cellOf(mark.square), point)) drawQuestion(r, colors, point[0], point[1], mark.progress);
-      if (table.showsHelp && !camera.turned) drawHelp(r, 'Glissez la table pour tourner autour du plateau.', HELP_Y);
+      if (table.showsHelp && !camera.turned) help.draw(r, opacity);
       if (opacity < 1) r.opacity(1);
     },
   };

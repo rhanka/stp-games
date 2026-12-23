@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { contrast } from '../../gl/color';
+import { DAY, EVENING, shade } from '../moods';
 import { project } from '../picking';
+import { ALARM, WOODS } from '../places/table';
 import { createSolid } from '../solid';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3 } from '../types';
@@ -404,4 +407,12 @@ describe('drawing', () => {
     expect(pose({ yaw: Math.PI / 2 })).toEqual({ position: [0.3, 0.1, 0], up: 1 });
     expect(pose({ flip: Math.PI })).toEqual({ position: [0, 0.1, -0.3], up: -1 });
   });
+});
+
+it('shows the alarm in every light: its red against the ivory around it, and the ivory against walnut', () => {
+  for (const mood of [DAY, EVENING]) for (const lit of [0, 1]) {
+    const seen = (color: typeof ALARM) => shade(mood, [0, 1, 0], color, { lit });
+    expect(contrast(seen(ALARM), seen(WOODS.boxwood))).toBeGreaterThanOrEqual(3);
+    expect(contrast(seen(WOODS.boxwood), seen(WOODS.walnut))).toBeGreaterThanOrEqual(3);
+  }
 });

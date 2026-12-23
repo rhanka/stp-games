@@ -1,19 +1,20 @@
 import themeCss from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
-import type { Color, Theme } from '../../gl/types';
-import shellCss from '../../shell/shell.css?raw';
+import { createRecordingRenderer, darkTestTheme, testTheme, type DrawCall } from '../../core/testing';
+import { type ButtonLook, drawButton } from '../../gl/ivory';
+import type { Theme } from '../../gl/types';
+import roundCss from '../../shell/theme/round.css?raw';
 import { createSudoku, type SudokuGame } from './game';
 import { drawPuzzle, levelsOf } from './grids';
-import { BOARD, PANEL_KEYS, PLAY_KEYS, VIEW, cellAt, cellBox, keyAt, type KeyId } from './layout';
+import { BOARD, PANEL, PANEL_KEYS, PLAY_KEYS, VIEW, cellAt, cellBox, keyAt, type KeyId } from './layout';
 import { SIZES, geometryOf, uniqueSolution, type Size } from './rules';
 import { en, fr, type SymbolMode, type Texts } from './texts';
 import { contrast } from './view';
 
-/** First value of a property among the rules of the shell that end with this selector. */
+/** First value of a property among the rules of a round that end with this selector. */
 function shellValue(selector: string, property: string): string {
-  const rules = shellCss.matchAll(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'g'));
+  const rules = roundCss.matchAll(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'g'));
   for (const [, rule] of rules) {
     const value = new RegExp(`(?:^|[\\s;])${property}: ([^;]+);`).exec(rule)?.[1];
     if (value) return value;
@@ -32,63 +33,13 @@ function lengths(value: string): number[] {
 function stage() {
   const [top, right, bottom, left] = lengths(shellValue('.play-body', 'padding'));
   const [gap] = lengths(shellValue('.play-body', 'gap'));
-  const [bar] = lengths(shellValue('.play-bar', 'min-height'));
-  const [message] = lengths(shellValue('.message', 'height'));
-  return { width: 360 - left - right, height: 640 - top - bottom - bar - message - 2 * gap };
+  const [bar] = lengths(shellValue('.play-bar', 'height'));
+  return { width: 360 - left - right, height: 640 - top - bottom - bar - gap };
 }
 
 const scale = Math.min(stage().width / VIEW.width, stage().height / VIEW.height);
 
-/** sRGB of an oklch() colour. */
-function oklch(lightness: number, chroma: number, hue: number): Color {
-  const a = chroma * Math.cos((hue * Math.PI) / 180);
-  const b = chroma * Math.sin((hue * Math.PI) / 180);
-  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const encode = (c: number) => {
-    const value = Math.min(1, Math.max(0, c));
-    return value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
-  };
-  return [
-    encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-    1,
-  ];
-}
-
-/** The real dark theme, read from the style sheet that the app loads. */
-function darkTheme(): Theme {
-  const block = themeCss.slice(themeCss.indexOf(':root[data-color-mode="dark"]'));
-  const color = (name: string): Color => {
-    const found = new RegExp(`--st-semantic-${name}: oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+)\\)`).exec(block);
-    if (!found) throw new Error(`No dark ${name}`);
-    return oklch(Number(found[1]) / 100, Number(found[2]), Number(found[3]));
-  };
-  return {
-    ...testTheme,
-    dark: true,
-    background: color('surface-default'),
-    surface: color('surface-subtle'),
-    raised: color('surface-raised'),
-    inverse: color('surface-inverse'),
-    text: color('text-primary'),
-    textSecondary: color('text-secondary'),
-    textMuted: color('text-muted'),
-    textInverse: color('text-inverse'),
-    border: color('border-subtle'),
-    borderStrong: color('border-strong'),
-    accent: color('action-primary'),
-    accentText: color('action-primaryText'),
-    success: color('feedback-success'),
-    warning: color('feedback-warning'),
-    error: color('feedback-error'),
-    info: color('feedback-info'),
-  };
-}
-
-const themes = { light: testTheme, dark: darkTheme() };
+const themes = { light: testTheme, dark: darkTestTheme };
 
 function draw(game: SudokuGame, theme: Theme): DrawCall[] {
   const r = { ...createRecordingRenderer(VIEW), theme };
@@ -199,7 +150,7 @@ const variants = [
 describe('real size at 360 x 640', () => {
   it('uses the whole width that the shell leaves', () => {
     expect(stage().width).toBe(336);
-    expect(stage().height).toBeCloseTo(493.6, 5);
+    expect(stage().height).toBe(556);
     expect(VIEW.width * scale).toBeGreaterThanOrEqual(stage().width - 0.5);
     expect((BOARD.size / 9) * scale).toBeGreaterThan(37);
   });
@@ -308,8 +259,9 @@ describe('what the drawing says', () => {
     const puzzle = drawPuzzle(createRandom(4), size, level);
     return createSudoku({ puzzle, mode: 'digits', markConflicts: true, texts: fr });
   };
+  /** On the board: the keys under it have rings of their own. */
   const frames = (calls: DrawCall[], stroke: number) =>
-    calls.flatMap((call) => (call.method === 'rect' && call.args[5]?.stroke === stroke ? [[call.args[0], call.args[1]]] : []));
+    calls.flatMap((call) => (call.method === 'rect' && call.args[5]?.stroke === stroke && call.args[1] < PANEL.y ? [[call.args[0], call.args[1]]] : []));
 
   it('frames the cell that the release will choose', () => {
     const game = start(9);
@@ -332,17 +284,22 @@ describe('what the drawing says', () => {
       const call = draw(game, testTheme).find((c) => c.method === 'rect' && c.args[0] === key.x && c.args[1] === key.y);
       return call?.method === 'rect' ? call.args[4] : null;
     };
+    const faceOf = (look: ButtonLook) => {
+      const r = createRecordingRenderer(VIEW);
+      drawButton(r, { x: 0, y: 0, width: 50, height: 46 }, look);
+      return r.calls.find((c) => c.method === 'rect' && c.args[1] === 0)!.args[4];
+    };
     const cell = game.state.grid.indexOf(0);
     const { x, y } = cellBox(9, cell);
     tapAt(game, { x: x + 5, y: y + 5 });
     tapAt(game, keyPoint(game, 5));
     expect(game.state.grid[cell]).toBe(5);
-    expect(fillOf(5)).toEqual(testTheme.raised);
-    expect(fillOf('digitFirst')).toEqual(testTheme.raised);
+    expect(fillOf(5)).toEqual(faceOf('ready'));
+    expect(fillOf('digitFirst')).toEqual(faceOf('ready'));
     tapAt(game, keyPoint(game, 'digitFirst'));
     tapAt(game, keyPoint(game, 5));
-    expect(fillOf(5)).toEqual(testTheme.accent);
-    expect(fillOf('digitFirst')).toEqual(testTheme.accent);
+    expect(fillOf(5)).toEqual(faceOf('strong'));
+    expect(fillOf('digitFirst')).toEqual(faceOf('strong'));
   });
 
   it('frames every cell of an elimination, and dashes every cell that it cleans', () => {

@@ -8,31 +8,52 @@ import type { Material } from '../gl3d/materials';
 import { backdropOf, moodOf, shade } from '../gl3d/moods';
 import { WOODS } from '../gl3d/places/table';
 import { RecordingRenderer3D } from '../gl3d/testing';
+import { modules } from './build/modules';
 
-const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 const solid = Object.values(modules).filter(({ meta, create }) =>
   create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
 
 it('finds the 3D games', () => {
-  expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining(['briques', 'course', 'echecs', 'mahjong', 'mot-mystere', 'petit-saut']));
+  expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining([
+    'asteroides', 'briques', 'bulles', 'course', 'dames', 'echecs', 'envahisseurs', 'labyrinthe', 'mahjong', 'mot-mystere', 'petit-saut', 'verger',
+  ]));
 });
 
-/** A game with its own colours in both themes measures them in its own directory. Its texts are on grounds of the theme. */
-const OWN_COLOURS = ['degringolade'];
 /** A game with a mood of its own has things of its own colours, in a room: it is measured below. */
-const inMood = solid.filter((module) => {
+const inRoom = solid.filter((module) => {
   const game = module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
   return new RecordingRenderer3D(module.meta.view).record(game).look?.mood !== undefined;
 });
-const inRoom = inMood.filter(({ meta }) => !OWN_COLOURS.includes(meta.id));
-const plain = solid.filter((module) => !inMood.includes(module));
+const plain = solid.filter((module) => !inRoom.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
-it('has a room for the boards, and leaves the other games as they were', () => {
-  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
+/** Every game in a room is named in one group, which says what measures its colours. */
+const ROOMS = {
+  /** One table and one set of pieces: measured below. */
+  boards: ['aligne-4', 'dames', 'echecs', 'reversi'],
+  /** Paper and ink of their own on the same table: the view3d.test.ts of each game measures them. */
+  cards: ['paires', 'solitaire'],
+  /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
+  pinball: ['flipper'],
+  /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
+  toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
+};
+const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
+
+it('knows what measures each game in a room, and leaves the other games as they were', () => {
+  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(Object.values(ROOMS).flat().sort());
+  const views = import.meta.glob<string>('../games/*/view3d.ts', { query: '?raw', import: 'default', eager: true });
+  const withToys = inRoom.filter(({ meta }) => views[`../games/${meta.id}/view3d.ts`]?.includes('gl3d/toys/'));
+  expect(withToys.map(({ meta }) => meta.id).sort()).toEqual(ROOMS.toys);
 });
 
-describe.each(named(inRoom))('%s, in its room', (_, module) => {
+/** The boards that write little: every text of their first picture, in order. The others write more than ten. */
+const WRITTEN: Readonly<Record<string, readonly string[]>> = {
+  'aligne-4': ['Glisse la table pour tourner autour de la grille.'],
+  reversi: ['Toi', 'Disque point', '2', 'Ordinateur', 'Disque losange', '2', 'Glisse la table pour tourner autour du plateau.'],
+};
+
+describe.each(named(boards))('%s, in its room', (_, module) => {
   describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
     const game = () => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
     const mood = () => moodOf(new RecordingRenderer3D({ ...module.meta.view, theme }).record(game()).look);
@@ -75,10 +96,12 @@ describe.each(named(inRoom))('%s, in its room', (_, module) => {
           ? [[0, 0, 0, 1], [1, 1, 1, 1]].map((far) => mix(far as unknown as Color, [ground.color[0], ground.color[1], ground.color[2], 1], ground.color[3]))
           : [burnt && Math.hypot(burnt.x - x, burnt.y - y) < 1 ? mix(wood, burnt.color, burnt.color[3]) : wood];
         // These buttons cannot be pressed yet: they are written lighter.
-        const least = text === 'Revenir' || text === 'Reprendre' ? 3 : 4.5;
+        const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      expect(written).toBeGreaterThan(10);
+      const all = WRITTEN[module.meta.id];
+      if (all) expect(r.texts()).toEqual(all);
+      else expect(written).toBeGreaterThan(10);
     });
   });
 });

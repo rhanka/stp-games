@@ -1,9 +1,12 @@
 /** Drawing of Cascade. Reads the state, never changes it. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton as drawIvory, inkOf as buttonInk } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawFrame, drawInset, woodsOf } from '../../gl/wood';
 import { BUTTONS, CELL, PANEL, WELL, type Button, type ButtonId } from './layout';
 import { COLUMNS, ROWS, landPiece, placedCells, type Kind, type Piece } from './rules';
 import { CLEAR_TIME, DROP_TIME, OVER_TIME, settledRows, type CascadeState, type Drop } from './state';
+import { texts } from './texts';
 
 /** Mixing with the text colour keeps symbols readable in both the light and the dark theme. */
 function inkOf(theme: Theme, kind: Kind): Color {
@@ -93,7 +96,7 @@ function drawFallingTile(r: Renderer, kind: Kind, cx: number, cy: number): void 
   const top = cy - side / 2;
   const base = CELL * 0.1;
   const radius = CELL * 0.2;
-  r.rect(left, top, side, side, mix(ink, theme.dark ? theme.background : theme.text, 0.5), { radius });
+  r.rect(left, top, side, side, mix(ink, theme.dark ? theme.background : theme.text, theme.dark ? 0.5 : 0.75), { radius });
   r.rect(left, top, side, side - base, ink, { radius });
   r.rect(left + radius, top + 1.5, side - 2 * radius, 2, withAlpha(theme.dark ? theme.text : theme.raised, 0.6), { radius: 1 });
   drawSymbol(r, kind, cx, cy - base / 2, CELL * 0.68, theme.raised, ink);
@@ -104,11 +107,12 @@ const rowCentre = (y: number): number => WELL.y + (y + 0.5) * CELL;
 
 function drawWell(r: Renderer): void {
   const { theme } = r;
-  r.rect(WELL.x - 3, WELL.y - 3, WELL.width + 6, WELL.height + 6, theme.borderStrong, { radius: 8 });
-  r.rect(WELL.x - 1, WELL.y - 1, WELL.width + 2, WELL.height + 2, theme.surface, { radius: 6 });
+  drawFrame(r, WELL.x, WELL.y, WELL.width, WELL.height, woodsOf(theme).frame, 7, 9);
+  r.rect(WELL.x, WELL.y, WELL.width, WELL.height, theme.surface);
   for (let x = 1; x < COLUMNS; x += 2) {
     r.rect(WELL.x + x * CELL, WELL.y, CELL, WELL.height, withAlpha(theme.borderStrong, 0.07));
   }
+  drawInset(r, WELL.x, WELL.y, WELL.width, WELL.height, 3, false);
 }
 
 function drawGrid(r: Renderer, state: Readonly<CascadeState>): void {
@@ -198,7 +202,7 @@ function drawTrail(r: Renderer, { from, rows, age }: Readonly<Drop>): void {
 function drawGain(r: Renderer, state: Readonly<CascadeState>): void {
   if (!state.clears) return;
   const { cells } = state.clears;
-  const label = state.chain > 1 ? `Chaîne ×${state.chain}  +${state.gained}` : `+${state.gained}`;
+  const label = state.chain > 1 ? `${texts.chain(state.chain)}  +${state.gained}` : `+${state.gained}`;
   const width = r.measureText(label, 17, { weight: 'bold' }) + 24;
   const height = 30;
   const meanX = cells.reduce((sum, i) => sum + columnCentre(i % COLUMNS), 0) / cells.length;
@@ -216,12 +220,11 @@ function drawOver(r: Renderer, state: Readonly<CascadeState>): void {
   const cy = WELL.y + (ROWS * CELL) / 2;
   const width = 170;
   r.rect(WELL.x + (WELL.width - width) / 2, cy - 24, width, 48, withAlpha(r.theme.inverse, amount), { radius: 12 });
-  r.text('Puits plein', WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
+  r.text(texts.over, WELL.x + WELL.width / 2, cy, 21, withAlpha(r.theme.textInverse, amount), { weight: 'bold' });
 }
 
 function drawNext(r: Renderer, piece: Piece, top: number, height: number): void {
-  r.rect(PANEL.x, top, PANEL.width, height, r.theme.surface, { radius: 8 });
-  r.rect(PANEL.x, top, PANEL.width, height, r.theme.border, { radius: 8, stroke: 1.5 });
+  r.rect(PANEL.x + 4, top, PANEL.width - 8, height, woodsOf(r.theme).shades[0], { radius: 8 });
   const xs = piece.cells.map((cell) => cell.x);
   const ys = piece.cells.map((cell) => cell.y);
   const middleX = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -237,28 +240,32 @@ const GROUP_EXAMPLE = [[0, 0], [1, 0], [1, 1], [2, 1], [3, 1]] as const;
 function drawPanel(r: Renderer, state: Readonly<CascadeState>): void {
   const { theme } = r;
   const cx = PANEL.x + PANEL.width / 2;
+  // A card of the paper of the theme: the small tiles on it are those of the well.
+  r.rect(PANEL.x, 6, PANEL.width, WELL.height + 5, woodsOf(theme).shades[1], { radius: 10 });
+  r.rect(PANEL.x, 3, PANEL.width, WELL.height + 5, theme.borderStrong, { radius: 10 });
+  r.rect(PANEL.x, 1, PANEL.width, WELL.height + 5, theme.raised, { radius: 10 });
   const caption = (value: string, y: number) => r.text(value, cx, y, 13, theme.textSecondary);
   const figure = (value: string, y: number) => r.text(value, cx, y, 22, theme.text, { weight: 'bold' });
 
-  caption('Suivante', 16);
+  caption(texts.next, 16);
   drawNext(r, state.next, 28, 84);
-  caption(state.calm ? 'Rythme' : 'Niveau', 136);
-  figure(state.calm ? 'Calme' : String(state.level), 158);
-  caption('Chaîne max.', 192);
+  caption(state.calm ? texts.pace.label : texts.level, 136);
+  figure(state.calm ? texts.calm : String(state.level), 158);
+  caption(texts.best, 192);
   figure(state.bestChain > 0 ? `×${state.bestChain}` : '–', 214);
 
   // Reminder of the two ways to clear.
   r.line(PANEL.x + 8, 244, PANEL.x + PANEL.width - 8, 244, 1.5, theme.border);
-  r.text('Pour effacer', cx, 264, 13, theme.text, { weight: 'bold' });
+  r.text(texts.toClear, cx, 264, 13, theme.text, { weight: 'bold' });
   const mini = 11;
   for (let i = 0; i < COLUMNS; i++) {
     r.rect(cx + (i - COLUMNS / 2) * mini + 0.5, 286, mini - 1, mini - 1, theme.textMuted, { radius: 2 });
   }
-  caption('ligne pleine', 312);
+  caption(texts.fullRow, 312);
   const size = 21;
   for (const [x, y] of GROUP_EXAMPLE) drawTile(r, 'leaf', cx + (x - 1.5) * size, 350 + y * size, size);
-  caption('5 pareils', 396);
-  caption('côte à côte', 412);
+  caption(texts.same, 396);
+  caption(texts.side, 412);
 }
 
 function drawIcon(r: Renderer, id: ButtonId, cx: number, cy: number, color: Color): void {
@@ -291,16 +298,16 @@ function drawIcon(r: Renderer, id: ButtonId, cx: number, cy: number, color: Colo
 
 function drawButton(r: Renderer, button: Button, held: boolean): void {
   const { theme } = r;
-  const { x, y, width, height } = button;
-  r.rect(x, y, width, height, held ? theme.accent : theme.raised, { radius: 12 });
-  r.rect(x, y, width, height, held ? theme.accent : theme.borderStrong, { radius: 12, stroke: 1.5 });
-  const color = held ? theme.accentText : theme.text;
-  drawIcon(r, button.id, x + width / 2, y + 24, color);
-  r.text(button.label, x + width / 2, y + 50, 13, color);
+  const { x, width } = button;
+  const middle = drawIvory(r, button, 'ready', held, false, 14);
+  const color = buttonInk(theme, 'ready');
+  drawIcon(r, button.id, x + width / 2, middle - 7, color);
+  r.text(button.label, x + width / 2, middle + 18, 13, color);
 }
 
 export function drawGame(r: Renderer, state: Readonly<CascadeState>, isHeld: (button: ButtonId) => boolean): void {
-  r.clear();
+  // The table shows only between the well, the card and the buttons: too little for its planks.
+  r.clear(woodsOf(r.theme).planks[0]);
   drawWell(r);
   if (state.piece) drawShadow(r, state, state.piece);
   if (state.drop) drawTrail(r, state.drop);

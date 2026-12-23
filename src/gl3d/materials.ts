@@ -43,6 +43,9 @@ const surfaces = {
   skin: { gloss: 0.12, sharpness: 30, leaf: 0.25 },
   fur: { gloss: 0.05, sharpness: 20, sheen: 0.5, grain: 'fine', amount: 0.25 },
   straw: { gloss: 0, sharpness: 1, sheen: 0.3, grain: 'straw', amount: 0.34 },
+  sail: { gloss: 0, sharpness: 1, sheen: 0.1, leaf: 0.95, grain: 'fine', amount: 0.14, scale: 0.6 },
+  rubber: { gloss: 0.16, sharpness: 26 },
+  glass: { gloss: 1, sharpness: 300 },
 } satisfies Record<string, Surface>;
 
 export type Material = keyof typeof surfaces;

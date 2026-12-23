@@ -1,8 +1,9 @@
 // The ratings of the player: stars and comment on the page of a game, the invitation after a round, the catalogue.
 import type { Page } from '@playwright/test';
-import playAligne4 from '../src/games/aligne-4/play.e2e';
-import { Driver } from './driver';
+import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
+import { fullRounds } from './games';
+import { WITNESS } from './selection';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const star = (page: Page, count: number) => page.getByRole('radio', { name: `${count} ${count === 1 ? 'étoile' : 'étoiles'} sur 5`, exact: true });
@@ -15,6 +16,8 @@ test.describe('ratings on a phone', () => {
   test('rates by touch, keeps the text as text, and sorts the catalogue', async ({ page }) => {
     const driver = new Driver(page, 'phone', 'serpent');
     await page.goto('./#/jeu/serpent');
+    await expect(button(page, 'Noter ce jeu')).toBeVisible();
+    await settled(page);
     await button(page, 'Noter ce jeu').tap();
     for (const count of [1, 2, 3, 4, 5]) {
       const box = (await star(page, count).boundingBox())!;
@@ -39,8 +42,10 @@ test.describe('ratings on a phone', () => {
     await page.reload();
     await expect(shown).toBeVisible();
     await page.goto('./');
-    await expect(page.locator('a.card[href="#/jeu/serpent"]')).toContainText('Ma note : 3 étoiles sur 5');
-    await page.getByLabel('Trier par').selectOption({ label: 'Mes notes' });
+    await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('Ma note : 3 étoiles sur 5');
+    await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await settled(page);
+    await page.getByRole('radio', { name: 'Mes notes', exact: true }).check();
     await expect(page.locator('a.card h3').first()).toHaveText('Serpent');
     await driver.expectNoOverflow('catalogue with a rating');
   });
@@ -48,9 +53,9 @@ test.describe('ratings on a phone', () => {
   test('invites after a round, and never again after a refusal', async ({ page }) => {
     // Two or three full rounds.
     test.setTimeout(180_000);
-    const driver = new Driver(page, 'phone', 'aligne-4');
+    const driver = new Driver(page, 'phone', WITNESS);
     const invitation = page.locator('.rating-invitation');
-    const play = () => playAligne4({
+    const play = () => fullRounds.get(WITNESS)!({
       page,
       status: driver.status,
       choose: (label) => driver.choose(label),
@@ -60,6 +65,7 @@ test.describe('ratings on a phone', () => {
       },
       tap: (x, y) => driver.tap(x, y),
       swipe: (direction) => driver.swipe(direction),
+      untilEnd: (move, times) => driver.untilEnd(move, times),
     });
     await driver.openFromCatalogue();
     await play();
@@ -70,8 +76,11 @@ test.describe('ratings on a phone', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/rating-invitation-phone.png' });
 
     // The dialog keeps what is typed when it is closed, and closes with Escape.
+    await expect(button(page, 'Noter ce jeu')).toBeVisible();
+    await settled(page);
     await button(page, 'Noter ce jeu').tap();
-    const dialog = page.getByRole('dialog', { name: 'Noter Aligne 4' });
+    const dialog = page.getByRole('dialog', { name: 'Noter Sudoku' });
+    await settled(page);
     await star(page, 2).tap();
     await driver.expectNoOverflow('rating dialog');
     await page.screenshot({ path: 'e2e-output/screenshots/rating-dialog-phone.png' });
@@ -80,6 +89,7 @@ test.describe('ratings on a phone', () => {
     await expect(button(page, 'Noter ce jeu')).toBeFocused();
     expect(JSON.parse((await stored(page)) ?? '{}').ratings ?? {}).toEqual({});
 
+    await settled(page);
     await button(page, 'Non merci').tap();
     await expect(button(page, 'Non merci')).toHaveCount(0);
     await page.reload();
@@ -127,6 +137,8 @@ test.describe('ratings on a desktop', () => {
     await expect(button(page, 'Noter ce jeu')).toBeVisible();
     const other = await context.newPage();
     await other.goto('./#/jeu/reversi');
+    await expect(button(other, 'Noter ce jeu')).toBeVisible();
+    await settled(other);
     await button(other, 'Noter ce jeu').click();
     await star(other, 5).check();
     await button(other, 'Enregistrer').click();
@@ -138,11 +150,13 @@ test.describe('ratings on a desktop', () => {
       Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } });
     });
     await page.goto('./#/jeu/reversi');
+    await expect(button(page, 'Noter ce jeu')).toBeVisible();
+    await settled(page);
     await button(page, 'Noter ce jeu').click();
     await star(page, 5).check();
     await button(page, 'Enregistrer').click();
     await expect(page.getByText('il sera perdu à la fermeture de la page')).toBeVisible();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).click();
-    await expect(page.locator('a.card[href="#/jeu/reversi"]')).toContainText('5 étoiles sur 5');
+    await expect(page.locator('a.card[href="#/jeu/reversi"]').first()).toContainText('5 étoiles sur 5');
   });
 });

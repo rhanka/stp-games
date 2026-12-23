@@ -219,330 +219,73 @@ form {
   font-size: 0.875rem;
 }
 
-/* Round */
-
-.play,
-.play-body {
-  height: 100vh;
-  height: 100dvh;
-}
-
-.play-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--st-foundation-spacing-2);
-  padding: max(var(--st-foundation-spacing-2), env(safe-area-inset-top)) max(var(--st-foundation-spacing-3), env(safe-area-inset-right))
-    max(var(--st-foundation-spacing-3), env(safe-area-inset-bottom)) max(var(--st-foundation-spacing-3), env(safe-area-inset-left));
-}
-
-.play-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--st-foundation-spacing-3);
-  min-height: 3rem;
-}
-
-.play-bar h1 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 1.125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.score {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* Constant height, three lines on a phone: a longer text must not resize the canvas during a round. */
-.message {
-  display: grid;
-  flex: none;
-  align-content: safe center;
-  height: 3.9em;
-  overflow: auto;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.hint,
-.keys {
+.hint {
   color: var(--st-semantic-text-secondary);
 }
 
-.step {
-  font-weight: 600;
-}
-
-.keys {
-  display: none;
-}
-
-@media (min-width: 40rem) {
-  .message {
-    height: 2.6em;
-  }
-
-  .keys {
-    display: block;
-  }
-}
-
-.stage {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.stage canvas,
-.board {
-  grid-area: 1 / 1;
-}
-
-/* The box of the game. The canvas under it gets the touches. */
-.board {
-  position: relative;
-  pointer-events: none;
-}
-
-/* The buttons of a view that turns, in the room that the box leaves. `placeBoard` gives the place of both. */
-.stage-placed {
-  place-items: start;
-}
-
-.stage-placed > :is(canvas, .board, .stage-controls) {
-  position: relative;
-}
-
-.stage-controls {
-  grid-area: 1 / 1;
-  width: max-content;
-  height: max-content;
-  pointer-events: none;
-}
-
-.stage-controls .button {
-  pointer-events: auto;
-}
-
-/* A scene is drawn on the whole screen, behind the rest of the page. The box of the game stays where it was. */
-.play-body:has(.stage-solid) {
-  position: relative;
-  isolation: isolate;
-}
-
-.stage-solid {
-  pointer-events: none;
-}
-
-.stage.stage-solid canvas {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  pointer-events: auto;
-}
-
-/* Texts and buttons of the page keep a ground of their own over the scene, in both themes. */
-.play-body:has(.stage-solid) > :is(.play-bar, .message, .round-notice, .end, .end-actions) {
-  padding-inline: var(--st-foundation-spacing-3);
-  border-radius: var(--st-radius-lg);
-  background: color-mix(in srgb, var(--st-semantic-surface-raised) 92%, transparent);
-}
-
-.play-body:has(.stage-solid) > .round-notice:empty {
-  background: none;
-}
-
-.play-body:has(.stage-solid) > :is(.end, .end-actions) {
-  padding-block: var(--st-foundation-spacing-2);
-}
-
-/* Only with `?mesure` in the address. */
-.measure {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  margin: 0;
-  padding: 2px 8px;
-  background: var(--st-semantic-surface-raised);
-  color: var(--st-semantic-text-primary);
-  font-size: 12px;
-  pointer-events: none;
-}
-
-/* What a tutorial step points at. The light edges keep it visible on any colour of the game. */
-.target {
-  position: absolute;
-  border: 3px solid var(--st-semantic-action-primary);
-  border-radius: var(--st-radius-md);
-  box-shadow: 0 0 0 2px var(--st-semantic-surface-default), inset 0 0 0 2px var(--st-semantic-surface-default);
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .target {
-    animation: target 1s var(--st-motion-easing) infinite alternate;
-  }
-}
-
-@keyframes target {
-  to {
-    transform: scale(0.94);
-  }
-}
-
-/* Under the canvas. Every place stays reserved, so that nothing moves when a control comes or goes. */
-.view-controls {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  gap: var(--st-foundation-spacing-2);
-}
-
-.stage-column .view-controls {
-  flex-direction: column;
-}
-
-.view-controls .button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  outline-offset: -3px; /* the stage cuts what goes over its sides */
-  padding-inline: var(--st-foundation-spacing-3);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.view-controls svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.view-controls .view-off {
-  visibility: hidden;
-  opacity: 0;
-}
-
-.view-base {
-  transition: opacity 160ms, visibility 160ms;
-}
-
-.view-switch {
-  gap: 0.35em;
-  color: var(--st-semantic-text-secondary);
-}
-
-.view-switch .view-shown {
-  color: var(--st-semantic-text-primary);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-
-/* Over the top of the board: it must not resize the canvas, and the game under it still gets the touches. */
-.view-news {
-  position: absolute;
-  inset: var(--st-foundation-spacing-2) var(--st-foundation-spacing-2) auto;
-  pointer-events: none;
-}
-
-.view-news p {
-  padding: var(--st-foundation-spacing-3);
-  border: 1px solid var(--st-semantic-feedback-warning);
-  border-radius: var(--st-radius-md);
-  background: var(--st-semantic-surface-raised);
-  box-shadow: var(--st-shadow-floating);
-  text-align: center;
-}
-
-.stage canvas {
-  display: block;
-  border-radius: var(--st-radius-lg);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.stage canvas:focus-visible {
-  outline-offset: -2px;
-}
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--st-foundation-z-modal);
-  display: grid;
-  place-items: center;
-  padding: var(--st-foundation-spacing-4);
-  overflow: auto;
-  background: var(--st-semantic-surface-overlay);
-}
-
-.panel {
-  display: grid;
-  gap: var(--st-foundation-spacing-3);
-  width: min(22rem, 100%);
-  padding: var(--st-foundation-spacing-6);
-  border-radius: var(--st-radius-lg);
-  background: var(--st-semantic-surface-raised);
-  box-shadow: var(--st-shadow-floating);
-}
-
-.panel summary,
 .install summary {
   min-height: 2.75rem;
   line-height: 2.75rem;
   cursor: pointer;
 }
 
-.end {
-  display: grid;
-  justify-items: center;
-  gap: var(--st-foundation-spacing-2);
-  padding-top: var(--st-foundation-spacing-2);
-  text-align: center;
-}
-
-.panel:focus,
-.end:focus {
-  outline: none;
-}
-
-.end h2 {
-  font-size: 1.25rem;
-}
-
-.actions,
-.end-actions {
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--st-foundation-spacing-2);
-}
-
-.end-actions {
-  justify-content: center;
-}
-
-.end-actions .button {
-  padding-inline: var(--st-foundation-spacing-3);
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
   }
+}
+
+/*
+ * The pages for the adults, the time that is up and the rules: a sheet of paper in a frame of wood, on the wall of the room (theme/scenery.css), as a
+ * flat board is a tray on the table (theme/round.css).
+ */
+.page {
+  /* A phone held flat can have a notch on either side: the frame, .55rem wide, stays clear of it, and the page in the middle. */
+  width: calc(100% - 2 * max(1rem, env(safe-area-inset-left) + .75rem, env(safe-area-inset-right) + .75rem));
+  max-width: 44rem;
+  margin: max(1.25rem, env(safe-area-inset-top) + .75rem) auto max(2.5rem, env(safe-area-inset-bottom) + .75rem);
+  padding: var(--st-foundation-spacing-4) var(--st-foundation-spacing-4) var(--st-foundation-spacing-8);
+  border-radius: .625rem;
+  background: var(--st-semantic-surface-default);
+  box-shadow:
+    inset 0 3px 5px var(--st-semantic-game-frame-shade),
+    0 0 0 1.5px var(--st-semantic-game-frame-edge),
+    0 1.5px 0 7px var(--st-semantic-game-frame-face),
+    0 0 0 8.5px var(--st-semantic-game-frame-light),
+    0 4px 0 8.5px var(--st-semantic-game-frame-edge),
+    0 14px 20px 4px var(--st-semantic-game-drop);
+}
+
+.page > :not(:first-child):is(h1) {
+  margin-top: var(--st-foundation-spacing-4);
+}
+
+.page > h2 {
+  padding-top: var(--st-foundation-spacing-4);
+  border-top: 2px solid var(--st-semantic-border-subtle);
+}
+
+/* The buttons and the fields of these pages are those of the rounds: of ivory and brass, on their edge, and hollows. */
+.page .button {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 3px 0 var(--st-semantic-game-ivory-edge), 0 6px 8px var(--st-semantic-game-drop);
+}
+
+.page .button-primary {
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-brass-edge), 0 3px 0 var(--st-semantic-game-brass-edge), 0 6px 8px var(--st-semantic-game-drop);
+}
+
+.page .button:not([aria-disabled='true']):active {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring);
+}
+
+.page :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  box-shadow: inset 0 2px 4px var(--st-semantic-game-drop);
 }

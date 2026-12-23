@@ -1,63 +1,19 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
-import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
+import { bake } from './bake';
 import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
 import { EVENING, GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
 import { eyeOf, headingOf, widen } from './renderer';
 import { lathe } from './shapes';
+import { setup, VIEW } from './testContext';
 import type { MutableVec3, Renderer3D, SceneLook } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/**
- * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
- * A program whose source contains `broken` does not link.
- */
-function fakeContext(broken?: string) {
-  const calls: { name: string; args: unknown[] }[] = [];
-  let created = 0;
-  const sources = new Map<unknown, string>();
-  const gl = new Proxy({}, {
-    get: (_, key) => {
-      const name = String(key);
-      if (/^[A-Z0-9_]+$/.test(name)) return name === 'COLOR_BUFFER_BIT' ? 1 : name === 'DEPTH_BUFFER_BIT' ? 2 : name;
-      return (...args: unknown[]) => {
-        calls.push({ name, args });
-        if (name === 'isContextLost') return false;
-        if (name === 'getExtension') return null;
-        if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
-        if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
-        if (name === 'shaderSource') sources.set(args[0], args[1] as string);
-        if (name === 'attachShader') sources.set(args[0], (sources.get(args[0]) ?? '') + sources.get(args[1]));
-        if (name === 'getProgramParameter') return broken === undefined || !sources.get(args[0])!.includes(broken);
-        return name.startsWith('create') ? { id: `${name}${created++}` } : true;
-      };
-    },
-  });
-  return { gl, calls, sources };
-}
-
-const VIEW = { width: 100, height: 200 };
 const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, width: 100, height: 150 } });
-
-function setup(scene: boolean, broken?: string) {
-  const { gl, calls, sources } = fakeContext(broken);
-  const onSimple = vi.fn();
-  const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
-  const getContext = vi.fn(() => gl);
-  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
-  const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: VIEW, theme: testTheme, reducedMotion: false, scene, onLost: () => {}, onRestore: () => {}, onSimple,
-  });
-  renderer.resize(100, 200, 2);
-  const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));
-  return { calls, canvas, getContext, named, onSimple, renderer, sources };
-}
-
 const flat = (r: Renderer) => r.rect(0, 0, 10, 10, testTheme.accent);
 const draw = (look?: SceneLook) => (r3: Renderer3D) => {
   r3.begin(camera, look);
@@ -67,6 +23,7 @@ const draw = (look?: SceneLook) => (r3: Renderer3D) => {
   r3.sphere(0, 1, 0, 1, [1, 1, 1, 0.5]);
 };
 const solid = draw();
+const LAMP = { at: [1, 2, 3], color: [1, 0.5, 0.2], reach: 0.5 } as const;
 /** Part of the lit fragment shader only. */
 const LIGHTS = 'uniform vec3 keyColor';
 
@@ -99,6 +56,19 @@ it('follows a new logical size', () => {
   calls.length = 0;
   renderer.frame(flat, solid);
   expect(named('viewport').map(({ args }) => args).slice(-3)).toEqual([[0, 0, 200, 200], [0, 50, 100, 150], [0, 0, 200, 200]]);
+});
+
+it('keeps the pixels of its canvas when only a 2D view is shown', () => {
+  const { renderer, canvas } = setup(true);
+  renderer.resize(1000, 800, 2);
+  renderer.frame(flat, solid);
+  const size = [canvas.width, canvas.height];
+  expect(size[0]).toBeLessThan(2000);
+  renderer.frame(flat);
+  expect([canvas.width, canvas.height]).toEqual(size);
+  renderer.setImage('auto');
+  renderer.frame(flat, solid);
+  expect([canvas.width, canvas.height]).toEqual(size);
 });
 
 it('gives the 2D renderer its state back', () => {
@@ -195,7 +165,7 @@ it('builds its programs and buffers again after a lost context', () => {
 });
 
 it('sets every uniform that its shaders declare, with the right type, whatever the look', () => {
-  for (const look of [undefined, { mood: GOLDEN }, { light: [1, 1, 0], fog: { near: 5, far: 9 } }] satisfies (SceneLook | undefined)[]) {
+  for (const look of [undefined, { mood: GOLDEN }, { light: [1, 1, 0], fog: { near: 5, far: 9 } }, { lamps: [LAMP, LAMP] }] satisfies (SceneLook | undefined)[]) {
     for (const broken of [undefined, LIGHTS]) {
       const { calls, named, renderer, sources } = setup(true, broken);
       calls.length = 0;
@@ -209,7 +179,7 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
           if (!name.startsWith('uniform') || !at || at.program !== program) return [];
           expect(args.slice(1).flat().every((value) => typeof value !== 'number' || Number.isFinite(value))).toBe(true);
           const type = {
-            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4', uniform4fv: 'vec4',
+            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform3fv: 'vec3', uniform4f: 'vec4', uniform4fv: 'vec4',
           }[name];
           return [`${type} ${at.uniform}`];
         });
@@ -217,6 +187,119 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
       }
     }
   }
+});
+
+describe('a scene with models', () => {
+  const look = { shadows: 0, stage: { min: [-4, -1, -4] as const, max: [4, 3, 4] as const }, lamps: [{ at: [0, 0, 0] as [number, number, number], color: [1, 1, 1] as const, reach: 1 }] };
+  const scenery = vi.fn((r3: Renderer3D) => {
+    r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
+    r3.sphere(0, 1, 0, 1, testTheme.accent);
+  });
+  const scene = (at = 0, state = 0) => (r3: Renderer3D) => {
+    r3.begin(camera, look);
+    r3.still('scenery', bake, scenery, state);
+    r3.push();
+    r3.translate(at, 0, 0);
+    r3.still('cart', bake, (r) => r.box(0, 0, 0, 1, 1, 1, testTheme.accent));
+    r3.pop();
+    r3.sphere(at, 0, 0, 1, testTheme.accent);
+    r3.shadow(at, 0, 0, 1, 1);
+    r3.halo(at, 0, 0, 1, testTheme.accent);
+  };
+  const start = () => {
+    scenery.mockClear();
+    look.shadows = 0;
+    const test = setup(true);
+    /** The draw calls of a frame: how many triangles each. */
+    const frame = (at?: number, state?: number) => {
+      test.calls.length = 0;
+      test.renderer.frame(flat, scene(at, state));
+      return test.named('drawElementsInstanced').map(({ args }) => [args[2], args[1] as number / 3, args[4]]);
+    };
+    return { ...test, frame };
+  };
+  const MODELS = [['UNSIGNED_INT', 44 + 196, 1], ['UNSIGNED_INT', 44, 1]];
+  const OTHERS = [['UNSIGNED_SHORT', 196, 1], ['UNSIGNED_SHORT', 2, 2]];
+
+  it('draws each of them by one call, and their shadows alone, once', () => {
+    const { frame } = start();
+    expect(frame()).toEqual([...MODELS, ...MODELS, ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    expect(frame(1)).toEqual([...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    look.shadows = 1;
+    // The cart throws its shadow from another place; the shadows of the scenery are copied from their own maps.
+    expect(frame(1)).toEqual([MODELS[1], MODELS[1], ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    expect(frame(2)).toHaveLength(4);
+    expect(scenery).toHaveBeenCalledOnce();
+  });
+
+  it('draws the shadows of the scenery again when it is another one, and keeps them for the next moves', () => {
+    const { frame, named } = start();
+    frame();
+    expect(named('blitFramebuffer').map(({ args }) => [args[2], args[8]])).toEqual([[1024, 2], [256, 1]]);
+    // Into the maps of the scenery, then into those that the scene reads.
+    expect(named('clear').map(({ args }) => args)).toEqual([[2], [1], [3]]);
+    expect(frame(0, 1).slice(0, 4)).toEqual([...MODELS, ...MODELS]);
+    look.shadows = 1;
+    expect(frame(3, 1).slice(0, 3)).toEqual([MODELS[1], MODELS[1], OTHERS[0]]);
+    expect(named('blitFramebuffer')).toHaveLength(2);
+    expect(named('createFramebuffer')).toEqual([]);
+  });
+
+  it('forgets the models and the meshes of another set, and none in ten rounds of the same one', () => {
+    const { named, renderer, calls } = setup(true);
+    const cone = lathe([[1, 0], [0, 1]], 5);
+    const drawn = vi.fn((r: Renderer3D) => r.box(0, 0, 0, 1, 1, 1, testTheme.accent));
+    const looks = Object.fromEntries(['island', 'moon'].map((set) => [set, { ...look, set }]));
+    /** Each round brings new functions, as a game that begins again. */
+    const round = (set: string, at: number) => renderer.frame(flat, (r3: Renderer3D) => {
+      r3.begin(camera, looks[set]);
+      r3.still('scenery', bake, (r) => drawn(r));
+      r3.mesh(cone, at, 0, 0, testTheme.accent);
+      r3.mesh(cone, at, 0, 0, [1, 1, 1, 0.5]);
+    });
+    const left = (kind: string) => named(`create${kind}`).length - named(`delete${kind}`).length;
+    round('island', 0);
+    const [buffers, arrays] = [left('Buffer'), left('VertexArray')];
+    for (let i = 1; i < 10; i++) round('island', i);
+    expect([left('Buffer'), left('VertexArray')]).toEqual([buffers, arrays]);
+    expect(drawn).toHaveBeenCalledOnce();
+    round('moon', 0);
+    expect(drawn).toHaveBeenCalledTimes(2);
+    expect([left('Buffer'), left('VertexArray')]).toEqual([buffers, arrays]);
+    calls.length = 0;
+    round('moon', 0);
+    expect(named('drawElementsInstanced')).toEqual([]);
+    renderer.dispose();
+  });
+
+  it('makes a model again for another state only, and frees the old one', () => {
+    const { frame, named } = start();
+    frame();
+    expect(frame(0, 1)).toHaveLength(4 + 4);
+    expect(scenery).toHaveBeenCalledTimes(2);
+    expect(named('deleteBuffer')).toHaveLength(3);
+    expect(named('deleteVertexArray')).toHaveLength(1);
+    expect(frame(1, 1)).toHaveLength(4);
+    expect(scenery).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the discs where the real shadows are, and draws again when a lamp changes', () => {
+    const { frame, named } = start();
+    frame();
+    expect(named('uniform1f').find(({ args }) => (args[0] as { uniform: string }).uniform === 'mapped')!.args[1]).toBe(0);
+    expect(frame()).toEqual([]);
+    look.lamps[0].at[1] = 2;
+    expect(frame()).toHaveLength(4);
+  });
+
+  it('shows them again after a lost context, without drawing them again', () => {
+    const { canvas, frame, named } = start();
+    frame();
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(named('bufferData').filter(({ args }) => args[2] === 'STATIC_DRAW').length).toBeGreaterThanOrEqual(6);
+    expect(frame(1)).toHaveLength(8);
+    expect(scenery).toHaveBeenCalledOnce();
+  });
 });
 
 it.each([
@@ -236,6 +319,26 @@ it.each([
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   expect(onSimple).toHaveBeenCalledOnce();
   expect(setup(true).onSimple).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the depths', (args: unknown[]) => args[2] === 'DEPTH_COMPONENT24', 1],
+  ['the heights', (args: unknown[]) => args[2] === 'R8', 2],
+  ['the grain, after both maps', (args: unknown[]) => args[2] === 'RGB8', 3],
+])('leaves no object behind when the memory ends at %s, and draws without the maps', (_, when, textures) => {
+  const { calls, named, onSimple, renderer } = setup(true, undefined, { call: 'texStorage2D', when });
+  expect(onSimple).toHaveBeenCalledOnce();
+  expect(named('createTexture')).toHaveLength(textures + 1); // with the one of the texts
+  const left = (kind: string) => named(`create${kind}`).length - named(`delete${kind}`).filter(({ args }) => args[0]).length;
+  expect(['Program', 'Texture', 'Framebuffer'].map(left)).toEqual([3, 1, 0]);
+  expect(named('activeTexture').at(-1)!.args).toEqual(['TEXTURE0']); // where the 2D renderer binds its texts
+
+  calls.length = 0;
+  renderer.frame(flat, solid);
+  expect(named('bindFramebuffer')).toEqual([]);
+  expect(named('drawElementsInstanced', 'drawArrays').map(({ args }) => args.at(-1))).toEqual([2, 1, 1, 6]);
+  renderer.dispose();
+  expect(['Program', 'Buffer', 'VertexArray'].map((kind) => named(`delete${kind}`).length > 0)).toEqual([true, true, true]);
 });
 
 it('finds the eye in the matrices of a camera', () => {
@@ -291,6 +394,30 @@ it('does not draw a frame that is equal to the last one', () => {
   }
 });
 
+it('follows a background and a fog written again in the same look, down to the backdrop', () => {
+  const { calls, named, renderer } = setup(true);
+  const background: [number, number, number, number] = [0.2, 0.4, 0.6, 1];
+  const fog = { near: 5, far: 9 };
+  const look: SceneLook = { background, fog };
+  const middle = () => {
+    calls.length = 0;
+    renderer.frame(flat, (r3) => {
+      r3.begin(camera, look);
+      r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
+    });
+    return named('uniform3f').findLast(({ args }) => (args[0] as { uniform?: string }).uniform === 'backMiddle')?.args.slice(1) as number[] | undefined;
+  };
+  const day = middle()!;
+  expect(middle()).toBeUndefined(); // the same frame is not drawn again
+  background[0] = 0.8;
+  const dusk = middle()!;
+  expect(dusk[0]).toBeGreaterThan(day[0] + 0.5);
+  expect(dusk.slice(1)).toEqual(day.slice(1));
+  fog.far = 7;
+  expect(middle()).toEqual(dusk);
+  expect(middle()).toBeUndefined();
+});
+
 it('always draws without a scene, and draws every shape when they do not fit in one batch', () => {
   const { calls, named, renderer } = setup(true);
   const many = (r: Renderer) => {
@@ -342,6 +469,63 @@ it('goes down one quality when the frames are slow: fewer pixels, then no maps a
   const mapped = named('uniform1f').filter(({ args }) => (args[0] as { uniform?: string } | undefined)?.uniform === 'mapped');
   expect(mapped.map(({ args }) => args[1])).toEqual([0]);
   play(100);
+  expect(canvas.width).toBe(125);
+  expect(onSimple).not.toHaveBeenCalled();
+});
+
+it('gets its quality back at the start of the next round of the same view, never before', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  const { canvas, named, renderer, sources } = setup(true);
+  const play = (frames: number, each: number) => {
+    for (let i = 0; i < frames; i++) {
+      now += each;
+      renderer.frame(flat, (r3) => {
+        r3.begin(camera);
+        r3.box(now, 0, 0, 1, 1, 1, testTheme.accent);
+      });
+    }
+  };
+  const programs = () => named('createProgram').length - named('deleteProgram').length;
+  const first = programs();
+  renderer.newRound();
+  play(100, 30);
+  expect([renderer.level, canvas.width]).toEqual(['low', 125]);
+  play(400, 16);
+  expect(renderer.level).toBe('low');
+  now += 20_000; // the end panel
+  renderer.newRound();
+  expect([renderer.level, canvas.width]).toEqual(['high', 200]);
+  expect([...sources.values()].findLast((source) => source.includes('keyColor'))).toContain('#define TAPS 8');
+  expect(programs()).toBe(first);
+  play(400, 16);
+  expect(renderer.level).toBe('high');
+});
+
+it('leaves the lights and the materials on a device far too slow, without a word: the third frame has the plain colours', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+  const { calls, canvas, named, onSimple, renderer, sources } = setup(true);
+  const play = () => {
+    calls.length = 0;
+    now += 1500;
+    renderer.frame(flat, (r3) => {
+      r3.begin(camera);
+      r3.box(now, 0, 0, 1, 1, 1, testTheme.accent);
+    });
+    expect(named('drawElementsInstanced').length, 'something is drawn at each frame').toBeGreaterThan(0);
+  };
+  play();
+  play();
+  expect(canvas.width).toBe(200);
+  play();
+  expect(canvas.width).toBe(125);
+  expect(named('bindFramebuffer')).toEqual([]);
+  expect(named('shaderSource').some(({ args }) => String(args[1]).includes('keyColor'))).toBe(false);
+  expect([...sources.values()].at(-1)).toContain('uniform float ambient');
+  play();
+  expect(named('createProgram')).toEqual([]);
   expect(canvas.width).toBe(125);
   expect(onSimple).not.toHaveBeenCalled();
 });
@@ -486,4 +670,40 @@ it('stays at its quality when a phone holds the frames but has little to do', ()
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('is not ready for one more frame while the card has three to finish, and never waits for a flat view', () => {
+  const { calls, renderer } = setup(true);
+  /** Frames that the card has finished, of all those sent. */
+  let done = 0;
+  const { gl } = renderer as unknown as { gl: WebGL2RenderingContext };
+  const ends: unknown[] = [];
+  const slow = new Proxy(gl, {
+    get: (target, name) => (name === 'fenceSync' ? () => { ends.push({}); return ends.at(-1); }
+      : name === 'clientWaitSync' ? (end: unknown) => (ends.indexOf(end) < done ? 'CONDITION_SATISFIED' : 'TIMEOUT_EXPIRED') : Reflect.get(target, name)),
+  });
+  Object.assign(renderer, { gl: slow });
+  let x = 0;
+  const next = () => renderer.frame(flat, (r3) => {
+    r3.begin(camera);
+    r3.box(x++, 0, 0, 1, 1, 1, testTheme.accent);
+  });
+  for (const ready of [true, true, false]) {
+    next();
+    expect(renderer.ready()).toBe(ready);
+  }
+  done = 1;
+  expect(renderer.ready()).toBe(true);
+  // A frame that must be drawn, whatever waits: a new size, the end of the round.
+  for (let i = 0; i < 5; i++) next();
+  expect(renderer.ready()).toBe(false);
+  done = ends.length;
+  expect(renderer.ready()).toBe(true);
+  done = 0;
+  const sent = ends.length;
+  for (let i = 0; i < 5; i++) renderer.frame(flat);
+  expect(ends).toHaveLength(sent);
+  expect(renderer.ready()).toBe(true);
+  calls.length = 0;
+  renderer.dispose();
 });

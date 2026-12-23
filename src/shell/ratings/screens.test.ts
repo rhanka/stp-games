@@ -15,6 +15,7 @@ const { GameRating } = await import('./GameRating');
 const { GamePage } = await import('../GamePage');
 const { PlayScreen } = await import('../PlayScreen');
 const { Shelf } = await import('../catalogue/Shelf');
+const { SearchView } = await import('../catalogue/SearchView');
 const { preferences } = await import('../catalogue/preferences');
 
 const instance = () => ({
@@ -40,7 +41,7 @@ function round(id: string, phase: 'playing' | 'paused' | 'ended') {
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
   const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };
-  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
+  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, rank: null, onHelp: () => {}, onEasier: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
 }
 
 let entries: Map<string, string>;
@@ -126,23 +127,23 @@ it('counts the characters and says when the limit is reached', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   expect(field(fr.comment).getAttribute('maxLength')).toBe(String(MAX_COMMENT));
-  expect(text()).toContain(fr.counter(0));
+  expect(text()).toContain(fr.counter(0, MAX_COMMENT));
   await act(() => { type(fr.comment, 'x'.repeat(499)); });
-  expect(text()).toContain(fr.counter(499));
-  expect(text()).not.toContain(fr.full);
+  expect(text()).toContain(fr.counter(499, MAX_COMMENT));
+  expect(text()).not.toContain(fr.full(MAX_COMMENT));
   await act(() => { type(fr.comment, 'x'.repeat(500)); });
-  expect(text()).toContain(fr.full);
+  expect(text()).toContain(fr.full(MAX_COMMENT));
 });
 
 it('counts an emoji as the limit of the field does, and keeps all that was counted', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   await act(() => { type(fr.comment, '😀'); });
-  expect(text()).toContain(fr.counter(2));
+  expect(text()).toContain(fr.counter(2, MAX_COMMENT));
   const full = `${'x'.repeat(498)}😀`;
   await act(() => { type(fr.comment, full); });
-  expect(text()).toContain(fr.counter(500));
-  expect(text()).toContain(fr.full);
+  expect(text()).toContain(fr.counter(500, MAX_COMMENT));
+  expect(text()).toContain(fr.full(MAX_COMMENT));
   await act(() => { choose(fr.stars(3)); });
   await act(() => { submit(); });
   expect(ratings.get('a')!.comment).toBe(full);
@@ -152,7 +153,7 @@ it('asks for no personal information, next to the comment', async () => {
   await show(h(GameRating, { meta: game('a').meta }));
   await press(fr.rate);
   const described = field(fr.comment).getAttribute('aria-describedby')!.split(' ');
-  expect(all('p').filter((line) => described.includes(line.getAttribute('id')!)).map((line) => line.textContent)).toEqual([fr.personal, fr.counter(0)]);
+  expect(all('p').filter((line) => described.includes(line.getAttribute('id')!)).map((line) => line.textContent)).toEqual([fr.personal, fr.counter(0, MAX_COMMENT)]);
 });
 
 it('no longer undoes a change once another tab has changed the same rating', async () => {
@@ -195,27 +196,26 @@ it('invites at the end of a round only, without taking the focus, and once per v
     expect(text(), phase).not.toContain(fr.rate);
   }
   await show(round('once', 'ended'));
-  expect(buttons()).toEqual([fr.rate, fr.noThanks, fr.save, fr.cancel, 'Rejouer', 'Options']);
+  expect(buttons()).toEqual([fr.rate, fr.noThanks, fr.save, fr.cancel, 'Réglages', 'Rejouer']);
   expect(one('dialog').getAttribute('open')).toBeNull();
   expect(page.focused).toBe(all('section')[0]);
   await show(round('once', 'ended'));
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
-it('gives the invitation no touch for its first 0.7 s, in its place', async () => {
+it('shows the invitation at once, in its place', async () => {
   await show(round('guard', 'ended'));
   const [invitation] = all('div').filter((element) => element.getAttribute('class') === 'rating-invitation');
   expect(all('button', invitation).map((button) => button.textContent)).toContain(fr.noThanks);
-  // Hidden, not absent: a hidden element takes no touch and keeps its place. The e2e tests do not tap that early.
-  expect(css).toMatch(/\.rating-invitation \{\s*animation: rating-invitation 700ms step-end;\s*\}/);
-  expect(css).toMatch(/@keyframes rating-invitation \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/);
+  // Nothing hides it at first: the keyboard and the screen readers use it at once. settle.ts holds the late presses back.
+  expect(css).not.toContain('visibility: hidden');
 });
 
 it('never invites again after a dismissal, on a later visit either', async () => {
   await show(round('no', 'ended'));
   await press(fr.noThanks);
   expect(text()).toContain(fr.later);
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
   expect(page.focused?.getAttribute('class')).toBe('rating-invitation');
 
   // Another visit: only the device remembers.
@@ -235,7 +235,7 @@ it('never invites again after a dismissal, on a later visit either', async () =>
 it('does not invite for a game already rated', async () => {
   ratings.put('rated', { stars: 4, comment: '' });
   await show(round('rated', 'ended'));
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
 it('rates from the end panel, in a dialog that only the player opens, and undoes', async () => {
@@ -255,27 +255,31 @@ it('rates from the end panel, in a dialog that only the player opens, and undoes
   await press(fr.undo);
   expect(ratings.get('end')).toBeUndefined();
   expect(text()).toContain(fr.undone);
-  expect(buttons()).toEqual(['Rejouer', 'Options']);
+  expect(buttons()).toEqual(['Réglages', 'Rejouer']);
 });
 
 it('shows the stars on the card, sorts by them, and follows another tab', async () => {
   ratings.put('b', { stars: 2, comment: 'Secret' });
   ratings.put('c', { stars: 5, comment: '' });
   const titles = () => all('h3').map((title) => title.textContent);
-  await show(h(Shelf, { games: ['a', 'b', 'c'].map(game) }));
+  const games = ['a', 'b', 'c'].map(game);
+  await show(h(SearchView, { games }));
   expect(titles()).toEqual(['Jeu a', 'Jeu b', 'Jeu c']);
   const card = (title: string) => all('a').find((link) => link.textContent.includes(title))!.textContent;
   expect(card('Jeu a')).not.toContain(fr.mine);
   expect(card('Jeu b')).toContain(`${fr.mine} : ${fr.stars(2)}`);
   expect(text()).not.toContain('Secret');
-  expect(text()).toContain(fr.notErasedHere);
 
-  expect(one('option', fr.sort).getAttribute('value') ?? one('option', fr.sort).value).toBe('rating');
-  await act(() => { type('Trier par', 'rating'); });
+  await act(() => { choose(fr.sort); });
   expect(titles()).toEqual(['Jeu c', 'Jeu b', 'Jeu a']);
+  await show(h(Shelf, { games })); // the shelves follow the same order
+  expect(titles()).toEqual(['Jeu c', 'Jeu b', 'Jeu a']);
+  expect(text()).toContain(fr.notErasedHere);
   await press('Effacer mes choix');
+  expect(titles()).toEqual(['Jeu a', 'Jeu b', 'Jeu c']);
   expect(ratings.list()).toHaveLength(2);
-  await act(() => { type('Trier par', 'rating'); });
+  await show(h(SearchView, { games }));
+  await act(() => { choose(fr.sort); });
 
   const newValue = JSON.stringify({ version: 1, ratings: { a: { stars: 1, comment: '' } }, dismissed: [] });
   await act(() => { window.dispatchEvent(Object.assign(new Event('storage'), { key: STORAGE_KEY, newValue })); });

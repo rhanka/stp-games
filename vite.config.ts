@@ -3,6 +3,11 @@ import { defineConfig } from 'vitest/config';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
+import { gameCatalogue } from './src/shell/build/plugin.ts';
+import { shellLanguages } from './src/shell/build/languages.ts';
+import { leanShaders } from './src/shell/build/shaders.ts';
+import { leanSheets } from './src/shell/build/sheets.ts';
+import { usedVariables } from './src/shell/build/variables.ts';
 
 /** Commit and time of the commit, never the present time: the same commit gives the same build. */
 function gitVersion() {
@@ -15,16 +20,20 @@ function gitVersion() {
   }
 }
 
+const catalogue = gameCatalogue();
+
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), serviceWorker()],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
+    assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
   },
   preview: { headers: securityHeaders },
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', css: true },
+  // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
+  test: { testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true },
 });

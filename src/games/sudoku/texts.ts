@@ -1,9 +1,11 @@
 /**
- * Every text the player can read, in French and in English. The game uses `fr` for now.
+ * Every text the player can read, in French and in English.
  *
  * A status fits on one line of the shell, MAX_STATUS characters at most. An explanation fits in the hint panel
  * and a label on its button. texts.test.ts measures all of them, in both languages.
  */
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
 import type { BoxPlace, Unit } from './rules';
 import type { Level } from './techniques';
 
@@ -25,7 +27,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: {
     size: string;
     level: string;
@@ -102,7 +104,7 @@ export const fr: Texts = {
     '« Chiffre d’abord » : choisis un symbole, puis les cases où le poser. Le même bouton quitte ce mode.',
     'Notes écrit de petits symboles d’essai. Annuler revient en arrière, sans limite.',
     'Indice explique le prochain pas. C’est toi qui décides de le jouer.',
-    'Clavier : les flèches déplacent le cadre. Entrée sur une case mène aux boutons, Entrée sur un bouton le choisit. Retour arrière efface.',
+    ['', 'Clavier : les flèches déplacent le cadre. Entrée sur une case mène aux boutons, Entrée sur un bouton le choisit. Retour arrière efface.'],
   ],
   options: {
     size: 'Taille',
@@ -202,7 +204,7 @@ export const en: Texts = {
     '“Digit first”: choose a symbol, then the cells to put it in. The same button leaves this mode.',
     'Notes writes small trial symbols. Undo goes back, without limit.',
     'Hint explains the next step. You decide whether to play it.',
-    'Keyboard: arrows move the frame. Enter on a cell leads to the buttons, Enter on a button chooses it. Backspace erases.',
+    ['', 'Keyboard: arrows move the frame. Enter on a cell leads to the buttons, Enter on a button chooses it. Backspace erases.'],
   ],
   options: {
     size: 'Size',
@@ -284,5 +286,4 @@ export const en: Texts = {
   },
 };
 
-/** The language of the game. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

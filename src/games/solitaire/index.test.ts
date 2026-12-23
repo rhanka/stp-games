@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, tap, testTheme } from '../../core/testing';
-import { mix } from '../../gl/color';
+import type { GameContext, GameInstance } from '../../core/contract';
+import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, press, tap, type TestContextInit, testTheme } from '../../core/testing';
+import { contrast, mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { inkOf } from './cards';
+import { woodsOf } from '../../gl/wood';
+import { inkOf, paperOf } from './cards';
 import { createDeal } from './deals';
 import module from './index';
 import { AIM, BUTTON, buttonX, CARD, columnX, foundationX, landingOf, PITCH, placementsOf, positionOf, STOCK, stepsOf, TABLEAU_Y, TOP_Y, upY } from './layout';
@@ -14,14 +15,17 @@ import {
 } from './rules';
 import { solve } from './solver';
 import { drawScene, ICON, type Scene } from './view';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const CSS_SCALE = 336 / 360;
+/** These tests read the 2D drawing. view3d.test.ts plays the same rounds in both views. */
+const flatContext = (init: TestContextInit) => createTestContext({ ...init, options: { vue: '2d', ...init.options } });
 
 type Options = Record<string, string>;
-function start(seed: number, options: Options = {}): { game: GameInstance; state: State } {
-  const game = module.create(createTestContext({ seed, meta, options }));
-  const context = createTestContext({ seed, meta, options });
+function start(seed: number, options: Options = {}, sound?: GameContext['sound']): { game: GameInstance; state: State } {
+  const game = module.create(flatContext({ seed, meta, options, sound }));
+  const context = flatContext({ seed, meta, options });
   const state = createDeal(context.random, context.options.donne === 'gagnable' ? 'gagnable' : 'hasard', context.options.tirage === 'trois' ? 3 : 1);
   return { game, state };
 }
@@ -61,9 +65,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const picture = (game: GameInstance) => JSON.stringify(draw(game, true).calls);
 
 /** Finds the first deal and source that satisfy a condition. */
-function find(condition: (state: State, from: Source, targets: Target[]) => boolean, options: Options = {}) {
+function find(condition: (state: State, from: Source, targets: Target[]) => boolean, options: Options = {}, sound?: GameContext['sound']) {
   for (let seed = 1; seed < 400; seed++) {
-    const { game, state } = start(seed, options);
+    const { game, state } = start(seed, options, sound);
     for (let index = 0; index < 7; index++) {
       const from: Source = { pile: 'column', index, count: 1 };
       if (condition(state, from, targetsOf(state, from))) return { game, state, from, targets: targetsOf(state, from) };
@@ -120,7 +124,7 @@ describe('touch', () => {
     game.input({ type: 'pointer', phase: 'down', x, y });
     game.input({ type: 'pointer', phase: 'move', x: x + end.x - home.x, y: y + end.y - home.y });
     const outlines = draw(game).calls.flatMap((call) =>
-      call.method === 'rect' && same(call.args[4], testTheme.accent) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
+      call.method === 'rect' && same(call.args[4], woodsOf(testTheme).mark) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
     for (const target of targets as (typeof to)[]) {
       expect(outlines).toContainEqual({ x: columnX(target.index), width: target.index === to.index ? 4 : 2.5 });
     }
@@ -436,6 +440,25 @@ describe('legibility at 360 x 640', () => {
     expect(new Set(shapes.map((shape) => JSON.stringify(shape))).size).toBe(4);
   });
 
+  it.each([false, true])('shows the sign of each empty foundation on its slot, dark theme: %s', (dark) => {
+    const { shades, feltDark } = woodsOf({ dark });
+    const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+    drawScene(r, sceneOf({ ...crowded(), foundations: [0, 0, 0, 0] }));
+    const slot = mix(feltDark, [0, 0, 0, 1], shades[1][3]);
+    for (const suit of SUITS) {
+      const x = foundationX(suit);
+      const signs = r.calls.filter((call) => {
+        const area = shapeArea(call);
+        return (call.method === 'poly' || call.method === 'circle') && area!.left > x && area!.right < x + CARD.width && area!.top > TOP_Y && area!.bottom < TOP_Y + CARD.height;
+      });
+      expect(signs.length).toBeGreaterThan(0);
+      for (const call of signs) {
+        const color = call.args.find((arg) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part <= 1)) as unknown as Color;
+        expect(contrast(mix(slot, [color[0], color[1], color[2], 1], color[3]), slot)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('stays legible during a round, with the cursor, the hint and every button', () => {
     for (const tirage of ['une', 'trois']) {
       const { game, state } = start(21, { donne: 'gagnable', tirage });
@@ -508,8 +531,8 @@ describe('legibility at 360 x 640', () => {
     expect(contrast(hex(0xffffff), hex(0x767676))).toBeCloseTo(4.54, 1);
     for (const theme of [testTheme, dark]) {
       const name = theme.dark ? 'dark' : 'light';
-      expect(contrast(inkOf(theme, cardOf(1, 5)), theme.raised), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(inkOf(theme, cardOf(0, 5)), theme.raised), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(1, 5)), paperOf(theme)), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(0, 5)), paperOf(theme)), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.textMuted, theme.raised), `quiet button, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.accentText, theme.accent), `strong button, ${name}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -538,5 +561,66 @@ describe('legibility at 360 x 640', () => {
     for (const text of ['Valet de carreau sur dame de trèfle ?', 'Pas de place pour : valet de carreau', 'Colonne 3, 12 cartes : dame de carreau', 'Carte retournée : valet de carreau']) {
       expect(text.length, text).toBeLessThanOrEqual(38);
     }
+  });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
+});
+
+describe('sounds', () => {
+  it('gives one sound to a card that moves, to one that joins its family and to a refusal', () => {
+    const ear = createEar();
+    const { game, state } = start(11, { donne: 'gagnable' }, ear.sound);
+    expect(ear.of(() => { advance(game, 3); })).toEqual([]); // the deal
+    expect(ear.of(() => pushButton(game, 'undo'))).toEqual(['error']);
+    let current = state;
+    const heard = new Set<string>();
+    for (const move of solve(state, 3000)!) {
+      const next = play(current, move)!;
+      const ready = finishMoves(next) !== null && hiddenCount(next) === 0;
+      const effect = ready ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card';
+      const played = () => ear.of(() => {
+        playByTouch(game, current, move, false);
+        advance(game, 1);
+      });
+      expect(played(), move.type).toEqual([effect]);
+      if (heard.size === 0) {
+        expect(ear.of(() => pushButton(game, 'undo'))).toEqual(['card']);
+        played();
+      }
+      heard.add(effect);
+      current = next;
+      if (ready) break;
+    }
+    expect([...heard].sort()).toEqual(['card', 'pickup', 'step']);
+  });
+
+  it('plays the automatic finish as one movement', () => {
+    const ear = createEar();
+    const { game, state } = start(21, { donne: 'gagnable' }, ear.sound);
+    let current = state;
+    let last: string[] = [];
+    for (const move of solve(state, 3000)!) {
+      if (finishMoves(current)) break;
+      last = ear.of(() => playByTouch(game, current, move, false));
+      current = play(current, move)!;
+    }
+    expect(last).toEqual(['step']);
+    expect(ear.of(() => {
+      pushButton(game, 'middle');
+      advance(game, 60);
+    })).toEqual(['card']);
+    expect(game.outcome.value?.result).toBe('won');
+  });
+
+  it('refuses a card without a place, tapped or dragged, and says nothing when one is put back', () => {
+    const ear = createEar();
+    const none = find((_, __, targets) => targets.length === 0, {}, ear.sound);
+    const at = grip(none.state, none.from);
+    expect(ear.of(() => tap(none.game, at.x, at.y))).toEqual(['error']);
+    expect(ear.of(() => drag(none.game, at, 60, 200))).toEqual(['error']);
+    const one = find((_, __, targets) => targets.length === 1 && targets[0].pile === 'column', {}, ear.sound);
+    expect(ear.of(() => drag(one.game, grip(one.state, one.from), 4, 260))).toEqual([]);
   });
 });

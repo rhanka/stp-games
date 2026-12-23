@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { FIELD_HEIGHT, type Pad, padBox, VIEW } from './layout';
 import { createPalette } from './palette';
 import { BONUSES, PILOTS } from './rules';
 import { en, fr } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 3) => module.create(createTestContext({ seed, meta, options }));
@@ -107,7 +109,7 @@ describe.each(['2d', '3d'])('answers in %s', (vue) => {
   it('shows the countdown, the place and the lap, and leaves the help to the shell', () => {
     const game = open();
     expect(drawn(game).texts()).toEqual(expect.arrayContaining(['3', '3e', 'sur 5', 'Tour 1/3', fr.drift, fr.noBonus]));
-    expect(game.hint!.value).toBe(fr.hint);
+    expect(game.hint!.value).toBe(worded(fr.hint));
     advance(game, 5);
     expect(game.hint!.value).toBe('');
     expect(drawn(game).texts()).not.toContain(fr.go);
@@ -185,7 +187,7 @@ it('has the same texts in both languages, short enough for the status', () => {
   const shape = (value: unknown): unknown =>
     value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)])) : typeof value;
   expect(shape(en)).toEqual(shape(fr));
-  for (const texts of [fr, en]) expect(texts.hint.length).toBeLessThanOrEqual(HELP_LIMIT);
+  for (const texts of [fr, en]) for (const hint of [texts.hint].flat()) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
   for (const texts of [fr, en]) {
     const statuses = [
       ...Object.values(texts.bonuses).map(([, found]) => found), ...Object.values(texts.used), ...Object.values(texts.tricked), texts.ready,
@@ -212,4 +214,8 @@ it('updates in far less than 4 ms', () => {
   // The very longest ones are pauses of the machine, not of the game.
   expect(times[Math.floor(times.length * 0.999)]).toBeLessThan(4);
   expect(FIELD_HEIGHT).toBeLessThan(VIEW.height);
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('very-lively');
 });

@@ -1,10 +1,13 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent } from './contract';
+import { vividOf } from '../gl/vivid';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, SoundEffect } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
+import { createSession } from './session';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
+import { tied } from './words';
 
 export { STEP };
 
@@ -16,81 +19,95 @@ export interface TestContextInit {
   /** Position of a tutorial step. */
   prepared?: string;
   did?: (action: string) => void;
+  sound?: GameContext['sound'];
 }
 
-export function createTestContext({ seed = 1, meta, options = {}, prepared, did }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
+}
+
+/** The same game inside a session, as on the page: with `hands: 'one'` in the meta, it is the session that ends the touch of a finger before a key. */
+export function createInSession<G extends GameInstance>(
+  { create, meta }: { meta: GameMeta; create(ctx: GameContext): G }, { seed = 1, options = {}, prepared }: Pick<TestContextInit, 'seed' | 'options' | 'prepared'> = {},
+): G {
+  let game!: G;
+  const session = createSession({ meta, create: (ctx) => (game = create({ ...ctx, prepared })) }, { seed: () => seed });
+  session.start(options);
+  return { ...game, input: session.input, update: session.tick };
+}
+
+/** Hears what a game plays: give `sound` to its context, then ask what an action has brought. */
+export function createEar() {
+  let heard: SoundEffect[] = [];
+  return {
+    sound: ((effect) => { heard.push(effect); }) as NonNullable<GameContext['sound']>,
+    /** The effects of this action, in order. */
+    of(action: () => void): SoundEffect[] {
+      heard = [];
+      action();
+      return heard;
+    },
+  };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 
-/** Fixed copy of the light default theme, for tests only. The app reads the CSS variables. */
+/** Fixed copies of the theme of the page, for tests only: catalogue.test.ts compares them. The app reads the CSS variables. */
 export const testTheme: Theme = {
   dark: false,
-  background: hex(0xffffff),
-  surface: hex(0xf8fafc),
-  raised: hex(0xffffff),
-  inverse: hex(0x0f172a),
-  text: hex(0x0f172a),
-  textSecondary: hex(0x475569),
-  textMuted: hex(0x64748b),
-  textInverse: hex(0xffffff),
-  border: hex(0xe2e8f0),
-  borderStrong: hex(0x94a3b8),
-  accent: hex(0x0067a5),
-  accentText: hex(0xffffff),
-  success: hex(0x16a34a),
-  warning: hex(0xd97706),
-  error: hex(0xdc2626),
-  info: hex(0x2563eb),
+  background: hex(0xfbf3e3),
+  surface: hex(0xf1e4ca),
+  raised: hex(0xfffaf0),
+  inverse: hex(0x2c1a0f),
+  text: hex(0x2c1a0f),
+  textSecondary: hex(0x63432a),
+  textMuted: hex(0x75553a),
+  textInverse: hex(0xfffaf0),
+  border: hex(0xdcc79c),
+  borderStrong: hex(0x93692f),
+  accent: hex(0x8a4b0c),
+  accentText: hex(0xfffaf0),
+  success: hex(0x2c6b34),
+  warning: hex(0x8a4b0c),
+  error: hex(0xa5281b),
+  info: hex(0x1d5c86),
   pieces: [
-    hex(0x4e79a7), hex(0xf28e2b), hex(0xe15759), hex(0x76b7b2),
-    hex(0x59a14f), hex(0xedc948), hex(0xb07aa1), hex(0xff9da7),
+    hex(0x1f66a3), hex(0x7c4526), hex(0xb23a22), hex(0x1c7577),
+    hex(0x2f7a45), hex(0x9a6206), hex(0x6d4a9e), hex(0xb13468),
   ],
+  vivid: vividOf(false),
   fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
-/** A colour given in OKLCH, as the dark theme is written. */
-function oklch(lightness: number, chroma: number, hue: number): Color {
-  const a = chroma * Math.cos((hue * Math.PI) / 180);
-  const b = chroma * Math.sin((hue * Math.PI) / 180);
-  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const screen = (value: number) => {
-    const inside = Math.min(1, Math.max(0, value));
-    return inside <= 0.0031308 ? inside * 12.92 : 1.055 * inside ** (1 / 2.4) - 0.055;
-  };
-  return [
-    screen(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    screen(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    screen(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-    1,
-  ];
-}
-
-/** Fixed copy of the dark default theme, for tests only. */
+/** The same in the evening. */
 export const darkTestTheme: Theme = {
-  ...testTheme,
   dark: true,
-  background: oklch(0.15, 0.012, 250),
-  surface: oklch(0.19, 0.012, 250),
-  raised: oklch(0.21, 0.012, 250),
-  inverse: oklch(0.96, 0.005, 250),
-  text: oklch(0.96, 0.005, 250),
-  textSecondary: oklch(0.78, 0.01, 250),
-  textMuted: oklch(0.66, 0.01, 250),
-  textInverse: oklch(0.15, 0.012, 250),
-  border: oklch(0.29, 0.014, 250),
-  borderStrong: oklch(0.42, 0.016, 250),
-  accent: oklch(0.62, 0.15, 242),
-  accentText: oklch(0.17, 0.012, 250),
-  warning: oklch(0.76, 0.15, 75),
-  error: oklch(0.64, 0.19, 25),
+  background: hex(0x22150d),
+  surface: hex(0x2b1c12),
+  raised: hex(0x34241a),
+  inverse: hex(0xf8eedc),
+  text: hex(0xf8eedc),
+  textSecondary: hex(0xd3bfa1),
+  textMuted: hex(0xb59d7d),
+  textInverse: hex(0x2c1a0f),
+  border: hex(0x4a3423),
+  borderStrong: hex(0x9b7a4f),
+  accent: hex(0xf1b043),
+  accentText: hex(0x2c1a0f),
+  success: hex(0x7fc487),
+  warning: hex(0xf1b043),
+  error: hex(0xf2917f),
+  info: hex(0x8cc6ec),
   pieces: [
-    oklch(0.6, 0.08, 242), oklch(0.75, 0.14, 67), oklch(0.68, 0.16, 23), oklch(0.73, 0.09, 195),
-    oklch(0.68, 0.14, 148), oklch(0.83, 0.13, 90), oklch(0.65, 0.1, 320), oklch(0.78, 0.12, 15),
+    hex(0x6db3ea), hex(0xd1996f), hex(0xf08a72), hex(0x5fc4c4),
+    hex(0x7dc48a), hex(0xf0bd52), hex(0xb79be6), hex(0xf08db4),
   ],
+  vivid: vividOf(true),
+  fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
 type DrawMethod = 'opacity' | 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
@@ -110,8 +127,20 @@ export interface RecordingRendererInit {
   reducedMotion?: boolean;
 }
 
+const copies = new WeakMap<object, object>();
+/** The values of an object now. The same copy comes back as long as they do not change: a test can still tell a new object from a kept one. */
+function valuesOf<T extends object>(options: T): T {
+  const last = copies.get(options) as T | undefined;
+  const keys = Object.keys(options) as (keyof T)[];
+  if (last && keys.length === Object.keys(last).length && keys.every((key) => last[key] === options[key])) return last;
+  const copy = { ...options };
+  copies.set(options, copy);
+  return copy;
+}
+
 /**
- * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon.
+ * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon. Options are copied: a game may
+ * write the same object again for the next call.
  * Pass `meta.view` as `init` to get the size of a game.
  */
 export function createRecordingRenderer(init: RecordingRendererInit = {}): RecordingRenderer {
@@ -138,12 +167,12 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
     rect(...args) {
       const [x, y, width, height, color, options] = args;
       check('rect', [x, y, ...color, options?.rotation ?? 0], [width, height, options?.radius ?? 0, options?.stroke ?? 0]);
-      calls.push({ method: 'rect', args });
+      calls.push({ method: 'rect', args: options ? [x, y, width, height, color, valuesOf(options)] : args });
     },
     circle(...args) {
       const [cx, cy, radius, color, options] = args;
       check('circle', [cx, cy, ...color], [radius, options?.stroke ?? 0]);
-      calls.push({ method: 'circle', args });
+      calls.push({ method: 'circle', args: options ? [cx, cy, radius, color, valuesOf(options)] : args });
     },
     line(...args) {
       const [x1, y1, x2, y2, width, color] = args;
@@ -157,12 +186,12 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'poly', args: [[...points], color] });
     },
     text(...args) {
-      const [, x, y, size, color] = args;
+      const [value, x, y, size, color, options] = args;
       check('text', [x, y, ...color], [size]);
-      calls.push({ method: 'text', args });
+      calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
-      return [...value].length * size * (options?.weight === 'bold' ? 0.6 : 0.55);
+      return [...value].length * size * ((options?.weight ?? 'normal') === 'normal' ? 0.55 : 0.6);
     },
     texts: () => calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : [])),
     reset() {
@@ -192,6 +221,36 @@ export function tap(game: GameInstance, x: number, y: number): void {
   game.input({ type: 'pointer', phase: 'down', x, y });
   game.input({ type: 'pointer', phase: 'up', x, y });
 }
+
+/** A key, by its name. The arrows drawn on a screen or on a table are not keys: "touche une flèche du bas", "the amber arrow". */
+export const KEYS = {
+  fr: /Entrée|Espace|[Cc]lavier|Retour arrière|(?<!\p{L})(?:Maj|X)(?!\p{L})|[Tt]ouches? (?:fléchée|Début|[A-Z](?!\p{L}))|(?<!touche les |sens des )flèches(?! opposées)|[Tt]iens (?:une|les) flèche|Flèche|une flèche ou|(?<!une )flèche (?:gauche|droite|du )|La flèche du bas/u,
+  en: /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber |tap an |tap the |another |opposite )arrows?(?! point)|Arrows)\b/,
+};
+
+/**
+ * Every string of a value, however deep, and whether only a player with a keyboard reads it: the second side of a pair of src/core/words.ts,
+ * known by its keys, and all that is called `keys`. A function says nothing: give an example of what it returns.
+ */
+export function sentencesOf(value: unknown, names: RegExp = KEYS.fr, keys = false): { text: string; keys: boolean }[] {
+  if (typeof value === 'string') return [{ text: value, keys }];
+  if (Array.isArray(value)) {
+    const pair = value.length === 2 && value.every((side) => typeof side === 'string') && names.test(value[1]);
+    return value.flatMap((one, side) => sentencesOf(one, names, keys || (pair && side === 1)));
+  }
+  return value && typeof value === 'object' ? Object.entries(value).flatMap(([name, one]) => sentencesOf(one, names, keys || name === 'keys')) : [];
+}
+
+const FORMAL = /(?<!\p{L})(?:vous|votre|vos|êtes|(?:re)?dites|(?:re)?faites|(?!(?:chez|assez|nez)(?!\p{L}))\p{L}+ez)(?!\p{L})/iu;
+const LOOSE = /(?<!\u00a0)[:!?;»]|«(?!\u00a0)/;
+
+/**
+ * The French that a player must not read: "vous", unless the game is `formal`; a sign that stays apart from its word, or stuck to it, once
+ * the page has set the spaces; a space that does not break, since the page alone sets them; a key outside the texts for the keyboard.
+ */
+export const frenchFaults = (texts: unknown, { formal = false } = {}): string[] => sentencesOf(texts)
+  .filter(({ text, keys }) => (!formal && FORMAL.test(text)) || /[\u00a0\u202f]/.test(text) || LOOSE.test(tied(text)) || (!keys && KEYS.fr.test(text)))
+  .map(({ text }) => text);
 
 /** Longest French text of a tutorial step or of a hint. */
 export const HELP_LIMIT = 60;
@@ -291,4 +350,32 @@ export function checkTutorial(module: GameModule): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * Draws the same picture three times and returns the objects that only the last one gave to the renderer: colours, options, points.
+ * A frame loop should make none. It works with both renderers.
+ */
+export function freshObjects<R extends object>(renderer: R, draw: (renderer: R) => void): string[] {
+  const known = new Set<unknown>();
+  let found: string[] = [];
+  const watched = new Proxy(renderer, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        for (const arg of args) {
+          if (typeof arg !== 'object' || arg === null || known.has(arg)) continue;
+          known.add(arg);
+          found.push(`${String(name)}: ${JSON.stringify(arg)}`);
+        }
+        return value.apply(target, args) as unknown;
+      };
+    },
+  });
+  for (let frame = 0; frame < 3; frame++) {
+    found = [];
+    draw(watched);
+  }
+  return found;
 }

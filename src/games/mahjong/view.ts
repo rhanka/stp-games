@@ -1,5 +1,6 @@
 /** Colours shared by both views, the buttons, the keyboard cursor, and the 2D view. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { type Ink, type Mark, marksOf } from './art';
 import {
@@ -7,7 +8,7 @@ import {
 } from './board';
 import type { Motion, Spot } from './motion';
 import { type Board, isFree, type Round } from './rules';
-import { fr } from './texts';
+import { texts } from './texts';
 import type { Kind } from './tiles';
 
 /** Everything a view shows. */
@@ -271,7 +272,7 @@ export function drawOver(r: Renderer, scene: Scene): void {
   }
   for (const button of BUTTONS) {
     const target: Target = { type: 'button', button };
-    drawButton(r, button, round, sameTarget(pressed, target), sameTarget(cursor, target));
+    drawAction(r, button, round, sameTarget(pressed, target), sameTarget(cursor, target));
   }
 }
 
@@ -283,39 +284,35 @@ function drawCursor(r: Renderer, { x, y, width, height }: Rect): void {
 
 const isUseful = (button: Button, { history }: Board) => button !== 'undo' || history.length > 0;
 
-function drawButton(r: Renderer, button: Button, round: Round, pressed: boolean, focused: boolean): void {
+function drawAction(r: Renderer, button: Button, round: Round, pressed: boolean, focused: boolean): void {
   const { theme } = r;
-  const { x, y, width, height } = buttonRect(button);
+  const box = buttonRect(button);
+  const { x, width } = box;
   // When no pair is left, the two ways out stand out.
   const wayOut = round.stuck && button !== 'hint' && isUseful(button, round.board);
-  const filled = pressed || wayOut;
-  const color = filled ? theme.accentText : isUseful(button, round.board) ? theme.text : theme.textMuted;
-  r.rect(x, y, width, height, filled ? theme.accent : theme.raised, { radius: 10 });
-  r.rect(x, y, width, height, filled ? theme.accent : theme.borderStrong, { radius: 10, stroke: 1.5 });
-  if (pressed) r.rect(x + 3, y + 3, width - 6, height - 6, theme.accentText, { radius: 7, stroke: 1.5 });
-  if (focused) {
-    r.rect(x - 1, y - 1, width + 2, height + 2, theme.background, { radius: 11, stroke: 5 });
-    r.rect(x, y, width, height, theme.text, { radius: 10, stroke: 3 });
-  }
-  const label = fr.buttons[button];
+  const look = wayOut ? 'strong' : isUseful(button, round.board) ? 'ready' : 'flat';
+  const label = texts.buttons[button];
   const size = 14;
+  if (button === 'undo') {
+    drawUndo(r, box, look, pressed, focused, size, undefined, label);
+    return;
+  }
+  const color = inkOf(theme, look);
+  const middle = drawButton(r, box, look, pressed, focused);
   const icon = 18;
   const text = r.measureText(label, size, { weight: 'bold' });
   const left = x + (width - icon - 6 - text) / 2;
-  drawIcon(r, button, left + icon / 2, y + height / 2, color);
-  r.text(label, left + icon + 6, y + height / 2, size, color, { align: 'left', weight: 'bold' });
+  drawIcon(r, button, left + icon / 2, middle, color);
+  r.text(label, left + icon + 6, middle, size, color, { align: 'left', weight: 'bold' });
 }
 
-function drawIcon(r: Renderer, button: Button, x: number, y: number, color: Color): void {
+function drawIcon(r: Renderer, button: Exclude<Button, 'undo'>, x: number, y: number, color: Color): void {
   const path = (points: readonly (readonly [number, number])[], width = 2) => {
     for (let i = 1; i < points.length; i++) {
       r.line(x + points[i - 1][0], y + points[i - 1][1], x + points[i][0], y + points[i][1], width, color);
     }
   };
-  if (button === 'undo') {
-    path([[-5, -3], [2, -3], [5.5, -1], [6.5, 2], [5, 5], [2, 6], [-3, 6]]);
-    r.poly([x - 9, y - 3, x - 3, y - 8, x - 3, y + 2], color);
-  } else if (button === 'hint') {
+  if (button === 'hint') {
     r.circle(x, y - 2, 6.5, color, { stroke: 2 });
     r.rect(x - 3, y + 4, 6, 2, color);
     r.rect(x - 2, y + 7, 4, 2, color);

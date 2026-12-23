@@ -8,13 +8,15 @@
  * (arrows move the framed cursor, Enter picks, Backspace removes the last placed letter).
  * The language of the words is an option; the interface stays in French.
  */
+import { language } from '../../core/i18n';
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import {
   ALPHABET, type BandChoice, createRound, guessLetter, isPlacedRealWord, isWrongOrder, type Lang, type Mode,
   petalsLeft, plainForm, removeLast, scoreOf, toggleTile,
 } from './rules';
-import { fr, type Texts } from './texts';
+import { texts } from './texts';
 import { drawScene, drawUI, insideUndo, keyAt, moveKeyCursor, moveTrayCursor, slotAt, trayAt, VIEW, type ViewInfo } from './view';
 import { createView3D, type View3D } from './view3d';
 
@@ -25,55 +27,50 @@ export const END_DELAY = 0.9;
 
 const meta: GameMeta = {
   id: 'mot-mystere',
-  title: 'Le mot mystère',
-  summary: 'Devine un mot lettre par lettre, ou remets ses lettres dans l’ordre, pendant que les pétales tombent doucement.',
-  learning: 'Lire et écrire des mots, reconnaître les lettres et leurs accents, et enrichir son vocabulaire en français et en anglais.',
-  rules: [
-    'Devine le mot caché en proposant des lettres, une à une.',
-    'Bonne lettre : elle apparaît. Mauvaise lettre : un pétale tombe.',
-    'Chaque lettre trouve aussi toutes ses formes accentuées, comme ç avec C ou ê avec E.',
-    'Huit pétales tombés et la fleur est dénudée : la partie se termine.',
-    'Au doigt : touche les lettres du clavier. Au clavier : flèches pour viser, Entrée pour proposer.',
-    'En mode Remettre en ordre, touche les lettres du plateau dans le bon ordre ; Retour arrière retire la dernière.',
-    'À la fin, le mot, son indice et une phrase avec le mot s’affichent.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
+  hands: 'one',
   categories: ['reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: VIEW,
   options: [
     {
       id: 'mode',
-      label: 'Mode',
+      label: texts.mode,
       choices: [
-        { value: 'deviner', label: 'Deviner le mot' },
-        { value: 'ordonner', label: 'Remettre en ordre' },
+        { value: 'deviner', label: texts.modes.deviner },
+        { value: 'ordonner', label: texts.modes.ordonner },
       ],
       default: 'deviner',
     },
     {
       id: 'langue',
-      label: 'Langue des mots',
+      label: texts.lang,
       choices: [
-        { value: 'fr', label: 'Français' },
-        { value: 'en', label: 'Anglais' },
+        { value: 'fr', label: texts.langs.fr },
+        { value: 'en', label: texts.langs.en },
       ],
-      default: 'fr',
+      default: language,
     },
     {
       id: 'age',
-      label: 'Âge',
+      label: texts.age,
       choices: [
-        { value: 'b57', label: '5-7 ans' },
-        { value: 'b810', label: '8-10 ans' },
-        { value: 'b11', label: '11 ans et plus' },
-        { value: 'adulte', label: 'Adultes' },
-        { value: 'tous', label: 'Tous' },
+        { value: 'b57', label: texts.ages.b57 },
+        { value: 'b810', label: texts.ages.b810 },
+        { value: 'b11', label: texts.ages.b11 },
+        { value: 'adulte', label: texts.ages.adulte },
+        { value: 'tous', label: texts.ages.tous },
       ],
       default: 'b57',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.view,
       choices: [
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },
@@ -83,7 +80,7 @@ const meta: GameMeta = {
   ],
 };
 
-const parseLang = (value: string | undefined): Lang => (value === 'en' ? 'en' : 'fr');
+const parseLang = (value: string | undefined): Lang => (value === 'en' || value === 'fr' ? value : language);
 const parseMode = (value: string | undefined): Mode => (value === 'ordonner' ? 'ordonner' : 'deviner');
 const parseBand = (value: string | undefined): BandChoice =>
   value === 'b810' || value === 'b11' || value === 'adulte' || value === 'tous' ? value : 'b57';
@@ -94,7 +91,6 @@ type DownTarget =
   | null;
 
 function create(ctx: GameContext): GameInstance {
-  const texts: Texts = fr;
   const lang = parseLang(ctx.options.langue);
   const mode = parseMode(ctx.options.mode);
   const band = parseBand(ctx.options.age);
@@ -138,7 +134,7 @@ function create(ctx: GameContext): GameInstance {
 
   const conclude = (): Outcome => {
     const { word, clue, sentence } = state.entry;
-    const detail = ` ${texts.clueLabel} : ${clue} ${texts.sentenceLabel} : ${sentence}`;
+    const detail = ` ${texts.clueLabel} ${clue} ${texts.sentenceLabel} ${sentence}`;
     if (state.mode === 'ordonner') {
       return { result: 'won', score: scoreOf(state), message: `${texts.wonOrderMessage(word)}${detail}` };
     }
@@ -150,6 +146,8 @@ function create(ctx: GameContext): GameInstance {
   const doGuess = (letter: string) => {
     const shown = plainForm(letter).toUpperCase();
     const result = guessLetter(state, letter);
+    // A petal that falls only rustles. A letter already tried changes nothing.
+    ctx.sound?.(result === 'found' ? 'pickup' : result === 'missed' ? 'card' : 'tap');
     if (result === 'found') {
       popT = 0;
       popPlain = plainForm(letter);
@@ -173,6 +171,7 @@ function create(ctx: GameContext): GameInstance {
     if (result === 'placed') {
       popT = 0;
       popPlain = '';
+      ctx.sound?.(state.over ? 'pickup' : isWrongOrder(state) ? 'tap' : 'move');
       if (state.over) {
         status.value = texts.wonOrder;
         beginEnd();
@@ -185,6 +184,7 @@ function create(ctx: GameContext): GameInstance {
         refreshScore();
       }
     } else if (result === 'removed') {
+      ctx.sound?.('card');
       popT = 1;
       status.value = texts.removed;
       refreshScore();
@@ -192,7 +192,9 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const doRemoveLast = () => {
-    if (removeLast(state)) {
+    const removed = removeLast(state);
+    ctx.sound?.(removed ? 'card' : 'tap');
+    if (removed) {
       popT = 1;
       status.value = texts.removed;
       refreshScore();
@@ -316,6 +318,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // Seed 20 in ordering mode is « nez » with tray « nze»: place n, then e, leaving z in the tray.
   // The crop holds the answer slots and the tray row, so the letters stay readable at card size.
   cover: {

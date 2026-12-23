@@ -1,32 +1,74 @@
+import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { GameModule } from '../core/contract';
-import { optionApplies } from '../core/options';
+import type { GameModule, GameOption } from '../core/contract';
+import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
-import { GameIntro } from './catalogue/GameIntro';
-import { Button, Choice } from './components';
+import { rulesFor } from '../core/words';
+import type { GameCard } from './catalogue/card';
+import { GameTags } from './catalogue/GameTags';
+import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
-import { shortage } from './learning/minutes';
-import { MinutesLeft } from './learning/MinutesText';
+import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
+import { closureOf } from './limits/closure';
+import { TimeLeft } from './limits/TimeText';
+import { ChosenPart } from './loading/ChosenPart';
+import { openings } from './loading/opening';
+import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
-import { catalogueHref } from './router';
+import { useSettle } from './settle';
+import { followPage, followRound } from './sound/round';
+import { hearsVoice, settings as soundSettings } from './sound/settings';
+import { sound } from './sound/sound';
+import { SoundChoice } from './sound/SoundControls';
+import { worldOf } from './sound/worlds';
+import type { Voice } from '../voice/voice';
 import { createStartForm } from './startForm';
+import { levelRank, planStart } from './startPlan';
+import { Chips, LevelChoice, StartScene } from './StartScene';
+import { texts } from './startTexts';
+import { Icon } from './theme/Icon';
+
+const speaks = computed(() => hearsVoice(soundSettings.state.value));
+
+interface GamePageProps {
+  module: GameModule;
+  games: readonly GameCard[];
+  /** The player has waited for this page: the focus goes to its first button. */
+  takeFocus?: boolean;
+}
 
 /** Presentation and options of a game, then the round itself. */
-export function GamePage({ module, games }: { module: GameModule; games: readonly GameModule[] }) {
+export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
-  const rules = useMemo(() => createRoundRules(meta), [meta]);
-  const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
   const form = useMemo(() => createStartForm(meta), [meta]);
+  const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
+  const spoken = useRef<Voice | null>(null);
+  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, acted: () => spoken.current?.acted() }), [module, rules]);
   const options = form.options.value;
+  const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
+  const world = worldOf(meta.id);
+  useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
+  useEffect(() => followPage(sound), []);
+  // Before the round: the browser needs time to give its voices.
+  useEffect(() => {
+    const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower }) ?? null);
+    return () => voice?.dispose();
+  }, [module, session, meta]);
+  /** The part that these options need. The round starts once it is there. */
+  const part = partOf(module, options);
+  const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
+  const start = () => {
+    if (isReady) session.start(options);
+  };
 
   const formElement = useRef<HTMLFormElement>(null);
-  const given = useRef(false);
+  const given = useRef(takeFocus);
   useEffect(() => {
     if (!given.current || !formElement.current) return;
     given.current = false;
@@ -34,6 +76,7 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
   });
 
   const [help, setHelp] = useState(false);
+  const settings = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const helpShown = useRef(false);
   useEffect(() => {
@@ -45,42 +88,56 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
   const state = session.state.value;
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
   // Not read during a round: the minutes change every second.
-  const reason = !inRound && rules.minutes.limited.value ? shortage(learning.state.value, Date.now()) : null;
-  useClock(reason ? 30_000 : null); // midnight opens the games again
+  const closure = inRound ? null : closureOf(learning.state.value, played, Date.now());
+  const timed = !inRound && (learning.state.value.settings.on || learning.state.value.limits.settings.on);
+  useClock(timed ? 30_000 : null); // midnight, a break or the evening opens or closes the game
+  useEffect(() => {
+    if (closure) learning.followClock(Date.now());
+  });
+  // A round can stop under the finger. The panels of a round have their own guard.
+  useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
       <HowToPlay
         module={module}
         view={options.vue}
-        playLabel={inRound ? 'Reprendre' : 'Jouer'}
+        part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
+        playLabel={inRound ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
-          else session.start(options);
+          else start();
         }}
         onLeave={() => setHelp(false)}
       />
     );
   }
   if (inRound) {
+    const rank = levelRank(meta, options);
     return (
       <PlayScreen
-        meta={meta}
+        meta={played}
         session={session}
         state={state}
+        voice={spoken.current}
         minutes={rules.minutes}
+        rank={rank}
+        onEasier={() => {
+          if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
+          session.start(form.options.value);
+        }}
         onHelp={() => setHelp(true)}
         onView={(view) => form.choose('vue', view)}
       />
     );
   }
-  if (reason) {
+  if (closure) {
     return (
       <TimeUp
         meta={meta}
         games={games}
-        reason={reason}
+        closure={closure}
         stopped={state.phase === 'stopped' ? state : null}
         asked={state.phase !== 'idle'}
         onGiven={() => {
@@ -91,43 +148,72 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
     );
   }
 
+  const plan = planStart(meta, options);
+  const hasSettings = plan.settings.length > 0 || world !== undefined || module.scene !== undefined;
+  const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
-    <main class="page">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
-      <h1>{meta.title}</h1>
-      <p class="lead">{meta.summary}</p>
-      {!meta.draft && <GameIntro module={module} />}
-      {rules.minutes.limited.value && <MinutesLeft />}
-      {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
-      {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}
+    <main class="g-theme g-start">
       <form
         ref={formElement}
         onSubmit={(event) => {
           event.preventDefault();
-          session.start(options);
+          start();
         }}
       >
-        {meta.options?.filter((option) => optionApplies(option, options)).map((option) => (
-          <Choice
-            key={option.id}
-            name={option.id}
-            label={option.label}
-            choices={option.choices}
-            value={options[option.id]}
-            note={option.id === 'vue' ? form.viewNote.value : null}
-            onChange={(value) => form.choose(option.id, value)}
-          />
-        ))}
-        <div class="actions">
-          <Button type="submit" tone="primary">Jouer</Button>
-          <button ref={helpButton} type="button" class="button button-secondary" onClick={() => setHelp(true)}>Comment jouer</button>
+        <StartScene
+          meta={meta}
+          helpButton={helpButton}
+          characters={plan.pawns}
+          voice={module.voice !== undefined}
+          onHelp={() => setHelp(true)}
+          notes={(
+            <>
+              {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
+              {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
+              {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
+              {part !== undefined && <ChosenPart id={meta.id} value={part} />}
+              <TimeLeft meta={played} />
+            </>
+          )}
+        >
+          <LevelChoice id={meta.id} plan={plan} {...choose(plan.level)} />
+          {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+        </StartScene>
+        {hasSettings && (
+          <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
+            <h2>{texts.settings}</h2>
+            {plan.settings.map((option) => (
+              <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
+            ))}
+            {module.scene && <ImageSetting game={meta.id} />}
+            {world && <SoundChoice voice={module.voice !== undefined} />}
+          </section>
+        )}
+        <div class="g-dock">
+          {hasSettings && (
+            <button
+              type="button"
+              class="g-round g-main"
+              onClick={() => {
+                settings.current?.scrollIntoView({ block: 'center' });
+                settings.current?.focus({ preventScroll: true });
+              }}
+            >
+              <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
+            </button>
+          )}
+          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{texts.play}</button>
         </div>
       </form>
-      <h2>Règles</h2>
-      <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-      <h2>Ce que l’on apprend</h2>
-      <p>{meta.learning}</p>
-      <GameRating meta={meta} />
+      <div class="g-panel g-about-game">
+        <p class="g-summary">{meta.summary}</p>
+        <GameTags meta={meta} />
+        <h2>{texts.rules}</h2>
+        <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <h2>{texts.learning}</h2>
+        <p>{meta.learning}</p>
+        <GameRating meta={meta} />
+      </div>
     </main>
   );
 }

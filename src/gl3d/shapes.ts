@@ -22,11 +22,6 @@ export interface Mesh {
 /** Two faces that meet at a wider angle keep a sharp edge between them: the cosine of the angle of their normals. */
 const CREASE = Math.cos((50 * Math.PI) / 180);
 
-/** A mesh without any thickness still needs a size to divide by, in metres. */
-const FLAT = 1e-4;
-/** What an index of 16 bits can count. */
-const MOST_VERTICES = 65_536;
-
 /** Collects vertices in metres, then fits them in the unit cube. */
 class Builder {
   private readonly points: number[][] = [];
@@ -41,12 +36,11 @@ class Builder {
   }
 
   build(rounds: Mesh['rounds'], parts: Mesh['parts']): Mesh {
-    if (this.points.length > MOST_VERTICES) throw new Error('A mesh has too many points: cut it in several');
     const ends = [0, 1, 2].map((axis) => {
       const values = this.points.map((point) => point[axis]);
       return [Math.min(...values), Math.max(...values)];
     });
-    const size = ends.map(([low, high]) => Math.max(high - low, FLAT)) as [number, number, number];
+    const size = ends.map(([low, high]) => high - low) as [number, number, number];
     const centre = ends.map(([low, high]) => (low + high) / 2) as [number, number, number];
     const vertices = new Float32Array(this.points.length * VERTEX_FLOATS);
     this.points.forEach((point, i) => {
@@ -107,65 +101,8 @@ export function lathe(profile: readonly Point2[], sides = 20): Mesh {
   return builder.build(rounds, []);
 }
 
-/**
- * A surface that bends, from a grid of points: a street, an awning, a tube. The outside is seen from above when the rows go away
- * from the eye and the points of a row go to the right. `closed` joins the last point of each row to its first one: rings of points,
- * counterclockwise from above and each one over the last, give a tube without its ends. Points of a row can lie at the same place.
- */
-export function sheet(rows: readonly (readonly Vec3[])[], { closed = false }: { closed?: boolean } = {}): Mesh {
-  const builder = new Builder();
-  const width = rows[0].length;
-  const [across, along] = [closed ? width : width - 1, rows.length - 1];
-  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  /** The four corners of a cell, counterclockwise, as row and column. */
-  const cornersOf = (row: number, column: number) => {
-    const next = (column + 1) % width;
-    return [[row, column], [row, next], [row + 1, next], [row + 1, column]] as const;
-  };
-  /** Normal of each cell, as long as twice its surface: a large face counts more. */
-  const faces = Array.from({ length: along }, (_, row) => Array.from({ length: across }, (_, column) => {
-    const [a, b, c, d] = cornersOf(row, column).map(([i, j]) => rows[i][j]);
-    return cross(minus(c, a), minus(d, b));
-  }));
-  /** Vertices already made at each point of the grid. */
-  const made = new Map<number, { normal: Vec3; index: number }[]>();
-  const vertex = (row: number, column: number, face: Vec3): number => {
-    const sum = [0, 0, 0];
-    for (const i of [row - 1, row]) {
-      for (const j of [column - 1, column]) {
-        const other = faces[i]?.[closed ? (j + across) % across : j];
-        if (!other) continue;
-        const [dot, lengths] = [other[0] * face[0] + other[1] * face[1] + other[2] * face[2], Math.hypot(...other) * Math.hypot(...face)];
-        if (dot >= CREASE * lengths) for (let axis = 0; axis < 3; axis++) sum[axis] += other[axis];
-      }
-    }
-    const length = Math.hypot(...sum);
-    const normal: Vec3 = [sum[0] / length, sum[1] / length, sum[2] / length];
-    const known = made.get(row * width + column) ?? [];
-    made.set(row * width + column, known);
-    const same = known.find((other) => other.normal.every((value, axis) => Math.abs(value - normal[axis]) < 1e-6));
-    if (same) return same.index;
-    const index = builder.vertex(...rows[row][column], ...normal);
-    known.push({ normal, index });
-    return index;
-  };
-  for (let row = 0; row < along; row++) {
-    for (let column = 0; column < across; column++) {
-      const face = faces[row][column];
-      if (Math.hypot(...face) < 1e-9) continue;
-      const corners = cornersOf(row, column);
-      const [a, b, c, d] = corners.map(([i, j]) => rows[i][j]);
-      const [first, second, third, fourth] = corners.map(([i, j]) => vertex(i, j, face));
-      if (Math.hypot(...cross(minus(b, a), minus(c, a))) > 1e-9) builder.triangle(first, second, third);
-      if (Math.hypot(...cross(minus(c, a), minus(d, a))) > 1e-9) builder.triangle(first, third, fourth);
-    }
-  }
-  return builder.build([], []);
-}
-
 /** Cuts a simple outline, counterclockwise, into triangles. */
-function triangulate(outline: readonly Point2[]): [number, number, number][] {
+export function triangulate(outline: readonly Point2[]): [number, number, number][] {
   const left = outline.map((_, i) => i);
   const cross = (a: Point2, b: Point2, c: Point2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const triangles: [number, number, number][] = [];

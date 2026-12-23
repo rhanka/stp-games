@@ -1,0 +1,63 @@
+/**
+ * What a table adds to the flat view: its colours, the picture of its floor and what moves on it. A table without one gets the plain one, so
+ * that it can be played before anybody draws it. Places in units of the table. See section 3.3 of docs/PINBALL.md.
+ */
+import type { Color } from '../../gl/types';
+import { hex } from './kit';
+import type { TableView } from './scenes/types';
+
+/** Draws in units of the table. */
+export interface Brush {
+  disc(x: number, z: number, radius: number, color: Color, stroke?: number): void;
+  line(x1: number, z1: number, x2: number, z2: number, width: number, color: Color): void;
+  /** Convex. */
+  poly(points: readonly number[], color: Color): void;
+}
+/** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
+export interface FlatView extends Pick<TableView, 'time' | 'step' | 'told' | 'on' | 'left' | 'riding'> {
+  /** 1 when the part has just been hit, then down to 0. */
+  hit(id: string): number;
+  /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */
+  carrier: number;
+}
+export interface FlatTable {
+  /** Beyond the arch, around the cabinet, floor. */
+  far: Color;
+  around: Color;
+  floor: Color;
+  /** Dark line around the flat shapes. */
+  ink: Color;
+  frame: Color;
+  trim: Color;
+  shoulder: Color;
+  wall: Color;
+  target: Color;
+  drop: Color;
+  door: Color;
+  bumper: Color;
+  bumperTop: Color;
+  sling: Color;
+  flipper: Color;
+  band: Color;
+  ramp: Color;
+  wire: Color;
+  hole: Color;
+  spot: Color;
+  zone: Color;
+  trail: Color;
+  /** A ride whose place `carrier` follows, and the seconds that the thing needs to come back empty. */
+  carries?: { readonly rail: string; readonly back: number };
+  /** Beyond the arch: never over the floor. */
+  behind?(b: Brush, view: FlatView): void;
+  /** Painted on the floor. */
+  ground?(b: Brush): void;
+  /** Over the parts, under the ball. */
+  things?(b: Brush, view: FlatView): void;
+}
+
+/** For a table that nobody has drawn yet; the others change what they need. */
+export const PLAIN: FlatTable = {
+  far: hex('5f8fa8'), around: hex('cfd6d8'), floor: hex('f1e7cf'), ink: hex('2b2118'), frame: hex('4f3a2c'), trim: hex('dba94e'), shoulder: hex('7a5a44'),
+  wall: hex('8a6042'), target: hex('d98f2a'), drop: hex('a86f1c'), door: hex('8c49a3'), bumper: hex('c75a34'), bumperTop: hex('f7d9a8'), sling: hex('1f6f78'),
+  flipper: hex('2f63b8'), band: hex('fff4dc'), ramp: hex('3f86bd'), wire: hex('b8862f'), hole: hex('16202c'), spot: hex('f0cf62'), zone: hex('8fcfda'), trail: hex('ffb347'),
+};

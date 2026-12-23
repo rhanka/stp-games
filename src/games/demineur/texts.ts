@@ -1,15 +1,16 @@
 /**
- * Every player-facing string of the game, in one place. `fr` is the
- * language shown today; `en` carries the same keys so switching later
- * only changes the exported `texts` alias. Both languages must fit the
+ * Every player-facing string of the game, in one place. Both languages must fit the
  * same places: status lines stay within one short line, toolbar and
  * aim-bubble labels fit their buttons (checked by texts.test.ts).
  */
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
+
 export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: readonly string[];
+  rules: readonly Words[];
   optionLevel: string;
   levelFacile: string;
   levelMoyen: string;
@@ -47,10 +48,10 @@ export const fr: Texts = {
     'Des hérissons dorment dans le champ : découvre les cases sans les réveiller.',
     'La première case découverte est toujours sûre et ouvre une zone entière.',
     'Un nombre dit combien de hérissons dorment dans les cases voisines.',
-    'Marque les hérissons endormis avec le bouton Marquer, la touche X ou le clic droit.',
+    ['Marque les hérissons endormis avec le bouton Marquer.', 'Marque les hérissons endormis avec la touche X ou le clic droit.'],
     'Découvrir un nombre dont toutes les marques voisines sont posées ouvre ses autres voisines.',
     'Chaque grille est vérifiée par un solveur : elle se déduit logiquement, sans deviner.',
-    'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.',
+    ['', 'Au clavier : flèches pour viser, Entrée pour découvrir, X pour marquer.'],
   ],
   optionLevel: 'Niveau',
   levelFacile: 'Facile',
@@ -88,11 +89,11 @@ export const en: Texts = {
   rules: [
     'Hedgehogs sleep in the field: uncover the cells without waking them.',
     'The first uncovered cell is always safe and opens a whole area.',
-    'A number says how many hedgehogs sleep in the neighboring cells.',
-    'Flag sleeping hedgehogs with the Mark button, the X key, or a right click.',
-    'Uncovering a number whose neighboring flags are all placed opens its other neighbors.',
+    'A number says how many hedgehogs sleep in the neighbouring cells.',
+    ['Flag sleeping hedgehogs with the Mark button.', 'Flag sleeping hedgehogs with the X key or a right click.'],
+    'Uncovering a number whose neighbouring flags are all placed opens its other neighbours.',
     'Every grid is checked by a solver: it can be deduced by logic, with no guessing.',
-    'On the keyboard: arrows to aim, Enter to uncover, X to flag.',
+    ['', 'On the keyboard: arrows to aim, Enter to uncover, X to flag.'],
   ],
   optionLevel: 'Level',
   levelFacile: 'Easy',
@@ -107,7 +108,7 @@ export const en: Texts = {
   flaggedCell: 'Flagged cell: remove the flag.',
   preparing: 'Preparing the field…',
   alreadyOpen: 'Already open.',
-  stillHidden: 'This number still hides neighbors.',
+  stillHidden: 'This number still hides neighbours.',
   missingMarks: 'More marks to place first.',
   wokeStatus: 'A hedgehog wakes up gently.',
   wonStatus: 'Bravo! Field fully uncovered.',
@@ -116,12 +117,11 @@ export const en: Texts = {
   remainingOne: '1 cell left to uncover.',
   remainingMany: (remaining) => `${remaining} cells left to uncover.`,
   slideCancelled: 'Release on a cell.',
-  bubbleChord: 'Open neighbors',
+  bubbleChord: 'Open neighbours',
   bubbleUnmark: 'Remove',
   bubbleFlagged: 'Flagged',
   bubbleMissingMarks: 'Place more marks',
-  bubbleStillHidden: 'Neighbors hidden',
+  bubbleStillHidden: 'Neighbours hidden',
 };
 
-/** The language shown to the player today. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
+import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -26,6 +26,9 @@ export interface RoundEnd {
 
 export type RoundEvent = RoundStart | RoundEnd;
 
+/** Why a round stops, in French: at once, or with `atRest` at the next moment of rest of the game. */
+export type Stop = string | { readonly message: string; readonly atRest: true };
+
 /**
  * Decides whether a round may start, and go on. Round count and time limits plug in here. The answers are immediate: a policy
  * that depends on a server answers from what it already knows.
@@ -36,20 +39,23 @@ export interface SessionPolicy {
   record(event: RoundEvent): void;
   /**
    * Told about the time played: about once per active second, and what is left just before `round-end`. Never during a pause.
-   * Null to go on, or a French message that explains why the round stops here. Without effect on a round that has just ended.
+   * Null to go on, or why the round stops. Without effect on a round that has just ended.
    */
-  spend?(gameId: string, seconds: number, now: number): string | null;
+  spend?(gameId: string, seconds: number, now: number): Stop | null;
 }
 
 export const allowAll: SessionPolicy = { refusal: () => null, record: () => {} };
 
-/** Every policy is told everything. The first one that refuses gives the message. */
+/** Every policy is told everything. The first one that refuses gives the message; a stop at once comes before one that waits. */
 export function combinePolicies(...policies: readonly SessionPolicy[]): SessionPolicy {
   const first = (answers: readonly (string | null | undefined)[]) => answers.find((answer) => typeof answer === 'string') ?? null;
   return {
     refusal: (gameId, now) => first(policies.map((policy) => policy.refusal(gameId, now))),
     record: (event) => policies.forEach((policy) => policy.record(event)),
-    spend: (gameId, seconds, now) => first(policies.map((policy) => policy.spend?.(gameId, seconds, now))),
+    spend(gameId, seconds, now) {
+      const answers = policies.map((policy) => policy.spend?.(gameId, seconds, now) ?? null);
+      return first(answers.filter((answer) => typeof answer === 'string')) ?? answers.find((answer) => answer !== null) ?? null;
+    },
   };
 }
 
@@ -66,12 +72,20 @@ export interface SessionInit {
   policy?: SessionPolicy;
   now?: () => number;
   seed?: () => number;
+  /** Plays the effects of the game. Never called for the seconds that run unseen. */
+  sound?: GameContext['sound'];
+  /** The player has acted on the scene: a finger is down, or a key. */
+  acted?(): void;
 }
 
 export interface Session {
+  /** The 3D renderer of the game, if it has one. */
+  readonly scene: GameModule['scene'];
   readonly state: ReadonlySignal<SessionState>;
   /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
   readonly blocked: ReadonlySignal<string | null>;
+  /** Number of the round, one more at each `start` that the policy allows. */
+  round(): number;
   /** Starts a round, and ends the current one if needed. */
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
@@ -112,11 +126,12 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, acted }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
   let roundSeed = 0;
+  let round = 0;
   let current: GameInstance | null = null;
   let startedAt = 0;
   let activeSeconds = 0;
@@ -125,8 +140,14 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let lastActed = -1; // latest active second with an input
   let open = false; // a round-start waits for its round-end
   let interrupt = () => {};
+  let restMessage: string | null = null; // the round stops at the next moment of rest
+  let unseen = false; // steps that nobody sees make no sound
+  /** For a game of one hand: the finger that is down, at its latest place. */
+  let finger: { x: number; y: number } | null = null;
+  /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
+  let touchOver = false;
 
-  const spend = (): string | null => {
+  const spend = (): Stop | null => {
     const seconds = unspent;
     unspent = 0;
     return seconds > 0 ? policy.spend?.(module.meta.id, seconds, now()) ?? null : null;
@@ -172,18 +193,24 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     if (!current || state.peek().phase !== 'playing') return;
     current.update(STEP);
     settle();
+    if (restMessage !== null && current.atRest?.()) cut(restMessage, true);
   });
 
   /**
    * Stops the round for the policy. A game sets its outcome after its last animation, so a round already over may not say so yet:
-   * the next seconds run unseen, and an outcome among them counts, whatever it is.
+   * the next seconds run unseen, and an outcome among them counts, whatever it is. A game at rest has nothing to finish.
    */
-  const cut = (message: string) => {
+  const cut = (message: string, atRest = false) => {
     interrupt();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
-    for (let left = LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    unseen = true;
+    try {
+      for (let left = atRest ? 0 : LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    } finally {
+      unseen = false;
+    }
     if (game.outcome.peek()) {
       settle();
       return;
@@ -194,9 +221,35 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const createGame = () => {
-    const game = module.create({ random: createRandom(roundSeed), options });
+    const game = module.create({
+      random: createRandom(roundSeed),
+      options,
+      sound: sound && ((effect, after) => {
+        if (!unseen) sound(effect, after);
+      }),
+    });
     current = game;
+    finger = null;
+    touchOver = false;
     return game;
+  };
+  /** Gives an event to a game of one hand. The same hand has left the screen for the keys: what its finger had begun is given up first. */
+  const inputOfOneHand = (event: InputEvent) => {
+    if (event.type === 'pointer') {
+      const lost = touchOver && finger !== null && event.phase !== 'down';
+      if (event.phase === 'down') touchOver = false;
+      // A mouse also moves without a button.
+      finger = event.phase === 'down' || (event.phase === 'move' && finger) ? { x: event.x, y: event.y } : null;
+      if (lost) return;
+    } else if (event.type === 'swipe') {
+      if (touchOver) return;
+    } else if (event.phase === 'down' && finger && !touchOver) {
+      touchOver = true;
+      current?.input({ type: 'pointer', phase: 'cancel', ...finger });
+      settle();
+      if (state.peek().phase !== 'playing') return;
+    }
+    current?.input(event);
   };
   const show = (game: GameInstance) => {
     state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
@@ -213,10 +266,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       state.value = { phase: 'refused', message };
       return;
     }
+    round++;
     activeSeconds = 0;
     unspent = 0;
     actedSeconds = 0;
     lastActed = -1;
+    restMessage = null;
     steps.reset();
     guard(() => {
       roundSeed = seed();
@@ -241,8 +296,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   return {
+    scene: module.scene,
     state,
     blocked,
+    round: () => round,
     start,
     restart: () => start(options),
     change(changes) {
@@ -267,8 +324,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     input(event) {
       if (state.peek().phase !== 'playing') return;
       if (event.type === 'swipe' || event.phase === 'down') noteActed();
+      if (event.type !== 'swipe' && event.phase === 'down') acted?.(); // a swipe has begun with a finger down
       guard(() => {
-        current?.input(event);
+        if (module.meta.hands === 'one') inputOfOneHand(event);
+        else current?.input(event);
         settle();
       });
     },
@@ -290,9 +349,11 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       unspent += played;
       guard(() => {
         steps.advance(elapsed);
+        current?.between?.(steps.ahead);
         if (state.peek().phase !== 'playing' || unspent < SPEND_EVERY) return;
-        const message = spend();
-        if (message !== null) cut(message);
+        const stop = spend();
+        if (typeof stop === 'string') cut(stop);
+        else restMessage = stop && stop.message;
       });
     },
     render(renderer) {

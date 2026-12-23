@@ -1,11 +1,13 @@
 /** The card design: large rank and suit on the top strip, so that an overlapped card still shows both. */
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { woodsOf } from '../../gl/wood';
 import { CARD } from './layout';
 import { rankLabel } from './names';
 import { type Card, isRed, rankOf, type Suit, suitOf } from './rules';
 
 export const RADIUS = 7;
+const CORNER = { radius: RADIUS };
 const RANK_SIZE = 18;
 /** Widest rank, so that "10" leaves room for its suit. */
 const RANK_WIDTH = 18;
@@ -13,11 +15,20 @@ const INSET = 5.5;
 /** Centre of the strip that stays visible in a run. */
 const STRIP = 12.5;
 
-/** Red moves a little towards the text colour, which keeps it above 4.5:1 in both themes. */
-export const inkOf = (theme: Theme, card: Card): Color => (isRed(card) ? mix(theme.error, theme.text, 0.15) : theme.text);
+const RED: Color = [0.68, 0.13, 0.09, 1];
+const GOLD: Color = [0.72, 0.47, 0.09, 1];
+/** The back: lacquer, with a line and a sun of brass. */
+const LACQUER: Color = [0.47, 0.13, 0.12, 1];
+const LACQUER_EDGE: Color = [0.93, 0.8, 0.52, 1];
+const PATTERN: Color = withAlpha(LACQUER_EDGE, 0.6);
+
+/** A card is of ivory, by day and in the evening. */
+export const paperOf = (theme: Theme): Color => woodsOf(theme).ivory.face;
+/** Both stay above 4.5:1 on the ivory. */
+export const inkOf = (theme: Theme, card: Card): Color => (isRed(card) ? RED : woodsOf(theme).ivory.mark);
 
 /** `size` is the height of the symbol. Each suit has its own outline. */
-export function drawSuit(r: Renderer, suit: Suit, cx: number, cy: number, size: number, color: Color): void {
+export function drawSuit(r: Pick<Renderer, 'circle' | 'poly'>, suit: Suit, cx: number, cy: number, size: number, color: Color): void {
   const at = (...points: number[]) => points.map((value, i) => (i % 2 === 0 ? cx : cy) + value * size);
   const dot = (x: number, y: number, radius: number) => r.circle(cx + x * size, cy + y * size, radius * size, color);
   if (suit === 3) {
@@ -38,31 +49,39 @@ export function drawSuit(r: Renderer, suit: Suit, cx: number, cy: number, size: 
   }
 }
 
-/** The jack, the queen and the king are their own suit with a face: a feathered cap, a flower or a crown. */
-function drawFigure(r: Renderer, card: Card, cx: number, y: number, ink: Color, paper: Color): void {
-  const { theme } = r;
-  const rank = rankOf(card);
-  const cy = y + 50;
-  drawSuit(r, suitOf(card), cx, cy, 25, ink);
-  const eyes = suitOf(card) === 1 ? cy - 3 : cy;
+/** What draws in the 2D view, and on the cards of the 3D one. */
+export type Pen = Pick<Renderer, 'circle' | 'poly' | 'line'>;
+
+/** The jack, the queen and the king are their own suit with a face: two eyes and a smile, on a suit 25 units high. */
+export function drawEyes(r: Pen, suit: Suit, cx: number, cy: number, paper: Color): void {
+  const eyes = suit === 1 ? cy - 3 : cy;
   for (const side of [-1, 1]) {
     r.circle(cx + side * 3.4, eyes, 1.5, paper);
     r.line(cx + side * 2.2, eyes + 4, cx, eyes + 5, 1.2, paper);
   }
-  const top = y + 38;
+}
+/** A feathered cap, a flower or a crown, with its foot at `top`. */
+export function drawHat(r: Pen, rank: number, cx: number, top: number, paper: Color): void {
   if (rank === 13) {
-    r.rect(cx - 9, top - 4, 18, 4, theme.warning, { radius: 1 });
-    for (const dx of [-6, 0, 6]) r.poly([cx + dx - 3.4, top - 3, cx + dx + 3.4, top - 3, cx + dx, top - 12], theme.warning);
+    r.poly([cx - 9, top, cx + 9, top, cx + 9, top - 4, cx - 9, top - 4], GOLD);
+    for (const dx of [-6, 0, 6]) r.poly([cx + dx - 3.4, top - 3, cx + dx + 3.4, top - 3, cx + dx, top - 12], GOLD);
   } else if (rank === 12) {
     for (let i = 0; i < 5; i++) {
       const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-      r.circle(cx + Math.cos(angle) * 3.8, top - 5 + Math.sin(angle) * 3.8, 2.7, theme.warning);
+      r.circle(cx + Math.cos(angle) * 3.8, top - 5 + Math.sin(angle) * 3.8, 2.7, GOLD);
     }
     r.circle(cx, top - 5, 2.2, paper);
   } else {
-    r.poly([cx - 9, top, cx + 9, top, cx + 5, top - 6, cx - 5, top - 6], theme.warning);
-    r.line(cx + 5, top - 4, cx + 11, top - 12, 2.4, theme.warning);
+    r.poly([cx - 9, top, cx + 9, top, cx + 5, top - 6, cx - 5, top - 6], GOLD);
+    r.line(cx + 5, top - 4, cx + 11, top - 12, 2.4, GOLD);
   }
+}
+
+/** The way round: the cards that are drawn become the stock again. */
+export function drawAgain(r: Pen, cx: number, cy: number, color: Color): void {
+  const at = (i: number) => [cx + Math.cos(i * 0.47 - 0.3) * 11, cy + Math.sin(i * 0.47 - 0.3) * 11] as const;
+  for (let i = 0; i < 10; i++) r.line(...at(i), ...at(i + 1), 3, color);
+  r.poly([cx + 5, cy - 11, cx - 5, cy - 17, cx - 5, cy - 5], color);
 }
 
 export interface Frame {
@@ -89,8 +108,11 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   const label = rankLabel(rankOf(card));
   const wide = r.measureText(label, RANK_SIZE, { weight: 'bold' });
   const size = wide > RANK_WIDTH ? Math.max(13, (RANK_SIZE * RANK_WIDTH) / wide) : RANK_SIZE;
-  r.rect(x, y, CARD.width, CARD.height, theme.raised, { radius: RADIUS });
-  outline(r, x, y, CARD.width, frame, theme.borderStrong);
+  const { ivory, shades } = woodsOf(theme);
+  // The card throws a thin shade on the one that it covers.
+  r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, shades[1], CORNER);
+  r.rect(x, y, CARD.width, CARD.height, ivory.face, CORNER);
+  outline(r, x, y, CARD.width, frame, ivory.edge);
   r.text(label, x + INSET, y + STRIP, size, ink, { align: 'left', weight: 'bold' });
   if (part === 'side') {
     drawSuit(r, suitOf(card), x + INSET + 7, y + 33, 15, ink);
@@ -98,17 +120,21 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   }
   drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + STRIP, 14, ink);
   if (part === 'strip') return;
-  if (rankOf(card) > 10) drawFigure(r, card, x + CARD.width / 2, y, ink, theme.raised);
-  else drawSuit(r, suitOf(card), x + CARD.width / 2, y + 44, rankOf(card) === 1 ? 34 : 28, ink);
+  const [suit, rank, middle] = [suitOf(card), rankOf(card), x + CARD.width / 2];
+  if (rank > 10) {
+    drawSuit(r, suit, middle, y + 50, 25, ink);
+    drawEyes(r, suit, middle, y + 50, ivory.face);
+    drawHat(r, rank, middle, y + 38, ivory.face);
+  } else drawSuit(r, suit, middle, y + 44, rank === 1 ? 34 : 28, ink);
 }
 
 export function drawBack(r: Renderer, x: number, y: number, frame: Frame | null): void {
-  const { theme } = r;
-  const pattern = withAlpha(theme.accentText, 0.45);
+  const pattern = PATTERN;
   const cx = x + CARD.width / 2;
   const cy = y + CARD.height / 2;
-  r.rect(x, y, CARD.width, CARD.height, theme.accent, { radius: RADIUS });
-  outline(r, x, y, CARD.width, frame, theme.raised);
+  r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, woodsOf(r.theme).shades[1], CORNER);
+  r.rect(x, y, CARD.width, CARD.height, LACQUER, CORNER);
+  outline(r, x, y, CARD.width, frame, LACQUER_EDGE);
   r.rect(x + 5, y + 5, CARD.width - 10, CARD.height - 10, pattern, { radius: 4, stroke: 1 });
   for (let i = 0; i < 8; i++) {
     const angle = (i * Math.PI) / 4;
@@ -121,6 +147,6 @@ export function drawBack(r: Renderer, x: number, y: number, frame: Frame | null)
 export function drawTurning(r: Renderer, x: number, y: number, share: number, faceUp: boolean): void {
   const width = Math.max(2, CARD.width * share);
   const left = x + (CARD.width - width) / 2;
-  r.rect(left, y, width, CARD.height, faceUp ? r.theme.raised : r.theme.accent, { radius: RADIUS });
-  outline(r, left, y, width, null, r.theme.borderStrong);
+  r.rect(left, y, width, CARD.height, faceUp ? paperOf(r.theme) : LACQUER, CORNER);
+  outline(r, left, y, width, null, faceUp ? woodsOf(r.theme).ivory.edge : LACQUER_EDGE);
 }

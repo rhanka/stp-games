@@ -1,6 +1,9 @@
-/** Where the box of a game and the buttons of its view lie on the stage, in CSS pixels. */
+/** Where the box of a game, the buttons of its view and the message of the moment lie on the stage, in CSS pixels. */
 
 export interface Size { readonly width: number; readonly height: number }
+
+/** A row under the box, a column on its right, or the top right corner of the stage. Their corner, from the corner of the stage. */
+export interface PlacedControls { readonly at: 'below' | 'beside' | 'corner'; readonly left: number; readonly top: number }
 
 export interface Placed {
   /** CSS pixels per logical unit. */
@@ -8,53 +11,124 @@ export interface Placed {
   /** Of the box, from the corner of the stage. */
   readonly left: number;
   readonly top: number;
-  /** The buttons: a row under the box, or a column on its right. Their corner, from the corner of the stage. */
-  readonly controls: 'below' | 'beside';
-  readonly controlsLeft: number;
-  readonly controlsTop: number;
+  /** Null when there are none. */
+  readonly controls: PlacedControls | null;
+  /** The band of the message: against the box, never far from it. Its text is at the foot of the band. `width`: when it is not that of the stage. */
+  readonly message: { readonly top: number; readonly height: number; readonly width?: number; readonly left?: number };
 }
 
-/** Between the box and the buttons, when there is room for it. */
+/** Between the box and what is beside it, when there is room. */
 const GAP = 8;
+/** A message of two lines, the edge of its piece included: `.g-toast` in theme/round.css. No message is longer: message.ts. */
+export const TOAST = 50;
+/** The same, with the gap that keeps it off the box. */
+export const MESSAGE = TOAST + GAP;
+/** What the box leaves to the message at the least, on a stage higher than wide. src/ergo/check.ts counts with it. */
+export const ROOM = TOAST + 2;
+/** The narrowest paper of a voice beside a box: on a phone of 640 x 360 held sideways, whose box leaves 206 px. */
+const PAPER = 200;
+/** The room of that paper at the left of the box, down to the foot of the stage, or null: it is then at the top of the stage, over the sky of the scene. */
+export const paperBeside = ({ left }: Pick<Placed, 'left'>): number | null => (left - GAP >= PAPER ? left - GAP : null);
+/** Narrower than this, a message is not beside a box: it is over it. */
+const ASIDE = 240;
+/** The same for the messages in their usual writing: two lines hold the longest one on a phone of 320 px, whose stage has this width. */
+const ASIDE_WHOLE = 296;
 
 /**
- * The buttons take the room that the box leaves: the box keeps the size that it has without them. On a tall stage it is just above
- * them, with all the room that is left over it. Only when no side has enough room does the box get smaller, by what is missing.
+ * The box is as large as the stage allows. What it leaves is shared above and below it, and the message comes just above it. The buttons
+ * of a view take the room under the box: on a tall stage it is then low, with the message between them and all the rest of the room over it.
+ * Only when no side has enough room for the buttons does the box get smaller, by what is missing. A game without them leaves its room to the
+ * message too, on a phone held upright: `says` is false where nothing is said over the scene. On a wide stage, a message without room above
+ * the box is at its left when the buttons are at its right, at the top; it only goes over the box when that side is too narrow for it.
  */
-export function placeBoard(stage: Size, view: Size, row: Size, column: Size): Placed {
+export function placeBoard(stage: Size, view: Size, row: Size | null = null, column: Size | null = null, says = true): Placed {
   const largest = Math.min(stage.width / view.width, stage.height / view.height);
+  if (!row || !column) return alone(says && stage.height > stage.width ? Math.min(largest, (stage.height - ROOM) / view.height) : largest);
   const under = stage.height - view.height * largest - row.height;
   const aside = stage.width - view.width * largest - column.width - GAP;
   const fits = column.height <= stage.height;
-  if (under >= 0) return below(largest);
-  if (aside >= 0 && fits) return beside(largest);
+  if (under >= 0) return below(largest, row);
+  if (aside >= 0 && fits) return beside(largest, column);
   const [narrow, low] = [(stage.width - column.width - GAP) / view.width, (stage.height - row.height) / view.height];
-  return fits && narrow > low ? beside(Math.min(narrow, largest)) : below(Math.min(low, largest));
+  return fits && narrow > low ? beside(Math.min(narrow, largest), column) : below(Math.min(low, largest), row);
 
-  function below(scale: number): Placed {
+  /** The gap gives way before the message does. */
+  function bandIn(room: number) {
+    return Math.max(0, room - GAP, Math.min(room, TOAST));
+  }
+
+  /** In the middle, or lower by what the message needs. */
+  function middle(scale: number) {
+    const room = stage.height - view.height * scale;
+    const top = Math.max(room / 2, Math.min(room, MESSAGE));
+    return { top, message: { top: 0, height: bandIn(top) } };
+  }
+
+  function alone(scale: number): Placed {
+    return { scale, left: (stage.width - view.width * scale) / 2, controls: null, ...middle(scale) };
+  }
+
+  function below(scale: number, row: Size): Placed {
     const controlsTop = stage.height - row.height;
     const height = view.height * scale;
+    const room = controlsTop - height;
+    const kept = Math.min(room, MESSAGE);
     return {
       scale,
       left: (stage.width - view.width * scale) / 2,
-      top: controlsTop - height - Math.min(GAP, (controlsTop - height) / 2),
-      controls: 'below',
-      controlsLeft: (stage.width - row.width) / 2,
-      controlsTop,
+      top: room - kept,
+      controls: { at: 'below', left: (stage.width - row.width) / 2, top: controlsTop },
+      message: { top: room - kept + height, height: bandIn(kept) },
     };
   }
 
   /** In the middle of the stage, or moved to the left by what the buttons need. */
-  function beside(scale: number): Placed {
+  function beside(scale: number, column: Size): Placed {
     const width = view.width * scale;
     const left = Math.min((stage.width - width) / 2, stage.width - column.width - GAP - width);
+    const placed: Placed = { scale, left, controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 }, ...middle(scale) };
+    if (placed.message.height >= TOAST || left - GAP < ASIDE_WHOLE) return placed;
+    return { ...placed, message: { top: 0, height: TOAST, width: left - GAP } };
+  }
+}
+
+/**
+ * Two screens where nothing of the page lies over a game of two thumbs, the same questions as in theme/round.css. Wide: the game has all the height, with
+ * the bar on both sides of it. Tall, a tablet held upright: the message is in the bar, at the right of the capsule.
+ */
+export const LARGE = { wide: '(min-aspect-ratio: 6/5)', tall: '(min-width: 44rem) and (max-aspect-ratio: 1/1)' } as const;
+export type Large = keyof typeof LARGE;
+/** A round button of the bar, the capsule at its largest, and how much higher than the stage the bar is. */
+const [BUTTON, CAPSULE, BAR] = [48, { width: 272, height: 52 }, 60];
+
+/**
+ * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
+ * `edge` more on each side. Nothing of the page lies under a thumb nor over the near half of the game: the button of the view is in the corner
+ * at the top right, and the message at the top left, over the box or beside it. Its room is kept all the same: what is behind it, seen on the whole screen, belongs to the scene.
+ * On a `large` screen the box has all the height of the stage.
+ */
+export function placeForHands(stage: Size, view: Size, column: Size | null = null, edge = 0, large: Large | null = null): Placed {
+  if (large) {
+    const scale = Math.min((stage.width + 2 * edge) / view.width, stage.height / view.height);
+    const left = (stage.width - view.width * scale) / 2;
     return {
       scale,
       left,
-      top: (stage.height - view.height * scale) / 2,
-      controls: 'beside',
-      controlsLeft: left + width + GAP,
-      controlsTop: (stage.height - column.height) / 2,
+      top: stage.height - view.height * scale,
+      controls: column && { at: 'corner', left: stage.width - column.width, top: large === 'wide' ? BUTTON + GAP : 0 },
+      message: large === 'wide' ? { top: BUTTON + CAPSULE.height + 2 * GAP, height: TOAST, width: left - GAP }
+        : { top: -BAR, height: TOAST, left: BUTTON + CAPSULE.width + 2 * GAP, width: stage.width - 2 * BUTTON - CAPSULE.width - 3 * GAP },
     };
   }
+  const scale = Math.min((stage.width + 2 * edge) / view.width, Math.max(0, stage.height - ROOM) / view.height);
+  const left = (stage.width - view.width * scale) / 2;
+  const aside = left * 0.8; // a scene is a little wider than the box
+  const kept = column ? column.width + GAP : 0;
+  return {
+    scale,
+    left,
+    top: stage.height - view.height * scale,
+    controls: column && { at: 'corner', left: stage.width - column.width, top: 0 },
+    message: { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - kept },
+  };
 }

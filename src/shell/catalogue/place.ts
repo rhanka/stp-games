@@ -1,15 +1,40 @@
+import { useLayoutEffect } from 'preact/hooks';
+import { route } from '../router';
 import { educationalOnly, query } from './query';
 
 const PLACE_KEY = 'stp-games.place';
 
+/** Where the player was on the first page: how far down, and how far along each shelf. Kept while the page is open. */
+const rows = new Map<string, number>();
+let down = 0;
+
 const shelfTop = () => document.querySelector('.shelf')?.getBoundingClientRect().top;
+
+/** Coming back from a game finds the first page where it was left. */
+export function useFirstPagePlace() {
+  useLayoutEffect(() => {
+    if (down > 0) window.scrollTo(0, down);
+    // The address changes before the page leaves the screen: what happens to the scroll after that is not the player.
+    const note = () => {
+      if (route.peek().page === 'catalogue') down = window.scrollY;
+    };
+    window.addEventListener('scroll', note, { passive: true });
+    return () => window.removeEventListener('scroll', note);
+  }, []);
+}
+
+/** For a list that scrolls sideways. */
+export const rowPlace = (id: string) => ({
+  get: () => rows.get(id) ?? 0,
+  note: (element: { scrollLeft: number }) => void rows.set(id, element.scrollLeft),
+});
 
 /** Notes the search, the filter and the scroll for the next load of this tab. The sort is a preference, already stored. */
 export function keepPlace() {
   // Measured from the list: the notice above it is gone after the reload.
   const top = window.scrollY > 0 ? shelfTop() : undefined;
   try {
-    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ search: query.peek(), educational: educationalOnly.peek(), top }));
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ search: query.peek(), educational: educationalOnly.peek(), top, rows: [...rows] }));
   } catch {
     // Without storage, the catalogue starts from its top.
   }
@@ -21,9 +46,10 @@ export function takePlace(): () => void {
     const place: unknown = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null');
     sessionStorage.removeItem(PLACE_KEY);
     if (typeof place !== 'object' || place === null) return () => {};
-    const { search, educational, top } = place as Record<string, unknown>;
+    const { search, educational, top, rows: along } = place as Record<string, unknown>;
     if (typeof search === 'string') query.value = search;
     if (typeof educational === 'boolean') educationalOnly.value = educational;
+    if (Array.isArray(along)) for (const [id, left] of along) if (typeof id === 'string' && typeof left === 'number') rows.set(id, left);
     if (typeof top !== 'number') return () => {};
     return () => {
       const now = shelfTop();

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Action, GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { STEP, advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { STEP, advance, createEar, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { WIN_SECONDS, createSudoku, type SudokuGame, type SudokuInit } from './game';
 import { drawPuzzle, levelsOf } from './grids';
 import sudoku from './index';
@@ -9,6 +9,7 @@ import { PANEL_KEYS, PLAY_KEYS, cellBox, type KeyId } from './layout';
 import { SIZES, colOf, geometryOf, rowOf, uniqueSolution, type Size } from './rules';
 import type { Level } from './techniques';
 import { fr } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { status: say } = fr;
 const TOO_HARD = [...'800000000003600000070090200050007000000045700000100030001000068008500010090000400'].map(Number);
@@ -658,4 +659,36 @@ describe('options and time', () => {
       }
     }
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(sudoku.meta)).toBe('calm');
+});
+
+it('gives one sound to a digit, a pencil mark, a touch without effect and the end, and never tells a mistake that is hidden', () => {
+  for (const markConflicts of [true, false]) {
+    const ear = createEar();
+    const round = table(4, 'easy', 3, { sound: ear.sound, markConflicts });
+    const { game, solution, empties: [first, ...others], givens, key, cell } = round;
+    const digit = (at: number, value: number) => {
+      expect(ear.of(() => cell(at)), 'a choice').toEqual([]);
+      return ear.of(() => key(value));
+    };
+    expect(ear.of(() => key(1)), 'no cell yet').toEqual(['tap']);
+    expect(digit(givens.findIndex(Boolean), 1), 'printed').toEqual(['tap']);
+    const { peers } = geometryOf(4);
+    const repeated = [1, 2, 3, 4].find((value) => value !== solution[first] && peers[first].some((peer) => givens[peer] === value))!;
+    expect(digit(first, repeated), 'a mistake').toEqual([markConflicts ? 'tap' : 'move']);
+    expect(ear.of(() => key('undo'))).toEqual(['card']);
+    expect(ear.of(() => key('undo')), 'nothing more').toEqual(['tap']);
+    key('notes');
+    expect(digit(first, 2), 'a pencil mark').toEqual(['card']);
+    key('notes');
+    expect(digit(first, solution[first])).toEqual(['move']);
+    expect(ear.of(() => key('erase'))).toEqual(['card']);
+    digit(first, solution[first]);
+    others.forEach((at, i) => expect(digit(at, solution[at])).toEqual([i === others.length - 1 ? 'pickup' : 'move']));
+    expect(ear.of(() => { advance(game, 2); })).toEqual([]);
+    expect(game.outcome.value?.result).toBe('won');
+  }
 });

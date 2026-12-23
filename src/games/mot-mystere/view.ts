@@ -10,7 +10,11 @@
  * crossed out, the keyboard cursor is a double frame, a placed tray tile leaves a dotted ghost
  * in the tray, and a wrongly ordered word is crossed out in its slots.
  */
+import { tied, worded } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
+import { skyOf } from '../../gl/vivid';
+import { drawHollow, drawTile, woodsOf } from '../../gl/wood';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Texts } from './texts';
 import { ALPHABET, KEY_ROWS, MAX_MISTAKES, placedLetters, plainForm, type RoundState, revealedSlots } from './rules';
@@ -195,7 +199,7 @@ export function wrapLines(
 ): string[] {
   const lines: string[] = [];
   let current = '';
-  for (const word of text.split(' ')) {
+  for (const word of tied(text).split(' ')) {
     const candidate = current ? `${current} ${word}` : word;
     if (current && r.measureText(candidate, size, weight ? { weight } : undefined) > maxWidth) {
       lines.push(current);
@@ -250,23 +254,39 @@ export interface Palette {
   soil: Color;
   ground: Color;
   groundLight: Color;
+  /** Over the scene, then under it, where the texts and the letters are. */
+  sky: Color;
+  cloud: Color;
+  meadow: Color;
 }
 
-export function createPalette(theme: Theme): Palette {
+function createPalette(theme: Theme): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   return {
-    petal: mix(theme.pieces[7], theme.background, 0.22),
-    petalShade: mix(theme.pieces[7], dark, 0.18),
-    center: mix(theme.pieces[5], theme.background, 0.3),
+    petal: mix(theme.vivid[7], theme.background, 0.22),
+    petalShade: mix(theme.vivid[7], dark, 0.18),
+    center: mix(theme.vivid[5], theme.background, 0.3),
     ink: dark,
-    leaf: mix(theme.pieces[4], dark, 0.15),
-    leafShade: mix(theme.pieces[4], dark, 0.32),
-    pot: mix(theme.pieces[1], theme.background, 0.3),
-    potDark: mix(theme.pieces[1], dark, 0.2),
-    soil: mix(theme.pieces[1], dark, 0.55),
-    ground: mix(theme.pieces[4], theme.background, 0.62),
-    groundLight: mix(theme.pieces[4], theme.background, 0.45),
+    leaf: mix(theme.vivid[4], dark, 0.15),
+    leafShade: mix(theme.vivid[4], dark, 0.32),
+    pot: mix(theme.vivid[1], theme.background, 0.3),
+    potDark: mix(theme.vivid[1], dark, 0.2),
+    soil: mix(theme.vivid[1], dark, 0.55),
+    ground: mix(theme.vivid[4], theme.background, 0.62),
+    groundLight: mix(theme.vivid[4], theme.background, 0.45),
+    sky: skyOf(theme.dark),
+    cloud: withAlpha(mix(skyOf(theme.dark), [1, 1, 1, 1], theme.dark ? 0.16 : 0.75), 0.9),
+    meadow: mix(theme.vivid[4], theme.background, 0.82),
   };
+}
+
+const palettes = new WeakMap<Theme, Palette>();
+
+/** The palette of a theme, mixed once and kept: a frame builds none. */
+export function paletteFor(theme: Theme): Palette {
+  let palette = palettes.get(theme);
+  if (!palette) palettes.set(theme, (palette = createPalette(theme)));
+  return palette;
 }
 
 const GROUND_TOP = 196;
@@ -350,15 +370,15 @@ function drawFlower(r: Renderer, p: Palette, info: ViewInfo): void {
 
 /** The 2D flower scene. Clears the canvas; the 3D view replaces this with its own scene. */
 export function drawScene(r: Renderer, info: ViewInfo): void {
-  const p = createPalette(r.theme);
-  r.clear();
+  const p = paletteFor(r.theme);
+  r.clear(p.sky);
   // Sky decor: a soft sun and two clouds.
-  r.circle(316, 36, 15, mix(r.theme.pieces[5], r.theme.background, 0.35));
+  r.circle(316, 36, 15, mix(r.theme.vivid[5], r.theme.background, 0.35));
   for (let i = 0; i < 8; i++) {
     const angle = (i * Math.PI) / 4;
-    r.line(316 + Math.cos(angle) * 20, 36 + Math.sin(angle) * 20, 316 + Math.cos(angle) * 26, 36 + Math.sin(angle) * 26, 2.5, mix(r.theme.pieces[5], r.theme.background, 0.35));
+    r.line(316 + Math.cos(angle) * 20, 36 + Math.sin(angle) * 20, 316 + Math.cos(angle) * 26, 36 + Math.sin(angle) * 26, 2.5, mix(r.theme.vivid[5], r.theme.background, 0.35));
   }
-  const cloud = withAlpha(mix(r.theme.raised, r.theme.background, 0.4), 0.9);
+  const { cloud } = p;
   for (const [cx, cy, s] of [[58, 40, 1], [252, 72, 0.8]] as const) {
     r.circle(cx, cy, 12 * s, cloud);
     r.circle(cx + 13 * s, cy - 4 * s, 9 * s, cloud);
@@ -392,7 +412,7 @@ function drawCursorFrame(r: Renderer, rect: { x: number; y: number; width: numbe
 
 function drawClue(r: Renderer, info: ViewInfo): void {
   const { state, texts } = info;
-  const full = `${texts.clueLabel} : ${state.entry.clue}`;
+  const full = `${texts.clueLabel} ${state.entry.clue}`;
   const lines = wrapLines(r, full, CLUE_SIZE, VIEW.width - 32, 2, 'bold');
   lines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, 242 + i * 19, CLUE_SIZE, r.theme.textSecondary, { weight: 'bold' });
@@ -418,15 +438,15 @@ function drawSlots(r: Renderer, info: ViewInfo): void {
         (state.mode === 'ordonner' && position === (placed?.length ?? 0) - 1));
     const size = justPopped && !r.reducedMotion ? 22 + Math.round(6 * (1 - info.popT)) : 22;
     if (!showLetter) {
-      r.rect(rect.x, rect.y, rect.width, rect.height, theme.surface, { radius: 8 });
+      drawHollow(r, rect.x, rect.y, rect.width, rect.height, theme.surface, 8);
       r.rect(rect.x, rect.y, rect.width, rect.height, theme.borderStrong, { radius: 8, stroke: 1.5 });
       r.line(rect.x + 8, rect.y + rect.height - 9, rect.x + rect.width - 8, rect.y + rect.height - 9, 3, theme.textMuted);
       continue;
     }
-    r.rect(rect.x, rect.y, rect.width, rect.height, mix(theme.raised, theme.accent, 0.16), { radius: 8 });
-    r.rect(rect.x, rect.y, rect.width, rect.height, theme.accent, { radius: 8, stroke: 2 });
-    r.text(letter, cx, cy - 2, size, theme.text, { weight: 'bold' });
-    r.line(rect.x + 7, rect.y + rect.height - 7, rect.x + rect.width - 7, rect.y + rect.height - 7, 3.5, theme.accent);
+    const { ivory } = woodsOf(theme);
+    drawTile(r, rect.x, rect.y, rect.width, rect.height, ivory, 8, 3);
+    r.text(letter, cx, cy - 3, size, ivory.mark, { weight: 'bold' });
+    r.line(rect.x + 8, rect.y + rect.height - 9, rect.x + rect.width - 8, rect.y + rect.height - 9, 3, ivory.edge);
     if (wrong) {
       r.line(rect.x + 6, rect.y + 6, rect.x + rect.width - 6, rect.y + rect.height - 6, 2.5, theme.error);
       r.line(rect.x + rect.width - 6, rect.y + 6, rect.x + 6, rect.y + rect.height - 6, 2.5, theme.error);
@@ -444,19 +464,16 @@ function drawKeyboard(r: Renderer, info: ViewInfo): void {
     const plain = plainForm(letter);
     const tried = state.guessed.includes(plain);
     const inWord = tried && state.plain.includes(plain);
-    const fill = inWord ? theme.accent : tried ? theme.surface : theme.raised;
-    r.rect(rect.x, rect.y + 3, rect.width, rect.height - 3, theme.borderStrong, { radius: 10 });
-    r.rect(rect.x, y, rect.width, rect.height - 3, fill, { radius: 10 });
-    if (!inWord) r.rect(rect.x, y, rect.width, rect.height - 3, theme.borderStrong, { radius: 10, stroke: 1.5 });
+    const look = inWord ? 'strong' : tried ? 'flat' : 'ready';
+    const ink = inkOf(theme, look);
     const cx = rect.x + rect.width / 2;
-    const cy = y + (rect.height - 3) / 2;
-    const ink = inWord ? theme.accentText : tried ? theme.textMuted : theme.text;
+    const cy = drawButton(r, rect, look, pressed, false, 10);
     r.text(letter, cx, cy - 3, 20, ink, { weight: 'bold' });
     if (tried && inWord) {
-      r.line(cx - 8, cy + 12, cx + 8, cy + 12, 3.5, theme.accentText);
+      r.line(cx - 8, cy + 12, cx + 8, cy + 12, 3.5, ink);
     } else if (tried) {
-      r.line(cx - 8, cy - 12, cx + 8, cy + 8, 2.5, theme.textMuted);
-      r.line(cx + 8, cy - 12, cx - 8, cy + 8, 2.5, theme.textMuted);
+      r.line(cx - 8, cy - 12, cx + 8, cy + 8, 2.5, ink);
+      r.line(cx + 8, cy - 12, cx - 8, cy + 8, 2.5, ink);
     }
     if (info.cursor === index && !state.over) {
       drawCursorFrame(r, { ...rect, y });
@@ -477,19 +494,17 @@ function drawTray(r: Renderer, info: ViewInfo): void {
     const cy = y + rect.height / 2;
     if (placed) {
       // Ghost of a tile already in the answer: pale letter over a dotted underline.
-      r.rect(rect.x, y, rect.width, rect.height, theme.surface, { radius: 10 });
-      r.rect(rect.x, y, rect.width, rect.height, theme.border, { radius: 10, stroke: 1.5 });
-      r.text(tile.letter, cx, cy - 2, 22, withAlpha(theme.textMuted, 0.55), { weight: 'bold' });
+      const ink = inkOf(theme, 'flat');
+      drawButton(r, rect, 'flat', false, false, 10);
+      r.text(tile.letter, cx, cy - 2, 22, withAlpha(ink, 0.55), { weight: 'bold' });
       for (let dot = 0; dot < 3; dot++) {
-        r.circle(cx - 10 + dot * 10, y + rect.height - 10, 1.8, theme.textMuted);
+        r.circle(cx - 10 + dot * 10, y + rect.height - 10, 1.8, ink);
       }
     } else {
-      r.rect(rect.x, rect.y + 3, rect.width, rect.height - 3, theme.borderStrong, { radius: 10 });
-      r.rect(rect.x, y, rect.width, rect.height - 3, theme.raised, { radius: 10 });
-      r.rect(rect.x, y, rect.width, rect.height - 3, theme.borderStrong, { radius: 10, stroke: 1.5 });
+      drawButton(r, rect, 'ready', pressed, false, 10);
       const justPlaced = info.popT < 1 && state.placed[state.placed.length - 1] === tile.id;
       const size = 22;
-      r.text(tile.letter, cx, cy - 1, justPlaced && !r.reducedMotion ? size + Math.round(5 * (1 - info.popT)) : size, theme.text, { weight: 'bold' });
+      r.text(tile.letter, cx, cy - 1, justPlaced && !r.reducedMotion ? size + Math.round(5 * (1 - info.popT)) : size, inkOf(theme, 'ready'), { weight: 'bold' });
     }
     if (info.cursor === index && !state.over) {
       drawCursorFrame(r, { ...rect, y });
@@ -497,24 +512,20 @@ function drawTray(r: Renderer, info: ViewInfo): void {
   });
   // Undo button in the third row.
   const empty = state.placed.length === 0;
-  r.rect(UNDO_RECT.x, UNDO_RECT.y + 3, UNDO_RECT.width, UNDO_RECT.height - 3, theme.borderStrong, { radius: 12 });
-  r.rect(UNDO_RECT.x, UNDO_RECT.y, UNDO_RECT.width, UNDO_RECT.height - 3, empty ? theme.surface : theme.raised, { radius: 12 });
-  r.rect(UNDO_RECT.x, UNDO_RECT.y, UNDO_RECT.width, UNDO_RECT.height - 3, theme.borderStrong, { radius: 12, stroke: 2 });
   const label = info.texts.undoLast;
-  const size = fitSize(r, label, 17, UNDO_RECT.width - 32);
-  r.text(label, VIEW.width / 2, UNDO_RECT.y + (UNDO_RECT.height - 3) / 2, size, empty ? theme.textMuted : theme.text, { weight: 'bold' });
+  drawUndo(r, UNDO_RECT, empty ? 'flat' : 'ready', false, false, fitSize(r, label, 17, UNDO_RECT.width - 60), undefined, label);
 }
 
 function drawBottomLine(r: Renderer, info: ViewInfo): void {
   const { state, texts } = info;
   let line: string;
   if (state.mode === 'deviner') {
-    line = state.guessed.length === 0 && !state.over ? texts.keysHint : texts.petalsLeft(MAX_MISTAKES - state.mistakes, MAX_MISTAKES);
+    line = state.guessed.length === 0 && !state.over ? worded(texts.keysHint) : texts.petalsLeft(MAX_MISTAKES - state.mistakes, MAX_MISTAKES);
   } else {
     line = texts.placedCount(state.placed.length, state.letters.length);
   }
   const size = fitSize(r, line, 14, VIEW.width - 24);
-  r.text(line, VIEW.width / 2, 511, size, r.theme.textSecondary);
+  r.text(line, VIEW.width / 2, 510, size, r.theme.textSecondary);
 }
 
 function drawEndPanel(r: Renderer, info: ViewInfo): void {
@@ -527,13 +538,13 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
   const height = 168;
   r.rect(x, y, width, height, withAlpha(theme.raised, 0.97), { radius: 16 });
   r.rect(x, y, width, height, theme.borderStrong, { radius: 16, stroke: 2 });
-  const wordLine = `${texts.wordLabel} : ${state.entry.word}`;
+  const wordLine = `${texts.wordLabel} ${state.entry.word}`;
   r.text(wordLine, VIEW.width / 2, y + 34, fitSize(r, wordLine, 25, width - 32), theme.text, { weight: 'bold' });
-  const clueLines = wrapLines(r, `${texts.clueLabel} : ${state.entry.clue}`, 15, width - 32, 2, 'bold');
+  const clueLines = wrapLines(r, `${texts.clueLabel} ${state.entry.clue}`, 15, width - 32, 2, 'bold');
   clueLines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, y + 64 + i * 20, 15, theme.textSecondary, { weight: 'bold' });
   });
-  const sentenceLines = wrapLines(r, `${texts.sentenceLabel} : ${state.entry.sentence}`, 15, width - 32, 3);
+  const sentenceLines = wrapLines(r, `${texts.sentenceLabel} ${state.entry.sentence}`, 15, width - 32, 3);
   sentenceLines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, y + 112 + i * 20, 15, theme.text, {});
   });
@@ -544,7 +555,7 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
  * In 3D it paints the lower background first (the shell must not clear over the scene).
  */
 export function drawUI(r: Renderer, info: ViewInfo): void {
-  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, r.theme.background);
+  r.rect(0, SCENE_H, VIEW.width, VIEW.height - SCENE_H, paletteFor(r.theme).meadow);
   drawClue(r, info);
   drawSlots(r, info);
   if (info.state.mode === 'deviner') drawKeyboard(r, info);

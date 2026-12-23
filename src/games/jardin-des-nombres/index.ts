@@ -17,9 +17,12 @@
  * draws only the target number, as its largest text.
  */
 import { signal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer } from '../../core/contract';
-import { withAlpha, mix } from '../../gl/color';
+import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, SoundEffect } from '../../core/contract';
+import { worded } from '../../core/words';
+import { withAlpha } from '../../gl/color';
+import { drawButton as drawIvory, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color } from '../../gl/types';
+import { drawFrame, drawHollow, drawMarkBox, drawPlate, drawTable, drawTile as drawIvoryTile, tintOf, woodsOf } from '../../gl/wood';
 import {
   COLS,
   ROUND_TARGETS,
@@ -36,6 +39,7 @@ import {
   refillBoard,
 } from './rules';
 import type { Coord, LevelId } from './rules';
+import { texts } from './texts';
 
 export const VIEW_WIDTH = 360;
 export const VIEW_HEIGHT = 520;
@@ -75,6 +79,10 @@ const FLOWER_TIME = 0.55;
 const FALL_TIME = 0.38;
 /** Dark text on the amber warning badge, readable in light and dark themes. */
 const ON_WARNING: Color = [0.12, 0.08, 0.0, 1];
+/** Signs on ivory, which stays light in the evening. */
+const DONE: Color = [0.17, 0.42, 0.2, 1];
+const TOO_MUCH: Color = [0.65, 0.16, 0.11, 1];
+const HINT: Color = [0.54, 0.29, 0.05, 1];
 
 export function tileCenter(coord: Coord): { x: number; y: number } {
   return {
@@ -94,12 +102,6 @@ export function tileAt(x: number, y: number): Coord | null {
 function inside(rect: ButtonRect, x: number, y: number): boolean {
   return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
 }
-
-const LEVEL_LABELS: Record<LevelId, string> = {
-  add10: "Addition jusqu'à 10",
-  add20: "Addition jusqu'à 20",
-  mult: 'Multiplication',
-};
 
 function parseLevel(value: string | undefined): LevelId {
   return value === 'add20' || value === 'mult' ? value : 'add10';
@@ -138,7 +140,7 @@ export function layoutEquation(
   const maxWidth = VIEW_WIDTH - 24;
   const overshoot = path.length > 0 && pathValue(board, path, level) > target;
   const full = formatEquation(board, path, level);
-  const shown = overshoot ? `${full} — trop grand` : full;
+  const shown = overshoot ? texts.tooMuch(full) : full;
   if (r.measureText(shown, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth) {
     return { text: shown, size: fitSize(r, shown, 23, maxWidth, 'bold') };
   }
@@ -146,16 +148,16 @@ export function layoutEquation(
   const terms = pathTerms(board, path);
   const abbreviated = `${terms[0]} ${separator} … ${separator} ${terms[terms.length - 1]} = ${pathValue(board, path, level)}`;
   const text =
-    overshoot && r.measureText(`${abbreviated} — trop grand`, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth
-      ? `${abbreviated} — trop grand`
+    overshoot && r.measureText(texts.tooMuch(abbreviated), MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth
+      ? texts.tooMuch(abbreviated)
       : abbreviated;
   return { text, size: fitSize(r, text, 23, maxWidth, 'bold') };
 }
 
-export type ButtonIcon = 'hint' | 'undo' | 'clear';
+export type ButtonIcon = 'hint' | 'clear';
 
 /** Icon extents and the gap kept between icon and label, in logical units. */
-const ICON_WIDTH: Record<ButtonIcon, number> = { hint: 14, undo: 17, clear: 12 };
+const ICON_WIDTH: Record<ButtonIcon, number> = { hint: 14, clear: 12 };
 const ICON_GAP = 8;
 /** Padding kept between the centred icon+label group and every button edge. */
 export const BUTTON_MIN_PADDING = 8;
@@ -200,29 +202,21 @@ export function layoutButton(r: Renderer, rect: ButtonRect, label: string, icon:
 
 const meta: GameModule['meta'] = {
   id: 'jardin-des-nombres',
-  title: 'Jardin des nombres',
-  summary:
-    'Trace des chemins de tuiles voisines pour atteindre chaque cible et faire fleurir le jardin.',
-  learning:
-    "Addition jusqu'à 20 et multiplication par le calcul mental, en suivant des chemins de tuiles voisines.",
-  rules: [
-    'Un chemin de tuiles voisines, au moins deux, sans repasser par la même tuile.',
-    'Additionne les tuiles pour atteindre la cible, ou multiplie-les au niveau Multiplication.',
-    'Quand le total égale la cible, les tuiles fleurissent et de nouvelles tuiles tombent.',
-    'Termine dix cibles pour finir la partie, sans compte à rebours.',
-    'Boutons Indice, Annuler et Effacer ou flèches, Entrée, Retour arrière au clavier.',
-    'Retour arrière sans tuile choisie : indice.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
+  hands: 'one',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
       id: 'level',
-      label: 'Niveau',
+      label: texts.level,
       choices: [
-        { value: 'add10', label: "Addition jusqu'à 10" },
-        { value: 'add20', label: "Addition jusqu'à 20" },
-        { value: 'mult', label: 'Multiplication' },
+        { value: 'add10', label: texts.levels.add10 },
+        { value: 'add20', label: texts.levels.add20 },
+        { value: 'mult', label: texts.levels.mult },
       ],
       default: 'add10',
     },
@@ -231,7 +225,7 @@ const meta: GameModule['meta'] = {
 
 type Phase = 'pick' | 'flower' | 'fall' | 'done';
 
-function createGame(ctx: { random: () => number; options: Readonly<Record<string, string>> }): GameInstance {
+function createGame(ctx: GameContext): GameInstance {
   const level = parseLevel(ctx.options.level);
   const statusSignal = signal('');
   const scoreSignal = signal(0);
@@ -256,9 +250,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
   const sameTile = (a: Coord, b: Coord): boolean => a.row === b.row && a.col === b.col;
 
   function targetStatus(): string {
-    return operationOf(level) === 'mult'
-      ? `Cible : ${target}. Produit des voisines.`
-      : `Cible : ${target}. Somme des voisines.`;
+    return texts.target(target, operationOf(level) === 'mult');
   }
 
   function setupTarget(): void {
@@ -286,13 +278,13 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     pointerActive = false;
     phase = 'flower';
     phaseT = 0;
-    statusSignal.value = `Bravo ! ${flowerEquation}.`;
+    statusSignal.value = texts.found(flowerEquation);
   }
 
   function finishFlower(): void {
     if (completed >= ROUND_TARGETS) {
       phase = 'done';
-      const message = `Partie terminée : ${completed} fleurs cueillies.`;
+      const message = texts.done(completed);
       outcomeSignal.value = { result: 'finished', score: scoreSignal.value, message };
       statusSignal.value = message;
       return;
@@ -319,12 +311,17 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
     const value = currentValue();
     if (pathTiles.length === 1 && value === target) {
-      statusSignal.value = 'Il faut au moins deux tuiles.';
+      statusSignal.value = texts.two;
     } else if (value > target) {
-      statusSignal.value = 'Trop grand : annule une tuile.';
+      statusSignal.value = texts.over;
     } else {
       statusSignal.value = targetStatus();
     }
+  }
+
+  /** A path that reaches the target flowers, whatever brought it there. */
+  function hear(effect: SoundEffect): void {
+    ctx.sound?.(phase === 'flower' ? 'pickup' : effect);
   }
 
   function tryAddTile(coord: Coord, viaMove = false): void {
@@ -341,11 +338,14 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       }
       // the hint marker stays available until the target changes
       afterPathChange();
+      hear('card');
       return;
     }
     const last = pathTiles[pathTiles.length - 1];
     if (last && !areAdjacent(last, coord)) {
-      statusSignal.value = 'Choisis une tuile voisine.';
+      statusSignal.value = texts.neighbour;
+      // A finger that slides says it again at each of its movements.
+      if (!viaMove) hear('tap');
       return;
     }
     pathTiles = [...pathTiles, coord];
@@ -353,6 +353,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
       hintTile = null;
     }
     afterPathChange();
+    hear(currentValue() > target ? 'tap' : 'move');
   }
 
   function undoTile(): void {
@@ -363,9 +364,11 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
     pathTiles = pathTiles.slice(0, -1);
     afterPathChange();
+    hear('card');
   }
 
   function clearPath(): void {
+    if (pathTiles.length > 0) hear('card');
     pathTiles = [];
     afterPathChange();
   }
@@ -375,7 +378,7 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     hintUsed = true;
     hintTile = { ...solution[0] };
     cursor = { ...solution[0] };
-    statusSignal.value = `Indice : ligne ${solution[0].row + 1}, colonne ${solution[0].col + 1}.`;
+    statusSignal.value = texts.hinted(solution[0].row + 1, solution[0].col + 1);
   }
 
   function moveCursor(dRow: number, dCol: number): void {
@@ -447,28 +450,30 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     }
   }
 
+  /** The sum in progress, on a strip of ivory. */
+  function drawEquation(r: Renderer, { text, size }: EquationLayout, color: Color): void {
+    const wide = Math.min(VIEW_WIDTH - 8, r.measureText(text, size, { weight: 'bold' }) + 24);
+    drawPlate(r, (VIEW_WIDTH - wide) / 2, EQUATION_Y - 15, wide, 31, 9);
+    r.text(text, VIEW_WIDTH / 2, EQUATION_Y - 0.5, size, color, { weight: 'bold' });
+  }
+
   function drawButton(r: Renderer, rect: ButtonRect, label: string, icon: ButtonIcon): void {
     const theme = r.theme;
-    const cy = rect.y + rect.height / 2;
-    r.rect(rect.x, rect.y, rect.width, rect.height, theme.raised, { radius: 14 });
-    r.rect(rect.x, rect.y, rect.width, rect.height, theme.borderStrong, { radius: 14, stroke: 2 });
+    const cy = drawIvory(r, rect, 'ready');
     const layout = layoutButton(r, rect, label, icon);
     if (layout.iconCenterX !== null) {
       const iconX = layout.iconCenterX;
       if (icon === 'hint') {
         r.poly(
           [iconX, cy - 8, iconX + 7, cy, iconX, cy + 8, iconX - 7, cy],
-          theme.warning,
+          HINT,
         );
-      } else if (icon === 'undo') {
-        r.line(iconX + 8, cy, iconX - 3, cy, 3.5, theme.accent);
-        r.poly([iconX - 9, cy, iconX - 1, cy - 6, iconX - 1, cy + 6], theme.accent);
       } else {
-        r.line(iconX - 6, cy - 6, iconX + 6, cy + 6, 3.5, theme.error);
-        r.line(iconX - 6, cy + 6, iconX + 6, cy - 6, 3.5, theme.error);
+        r.line(iconX - 6, cy - 6, iconX + 6, cy + 6, 3.5, TOO_MUCH);
+        r.line(iconX - 6, cy + 6, iconX + 6, cy - 6, 3.5, TOO_MUCH);
       }
     }
-    r.text(label, layout.labelX, cy + 1, layout.labelSize, theme.text, { weight: 'bold', align: 'left' });
+    r.text(label, layout.labelX, cy + 0.5, layout.labelSize, inkOf(theme, 'ready'), { weight: 'bold', align: 'left' });
   }
 
   function drawTile(
@@ -485,16 +490,9 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     const x = cx - TILE_SIZE / 2;
     const y = cy - TILE_SIZE / 2;
     const selected = options.selectedIndex >= 0;
-    const fill: Color = selected
-      ? theme.accent
-      : options.flowering
-        ? mix(theme.raised, theme.success, 0.3)
-        : mix(theme.raised, piece, 0.22);
-    r.rect(x, y, TILE_SIZE, TILE_SIZE, fill, { radius: 12 });
-    r.rect(x, y, TILE_SIZE, TILE_SIZE, selected ? theme.accent : theme.borderStrong, {
-      radius: 12,
-      stroke: selected ? 3 : 1.5,
-    });
+    const { ebony } = woodsOf(theme);
+    const tone = selected ? ebony : options.flowering ? tintOf(theme, theme.success, 0.3) : tintOf(theme, piece, 0.2);
+    drawIvoryTile(r, x, y, TILE_SIZE, TILE_SIZE, tone, 12, 4);
     if (options.flowering) {
       const t = options.flowerT;
       const petalDistance = 12 + 8 * t;
@@ -506,37 +504,32 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
           cx + Math.cos(angle) * petalDistance,
           cy + Math.sin(angle) * petalDistance,
           petalRadius,
-          withAlpha(theme.success, 0.85),
+          withAlpha(DONE, 0.85),
         );
       }
-      r.circle(cx, cy, 8 + 3 * t, theme.warning);
+      r.circle(cx, cy, 8 + 3 * t, woodsOf(theme).brass);
     }
     // Frames first, then the number, then the order badge: a frame stroke
     // must never paint over the badge it surrounds.
     if (options.hinted) {
       const pulse = r.reducedMotion ? 4 : 4 + 2 * Math.sin(time * 4);
-      r.rect(x + pulse, y + pulse, TILE_SIZE - 2 * pulse, TILE_SIZE - 2 * pulse, theme.warning, {
+      r.rect(x + pulse, y + pulse, TILE_SIZE - 2 * pulse, TILE_SIZE - 2 * pulse, HINT, {
         radius: 10,
         stroke: 3,
       });
       const hintX = x + 10;
       const hintY = y + 10;
-      r.poly([hintX, hintY - 6, hintX + 6, hintY, hintX, hintY + 6, hintX - 6, hintY], theme.warning);
+      r.poly([hintX, hintY - 6, hintX + 6, hintY, hintX, hintY + 6, hintX - 6, hintY], HINT);
     }
     if (phase === 'pick' && sameTile(coord, cursor)) {
-      const cursorColor = options.selectedIndex >= 0 ? theme.warning : theme.accent;
-      r.rect(x - 3, y - 3, TILE_SIZE + 6, TILE_SIZE + 6, cursorColor, { radius: 14, stroke: 3.5 });
+      drawMarkBox(r, x - 2, y - 2, TILE_SIZE + 4, TILE_SIZE + 4, 13);
     }
-    const numberColor: Color = selected
-      ? theme.accentText
-      : options.flowering
-        ? withAlpha(theme.text, 1 - 0.45 * options.flowerT)
-        : theme.text;
-    r.text(String(value), cx, cy + 1, 28, numberColor, { weight: 'bold' });
+    const numberColor: Color = options.flowering ? withAlpha(tone.mark, 1 - 0.45 * options.flowerT) : tone.mark;
+    r.text(String(value), cx, cy - 1, 28, numberColor, { weight: 'bold' });
     if (selected) {
       const badgeX = x + TILE_SIZE - 5;
       const badgeY = y + 5;
-      r.circle(badgeX, badgeY, 10, theme.warning);
+      r.circle(badgeX, badgeY, 10, woodsOf(theme).brass);
       r.text(String(options.selectedIndex + 1), badgeX, badgeY + 1, MIN_TEXT_SIZE, ON_WARNING, {
         weight: 'bold',
       });
@@ -545,26 +538,28 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
 
   function handleRender(r: Renderer): void {
     const theme = r.theme;
-    r.clear(theme.background);
+    const woods = woodsOf(theme);
+    drawTable(r);
     const flowerT = r.reducedMotion ? 1 : Math.min(1, phaseT / FLOWER_TIME);
     const fallProgress = r.reducedMotion ? 1 : Math.min(1, phaseT / FALL_TIME);
     const fallRemaining = (1 - fallProgress) ** 3;
 
     // board panel
-    r.rect(BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, theme.surface, { radius: 16 });
-    r.rect(BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, theme.border, { radius: 16, stroke: 1.5 });
+    drawFrame(r, BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, woods.frame, 7, 14);
+    drawHollow(r, BOARD_PANEL_X, BOARD_PANEL_Y, BOARD_PANEL_WIDTH, BOARD_PANEL_HEIGHT, woods.walnut, 8);
 
     // path links, under the tiles
     for (let i = 1; i < pathTiles.length; i++) {
       const from = tileCenter(pathTiles[i - 1]);
       const to = tileCenter(pathTiles[i]);
-      r.line(from.x, from.y, to.x, to.y, 6, theme.accent);
+      r.line(from.x, from.y, to.x, to.y, 9, woods.markRim);
+      r.line(from.x, from.y, to.x, to.y, 5, woods.mark);
     }
     if (phase === 'flower') {
       for (let i = 1; i < floweredTiles.length; i++) {
         const from = tileCenter(floweredTiles[i - 1]);
         const to = tileCenter(floweredTiles[i]);
-        r.line(from.x, from.y, to.x, to.y, 6, theme.success);
+        r.line(from.x, from.y, to.x, to.y, 6, woods.brass);
       }
     }
 
@@ -592,19 +587,22 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     // text. The shell shows the score and spells out the target in its
     // status line, so here only the target number itself is drawn, as the
     // largest text on screen, with the level and the flower progress.
-    r.rect(0, 0, VIEW_WIDTH, BOARD_PANEL_Y, theme.background);
-    r.text(LEVEL_LABELS[level], 16, 16, MIN_TEXT_SIZE, theme.textSecondary, { align: 'left' });
-    r.text(String(target), VIEW_WIDTH / 2, 41, 34, theme.text, { weight: 'bold' });
+    r.rect(0, 0, VIEW_WIDTH, BOARD_PANEL_Y - 8, woods.planks[0]);
+    r.rect(BOARD_PANEL_X, BOARD_PANEL_Y - 7, BOARD_PANEL_WIDTH, 5.5, woods.frame.face);
+    drawPlate(r, 8, 3, VIEW_WIDTH - 16, 52, 12);
+    const { mark: ink } = woods.ivory;
+    r.text(texts.levels[level], 18, 16, MIN_TEXT_SIZE, ink, { align: 'left' });
+    r.text(String(target), VIEW_WIDTH / 2, 34, 34, ink, { weight: 'bold' });
     for (let i = 0; i < ROUND_TARGETS; i++) {
-      const cx = VIEW_WIDTH - 16 - (ROUND_TARGETS - 1 - i) * 15;
+      const cx = VIEW_WIDTH - 22 - (ROUND_TARGETS - 1 - i) * 12.5;
       if (i < completed) {
         for (let petal = 0; petal < 5; petal++) {
           const angle = (petal * Math.PI * 2) / 5 - Math.PI / 2;
-          r.circle(cx + Math.cos(angle) * 4.5, 16 + Math.sin(angle) * 4.5, 3.2, theme.success);
+          r.circle(cx + Math.cos(angle) * 4.5, 42 + Math.sin(angle) * 4.5, 3.2, DONE);
         }
-        r.circle(cx, 16, 2.6, theme.warning);
+        r.circle(cx, 42, 2.6, woods.brass);
       } else {
-        r.circle(cx, 16, 6, theme.borderStrong, { stroke: 2 });
+        r.circle(cx, 42, 5, woods.ivory.edge, { stroke: 1.8 });
       }
     }
 
@@ -612,27 +610,23 @@ function createGame(ctx: { random: () => number; options: Readonly<Record<string
     // overflow the view, never below MIN_TEXT_SIZE
     if (phase === 'flower' || phase === 'done') {
       const layout = layoutEquation(r, board, floweredTiles, level, target);
-      r.text(layout.text, VIEW_WIDTH / 2, EQUATION_Y, layout.size, theme.success, {
-        weight: 'bold',
-      });
+      drawEquation(r, layout, DONE);
     } else if (phase === 'fall') {
-      r.text('De nouvelles tuiles tombent.', VIEW_WIDTH / 2, EQUATION_Y, 16, theme.textSecondary);
+      r.text(texts.falling, VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else if (pathTiles.length === 0) {
-      r.text('Touche des tuiles voisines', VIEW_WIDTH / 2, EQUATION_Y, 16, theme.textSecondary);
+      r.text(texts.start, VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else {
       const layout = layoutEquation(r, board, pathTiles, level, target);
       const overshoot = currentValue() > target;
-      r.text(layout.text, VIEW_WIDTH / 2, EQUATION_Y, layout.size, overshoot ? theme.error : theme.text, {
-        weight: 'bold',
-      });
+      drawEquation(r, layout, overshoot ? TOO_MUCH : woods.ivory.mark);
     }
 
-    drawButton(r, BUTTON_HINT, 'Indice', 'hint');
-    drawButton(r, BUTTON_UNDO, 'Annuler', 'undo');
-    drawButton(r, BUTTON_CLEAR, 'Effacer', 'clear');
-    const helpLines = ['Flèches ou glisser : tracer un chemin.', 'Entrée : choisir · Retour arrière : annuler.'];
+    drawButton(r, BUTTON_HINT, texts.hint, 'hint');
+    drawUndo(r, BUTTON_UNDO, phase === 'pick' && pathTiles.length > 0 ? 'ready' : 'flat', false, false, BUTTON_FONT_SIZE);
+    drawButton(r, BUTTON_CLEAR, texts.clear, 'clear');
+    const helpLines = texts.help.map(worded);
     for (const [index, line] of helpLines.entries()) {
-      r.text(line, VIEW_WIDTH / 2, HELP_Y + index * HELP_LINE_GAP, fitSize(r, line, 14, VIEW_WIDTH - 24), theme.textSecondary);
+      r.text(line, VIEW_WIDTH / 2, HELP_Y + index * HELP_LINE_GAP, fitSize(r, line, 14, VIEW_WIDTH - 24), woods.ink);
     }
   }
 

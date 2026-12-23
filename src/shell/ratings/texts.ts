@@ -1,5 +1,5 @@
-/** Every text of the ratings, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
-import { MAX_COMMENT } from './store';
+/** Every text of the ratings, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
 
 export const fr = {
   mine: 'Ma note',
@@ -9,16 +9,16 @@ export const fr = {
   // Invitation at the end of a round
   rate: 'Noter ce jeu',
   noThanks: 'Non merci',
-  later: 'D’accord. Vous pourrez noter ce jeu sur sa page.',
+  later: 'D’accord. Tu pourras noter ce jeu sur sa page.',
 
   // Editor
   rateTitle: (game: string) => `Noter ${game}`,
   howMany: 'Combien d’étoiles ?',
-  missing: 'Choisissez d’abord de 1 à 5 étoiles.',
+  missing: 'Choisis d’abord de 1 à 5 étoiles.',
   comment: 'Commentaire (facultatif)',
-  personal: 'N’écrivez pas de nom, d’adresse ni d’autre information personnelle.',
-  counter: (count: number) => `${count} ${count < 2 ? 'caractère' : 'caractères'} sur ${MAX_COMMENT}`,
-  full: `Le commentaire a atteint la limite de ${MAX_COMMENT} caractères.`,
+  personal: 'N’écris pas de nom, d’adresse ni d’autre information personnelle.',
+  counter: (count: number, most: number) => `${count} ${count < 2 ? 'caractère' : 'caractères'} sur ${most}`,
+  full: (most: number) => `Le commentaire a atteint la limite de ${most} caractères.`,
   save: 'Enregistrer',
   cancel: 'Annuler',
   privacy:
@@ -35,7 +35,7 @@ export const fr = {
   notKept: 'Ce navigateur n’a pas pu garder ce changement : il sera perdu à la fermeture de la page.',
 
   // Catalogue
-  notErasedHere: 'Vos notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
+  notErasedHere: 'Tes notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
 };
 
 export type Texts = typeof fr;
@@ -54,8 +54,8 @@ export const en: Texts = {
   missing: 'First choose from 1 to 5 stars.',
   comment: 'Comment (optional)',
   personal: 'Do not write a name, an address or any other personal information.',
-  counter: (count) => `${count} of ${MAX_COMMENT} characters`,
-  full: `The comment has reached the limit of ${MAX_COMMENT} characters.`,
+  counter: (count, most) => `${count} of ${most} characters`,
+  full: (most) => `The comment has reached the limit of ${most} characters.`,
   save: 'Save',
   cancel: 'Cancel',
   privacy:
@@ -73,5 +73,4 @@ export const en: Texts = {
   notErasedHere: 'Your ratings are not erased here: delete each one on the page of its game.',
 };
 
-/** The language shown. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

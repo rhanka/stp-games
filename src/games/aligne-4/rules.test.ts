@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createThinker, SLICES, type Level } from './computer';
+import type { GameInstance } from '../../core/contract';
 import module from './index';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 /** Reads rows from top to bottom; missing rows above are empty. */
 function boardOf(...rows: string[]): Board {
@@ -137,8 +140,18 @@ describe('computer', () => {
   }, 20_000);
 });
 
-describe('game', () => {
-  const start = (mode: string) => module.create(createTestContext({ meta: module.meta, options: { mode } }));
+describe.each(['2d', '3d'])('game in %s', (vue) => {
+  const start = (mode: string) => module.create(createTestContext({ meta: module.meta, options: { mode, vue } }));
+  /** Crosses on the grid, read on the 2D picture, whichever view is played. */
+  const crosses = (game: GameInstance) => {
+    const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
+    const { shown } = game.view!;
+    const played = shown.peek();
+    game.view!.show('2d');
+    game.render(r);
+    if (played === '3d') game.view!.show('3d');
+    return r.calls.filter((call) => call.method === 'line').length / 2;
+  };
   const x = (column: number) => column * 48 + 24;
 
   it('is won by two players with taps', () => {
@@ -187,23 +200,18 @@ describe('game', () => {
     advance(game, 0.2);
     game.input({ type: 'pointer', phase: 'down', x: x(3), y: 200 });
     advance(game, 2);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
     game.input({ type: 'pointer', phase: 'up', x: x(3), y: 200 });
     advance(game, 1);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
   });
 
   it.each(['facile', 'moyen', 'difficile'])('answers within 300 ms at level %s', (niveau) => {
-    const game = module.create(createTestContext({ meta: module.meta, options: { niveau } }));
-    const pieces = () => {
-      const r = createRecordingRenderer(module.meta.view);
-      game.render(r);
-      return r.calls.filter((call) => call.method === 'line').length / 2;
-    };
+    const game = module.create(createTestContext({ meta: module.meta, options: { niveau, vue } }));
     tap(game, x(0), 200);
     while (!game.status.value.includes('réfléchit')) game.update(STEP);
     let steps = 0;
-    for (; pieces() === 0; steps++) game.update(STEP);
+    for (; crosses(game) === 0; steps++) game.update(STEP);
     expect(steps * STEP).toBeLessThanOrEqual(0.3);
   });
 
@@ -226,21 +234,20 @@ describe('game', () => {
 
   it('ignores moves during the turn of the computer and a release outside the board', () => {
     const game = start('ordinateur');
-    const pieces = () => {
-      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
-      game.render(r);
-      return r.calls.filter((call) => call.method === 'line').length / 2;
-    };
     game.input({ type: 'pointer', phase: 'down', x: 24, y: 200 });
     game.input({ type: 'pointer', phase: 'up', x: -20, y: 200 });
     advance(game, 1);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
     tap(game, 24, 200);
     advance(game, 0.6);
     expect(game.status.value).toContain('réfléchit');
     tap(game, 72, 200);
     advance(game, 1.2);
-    expect(pieces()).toBe(1);
-    expect(game.status.value).toContain('À vous');
+    expect(crosses(game)).toBe(1);
+    expect(game.status.value).toContain('À toi');
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });

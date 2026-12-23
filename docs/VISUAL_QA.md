@@ -1,0 +1,171 @@
+# Visual QA
+
+Films one round of every game, measures how it plays, and gives a grid to the person or the vision model that looks at the pictures.
+It reports and never judges by itself. Only a page wider than its screen, a console error, a request to another origin or a page that loads itself again fails the job. A film that is slow,
+cut or impossible to start never does: the sheet counts such films first, and says for each one what is not covered. A round that cannot be
+opened fails the game check, which plays the same games before, in the same job.
+
+## Where to find it
+
+Each run of the CI workflow has an artifact `visual-qa`. Unzip it and open `index.html`: a table of the measures, then the pictures of each
+game with the status text and the actions played under them. The table is also in the summary of the run. `visual-qa.json` holds the same data.
+
+| Run | Games |
+| --- | --- |
+| Pull request that only changes some games | these games and one witness, `WITNESS` in `e2e/selection.ts`, whose job also checks the catalogue |
+| Any other pull request | all |
+| Push to `main` | all |
+| Every day at 07:23 UTC | all |
+| On demand: Actions, CI, *Run workflow* | all, or the ids given |
+
+A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, or `package.json` and `package-lock.json` with
+another `"version"` of the project and no other difference (the release needs the full run of `main` anyway). Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
+and a game whose files are imported by other code (`commonGames` reads the imports). The summary of the job `plan` gives the reason.
+
+What is proved where:
+
+| Step | Types, unit tests, build | Games in the browser |
+| --- | --- | --- |
+| Pull request, required to merge | all | the changed ones and the witness, or all |
+| CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
+| Release | all | all, by the run of CI on `main` for the same commit, or by itself ([RELEASE.md](RELEASE.md)) |
+
+So a defect that a game causes in another one, without any import, is seen after the merge, before the release: look at the run of `main`.
+
+On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
+(Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
+
+## The pictures
+
+States: catalogue card, game page, start, after the first action that shows, middle, pause, end.
+
+| Screen | Size (CSS px) | Input | Colours |
+| --- | --- | --- | --- |
+| Phone | 390 x 844 | touch only | light and dark |
+| Desktop | 1280 x 800 | keyboard only | light and dark |
+| Smallest supported | 360 x 640 | touch only | light |
+
+A game with the option `vue` is filmed twice, in 2D and in 3D, on the three screens: the sheet has a row and a section for each view, such as
+*Petit Saut, 3D*. A `view3d.ts` in the directory of the game is what announces the 3D view; a unit test compares it with the option.
+
+The player knows nothing of the game: it taps, swipes or presses keys in a fixed order, and the seed comes from the name of the test. Time is
+real, so a game that moves by itself can differ a little between two runs. To end the round, the script `src/games/<id>/play.e2e.ts` is used when it
+exists; otherwise the player sweeps the canvas for at most ten seconds.
+A script ends its round in 60 seconds at most: the film stops it after 70, with its start. A script that is stopped ends before the page closes (`endLeft` in `e2e/driver.ts`). It plays the view being filmed even when it chooses the other one. For the keyboard, the same file can export `byKeyboard`, a `PlayFullRound`
+that uses `page.keyboard`. A game with a goal, such as a puzzle, needs both scripts to have its end filmed.
+
+The red square under each picture is 44 CSS px at the scale of the picture.
+
+## The measures
+
+| Measure | How | Limits | Pointed at when |
+| --- | --- | --- | --- |
+| Visible reaction | six taps or keys, one by one; from the event to the end of the first frame where the canvas, the status or the score changes | one frame at best; the time to reach the screen is not included | slowest over 300 ms |
+| Inputs without effect | the same six inputs, nothing within 600 ms | blind taps can land on places that are rightly inert. When the game moves by itself, an input without clear effect is `unknown` | over half |
+| Play area | canvas over screen, during a round | empty room inside the canvas counts as play area | under 40 % on the phone |
+| Smallest target | shorter side of the buttons, links and choices of the shell, in every state | targets drawn in the canvas are not covered: use the red square | under 44 px |
+| Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
+| Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
+
+Hidden, touching, cut and tiny texts, targets, repeated texts and a board that shrinks at the end belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same jobs. The sheet shows its
+defects, new or known, what it did not cover and its picture, for each view of each game.
+
+## Review grid
+
+Look at the pictures in order, phone first, before reading the measures. Answer each question with a level and one sentence that names the
+picture (screen, state, colour). Answer `unknown` when a picture is missing: do not guess.
+
+| | Question | Look at | Not good when |
+| --- | --- | --- | --- |
+| 1 | Is the goal understood in five seconds? | `start` alone, then `page` | you cannot say in one sentence what to do and what wins |
+| 2 | Is it clear what can be touched? | `start`, `first action` | a piece or a button looks like decoration, or the opposite; the selected thing does not stand out; the keyboard cursor cannot be seen |
+| 3 | Is anything hidden, cut or too small? | every state, the smallest screen above all | a shape covers a text or a piece; a text is cut; something to touch is smaller than the red square; dark hides something |
+| 4 | Is the end clear? | `end` | you cannot tell that it is over, with what result, or what to do next; the final position is hidden |
+| 5 | Does it look finished? | `card`, `middle`, both colours | uneven margins or alignment, a large empty area, colours that clash, a placeholder, a style unlike the other games |
+
+### Severity
+
+| Level | Meaning | Merge |
+| --- | --- | --- |
+| **S1 blocking** | The game cannot be played or understood by someone: no goal, a needed control hidden or cut, a state that cannot be left, a round that cannot be finished by touch or by keyboard, information given by colour only | blocked |
+| **S2 major** | Playable, with an error or a hesitation that most players will meet: target under 44 px, text that is hard to read, unclear selection, end without result, an input that seems ignored | blocked, unless the owner accepts it in the pull request with an issue to fix it |
+| **S3 minor** | Seen, but it does not hinder play: alignment, spacing, a clumsy label | not blocked; listed in the pull request |
+| **S4 idea** | A possible improvement | not blocked |
+
+A measure alone blocks nothing. A pointed measure must be confirmed on the pictures or on a device, then gets a level. `Not verified` for the end of a
+round blocks a new game until a script or a person has finished one, by touch and by keyboard.
+
+Answer format, one line per finding: `game | question 1-5 | level | screen/state/colour | sentence`. A game without a finding gets `game | none`.
+Review each view as a game: `petit-saut 3D | …`.
+
+## Duration
+
+The games are split between parallel jobs by what their tests cost, with two tests at a time in each job. `e2e/cost.ts` holds the costs and the limits.
+A unit test computes the sums below from them, and fails when this page does not show the same ones or when a job could go past a limit.
+
+| Seconds of tests | Usual | Slowest seen, used for the sums |
+| --- | --- | --- |
+| Game check, per view: phone, desktop | 18 + 11 | 31 + 19 |
+| The same for a 3D view, on top | | 19 + 9 |
+| Full round, for a game with a script | 8 to 16 | 20 |
+| Longer full round | | `round` in `src/games/<id>/checks.json` |
+| Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
+| Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
+| Longer film on the two touch screens, for a game with a script | | 30 |
+| Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
+| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
+| Also once: every game in both languages, on the smallest screen, timed on a computer: no run of the CI has given its times yet | | 93 |
+| Installation, build, browser | 25 | 50 |
+| First and last job | 25 | 60, estimated for a large sheet |
+
+Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
+A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
+
+A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
+number comes from; replace an estimate after the first run. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
+covered. A script that raises its time limit without saying how long it is counts for 200 s.
+The tests needed once run in the job of the witness, Sudoku: one view and a short round, since every pull request plays it. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
+
+A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
+check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
+
+| Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
+| --- | --- | --- | --- | --- | --- |
+| Pull request, one game | 2 | 2 | 436 s | 698 s | 9.1 min |
+| Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
+| Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
+
+This page has no figure that changes with each game. These commands print the present ones, jobs, games and seconds; they need Node 22.18 or later, and no installation (the Node of some Linux distributions is built without the reading of TypeScript):
+
+```sh
+node e2e/plan.ts                        # every game
+GAMES=serpent,sudoku node e2e/plan.ts   # a pull request on serpent, with the witness
+STEPS=check node e2e/plan.ts            # a release that plays every game itself
+```
+
+**A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge puts nothing online: a [release](RELEASE.md) does.
+The jobs wait longer when other runs use the 20 places: the run of `main` can take all of them.
+
+Not worth a cache or a shared build, from the logs of run 51208258655: the build takes 0.2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest of the
+installation, 9 to 28 s, is system packages.
+
+The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
+At the usual costs, 200 games with one view take about 18 minutes.
+
+**A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 170 / 2 = 17000 s of work, or 14 minutes for 20 jobs without any
+installation. A pull request without a long round does, on a usual runner. Without the films, the full run would take about 10 minutes; a paid plan, with more jobs at once, is the other way.
+
+Each part of a job has its own limit, in minutes: installation, game check, ergonomics, film and upload have 3 + 10 + 10 + 15 + 2 = 40 minutes, which is the limit of the job.
+The jobs are small enough for each step to end before its limit on a slow runner. If one is slower still, the report steps give up by themselves:
+a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
+
+The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded.
+They are skipped when a run of CI on `main` already proves the commit.
+
+The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
+A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.
+
+Above `QUICK_SECONDS` per job and 20 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about eight hundred games: past that, the job `plan` fails
+and says so. The summary of each run compares its slowest job with its plan. The time to load a catalogue of two hundred games is unknown.

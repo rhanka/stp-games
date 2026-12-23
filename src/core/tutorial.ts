@@ -21,9 +21,10 @@ export interface Tutorial {
   stop(): void;
 }
 
-/** Starts the tutorial of a game, in the given view if it has several. Null when it has none: its rules are shown instead. */
-export function createTutorial(module: GameModule, view?: string): Tutorial | null {
-  const steps = module.meta.tutorial;
+/** Starts the tutorial of a game, in the given view if it has several, and with this part, which must be loaded. Null when it has none: its rules are shown instead. */
+export function createTutorial(module: GameModule, view?: string, part?: string): Tutorial | null {
+  const { tutorial: steps, parts } = module.meta;
+  const chosen = parts && part !== undefined ? { [parts.option]: part } : {};
   if (!steps?.length) return null;
 
   const index = signal(0);
@@ -40,6 +41,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
 
   const staged: GameModule = {
     meta: module.meta,
+    scene: module.scene, // without it, a game in 3D would go on in 2D, and stay there
     create(ctx) {
       const game = ++currentGame;
       view = ctx.options.vue; // the canvas opens one view and keeps it for every step
@@ -58,7 +60,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
   const setScene = () => {
     currentGame++; // the game that is leaving no longer counts
     scene = steps.slice(0, index.peek() + 1).findLast((step) => step.start)?.start ?? {};
-    session.start(view === undefined ? scene.options ?? {} : { ...scene.options, vue: view });
+    session.start({ ...scene.options, ...chosen, ...(view === undefined ? {} : { vue: view }) });
   };
 
   const next = () => {
@@ -78,6 +80,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
     steps,
     session: {
       ...session,
+      round: () => 1, // its steps are one and the same
       change(changes) {
         const options = session.change(changes);
         view = options.vue; // also when the game has ended and is not created again

@@ -10,6 +10,7 @@ import {
 } from './rules';
 import { DROP_TIME } from './state';
 import { LOCK_DELAY, createSession, describeClears, type CascadeInstance } from './session';
+import { energyOf, playedAs } from '../../shell/catalogue/organise';
 
 const [PAIR, STICK, CORNER, SQUARE, FORK] = SHAPES;
 const LETTERS: Record<string, Kind | null> = { '.': null, l: 'leaf', d: 'drop', s: 'sun', o: 'stone' };
@@ -202,9 +203,9 @@ describe('round', () => {
 
   it('replaces the status at the next landing', () => {
     const instance = session();
-    expect(instance.status.value).toBe('Placez la première pièce.');
+    expect(instance.status.value).toBe('Place la première pièce.');
     press(instance, 'primary');
-    expect(instance.status.value).toBe('Formez une ligne ou un groupe de 5.');
+    expect(instance.status.value).toBe('Forme une ligne ou un groupe de 5.');
 
     const cleared = session(well('ldsold..'));
     give(cleared, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
@@ -213,7 +214,7 @@ describe('round', () => {
     expect(cleared.state.phase).toBe('fall');
     expect(cleared.status.value).toBe('1 ligne : +80 points.');
     press(cleared, 'primary');
-    expect(cleared.status.value).toBe('Formez une ligne ou un groupe de 5.');
+    expect(cleared.status.value).toBe('Forme une ligne ou un groupe de 5.');
   });
 
   it('keeps every status on one line at 360 px', () => {
@@ -719,4 +720,11 @@ describe.each([['light', testTheme], ['dark', darkTheme]] as const)('landing sha
 
 it('explains the shadow in the rules', () => {
   expect(game.meta.rules).toContain('Le contour en pointillé montre où la pièce va se poser.');
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(game.meta)).toBe('very-lively');
+  // At a constant speed, it is less so.
+  expect(energyOf(playedAs(game.meta, { pace: 'calm' }))).toBe('lively');
+  expect(energyOf(playedAs(game.meta, { pace: 'progressive' }))).toBe('very-lively');
 });

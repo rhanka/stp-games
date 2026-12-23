@@ -1,0 +1,38 @@
+{
+  "name": "@sentropic/design-system-theme-games",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Games theme for the Sentropic token structure: ivory and brass pieces, a room by day and in the evening. Original look of stp-games.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhanka/sent-tech-design-system.git",
+    "directory": "packages/theme-games"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./css/games.css": "./css/games.css"
+  },
+  "files": [
+    "dist",
+    "css"
+  ],
+  "dependencies": {
+    "@sentropic/design-system-themes": "0.23.3",
+    "@sentropic/design-system-tokens": "0.23.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:css",
+    "build:css": "node scripts/build-css.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src"
+  }
+}

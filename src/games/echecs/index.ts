@@ -1,80 +1,72 @@
 import type { GameModule } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
 import { VIEW } from './layout';
+import { texts } from './texts';
 
 const module: GameModule = {
   meta: {
     id: 'echecs',
-    title: 'Échecs',
-    summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur.',
-    learning: 'Anticiper, comparer plusieurs coups avant de choisir et tenir compte des intentions de l’autre.',
-    rules: [
-      'Touche une pièce, puis une case marquée : un point pour avancer, un anneau pour prendre. Tu peux aussi faire glisser la pièce.',
-      'Au clavier : les flèches déplacent le cadre, Entrée choisit, Retour arrière annule le choix.',
-      'En 3D, fais glisser la table ou une case vide pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où, même d’une pièce.',
-      'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.',
-      'Un roi attaqué est en échec : il faut le protéger tout de suite. S’il ne peut plus l’être, c’est échec et mat.',
-      'Roque : touche le roi puis la tour, ou fais glisser le roi sur elle. Le roi avance de deux cases et la tour passe de l’autre côté. Toucher la case d’arrivée du roi marche aussi.',
-      'Deux flèches opposées marquent la tour et la case d’arrivée quand le roque est possible. Il faut que ni le roi ni la tour n’aient bougé, qu’aucune pièce ne les sépare, et que ni le roi, ni la case qu’il traverse, ni celle où il arrive ne soient attaqués.',
-      'Prise en passant : un pion qui vient d’avancer de deux cases peut être pris comme s’il n’avait avancé que d’une.',
-      'Un pion arrivé au bout devient une dame, une tour, un fou ou un cavalier, au choix.',
-      'Partie nulle : pat, position répétée trois fois, cinquante coups sans prise ni coup de pion, ou trop peu de pièces pour faire mat.',
-      'Le bouton Reprendre annule le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
-    ],
+    title: texts.title,
+    summary: texts.summary,
+    learning: texts.learning,
+    rules: texts.rules,
     players: '1-2',
+    hands: 'one',
     view: VIEW,
     options: [
       {
         id: 'mode',
-        label: 'Adversaire',
-        choices: [{ value: 'ordinateur', label: 'L’ordinateur' }, { value: 'duo', label: 'Deux joueurs' }],
+        label: texts.opponent.label,
+        choices: [{ value: 'ordinateur', label: texts.opponent.computer }, { value: 'duo', label: texts.opponent.two }],
         default: 'ordinateur',
       },
       {
         id: 'niveau',
-        label: 'Niveau de l’ordinateur',
+        label: texts.level.label,
         choices: [
-          { value: 'facile', label: 'Facile' },
-          { value: 'moyen', label: 'Moyen' },
-          { value: 'difficile', label: 'Difficile' },
+          { value: 'facile', label: texts.level.easy },
+          { value: 'moyen', label: texts.level.medium },
+          { value: 'difficile', label: texts.level.hard },
         ],
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
       },
       {
         id: 'camp',
-        label: 'Tes pièces',
+        label: texts.side.label,
         choices: [
-          { value: 'blancs', label: 'Blancs (commencent)' },
-          { value: 'noirs', label: 'Noirs' },
-          { value: 'hasard', label: 'Au hasard' },
+          { value: 'blancs', label: texts.side.white },
+          { value: 'noirs', label: texts.side.black },
+          { value: 'hasard', label: texts.side.chance },
         ],
         default: 'blancs',
         when: { option: 'mode', value: 'ordinateur' },
       },
       {
         id: 'plateau',
-        label: 'Plateau',
-        choices: [{ value: 'fixe', label: 'Fixe' }, { value: 'tourne', label: 'Tourne à chaque coup' }],
+        label: texts.board.label,
+        choices: [{ value: 'fixe', label: texts.board.still }, { value: 'tourne', label: texts.board.turns }],
         default: 'fixe',
         when: { option: 'mode', value: 'duo' },
       },
       {
         id: 'vue',
-        label: 'Vue',
+        label: texts.view,
         choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
         default: '3d',
       },
       {
         id: 'camera',
-        label: 'Caméra',
-        choices: [{ value: 'assis', label: 'Assis' }, { value: 'haut', label: 'Haut' }],
+        label: texts.camera.label,
+        choices: [{ value: 'assis', label: texts.camera.seated }, { value: 'haut', label: texts.camera.high }],
         default: 'assis',
         when: { option: 'vue', value: '3d' },
       },
     ],
   },
   create: (ctx) => new ChessGame(ctx),
+  scene: SceneRenderer,
 };
 
 export default module;

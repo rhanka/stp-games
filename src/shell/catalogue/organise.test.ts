@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
-import { existingGames } from './existingGames';
-import { arrange, categoryLabels, isEducational, matches, normalise, suggestEducational } from './organise';
+import {
+  arrange, categoryLabels, energyOf, isEducational, labelsOf, lastPlayed, matches, normalise, pickFeatured, ROW_LIMIT, shelves, suggest,
+} from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -60,19 +61,11 @@ it('searches without accents or case in title, summary, learning and categories'
   expect(arrange(games, 'girafe', DEFAULTS)).toEqual({ groups: [], count: 0 });
 });
 
-it('prefers what a game declares over the shared file', () => {
-  const [id, { categories }] = Object.entries(existingGames)[0];
-  expect(categoryLabels(game(id, 'Ancien').meta)).toHaveLength(categories.length);
-  expect(categoryLabels(game(id, 'Ancien', { categories: ['cartes'] }).meta)).toEqual(['Cartes']);
-  expect(matches(game(id, 'Ancien', { categories: [] }).meta, 'reflexion')).toBe(false);
-});
-
-it('counts a game as educational only when it says so, in its metadata first', () => {
-  const [known] = Object.entries(existingGames).find(([, { educational }]) => educational)!;
+it('labels a game without any category, and counts it as educational only when it says so', () => {
+  expect(categoryLabels(game('new', 'Nouveau').meta)).toEqual(['Autres']);
+  expect(matches(game('new', 'Nouveau').meta, 'reflexion')).toBe(false);
   expect(isEducational(game('new', 'Nouveau').meta)).toBe(false);
   expect(isEducational(game('new', 'Nouveau', { educational: true }).meta)).toBe(true);
-  expect(isEducational(game(known, 'Ancien').meta)).toBe(true);
-  expect(isEducational(game(known, 'Ancien', { educational: false }).meta)).toBe(false);
 });
 
 it('keeps only the educational games when asked, and finds them by their tag', () => {
@@ -87,11 +80,64 @@ it('keeps only the educational games when asked, and finds them by their tag', (
 
 it('suggests three educational games, the least recently played first', () => {
   const some = ['d', 'c', 'b', 'a', 'e'].map((id) => game(id, id.toUpperCase(), { educational: id !== 'a' }));
-  expect(suggestEducational(some, { b: 9, d: 5 }).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
-  expect(suggestEducational(some.slice(3, 4), {})).toEqual([]);
+  expect(suggest(some, { b: 9, d: 5 }, isEducational).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
+  expect(suggest(some.slice(3, 4), {}, isEducational)).toEqual([]);
 });
 
-it('describes only games that exist in the shared file', () => {
-  const ids = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/')[3]);
-  expect(ids).toEqual(expect.arrayContaining(Object.keys(existingGames)));
+it('gives a level of energy to every game, and the more careful one to a game that says nothing', () => {
+  const energy = (part: Partial<GameMeta>, id = 'new') => energyOf(game(id, 'Nouveau', part).meta);
+  expect(energy({ categories: ['calcul', 'reflexion'] })).toBe('calm');
+  expect(energy({ categories: ['reflexion', 'adresse'] })).toBe('lively');
+  expect(energy({})).toBe('lively');
+  expect(energy({ categories: ['adresse'], energy: 'calm' })).toBe('calm');
+  expect(energy({}, 'serpent')).toBe('lively');
+  expect(energy({ energy: 'calm' }, 'serpent')).toBe('calm');
+});
+
+describe('the first page', () => {
+  const rows = (some: GameModule[], preferences: Partial<Preferences> = {}, starsOf?: (id: string) => number) =>
+    shelves(some, { ...DEFAULTS, ...preferences }, starsOf).map(({ title, games }) => [title, ...games.map(({ meta }) => meta.id)]);
+  const many = (count: number, category: 'reflexion' | 'adresse') =>
+    Array.from({ length: count }, (_, index) => game(`${category[0]}${index}`, `${category} ${String(index).padStart(3, '0')}`, { categories: [category] }));
+
+  it('has one shelf for each category, and one for the small ones together, each game once in it', () => {
+    const some = [...many(3, 'reflexion'), game('m', 'Mésange', { categories: ['memoire', 'cartes'] }), game('c', 'Canard', { categories: ['calcul'] })];
+    expect(rows(some)).toEqual([['Réflexion', 'r0', 'r1', 'r2'], ['Mémoire, calcul, cartes', 'c', 'm']]);
+    expect(labelsOf(some)).toEqual(['Réflexion', 'Mémoire', 'Calcul', 'Cartes']);
+    expect(rows([])).toEqual([]);
+  });
+
+  it('puts the pinned games first, in the order of the player, and leaves them in their category', () => {
+    expect(rows(many(3, 'reflexion'), { pinned: ['r2', 'gone', 'r0'] })).toEqual([['Épinglés', 'r2', 'r0'], ['Réflexion', 'r0', 'r1', 'r2']]);
+  });
+
+  it('follows the order chosen by the player inside each shelf', () => {
+    const some = many(3, 'reflexion');
+    expect(rows(some, { sort: 'recent', played: { r1: 5 } })).toEqual([['Réflexion', 'r1', 'r0', 'r2']]);
+    expect(rows(some, { sort: 'rating' }, (id) => (id === 'r2' ? 4 : 0))).toEqual([['Réflexion', 'r2', 'r0', 'r1']]);
+    expect(rows(some, { sort: 'category' })).toEqual([['Réflexion', 'r0', 'r1', 'r2']]);
+  });
+
+  it('stays short with 200 games: a shelf shows the first ones, and says how many there are', () => {
+    const [first, second] = shelves([...many(150, 'reflexion'), ...many(50, 'adresse')], DEFAULTS);
+    expect([first.games.length, first.total, first.more]).toEqual([ROW_LIMIT, 150, 'Réflexion']);
+    expect([second.games.length, second.total, second.more]).toEqual([ROW_LIMIT, 50, 'Adresse']);
+    expect(shelves(many(ROW_LIMIT, 'adresse'), DEFAULTS)[0].more).toBeNull();
+  });
+
+  it('features another game each week, the same on every device', () => {
+    const some = many(3, 'reflexion');
+    const monday = Date.UTC(2026, 11, 21);
+    const day = 86_400_000;
+    const at = (time: number) => pickFeatured(some, time)!.meta.id;
+    expect(at(monday)).toBe(at(monday + 7 * day - 1));
+    expect(new Set([0, 7, 14].map((days) => at(monday + days * day))).size).toBe(3);
+    expect(pickFeatured([...some].reverse(), monday)!.meta.id).toBe(at(monday));
+    expect(pickFeatured([], monday)).toBeUndefined();
+  });
+
+  it('finds the last game played, unless it is gone or none was', () => {
+    expect(lastPlayed(games, { z: 1, e: 2, gone: 9 })!.meta.id).toBe('e');
+    expect(lastPlayed(games, {})).toBeUndefined();
+  });
 });

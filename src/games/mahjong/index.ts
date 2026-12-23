@@ -1,16 +1,16 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameCover, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createRandom } from '../../core/random';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { type Cursor, fitBoard, moveCursor, nearestCursor, sameTarget, type Target, targetAt, VIEW } from './board';
 import { LAYOUT_IDS, LAYOUT_SLOTS, type LayoutId } from './layouts';
 import { Motion } from './motion';
 import { createLayout, createRound, deal, isFree, type Layout, play, type Request, type RoundEvent, searchPlan } from './rules';
-import { fr, nameOf } from './texts';
+import { createSounds } from './sounds';
+import { nameOf, texts } from './texts';
 import { choosePairs, type SetId } from './tiles';
 import { drawScene2D, LOOK_2D, type Scene } from './view';
 import { createView3D, LOOK_3D } from './view3d';
-
-const texts = fr;
 
 const meta: GameMeta = {
   id: 'mahjong',
@@ -19,7 +19,10 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: texts.rules,
   players: 1,
+  hands: 'one',
   categories: ['reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: VIEW,
   options: [
     {
@@ -68,6 +71,7 @@ function create(ctx: GameContext): GameInstance {
   const frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D);
   const view3d = solid ? createView3D(frame) : null;
   const motion = new Motion(board, frame);
+  const listen = createSounds(ctx.sound);
 
   const status = signal(texts.start);
   const hint = signal(texts.help.free);
@@ -110,10 +114,12 @@ function create(ctx: GameContext): GameInstance {
 
   function request(asked: Request, at: { x: number; y: number } | null): void {
     const { version } = board;
-    for (const event of play(round, asked, ctx.random)) {
+    const events = play(round, asked, ctx.random);
+    for (const event of events) {
       motion.follow(event, at);
       status.value = describe(event);
     }
+    listen(events);
     score.value = (layout.slots.length - board.left) / 2;
     // The first pair is the lesson: after it, the status is enough.
     if (score.value > 0) hint.value = '';
@@ -225,5 +231,5 @@ const cover: GameCover = {
   },
 };
 
-const module: GameModule = { meta, create, cover };
+const module: GameModule = { meta, create, cover, scene: SceneRenderer };
 export default module;

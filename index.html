@@ -5,17 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Des jeux libres et gratuits pour toute la famille, sans publicité." />
     <title>Jeux en famille</title>
-    <!-- Page background of the design system theme, light then dark (--st-semantic-surface-default). -->
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="oklch(15% 0.012 250)" media="(prefers-color-scheme: dark)" />
+    <!-- The shade of the room, by day then in the evening (--st-semantic-game-room-shade in src/shell/theme/games.css). -->
+    <meta name="theme-color" content="#2b4132" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#170c07" media="(prefers-color-scheme: dark)" />
+    <!-- Until the style sheet is there, the browser shows a dark page rather than a white one. The sheet then says which it is. -->
+    <meta name="color-scheme" content="dark" />
+    <link rel="preload" href="./src/shell/fonts/caprasimo-fr-en.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./src/shell/fonts/gabarito-700-fr-en.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="apple-mobile-web-app-title" content="stp-games" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon-48.png" type="image/png" sizes="48x48" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="./src/main.tsx"></script>
+    <script type="module" src="./src/start.ts"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameView } from '../core/contract';
 import type { Session } from '../core/session';
+import { texts } from './pageTexts';
 
 /** True once a 3D view has failed on this device, until the player chooses 3D again or the page is loaded again. */
 export const failed3D = signal(false);
@@ -10,10 +11,7 @@ export const viewNews = signal<string | null>(null);
 /** Time to read it, in milliseconds. */
 export const NEWS_TIME = 10_000;
 
-const NO_START = 'Pas de 3D : cet appareil ou ce navigateur n’arrive pas à l’afficher. Le jeu passe en 2D.';
-const NO_RETURN = 'La 3D s’est interrompue et n’a pas pu reprendre sur cet appareil. Le jeu passe en 2D.';
-
-const SIMPLE = 'Lumières simplifiées : cet appareil n’arrive pas à afficher les ombres et les reflets de la 3D. Le jeu reste le même.';
+const { noStart: NO_START, noReturn: NO_RETURN, simple: SIMPLE } = texts;
 
 /** Removes the news once it has been read. The pause panel hides it: the time starts again after the pause. */
 export function expireNews(paused: boolean): (() => void) | undefined {
@@ -22,7 +20,7 @@ export function expireNews(paused: boolean): (() => void) | undefined {
   return () => clearTimeout(timer);
 }
 
-export const NO_VIEW = 'Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.';
+export const NO_VIEW = texts.noView;
 
 export interface ViewEvents {
   onLost(): void;
@@ -70,7 +68,7 @@ function goOnIn2D(session: ViewSession, error: unknown, reason: string) {
  */
 export function openView<R>(session: ViewSession, create: (scene: boolean, events: ViewEvents) => R, draw: () => void): OpenedView<R> {
   const events: ViewEvents = {
-    onLost: () => session.block('L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.'),
+    onLost: () => session.block(texts.lost),
     onRestore(sceneError) {
       if (sceneError !== undefined) {
         view.scene = false;

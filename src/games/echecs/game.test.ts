@@ -1,13 +1,19 @@
 import { effect } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { optionApplies, resolveOptions } from '../../core/options';
 import { createRandom, randomInt } from '../../core/random';
+import { contrast } from '../../gl/color';
+import type { Color } from '../../gl/types';
 import { ChessGame, MAX_THINKING_STEPS } from './game';
 import module from './index';
 import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
 import { MAX_STATUS, describeEnding, describeHint } from './texts';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
+import sheet from '../../shell/theme/games.css?raw';
+import { IVORY } from '../../gl/ivory';
 
 const { meta } = module;
 // The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
@@ -474,11 +480,12 @@ describe('render', () => {
     return r;
   };
 
-  it('draws the board, the players and the button without changing the game', () => {
+  it('draws the board and the button, not the players that the page shows, without changing the game', () => {
     const game = start({ mode: 'duo' });
     const before = game.match.position.toFen();
     const r = render(game);
-    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Annuler']));
+    expect(r.texts().join()).not.toMatch(/Blancs|Noirs/);
     expect(r.calls[0].method).toBe('clear');
     expect(game.match.position.toFen()).toBe(before);
   });
@@ -523,13 +530,35 @@ describe('render', () => {
     for (const mark of marks) expect(mark.args).toHaveLength(5); // the options hold the stroke
   });
 
-  it('shows the frame and the arrow of the button only when a move can be taken back', () => {
+  it.each([['day', testTheme], ['evening', darkTestTheme]] as const)('draws the button as the ones of the page, by %s: raised when a move can be taken back, flat and pale before', (light, theme) => {
     const game = start({ mode: 'duo' });
-    const shapes = () => render(game).calls.filter(({ method, args }) =>
-      (method === 'rect' || method === 'line') && Number(args[0]) >= TAKE_BACK_BUTTON.x && Number(args[1]) >= TAKE_BACK_BUTTON.y).length;
-    expect(shapes()).toBe(0);
+    const shapes = () => {
+      const r = Object.assign(createRecordingRenderer(meta.view), { theme });
+      game.render(r);
+      const faces = r.calls.flatMap((call) => (call.method === 'rect' && call.args[0] === TAKE_BACK_BUTTON.x && call.args[1] >= TAKE_BACK_BUTTON.y ? [call.args] : []));
+      const label = r.calls.flatMap((call) => (call.method === 'text' && call.args[0] === 'Annuler' ? [call.args] : []))[0];
+      return { faces, ink: label[4], arrow: r.calls.filter(({ method, args }) => method === 'line' && Number(args[1]) >= TAKE_BACK_BUTTON.y).length };
+    };
+    const { edge, ring, text } = IVORY[light];
+    const before = shapes();
+    expect(before.faces).toHaveLength(2); // the face and its ring: no edge under them
+    expect(before.arrow).toBe(3);
+    expect(contrast(before.ink, before.faces[0][4])).toBeGreaterThanOrEqual(3);
+    expect(contrast(before.ink, before.faces[0][4])).toBeLessThan(contrast(text, before.faces[0][4]) / 2);
     tapMove(game, 'e2e4');
-    expect(shapes()).toBe(5);
+    const after = shapes();
+    expect(after.faces.map((args) => args[4])).toEqual([edge, expect.anything(), ring]);
+    expect([after.arrow, after.ink]).toEqual([3, text]);
+    // Always inside the box that a finger can press.
+    for (const [, y, , height] of [...before.faces, ...after.faces]) expect(y + height).toBeLessThanOrEqual(TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height);
+  });
+
+  it('has the ivory of the theme of the page', () => {
+    const values = (name: string) => [...sheet.matchAll(new RegExp(`--st-semantic-game-ivory-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
+    const written = (color: Color) => `#${color.slice(0, 3).map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
+    for (const name of ['light', 'dark', 'edge', 'ring', 'text'] as const) {
+      expect([written(IVORY.day[name]), written(IVORY.evening[name])]).toEqual([values(name)[0], values(name).at(-1)]);
+    }
   });
 
   it('uses only convex polygons, as the renderer requires', () => {
@@ -556,7 +585,7 @@ describe('render', () => {
         const width = r.measureText(value, size, options);
         const align = options?.align ?? 'center';
         const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
-        const inPanel = game === promotion && align === 'center' && y > PROMOTION_PANEL.y + 38;
+        const inPanel = game === promotion && align === 'center' && y > PROMOTION_PANEL.y + 38 && y < PROMOTION_PANEL.y + PROMOTION_PANEL.height;
         const tile = inPanel ? promotionTile(['Dame', 'Tour', 'Fou', 'Cavalier'].indexOf(value)) : { x: 0, width: meta.view.width };
         expect(left, value).toBeGreaterThanOrEqual(tile.x);
         expect(left + width, value).toBeLessThanOrEqual(tile.x + tile.width);
@@ -569,5 +598,45 @@ describe('module', () => {
   it('describes itself', () => {
     expect(meta.id).toBe('echecs');
     expect(meta.view.height / meta.view.width).toBeLessThan(1.4);
+  });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
+});
+
+it('tells the shell who plays, and which one is the computer', () => {
+  const duo = start({ mode: 'duo' });
+  expect([duo.turn.value, duo.robot]).toEqual([0, undefined]);
+  tapMove(duo, 'e2e4');
+  expect(duo.turn.value).toBe(1);
+  tapBox(duo, TAKE_BACK_BUTTON);
+  expect(duo.turn.value).toBe(0);
+  expect([start().robot, start({ camp: 'noirs' }).robot]).toEqual([1, 0]);
+});
+
+describe('a finger that was down before the turn has changed', () => {
+  it.each([
+    ['the board that turns round', { mode: 'duo', plateau: 'tourne' }],
+    ['the computer', { mode: 'ordinateur', niveau: 'facile' }],
+  ])('chooses nothing after it, until it is down again: %s', (_, options) => {
+    // A piece of the next player, an empty square, then the button.
+    for (const at of [centre('d2'), centre('d5'), middle(TAKE_BACK_BUTTON)]) {
+      const game = start(options);
+      tapSquare(game, 'e2');
+      tapSquare(game, 'e4');
+      advance(game, 0.05);
+      point(game, 'down', at);
+      advance(game, 0.6);
+      expect(game.match.history).toHaveLength(options.mode === 'duo' ? 1 : 2);
+      const { value } = game.status;
+      point(game, 'move', centre('c2'));
+      point(game, 'move', at);
+      point(game, 'up', at);
+      expect([game.selected, game.mark, game.status.value]).toEqual([-1, null, value]);
+      expect(game.match.history).toHaveLength(options.mode === 'duo' ? 1 : 2);
+      tap(game, ...centre('d2'));
+      expect(game.selected).toBeGreaterThanOrEqual(0);
+    }
   });
 });

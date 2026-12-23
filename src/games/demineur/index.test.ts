@@ -3,6 +3,7 @@ import { createRandom } from '../../core/random';
 import type { GameInstance } from '../../core/contract';
 import {
   advance,
+  createEar,
   createRecordingRenderer,
   createTestContext,
   press,
@@ -42,6 +43,7 @@ import {
   uncover,
 } from './rules';
 import type { BoardState, LevelId } from './rules';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const facile = LEVELS.facile;
 const layout = layoutFor(facile);
@@ -1221,4 +1223,33 @@ describe('legibility', () => {
     expect(game.status.value).toBe('Case déjà ouverte.');
     game.dispose();
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
+});
+
+it('gives one sound to an opening, however wide, to a mark and to a touch without effect, and lets a hedgehog jump', () => {
+  const ear = createEar();
+  const game = module.create(createTestContext({ seed: 7, meta: module.meta, sound: ear.sound }));
+  const mines = replicatedMines(7, 'facile', 0);
+  const touch = (index: number) => ear.of(() => {
+    tapCell(game, index);
+    advance(game, 0.5);
+  });
+  expect(touch(0), 'the first meadow, once it is ready').toEqual(['card']);
+  expect(game.score.value).toBeGreaterThan(1);
+  expect(touch(0), 'already open').toEqual(['tap']);
+  expect(ear.of(() => tapSegment(game, 'mark'))).toEqual([]);
+  expect(touch(mines[0]), 'marked').toEqual(['move']);
+  tapSegment(game, 'uncover');
+  expect(touch(mines[0]), 'protected by its mark').toEqual(['tap']);
+  tapSegment(game, 'mark');
+  expect(touch(mines[0]), 'mark taken away').toEqual(['move']);
+  tapSegment(game, 'uncover');
+  expect(ear.of(() => {
+    tapCell(game, mines[0]);
+    advance(game, 3);
+  }), 'awake').toEqual(['hop']);
+  expect(game.outcome.value?.result).toBe('lost');
 });

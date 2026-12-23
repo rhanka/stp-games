@@ -21,6 +21,11 @@ const STEP = 0.25;
 /** The instances of one opaque shape. */
 export interface Casters { readonly data: Float32Array; readonly count: number }
 
+/** What has changed since the maps were drawn. */
+export const [NOTHING, MOVERS, ALL] = [0, 1, 2];
+/** Whether to draw the scenery, the things that move in it, or both. */
+export type Part = 'fixed' | 'moving' | 'all';
+
 export interface MutableBox3 { min: MutableVec3; max: MutableVec3 }
 export const emptyBox = (): MutableBox3 => ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] });
 const forget = ({ min, max }: MutableBox3) => {
@@ -167,6 +172,8 @@ export class Maps {
   private readonly height: { program: WebGLProgram; at: Uniforms; frame: WebGLFramebuffer };
   private readonly heights: WebGLTexture;
   private drawn: number[] = [];
+  /** Both maps with the scenery alone, when things move in it. */
+  private base: { shadow: WebGLFramebuffer; height: WebGLFramebuffer } | null = null;
 
   /** Throws when the device refuses a program or a framebuffer, and then leaves nothing behind. */
   constructor(gl: WebGL2RenderingContext) {
@@ -200,39 +207,55 @@ export class Maps {
   }
 
   /**
-   * Draws the maps again when something moved: `moved` says so for the instances, the rest is found here. `draw` draws every
-   * opaque instance with the current program. Returns whether it drew: the framebuffer and the viewport are then to be set again.
+   * Draws the maps again when something moved: `change` says so for the instances, the rest is found here. `draw` draws a part of the opaque
+   * instances with the current program. `layered`: a scenery with things that move. It has maps of its own from the start, which are copied when
+   * only the movers have changed. Returns whether it drew: the framebuffer and the viewport are then to be set again.
    */
-  update(stage: Box3, light: Vec3, moved: boolean, draw: () => void): boolean {
+  update(stage: Box3, light: Vec3, change: number, layered: boolean, draw: (part: Part) => void): boolean {
     const { gl, fit, shadow, height } = this;
     fitMaps(fit, stage, light);
     const numbers = numbersOf(fit);
-    if (!moved && numbers.length === this.drawn.length && numbers.every((value, i) => value === this.drawn[i])) return false;
+    const same = numbers.length === this.drawn.length && numbers.every((value, i) => value === this.drawn[i]);
+    if (same && change === NOTHING) return false;
     this.drawn = numbers;
+    const kept = same && change === MOVERS && this.base !== null;
+    if (layered) this.base ??= {
+      shadow: this.frame(gl.DEPTH_ATTACHMENT, null, this.store(gl.DEPTH_COMPONENT24, SHADOW_SIZE)),
+      height: this.frame(gl.COLOR_ATTACHMENT0, null, this.store(gl.R8, HEIGHT_SIZE)),
+    };
+    const { base } = this;
+    const fill = (map: typeof shadow, scenery: WebGLFramebuffer, size: number, what: GLenum) => {
+      this.setFit(map);
+      const put = (frame: WebGLFramebuffer, part: Part) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+        gl.viewport(0, 0, size, size);
+        if (part !== 'moving') gl.clear(what);
+        // An empty border: without it, a shadow that touches the side of the map stretches to the horizon.
+        if (map === shadow) gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(1, 1, size - 2, size - 2);
+        draw(part);
+        gl.disable(gl.SCISSOR_TEST);
+      };
+      if (layered) {
+        if (!kept) put(scenery, 'fixed');
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scenery);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, map.frame);
+        gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, what, gl.NEAREST);
+      }
+      put(map.frame, layered ? 'moving' : 'all');
+    };
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.frame);
-    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    // An empty border: without it, a shadow that touches the side of the map stretches to the horizon.
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(1, 1, SHADOW_SIZE - 2, SHADOW_SIZE - 2);
-    this.setFit(shadow);
-    draw();
-    gl.disable(gl.SCISSOR_TEST);
+    fill(shadow, base?.shadow ?? shadow.frame, SHADOW_SIZE, gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE); // seen from above with z down the picture, the faces turn the other way
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, height.frame);
-    gl.viewport(0, 0, HEIGHT_SIZE, HEIGHT_SIZE);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.MAX);
-    this.setFit(height);
-    draw();
+    fill(height, base?.height ?? height.frame, HEIGHT_SIZE, gl.COLOR_BUFFER_BIT);
     gl.blendEquation(gl.FUNC_ADD);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0 + Maps.HEIGHT_UNIT);
@@ -259,6 +282,16 @@ export class Maps {
     return { program, at: Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) };
   }
 
+  private store(format: GLenum, size: number): WebGLRenderbuffer {
+    const { gl } = this;
+    const store = gl.createRenderbuffer();
+    this.undo.push(() => gl.deleteRenderbuffer(store));
+    gl.bindRenderbuffer(gl.RENDERBUFFER, store);
+    gl.renderbufferStorage(gl.RENDERBUFFER, format, size, size);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    return store;
+  }
+
   /** Stays bound to its own unit. */
   private texture(unitNumber: number, format: GLenum, size: number, levels: number, small: GLenum): WebGLTexture {
     const { gl } = this;
@@ -275,12 +308,13 @@ export class Maps {
     return texture;
   }
 
-  private frame(attachment: GLenum, texture: WebGLTexture): WebGLFramebuffer {
+  private frame(attachment: GLenum, texture: WebGLTexture | null, store: WebGLRenderbuffer | null = null): WebGLFramebuffer {
     const { gl } = this;
     const frame = gl.createFramebuffer();
     this.undo.push(() => gl.deleteFramebuffer(frame));
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, texture, 0);
+    if (store) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, store);
+    else gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, texture, 0);
     if (attachment === gl.DEPTH_ATTACHMENT) {
       gl.drawBuffers([gl.NONE]);
       gl.readBuffer(gl.NONE);

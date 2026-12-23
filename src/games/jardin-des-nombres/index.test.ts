@@ -3,6 +3,7 @@ import type { GameInstance } from '../../core/contract';
 import type { Theme } from '../../gl/types';
 import {
   advance,
+  createEar,
   createRecordingRenderer,
   createTestContext,
   press,
@@ -28,6 +29,8 @@ import gameModule, {
 } from './index';
 import { ROUND_TARGETS, coordOf, findPath, isValidPath, maxPathLength, neighbours } from './rules';
 import type { Coord, LevelId } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 type TextCall = Parameters<RecordingRenderer['text']>;
 
@@ -183,7 +186,7 @@ describe('render', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
-    expect(texts).toContain("Addition jusqu'à 10");
+    expect(texts).toContain('Addition jusqu’à 10');
     expect(texts).toContain('Indice');
     expect(texts).toContain('Annuler');
     expect(texts).toContain('Effacer');
@@ -202,6 +205,15 @@ describe('render', () => {
     // the board panel spans most of the usable width, not half of it
     expect(BOARD_PANEL_WIDTH * cssPerUnit).toBeGreaterThanOrEqual(0.85 * 336);
   });
+});
+
+it.each([['add10', 'Ajoute'], ['add20', 'Ajoute'], ['mult', 'Multiplie']])('says at level %s the target, what to do and the two tiles that touch, before any mistake', (level, verb) => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta, options: { level } }));
+    const target = /^Cible : (\d+)\. /.exec(game.status.value)?.[1];
+    expect(game.status.value).toBe(`Cible : ${target}. ${verb} au moins 2 tuiles qui se touchent.`);
+    expect(renderedTexts(game)).toEqual(expect.arrayContaining([target, 'Au moins deux tuiles qui se touchent']));
+  }
 });
 
 describe('keyboard and hint button', () => {
@@ -232,7 +244,7 @@ describe('keyboard and hint button', () => {
     const afterUndo = createRecordingRenderer(gameModule.meta.view);
     game.render(afterUndo);
     expect(afterUndo.texts()).not.toContain(expectedEquation);
-    expect(afterUndo.texts()).toContain('Touche des tuiles voisines');
+    expect(afterUndo.texts()).toContain('Au moins deux tuiles qui se touchent');
   });
 
   it('ignores a non-neighbouring tile and clears the path with Effacer', () => {
@@ -248,7 +260,7 @@ describe('keyboard and hint button', () => {
     tap(game, clearCentre.x, clearCentre.y);
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
-    expect(r.texts()).toContain('Touche des tuiles voisines');
+    expect(r.texts()).toContain('Au moins deux tuiles qui se touchent');
   });
 
   it('gives the hint with secondary when the path is empty', () => {
@@ -354,7 +366,7 @@ describe('dragging and hovering', () => {
     const score = game.score.value;
     const corner = tileCenter({ row: 0, col: 0 });
     moveTo(game, corner.x, corner.y);
-    expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+    expect(renderedTexts(game)).toContain('Au moins deux tuiles qui se touchent');
     expect(game.score.value).toBe(score);
   });
 });
@@ -407,7 +419,7 @@ describe('path limits and refill', () => {
       tap(game, clearCentre.x, clearCentre.y);
       expect(game.status.value).not.toContain('Trop grand');
       expect(game.status.value).toContain('Cible');
-      expect(renderedTexts(game)).toContain('Touche des tuiles voisines');
+      expect(renderedTexts(game)).toContain('Au moins deux tuiles qui se touchent');
       checked = true;
     }
     expect(checked).toBe(true);
@@ -514,9 +526,10 @@ describe('recorded layout', () => {
         if (
           call.method === 'rect' &&
           call.args[0] === rect.x &&
-          call.args[1] === rect.y &&
+          call.args[1] >= rect.y &&
           call.args[2] === rect.width &&
-          call.args[3] === rect.height
+          call.args[1] + call.args[3] <= rect.y + rect.height &&
+          !call.args[5]?.stroke
         ) {
           buttonStart = i;
           break;
@@ -548,14 +561,14 @@ describe('recorded layout', () => {
   it('drops the button icon when the group does not fit, never the label', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     const narrow = { x: 0, y: 0, width: 72, height: 50 };
-    const layout = layoutButton(r, narrow, 'Annuler', 'undo');
+    const layout = layoutButton(r, narrow, 'Annuler', 'hint');
     expect(layout.iconCenterX).toBeNull();
     expect(layout.labelSize).toBeGreaterThanOrEqual(MIN_TEXT_SIZE);
     const width = r.measureText('Annuler', layout.labelSize, { weight: 'bold' });
     expect(layout.labelX).toBeGreaterThanOrEqual(6);
     expect(layout.labelX + width).toBeLessThanOrEqual(narrow.width - 6);
     // a roomy button keeps icon and label, centred as one group
-    const wide = layoutButton(r, { x: 0, y: 0, width: 110, height: 50 }, 'Annuler', 'undo');
+    const wide = layoutButton(r, { x: 0, y: 0, width: 110, height: 50 }, 'Annuler', 'hint');
     expect(wide.iconCenterX).not.toBeNull();
     expect(wide.labelSize).toBe(16);
   });
@@ -577,7 +590,7 @@ describe('recorded layout', () => {
         call.args[1] === y - 3 &&
         call.args[2] === TILE_SIZE + 6 &&
         call.args[3] === TILE_SIZE + 6 &&
-        call.args[5]?.stroke === 3.5,
+        call.args[5]?.stroke === 5,
     );
     const badgeIndex = r.calls.findIndex(
       (call) =>
@@ -717,4 +730,41 @@ describe('recorded layout', () => {
     expect(() => game.render(r)).not.toThrow();
     expectAllTextsFit(r);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
+});
+
+it('gives one sound to each tile, to a path taken back, to a mistake and to a flower', () => {
+  const ear = createEar();
+  const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, sound: ear.sound }));
+  const { board, target } = readBoardAndTarget(game);
+  const path = findPath(board, target, 'add10')!;
+  const touch = ({ x, y }: { x: number; y: number }) => ear.of(() => tap(game, x, y));
+  const button = ({ x, y, width, height }: typeof BUTTON_UNDO) => touch({ x: x + width / 2, y: y + height / 2 });
+  expect(button(BUTTON_CLEAR), 'nothing to clear').toEqual([]);
+  expect(button(BUTTON_HINT)).toEqual([]);
+  expect(touch(tileCenter(path[0]))).toEqual(['move']);
+  const far = { row: path[0].row < 2 ? 4 : 0, col: path[0].col };
+  expect(touch(tileCenter(far)), 'not a neighbour').toEqual(['tap']);
+  button(BUTTON_CLEAR);
+  expect(ear.of(() => {
+    game.input({ type: 'pointer', phase: 'down', ...tileCenter(path[0]) });
+    for (let i = 0; i < 5; i++) game.input({ type: 'pointer', phase: 'move', ...tileCenter(far) });
+    game.input({ type: 'pointer', phase: 'up', ...tileCenter(far) });
+  }), 'a finger that slides over it').toEqual(['move']);
+  button(BUTTON_CLEAR);
+  touch(tileCenter(path[0]));
+  expect(button(BUTTON_UNDO)).toEqual(['card']);
+  path.forEach((tile, i) => expect(touch(tileCenter(tile))).toEqual([i === path.length - 1 ? 'pickup' : 'move']));
+  expect(ear.of(() => { advance(game, 3); }), 'the new tiles').toEqual([]);
+
+  const next = readBoardAndTarget(game);
+  const at = ({ row, col }: Coord) => next.board[row * 5 + col];
+  const [first, second] = next.board.map((_, index) => coordOf(index))
+    .flatMap((one) => neighbours(one).map((other) => [one, other] as const))
+    .find(([one, other]) => at(one) < next.target && at(one) + at(other) > next.target)!;
+  expect(touch(tileCenter(first))).toEqual(['move']);
+  expect(touch(tileCenter(second)), 'too much').toEqual(['tap']);
 });

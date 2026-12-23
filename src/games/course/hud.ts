@@ -1,7 +1,9 @@
 /** Texts, map and buttons, the same over both views. */
 import { withAlpha } from '../../gl/color';
+import { drawButton, faceOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { FIELD_HEIGHT, type Pad, padBox, PADS, VIEW } from './layout';
+import { paletteOf } from './palette';
 import { type Bonus, lapOf, LAPS, type Race } from './rules';
 import type { Texts } from './texts';
 
@@ -26,6 +28,7 @@ export function createHud(race: Race, texts: Texts): Hud {
   const mapX = (x: number) => MAP.x + MAP.size / 2 + (x - (left + right) / 2) * zoom;
   const mapY = (z: number) => MAP.y + MAP.size / 2 + (z - (top + bottom) / 2) * zoom;
 
+  const paletteFor = paletteOf(track.scenery);
   // Mixed once for each theme.
   let theme: Theme | null = null;
   let veil: Color;
@@ -80,8 +83,10 @@ export function createHud(race: Race, texts: Texts): Hud {
         drawMap(r);
         if (race.phase === 'countdown' || (race.phase === 'race' && race.clock < 0.8)) drawCountdown(r);
       }
+      // The ground of the track goes on under the buttons, down to the foot of the screen.
+      r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, paletteFor(theme).ground[0]);
       if (isDriving(race)) drawPads(r, karts[0].bonus, texts, pressed);
-      else drawResult(r, race, texts, cheer);
+      else drawResult(r, race, texts, cheer, panel);
     },
   };
 }
@@ -89,45 +94,36 @@ export function createHud(race: Race, texts: Texts): Hud {
 /** False once the player has arrived: the kart rolls on by itself and the buttons go away. */
 export const isDriving = (race: Race): boolean => race.phase === 'countdown' || race.phase === 'race';
 
-function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number): void {
+function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number, panel: Color): void {
   const { theme } = r;
   const middle = (FIELD_HEIGHT + VIEW.height) / 2;
   const { rank, finish } = race.karts[0];
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
-  const text = finish === null && race.phase === 'arrival' ? texts.timeUp : texts.arrived(texts.rank(rank));
-  r.text(cheer > 0 ? texts.hooray : text, VIEW.width / 2, middle, 24, theme.text, { weight: 'bold' });
+  const text = cheer > 0 ? texts.hooray : finish === null && race.phase === 'arrival' ? texts.timeUp : texts.arrived(texts.rank(rank));
+  const width = Math.min(VIEW.width - 16, r.measureText(text, 24, { weight: 'bold' }) + 40);
+  r.rect((VIEW.width - width) / 2, middle - 24, width, 48, panel, { radius: 24 });
+  r.text(text, VIEW.width / 2, middle, 24, theme.text, { weight: 'bold' });
 }
 
 function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>): void {
   const { theme } = r;
-  r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, theme.surface);
-  r.rect(0, FIELD_HEIGHT, VIEW.width, 1.5, theme.border);
   for (let i = 0; i < PADS.length; i++) {
     const pad = PADS[i];
-    const { x, y, width, height } = BOXES[i];
-    const down = pressed[pad];
-    const full = pad === 'bonus' && bonus !== null;
-    const top = down ? y + 3 : y;
-    const face = down ? theme.inverse : full ? theme.accent : theme.raised;
-    const ink = down ? theme.textInverse : full ? theme.accentText : theme.text;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 14 });
-    r.rect(x, top, width, height - 3, face, { radius: 14 });
-    if (!full && !down) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 14, stroke: 1.5 });
+    const { x, width } = BOXES[i];
+    const look = pad !== 'bonus' ? 'ready' : bonus !== null ? 'strong' : 'flat';
+    const { face, ink } = faceOf(theme, look);
     const cx = x + width / 2;
-    const cy = top + (height - 3) / 2;
+    const cy = drawButton(r, BOXES[i], look, pressed[pad], false, 16);
     if (pad === 'left' || pad === 'right') {
       const hand = pad === 'left' ? -1 : 1;
       r.line(cx - hand * 13, cy, cx + hand * 4, cy, 6, ink);
       r.poly([cx + hand * 18, cy, cx + hand * 2, cy - 14, cx + hand * 2, cy + 14], ink);
     } else if (pad === 'drift') {
       drawDrift(r, cx, cy - 9, ink);
-      r.text(texts.drift, cx, cy + 20, 13, ink, { weight: 'bold' });
+      r.text(texts.drift, cx, cy + 18, 13, ink, { weight: 'bold' });
     } else {
-      const paint = bonus ? ink : theme.textMuted;
-      if (bonus) drawBonus(r, bonus, cx, cy - 9, paint, face);
-      else drawLantern(r, cx, cy - 9, paint);
-      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 20, 13, bonus || down ? ink : theme.textSecondary, { weight: 'bold' });
+      if (bonus) drawBonus(r, bonus, cx, cy - 9, ink, face);
+      else drawLantern(r, cx, cy - 9, ink);
+      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 18, 13, ink, { weight: 'bold' });
     }
   }
 }

@@ -7,8 +7,9 @@ The player can give 1 to 5 stars to a game, with a comment of up to 500 characte
 
 - **Page of a game** (`GameRating.tsx`): the section "Ma note", to give, read, change or delete the rating. It asks nothing.
 - **End panel of a round** (`RatingInvitation.tsx`): one line, "Noter ce jeu" or "Non merci". It is shown once per game and per
-  visit, for a game that is not rated. It never comes back after "Non merci", nor after a rating was deleted. It takes no focus, and
-  answers no touch for its first 0.7 s, because a finger may still be playing. The editor opens in a dialog, only when asked.
+  visit, for a game that is not rated. It never comes back after "Non merci", nor after a rating was deleted. It takes no focus. Like
+  the whole end panel, it answers no press for its first 0.4 s, nor when the dialog closes, because a finger may still be playing: see
+  `src/shell/settle.ts`. The editor opens in a dialog, only when asked.
 - **Catalogue**: the stars of the player on the card, and the sort "Mes notes". The comment is not shown there.
 
 A change or a deletion can be undone until the next change, here or in another tab, or until the player leaves the page. An undo has
@@ -44,5 +45,5 @@ What only the device knows (`kept`, `dismiss`, `receive`) is in `DeviceRatings`.
 
 ## Texts and tests
 
-`texts.ts` holds every text in French and in English; the shell shows French for now. `src/shell/testPage.ts` is a minimal page that
+`texts.ts` holds every text in French and in English. `src/shell/testPage.ts` is a minimal page that
 runs the screens of the shell in the unit tests, without layout or style. `e2e/ratings.spec.ts` checks the rest in a browser.

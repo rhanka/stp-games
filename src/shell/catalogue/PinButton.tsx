@@ -1,32 +1,32 @@
-import type { GameMeta } from '../../core/contract';
+import { Icon } from '../theme/Icon';
+import type { CardMeta } from './card';
 import { preferences } from './preferences';
+import { texts } from './texts';
 
 interface PinButtonProps {
-  meta: GameMeta;
-  /** Shows a word next to the icon. */
+  meta: CardMeta;
+  /** On the page of a game: a round piece like the others, with its word for screen readers. */
   wide?: boolean;
-  onToggle?(pinned: boolean): void;
+  onToggle?(pinned: boolean, button: HTMLElement): void;
 }
 
+/** The filled pin and the brass tell the state: never the colour alone. */
 export function PinButton({ meta, wide = false, onToggle }: PinButtonProps) {
   const pinned = preferences.state.value.pinned.includes(meta.id);
   return (
     <button
       type="button"
-      class={wide ? 'pin pin-wide' : 'pin'}
+      class={wide ? 'g-round pin-wide' : 'pin'}
       data-pin={meta.id}
       aria-pressed={pinned}
-      aria-label={`Épingler ${meta.title}`}
-      onClick={() => {
+      aria-label={texts.pinGame(meta.title)}
+      onClick={(event) => {
         preferences.togglePin(meta.id);
-        onToggle?.(!pinned);
+        onToggle?.(!pinned, event.currentTarget);
       }}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M8.5 3.5h7l-1 6 3.5 3.5v2H6v-2l3.5-3.5z" />
-        <path d="M12 15v6" />
-      </svg>
-      {wide && <span>{pinned ? 'Épinglé' : 'Épingler'}</span>}
+      <Icon name="pin" />
+      {wide && <span class="visually-hidden">{pinned ? texts.pinnedNow : texts.pin}</span>}
     </button>
   );
 }

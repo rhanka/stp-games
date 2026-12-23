@@ -4,10 +4,11 @@ import type { Action, GameContext, GameInstance, InputEvent, Outcome } from '../
 import { drawGame } from './draw';
 import { buttonAt, type ButtonId } from './layout';
 import {
-  clearScore, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
-  removeAndSettle, rotatePiece, type Clears, type Grid, type Kind, type Piece,
+  clearScore, COLUMNS, createSupply, emptyGrid, fallInterval, findClears, fits, landPiece, levelFor, lockPiece, movePiece,
+  removeAndSettle, rotatePiece, type Clears, type Grid, type Piece,
 } from './rules';
 import { CLEAR_TIME, DROP_TIME, OVER_TIME, settleTime, type CascadeState, type Phase } from './state';
+import { texts } from './texts';
 
 /** Durations in seconds. */
 export const LOCK_DELAY = 0.5;
@@ -16,6 +17,8 @@ const SHIFT_DELAY = 0.22;
 const SHIFT_REPEAT = 0.07;
 /** A piece that has landed can be adjusted this many times before the lock delay stops restarting. */
 const MAX_ADJUSTMENTS = 10;
+/** A symbol in these rows is near the top. */
+export const HIGH_ROWS = 4;
 
 /** Gestures on the well, in logical units and seconds. */
 const TAP_SLOP = 12;
@@ -28,20 +31,16 @@ export interface CascadeInstance extends GameInstance {
   isHeld(button: ButtonId): boolean;
 }
 
-const KIND_NAMES: Record<Kind, string> = { leaf: 'feuilles', drop: 'gouttes', sun: 'soleils', stone: 'pierres' };
-
-const points = (count: number): string => `${count} ${count > 1 ? 'points' : 'point'}`;
-
 /** Fits one line at 360 px, about 38 characters. `newLevel` is null when the level did not change. */
 export function describeClears({ rows, groups }: Clears, chain: number, gained: number, newLevel: number | null): string {
-  const gain = `+${points(gained)}.`;
-  if (chain > 1) return `${newLevel ? `Niveau ${newLevel}. ` : ''}Chaîne ×${chain} : ${gain}`;
-  if (newLevel) return `Niveau ${newLevel} : ${gain}`;
+  const gain = (what: string) => texts.gain(what, texts.points(gained));
+  if (chain > 1) return `${newLevel ? `${texts.levelNow(newLevel)}. ` : ''}${gain(texts.chain(chain))}`;
+  if (newLevel) return gain(texts.levelNow(newLevel));
   const parts: string[] = [];
-  if (rows.length > 0) parts.push(`${rows.length} ${rows.length > 1 ? 'lignes' : 'ligne'}`);
-  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${KIND_NAMES[groups[0].kind]}`);
-  else if (groups.length > 1) parts.push(`${groups.length} groupes`);
-  return `${parts.join(' et ')} : ${gain}`;
+  if (rows.length > 0) parts.push(texts.rows(rows.length));
+  if (groups.length === 1) parts.push(`${groups[0].cells.length} ${texts.kinds[groups[0].kind]}`);
+  else if (groups.length > 1) parts.push(texts.groups(groups.length));
+  return gain(parts.join(texts.and));
 }
 
 const ACTION_BUTTONS: Record<Exclude<Action, 'secondary'>, ButtonId> = {
@@ -68,7 +67,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   const supply = createSupply(ctx.random);
   /** `update` cannot see the renderer, and `render` must not change the timing. Absent outside a browser. */
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const status = signal('Placez la première pièce.');
+  const status = signal(texts.first);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   const state: CascadeState = {
@@ -82,6 +81,10 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   let lockTimer = 0;
   let adjustments = 0;
   let lowestRow = 0;
+  /** Where the present piece came in. */
+  let firstRow = 0;
+  /** The player has heard that the pile is high. */
+  let high = false;
 
   const heldKeys = new Set<ButtonId>();
   let heldPointer: ButtonId | null = null;
@@ -110,12 +113,13 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     state.clears = null;
     serial++;
     fallTimer = lockTimer = adjustments = 0;
-    lowestRow = piece.y;
+    lowestRow = firstRow = piece.y;
     if (fits(state.grid, piece)) {
       state.piece = piece;
       enter('fall');
     } else {
-      status.value = 'Le puits est plein.';
+      status.value = texts.full;
+      ctx.sound?.('error');
       releaseAll();
       enter('over');
     }
@@ -126,8 +130,13 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     const clears = findClears(state.grid);
     if (!clears) {
       // The report of a chain stays on screen until the next landing.
-      if (state.chain === 0) status.value = 'Formez une ligne ou un groupe de 5.';
+      if (state.chain === 0) status.value = texts.aim;
+      const before = high;
+      high = state.grid.slice(0, HIGH_ROWS * COLUMNS).some(Boolean);
       spawn();
+      if (state.phase === 'over') return;
+      if (high && !before) ctx.sound?.('warn');
+      else if (state.chain === 0) ctx.sound?.('move');
       return;
     }
     state.clears = clears;
@@ -138,6 +147,9 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     clearedCells += clears.cells.length;
     const level = state.calm ? 1 : levelFor(clearedCells);
     status.value = describeClears(clears, state.chain, state.gained, level > state.level ? level : null);
+    // The rest of a chain follows by itself.
+    if (state.chain === 2 || level > state.level) ctx.sound?.('step');
+    else if (state.chain === 1) ctx.sound?.('pickup');
     state.level = level;
     enter('clear');
   }
@@ -334,9 +346,11 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         if (state.time >= settleTime(Math.max(...state.falls))) resolve();
       } else if (state.time >= OVER_TIME) {
         const total = score.value ?? 0;
-        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Vous avez ${points(total)}.` };
+        outcome.value = { result: 'finished', score: total, message: texts.finished(texts.points(total)) };
       }
     },
+    // A new piece, still at the top, that nobody is moving.
+    atRest: () => state.phase === 'fall' && lowestRow === firstRow && !gesture && !heldPointer && heldKeys.size === 0,
     render(r): void {
       drawGame(r, state, isHeld);
     },

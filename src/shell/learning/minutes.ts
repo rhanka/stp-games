@@ -1,5 +1,9 @@
 // The minutes of the educational mode: what is kept, how it is read, earned and used. Pure functions, no DOM.
 import type { RoundEnd } from '../../core/session';
+import { LIMIT_DEFAULTS, parseLimits, type LimitState } from '../limits/limits';
+import { between, DAY, dayOf, isDay, MAX_LATER, MIN_START, MINUTE, record } from './values';
+
+export { dayOf, MIN_START };
 
 /** What an adult can choose, in minutes. Anything else in the storage falls back to the default. */
 export const CHOICES = {
@@ -27,7 +31,7 @@ export interface LearningState {
   readonly settings: Settings;
   /** Seconds earned with educational games and not used yet. */
   readonly balance: number;
-  /** Seconds given by an adult, used first. The daily limit does not apply to them. */
+  /** Seconds given by an adult, used first. No limit applies to them. */
   readonly gift: number;
   /** Local day of `used`, as YYYY-MM-DD, or '' before the first use. */
   readonly day: string;
@@ -35,6 +39,8 @@ export interface LearningState {
   readonly used: number;
   /** The counts of later days, in order, while the clock is behind them: they are found again when it comes back to them. */
   readonly later: readonly DayCount[];
+  /** The time limits by game. They work without the educational mode, and share its gift and its question for adults. */
+  readonly limits: LimitState;
   /** Wrong answers in a row to the question for adults, and the time of the last one. */
   readonly errors: number;
   readonly failedAt: number;
@@ -47,28 +53,18 @@ export const DEFAULTS: LearningState = {
   day: '',
   used: 0,
   later: [],
+  limits: LIMIT_DEFAULTS,
   errors: 0,
   failedAt: 0,
 };
 
 const VERSION = 1;
-const MINUTE = 60;
 export const MAX_GIFT = 120 * MINUTE;
 const MAX_BALANCE = Math.max(...CHOICES.stock) * MINUTE;
-const DAY = 24 * 60 * MINUTE;
-/** Days kept in `later`, the nearest ones first. */
-const MAX_LATER = 31;
 
-/** Below this, a new round is not worth starting. */
-export const MIN_START = MINUTE;
 /** A finished round is a real one from this many active seconds, with an input in this many of them. */
 export const REAL_ROUND = { active: 30, acted: 4 } as const;
 
-const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? { ...value } : {});
-const between = (value: unknown, max: number) =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, 0), max) : 0;
-
-const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 function parseLater(value: unknown, day: string): DayCount[] {
   return (Array.isArray(value) ? value : [])
     .map(record)
@@ -104,19 +100,13 @@ export function parseState(text: string | null): LearningState {
     day,
     used: between(data.used, DAY),
     later: parseLater(data.later, day),
+    limits: parseLimits(data.limits),
     errors: Math.floor(between(data.errors, 1000)),
     failedAt: between(data.failedAt, Number.MAX_SAFE_INTEGER),
   };
 }
 
 export const serialize = (state: LearningState) => JSON.stringify({ version: VERSION, ...state });
-
-/** The day on the clock of the device. */
-export function dayOf(now: number): string {
-  const date = new Date(now);
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${String(date.getFullYear()).padStart(4, '0')}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
 
 /**
  * Moves to the present day. A clock moved backwards keeps what was used, and a day that has already been counted finds its count
@@ -145,6 +135,12 @@ export const inMinutes = (seconds: number) => Math.floor(seconds / MINUTE);
 export function shortage(state: LearningState, now: number): 'day' | 'stock' | null {
   if (!state.settings.on || secondsLeft(state, now) >= MIN_START) return null;
   return roomToday(onDay(state, now)) < MIN_START ? 'day' : 'stock';
+}
+
+/** Covers the time played with the gift of an adult. `left` is what it could not cover. */
+export function useGift(state: LearningState, seconds: number): { state: LearningState; left: number } {
+  const given = Math.min(state.gift, Math.max(seconds, 0));
+  return { state: given > 0 ? { ...state, gift: state.gift - given } : state, left: seconds - given };
 }
 
 /** Uses the time played: the gift first, then the stock within the limit of the day. `missing` is what neither could cover. */

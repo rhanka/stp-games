@@ -1,0 +1,362 @@
+import { describe, expect, it } from 'vitest';
+import type { InputEvent } from '../../core/contract';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import { createTutorial } from '../../core/tutorial';
+import { rulesFor } from '../../core/words';
+import { luminance } from '../../gl/color';
+import type { Color } from '../../gl/types';
+import { project } from '../../gl3d/picking';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3, Vec3 } from '../../gl3d/types';
+import { prepareCover } from '../../shell/catalogue/cover';
+import { compile } from './physics';
+import { createRound } from './rules';
+import { TABLE_NAMES, TABLES } from './tables';
+import { READY } from './tables/ready';
+import { arrowAt } from './lamps';
+import { flatView, game as module } from './testing/parts';
+
+const { meta } = module;
+const open = (options: Record<string, string> = {}, seed = 1) => module.create(createTestContext({ meta, options, seed }));
+type Game = ReturnType<typeof open>;
+const finger = (game: Game, phase: 'down' | 'move' | 'up' | 'cancel', x: number, y = 500, n: 0 | 1 = 0) => game.input({ type: 'pointer', phase, x, y, finger: n });
+
+/** Plays the script of the full round: one finger, both halves in turn. Returns the states that a player reads, and the seconds. */
+function playToTheEnd(options: Record<string, string>, touch: (game: Game, turn: number) => void, seed = 1) {
+  const game = open(options, seed);
+  const seen: string[] = [];
+  let seconds = 0;
+  for (let turn = 0; !game.outcome.value && seconds < 400; turn++) {
+    touch(game, turn);
+    seconds += advance(game, 0.35) * STEP;
+    const now = `${game.status.value} | ${game.hint!.value} | ${game.score.value}`;
+    if (seen.at(-1) !== now) seen.push(now);
+  }
+  return { game, seen, seconds };
+}
+const byFinger = (game: Game, turn: number) => {
+  finger(game, 'down', turn % 2 ? 270 : 90);
+  finger(game, 'up', turn % 2 ? 270 : 90);
+};
+const byKey = (game: Game, turn: number) => press(game, (['left', 'primary', 'right'] as const)[turn % 3]);
+
+it('says what to do, from the launcher to the first step', () => {
+  const game = open();
+  expect(game.status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
+  expect(game.hint!.value).toBe('Ouvre les trois serrures du vieux coffre.');
+  finger(game, 'down', 100, 300);
+  finger(game, 'move', 100, 420);
+  advance(game, 0.2);
+  finger(game, 'up', 100, 420);
+  advance(game, 0.2);
+  expect(game.status.value).toBe('Le coffre du marin : 0 sur 3');
+});
+
+it.each([['one finger', byFinger], ['the keyboard', byKey]] as const)('goes from the launch to the end with %s alone', (_, touch) => {
+  const { game, seconds } = playToTheEnd({ niveau: 'difficile' }, touch);
+  expect(game.outcome.value).not.toBeNull();
+  expect(seconds).toBeLessThan(200);
+  const { outcome, status, score } = game;
+  const last = [outcome.value, status.value, score.value];
+  touch(game, 0);
+  for (let i = 0; i < 60; i++) game.update(STEP);
+  expect([outcome.value, status.value, score.value]).toEqual(last);
+});
+
+it('gives the same round twice for the same seed and the same gestures', () => {
+  const [a, b] = [1, 2].map(() => playToTheEnd({ niveau: 'moyen' }, byFinger, 11));
+  expect(a.seen.length).toBeGreaterThan(5);
+  expect(b.seen).toEqual(a.seen);
+  expect(b.game.outcome.value).toEqual(a.game.outcome.value);
+});
+
+it('tells the whole story at the easy level, and says it once', () => {
+  // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
+  const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
+  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
+  expect(game.hint!.value).toBe('');
+  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
+  expect(game.chapter!.value).toEqual({ name: 'La croix rouge', count: '2/2' });
+  const text = seen.join('\n');
+  // The total of a step stays the same while its goals are reached, and what is said when it is done comes before the next goal.
+  for (const sentence of [
+    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
+    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
+  ]) expect(text).toContain(sentence);
+});
+
+it('says how many balls are left, then where the story stopped', () => {
+  const { game, seen } = playToTheEnd({ niveau: 'difficile' }, (round, turn) => {
+    if (!round.status.value.startsWith('Il reste')) byFinger(round, turn); // else the next ball leaves before its number is read
+  });
+  const statuses = seen.map((line) => line.split(' | ')[0]);
+  expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tire, puis lâche !']));
+  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
+});
+
+describe('the options', () => {
+  it('names three levels, and offers only stories that are ready', () => {
+    const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
+    expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers']);
+    expect(meta).toMatchObject({ fingers: 2 });
+    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
+    expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^Facile et Moyen/);
+  });
+  it('gives five balls at the easy level', () => {
+    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tire, puis lâche !');
+    expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
+  });
+});
+
+const isColor = (arg: unknown) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part >= 0 && part <= 1);
+
+describe('the flat view', () => {
+  it('draws what the ball can hit, on every table, inside the view and without a text', () => {
+    for (const name of TABLE_NAMES) {
+      const round = createRound(compile(TABLES[name]), 2);
+      const view = flatView(round);
+      round.sim.launch(0.8);
+      for (let i = 0; i < 90; i++) {
+        round.update();
+        view.see();
+        view.update(STEP);
+      }
+      const r = createRecordingRenderer(meta.view);
+      view.render(r, null);
+      expect(r.texts(), name).toEqual([]);
+      const lines = r.calls.flatMap((call) => (call.method === 'line' ? [call.args] : []));
+      const discs = r.calls.flatMap((call) => (call.method === 'circle' ? [call.args] : []));
+      const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+      for (const s of round.sim.world.solids) {
+        if (s.floor !== 0 || (s.part && !round.sim.on[s.part.index]) || s.part?.kind === 'target') continue;
+        if ((s.k === 0 && s.r > 0) || s.k === 3) {
+          const seen = lines.some(([x1, y1, x2, y2]) => near(x1, 180 + 26 * s.ax) && near(y1, 18 + 26 * s.az) && near(x2, 180 + 26 * s.bx) && near(y2, 18 + 26 * s.bz));
+          expect(seen, `${name}: a wall at ${s.ax}, ${s.az}`).toBe(true);
+        } else if (s.k === 2) {
+          expect(discs.some(([x, y]) => near(x, 180 + 26 * s.cx) && near(y, 18 + 26 * s.cz)), `${name}: a disc at ${s.cx}, ${s.cz}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('is less lit in the evening, but its lamps are not', () => {
+    for (const name of TABLE_NAMES) {
+      const calls = [false, true].map((dark) => {
+        const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+        flatView(createRound(compile(TABLES[name]), 2)).render(r, null);
+        return r.calls;
+      });
+      const [day, evening] = calls.map((some) => some.map((call) => [JSON.stringify([call.method, ...call.args.filter((arg) => !isColor(arg))]), call.args.find(isColor)] as const));
+      expect(evening.map(([shape]) => shape), name).toEqual(day.map(([shape]) => shape));
+      const same = day.filter(([, color], i) => JSON.stringify(color) === JSON.stringify(evening[i][1])).length;
+      expect(same, name).toBeGreaterThan(0);
+      expect(same / day.length, name).toBeLessThan(0.5);
+      const light = (some: typeof day) => some.reduce((sum, [, color]) => sum + luminance(color as unknown as Color), 0);
+      expect(light(evening), name).toBeLessThan(0.9 * light(day));
+    }
+  });
+
+  it('draws every arc where the ball meets it', () => {
+    const world = compile(TABLES['treasure-island']);
+    const round = createRound(world);
+    const r = createRecordingRenderer(meta.view);
+    flatView(round).render(r, null);
+    const ends = r.calls.flatMap((call) => (call.method === 'line' ? [[(call.args[0] - 180) / 26, (call.args[1] - 18) / 26], [(call.args[2] - 180) / 26, (call.args[3] - 18) / 26]] : []));
+    for (const s of world.solids.filter((q) => q.k === 1 && q.r !== 5)) {
+      for (const [dx, dz] of [[s.sx, s.sz], [s.ex, s.ez]]) {
+        expect(ends.some(([x, z]) => Math.abs(x - s.cx - s.r * dx) < 0.001 && Math.abs(z - s.cz - s.r * dz) < 0.001)).toBe(true);
+      }
+    }
+  });
+
+  it('puts the arrow 1.3 units before each goal, on the line from the flippers, on the table', () => {
+    for (const name of TABLE_NAMES) {
+      const world = compile(TABLES[name]);
+      for (const { goals } of TABLES[name].story) {
+        for (const goal of goals) {
+          const id = goal.by ?? goal.id;
+          if (world.byId[id].def.floor) continue;
+          const { x, z, dx, dz } = arrowAt(world, id);
+          expect(dx * dx + dz * dz).toBeCloseTo(1, 9);
+          expect(dz, `${name} ${id}`).toBeLessThan(0);
+          expect(Math.abs(x), `${name} ${id}`).toBeLessThan(5);
+          expect(z, `${name} ${id}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('moves nothing by itself with reduced motion, and never changes the round', () => {
+    const round = createRound(compile(TABLES['treasure-island']), 2);
+    const view = flatView(round);
+    const shapes = () => {
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion: true });
+      view.render(r, null);
+      return JSON.stringify(r.calls);
+    };
+    const before = JSON.stringify([round.sim.balls, round.left, round.sim.on]);
+    const first = shapes();
+    view.push(1, 0);
+    view.update(0.05);
+    expect(shapes()).toBe(first);
+    expect(JSON.stringify([round.sim.balls, round.left, round.sim.on])).toBe(before);
+  });
+});
+
+it('shows the ball that plays on its picture', () => {
+  const { game, area } = prepareCover(module);
+  const r = createRecordingRenderer(meta.view);
+  game.render(r);
+  expect(game.status.value).toMatch(/^Le coffre du marin/);
+  expect(area).toEqual({ x: 40, y: 0, size: 280 });
+});
+
+describe('the tutorial', () => {
+  /** One tutorial at the step `index`, with what completes it. */
+  const at = (index: number, table = READY[0].value) => {
+    const tutorial = createTutorial(module, undefined, table)!;
+    for (let i = 0; i < index; i++) tutorial.next();
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds / STEP && !tutorial.completed.peek(); i++) tutorial.session.tick(STEP);
+      return tutorial.completed.peek();
+    };
+    return { tutorial, run, send: (event: InputEvent) => tutorial.session.input(event) };
+  };
+  const everyTable = <T extends readonly unknown[]>(rows: readonly T[]) => READY.flatMap(({ value }) => rows.map((row) => [...row, value] as const));
+  it.each(everyTable([[0, 'down'], [1, 'left'], [2, 'right'], [3, 'primary'], [4, 'up']] as const))('has a step %i that the key %s completes, at once or after a long look: %s', (index, action, table) => {
+    for (const wait of [0, 7]) {
+      const { tutorial, run, send } = at(index, table);
+      run(wait);
+      expect(tutorial.completed.peek()).toBe(false);
+      send({ type: 'action', action, phase: 'down' });
+      run(0.1);
+      send({ type: 'action', action, phase: 'up' });
+      expect(run(3), `after ${wait} s`).toBe(true);
+      tutorial.stop();
+    }
+  });
+  /** What each step points at, on the table: launcher, flippers, the ball on the flipper, the middle. */
+  const THINGS: readonly Vec3[] = [[4.6, 0.3, 20.6], [-2.3, 0.3, 18.8], [1.6, 0.3, 18.8], [-4.2, 0.4, 12.4], [0, 0, 10]];
+  /** Where the first goal of the second table is: the dome of iron. */
+  const DOME: Vec3 = [-0.25, 0.5, 4.6];
+  it.each(everyTable([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const))('points at the thing of the step %i where it is seen in 3D, and a finger on it (%s) completes the step: %s', (index, slide, table) => {
+    const isOwn = index === 3 && table !== READY[0].value;
+    const thing = isOwn ? DOME : THINGS[index];
+    const { target } = meta.tutorial![index];
+    for (const free of [undefined, { x: -20, y: -60, width: 400, height: 760 }]) {
+      const { tutorial, run, send } = at(index, table);
+      const state = tutorial.session.state.peek();
+      if (!('game' in state)) throw new Error('no game');
+      const { game } = state;
+      expect(game.target3d!(target!)).toBeNull(); // nothing is drawn yet
+      const r = new RecordingRenderer3D(meta.view);
+      if (free) r.free = free;
+      r.record(game);
+      const seen = game.target3d!(target!)!;
+      const place: MutableVec3 = [0, 0, 0];
+      project(r.camera!, thing[0], thing[1], thing[2], place); // also beside the box of the game, on a tall screen
+      expect(place[0]).toBeGreaterThan(seen.x);
+      expect(place[0]).toBeLessThan(seen.x + seen.width);
+      expect(place[1]).toBeGreaterThan(seen.y);
+      expect(place[1]).toBeLessThan(seen.y + seen.height);
+      expect(Math.min(seen.x - r.free.x, r.free.x + r.free.width - seen.x - seen.width, r.free.y + r.free.height - seen.y - seen.height)).toBeGreaterThan(-1);
+      expect(seen).not.toEqual(target);
+      const [x, y] = [seen.x + seen.width / 2, seen.y + seen.height / 2];
+      const to = y + { down: 90, up: -90, none: 0 }[slide];
+      send({ type: 'pointer', phase: 'down', x, y, finger: 0 });
+      send({ type: 'pointer', phase: 'move', x, y: to, finger: 0 });
+      run(0.15);
+      send({ type: 'pointer', phase: 'up', x, y: to, finger: 0 });
+      if (slide !== 'none') send({ type: 'swipe', direction: slide });
+      expect(run(3)).toBe(true);
+      // The flat view keeps the places of the step, or has those of its table.
+      game.view!.show('2d');
+      const flat = game.target3d!(target!);
+      expect(flat === null).toBe(!isOwn);
+      if (flat) {
+        const [px, py] = [180 + 26 * DOME[0], 18 + 26 * DOME[2]];
+        expect(px > flat.x && px < flat.x + flat.width && py > flat.y && py < flat.y + flat.height).toBe(true);
+      }
+      tutorial.stop();
+    }
+  });
+  it.each(READY.map(({ value }) => value))('sends the waiting ball to the first goal however long the touch lasts: %s', (table) => {
+    for (const updates of [1, 2, 3, 4, 5, 6, 7, 9, 12, 20, 60]) {
+      const { tutorial, run, send } = at(3, table);
+      run(0.5);
+      send({ type: 'action', action: 'primary', phase: 'down' });
+      run((updates - 0.5) * STEP);
+      send({ type: 'action', action: 'primary', phase: 'up' });
+      expect(run(3), `${updates} updates`).toBe(true);
+      tutorial.stop();
+    }
+  });
+  it('takes a slide upwards as a push, whenever it comes', () => {
+    for (let wait = 0; wait < 12; wait += 0.5) {
+      const { tutorial, run, send } = at(4);
+      run(wait);
+      send({ type: 'pointer', phase: 'down', x: 180, y: 320, finger: 0 });
+      run(0.15);
+      send({ type: 'pointer', phase: 'up', x: 180, y: 216, finger: 0 });
+      send({ type: 'swipe', direction: 'up' });
+      expect(tutorial.completed.peek(), `after ${wait} s`).toBe(true);
+      tutorial.stop();
+    }
+  });
+});
+
+describe('the two views', () => {
+  const both = (game: Game) => {
+    const flat = createRecordingRenderer(meta.view);
+    game.render(flat);
+    if (game.view!.shown.value !== '2d') new RecordingRenderer3D(meta.view).record(game);
+    return flat.calls.length;
+  };
+
+  it('opens in 3D, and goes to 2D and back without a change in the round', () => {
+    const [still, moving] = [open({}, 4), open({}, 4)];
+    const { view } = moving;
+    expect(view!.shown.value).toBe('3d');
+    for (const game of [still, moving]) {
+      press(game, 'primary');
+      advance(game, 1);
+    }
+    expect(both(moving)).toBe(0);
+    const before = [moving.status.value, moving.score.value];
+    for (const to of ['2d', '3d']) {
+      view!.turn({ key: 'switch', phase: 'down' });
+      view!.turn({ key: 'switch', phase: 'up' });
+      expect(view!.shown.value).toBe('both');
+      moving.update(STEP);
+      expect(both(moving)).toBeGreaterThan(0);
+      // The ball waits until the other view is there: the round then goes on from the same place.
+      let steps = 1;
+      while (view!.shown.value === 'both') {
+        moving.update(STEP);
+        steps++;
+      }
+      expect(steps * STEP).toBeLessThan(0.3);
+      expect(view!.shown.value).toBe(to);
+      expect([moving.status.value, moving.score.value]).toEqual(before);
+    }
+    // Two updates were already played, each at the end of a change.
+    advance(moving, 6);
+    for (let i = 0; i < 2; i++) still.update(STEP);
+    advance(still, 6);
+    expect([moving.status.value, moving.score.value, moving.hint!.value]).toEqual([still.status.value, still.score.value, still.hint!.value]);
+  });
+
+  it('comes back at once when the key is pressed twice', () => {
+    const { view } = open();
+    for (let i = 0; i < 2; i++) view!.turn({ key: 'switch', phase: 'down' });
+    expect(view!.shown.value).toBe('3d');
+  });
+
+  it('gives the same round in 2D and in 3D', () => {
+    const [a, b] = ['2d', '3d'].map((vue) => playToTheEnd({ niveau: 'difficile', vue }, byFinger, 7));
+    expect(b.seen).toEqual(a.seen);
+    expect(b.game.outcome.value).toEqual(a.game.outcome.value);
+  });
+});

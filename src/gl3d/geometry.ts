@@ -10,7 +10,7 @@ export interface Range { first: number; count: number }
 
 export interface Geometry {
   vertices: Float32Array;
-  indices: Uint16Array;
+  indices: Uint16Array | Uint32Array;
   /** Part of `indices` used by each shape. */
   ranges: Readonly<Record<Shape, Range>>;
 }

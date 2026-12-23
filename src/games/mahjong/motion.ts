@@ -13,6 +13,8 @@ export interface Leaving { tile: number; from: Spot; to: Spot; start: number }
 
 export const LEAVE_TIME = 0.75;
 const MEET = 0.45; // share of LEAVE_TIME to reach the twin
+/** Seconds before the twins touch. */
+export const MEET_TIME = LEAVE_TIME * MEET;
 const SHRINK = 0.65; // share after which the pair shrinks
 const GLIDE_TIME = 0.6;
 const RETURN_TIME = 0.35;

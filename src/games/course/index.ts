@@ -1,11 +1,14 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { worded } from '../../core/words';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
 import { VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, PILOTS, type PilotId, type Race, type RaceEvent, stepRace } from './rules';
-import { fr as texts } from './texts';
+import { createSounds } from './sounds';
+import { texts } from './texts';
 import { TRACK_IDS, type TrackId } from './tracks';
 import { createView } from './view';
 import { createView3D } from './view3d';
@@ -21,6 +24,8 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   categories: ['adresse'],
+  // Speed, with other karts all around.
+  energy: 'very-lively',
   options: [
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
@@ -68,13 +73,14 @@ function create(ctx: GameContext): GameInstance {
   const race = createRace(ctx.random, circuit as TrackId, niveau as Level, pilote as PilotId);
   const player = race.karts[0];
   const wheel = createWheel();
+  const listen = createSounds(ctx.sound, race);
   const lively = createEye(player);
   const calm = createEye(player);
   const hud = createHud(race, texts);
   const flat = createView(race, texts);
   const solid = vue === '3d' ? createView3D(race, texts) : null;
   const status = signal(texts.ready);
-  const hint = signal(texts.hint);
+  const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);
   let notice = 0;
   let cheer = 0;
@@ -95,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
       if (outcome.value) return;
       wheel.step(dt);
       stepRace(race, wheel, dt);
+      listen();
       followKart(lively, race, LIVELY, dt);
       followKart(calm, race, CALM, dt);
       notice = Math.max(0, notice - dt);
@@ -105,7 +112,7 @@ function create(ctx: GameContext): GameInstance {
         status.value = text;
         notice = NOTICE_TIME;
       }
-      if (race.phase !== 'countdown') hint.value = '';
+      hint.value = race.phase === 'countdown' ? worded(texts.hint) : '';
       if (race.phase === 'race' && notice === 0) {
         status.value = texts.state(lapOf(player), LAPS, texts.rank(player.rank), race.karts.length);
       }
@@ -124,6 +131,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // Close to the karts: four of them, side by side in front of a row of lanterns.
   cover: {
     seed: 15,

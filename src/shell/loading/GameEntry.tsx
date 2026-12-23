@@ -1,0 +1,53 @@
+import './loading.css';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { stayHere } from '../../pwa/update';
+import type { GameCard } from '../catalogue/card';
+import { GameTags } from '../catalogue/GameTags';
+import { GamePage } from '../GamePage';
+import { useSettle } from '../settle';
+import { StartScene } from '../StartScene';
+import { texts as startTexts } from '../startTexts';
+import { useConnection } from './connection';
+import { openings } from './opening';
+import { Progress, Reload } from './Progress';
+import { texts } from './texts';
+
+/** The page of a game: what is known of it, how far its loading is, then the game itself. */
+export function GameEntry({ card, games }: { card: GameCard; games: readonly GameCard[] }) {
+  const { meta } = card;
+  const opening = openings.state(meta.id).value;
+  const asked = useRef(false);
+  useEffect(() => void openings.enter(card), [card]);
+  // A small game that was missing comes by itself. A large one still waits for the player.
+  const online = useConnection(() => void openings.enter(card));
+
+  // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
+  useSettle(opening.phase === 'open' ? null : opening.phase);
+
+  // The connection can come back, and the game open, after the player has asked for a reload.
+  // Before the game is drawn, so that nothing it asks for is cut.
+  useLayoutEffect(() => openings.state(meta.id).subscribe(({ phase }) => {
+    if (phase === 'open') stayHere();
+  }), [meta.id]);
+
+  if (opening.phase === 'open') return <GamePage module={opening.module} games={games} takeFocus={asked.current} />;
+  const ask = () => {
+    asked.current = true;
+    void openings.ask(card);
+  };
+  return (
+    <main class="g-theme g-start">
+      <StartScene meta={meta}>
+        <div class="loading">
+          {opening.phase === 'broken' ? <Reload message={texts.broken} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
+        </div>
+      </StartScene>
+      <div class="g-panel g-about-game">
+        <p class="g-summary">{meta.summary}</p>
+        <GameTags meta={meta} />
+        <h2>{startTexts.learning}</h2>
+        <p>{meta.learning}</p>
+      </div>
+    </main>
+  );
+}

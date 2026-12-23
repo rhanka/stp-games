@@ -1,9 +1,12 @@
-import type { GameMeta } from '../../core/contract';
 import { Tag } from '../components';
 import { t } from '../learning/texts';
+import { library } from '../library';
+import { texts } from '../loading/texts';
+import type { CardMeta } from './card';
 import { categoryLabels, FOR_TWO, isEducational } from './organise';
+import { texts as catalogueTexts } from './texts';
 
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
+export const playersOf = (meta: CardMeta) => catalogueTexts.players[meta.players];
 
 /** An open book. Always next to its word. */
 export const EducationalIcon = () => (
@@ -13,12 +16,20 @@ export const EducationalIcon = () => (
 );
 
 /** "À deux" is left out: the number of players already says it. */
-export function GameTags({ meta }: { meta: GameMeta }) {
+export function GameTags({ meta }: { meta: CardMeta }) {
   return (
     <span class="game-tags">
       {isEducational(meta) && <Tag><EducationalIcon />{t().tag}</Tag>}
-      <Tag>{players[meta.players]}</Tag>
+      <DownloadTag id={meta.id} />
+      <Tag>{playersOf(meta)}</Tag>
       {categoryLabels(meta).filter((label) => label !== FOR_TWO).map((label) => <Tag key={label}>{label}</Tag>)}
     </span>
   );
+}
+
+/** Only for a large game: whether it is on this device, and its size otherwise. */
+function DownloadTag({ id }: { id: string }) {
+  if (!library.isLarge(id)) return null;
+  const { phase } = library.state(id).value;
+  return <Tag>{phase === 'ready' ? texts.here : phase === 'loading' ? texts.coming : texts.toDownload(library.total(id))}</Tag>;
 }

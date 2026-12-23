@@ -1,0 +1,69 @@
+/** A WebGL context that only takes notes, and the renderer on it. For tests only. */
+import { vi } from 'vitest';
+import { testTheme } from '../core/testing';
+import { GLRenderer } from '../gl/renderer';
+import { SceneRenderer } from './renderer';
+
+export const VIEW = { width: 100, height: 200 };
+
+/** `silent`: the call throws nothing. `error`: what `getError` says once after it. `pixels`: what is read after it, or 200 everywhere. */
+interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; error?: string; pixels?: readonly number[] }
+
+/**
+ * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
+ * A program whose source contains `broken` does not link.
+ */
+export function fakeContext(broken?: string, refused?: Refused) {
+  /** `made`: what a call of `create…` gave. */
+  const calls: { name: string; args: unknown[]; made?: unknown }[] = [];
+  let created = 0;
+  let error = 'NO_ERROR';
+  let pixels: readonly number[] = [200, 200, 200, 255];
+  const sources = new Map<unknown, string>();
+  const gl = new Proxy({}, {
+    get: (_, key) => {
+      const name = String(key);
+      if (/^[A-Z0-9_]+$/.test(name)) return name === 'COLOR_BUFFER_BIT' ? 1 : name === 'DEPTH_BUFFER_BIT' ? 2 : name;
+      return (...args: unknown[]) => {
+        if (name === refused?.call && (refused.when?.(args) ?? true)) {
+          if (!refused.silent) throw new RangeError('no memory left');
+          error = refused.error ?? error;
+          pixels = refused.pixels ?? pixels;
+        }
+        const call: (typeof calls)[number] = { name, args };
+        calls.push(call);
+        if (name === 'isContextLost') return false;
+        if (name === 'getError') {
+          const said = error;
+          error = 'NO_ERROR';
+          return said;
+        }
+        if (name === 'readPixels') return void (args[6] as Uint8Array).set(pixels);
+        if (name === 'getExtension') return null;
+        if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
+        if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
+        if (name === 'shaderSource') sources.set(args[0], args[1] as string);
+        if (name === 'attachShader') sources.set(args[0], (sources.get(args[0]) ?? '') + sources.get(args[1]));
+        if (name === 'getProgramParameter') return broken === undefined || !sources.get(args[0])!.includes(broken);
+        return name.startsWith('create') ? (call.made = { id: `${name}${created++}` }) : true;
+      };
+    },
+  });
+  return { gl, calls, sources };
+}
+
+/** The renderer of a page on such a context, in a box of the size of `view`, on a screen with two pixels per unit. */
+export function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fakeContext>[1], view = VIEW, Renderer = SceneRenderer) {
+  const { gl, calls, sources } = fakeContext(broken, refused);
+  const onSimple = vi.fn();
+  const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
+  const getContext = vi.fn(() => gl);
+  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
+  const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
+    view, theme: testTheme, reducedMotion: false, scene: scene ? Renderer : undefined, onLost: () => {}, onRestore: () => {}, onSimple,
+  });
+  renderer.resize(view.width, view.height, 2);
+  const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));
+  return { calls, canvas, getContext, named, onSimple, renderer, sources };
+}

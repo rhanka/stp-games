@@ -1,9 +1,14 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
+import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
+import type { Spoken } from '../voice/texts';
+import type { createVoice } from '../voice/voice';
 import type { Category } from './categories';
+import type { Energy } from './energy';
+import type { Words } from './words';
 
-export type { Category, ReadonlySignal, Renderer, Renderer3D };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 /** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
@@ -22,18 +27,26 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
+/** Every sound doubles something visible: nothing is told by the sound alone. */
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash';
+
 export interface GameMeta {
   id: string;                       // equals the directory name
   title: string;                    // French UI title, original name
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
+  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
+  energy?: Energy;                  // src/core/energy.ts; by category when missing
+  endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
+  hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
   draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
@@ -43,7 +56,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
-  keys?: string;                    // the same gesture with the keyboard, same limits, shown on wide screens
+  keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units
   action?: string;                  // completes the step when the game reports it with `ctx.did`
@@ -58,7 +71,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string }[];
+  choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -66,8 +79,10 @@ export interface GameOption {
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
+  part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
+  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -82,16 +97,30 @@ export interface GameView {
   show(view: '2d' | '3d'): void;
 }
 
+/** The step of a round, all the time on screen: "Le fortin", 26 characters at most, and "2/4". A new object only when one of them changes. */
+export interface Chapter { readonly name: string; readonly count: string }
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
+  written?: ReadonlySignal<boolean>;
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
+  tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
+  place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
+  atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
+  between?(ahead: number): void;            // before a frame: the seconds since the last `update`, less than one step, for things that glide
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is now, seen in 3D or for another part; null: as it is
+  chapter?: ReadonlySignal<Chapter>;        // a round told in steps: shown by the shell in the place of the name of the game
   view?: GameView;                          // only for a view that changes inside the round
+  turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
+  robot?: 0 | 1;                            // the one of the two that the computer plays, if any
   dispose(): void;
 }
 
@@ -113,4 +142,12 @@ export interface GameCover {
 export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'render3d'>): boolean =>
   (view ? view.shown.peek() !== '2d' : render3d !== undefined);
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance; cover?: GameCover }
+export interface GameModule {
+  meta: GameMeta;
+  create(ctx: GameContext): GameInstance;
+  cover?: GameCover;
+  /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
+  scene?: typeof SceneRenderer;
+  /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
+  voice?: { readonly create: typeof createVoice; readonly start: Spoken };
+}

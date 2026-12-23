@@ -1,0 +1,416 @@
+/**
+ * The table in 3D, shared by every story: camera, light, ball, lamps, sparks, and the poses that a scene reads. Section 7 of docs/PINBALL.md.
+ * Like the flat view, it reads the round after each update and never changes it. A frame makes no object.
+ */
+import type { Rect } from '../../core/contract';
+import type { Color, Theme } from '../../gl/types';
+import type { Mesh } from '../../gl3d/shapes';
+import { bake } from '../../gl3d/bake';
+import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
+import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import { STEP } from '../../core/loop';
+import { createMachine, porthole } from './cabinet';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
+import { createLamps } from './lamps';
+import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
+import type { Ball, World } from './physics';
+import { leftOf, riding, type Round } from './rules';
+import { plain } from './scenes/plain';
+import type { Scenery, TableView } from './scenes/types';
+import { ORIGIN, UNIT, VIEW } from './view2d';
+
+/** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
+const [LOW, STEEP] = [52, 62];
+/** On a large screen, where nothing lies over the table, it goes up to the edge, with the scenery beyond it: he looks from higher still. */
+const STEEPEST = 66;
+/** What stays free over the scenery on a phone, in logical units: the message of the moment is there. */
+const OVER = 60;
+/** The middle of the table lies at the origin of the camera. */
+const MIDDLE = 11;
+/** What stays in view: the near corners of the frame, then the top of the far scenery. */
+const [SIDE, HIGH, NEAR_END] = [5.62, 0.85, 21.9];
+const SHOWN: readonly Vec3[] = [[-SIDE, HIGH, NEAR_END - MIDDLE], [SIDE, HIGH, NEAR_END - MIDDLE], [0, 5, -1.6 - MIDDLE]];
+/** The far edge of the frame, and what a ball needs over a rail, with the camera that comes nearer during a ride. */
+const EDGE: readonly Vec3[] = [40, 65, 90, 115, 140].map((a) => [SIDE * Math.cos(a * RAD), HIGH, 5 - SIDE * Math.sin(a * RAD) - MIDDLE]);
+const ROUND_BALL = 0.9;
+const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
+
+/** The trail: speed that asks for it, places kept. */
+const FAST = 22;
+const TRAIL = 8;
+/** Bubbles come at a lower speed than a trail of light. */
+const BUBBLES = 9;
+const SPARKS = 40;
+const STEEL = hex('c4cad4');
+const GREEN = hex('5fd08a');
+const AMBER = hex('ffb347');
+const SHEEN = hex('dfe8ff');
+/** The ball of a dark table. */
+const PEARL = hex('f6fafa');
+const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
+/** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
+const BALLS_AT_MOST = 4;
+const LEAP = 2;
+/** Units towards the eye: more than there is of leaves and planks over any ball. */
+const NEARER = 6;
+
+const SIDES = [-1, 1] as const;
+
+interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
+
+export interface View3D {
+  /** Before each update of the round: the ball is drawn on its way from this place to the next one. */
+  before(): void;
+  /** Before a frame: the seconds since the last update. */
+  between(ahead: number): void;
+  /** Reads what has just happened: after each update of the round. */
+  see(): void;
+  update(dt: number): void;
+  /** The table has been pushed. */
+  push(dx: number, dz: number): void;
+  /** `pull`: 0 to 1 while the launcher is pulled. */
+  render(r: Renderer3D, pull: number | null): void;
+  /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
+  seen(target: Rect): Rect | null;
+}
+
+/** The top of these places on the view. */
+const highest = ({ pitch, lens, scale, y: middle }: Pose, places: readonly Vec3[]) => {
+  const [cos, sin] = [Math.cos(pitch), Math.sin(pitch)];
+  return Math.min(...places.map(([, y, z]) => middle - (scale * (y * cos - z * sin)) / (1 - lens * (z * cos + y * sin))));
+};
+
+/** `sceneOf`: what the table adds. */
+export function createView3D(round: Round, sceneOf: (world: World) => Scenery = plain): View3D {
+  const { sim } = round;
+  const { world } = sim;
+  const { table, parts, byId } = world;
+  const scene = sceneOf(world);
+  const { lamps: lights, trail: wake, bubbles } = scene;
+  /** The sun is on it: darker than it looks. */
+  const [red, green, blue] = dim(wake, 0.42);
+
+  /** For each part: seconds since it was hit, since it came or went, and since a goal on the way through it was reached. */
+  const hit = parts.map(() => ENDED);
+  const changed = parts.map(() => ENDED);
+  const reached = parts.map(() => ENDED);
+  const there = [...sim.on];
+  /** The part that leads to a goal. */
+  const wayTo = new Map(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => [id, byId[by ?? id]] as const)));
+  const ages = [hit, changed, reached];
+  const push = { dx: 0, dz: 0, age: ENDED };
+  let time = 0;
+  let since = ENDED;
+  let told = -1;
+  let lost = 0;
+  let calm = false;
+
+  const view: TableView = {
+    time: 0, step: 0, since: ENDED, told: -1,
+    on: (id) => sim.on[byId[id].index],
+    age: (id) => (calm ? ENDED : hit[byId[id].index]),
+    reached: (id) => (calm ? ENDED : reached[byId[id].index]),
+    up: (id) => standing(sim.on[byId[id].index], calm ? ENDED : changed[byId[id].index]),
+    turns: (id) => sim.turns[byId[id].index],
+    riding: (rail) => riding(sim, rail),
+    left: (goal) => leftOf(round, goal),
+  };
+
+  /** Where each ball was before the last update, and the seconds since that update. */
+  const from = Array.from({ length: BALLS_AT_MOST }, () => ({ ball: null as Ball | null, x: 0, y: 0, z: 0 }));
+  let ahead = STEP;
+  /** The same seconds for the flippers, which never wait for the next update. */
+  let lead = 0;
+  const at = { x: 0, y: 0, z: 0 };
+  /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
+  const glide = (q: Ball) => {
+    const last = from.find(({ ball }) => ball === q);
+    const far = !last || Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) > LEAP;
+    const back = far || calm ? 0 : 1 - ahead / STEP;
+    at.x = q.x - back * (q.x - (last?.x ?? 0));
+    at.y = q.y - back * (q.y - (last?.y ?? 0));
+    at.z = q.z - back * (q.z - (last?.z ?? 0));
+    return at;
+  };
+
+  // Places used again and again.
+  const fast = bubbles ? BUBBLES : FAST;
+  const trail = Array.from({ length: TRAIL }, () => ({ x: 0, y: 0, z: 0 }));
+  let trailed = 0;
+  let trailEnd = 0;
+  const sparks = Array.from({ length: SPARKS }, (): Spark => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: ENDED, color: GREEN }));
+  let nextSpark = 0;
+  /** They only decorate: their chances are not those of the round. */
+  const burst = (x: number, y: number, z: number, count: number, color: Color, speed = 3) => {
+    for (let i = 0; i < count; i++) {
+      const s = sparks[nextSpark];
+      nextSpark = (nextSpark + 1) % SPARKS;
+      const a = nextSpark * 2.4;
+      s.x = x;
+      s.y = y;
+      s.z = z;
+      s.vx = Math.cos(a) * speed * (0.6 + 0.4 * ((i * 7) % 5) / 4);
+      s.vz = Math.sin(a) * speed * (0.6 + 0.4 * ((i * 3) % 5) / 4);
+      s.vy = 2.4 + (i % 3);
+      s.age = 0;
+      s.color = color;
+    }
+  };
+
+  // Camera and look.
+  const pose: Pose = { yaw: 0, pitch: 0, lens: 0, scale: 1, x: 0, y: 0 };
+  const shown: Pose = { ...pose };
+  const fitted: { x: number; y: number; width: number; height: number; clear?: boolean } = { x: NaN, y: NaN, width: NaN, height: NaN };
+  /** On a large screen: the frame, and every place where a ball goes. */
+  const played: Vec3[] = [...SHOWN.slice(0, 2), ...EDGE, ...world.rails.flatMap(({ pts }) => pts.map(([x, y, z]): Vec3 => [x, y + ROUND_BALL, z - MIDDLE]))];
+  let camera: ReturnType<typeof createStageCamera> | null = null;
+  let look: SceneLook & { shadows: number } | null = null;
+  let lookFor: Theme | null = null;
+  let { mood } = scene;
+  /** Light that the ball gives by itself, on a dark table. */
+  let shine = 0;
+
+  /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
+  const aboard = () => {
+    for (const { rail, wait } of sim.balls) if (rail?.ride) return smooth(Math.min(wait, rail.ride - 0.2 - wait) / TIME.camera);
+    return 0;
+  };
+  function place(r: Renderer3D) {
+    const { x, y, width, height, clear } = r.free;
+    if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height || clear !== fitted.clear) {
+      Object.assign(fitted, { x, y, width, height, clear });
+      for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
+        pose.pitch = degrees * RAD;
+        pose.lens = lensFor(0.66, 22, pose.pitch);
+        fitPose(pose, clear ? played : SHOWN, fitted, 1);
+        if (highest(pose, clear ? played : SHOWN.slice(2)) <= y + (clear ? 1 : OVER)) break; // the table takes the height too
+      }
+      Object.assign(shown, pose);
+      camera ??= createStageCamera(VIEW, pose);
+    }
+    const ride = calm ? 0 : aboard();
+    const away = calm ? 0 : smooth(told / TIME.camera);
+    const shift = calm ? 0 : pushed(push.age);
+    shown.scale = pose.scale * (1 + 0.05 * ride - 0.04 * away);
+    shown.x = pose.x + shift * push.dx;
+    shown.y = pose.y + 10 * ride + shift * push.dz - 0.04 * away * (pose.y - fitted.y - fitted.height);
+    camera.set(shown);
+    // The table keeps its own places: the world moves, and not the things.
+    const m = camera.views[0].view;
+    for (let i = 0; i < 3; i++) m[12 + i] -= MIDDLE * m[8 + i];
+    return camera;
+  }
+
+  // Models: made at the first frame in 3D. The device can go down one level or two in its first seconds: the picture loses its lights in that very
+  // frame, and that is where the lighter drawing comes. It comes back before the first frame of a later round, which makes its own models.
+  const make = (cut: Cut) => {
+    const machine = createMachine(world, sim.flippers, scene);
+    const lamps = createLamps(world, round, scene.colors);
+    const still = (inner: Renderer3D) => {
+      const w = new Pen(inner);
+      machine.still(w);
+      if (!cut) scene.around?.(w);
+      lamps.still(w);
+    };
+    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
+  };
+  let made: ReturnType<typeof make> | null = null;
+
+  const glint: [number, number, number, number] = [0, 0, 0, 0];
+  const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
+    for (let i = 0; i < 3; i++) glint[i] = color[i];
+    glint[3] = alpha;
+    r.halo(x, y, z, size, glint, flat);
+  };
+
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball) {
+    r.push();
+    r.translate(x, y, z);
+    r.scale(radius);
+    r.material(shine ? 'ceramic' : 'steel');
+    r.glow(shine);
+    r.mesh(mesh, 0, 0, 0, shine && color === STEEL ? PEARL : color);
+    r.pop();
+  }
+  function drawBall(r: Renderer3D, q: Ball) {
+    const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
+    const { x, y: foot, z } = glide(q);
+    const y = foot + q.r - sunk;
+    sphere(r, x, y, z, q.r);
+    const [kx, ky, kz] = mood.key.direction;
+    // Its shadow says how high it is; on planks, another one says where it touches them.
+    r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
+    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
+    if (shine) {
+      r.shadow(x, 0.04, z, 1.9, 1.9);
+      halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
+    }
+    if (q.rail || (q.z < (scene.covered ?? 7) && !q.hole)) {
+      halo(r, x, y, z, 2, SHEEN, 0.55);
+      // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
+      const share = NEARER * pose.lens;
+      sphere(r, x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE), q.r * (1 - share), THROUGH);
+    }
+    if (calm || !q.rail || q.rail.ride) return;
+    // Small lamps run along the rail, ahead of the ball.
+    const { pts } = q.rail;
+    for (let i = 1; i < 4; i++) {
+      const at = pts[Math.min(pts.length - 1, q.i + (q.v < 0 ? -3 : 3) * i)];
+      if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i);
+    }
+  }
+
+  /** Drawn once when the renderer keeps a still picture. */
+  const around = (inner: Renderer3D) => scene.around!(new Pen(inner));
+  const far = (r: Renderer3D) => scene.far!.draw(r, view);
+  return {
+    before() {
+      for (let i = 0; i < from.length; i++) {
+        const last = from[i];
+        const ball = (last.ball = sim.balls[i] ?? null);
+        if (!ball) continue;
+        last.x = ball.x;
+        last.y = ball.y;
+        last.z = ball.z;
+      }
+    },
+    between(seconds) {
+      ahead = lead = seconds;
+    },
+    seen({ x, y, width, height }) {
+      if (!camera) return null;
+      const [cos, sin] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (const u of [x, x + width]) for (const v of [y, y + height]) for (const up of [0, HIGH]) {
+        // As in stage.ts. A target may go on beside the table; its frame does not.
+        const across = Math.min(SIDE, Math.max(-SIDE, (u - ORIGIN.x) / UNIT));
+        const back = Math.min(NEAR_END, (v - ORIGIN.y) / UNIT) - MIDDLE;
+        const near = shown.scale / (1 - shown.lens * (back * cos + up * sin));
+        xs.push(shown.x + across * near);
+        ys.push(Math.min(shown.y - (up * cos - back * sin) * near, fitted.y + fitted.height));
+      }
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+    },
+    see() {
+      for (const { type, id, x, z } of sim.events) {
+        const part = byId[id];
+        if (!part || (type !== 'hit' && type !== 'pass' && type !== 'catch' && type !== 'arrive')) continue;
+        hit[part.index] = 0;
+        if (type === 'hit' && (part.kind === 'bumper' || part.kind === 'target')) burst(x, 0.5, z, 4, wake);
+      }
+      for (const e of round.events) {
+        if (e.type === 'goal') {
+          const { index } = wayTo.get(e.id)!;
+          reached[index] = 0;
+          const [ball] = sim.balls;
+          if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
+        } else if (e.type === 'step') since = 0;
+        else if (e.type === 'told') {
+          told = 0;
+          burst(0, 1, 6, 24, AMBER, 6);
+        }
+      }
+      for (let i = 0; i < there.length; i++) {
+        if (there[i] === sim.on[i]) continue;
+        there[i] = sim.on[i];
+        changed[i] = 0;
+      }
+    },
+    push(dx, dz) {
+      push.dx = dx;
+      push.dz = dz;
+      push.age = 0;
+    },
+    update(dt) {
+      time += dt;
+      since += dt;
+      push.age += dt;
+      if (told >= 0) told += dt;
+      if (round.over) lost = Math.min(1, lost + dt / TIME.lost);
+      for (const list of ages) for (let i = 0; i < list.length; i++) list[i] += dt;
+      for (const s of sparks) {
+        if (s.age > TIME.spark) continue;
+        s.age += dt;
+        s.vy -= 12 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.z += s.vz * dt;
+      }
+      const [first] = sim.balls;
+      if (first && !first.rail && !first.hole && first.vx * first.vx + first.vz * first.vz > fast * fast) {
+        const at = trail[trailEnd];
+        trailEnd = (trailEnd + 1) % TRAIL;
+        at.x = first.x;
+        at.y = first.r;
+        at.z = first.z;
+        trailed = Math.min(TRAIL, trailed + 1);
+      } else trailed = Math.max(0, trailed - 1);
+    },
+    render(r, pull) {
+      calm = r.reducedMotion;
+      const cut = cutOf(r.level);
+      const again = made?.cut !== cut;
+      if (!made || again) made = make(cut);
+      view.time = calm ? 0 : time;
+      view.step = round.step;
+      view.since = calm ? ENDED : since;
+      view.told = calm && told >= 0 ? ENDED : told;
+      const now = scene.moodAt?.(view) ?? scene.mood;
+      shine = scene.shine?.(view) ?? 0;
+      if (!look || again || lookFor !== r.theme || mood !== now) {
+        lookFor = r.theme;
+        mood = now;
+        look = {
+          // Every name of a model belongs to one table, one level of play and one cut.
+          set: `${table.id} ${world.levelName} ${cut}`,
+          mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
+          lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
+        };
+      }
+      look.shadows = scene.settled(view);
+      r.begin(place(r), look);
+      r.still('table', bake, made.still);
+      if (cut === 1 && r.keeps && scene.around) r.still('around', bake, around);
+      if (scene.far) r.under(scene.far.state(view), far);
+      made.machine.draw(r, view, pull ?? 0, lead);
+      made.icon(r);
+      made.lamps.draw(r, view, calm, lost);
+      r.push();
+      scene.draw(r, view);
+      r.pop();
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
+      for (const q of sim.balls) if (q.live) drawBall(r, q);
+      if (calm) return;
+      for (let i = 1; i <= trailed; i++) {
+        const at = trail[(trailEnd + TRAIL - i) % TRAIL];
+        if (bubbles) {
+          for (const s of SIDES) halo(r, at.x + s * (0.1 + 0.025 * i), at.y + 0.09 * i * (1.4 + s * 0.4), at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
+          continue;
+        }
+        glint[0] = red;
+        glint[1] = green;
+        glint[2] = blue;
+        glint[3] = 0.16 * (1 - i / (TRAIL + 1)) * made.veil.strong;
+        r.push();
+        r.translate(at.x, 0.08, at.z);
+        r.scale(0.62 - 0.045 * i);
+        r.material('matte');
+        r.glow(0.6);
+        r.mesh(made.veil.mesh, 0, 0, 0, glint);
+        r.pop();
+      }
+      r.push();
+      r.material('matte');
+      r.glow(0.6);
+      for (const { x, y, z, age, color } of sparks) {
+        if (age >= TIME.spark) continue;
+        const size = 0.17 * left(age, TIME.spark);
+        const high = Math.max(0.08, y);
+        r.box(x, high, z, size, size, size, color, 0);
+        halo(r, x, high, z, 0.5, color, 0.6 * left(age, TIME.spark));
+      }
+      r.pop();
+    },
+  };
+}

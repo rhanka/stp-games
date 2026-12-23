@@ -4,8 +4,11 @@
  * equal symbols, cross beside a repeated one, bold (or filled) for the starting symbols.
  */
 import type { Renderer } from '../../core/contract';
+import { tied } from '../../core/words';
 import { mix } from '../../gl/color';
+import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color } from '../../gl/types';
+import { woodsOf } from '../../gl/wood';
 import type { State } from './game';
 import { BOARD, PANEL, PANEL_KEYS, PLAY_KEYS, cellBox, type Key } from './layout';
 import { geometryOf, valuesOf, type Size } from './rules';
@@ -16,6 +19,9 @@ const FONT: Record<Size, { main: number; note: number; noteCols: number }> = {
   6: { main: 30, note: 15, noteCols: 3 },
   9: { main: 22, note: 12.5, noteCols: 3 },
 };
+/** Keys are close to each other and narrow: their corners are less round than those of the other buttons. */
+const KEY_RADIUS = 14;
+const UNDO_SIZE = 12;
 const LABEL = { one: 14, two: 13, digit: 24, lineHeight: 15 };
 export const PANEL_TEXT = { size: 14, lineHeight: 19, lines: 4, width: PANEL.width - 16 };
 
@@ -42,7 +48,7 @@ function readable(color: Color, fill: Color, text: Color): Color {
 /** Lines of a text. A lone punctuation mark stays with the word before it. */
 export function wrap(r: Pick<Renderer, 'measureText'>, text: string, size: number, width: number): string[] {
   const lines: string[] = [];
-  for (const word of text.replace(/ (?=[:?!;»])/g, '\u00a0').split(' ')) {
+  for (const word of tied(text).split(' ')) {
     const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
     if (lines.length && r.measureText(longer, size) <= width) lines[lines.length - 1] = longer;
     else lines.push(word);
@@ -182,17 +188,15 @@ function drawKey(r: Renderer, state: State, key: Key, lines: readonly string[] |
   const on = id === 'notes' ? state.notesOn : id === 'digitFirst' ? state.digitFirst : state.tool !== null && id === state.tool;
   const pressed = state.hot !== null && 'key' in state.hot && state.hot.key === id;
   const strong = on || id === 'apply';
-  if (pressed || state.focus === id) r.rect(x - 2.5, y - 2.5, width + 5, height + 5, theme.text, { stroke: 2.5, radius: 11 });
-  const fill = strong ? theme.accent : pressed ? mix(theme.raised, theme.accent, 0.2) : theme.raised;
-  r.rect(x, y, width, height, fill, { radius: 9 });
-  if (!strong) r.rect(x, y, width, height, theme.borderStrong, { radius: 9, stroke: 1.5 });
+  if (pressed || state.focus === id) r.rect(x - 2.5, y - 2.5, width + 5, height + 5, theme.text, { stroke: 2.5, radius: KEY_RADIUS + 2.5 });
+  if (id === 'undo') return drawUndo(r, key, state.canUndo ? 'ready' : 'flat', pressed, false, UNDO_SIZE, KEY_RADIUS, lines?.join(' '));
+  const cy = drawButton(r, key, strong ? 'strong' : 'ready', pressed, false, KEY_RADIUS);
 
-  const color = strong ? theme.accentText : id === 'undo' && !state.canUndo ? theme.textSecondary : theme.text;
+  const color = inkOf(theme, strong ? 'strong' : 'ready');
   // The two modes have a lamp, lit while they are on. A picked digit or eraser has a bar.
-  if (toggle) r.rect(x + 5, y + 11, 4, height - 22, color, { radius: 2, stroke: on ? undefined : 1 });
-  else if (on) r.rect(x + width / 2 - 14, y + height - 7, 28, 3, color, { radius: 1.5 });
+  if (toggle) r.rect(x + 7, cy - 11, 4, 22, color, { radius: 2, stroke: on ? undefined : 1 });
+  else if (on) r.rect(x + width / 2 - 14, cy + 14.5, 28, 3, color, { radius: 1.5 });
   const cx = toggle ? x + (width + 9) / 2 : x + width / 2;
-  const cy = y + height / 2;
   if (typeof id === 'number') return drawSymbol(r, state.mode, id, cx, cy, LABEL.digit, color, true);
   const size = lines!.length > 1 ? LABEL.two : LABEL.one;
   lines!.forEach((line, i) => r.text(line, cx, cy + (i - (lines!.length - 1) / 2) * LABEL.lineHeight, size, color, { weight: 'bold' }));
@@ -202,7 +206,11 @@ export function drawGame(r: Renderer, state: State, texts: Texts): void {
   const { theme } = r;
   const { hint, mode, size } = state;
   const labels = texts.keys;
-  r.clear();
+  // The table shows only between the keys: too little for its planks. The board is a slab on it: its edge below, and its shade.
+  const { planks, shades } = woodsOf(theme);
+  r.clear(planks[0]);
+  r.rect(BOARD.x - 1, BOARD.y + BOARD.size, BOARD.size + 2, 4.5, shades[2], { radius: 2 });
+  r.rect(BOARD.x - 1, BOARD.y + BOARD.size, BOARD.size + 2, 3, theme.borderStrong, { radius: 1 });
   drawBoard(r, state);
   if (!hint) {
     for (const key of PLAY_KEYS[size]) {

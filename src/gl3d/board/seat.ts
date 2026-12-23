@@ -1,6 +1,7 @@
 /** What surrounds the board of a seated player, the same for every board game: the room, the arc, the line of help, the ground of a text. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import type { Orbit } from '../orbit';
 import { project } from '../picking';
 import { WOODS, shadeAt, tableLook } from '../places/table';
 import type { MutableVec3, Renderer3D, SceneLook } from '../types';
@@ -17,13 +18,26 @@ export interface SeatColors {
 /** The room is placed once, for the base view: it stays there when the player turns the board. */
 export function seatColors(theme: Theme, camera: BoardCamera, size: BoardSize, width: number): SeatColors {
   const shade: MutableVec3 = [0, 0, 0];
-  project(camera.base, ...shadeAt(size.rows / 2, TABLE_TOP), shade);
+  project(camera.base, ...shadeAt(camera.behind, TABLE_TOP), shade);
   return {
     look: tableLook(theme, Math.max(size.columns, size.rows) / 2, { shade: [shade[0], shade[1]], horizon: camera.horizon, width }),
     dust: mix(WOODS.boxwood, WOODS.table, 0.35),
     arc: mix(WOODS.brass, WOODS.table, 0.25),
     knob: mix(WOODS.brass, WOODS.boxwood, 0.45),
   };
+}
+
+/** Seconds, longer than any movement that the camera ends by itself: a finger or a key held down does not keep a round open. */
+const LONGEST_MOVE = 2;
+
+/**
+ * True once a round can give its outcome. Nothing is updated any more after it: the camera, a change of view included, has to be at its
+ * end before. `waited`: seconds since the round could have ended.
+ */
+export function isSettled(camera: Orbit, waited: number): boolean {
+  if (!camera.still && waited < LONGEST_MOVE) return false;
+  camera.endChange();
+  return true;
 }
 
 /** Opacity of a ground under a text: what is behind does not change how it reads. */
@@ -62,9 +76,37 @@ export function createArc(camera: BoardCamera, size: BoardSize): Arc {
   };
 }
 
+/** Seconds that the line of help stays when the player does not turn the board, the last ones to fade. */
+export const HELP_TIME = 6;
+const HELP_FADE = 0.4;
+
+export interface Help {
+  /** Counts the seconds during which the line was shown. */
+  update(dt: number): void;
+  /** `opacity` is that of what is drawn over the scene now. */
+  draw(r: Renderer, opacity: number): void;
+}
+
+/** The line that says how to turn around the board. It leaves by itself. */
+export function createHelp(text: string, y: number): Help {
+  let shown = 0;
+  return {
+    update(dt) {
+      shown += dt;
+    },
+    draw(r, opacity) {
+      if (shown >= HELP_TIME) return;
+      const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - shown) / HELP_FADE);
+      if (left < 1) r.opacity(opacity * left);
+      drawHelp(r, text, y);
+      if (left < 1) r.opacity(opacity);
+    },
+  };
+}
+
 /** One line on the table, for the first moments of a round. */
-export function drawHelp(r: Renderer, text: string, y: number): void {
+function drawHelp(r: Renderer, text: string, y: number): void {
   const width = Math.min(r.width, r.measureText(text, 12) + 16);
-  r.rect((r.width - width) / 2, y - 10, width, 20, withAlpha(r.theme.raised, GROUND), { radius: 10 });
+  r.rect((r.width - width) / 2, y - 11.5, width, 23, withAlpha(r.theme.raised, GROUND), { radius: 11.5 });
   r.text(text, r.width / 2, y, 12, r.theme.text);
 }

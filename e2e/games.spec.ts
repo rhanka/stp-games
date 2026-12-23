@@ -1,36 +1,18 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { Driver, type Device } from './driver';
+import { ids } from './catalogue';
+import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import type { GameModule } from '../src/core/contract';
-import type { PlayFullRound } from './play';
+import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
+import { requested, runsOnce, WITNESS } from './selection';
 
-const directory = join(import.meta.dirname, '../src/games');
-const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
-
-/** Games that no list shows: they open by their address only. */
-const drafts = new Set<string>();
-/** For each game with an option `vue`, the labels of the views that are not its default. */
-const otherViews = new Map<string, string[]>();
-for (const id of ids) {
-  const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
-  if (meta.draft) drafts.add(id);
-  const views = meta.options?.find((option) => option.id === 'vue');
-  if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
-}
-
-const fullRounds = new Map<string, PlayFullRound>();
-for (const id of ids) {
-  const script = join(directory, id, 'play.e2e.ts');
-  if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
-}
+/** E2E_GAMES limits a run to some games: see selection.ts. */
+const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
 async function playable(driver: Driver) {
-  // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
-  // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
-  test.setTimeout(60_000 + 2 * driver.effectLimit);
+  // The two checks of the inputs can take 48 s each on the phone, and the two looks at the canvas 24 s each: more than the 90 s of the
+  // configuration. The rest gets 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer, or that
+  // draws nothing, fails with the message of the check.
+  test.setTimeout(60_000 + 2 * driver.effectLimit + 2 * DRAWN_LIMIT);
   await driver.open(drafts);
   await driver.start();
   await driver.expectDrawn();
@@ -53,7 +35,9 @@ async function playable(driver: Driver) {
 // Tests need their names before a page can be opened, so they come from the directories. This one reads the
 // catalogue of the built site: a game missing from it, or one without a test, fails here.
 test('the catalogue lists every game', async ({ page }) => {
-  await page.goto('./');
+  test.skip(!runsOnce(played), 'Needed once: another job runs it.');
+  // The shelves of the first page can show a game several times, and only the first ones of a large category. The search shows each one once.
+  await page.goto('./#/recherche');
   const cards = page.locator('a.card');
   await expect(cards.first()).toBeVisible();
   const links = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));
@@ -62,9 +46,10 @@ test('the catalogue lists every game', async ({ page }) => {
 
 // When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
 test.describe('after a swipe', () => {
-  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test.use(phone);
+  test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
   test('a button answers to the first tap', async ({ page }) => {
-    const driver = new Driver(page, 'phone', ids[0]);
+    const driver = new Driver(page, 'phone', WITNESS);
     await driver.openFromCatalogue();
     await driver.start();
     await driver.swipe('right');
@@ -78,18 +63,18 @@ test.describe('after a swipe', () => {
 });
 
 const devices: Record<Device, Parameters<typeof test.use>[0]> = {
-  phone: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  phone,
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 
 for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
-    for (const id of ids) {
+    for (const id of played) {
       test(id, async ({ page }) => playable(new Driver(page, device, id)));
     }
-    for (const [id, labels] of otherViews) {
-      for (const label of labels) {
+    for (const id of played) {
+      for (const label of otherViews.get(id) ?? []) {
         test(`${id} in ${label}`, async ({ page }) => playable(new Driver(page, device, id, label)));
       }
     }
@@ -99,17 +84,11 @@ for (const device of ['phone', 'desktop'] as const) {
 test.describe('full round', () => {
   test.use(devices.phone);
   for (const [id, play] of fullRounds) {
+    if (!played.includes(id)) continue;
     test(id, async ({ page }) => {
       const driver = new Driver(page, 'phone', id);
       await driver.open(drafts);
-      await play({
-        page,
-        status: driver.status,
-        choose: (label) => driver.choose(label),
-        start: () => driver.start(),
-        tap: (x, y) => driver.tap(x, y),
-        swipe: (direction) => driver.swipe(direction),
-      });
+      await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
     });

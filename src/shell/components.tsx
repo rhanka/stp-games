@@ -16,7 +16,7 @@ export function Tag({ children }: { children: ComponentChildren }) {
 
 export const MESSAGE_ID = 'message';
 
-/** The one place for the texts of the moment, above the canvas. Its height never changes. */
+/** The one place for the texts of a tutorial, above the canvas. Its height never changes. */
 export function Message({ children }: { children: ComponentChildren }) {
   return <div class="message" id={MESSAGE_ID}>{children}</div>;
 }
@@ -31,7 +31,7 @@ interface ChoiceProps {
   onChange(value: string): void;
 }
 
-/** One option of a game: native radio buttons shown side by side. */
+/** One choice of a page for adults: native radio buttons shown side by side. */
 export function Choice({ name, label, choices, value, note, onChange }: ChoiceProps) {
   const noteId = `${name}-note`;
   return (

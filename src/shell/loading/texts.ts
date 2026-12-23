@@ -1,0 +1,84 @@
+/** Every text about loading and keeping games, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
+
+const sizeIn = (locale: string, [kilo, mega]: readonly [string, string]) => {
+  const round = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const tenth = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return (bytes: number) => (bytes < 999_500 ? `${round.format(Math.max(1, bytes / 1000))} ${kilo}` : `${tenth.format(bytes / 1_000_000)} ${mega}`);
+};
+const taille = /* @__PURE__ */ sizeIn('fr-FR', ['ko', 'Mo']);
+const size = /* @__PURE__ */ sizeIn('en-GB', ['kB', 'MB']);
+
+export const fr = {
+  size: taille,
+  // Page of a game
+  loading: 'Le jeu se charge…',
+  loadingPart: 'Ce choix se charge…',
+  progress: (done: number, total: number) => `${taille(done)} sur ${taille(total)}`,
+  download: (total: number) => `Télécharger (${taille(total)})`,
+  resume: (missing: number) => `Reprendre (${taille(missing)} restants)`,
+  stop: 'Arrêter',
+  retry: 'Réessayer',
+  reload: 'Recharger la page',
+  update: 'Mettre à jour maintenant',
+  largeGame: 'Ce grand jeu se télécharge une fois. Il se joue ensuite sans connexion, et se retire à la fin de la liste des jeux.',
+  notHere: 'Pas de connexion, et ce jeu n’est pas encore sur cet appareil. Reconnecte-toi, ou choisis un autre jeu.',
+  partNotHere: 'Pas de connexion, et ce choix n’est pas encore sur cet appareil. Reconnecte-toi, ou fais un autre choix.',
+  offline: 'La connexion s’est interrompue. Ce qui est déjà téléchargé est gardé.',
+  replaced: 'Le site a changé depuis l’ouverture de cette page : ce jeu a besoin de la nouvelle version.',
+  full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Tu peux retirer un grand jeu à la fin de la liste des jeux.`,
+  broken: 'Ce jeu n’a pas pu démarrer. Recharge la page pour réessayer.',
+  brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
+
+  // Catalogue
+  toDownload: (total: number) => `À télécharger : ${taille(total)}`,
+  coming: 'Téléchargement en cours',
+  here: 'Sur cet appareil',
+  title: 'Jeux sur cet appareil',
+  small: (count: number, total: number) =>
+    `${count === 1 ? 'Le petit jeu se joue' : `Les ${count} petits jeux se jouent`} sans connexion. Ils font partie de l’application : ${taille(total)}.`,
+  smallMissing: (ready: number, count: number) =>
+    `${ready} ${ready < 2 ? 'petit jeu' : 'petits jeux'} sur ${count} pour le moment. Les autres s’enregistrent pendant une visite avec une connexion.`,
+  noLarge: 'Aucun grand jeu n’est gardé.',
+  part: (stored: number, total: number) => `${taille(stored)} sur ${taille(total)}`,
+  remove: 'Retirer',
+  removeGame: (game: string) => `Retirer ${game}`,
+  removed: (game: string) => `${game} est retiré de cet appareil. Tes notes et tes réglages restent.`,
+};
+
+export type Texts = typeof fr;
+
+export const en: Texts = {
+  size,
+  loading: 'Loading the game…',
+  loadingPart: 'Loading this choice…',
+  progress: (done, total) => `${size(done)} of ${size(total)}`,
+  download: (total) => `Download (${size(total)})`,
+  resume: (missing) => `Resume (${size(missing)} left)`,
+  stop: 'Stop',
+  retry: 'Try again',
+  reload: 'Reload the page',
+  update: 'Update now',
+  largeGame: 'This large game is downloaded once. You can then play it offline, and remove it at the end of the list of games.',
+  notHere: 'No connection, and this game is not on this device yet. Connect again, or choose another game.',
+  partNotHere: 'No connection, and this choice is not on this device yet. Connect again, or make another choice.',
+  offline: 'The connection was lost. What is already downloaded is kept.',
+  replaced: 'The site has changed since this page was opened: this game needs the new version.',
+  full: (missing) => `There is not enough room left on this device: ${size(missing)} are needed. You can remove a large game at the end of the list of games.`,
+  broken: 'This game could not start. Reload the page to try again.',
+  brokenPart: 'This choice could not be opened. Try again, or reload the page.',
+
+  toDownload: (total) => `To download: ${size(total)}`,
+  coming: 'Downloading',
+  here: 'On this device',
+  title: 'Games on this device',
+  small: (count, total) => `${count === 1 ? 'The small game works' : `The ${count} small games work`} offline. They are part of the app: ${size(total)}.`,
+  smallMissing: (ready, count) => `${ready} of ${count} small games for now. The others are stored during a visit with a connection.`,
+  noLarge: 'No large game is kept.',
+  part: (stored, total) => `${size(stored)} of ${size(total)}`,
+  remove: 'Remove',
+  removeGame: (game) => `Remove ${game}`,
+  removed: (game) => `${game} is removed from this device. Your ratings and settings stay.`,
+};
+
+export const texts = spoken({ fr, en });

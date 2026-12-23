@@ -9,6 +9,7 @@
  * radius, moves to the earliest contact, reflects, and repeats with the
  * remaining time. A fast ball therefore cannot tunnel through a thin brick.
  */
+import { texts } from './texts';
 
 export const WIDTH = 360;
 export const HEIGHT = 640;
@@ -55,8 +56,6 @@ export const LEVEL_CLEAR_TIME = 1.3;
 export const END_TIME = 1.4;
 
 export interface LevelDef {
-  /** French motif name, shown to the player. */
-  name: string;
   /** One string per row: '.' empty, '1' one-hit brick, '2' two-hit brick. */
   rows: readonly string[];
 }
@@ -64,7 +63,6 @@ export interface LevelDef {
 /** Six original garden motifs. Two-hit bricks are the canopy/disc/head parts. */
 export const LEVELS: readonly LevelDef[] = [
   {
-    name: 'La tulipe',
     rows: [
       '....2....',
       '...222...',
@@ -77,7 +75,6 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le soleil',
     rows: [
       '..1...1..',
       '.1..2..1.',
@@ -90,7 +87,6 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le papillon',
     rows: [
       '1...2...1',
       '11..2..11',
@@ -102,7 +98,6 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: "L'arrosoir",
     rows: [
       '.....222.',
       '....2...2',
@@ -115,7 +110,6 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: "L'abeille",
     rows: [
       '..11.11..',
       '.1111111.',
@@ -126,7 +120,6 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Le pommier',
     rows: [
       '...222...',
       '.2222222.',
@@ -152,7 +145,7 @@ export interface Brick {
   hits: number;
   maxHits: number;
   alive: boolean;
-  /** Index into theme.pieces; colour always backs up the hit pattern. */
+  /** Index into theme.vivid; colour always backs up the hit pattern. */
   tone: number;
 }
 
@@ -200,7 +193,7 @@ export interface GameState {
   launchAngle: number;
   flashTimer: number;
   time: number;
-  /** Current French status message, mirrored into the instance signal. */
+  /** Current status message, mirrored into the instance signal. */
   message: string;
 }
 
@@ -224,11 +217,11 @@ export function speedForLevel(levelIndex: number): number {
 }
 
 export function levelIntroMessage(levelIndex: number): string {
-  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}. Lancez la balle !`;
+  return texts.start(levelMessage(levelIndex));
 }
 
 export function levelMessage(levelIndex: number): string {
-  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}`;
+  return texts.level(levelIndex + 1, texts.gardens[levelIndex]);
 }
 
 export function buildBricks(levelIndex: number): Brick[] {
@@ -578,15 +571,12 @@ function loseBall(state: GameState, tell?: Tell): void {
   if (state.ballsLeft <= 0) {
     state.phase = 'lost-pending';
     state.phaseTimer = 0.9;
-    state.message = 'Plus de balles. La partie est terminée…';
+    state.message = texts.noBall;
     return;
   }
   state.phase = 'ready';
   stickBallToPaddle(state);
-  state.message =
-    state.ballsLeft === 1
-      ? 'Balle perdue ! Il reste 1 balle.'
-      : `Balle perdue ! Il reste ${state.ballsLeft} balles.`;
+  state.message = texts.ballLost(state.ballsLeft);
 }
 
 function completeLevel(state: GameState, tell?: Tell): void {
@@ -597,11 +587,11 @@ function completeLevel(state: GameState, tell?: Tell): void {
   if (state.levelIndex >= LEVELS.length - 1) {
     state.phase = 'won-pending';
     state.phaseTimer = END_TIME;
-    state.message = 'Bravo ! Tous les jardins sont terminés !';
+    state.message = texts.allClear;
   } else {
     state.phase = 'level-clear';
     state.phaseTimer = LEVEL_CLEAR_TIME;
-    state.message = 'Motif terminé ! Niveau suivant…';
+    state.message = texts.clear;
   }
 }
 
@@ -648,14 +638,14 @@ export function stepGame(state: GameState, dt: number, tell?: Tell): void {
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'won';
-        state.message = 'Bravo ! Vous avez terminé les six jardins.';
+        state.message = texts.won;
       }
       return;
     case 'lost-pending':
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'lost';
-        state.message = 'Partie terminée. Vous pouvez commencer une nouvelle partie.';
+        state.message = texts.lost;
       }
       return;
     default:

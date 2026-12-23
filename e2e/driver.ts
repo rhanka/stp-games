@@ -1,7 +1,11 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import { TWO_LINES } from '../src/shell/message';
+import { SETTLE_MS } from '../src/shell/settle';
+import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 export type Device = 'phone' | 'desktop';
 
@@ -13,18 +17,36 @@ const VISIBLE_CHANGE = 50;
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
 /**
- * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. The canvas shrinks at
- * that moment, so a generic tap aimed at the canvas of a round in progress could press one of them: it stays above.
+ * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. They lie over the canvas, so a
+ * generic tap aimed at a round in progress could press one of them: it stays above.
  */
-const END_BUTTONS = 124;
+const END_BUTTONS = 140;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
 /** Milliseconds for one generic input and the look at its effect. Slow CI runners were measured at 2 to 3 seconds. */
 const INPUT_LIMIT = 4000;
+/** The longest time that expectDrawn can take, in milliseconds. A slow runner took 6.2 s for one look: there is room for three. */
+export const DRAWN_LIMIT = 24_000;
+/** Milliseconds. A look at the canvas that took longer is written in the log, even when the canvas is drawn. */
+const SLOW_LOOK = 10_000;
 /** Milliseconds for one DevTools command, as for the actions of Playwright. */
 const DEVTOOLS_LIMIT = 10_000;
+/** Milliseconds for the pause to show after its press: many frames, even drawn in software. */
+const PAUSE_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
+
+const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
+/** Every key that a player who knows nothing of the game presses: none of them may change the view. */
+export const GENERIC_KEYS: readonly string[] = [...KEYS, ...SWEEP_KEYS];
+
+/** The buttons beside the board of a game whose view turns: src/shell/ViewControls.tsx. The generic inputs never press them. */
+const VIEW_BUTTONS = {
+  left: '.view-controls [aria-label="Tourner la vue à gauche"]',
+  right: '.view-controls [aria-label="Tourner la vue à droite"]',
+  base: '.view-controls .view-base',
+  switch: '.view-controls .view-switch',
+} as const;
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -33,11 +55,40 @@ interface Look {
   pixels: Pixels;
 }
 
-/** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
-async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
+interface Input {
+  label: string;
+  /** A swipe or a tap on the phone, a key on the desktop. */
+  kind: 'tap' | 'swipe' | 'key';
+  run(): Promise<void>;
+}
+
+/** Evenly spread positions, always the same ones (Halton sequence). */
+function spread(index: number, base: number): number {
+  let result = 0;
+  for (let i = index, share = 1 / base; i > 0; i = Math.floor(i / base), share /= base) result += (i % base) * share;
+  return result;
+}
+
+const percent = (share: number) => `${Math.round(share * 100)} %`;
+
+/** What `within` has stopped waiting for, and that still runs. */
+const left = new Set<Promise<unknown>>();
+/** Milliseconds for the last call of what was left: longer than one action, see actionTimeout in playwright.config.ts. */
+export const LAST_CALL = 12_000;
+
+/**
+ * Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out.
+ * The limit ends the wait and not the work, which goes on with the page: `endLeft` ends it.
+ */
+export async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message())), milliseconds);
+    timer = setTimeout(() => {
+      const done = () => void left.delete(work);
+      left.add(work);
+      work.then(done, done);
+      reject(new Error(message()));
+    }, milliseconds);
   });
   try {
     return await Promise.race([work, limit]);
@@ -46,9 +97,48 @@ async function within<T>(milliseconds: number, work: Promise<T>, message: () => 
   }
 }
 
+/**
+ * To call before the page closes. Ends what `within` has left: its next call of the page is refused, and the one that runs is waited for.
+ *
+ * Without it, a script that was cut goes on taking pictures while the page closes. Playwright then answers a picture with the handle of an
+ * element that it has just thrown away: "Object with guid handle@... was not bound in the connection", an error that nothing can catch, and
+ * that fails the test. Every loop of a script comes back to one of these four calls. A page that is frozen has no answer to give: the wait
+ * stops at LAST_CALL.
+ */
+export async function endLeft(page: Pick<Page, 'evaluate' | 'waitForTimeout'> & { touchscreen: Pick<Page['touchscreen'], 'tap'>; keyboard: Pick<Page['keyboard'], 'press'> }) {
+  if (left.size === 0) return;
+  const { evaluate, waitForTimeout, touchscreen, keyboard } = page;
+  const { tap } = touchscreen;
+  const { press } = keyboard;
+  const refuse = () => Promise.reject(new Error('The test has ended: what its time limit has cut goes no further'));
+  Object.assign(page, { evaluate: refuse, waitForTimeout: refuse });
+  touchscreen.tap = refuse;
+  keyboard.press = refuse;
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, LAST_CALL); });
+  // What was left can itself leave something.
+  const ended = async () => { while (left.size > 0) await Promise.allSettled(left); };
+  await Promise.race([ended(), limit]);
+  clearTimeout(timer);
+  // The last measures of the test still ask the page.
+  Object.assign(page, { evaluate, waitForTimeout });
+  touchscreen.tap = tap;
+  keyboard.press = press;
+}
+
+/** Waits until the screen on show answers to a press, as a player who reads it does: see src/shell/settle.ts. */
+export async function settled(page: Page) {
+  // The shell counts from a frame that is asked before this one.
+  await page.evaluate((delay) => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, delay));
+  }), SETTLE_MS + 20);
+}
+
 export class Driver {
   /** The longest time that expectInputHasEffect can take, in milliseconds. */
   readonly effectLimit: number;
+  /** What the player did, in order. The visual QA reads and empties it. */
+  readonly actions: string[] = [];
   readonly page: Page;
   readonly status: Locator;
   private readonly device: Device;
@@ -60,8 +150,10 @@ export class Driver {
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
   private readonly endPanel: Locator;
-  private readonly inputs: (() => Promise<void>)[];
+  private readonly inputs: Input[];
   private turn = 0;
+  /** Opened by its address: no list shows it. */
+  private draft = false;
 
   /** `view` is the label of the view to choose before the round, for a game that offers several. */
   constructor(page: Page, device: Device, id: string, view: string | null = null) {
@@ -76,27 +168,46 @@ export class Driver {
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
     this.inputs = device === 'phone'
-      ? TAPS.flatMap(([x, y], i) => [() => this.probe(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
-      : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
+      ? TAPS.flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
+      : KEYS.map((key) => this.keyInput(key));
     this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
 
   /** The page of the game, from its card or, for a draft, by its address. */
-  async open(drafts: ReadonlySet<string>) {
-    if (!drafts.has(this.id)) return this.openFromCatalogue();
-    await this.page.goto(`./#/jeu/${this.id}`);
-    await expect(this.button('Jouer')).toBeVisible();
-    await this.expectNoOverflow('game page');
-    if (this.view) await this.choose(this.view);
+  async open(drafts: ReadonlySet<string>, address = './') {
+    if (!drafts.has(this.id)) return this.openFromCatalogue(address);
+    this.draft = true;
+    // Going to the address of the open page loads nothing, and a round would go on.
+    await this.page.goto('about:blank');
+    await this.page.goto(`${address}#/jeu/${this.id}`);
+    await this.expectPage();
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
-  async openFromCatalogue() {
-    await this.page.goto('./');
-    const card = this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
-    await expect(card).toBeVisible();
+  async openFromCatalogue(address = './') {
+    await this.openCatalogue(address);
+    await this.openPage();
+  }
+
+  get card() {
+    // A game can be on several shelves.
+    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`).first();
+  }
+
+  async openCatalogue(address = './') {
+    await this.page.goto(address);
+    await expect(this.card).toBeVisible();
     await this.expectNoOverflow('catalogue');
-    await this.activate(card);
+  }
+
+  async openPage() {
+    // With hundreds of games, the Tab key alone would need seconds to reach a card, which is a plain link.
+    if (this.device === 'desktop') await this.card.focus();
+    await this.activate(this.card);
+    await this.expectPage();
+  }
+
+  private async expectPage() {
     await expect(this.button('Jouer')).toBeVisible();
     await this.expectNoOverflow('game page');
     if (this.view) await this.choose(this.view);
@@ -104,9 +215,11 @@ export class Driver {
 
   /** Selects a choice of the game by its label. */
   async choose(label: string) {
+    this.actions.push(`“${label}”`);
     const choice = this.page.getByRole('radio', { name: label, exact: true });
     await expect(choice).toBeVisible();
     if (this.device === 'phone') {
+      await settled(this.page);
       await choice.tap();
     } else {
       // Tab reaches the selected radio of the group, then the arrows go from one to the next.
@@ -119,6 +232,7 @@ export class Driver {
   }
 
   async start() {
+    this.actions.push('“Jouer”');
     await this.activate(this.button('Jouer'));
     await this.expectReady();
   }
@@ -132,9 +246,34 @@ export class Driver {
     }
   }
 
+  /**
+   * Looks until something is drawn, within DRAWN_LIMIT. The end of the time can cut the last look. When that one lasted more than every
+   * look before it, it was stuck, which says nothing about the canvas, and the failure says so. If not, the canvas is blank.
+   */
   async expectDrawn() {
-    // A share of 0.5 % is already a few small shapes.
-    await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+    const start = Date.now();
+    const inSeconds = (milliseconds: number) => `${(milliseconds / 1000).toFixed(1)} s`;
+    let looks = 0;
+    let longest = 0;
+    for (;;) {
+      const asked = Date.now();
+      const failure = () => {
+        const last = Date.now() - asked;
+        if (last > longest) return `the look at the canvas is too slow: not done after ${inSeconds(last)}, with ${looks} done before it`;
+        return `the canvas is blank: seen ${looks} times in ${inSeconds(asked - start)}`;
+      };
+      const left = start + DRAWN_LIMIT - asked;
+      if (left <= 0) throw new Error(failure());
+      // Without the message: its shadow on a blank canvas is not a drawing. No other limit: that of Playwright would not say what was slow.
+      const { pixels } = await within(left, this.look('without the message', 0), failure);
+      longest = Math.max(longest, Date.now() - asked);
+      // A share of 0.5 % is already a few small shapes.
+      if (drawnShare(pixels) > 0.005) break;
+      looks++;
+      await this.page.waitForTimeout(250);
+    }
+    const name = `${this.device} › ${this.id}${this.view ? ` in ${this.view}` : ''}`;
+    if (longest > SLOW_LOOK) console.log(`${name}: slow look at the canvas ${inSeconds(longest)}`);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
@@ -148,7 +287,8 @@ export class Driver {
     };
     const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
 
-    const before = await step(this.look());
+    // Without the message: one that leaves by itself is not an effect of the inputs. The status, compared too, says what it said.
+    const before = await step(this.look('without the message'));
     for (let i = 0; i <= cycle; i++) {
       if (i < cycle) {
         await step(this.nextInput());
@@ -156,26 +296,41 @@ export class Driver {
       } else {
         await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
       }
-      const after = await step(this.look());
+      const after = await step(this.look('without the message'));
       if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
     }
     throw new Error(failure());
   }
 
+  /** Pauses the round, or a new one when it ends first. */
   async pause() {
-    // The round can end just before the pause: then a new one is started and paused.
-    await expect(async () => {
-      if (await this.pausePanel.isVisible()) return;
-      await this.replayIfEnded();
-      if (this.device === 'phone') await this.pauseButton.tap({ timeout: 1000 });
-      else await this.page.keyboard.press('Escape');
-      await expect(this.pausePanel).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
+    await pauseRound({
+      isPaused: () => this.pausePanel.isVisible(),
+      hasEnded: () => this.hasEnded(),
+      replayIfEnded: () => this.replayIfEnded(),
+      press: () => this.pressPause(),
+      answer: () => this.pausePanel.or(this.endPanel).first().waitFor({ timeout: PAUSE_LIMIT }).catch(() => {}),
+      wait: (milliseconds) => this.page.waitForTimeout(milliseconds),
+      timeout: 15_000,
+    });
   }
 
-  /** Nothing moves during a pause, and inputs go nowhere. */
+  /**
+   * `Locator.tap` asks the page many questions before its touch, one of them over several frames, and starts again from the first
+   * one after its time limit. While a 3D game is drawn in software, each answer waits for a frame, and one second was not enough.
+   * Here the page is asked once, and the shield says whether something else was under the finger.
+   */
+  private async pressPause() {
+    this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
+    if (this.device === 'desktop') return this.page.keyboard.press('Escape');
+    await touchOnly(this.page, '.play-bar button', 'the Pause button', ({ x, y, width, height }) =>
+      within(DEVTOOLS_LIMIT, this.page.touchscreen.tap(x + width / 2, y + height / 2), () =>
+        `The page did not take the tap on Pause within ${DEVTOOLS_LIMIT / 1000} s`));
+  }
+
+  /** Nothing moves during a pause, the message included, and inputs go nowhere. */
   async expectPaused() {
-    await this.page.waitForTimeout(300); // end of the button transitions
+    await this.page.waitForTimeout(600); // the sheet has come up
     const before = await this.look();
     if (this.device === 'desktop') await this.page.keyboard.press('ArrowRight');
     await this.page.waitForTimeout(700);
@@ -186,18 +341,25 @@ export class Driver {
   }
 
   async resume() {
+    this.actions.push('“Reprendre”');
     await this.activate(this.button('Reprendre'));
     await expect(this.pausePanel).toBeHidden();
   }
 
-  /** Leaves the round from the pause panel, then goes back to the catalogue. */
-  async quit() {
+  /** Leaves the round from the pause panel, back to the page of the game. */
+  async leaveRound() {
     await this.pause();
     await this.activate(this.button('Quitter la partie'));
     await expect(this.canvas).toHaveCount(0);
+  }
+
+  /** Leaves the round, then goes back to the catalogue. */
+  async quit() {
+    await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
     await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
-    await expect(this.page.locator(`a.card[href="#/jeu/${this.id}"]`)).toBeVisible();
+    if (this.draft) await expect(this.card).toHaveCount(0);
+    else await expect(this.card).toBeVisible();
   }
 
   async useColourMode(mode: 'light' | 'dark') {
@@ -205,13 +367,51 @@ export class Driver {
     await expect(this.page.locator('html')).toHaveAttribute('data-color-mode', mode);
   }
 
-  /** Takes a screenshot during a round. */
+  /** Takes a screenshot during a round, on the phone with the latest message, which has to leave the box of the game alone. */
   async screenshotInPlay(mode: 'light' | 'dark') {
     await expect(async () => {
       await this.replayIfEnded();
+      if (this.device === 'phone') {
+        await touchOnly(this.page, '.g-capsule', 'the capsule', ({ x, y, width, height }) => this.page.touchscreen.tap(x + width / 2, y + height / 2));
+        await this.expectMessageBesideBoard();
+      }
       await this.screenshot(mode);
       await expect(this.pauseButton).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 15_000 });
+  }
+
+  /** The message on screen, if any, then one of two full lines: neither lies over the box of the game, nor under the bar or over the buttons. */
+  private async expectMessageBesideBoard() {
+    const found = await this.page.evaluate(async (letters) => {
+      const band = document.querySelector('.stage-message')!;
+      const full = document.createElement('div');
+      full.className = 'g-toast g-long';
+      full.style.animation = 'none';
+      full.textContent = 'Une phrase longue '.repeat(9).slice(0, letters - 1) + '.';
+      const over: string[] = [];
+      const look = (what: string, toast: Element) => {
+        const { left, right, top, bottom: foot } = toast.getBoundingClientRect();
+        const bottom = foot + 4; // the edge of the piece
+        for (const other of ['.stage .board', '.play-bar .g-capsule', '.view-controls > *']) {
+          for (const element of document.querySelectorAll(other)) {
+            const box = element.getBoundingClientRect();
+            const [across, down] = [Math.min(right, box.right) - Math.max(left, box.left), Math.min(bottom, box.bottom) - Math.max(top, box.top)];
+            if (across > 0.5 && down > 0.5) over.push(`${what}: ${down.toFixed(1)} px over ${other}`);
+          }
+        }
+      };
+      const shown = [...band.querySelectorAll('.g-toast')];
+      await Promise.all(shown.flatMap((toast) => toast.getAnimations()).map((animation) => animation.finished));
+      for (const toast of shown) look(`“${toast.textContent}”`, toast);
+      const hidden = shown.map((toast) => toast.parentElement === band ? toast as HTMLElement : null);
+      for (const toast of hidden) if (toast) toast.style.display = 'none';
+      band.append(full);
+      look('two lines', full);
+      full.remove();
+      for (const toast of hidden) if (toast) toast.style.display = '';
+      return over;
+    }, TWO_LINES);
+    expect(found, 'the message lies over something else').toEqual([]);
   }
 
   async expectEnded() {
@@ -223,20 +423,47 @@ export class Driver {
     await this.page.screenshot({ path: `${SCREENSHOTS}/${[this.id, this.view, this.device, name].filter(Boolean).join('-')}.png` });
   }
 
+  /** Taps the canvas and nothing else: throws `RoundEnded` when the round ended before the tap. */
   async tap(x: number, y: number) {
-    const box = await this.canvasBox();
-    await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
+    this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
+    await touchCanvas(this.page, (box) => this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height));
+  }
+
+  /** Presses a button of the view on the phone, with a single touch: throws when it is not the one under the finger. */
+  async pressView(button: keyof typeof VIEW_BUTTONS) {
+    this.actions.push(`view: ${button}`);
+    await touchOnly(this.page, VIEW_BUTTONS[button], `the button "${button}" of the view`, ({ x, y, width, height }) =>
+      this.page.touchscreen.tap(x + width / 2, y + height / 2));
+  }
+
+  viewButton(button: keyof typeof VIEW_BUTTONS): Locator {
+    return this.page.locator(VIEW_BUTTONS[button]);
+  }
+
+  /** What the player sees of the game: its box, without the buttons around it. view.spec.ts compares two of them, so without the message. */
+  async picture(): Promise<Pixels> {
+    return (await this.look('without the message')).pixels;
+  }
+
+  /** Repeats a move until the round ends. */
+  async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
+    const clock = await gameClock(this.page);
+    await playUntilEnd(move, { ...times, clock, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }
 
   /**
-   * Playwright only offers taps, so the gesture goes through the DevTools protocol.
+   * Playwright only offers taps, so the gesture goes through the DevTools protocol. Like a tap, it only ever touches the canvas.
    *
    * By default the finger rests before it leaves the screen: Chromium takes it as stopped after 80 ms, and starts no fling.
    * Lifted in movement, it would start one that takes the next tap, if src/core/input.ts did not consume the moves: a test of
    * e2e/games.spec.ts checks that. The events carry their own times: a slow runner cannot turn the gesture into a longer one.
    */
   async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
-    const box = await this.canvasBox();
+    this.actions.push(`swipe ${direction}`);
+    await touchCanvas(this.page, (box) => this.swipeOver(box, direction, lift));
+  }
+
+  private async swipeOver(box: Box, direction: Direction, lift: 'at rest' | 'in movement') {
     const [dx, dy] = VECTORS[direction];
     const reach = Math.min(box.width, box.height) * 0.25;
     const at = (t: number) => [{ x: box.x + box.width / 2 + dx * reach * t, y: box.y + box.height / 2 + dy * reach * t }];
@@ -260,39 +487,117 @@ export class Driver {
     return this.pausePanel.waitFor({ timeout: 2000 }).then(() => true, () => false);
   }
 
-  /** A generic tap. The round can end between the measure of the canvas and the tap: see END_BUTTONS. */
+  /** A generic tap, given up when the round ends first. It stays above END_BUTTONS. */
   private async probe(x: number, y: number) {
-    const box = await this.canvasBox();
+    this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
     const lowest = this.page.viewportSize()!.height - END_BUTTONS;
-    await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
+    await unlessEnded(touchCanvas(this.page, (box) =>
+      this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest))));
   }
 
+  /**
+   * Nothing passes the edge of the screen but what is in a shelf or in a line of the search, which scroll sideways: those must fit
+   * themselves. Nothing runs under its neighbour either, and every word is whole, inside its own piece.
+   */
   async expectNoOverflow(where: string) {
     const width = this.page.viewportSize()!.width;
-    const { content, outside } = await this.page.evaluate((limit) => ({
-      content: document.documentElement.scrollWidth,
-      outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas')]
-        .filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.width > 0 && (box.left < -1 || box.right > limit + 1);
-        })
-        .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
-    }), width);
+    const { content, outside, over, cut } = await this.page.evaluate((limit) => {
+      const strips = [...document.querySelectorAll('.g-row, .g-strip')].filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowX));
+      const name = (element: Element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`;
+      const shown = (element: Element) => element.getBoundingClientRect().width > 1 && !element.closest('.visually-hidden');
+      const pieces = '.g-choice, .g-spot, .g-chip, .g-round, .g-play, .g-brand, .g-heading, .button, .choice-item, .play-bar > *';
+      const over: string[] = [];
+      for (const parent of new Set([...document.querySelectorAll(pieces)].filter(shown).map((element) => element.parentElement!))) {
+        const near = [...parent.children].filter((element) => element.matches(pieces) && shown(element));
+        near.forEach((one, index) => {
+          const a = one.getBoundingClientRect();
+          for (const other of near.slice(index + 1)) {
+            const b = other.getBoundingClientRect();
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) over.push(`${name(one)} | ${name(other)}`);
+          }
+        });
+      }
+      const cut = [...document.querySelectorAll('h1, h2, h3, legend, .g-title, .g-chip, .g-plate, .g-play, .button, .choice-item')].filter(shown).filter((element) => {
+        const box = element.getBoundingClientRect();
+        const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          if (words.currentNode.parentElement!.closest('.visually-hidden')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(words.currentNode);
+          for (const line of range.getClientRects()) if (line.left < box.left - 1 || line.right > box.right + 1) return true;
+        }
+        return false;
+      });
+      return {
+        content: document.documentElement.scrollWidth,
+        outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas'), ...strips]
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 || (box.left >= -1 && box.right <= limit + 1)) return false;
+            return !strips.some((strip) => strip !== element && strip.contains(element));
+          })
+          .map(name),
+        over,
+        cut: cut.map(name),
+      };
+    }, width);
     expect.soft(content, `${where}: width of the content`).toBeLessThanOrEqual(width);
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
+    expect.soft(over, `${where}: elements over their neighbour`).toEqual([]);
+    expect.soft(cut, `${where}: words cut, or out of their piece`).toEqual([]);
   }
 
-  private async nextInput() {
+  async hasEnded() {
+    return this.endPanel.isVisible();
+  }
+
+  async nextInput() {
     await this.replayIfEnded();
-    await this.inputs[this.turn++ % this.inputs.length]();
+    await this.inputs[this.turn++ % this.inputs.length].run();
   }
 
-  private async replayIfEnded() {
+  /** The generic inputs whose effect can be timed: a tap or a key, not a swipe. */
+  get singleInputs(): readonly Input[] {
+    return this.inputs.filter(({ kind }) => kind !== 'swipe');
+  }
+
+  /** Input number `index` of a long and varied sequence that covers the whole canvas, to bring a round to its end. */
+  async sweep(index: number) {
+    if (this.device === 'phone') {
+      if (index % 4 === 3) await unlessEnded(this.swipe(SWIPES[Math.floor(spread(index, 5) * 4)]));
+      else await this.probe(0.04 + 0.92 * spread(index + 1, 2), 0.04 + 0.92 * spread(index + 1, 3));
+      return;
+    }
+    const key = index % 3 === 2 ? (index % 2 ? 'Enter' : 'Space') : SWEEP_KEYS[Math.floor(spread(index + 1, 2) * 4)];
+    await this.keyInput(key).run();
+  }
+
+  async replayIfEnded() {
     if (!(await this.endPanel.isVisible())) return;
+    this.actions.push('“Rejouer”');
     await this.expectNoOverflow('end of the round');
     await this.activate(this.button('Rejouer'));
     await expect(this.endPanel).toBeHidden();
     await this.expectReady();
+  }
+
+  private tapInput(x: number, y: number): Input {
+    return { label: `tap ${percent(x)}, ${percent(y)}`, kind: 'tap', run: () => this.probe(x, y) };
+  }
+
+  private swipeInput(direction: Direction): Input {
+    return { label: `swipe ${direction}`, kind: 'swipe', run: () => unlessEnded(this.swipe(direction)) };
+  }
+
+  private keyInput(key: string): Input {
+    return {
+      label: key,
+      kind: 'key',
+      run: async () => {
+        this.actions.push(key);
+        await this.page.keyboard.press(key, { delay: 40 });
+      },
+    };
   }
 
   /** The canvas takes the focus when a round starts, so the keyboard works at once. */
@@ -307,6 +612,8 @@ export class Driver {
 
   private async activate(target: Locator) {
     if (this.device === 'phone') {
+      await expect(target).toBeVisible();
+      await settled(this.page);
       await target.tap();
       return;
     }
@@ -324,13 +631,20 @@ export class Driver {
     throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
-  private async canvasBox() {
-    const box = await this.board.boundingBox();
-    if (!box) throw new Error('The box of the game is not displayed');
-    return box;
-  }
-
-  private async look(): Promise<Look> {
-    return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
+  /**
+   * The status and the box of the game. The message lies beside the box on a phone, but its shadow falls on it, and it goes over it on a wide
+   * screen: the comparisons of pixels that it would disturb ask for a box without it, and say why. All else sees it.
+   * `timeout` is for each step, in milliseconds, 0 for none: that of the configuration by default.
+   */
+  private async look(message: 'as it is' | 'without the message' = 'as it is', timeout?: number): Promise<Look> {
+    if (message === 'as it is') return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
+    const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
+      document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
+      return status.textContent;
+    }, shown ? '' : 'hidden', { timeout });
+    const status = await showMessage(false);
+    const pixels = decodePng(await this.board.screenshot({ timeout }));
+    await showMessage(true);
+    return { status, pixels };
   }
 }

@@ -110,24 +110,6 @@ export const GOLDEN: Mood = {
   },
 };
 
-/** Noon in a town in colours: a high warm sun, a sky blue shade, and walls that send pink light back. */
-export const FETE: Mood = {
-  key: { direction: [0.5, 0.8, 0.45], color: [2.9, 2.55, 2], soft: 0.1 },
-  shadow: 1,
-  sky: [0.62, 0.7, 0.95],
-  bounce: [0.7, 0.45, 0.36],
-  rim: { direction: [-0.6, 0.35, -0.72], color: [0.8, 0.62, 0.75] },
-  window: { direction: [0.35, 0.72, 0.6], outer: 0.94, inner: 0.98, color: [2.6, 2.6, 2.7] },
-  occlusion: { radius: 0.5, strength: 0.8 },
-  haze: { color: [0.63, 0.86, 0.96], density: 0.0028, start: 45, most: 0.32, sun: [0, 0, 0] },
-  exposure: 0.92,
-  saturation: 1.25,
-  vignette: 0.06,
-  shine: 0,
-  // Turquoise down to a pale lemon at the horizon.
-  backdrop: { top: [0.023, 0.6, 1.45], middle: [0.5, 1.02, 1.55], bottom: [1.62, 1.5, 0.84], horizon: 0.2 },
-};
-
 /** Games not adapted yet, both themes: a level face in the light keeps the colour of the theme. */
 export const NEUTRAL: Mood = {
   key: { direction: [-0.5, 0.78, -0.38], color: [0.897, 0.846, 0.769], soft: 0.07 },
@@ -143,7 +125,7 @@ export const NEUTRAL: Mood = {
   shine: 1,
 };
 
-export const MOODS = { evening: EVENING, day: DAY, golden: GOLDEN, fete: FETE, neutral: NEUTRAL } as const;
+export const MOODS = { evening: EVENING, day: DAY, golden: GOLDEN, neutral: NEUTRAL } as const;
 
 /** The mood of a look. A game that chose only the direction of its light keeps it, and a level face stays as bright as before. */
 export function moodOf(look: SceneLook | undefined): Mood {
@@ -165,7 +147,8 @@ export function backdropOf(look: SceneLook | undefined, theme: Theme): Behind {
   /** Towards black below 0, towards white above. */
   const towards = (amount: number): Light =>
     amount < 0 ? [r * (1 + amount), g * (1 + amount), b * (1 + amount)] : [r + (1 - r) * amount, g + (1 - g) * amount, b + (1 - b) * amount];
-  return { top: towards(-0.07), middle: towards(0.05), bottom: towards(-0.06), horizon: 0.4, light: false };
+  // Small steps: a text of the theme must stay as easy to read all over it, also on a background of a middle tone.
+  return { top: towards(-0.05), middle: towards(0.03), bottom: towards(-0.05), horizon: 0.4, light: false };
 }
 
 // The formula of the shader ----------------------------------------------------------------------------------------

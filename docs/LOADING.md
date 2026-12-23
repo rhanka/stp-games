@@ -1,0 +1,219 @@
+# Loading the games
+
+The catalogue appears without the code of any game, and without its pictures. A game is loaded when the player chooses it, whole, before its page offers "Jouer".
+
+| | Small (`light`, the default) | Large (`weight: 'large'`) |
+| --- | --- | --- |
+| Offline | Kept with the app, by the service worker, at the first visit | Once downloaded |
+| On its page | Loaded at once, with a progress bar | "Télécharger (6 Mo)", then progress, "Arrêter", "Reprendre" |
+| On its card | Nothing special | "À télécharger : 6 Mo", or "Sur cet appareil" |
+| Removed | With the app | "Jeux sur cet appareil", at the end of the catalogue |
+
+No game is large today. Sizes shown to the player are those of the files once decompressed, which is also the room they take.
+
+## Where things are
+
+| Code | Role |
+| --- | --- |
+| `src/shell/build/` | Runs with the build: cards and pictures of the games, from the games themselves ([CATALOGUE.md](CATALOGUE.md)) |
+| `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
+| `src/core/parts.ts`, `src/shell/games.ts` | Give a round the part that its options name; load the code of a game and of its parts |
+| `src/pwa/library.ts` | What is stored, downloads, removal |
+| `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the 3D part |
+| `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
+
+The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
+version. A file that several games share is described once, and comes in the list of a game before the files that need it. The code of a game runs
+once all of them are there.
+
+Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
+leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
+code of another one, or if the page loads the code of a game or the 3D renderer. `src/pwa/build.test.ts` checks it on a real build.
+
+## The two languages
+
+`src/start.ts` is the first script. It finds the language, then loads the texts of that one and the page together. The language is the choice kept on the device
+(`stp-games.language`), or else the first language of the browser that is French or English, or else English. It never changes while the page lives: a choice in the
+settings loads the page again.
+
+- The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
+  of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
+- A game keeps both languages in its own script, within its own limit.
+- `manifest.en.webmanifest` is the same app under its English name. `src/shell/language.ts` adds the link once the language is known: `index.html` has none, so the browser never reads
+  the French name on an English page.
+- **One app, whatever its language**: both manifests have the same `"id": "/"`. A browser recognises an installed app by this identity. Without an `id` it is `start_url`, and an `id` is resolved
+  against the origin of `start_url` ([W3C, "process the id member"](https://www.w3.org/TR/appmanifest/), read on 23 December 2026). The manifest served that day at <https://games.sent-tech.ca>
+  had no `id` and `"start_url": "./"`: its identity was `https://games.sent-tech.ca/`, which is what `/` gives there. So an app that is installed stays the same one.
+  `src/pwa/manifest.test.ts` compares both, and `e2e/language.spec.ts` asks Chromium what it has read.
+- A host that serves the site under a path, such as `/games/`, must write that path as the `id` of both files: `/` would be the identity of whatever is at the root.
+- Not verified: an app installed on a real device, before or after this change, and when a browser gives an installed app its new name.
+
+## The parts of a game
+
+A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+
+| | First part, the default choice | The others |
+| --- | --- | --- |
+| Downloaded | With the game: a small game promises a round without a connection | When the player chooses it, before "Jouer" |
+| Offline | As the game | Kept from then on, like a large game, and brought to each new version |
+| In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
+| Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
+
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
+device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
+
+"Comment jouer" plays its steps on the part that is chosen, or on the first one while that part is not there.
+
+The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
+"Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
+when the connection is back. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
+
+What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of
+them. The build stops if the game carries the code of a part, or if no option names it. `src/pwa/build.test.ts` checks both on real builds, one of
+them with two made-up parts, and `versions.test.ts` follows a part from one version to the next.
+
+## The 3D part
+
+The shared 3D renderer, with its shaders, shadows and moods, is not in the page: the first page shows no 3D. It is one script, that the games in 3D
+import (`scene: SceneRenderer` in their `index.ts`). So it is in the list of each of them, and follows the rules of their own files: checked, kept
+offline with the app, whole in memory before "Jouer", with the same message and the same "Réessayer" when it does not come. A 2D game does not
+have it in its list, and never waits for it.
+
+The page asks for it early, once its first load is over and the browser is idle (`src/shell/loading/early.ts`): it downloads the part unless the
+device has it, then has its code read without running it. The code is read only once a worker answers the page: before that, at a first visit, it would
+be downloaded a second time. A failure is silent there; the game that needs the part asks again. This download never delays a new version.
+
+The library asks for a file once, whoever needs it at the same time: two games, or a game and the early download, follow the same request.
+The request ends when the last one stops waiting. The worker takes from the caches what the page has already stored.
+
+The ergonomics debugger ([ERGONOMICS.md](ERGONOMICS.md)) is a file apart: it is loaded only when the address asks for it, is never stored, and
+counts in no limit.
+
+The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
+
+A page that gives a reload up, because the player went on, stops all its own downloads with it (`window.stop`). What was cut is then asked again: files of games, the 3D part and its early download (still one request for all who wait), scripts, covers and grounds. Fonts are not: a page can do without them.
+
+## The sound
+
+The audio engine, with all its music, is one script that no game has in its list. The page asks for it when a round starts with some sound on, never before,
+and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
+visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
+
+The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
+
+## Painted pictures
+
+The pictures of [the design](design/PICTURES.md) are in `src/shell/theme/pictures/`. None is in the first load: `catalogue/pictures.ts` asks for the
+list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>` or background asks for its own file.
+
+| When | What |
+| --- | --- |
+| After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
+| At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 350 kB. The device can change its light without a connection |
+
+They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
+never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
+sets, which `style-src 'self'` allows too.
+
+## Several tabs, several versions
+
+A new version can be applied in one tab while another one plays, shows a tutorial or loads a game. That tab loses nothing:
+
+1. **A round and a tutorial need no file.** All the code of a game is in memory before its page is complete, and neither the games nor the
+   renderers can load anything (`src/pwa/lazy.test.ts`). The sound may still be on its way: nothing in a round depends on it.
+2. **A game being loaded, or chosen later in an old tab, finds the files of its version.** Applying a version deletes nothing. The new worker
+   answers the old tab from the caches of the old version. Older files go only when a page asks for it 10 seconds after its start,
+   is the only window of the site, shows the version of the worker, and no other version is on its way. A page that was refused asks again
+   when it is visible again or back on the catalogue, at most once a minute.
+3. **Versions never mix.** The files have a hash of their content in their name, and are requested by that name only. When a file cannot be found, the game
+   does not start and the page offers the new version.
+
+`src/shell/loading/versions.test.ts` applies a version at each moment of a loading, with the real worker and the real library.
+
+What this does not cover: a server that has already deleted the files of the previous version, as a host may do. A large game that is not yet
+on the device can then not be downloaded from an old page: it says so, and what is common to both versions is not downloaded again.
+The same holds for a small game when the first visit is cut short by a deployment.
+
+An update also downloads the changed files of the large games kept on the device. If one is missing, the previous version stays in use.
+
+## Without a worker
+
+A browser can have no service worker, refuse it, block it (`register` then gives no registration), or never finish its install. The games then load
+from the network, and nothing is kept for offline play. None of these cases writes an error in the console (`src/pwa/client.test.ts`).
+
+## Limits, checked by the build
+
+Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
+What a game shares with others counts in the limit of each of them, except the 3D part, which has its own. Every game shares the colours (0.1 kB): a request for that file does not tell
+which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
+
+| | Limit |
+| --- | --- |
+| Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
+| The 3D part, which the games in 3D share | 20 kB |
+| The sound: engine and music | 14 kB |
+| Painted pictures, for one light | 280 kB |
+| One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
+| Small game | 40 kB |
+| Petit Saut, a small game with its own limit | 80 kB |
+| One part of a game, not counted in its game | 15 kB |
+| Large game | 8 MB, and 2 MB for one file |
+
+A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
+featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.2 kB.
+
+A game that becomes large leaves the app: players have to download it again.
+
+## Measured sizes
+
+In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%: these are
+from an official Node, as on GitHub. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
+
+| | Size |
+| --- | --- |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 120.8 |
+| The 3D part | 19.8 |
+| The sound, engine and music | 10.6 |
+| Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
+| Painted pictures in the evening, with the same boxes and parts | 244.9 |
+| All of them once, with their addresses | 350.2 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.8 |
+| All the games, with these scripts and the 3D part once | 540.3 |
+
+The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
+indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
+
+The games below are without the 3D part.
+
+| Game | With what it shares | Its own script |
+| --- | --- | --- |
+| a-sa-place | 29.8 | 18.5 |
+| aligne-4 | 22.4 | 7.4 |
+| asteroides | 28.3 | 25.6 |
+| bond-par-bond | 24.3 | 12.8 |
+| briques | 11.6 | 9.0 |
+| bulles | 24.0 | 23.1 |
+| cascade | 10.1 | 7.2 |
+| course | 21.5 | 18.8 |
+| dames | 30.5 | 12.9 |
+| demineur | 11.0 | 8.0 |
+| dix-par-boite | 25.0 | 13.5 |
+| echecs | 36.3 | 18.7 |
+| ecris-et-hop | 34.9 | 23.6 |
+| envahisseurs | 26.1 | 23.4 |
+| flipper | 38.2; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.9 | 34.0 |
+| jardin-des-nombres | 8.3 | 5.3 |
+| labyrinthe | 16.3 | 13.8 |
+| mahjong | 17.1 | 15.3 |
+| mot-mystere | 33.2 | 29.6 |
+| paires | 32.6 | 12.5 |
+| petit-saut | 69.2, for a limit of 80 | 67.8 |
+| reversi | 25.4 | 8.8 |
+| serpent | 8.9 | 5.9 |
+| solitaire | 39.9 | 18.8 |
+| sudoku | 16.0 | 13.0 |
+| verger | 19.7 | 17.2 |

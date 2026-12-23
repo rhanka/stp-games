@@ -1,35 +1,58 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
-import { padAt, VIEW } from './layout';
-import { createWorld, type Direction, isOver, requestHop, rowAt, stepWorld, type World } from './rules';
-import { drawScene } from './view';
+import { spoken } from '../../core/i18n';
+import { worded, type Words } from '../../core/words';
+import { SceneRenderer } from '../../gl3d/renderer';
+import type { Look } from './art/twin';
+import { chapterAt, type Idea } from './chapters';
+import { createChooser, drawChooseButton } from './chooser';
+import { createCounter, type Feats } from './feats';
+import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
+import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
+import { isWorldOpen, progress, TRACE_TIME } from './progress';
+import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
+import { createStage } from './stage';
+import { texts, nameOf } from './texts';
+import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
+import { worldOf, WORLDS } from './worlds';
 
 const meta: GameMeta = {
   id: 'petit-saut',
-  title: 'Petit Saut',
-  summary: 'Aide un petit hérisson à traverser des prés, des chemins et des ruisseaux, un saut à la fois.',
-  learning: 'Observer un rythme, anticiper un déplacement et choisir le bon moment pour agir.',
-  rules: [
-    'Touche le décor, ou presse Entrée, pour sauter en avant.',
-    'Glisse le doigt, ou utilise les flèches, pour choisir la direction.',
-    'Sur un chemin, passe entre les charrettes.',
-    'Sur un ruisseau, saute de tronc en tronc : ils te portent.',
-    'Dans la prairie, rien ne presse : prends le temps de regarder.',
-    'Le score est la rangée la plus lointaine atteinte.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
   view: VIEW,
+  // Carts and logs move, always more of them, and one bump ends the round.
+  energy: 'very-lively',
+  endless: true,
   options: [
+    { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: stepOf('world', id) < 0 ? texts.worlds[id] : texts.worldAt(texts.worlds[id], stepOf('world', id) + 1) })), default: 'jardin' },
+    {
+      id: 'jeu',
+      label: texts.options.game,
+      choices: [{ value: 'balade', label: texts.games.balade }, { value: 'geant', label: texts.games.geant }],
+      default: 'balade',
+    },
+    {
+      id: 'aspect',
+      label: texts.options.look,
+      choices: [{ value: 'pixels', label: texts.looks.pixels }, { value: 'doux', label: texts.looks.doux }],
+      default: 'pixels',
+      when: { option: 'vue', value: '3d' }, // the flat view has one look
+    },
     {
       id: 'rythme',
-      label: 'Rythme',
-      choices: [{ value: 'calme', label: 'Calme' }, { value: 'vif', label: 'Vif' }],
+      label: texts.options.pace,
+      choices: [{ value: 'calme', label: texts.paces.calme }, { value: 'vif', label: texts.paces.vif }],
       default: 'calme',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: texts.options.view,
       choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
       default: '3d',
     },
@@ -42,58 +65,194 @@ const TAP_SLOP = 16;
 const STRAIGHT = 1.5;
 /** Seconds during which the status says that the way is closed. */
 const NOTICE_TIME = 2.5;
-
-// Every status fits on one line at 360 px: 38 characters at most.
-
-const AHEAD = {
-  meadow: 'Prairie devant : un endroit sûr.',
-  path: 'Chemin devant : évite les charrettes.',
-  stream: 'Ruisseau devant : saute sur un tronc.',
-} as const;
-
-const BLOCKED = 'Passage fermé : essaie un autre côté.';
-
-function describe(world: World): string {
-  if (world.end) return world.end.cause === 'cart' ? 'Le hérisson se met en boule.' : 'Plouf ! Le hérisson flotte en boule.';
-  return AHEAD[rowAt(world, world.hog.row + 1).kind];
-}
-
-function conclude(world: World): Outcome {
-  const { best } = world;
-  const start = world.end?.cause === 'water'
-    ? 'Plouf ! Le hérisson flotte, tout va bien.'
-    : 'Bien à l’abri dans sa boule, le hérisson fait une pause.';
-  const reached = best === 0 ? 'La balade commence à peine.' : `Tu as traversé ${best} rangée${best > 1 ? 's' : ''}.`;
-  return { result: 'finished', score: best, message: `${start} ${reached}` };
-}
+/** Seconds during which the help tells what has just been won. */
+const NEWS_TIME = 4;
+/** What a giant adds to the tension of the music. */
+const GIANT_TENSION = 0.35;
 
 function create(ctx: GameContext): GameInstance {
-  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme');
-  const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
-  const status = signal(describe(world));
+  const wanted = worldOf(ctx.options.monde);
+  // A world of the path that is still closed: the round takes place in the garden, and says so.
+  const closed = !isWorldOpen(progress.current, wanted.id);
+  const data = closed ? WORLDS[0] : wanted;
+  const words = spoken(data.texts);
+  const giants = ctx.options.jeu === 'geant';
+  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
+  // The camp changes them, before the first hop only.
+  let { hero, hat, trail } = progress.current;
+  const wake = () => trail;
+  const former = progress.current.tossed;
+  const record = giants ? 0 : progress.current.best[data.id];
+  const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
+  const init = { data, stage, texts, record, trail: wake };
+  const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
+  const portraits = createPortraits();
+  const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
+  const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits });
+  const openChooser = () => createChooser({ data, look, texts, store: progress, portraits });
+  // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
+  let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
+  if (chooser) progress.introduced = true;
+  /** The camp can be opened until the first hop. */
+  const canChoose = () => !chooser && world.tally.hops === 0 && !world.end;
+
+  const describe = (): string => {
+    if (chooser) return chooser.status;
+    if (world.end?.cause === 'time') return texts.timeUp;
+    if (world.giant) {
+      if (world.mode === 'balade' && world.giant.left < GIANT.warn) return texts.smaller;
+      return world.mode === 'geant' && world.tally.hops > 0 ? texts.minute(Math.ceil(world.giant.left)) : texts.giant(words.giant);
+    }
+    if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
+    if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
+    const ahead = rowAt(world, world.hog.row + 1);
+    return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
+  };
+
+  const ideaOf = (idea: Idea) => (idea === 'twist' || idea === 'veil' ? words.chapters[idea] : texts.ideas[idea]);
+  /** Number of the chapter that the help names, or -1. */
+  let told = -1;
+  /** Efforts and rests have one number for both: the player counts the gates. */
+  const tellChapter = () => {
+    const { outline } = world;
+    const at = chapterAt(outline, world.hog.row);
+    if (at === told || news > 0 || world.flight || world.giant) return;
+    told = at;
+    const { idea, also } = outline.chapters[at];
+    help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
+  };
+
+  const counter = createCounter();
+  const firstHint = closed ? texts.closedWorld(stepOf('world', wanted.id) + 1) : giants ? texts.giantHint : texts.hint;
+  const status = signal(describe());
+  const help = signal<Words>(chooser ? texts.chooseHint : firstHint);
+  const hint = computed(() => worded(help.value));
+  /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
+  const onCard = () => chooser !== null && chooser.page !== 'house';
+  const written = signal(onCard());
   const best = signal(0);
+  /** A giant has the drums with it: the music rises with it, and comes down when it is small again. */
+  const drums = signal(giants);
   const outcome = signal<Outcome | null>(null);
-  /** Row at the camera; it glides after the hedgehog. */
+  /** Row at the camera of the flat view; it glides after the hero. */
   let camera = 0;
   let gesture: { x: number; y: number; pad: Direction | null } | null = null;
   /** The shell reports a swipe right after the pointer events that were already handled here. */
   let swipeHandled = false;
   /** Seconds left for the message about a closed way. */
   let notice = 0;
+  /** An input that no step has shown yet, such as the choice of a hero. */
+  let fresh = false;
+  /** Seconds left for the help about what has just been won. */
+  let news = 0;
+  /** The help has told of the kite that carries the hero. */
+  let aloft = false;
+  /** What is already written on the device. */
+  const kept: { lanterns: number; prints: number; feats: Feats } = { lanterns: 0, prints: 0, feats: { ...counter.feats } };
+  const opened: string[] = [];
+
+  /** Writes what the round has brought. A very short one leaves no trace, nor does a tutorial. */
+  function keep(): void {
+    if (world.time < TRACE_TIME || ctx.did) return;
+    const { lanterns } = world.tally;
+    const { tossed } = world.tally;
+    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(world.best, lanterns);
+    const { rewards, missions } = progress.add({
+      world: data.id, row: giants ? 0 : world.best, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
+    });
+    kept.lanterns = lanterns;
+    kept.prints = prints;
+    Object.assign(kept.feats, counter.feats);
+    for (const reward of rewards) opened.push(nameOf(texts, reward));
+    const told = [...rewards.map((reward) => texts.rewardOpen(nameOf(texts, reward))), ...missions.map(({ id }) => texts.missionDone(texts.missions[id]))];
+    if (told.length === 0 || world.end) return;
+    help.value = told[0];
+    news = NEWS_TIME;
+  }
+
+  /** The next step of the path and how near it is, at the end of the message. */
+  function nextStep(): string | null {
+    const { prints } = progress.current;
+    const step = PATH[stepsDone(prints)];
+    return step ? texts.nextStep(nameOf(texts, step.reward), step.at - prints) : null;
+  }
+
+  function conclude(): Outcome {
+    keep();
+    progress.renew();
+    if (giants) {
+      const { tossed } = world.tally;
+      return { result: 'finished', score: tossed, message: texts.minuteOver({ record: former > 0 && tossed > former, opened, next: nextStep() }) };
+    }
+    return {
+      result: 'finished',
+      score: world.best,
+      message: texts.outcome({
+        splash: world.end?.cause === 'water',
+        moved: world.best > 0,
+        lanterns: world.tally.lanterns,
+        record: record > 0 && world.best > record ? words.record : null,
+        opened,
+        next: nextStep(),
+      }),
+    };
+  }
+
+  /** Shows the camp, or goes back to the start with what was taken there. */
+  function choose(open: boolean): void {
+    chooser = open ? openChooser() : null;
+    const { current } = progress;
+    if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
+    ({ hero, hat, trail } = current);
+    help.value = chooser?.hint ?? firstHint;
+    status.value = describe();
+    written.value = onCard();
+  }
+
+  /** What the player answers in the camp: true to play. */
+  function answer(play: boolean): void {
+    if (play) {
+      choose(false);
+      return;
+    }
+    status.value = describe();
+    help.value = chooser!.hint;
+    written.value = onCard();
+  }
 
   function hop(direction: Direction): void {
+    if (chooser) {
+      answer(chooser.press(direction));
+      return;
+    }
+    if (world.end) {
+      hurry(world);
+      return;
+    }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
-    status.value = BLOCKED;
+    ctx.sound?.('tap');
+    status.value = texts.blocked;
   }
 
   function input(event: InputEvent): void {
     if (outcome.value) return;
     if (event.type === 'action') {
-      if (event.phase === 'up' || event.action === 'secondary') return;
+      if (event.phase === 'up') return;
+      fresh = true;
+      if (event.action === 'secondary') {
+        if (chooser) choose(false);
+        else if (canChoose()) choose(true);
+        return;
+      }
       hop(event.action === 'primary' ? 'up' : event.action);
     } else if (event.type === 'swipe') {
-      if (!swipeHandled) hop(event.direction);
+      if (!swipeHandled && chooser) {
+        if (event.direction === 'left' || event.direction === 'right') hop(event.direction === 'left' ? 'right' : 'left');
+      } else if (!swipeHandled) {
+        hop(event.direction);
+      }
       swipeHandled = false;
     } else if (event.phase === 'down') {
       const pad = padAt(event.x, event.y);
@@ -108,8 +267,15 @@ function create(ctx: GameContext): GameInstance {
       if (pad) return;
       const dx = event.x - x;
       const dy = event.y - y;
-      if (Math.hypot(dx, dy) < TAP_SLOP) hop('up');
-      else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
+      if (Math.hypot(dx, dy) < TAP_SLOP) {
+        if (chooser) answer(chooser.tap(x, y));
+        else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
+        else if (world.flight) hop(x < (world.flight.aim + 0.5) * CELL ? 'left' : 'right');
+        else hop('up');
+      } else if (chooser) {
+        // The shelf follows the finger: a slide to the left brings the next one.
+        if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'right' : 'left');
+      } else if (Math.abs(dx) >= Math.abs(dy) * STRAIGHT) hop(dx < 0 ? 'left' : 'right');
       else if (Math.abs(dy) >= Math.abs(dx) * STRAIGHT) hop(dy < 0 ? 'up' : 'down');
     }
   }
@@ -117,37 +283,76 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     swipeHandled = false;
-    const { hop: before } = world.hog;
+    fresh = false;
+    // The world waits while the camp is shown.
+    if (chooser) {
+      chooser.update(dt);
+      return;
+    }
+    const { landings, lanterns, giants: grown } = world.tally;
     stepWorld(world, dt);
-    const landed = before !== null && world.hog.hop !== before;
+    listen();
+    stage.update(dt);
+    news = Math.max(0, news - dt);
+    const counted = counter.observe(world, dt);
+    const landed = world.tally.landings !== landings;
     // A hop kept for the landing can itself meet a closed way.
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
-    camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
-    if (!world.end && notice > 0) status.value = BLOCKED;
-    else if (world.end || landed || !world.hog.hop) status.value = describe(world);
-    best.value = world.best;
-    if (isOver(world)) outcome.value = conclude(world);
+    // From what is seen, not from the moment of the start: the name of a chapter never stays under a kite.
+    if (world.flight && !aloft) {
+      help.value = texts.kite;
+      news = NEWS_TIME;
+    }
+    aloft = world.flight !== null;
+    if (world.tally.giants !== grown) {
+      help.value = texts.seed;
+      news = NEWS_TIME;
+    }
+    camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
+    if (!world.end && notice > 0) status.value = texts.blocked;
+    else if (world.end || landed || !world.hog.hop) status.value = describe();
+    best.value = giants ? world.tally.tossed : world.best;
+    drums.value = world.giant !== null && !world.giant.leaving;
+    if (world.best > 0) tellChapter();
+    // At once: the page can be closed at any time.
+    if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
+    if (isOver(world)) outcome.value = conclude();
   }
 
   return {
     status,
     score: computed(() => best.value),
     outcome,
+    hint,
+    written,
+    place: data.id,
+    tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
     input,
     update,
+    // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
+    // Under a kite, the row below the hero can be one. A giant has a few seconds left, one minute at most: it goes to the end of them.
+    atRest: () => !fresh && !gesture && !world.end && !world.flight && (!world.giant || world.tally.hops === 0) && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
+      if (chooser) {
+        chooser.draw(r, pressed, solid === null);
+        return;
+      }
       if (solid) solid.drawOver(r, pressed);
-      else drawScene(r, world, r.reducedMotion ? world.hog.row : camera, pressed);
+      else flat!.draw(r, r.reducedMotion ? world.flight?.row ?? world.hog.row : camera, pressed);
+      if (canChoose()) drawChooseButton(r, texts);
     },
-    render3d: solid ? (r3) => solid.draw(r3) : undefined,
+    render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,
     dispose() {
       gesture = null;
+      if (outcome.peek()) return;
+      keep();
+      progress.renew();
     },
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = { meta, create, scene: SceneRenderer };
 export default module;

@@ -7,6 +7,8 @@ import { DamesGame } from './game';
 import module from './index';
 import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } });
 const DUO = { opponent: 'duo' };
@@ -106,11 +108,11 @@ describe('two players', () => {
   it('guides a capture square by square and allows going back', () => {
     const state = createState(board([32, MAN], [28, -MAN], [19, -MAN], [40, MAN], [1, -MAN]), WHITE);
     const game = new DamesGame(context(DUO), state);
-    expect(game.status.value).toBe('Aux blancs : prenez 2 pièces.');
+    expect(game.status.value).toBe('Aux blancs : prends 2 pièces.');
     expect(game.sources()).toEqual([31]);
 
     tapSquare(game, 39);
-    expect(game.status.value).toContain('Jouez une pièce encadrée.');
+    expect(game.status.value).toContain('Joue une pièce encadrée.');
     tapSquare(game, 31);
     expect(game.targets()).toEqual([{ square: 22, victim: 27 }]);
     expect(game.status.value).toContain('Prise 1 sur 2');
@@ -211,10 +213,10 @@ describe('touch where nothing can be done', () => {
   const down = (game: DamesGame, square: number) => game.input({ type: 'pointer', phase: 'down', ...game.centre(square) });
 
   it.each([
-    ['an empty square', {}, 22, 'Jouez une de vos pièces blanches.'],
-    ['a piece of the computer', {}, 17, 'Jouez une de vos pièces blanches.'],
+    ['an empty square', {}, 22, 'Joue une de tes pièces blanches.'],
+    ['a piece of the computer', {}, 17, 'Joue une de tes pièces blanches.'],
     ['a blocked piece', {}, 42, 'Cette pièce est bloquée.'],
-    ['an empty square, two players', DUO, 22, 'Jouez une pièce blanche.'],
+    ['an empty square, two players', DUO, 22, 'Joue une pièce blanche.'],
   ])('answers on press: %s', (_, options, square, status) => {
     const game = new DamesGame(context(options));
     expect(draw(game).texts()).not.toContain('?');
@@ -227,7 +229,7 @@ describe('touch where nothing can be done', () => {
     expect(draw(game).texts()).toContain('?'); // as long as the sentence
     expect([game.targets(), game.state.turn, game.outcome.value]).toEqual([[], WHITE, null]);
     tapSquare(game, 31);
-    expect(game.status.value).toBe('Choisissez la case.');
+    expect(game.status.value).toBe('Choisis la case.');
     expect(draw(game).texts()).not.toContain('?');
   });
 
@@ -243,7 +245,7 @@ describe('touch where nothing can be done', () => {
   it('points to the framed pieces when a capture is due', () => {
     const game = new DamesGame(context(DUO), createState(board([32, MAN], [28, -MAN], [1, -MAN]), WHITE));
     tapSquare(game, 0);
-    expect(game.status.value).toBe('Jouez une pièce encadrée.');
+    expect(game.status.value).toBe('Joue une pièce encadrée.');
   });
 
   it('marks a forbidden square, answers to the keyboard, and stays still with reduced motion', () => {
@@ -259,7 +261,7 @@ describe('touch where nothing can be done', () => {
 
     const keyboard = new DamesGame(context({}));
     for (const action of ['up', 'up', 'primary'] as const) press(keyboard, action); // from square 33 to square 23
-    expect(keyboard.status.value).toBe('Jouez une de vos pièces blanches.');
+    expect(keyboard.status.value).toBe('Joue une de tes pièces blanches.');
     press(keyboard, 'left');
     expect(keyboard.status.value).toBe('Case 22 : vide.');
     expect(draw(keyboard).texts()).not.toContain('?');
@@ -272,8 +274,8 @@ describe('end of a round', () => {
 
   it.each([
     [DUO, 'finished', 'Les blancs gagnent.', 'Les blancs gagnent : les noirs n’ont plus de pièce.'],
-    [{}, 'won', 'Vous gagnez.', 'Vous gagnez : l’ordinateur n’a plus de pièce.'],
-    [{ side: 'noirs' }, 'lost', 'L’ordinateur gagne.', 'L’ordinateur gagne : vous n’avez plus de pièce.'],
+    [{}, 'won', 'Tu gagnes.', 'Tu gagnes : l’ordinateur n’a plus de pièce.'],
+    [{ side: 'noirs' }, 'lost', 'L’ordinateur gagne.', 'L’ordinateur gagne : tu n’as plus de pièce.'],
   ])('sets the outcome after the slide, the capture and a pause: %o', (options, result, status, message) => {
     const game = new DamesGame(context(options), last());
     if (game.ready()) {
@@ -349,7 +351,7 @@ describe('against the computer', () => {
     }
     expect(steps * STEP).toBeLessThan(0.3);
     untilReady(game);
-    expect(game.status.value).toMatch(/^Ordinateur : \d+-\d+\. À vous de jouer\.$/);
+    expect(game.status.value).toMatch(/^Ordinateur : \d+-\d+\. À toi de jouer\.$/);
   });
 
   it('spreads the longest search over many steps', () => {
@@ -434,7 +436,8 @@ describe('render', () => {
     };
     const idle = draw();
     expect(idle.calls[0].method).toBe('clear');
-    expect(idle.texts()).toEqual(expect.arrayContaining(['Blancs', 'Noirs', 'Revenir', 'Prises : 17', '50']));
+    expect(idle.texts()).toEqual(expect.arrayContaining(['Annuler', 'Prises : 17', '50']));
+    expect(idle.texts().join()).not.toMatch(/Blancs|Noirs/); // the page shows the players
     press(game, 'primary');
     tapSquare(game, 31);
     expect(draw().calls.length).toBeGreaterThan(100);
@@ -458,10 +461,50 @@ describe('render', () => {
       } else if (call.method === 'text') {
         const [value, x, , size, , options] = call.args;
         const width = r.measureText(value, size, options);
-        expect(options?.align === 'right' ? x - width >= 0 : x + width <= VIEW.width).toBe(true);
+        const left = options?.align === 'left' ? x : options?.align === 'right' ? x - width : x - width / 2;
+        expect(left >= 0 && left + width <= VIEW.width).toBe(true);
       }
     }
-    // The name of the player at the bottom must not reach the button.
-    expect(52 + r.measureText('Vous (blancs)', 15, { weight: 'bold' })).toBeLessThan(BACK_BUTTON.x);
+    // The text at the bottom must not reach the button.
+    expect(30 + r.measureText('Prises : 20', 14)).toBeLessThan(BACK_BUTTON.x);
+  });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
+});
+
+it('tells the shell who plays, and which one is the computer', () => {
+  const duo = new DamesGame(context(DUO));
+  expect([duo.turn.value, duo.robot]).toEqual([0, undefined]);
+  playByTouch(duo, legalMoves(duo.state)[0]);
+  untilReady(duo);
+  expect(duo.turn.value).toBe(1);
+  expect([new DamesGame(context({})).robot, new DamesGame(context({ side: 'noirs' })).robot]).toEqual([1, 0]);
+});
+
+describe('a finger that was down before the turn has changed', () => {
+  it.each(['2d', '3d'])('chooses nothing for the other player, until it is down again: %s', (vue) => {
+    // An empty square, then a piece of the other side.
+    for (const square of [22, 16]) {
+      const game = new DamesGame(context({ ...DUO, vue }));
+      if (vue === '3d') advance(game, 1);
+      tapSquare(game, 31);
+      tapSquare(game, 27);
+      advance(game, 0.1); // the piece still moves
+      expect(game.state.turn).toBe(WHITE);
+      const at = game.centre(square);
+      // In 3D, a touch that may turn the view answers when it is lifted.
+      game.input({ type: 'pointer', phase: 'down', ...at });
+      if (vue === '2d') expect(game.state.turn).toBe(WHITE);
+      if (game.state.turn === BLACK) continue; // this touch has ended the move itself: it is one of the other player
+      untilReady(game);
+      expect(game.state.turn).toBe(BLACK);
+      const { value } = game.status;
+      game.input({ type: 'pointer', phase: 'up', ...at });
+      expect([game.status.value, game.targets()]).toEqual([value, []]);
+      tapSquare(game, 16);
+      expect(game.targets().length).toBeGreaterThan(0);
+    }
   });
 });

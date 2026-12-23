@@ -83,6 +83,13 @@ it('goes through the steps in order, each completed by the real action or by the
   expect(games).toHaveLength(2);
 });
 
+it('keeps the 3D renderer of the game, or it would be shown in 2D', () => {
+  const { module } = setup();
+  const scene = class {} as unknown as NonNullable<GameModule['scene']>;
+  const tutorial = createTutorial({ ...module, scene })!;
+  expect(tutorial.session.scene).toBe(scene);
+});
+
 it('freezes the game at the end', () => {
   const { module } = setup();
   const tutorial = createTutorial(module)!;
@@ -185,4 +192,13 @@ it('checks a declared tutorial', () => {
     'step 1, previous steps skipped: no tap on the target and no swipe reports "jump"',
     'step 1, previous steps played: no tap on the target and no swipe reports "jump"',
   ]);
+});
+
+it('is one round for the view, whatever its steps create', () => {
+  const tutorial = createTutorial(setup().module)!;
+  const round = tutorial.session.round();
+  for (let i = 0; i < 3; i++) tutorial.next();
+  tutorial.retry();
+  expect(tutorial.session.round()).toBe(round);
+  tutorial.stop();
 });

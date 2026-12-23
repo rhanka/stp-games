@@ -1,0 +1,55 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import type { GameMeta } from '../core/contract';
+import type { Session } from '../core/session';
+import { rulesFor } from '../core/words';
+import { ImageSetting } from './ImageSetting';
+import { MinutesLeft } from './learning/MinutesText';
+import type { RoundRules } from './roundPolicy';
+import { texts } from './roundTexts';
+import { useSettle } from './settle';
+import { SoundChoice } from './sound/SoundControls';
+import { worldOf } from './sound/worlds';
+import { Icon, Pawn } from './theme/Icon';
+
+interface PausePanelProps {
+  meta: GameMeta;
+  session: Session;
+  minutes: RoundRules['minutes'];
+  /** The game speaks. */
+  voice?: boolean;
+  onHelp(): void;
+}
+
+/** A sheet at the foot of the screen, over the round that waits in the dark. */
+export function PausePanel({ meta, session, minutes, voice = false, onHelp }: PausePanelProps) {
+  useSettle('pause');
+  const blocked = session.blocked.value;
+  const panel = useRef<HTMLElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
+  useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
+  return (
+    <>
+      <div class="g-veil" />
+      <section class="g-sheet" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <Pawn size="m" face="sleep" />
+        <div class="g-panel">
+          <h2 id="pause-title">{texts.pause}</h2>
+          {blocked === null
+            ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
+            : <p class="notice" role="alert">{blocked}</p>}
+          {minutes.limited.value && <MinutesLeft />}
+          {worldOf(meta.id) && <SoundChoice hideLegend voice={voice} />}
+          {session.scene && <ImageSetting game={meta.id} />}
+          <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
+          <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
+          <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
+          <details>
+            <summary class="g-slab"><Icon name="rules" />{texts.ruleList}</summary>
+            <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
+        </div>
+      </section>
+    </>
+  );
+}

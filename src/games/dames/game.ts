@@ -3,14 +3,16 @@ import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
 import { travelTime } from '../../gl3d/board/playback';
+import { soundsOf } from '../../gl3d/board/sounds';
 import { LEVELS, type Level, NODES_PER_STEP, Search } from './ai';
 import {
   type Move, type Result, type Side, type State,
   BLACK, EMPTY, WHITE, applyMove, countPieces, destination, initialState, isCapture, isKing, legalMoves, notation,
   pieceAfter, resultOf, rowOf, sideOf,
 } from './rules';
+import { texts } from './texts';
 import {
-  type PlayerBar, type Scene, type Target, centreOf, drawDragged, drawFlat, drawOver, onBackButton, sideName, squareAt,
+  type PlayerBar, type Scene, type Target, centreOf, drawDragged, drawFlat, drawOver, onBackButton, squareAt,
 } from './view';
 import { type Table, type View3D, cellOf, createView3D } from './view3d';
 
@@ -26,14 +28,6 @@ const MARK_TIME = 0.15;
 const MIN_THINKING = 0.2;
 const DRAG_THRESHOLD = 10;
 
-const DRAW_REASONS: Record<Extract<Result, { winner: null }>['reason'], string> = {
-  repetition: 'la même position est apparue trois fois',
-  kings: '25 coups chacun sans prise ni pion avancé',
-  endgame: 'il reste trop peu de pièces pour gagner',
-};
-
-const pieces = (count: number): string => `${count} pièce${count > 1 ? 's' : ''}`;
-
 type Press =
   | { kind: 'button' }
   /** It may still become a turn of the 3D view: nothing answers before the finger is lifted. */
@@ -44,6 +38,8 @@ export class DamesGame implements GameInstance, Table {
   readonly status = signal('');
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
+  readonly turn = signal<0 | 1>(0);
+  readonly robot: 0 | 1 | undefined;
 
   readonly view: GameView;
   /** Told of everything that happens: the 3D view, a sound, a test. */
@@ -97,6 +93,7 @@ export class DamesGame implements GameInstance, Table {
     this.level = level in LEVELS ? (level as Level) : 'facile';
     const human: Side = ctx.options.side === 'noirs' ? BLACK : WHITE;
     this.computer = opponent === 'duo' ? null : human === WHITE ? BLACK : WHITE;
+    this.robot = this.computer === null ? undefined : this.computer === WHITE ? 0 : 1;
     this.turnsBoard = this.computer === null && plateau === 'tourne';
     this.flipped = this.turnsBoard ? state.turn === BLACK : this.computer === WHITE;
     this.cursor = this.flipped ? 17 : 32;
@@ -119,6 +116,7 @@ export class DamesGame implements GameInstance, Table {
       },
     };
     this.listeners.add((events) => solid.show(events));
+    if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 10, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : PLAIN_STEP)));
   }
 
   input(event: InputEvent): void {
@@ -312,14 +310,10 @@ export class DamesGame implements GameInstance, Table {
       this.describeCursor();
       return;
     }
-    const turnRound = this.flipped ? -1 : 1;
-    let next = this.cursor;
-    if (action === 'up' || action === 'down') {
-      next += (action === 'up' ? -5 : 5) * turnRound;
-    } else {
-      next += (action === 'left' ? -1 : 1) * turnRound;
-      if (rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
-    }
+    const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
+    // Five dark squares in a row: along it, or to the next one.
+    let next = this.cursor + columns + 5 * rows;
+    if (rows === 0 && rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
     if (next >= 0 && next < 50) this.cursor = next;
     this.cursorShown = true;
     this.describeCursor();
@@ -418,16 +412,15 @@ export class DamesGame implements GameInstance, Table {
     this.mark = { square, progress: 0 };
     this.tell([{ type: 'refused', at: cellOf(square) }]);
     if (this.trail.length > 0) {
-      this.notice = 'La prise n’est pas finie.';
+      this.notice = texts.unfinished;
     } else if (sideOf(this.state.board[square]) === this.state.turn) {
-      this.notice = required > 0 ? 'Jouez une pièce encadrée.' : 'Cette pièce est bloquée.';
+      this.notice = required > 0 ? texts.framed : texts.blocked;
     } else if (this.selected !== null) {
-      this.notice = 'Cette case n’est pas permise.';
+      this.notice = texts.forbidden;
     } else if (required > 0) {
-      this.notice = 'Jouez une pièce encadrée.';
+      this.notice = texts.framed;
     } else {
-      const colour = this.state.turn === WHITE ? 'blanche' : 'noire';
-      this.notice = this.computer === null ? `Jouez une pièce ${colour}.` : `Jouez une de vos pièces ${colour}s.`;
+      this.notice = (this.computer === null ? texts.playOne : texts.playYours)(this.state.turn);
     }
   }
 
@@ -494,8 +487,11 @@ export class DamesGame implements GameInstance, Table {
   }
 
   private startTurn(): void {
+    // A finger that is still down was there for the turn before: nothing until it is down again.
+    this.pressed = null;
     this.legal = legalMoves(this.state);
     this.result = resultOf(this.state, this.legal);
+    this.turn.value = this.state.turn === WHITE ? 0 : 1;
     if (this.result) this.wait = END_HOLD;
     else if (this.turnsBoard && this.flipped !== (this.state.turn === BLACK)) {
       this.flipped = !this.flipped;
@@ -544,18 +540,16 @@ export class DamesGame implements GameInstance, Table {
   private describeTurn(): string {
     const { turn } = this.state;
     if (this.result) return `${this.verdict(this.result)}.`;
-    if (turn === this.computer) return 'L’ordinateur réfléchit…';
+    if (turn === this.computer) return texts.thinking;
     const required = this.required();
     if (this.selected !== null) {
       const targets = this.targets();
       // The keyboard cursor has just moved to the only choice: say where.
-      const choose = this.cursorShown && targets.length === 1 ? `validez la case ${targets[0].square + 1}.` : 'choisissez la case.';
-      if (required === 0) return choose[0].toUpperCase() + choose.slice(1);
-      return `Prise ${Math.min(this.trail.length + 1, required)} sur ${required} : ${choose}`;
+      const only = this.cursorShown && targets.length === 1 ? targets[0].square + 1 : null;
+      return required === 0 ? texts.choose(only) : texts.capture(Math.min(this.trail.length + 1, required), required, only);
     }
-    if (this.answer) return `Ordinateur : ${this.answer}. ${required > 0 ? `Prenez ${pieces(required)}.` : 'À vous de jouer.'}`;
-    const who = this.computer === null ? `Aux ${sideName(turn)}` : 'À vous';
-    return required > 0 ? `${who} : prenez ${pieces(required)}.` : `${who} de jouer.`;
+    if (this.answer) return texts.answer(this.answer, required);
+    return this.computer === null ? texts.sideTurn(turn, required) : texts.yourTurn(required);
   }
 
   /** Replaces the status with the square under the keyboard cursor. */
@@ -565,40 +559,29 @@ export class DamesGame implements GameInstance, Table {
     const cell = this.position() === this.cursor && this.selected !== null
       ? this.state.board[this.selected]
       : this.cursor === this.selected ? EMPTY : this.state.board[this.cursor];
-    const colour = cell > 0 ? 'blanc' : 'noir';
-    const content = cell === EMPTY ? 'vide' : isKing(cell) ? `dame ${cell > 0 ? 'blanche' : 'noire'}` : `pion ${colour}`;
+    const piece = cell === EMPTY ? null : isKing(cell) ? 'king' : 'man';
     const playable = this.isTarget(this.cursor) || (this.selected === null && this.sources().includes(this.cursor));
-    this.status.value = `Case ${this.cursor + 1} : ${content}${playable ? ', jouable' : ''}.`;
+    this.status.value = texts.square(this.cursor + 1, piece, cell > 0 ? WHITE : BLACK, playable);
   }
 
   private verdict({ winner }: Result): string {
-    if (winner === null) return 'Partie nulle';
-    if (this.computer === null) return `Les ${sideName(winner)} gagnent`;
-    return winner === this.computer ? 'L’ordinateur gagne' : 'Vous gagnez';
+    if (winner === null) return texts.draw;
+    if (this.computer === null) return texts.sideWins(winner);
+    return winner === this.computer ? texts.computerWins : texts.youWin;
   }
 
   private describeOutcome(result: Result): Outcome {
     const verdict = this.verdict(result);
-    if (result.winner === null) return { result: 'draw', message: `${verdict} : ${DRAW_REASONS[result.reason]}.` };
+    if (result.winner === null) return { result: 'draw', message: texts.because(verdict, texts.drawReasons[result.reason]) };
     const loser: Side = result.winner === WHITE ? BLACK : WHITE;
-    if (this.computer === null) {
-      const why = result.reason === 'captured' ? 'n’ont plus de pièce' : 'ne peuvent plus jouer';
-      return { result: 'finished', message: `${verdict} : les ${sideName(loser)} ${why}.` };
-    }
-    if (loser === this.computer) {
-      const why = result.reason === 'captured' ? 'n’a plus de pièce' : 'ne peut plus jouer';
-      return { result: 'won', message: `${verdict} : l’ordinateur ${why}.` };
-    }
-    const why = result.reason === 'captured' ? 'vous n’avez plus de pièce' : 'vous ne pouvez plus jouer';
-    return { result: 'lost', message: `${verdict} : ${why}.` };
+    const captured = result.reason === 'captured';
+    if (this.computer === null) return { result: 'finished', message: texts.because(verdict, texts.sideLost(loser, captured)) };
+    if (loser === this.computer) return { result: 'won', message: texts.because(verdict, texts.computerLost(captured)) };
+    return { result: 'lost', message: texts.because(verdict, texts.youLost(captured)) };
   }
 
   private bar(side: Side): PlayerBar {
     const { men, kings } = countPieces(this.state.board, side === WHITE ? BLACK : WHITE);
-    const colour = sideName(side);
-    const name = this.computer === null
-      ? colour[0].toUpperCase() + colour.slice(1)
-      : `${side === this.computer ? 'Ordinateur' : 'Vous'} (${colour})`;
-    return { name, side, captures: 20 - men - kings, active: !this.result && this.state.turn === side };
+    return { side, captures: 20 - men - kings };
   }
 }

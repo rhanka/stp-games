@@ -1,14 +1,16 @@
 # stp-games
 
-Small games for the whole family, in one web page. Free and open source. The interface is in French.
+Small games for the whole family, in one web page. Free and open source. In French and in English: the site takes the language of the browser, and "Parent settings" can choose the other one.
 
 - **Zero ads, zero payment.** Nothing to buy, nothing to unlock.
 - **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.
 - **Optional [educational mode](docs/LEARNING_MODE.md).** An adult can ask for some learning before the other games. Off by default.
-- **Installable, and playable offline.** Every game works without a connection from the second visit.
+- **Optional [time limits](docs/TIME_LIMITS.md).** An adult can limit the lively games: time in one go, a day, in the evening. Off by default.
+- **Installable, and playable offline.** One visit with a connection keeps the small games on the device. A large game shows its size,
+  is downloaded when the player asks, and can be removed. [How games are loaded](docs/LOADING.md).
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
-Play at <https://rhanka.github.io/stp-games/>.
+Play at <https://games.sent-tech.ca>.
 
 ## Run it locally
 
@@ -20,12 +22,19 @@ npm run dev
 ```
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
-CI also plays every game in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+`npm run ergonomics` looks for hidden, cramped or pale texts in the same games: see [the ergonomics checker](docs/ERGONOMICS.md).
+`npm run visual` films them for a [visual review](docs/VISUAL_QA.md), whose contact sheet also shows what that checker found.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
+
+## Music and sounds
+
+Music and effects are computed on the device, without any audio file. [docs/MUSIC.md](docs/MUSIC.md) explains the worlds, what a game can add, and the choices of the player.
 
 ## Installation and offline play
 
-- The build writes `dist/sw.js`, a service worker that stores every published file. `npm run dev` does not use it.
+- The build writes `dist/sw.js`, a service worker that stores the page and the small games, never the ergonomics debugger.
+  `npm run dev` does not use it.
 - An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round,
   a rating being written or that can be undone, the settings, the screens of the minutes or the question for adults.
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.

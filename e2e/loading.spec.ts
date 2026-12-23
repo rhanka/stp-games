@@ -1,0 +1,167 @@
+// Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
+import type { Page } from '@playwright/test';
+import { readPacks, readScene } from '../src/pwa/pack';
+import { gamesAsked } from './asked';
+import { Driver, settled } from './driver';
+import { expect, test } from './fixtures';
+
+const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
+const sceneOf = async (page: Page) => readScene(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
+
+test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+test.describe('without a worker', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the catalogue and its pictures load no game, and a game loads alone', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    await page.goto('./');
+    await expect(page.locator('a.card').first()).toBeVisible();
+    await expect(page.locator('.cover .cover-drawn').first()).toBeVisible();
+    const packs = await packsOf(page);
+    const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
+    const ofGames = files(packs);
+    const scene = await sceneOf(page); // asked for early, by the page itself
+    const loaded = () => [...new Set(asked)].filter((url) => ofGames.has(url) && !scene.includes(url)).sort();
+    expect(packs.length).toBeGreaterThan(10);
+    expect(loaded()).toEqual([]); // not even a file that the games share
+    const driver = new Driver(page, 'phone', 'serpent');
+    await driver.openFromCatalogue();
+    await driver.start();
+    expect(gamesAsked(packs, asked, page.url())).toEqual(['serpent']);
+    expect(loaded()).toEqual([...files(packs.filter(({ id }) => id === 'serpent'))].sort());
+  });
+
+  test('the 3D part comes early, and a 2D game does not wait for it', async ({ page }) => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const asked: string[] = [];
+    await page.route(/\/assets\/renderer-/, async (route) => {
+      asked.push(route.request().url());
+      await arrived;
+      await route.continue();
+    });
+    await page.goto('./');
+    const scene = await sceneOf(page);
+    expect(scene).toHaveLength(1);
+    await expect.poll(() => asked).toEqual(scene); // nobody has opened a game
+    const driver = new Driver(page, 'phone', 'sudoku');
+    await page.goto('./#/jeu/sudoku'); // the same page: only its hash changes
+    await driver.start();
+    await driver.quit();
+    // A 3D game waits for the request that is under way, and does not make another one.
+    await page.goto('./#/jeu/dames');
+    await expect(page.getByText('Le jeu se charge…')).toBeVisible();
+    expect(asked).toEqual(scene);
+    arrive();
+    await expect(button(page, 'Jouer')).toBeVisible();
+  });
+
+  test('a large game shows its size, is downloaded once asked, and can be removed', async ({ page }) => {
+    // No game is large yet: the page is told that this one is.
+    await page.route((url) => url.pathname.endsWith('/stp-games/'), async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace('"id":"serpent",', '"id":"serpent","large":true,');
+      expect(body).toContain('"large":true');
+      await route.fulfill({ response, body });
+    });
+    const driver = new Driver(page, 'phone', 'serpent');
+    await page.goto('./#/jeu/serpent');
+    await expect(button(page, /^Télécharger \(\d/)).toBeVisible();
+    await expect(button(page, 'Jouer')).toHaveCount(0);
+    await driver.expectNoOverflow('large game to download');
+    await page.screenshot({ path: 'e2e-output/screenshots/loading-large-phone.png', fullPage: true });
+    await settled(page);
+    await button(page, /^Télécharger \(\d/).tap();
+    await expect(button(page, 'Jouer')).toBeFocused();
+    await driver.start();
+    await driver.quit();
+
+    await settled(page);
+    await page.getByText('Jeux sur cet appareil').tap();
+    await driver.expectNoOverflow('games on this device');
+    await page.screenshot({ path: 'e2e-output/screenshots/loading-kept-phone.png', fullPage: true });
+    await button(page, 'Retirer Serpent').tap();
+    await expect(page.getByText('Serpent est retiré de cet appareil.')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('À télécharger');
+  });
+});
+
+test.describe('without a connection', () => {
+  test.use({ networkErrors: true });
+
+  test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
+    await page.goto('./');
+    await page.getByText('Jeux sur cet appareil').tap();
+    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(true);
+    const driver = new Driver(page, 'phone', 'serpent');
+    await page.goto('./#/jeu/serpent');
+    await driver.start();
+    await driver.quit();
+    await page.reload();
+    // The painted pictures are all there, those of the other light too.
+    for (const cover of await page.locator('.cover').all()) {
+      await cover.scrollIntoViewIfNeeded();
+      await expect(cover.locator('.cover-drawn')).toBeVisible();
+    }
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const address = () => page.locator('.g-hero').evaluate((element) => /url\("([^"]+)"\)/.exec(getComputedStyle(element).backgroundImage)?.[1] ?? '');
+      await expect.poll(address).toMatch(new RegExp(`/hero-[^/]*${colorScheme}-[\\w-]{8}\\.webp$`));
+      expect(await page.evaluate(async (url) => (await fetch(url)).ok, await address())).toBe(true);
+    }
+    await page.goto('./#/jeu/reversi');
+    await driver.start();
+  });
+
+  test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {
+    const part = 'Vingt mille lieues sous les mers';
+    const cardOf = (name: string) => page.locator('.g-parts label', { hasText: name });
+    await page.goto('./#/jeu/flipper');
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await page.goto('./');
+    await page.getByText('Jeux sur cet appareil').tap();
+    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(true);
+    await page.goto('./#/jeu/flipper');
+    await settled(page); // as a player who has seen the page
+    await expect(cardOf(part)).toContainText('Connexion nécessaire');
+    await cardOf(part).tap();
+    await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
+    await expect(button(page, 'Jouer')).toBeDisabled();
+    await page.screenshot({ path: 'e2e-output/screenshots/loading-part-offline-phone.png' });
+    await cardOf('L’Île au trésor').tap(); // the first one is always there
+    await expect(button(page, 'Jouer')).toBeEnabled();
+
+    await cardOf(part).tap();
+    await context.setOffline(false); // it comes by itself
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(cardOf(part)).toBeVisible();
+    await settled(page);
+    await cardOf(part).tap();
+    await expect(cardOf(part)).toContainText('À découvrir');
+    const driver = new Driver(page, 'phone', 'flipper');
+    await driver.start();
+    await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
+  });
+
+  test.describe('nor a worker', () => {
+    test.use({ serviceWorkers: 'block' });
+    test('a game that is not on the device says so, then opens when the connection is back', async ({ page, context }) => {
+      await page.goto('./');
+      await expect(page.locator('a.card').first()).toBeVisible();
+      await context.setOffline(true);
+      await page.goto('./#/jeu/reversi');
+      await expect(page.getByRole('alert')).toContainText('ce jeu n’est pas encore sur cet appareil');
+      await page.screenshot({ path: 'e2e-output/screenshots/loading-offline-phone.png', fullPage: true });
+      await context.setOffline(false);
+      await expect(button(page, 'Jouer')).toBeVisible();
+    });
+  });
+});

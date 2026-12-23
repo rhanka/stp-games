@@ -1,0 +1,11 @@
+{
+  "round": {
+    "seconds": 35,
+    "from": "estimate: e2e/plays.unit.ts plays the script in 18 s at most; the opening of the page and a slower runner are added"
+  },
+  "known": {
+    "duplicate": "what the scene writes, the text or a short message, is also the status, which the page then keeps for the screen readers and does not show",
+    "canvas-target": "a sentence that is lit has a ground of its own: it is no button, and the whole paper answers to a touch",
+    "padding": "the ground of a lit sentence is as high as its line, so that two of them do not touch"
+  }
+}

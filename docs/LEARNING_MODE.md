@@ -1,7 +1,8 @@
 # Educational mode
 
 Off by default. An adult turns it on from "Réglages des parents", at the end of the catalogue. Educational games then stay open, and
-the other games use minutes. The code is in `src/shell/learning/`; games know nothing about it.
+the other games use minutes. The code is in `src/shell/learning/`; games know nothing about it. The [time limits by game](TIME_LIMITS.md)
+are set apart: they share the page of the parents, the question for adults, the gift and the entry on the device.
 
 **It is a help, not a lock.** An older child can solve the calculation. Clearing the data of the site, a private window or another browser
 starts again with the mode off. Real parental control (sign-in, guardian, age check) is separate work.
@@ -29,7 +30,7 @@ starts again with the mode off. Real parental control (sign-in, guardian, age ch
   five more seconds unseen, for a last animation: an outcome that comes then is kept, whatever it is. It can be a defeat that the player
   did not see, in a game that goes on by itself.
 - **Then** a page proposes three educational games, a break, and the way in for an adult. It has no countdown.
-- **An adult's gift** (10 to 60 minutes at once, 120 in total) is used first and is outside the daily limit.
+- **An adult's gift** (10 to 60 minutes at once, 120 in total) is used first and is outside every limit.
 
 ## Question for adults
 
@@ -41,7 +42,7 @@ forgotten code: it tells the parent to clear the data of the site, which erases 
 ## On the device
 
 One `localStorage` entry, `stp-games.learning`: settings, stock, gift, day and time used on it, the same for later days
-when the clock went back, wrong answers. No name, age, score or
+when the clock went back, wrong answers, and the time limits. No name, age, score or
 request. Nothing is written before the first use, and "Tout effacer" removes it.
 
 | Situation | What happens |
@@ -63,8 +64,8 @@ game, and playing both sides of a two-player educational game, or waiting before
 ## Replacing it later
 
 `SessionPolicy` in `src/core/session.ts` has three calls: `refusal` before a round, `spend` about once per active second, which can stop the
-round, and `record` at its start and end. `src/shell/roundPolicy.ts` combines the policies of the site. A policy backed by a server goes
+round, at once or at the next moment of rest of the game, and `record` at its start and end. `src/shell/roundPolicy.ts` combines the policies of the site. A policy backed by a server goes
 there; it answers at once from what it already knows. `GamePage.tsx` and the texts on screen read the state of this mode, and would
 have to read the new one.
 
-Texts are in `src/shell/learning/texts.ts`, in French and in English, French in use: `t()` is the one place to change.
+Texts are in `src/shell/learning/texts.ts`, in French and in English.

@@ -17,7 +17,8 @@ const STAGGER = 0.14;
 const LEAVING = 0.55;
 /** Part of the travel after which the captured piece starts to leave. */
 const LEAVING_AT = 0.6;
-const ENTERING = 0.18;
+/** Until a piece that comes in stands on its square. */
+export const ENTERING = 0.18;
 const CHANGING = 0.4;
 /** Part of the change after which the new piece is there: it gives its check without waiting for the rest. */
 const CHANGED_AT = 0.5;

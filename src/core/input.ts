@@ -1,4 +1,5 @@
 import type { Action, InputEvent, ViewEvent, ViewKey } from './contract';
+import { inputKind } from './words';
 
 /** Physical keys, so that Z, Q, S, D works on an AZERTY keyboard. */
 const KEYS: Readonly<Record<string, Action>> = {
@@ -10,8 +11,20 @@ const KEYS: Readonly<Record<string, Action>> = {
   Backspace: 'secondary', KeyX: 'secondary',
 };
 
-/** Without Shift. With it, the four directions turn the view. */
-const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
+/** Only for a game whose view changes. With Shift, the four directions turn it, except when two fingers play: Shift is then nothing. */
+export const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
+
+/** Follows what the player uses, on every page. A key counts when it can play or go through the page: the keyboard that a phone shows has none of them. */
+export function followInput(target: Pick<Window, 'addEventListener'> = window) {
+  target.addEventListener('pointerdown', ({ pointerType }) => {
+    inputKind.value = pointerType === 'mouse' ? 'mouse' : 'touch';
+  }, { capture: true });
+  target.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.matches('input:not([type="radio"], [type="checkbox"]), textarea')) return;
+    if (event.code === 'Tab' || KEYS[event.code]) inputKind.value = 'keys';
+  }, { capture: true });
+}
 
 type Direction = Extract<InputEvent, { type: 'swipe' }>['direction'];
 
@@ -27,22 +40,24 @@ export function detectSwipe(dx: number, dy: number, seconds: number): Direction 
   return dy > 0 ? 'down' : 'up';
 }
 
-/** In CSS px. */
-interface Finger { readonly id: number; x: number; y: number }
-
 /** A finger or a mouse that plays. */
 interface Pointer {
   readonly id: number;
   readonly finger: 0 | 1;
+  readonly touch: boolean;
   /** Where and when it was put down, in CSS px and milliseconds. */
   readonly x: number;
   readonly y: number;
   readonly time: number;
+  /** Its latest position in CSS px. */
   nowX: number;
   nowY: number;
-  /** Its latest position in logical units. */
+  /** The same in logical units. */
   at: { x: number; y: number };
 }
+
+/** One of the two fingers that turn a view. In CSS px. */
+interface Finger { readonly id: number; x: number; y: number }
 
 export interface InputInit {
   canvas: HTMLCanvasElement;
@@ -70,7 +85,7 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
   const held = new Map<string, () => void>();
   /** Those that are down, `fingers` at most. */
   const pointers: Pointer[] = [];
-  /** Two fingers that lead the view together. No finger plays until one of them is lifted. */
+  /** Two fingers that lead the view together. No finger plays until one of them is lifted. Never in a game of two fingers. */
   let pair: [Finger, Finger] | null = null;
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -78,6 +93,14 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
   const logical = (clientX: number, clientY: number) => {
     const box = board.getBoundingClientRect();
     return { x: ((clientX - box.left) / box.width) * view.width, y: ((clientY - box.top) / box.height) * view.height };
+  };
+  const sendPair = ([a, b]: [Finger, Finger], phase: 'down' | 'move' | 'up' | 'cancel') =>
+    view3d?.send({ phase, ...logical((a.x + b.x) / 2, (a.y + b.y) / 2) });
+  const endPair = (phase: 'up' | 'cancel') => {
+    if (!pair) return;
+    const both = pair;
+    pair = null;
+    sendPair(both, phase);
   };
   const pointerOf = (event: PointerEvent) => pointers.find(({ id }) => id === event.pointerId);
   const sendPointer = (phase: 'down' | 'move' | 'up' | 'cancel', at: { x: number; y: number }, finger: 0 | 1) =>
@@ -89,14 +112,6 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     sendPointer(phase, pointer.at, pointer.finger);
   };
   const forget = (pointer: Pointer) => void pointers.splice(pointers.indexOf(pointer), 1);
-  const sendPair = ([a, b]: [Finger, Finger], phase: 'down' | 'move' | 'up' | 'cancel') =>
-    view3d?.send({ phase, ...logical((a.x + b.x) / 2, (a.y + b.y) / 2) });
-  const endPair = (phase: 'up' | 'cancel') => {
-    if (!pair) return;
-    const fingers = pair;
-    pair = null;
-    sendPair(fingers, phase);
-  };
 
   const endPointer = (pointer: Pointer) => {
     forget(pointer);
@@ -121,7 +136,7 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
   window.addEventListener('keydown', (event) => {
     const action = KEYS[event.code];
     const direction = action !== 'primary' && action !== 'secondary' ? action : undefined;
-    const key = hasView() ? (event.shiftKey ? direction : VIEW_KEYS[event.code]) : undefined;
+    const key = hasView() ? (event.shiftKey && fingers === 1 ? direction : VIEW_KEYS[event.code]) : undefined;
     if (!(key ?? action) || !isActive() || event.ctrlKey || event.metaKey || event.altKey) return;
     // A focused control of the page keeps its own keys.
     const control = event.target instanceof Element && event.target.closest('button, a, input, select, textarea');
@@ -147,14 +162,18 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     const known = pointerOf(event);
     if (known) endPointer(known);
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
+    // The first finger of a touch: no other finger is down any more, whatever was heard of them.
+    if (event.isPrimary && event.pointerType === 'touch') {
+      for (const pointer of pointers.filter(({ touch }) => touch)) endPointer(pointer);
+      endPair('cancel');
+    }
     if (!isActive() || pair) return;
     if (pointers.length === fingers) {
-      if (!hasView() || event.pointerType === 'mouse') return;
-      const [held] = pointers;
-      const first = { id: held.id, x: held.nowX, y: held.nowY };
-      endPointer(held); // a piece in hand goes home
+      if (fingers === 2 || !hasView() || event.pointerType === 'mouse') return;
+      const [first] = pointers;
+      endPointer(first); // a piece in hand goes home
       capture(event);
-      pair = [first, { id: event.pointerId, x: event.clientX, y: event.clientY }];
+      pair = [{ id: first.id, x: first.nowX, y: first.nowY }, { id: event.pointerId, x: event.clientX, y: event.clientY }];
       sendPair(pair, 'down');
       return;
     }
@@ -166,8 +185,8 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     if (event.button !== 0) return;
     capture(event);
     const finger = pointers.some((other) => other.finger === 0) ? 1 : 0;
-    const start = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-    const pointer: Pointer = { id: event.pointerId, finger, ...start, nowX: start.x, nowY: start.y, at: { x: 0, y: 0 } };
+    const { clientX: x, clientY: y } = event;
+    const pointer: Pointer = { id: event.pointerId, finger, touch: event.pointerType === 'touch', x, y, time: event.timeStamp, nowX: x, nowY: y, at: { x: 0, y: 0 } };
     pointers.push(pointer);
     follow(pointer, event, 'down');
   }, { signal });
@@ -197,13 +216,17 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     if (direction) send({ type: 'swipe', direction });
   }, { signal });
 
-  canvas.addEventListener('pointercancel', (event) => {
+  const lose = (event: PointerEvent) => {
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
     const pointer = pointerOf(event);
     if (!pointer) return;
     forget(pointer);
     follow(pointer, event, 'cancel');
-  }, { signal });
+  };
+  canvas.addEventListener('pointercancel', lose, { signal });
+  // A captured pointer only leaves once it is up, already forgotten. One that could not be captured may be released elsewhere,
+  // where nobody hears it: it ends here, or its place would stay taken.
+  canvas.addEventListener('pointerleave', lose, { signal });
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 

@@ -1,52 +1,60 @@
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D } from '../../core/contract';
+import { isSettled } from '../../gl3d/board/seat';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { type Analysis, createAnalysis, placedBefore } from './analysis';
 import { createDeal } from './deals';
 import {
-  aimedTarget, buttonAt, type ButtonId, CARD, columnX, foundationX, isStock, type Placement, placementsOf, positionOf, sourceAt, STOCK, stepsOf,
-  TABLEAU_Y, TOP_Y, VIEW, WASTE,
+  buttonAt, type ButtonId, CARD, columnX, createLayout, flat, foundationX, type Placement, placementsOf, SOLID, STOCK, stepsOf, TABLEAU_Y, TOP_Y, VIEW,
+  WASTE,
 } from './layout';
 import { capitalise, cardName, SUIT_NAMES } from './names';
 import {
   bestTarget, type Card, cardsAt, COLUMNS, finishMoves, hiddenCount, isWon, type Move, placedCount, play, type Source, type State, stockMove, type Suit,
   type Target, targetsOf, usefulTargets,
 } from './rules';
-import { type Button, drawScene, type Flight, type Scene } from './view';
+import { texts } from './texts';
+import { type Button, drawButtons, drawScene, type Flight, type Scene } from './view';
+import { createView3D, type View3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'solitaire',
-  title: 'Solitaire',
-  summary: 'Range les cinquante-deux cartes par famille, de l’as au roi, à ton rythme.',
-  learning: 'Ordonner les nombres, repérer les familles, anticiper plusieurs coups et revenir sur un choix.',
-  rules: [
-    'Range chaque famille sur sa pile, de l’as (A) au roi (R). V est le valet et D la dame.',
-    'Dans les colonnes, pose les cartes en descendant : une rouge sur une noire, une noire sur une rouge.',
-    'Seul un roi, avec sa suite, peut aller sur une colonne vide.',
-    'Touche une carte pour l’envoyer à sa meilleure place, ou fais-la glisser où tu veux.',
-    'Touche la pioche pour retourner des cartes. Quand elle est vide, touche-la pour la refaire.',
-    'Annuler revient en arrière autant de fois que tu veux, et Indice propose un coup.',
-    'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.',
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
+  hands: 'one',
   categories: ['cartes', 'reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: VIEW,
   // A pastime: there is some planning, but the deal decides much of the round.
   educational: false,
   options: [
     {
       id: 'tirage',
-      label: 'Pioche',
-      choices: [{ value: 'une', label: 'Une carte' }, { value: 'trois', label: 'Trois cartes' }],
+      label: texts.draw.label,
+      choices: [{ value: 'une', label: texts.draw.one }, { value: 'trois', label: texts.draw.three }],
       default: 'une',
     },
     {
       id: 'donne',
-      label: 'Donne',
-      choices: [{ value: 'hasard', label: 'Au hasard' }, { value: 'gagnable', label: 'Toujours gagnable' }],
+      label: texts.deal.label,
+      choices: [{ value: 'hasard', label: texts.deal.chance }, { value: 'gagnable', label: texts.deal.winnable }],
       default: 'hasard',
+    },
+    {
+      id: 'vue',
+      label: texts.view,
+      choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+      default: '3d',
     },
   ],
 };
+
+/** The table of the 3D view is longer: each one has its layout. */
+const solidLayout = createLayout(SOLID);
 
 /** A shorter drag counts as a tap. */
 const TAP_SLOP = 10;
@@ -69,7 +77,7 @@ interface Gesture {
   button: ButtonId | null;
   source: Source | null;
   targets: Target[];
-  /** Position of the taken card when the finger came down. */
+  /** Position of the taken card when the finger came down, in the layout of the view. */
   home: { x: number; y: number };
   aimed: Target | null;
 }
@@ -84,14 +92,10 @@ interface Cursor {
 
 const BUTTON_IDS: readonly ButtonId[] = ['undo', 'middle', 'hint'];
 
-// Every status fits on one line at 360 px: 38 characters at most.
-const STUCK = 'Plus de coup utile. Annule ou arrête.';
-const READY = 'Tout est visible : touche « Ranger ».';
+const same = <T extends Source | Target>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
-const sameSource = (a: Source, b: Source) => JSON.stringify(a) === JSON.stringify(b);
-const sameTarget = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
-
-function create(ctx: GameContext): GameInstance {
+/** With its 3D view, for the tests. */
+export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   let state = createDeal(ctx.random, ctx.options.donne === 'gagnable' ? 'gagnable' : 'hasard', ctx.options.tirage === 'trois' ? 3 : 1);
   const history: State[] = [];
   let placements: Placement[] = placementsOf(state);
@@ -116,7 +120,21 @@ function create(ctx: GameContext): GameInstance {
   /** Seconds since the last card reached its foundation. */
   let won: number | null = null;
 
-  const status = signal('Touche une carte ou la pioche.');
+  /** Told by the last frame. */
+  let reducedMotion = false;
+  let clock = 0;
+  const solid = createView3D({
+    scene: () => shownScene(),
+    held: () => (gesture?.source && gesture.dragging ? { cards: cardsAt(state, gesture.source), finger: gesture } : null),
+    get showsHelp() { return clock < 60 && history.length === 0; },
+  });
+  if (ctx.options.vue === '2d') solid.camera.show('2d', true);
+  const inFlat = () => solid.camera.shown.peek() === '2d';
+  const layout = () => (inFlat() ? flat : solidLayout);
+  /** The point of the layout under a finger. */
+  const placeOf = (x: number, y: number) => (inFlat() ? { x, y } : solid.touch(x, y));
+
+  const status = signal(texts.start);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
 
@@ -136,26 +154,24 @@ function create(ctx: GameContext): GameInstance {
   /** What a move does, without the final punctuation. */
   function describe(from: Source, to: Target): string {
     const cards = cardsAt(state, from);
-    const what = cards.length === 1 ? capitalise(cardName(cards[0])) : `${cards.length} cartes`;
-    if (to.pile === 'foundation') return `${what} vers sa famille`;
+    const what = cards.length === 1 ? capitalise(cardName(cards[0])) : texts.cards(cards.length);
+    if (to.pile === 'foundation') return texts.toSuit(what);
     const last = state.columns[to.index].up.at(-1);
-    return last === undefined ? `${what} sur la colonne vide` : `${what} sur ${cardName(last)}`;
+    return last === undefined ? texts.toEmpty(what) : texts.toCard(what, cardName(last));
   }
 
   function describeCursor(): string {
     const { row, index } = cursor;
-    if (row === 2) return `Bouton ${buttons().find(({ id }) => id === BUTTON_IDS[index])?.label ?? ''}`;
+    if (row === 2) return texts.button(buttons().find(({ id }) => id === BUTTON_IDS[index])?.label ?? '');
     if (row === 1) {
       const source = cursorSource();
       const cards = source ? cardsAt(state, source) : [];
-      if (cards.length === 0) return `Colonne ${index + 1} : vide`;
-      const count = cards.length > 1 ? `, ${cards.length} cartes` : '';
-      return `Colonne ${index + 1}${count} : ${cardName(cards[0])}`;
+      if (cards.length === 0) return texts.emptyColumn(index + 1);
+      return texts.column(index + 1, cards.length, cardName(cards[0]));
     }
-    if (index === 0) return state.stock.length > 0 ? `Pioche : ${state.stock.length} carte${state.stock.length > 1 ? 's' : ''}` : 'Pioche vide';
-    if (index === 1) return state.waste.length > 0 ? `Carte retournée : ${cardName(state.waste.at(-1)!)}` : 'Aucune carte retournée';
-    const count = state.foundations[index - 2];
-    return `Famille de ${SUIT_NAMES[(index - 2) as Suit]} : ${count} carte${count > 1 ? 's' : ''}`;
+    if (index === 0) return texts.stock(state.stock.length);
+    if (index === 1) return texts.waste(state.waste.length > 0 ? cardName(state.waste.at(-1)!) : null);
+    return texts.suit(SUIT_NAMES[index - 2], state.foundations[index - 2]);
   }
 
   // Animation
@@ -213,53 +229,64 @@ function create(ctx: GameContext): GameInstance {
   function commit(move: Move): void {
     const next = play(state, move);
     if (!next) return;
-    const text = move.type === 'move' ? `${describe(move.from, move.to)}.` : move.type === 'recycle' ? 'La pioche est refaite.' : null;
+    const text = move.type === 'move' ? `${describe(move.from, move.to)}.` : move.type === 'recycle' ? texts.recycled : null;
     const before = seen();
     const previous = state;
+    const couldFinish = finish !== null;
     history.push(previous);
     state = next;
     settle(previous, before);
-    // The automatic finish keeps one sentence instead of announcing every card.
-    if (!running) status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+    // The automatic finish keeps one sentence, and one sound, instead of announcing every card.
+    if (!running) {
+      status.value = text ?? texts.drawn(cardName(state.waste.at(-1)!));
+      ctx.sound?.(finish && !couldFinish ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card');
+    }
     if (isWon(state)) {
       running = null;
-      status.value = 'Toutes les familles sont rangées !';
+      status.value = texts.won;
       ending = {
-        outcome: { result: 'won', message: `Bravo, les quatre familles sont rangées en ${history.length} coups.` },
+        outcome: { result: 'won', message: texts.wonIn(history.length) },
         delay: CELEBRATION,
       };
     } else if (finish && !running) {
-      status.value = READY;
+      status.value = texts.ready;
     }
   }
 
   function undo(): void {
     const previous = history.pop();
     if (!previous) {
-      status.value = 'Rien à annuler.';
+      ctx.sound?.('error');
+      status.value = texts.nothingToUndo;
       return;
     }
     const before = seen();
     const undone = state;
     state = previous;
     settle(undone, before);
-    status.value = 'Coup annulé.';
+    ctx.sound?.('card');
+    status.value = texts.undone;
   }
 
   function refuse(cards: readonly Card[]): void {
     shake = { cards, time: 0 };
-    status.value = `Pas de place pour : ${cardName(cards[0])}`;
+    ctx.sound?.('error');
+    status.value = texts.noPlace(cardName(cards[0]));
   }
 
   function useStock(): void {
     const move = stockMove(state);
-    if (move) commit(move);
-    else status.value = 'La pioche est vide.';
+    if (move) {
+      commit(move);
+      return;
+    }
+    ctx.sound?.('error');
+    status.value = texts.noStock;
   }
 
   /** The hinted place when the hint is about these cards, else the best one. */
   function preferred(source: Source): Target | null {
-    if (hint?.type === 'move' && sameSource(hint.from, source)) return hint.to;
+    if (hint?.type === 'move' && same(hint.from, source)) return hint.to;
     return bestTarget(state, source);
   }
 
@@ -273,27 +300,27 @@ function create(ctx: GameContext): GameInstance {
     hintWanted = true;
     const advice = analysis?.advice;
     if (!advice) {
-      status.value = 'Je cherche une idée…';
+      status.value = texts.searching;
       return;
     }
     hintWanted = false;
     if (advice.kind === 'stuck') {
-      status.value = STUCK;
+      status.value = texts.stuck;
       return;
     }
     // The search gave up: any draw is still a fair suggestion.
     hint = advice.kind === 'move' ? advice.move : stockMove(state);
     if (!hint) {
-      status.value = 'Pas d’idée ici : essaie « Annuler ».';
+      status.value = texts.noIdea;
       return;
     }
     if (hint.type !== 'move') {
-      status.value = 'Idée : touche la pioche.';
+      status.value = texts.ideaStock;
       Object.assign(cursor, { row: 0, index: 0, depth: 1 });
       return;
     }
     const { from, to } = hint;
-    status.value = `${describe(from, to)} ?`;
+    status.value = texts.idea(describe(from, to));
     if (from.pile === 'column') Object.assign(cursor, { row: 1, index: from.index, depth: from.count });
     else Object.assign(cursor, { row: 0, index: from.pile === 'waste' ? 1 : 2 + from.suit, depth: 1 });
   }
@@ -308,34 +335,35 @@ function create(ctx: GameContext): GameInstance {
       held = null;
       running = [...finish!];
       pause = 0;
-      status.value = 'Les cartes se rangent toutes seules.';
+      ctx.sound?.('card');
+      status.value = texts.tidying;
     } else if (middle() === 'stop') {
       const placed = placedCount(state);
       ending = {
         outcome: {
           result: 'finished',
-          message: `Cette donne était coincée, cela arrive souvent. Cartes rangées : ${placed}.`,
+          message: texts.stopped(placed),
         },
         delay: 0,
       };
-      status.value = 'Merci pour cette partie !';
+      status.value = texts.thanks;
     }
   }
 
   function buttons(): Button[] {
     const pressed = (id: ButtonId) => gesture?.button === id && buttonAt(gesture.x, gesture.y, true) === id;
     const kind = middle();
-    const result: Button[] = [{ id: 'undo', label: 'Annuler', icon: 'undo', enabled: history.length > 0, strong: false, pressed: pressed('undo') }];
-    if (kind) result.push({ id: 'middle', label: kind === 'finish' ? 'Ranger' : 'Arrêter', icon: kind, enabled: true, strong: true, pressed: pressed('middle') });
-    result.push({ id: 'hint', label: 'Indice', icon: 'hint', enabled: true, strong: false, pressed: pressed('hint') });
+    const result: Button[] = [{ id: 'undo', label: texts.buttons.undo, icon: 'undo', enabled: history.length > 0, strong: false, pressed: pressed('undo') }];
+    if (kind) result.push({ id: 'middle', label: texts.buttons[kind], icon: kind, enabled: true, strong: true, pressed: pressed('middle') });
+    result.push({ id: 'hint', label: texts.buttons.hint, icon: 'hint', enabled: true, strong: false, pressed: pressed('hint') });
     return result;
   }
 
   // Touch and mouse
 
   /** Centre of the first dragged card, which picks the target. */
-  const dragCentre = ({ home, x, y, startX, startY }: Gesture) =>
-    ({ x: home.x + x - startX + CARD.width / 2, y: home.y + y - startY + CARD.height / 2 });
+  const dragCentre = ({ home, x, y, startX, startY }: Gesture) => (inFlat()
+    ? { x: home.x + x - startX + CARD.width / 2, y: home.y + y - startY + CARD.height / 2 } : solid.drop(home, { x, y, startX, startY }));
 
   function movePointer(current: Gesture, x: number, y: number): void {
     current.x = x;
@@ -344,17 +372,19 @@ function create(ctx: GameContext): GameInstance {
     if (Math.hypot(x - current.startX, y - current.startY) > TAP_SLOP) current.dragging = true;
     if (!current.dragging) return;
     const centre = dragCentre(current);
-    current.aimed = aimedTarget(current.source, current.targets, centre.x, centre.y);
+    current.aimed = layout().aimedTarget(current.source, current.targets, centre.x, centre.y);
   }
 
   function pointerDown(x: number, y: number): void {
     keyboard = false;
     held = null;
-    const source = sourceAt(state, x, y);
+    const button = buttonAt(x, y, middle() !== null);
+    const place = placeOf(x, y);
+    const source = button ? null : layout().sourceAt(state, place.x, place.y);
     const targets = source ? targetsOf(state, source) : [];
     gesture = {
-      startX: x, startY: y, x, y, dragging: false, stock: isStock(x, y), button: buttonAt(x, y, middle() !== null), source, targets,
-      home: source ? positionOf(state, source) : { x, y }, aimed: null,
+      startX: x, startY: y, x, y, dragging: false, stock: !button && layout().isStock(place.x, place.y), button, source, targets,
+      home: source ? layout().positionOf(state, source) : { x, y }, aimed: null,
     };
     if (source) gesture.aimed = preferred(source);
   }
@@ -366,6 +396,13 @@ function create(ctx: GameContext): GameInstance {
     fly(before, state);
   }
 
+  /** A change of view during a drag: each view has its own places, so the cards are back in theirs, and the finger holds nothing any more. */
+  function letGo(): void {
+    if (!gesture) return;
+    gesture = null;
+    flights.clear();
+  }
+
   function pointerUp(current: Gesture): void {
     const { source, button, x, y } = current;
     if (source && current.dragging) {
@@ -375,13 +412,17 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       putBack();
-      if (targets.length === 0) status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      if (targets.length === 0) {
+        ctx.sound?.('error');
+        status.value = texts.noPlace(cardName(cardsAt(state, source)[0]));
+      }
       return;
     }
     gesture = null;
     if (source) sendToBest(source);
     else if (current.stock) {
-      if (isStock(x, y)) useStock();
+      const place = placeOf(x, y);
+      if (layout().isStock(place.x, place.y)) useStock();
     } else if (button && buttonAt(x, y, middle() !== null) === button) pressButton(button);
   }
 
@@ -396,8 +437,16 @@ function create(ctx: GameContext): GameInstance {
     return state.foundations[suit] > 0 ? { pile: 'foundation', suit } : null;
   }
 
-  function moveCursor(direction: Action): void {
+  /** An arrow goes where the player sees it go, however the table is turned. */
+  function seenAs(direction: Action): Action {
+    const { columns, rows } = solid.step(direction === 'left' ? -1 : direction === 'right' ? 1 : 0, direction === 'up' ? -1 : direction === 'down' ? 1 : 0);
+    return columns ? (columns < 0 ? 'left' : 'right') : rows < 0 ? 'up' : 'down';
+  }
+
+  function moveCursor(arrow: Action): void {
     const { row, index } = cursor;
+    // The buttons stay where they are.
+    const direction = inFlat() || row === 2 ? arrow : seenAs(arrow);
     if (direction === 'left' || direction === 'right') {
       const step = direction === 'left' ? -1 : 1;
       const size = [6, COLUMNS, BUTTON_IDS.length][row];
@@ -436,7 +485,7 @@ function create(ctx: GameContext): GameInstance {
       } else {
         const step = action === 'left' || action === 'up' ? -1 : 1;
         held.at = (held.at + step + targets.length) % targets.length;
-        status.value = `${describe(source, targets[held.at])} ?`;
+        status.value = texts.idea(describe(source, targets[held.at]));
       }
       return;
     }
@@ -469,20 +518,31 @@ function create(ctx: GameContext): GameInstance {
       refuse(cardsAt(state, source));
       return;
     }
-    held = { source, targets, at: targets.findIndex((target) => sameTarget(target, best)) };
-    status.value = `${describe(source, best)} ?`;
+    held = { source, targets, at: targets.findIndex((target) => same(target, best)) };
+    status.value = texts.idea(describe(source, best));
+  }
+
+  /** A drag from here turns the table: nothing there answers a finger. */
+  function isFree(x: number, y: number): boolean {
+    if (buttonAt(x, y, middle() !== null)) return false;
+    const place = solid.touch(x, y);
+    return !layout().isStock(place.x, place.y) && layout().sourceAt(state, place.x, place.y) === null;
   }
 
   function input(event: InputEvent): void {
     // A swipe repeats a drag that the pointer events already played.
     if (outcome.value || event.type === 'swipe') return;
+    if (solid.input(event, isFree)) {
+      gesture = null;
+      return;
+    }
     const starts = event.phase === 'down';
     if (ending) return;
     if (running) {
       // Any press stops the automatic finish; the button offers it again.
       if (starts) {
         running = null;
-        status.value = READY;
+        status.value = texts.ready;
       }
       return;
     }
@@ -502,6 +562,8 @@ function create(ctx: GameContext): GameInstance {
 
   function update(dt: number): void {
     if (outcome.value) return;
+    clock += dt;
+    solid.update(dt, reducedMotion);
     for (const [card, flight] of flights) {
       flight.time += dt;
       if (flight.time >= flight.duration) flights.delete(card);
@@ -511,10 +573,11 @@ function create(ctx: GameContext): GameInstance {
       if (shake.time >= 1) shake = null;
     }
     if (ending) {
-      if (flights.size > 0) return;
+      if (flights.size > 0 || (won === null && solid.busy)) return;
       if (isWon(state)) won = (won ?? 0) + dt;
       ending.delay -= dt;
-      if (ending.delay <= 0) outcome.value = ending.outcome;
+      // In 2D nobody sees the camera: it keeps nobody waiting.
+      if (ending.delay <= 0 && (reducedMotion || !solid.busy) && isSettled(solid.camera, inFlat() ? Infinity : -ending.delay)) outcome.value = ending.outcome;
       return;
     }
     if (running) {
@@ -535,7 +598,7 @@ function create(ctx: GameContext): GameInstance {
   function learn(): void {
     stuck = analysis?.advice?.kind === 'stuck';
     if (hintWanted) showHint();
-    else if (stuck && !finish && !gesture && !held) status.value = STUCK;
+    else if (stuck && !finish && !gesture && !held) status.value = texts.stuck;
   }
 
   // Drawing
@@ -557,7 +620,7 @@ function create(ctx: GameContext): GameInstance {
     return { cards: [], place, button: null };
   }
 
-  function render(r: Parameters<GameInstance['render']>[0]): void {
+  function shownScene(): Scene {
     const choice = gesture?.source
       ? { source: gesture.source, targets: gesture.targets, aimed: gesture.aimed }
       : held
@@ -565,7 +628,7 @@ function create(ctx: GameContext): GameInstance {
         : hint?.type === 'move'
           ? { source: hint.from, targets: [hint.to], aimed: hint.to }
           : null;
-    drawScene(r, {
+    return {
       state,
       placements,
       flights,
@@ -578,16 +641,51 @@ function create(ctx: GameContext): GameInstance {
       shake,
       buttons: buttons(),
       won,
-    });
+    };
+  }
+
+  function render(r: Parameters<GameInstance['render']>[0]): void {
+    reducedMotion = r.reducedMotion;
+    const { ink } = solid.camera;
+    const scene = shownScene();
+    solid.drawOver(r);
+    if (ink === 1) {
+      drawScene(r, scene);
+      return;
+    }
+    // While the view changes, the 2D cards appear over the scene.
+    if (ink > 0) {
+      r.opacity(ink);
+      drawScene(r, scene);
+      r.opacity(1);
+    }
+    drawButtons(r, scene);
   }
 
   return {
     status,
     score,
     outcome,
+    view: {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn(event) {
+        if ('key' in event && event.key === 'switch') letGo();
+        solid.camera.turn(event);
+      },
+      show(view) {
+        letGo();
+        solid.camera.show(view, true);
+      },
+    },
+    solid,
     input,
     update,
     render,
+    render3d(r3: Renderer3D) {
+      reducedMotion = r3.reducedMotion;
+      solid.draw(r3);
+    },
     dispose() {
       gesture = null;
       analysis = null;
@@ -601,7 +699,8 @@ const COVER_TAPS = [[2, 118], [1, 106], [3, 130], [2, 106], [2, 94]] as const;
 
 const module: GameModule = {
   meta,
-  create,
+  create: createGame,
+  scene: SceneRenderer,
   cover: {
     seed: 492,
     area: { x: 153, y: 0, size: 207 },

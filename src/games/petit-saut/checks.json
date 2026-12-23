@@ -1,0 +1,11 @@
+{
+  "round": {
+    "seconds": 40,
+    "from": "measured: 17 to 22 s in six full rounds with the giant, 30 s at most in the ones before, on a computer busy with other work, opening included, and a third more for a slower runner"
+  },
+  "known": {
+    "small": "signs of the distance at 11 px",
+    "padding": "signs of the distance, 1.9 px from their edge",
+    "canvas-target": "signs, start message and scenery; they are not to be touched"
+  }
+}

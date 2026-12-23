@@ -10,6 +10,7 @@ import { pickCell, project } from '../../gl3d/picking';
 import { INSTANCE_FLOATS, Scene as Scene3D, trianglesOf } from '../../gl3d/scene';
 import { solidWork } from '../../gl3d/solid';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { ALARM } from '../../gl3d/places/table';
 import type { Orbit } from '../../gl3d/orbit';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -17,6 +18,7 @@ import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
+import { HELP_TIME } from '../../gl3d/board/seat';
 import { CHOSEN_LIFT, createView3D } from './view3d';
 
 const { meta } = module;
@@ -99,7 +101,7 @@ const record = (game: ChessGame) => {
 /** What the 3D view reads of a game, to change a part of it. */
 const sceneOf = (game: ChessGame) => {
   const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp } = game;
-  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp, playerName: () => '' };
+  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp };
 };
 /** The view of a player who already sits at the table. */
 const seatedView = (scene: Parameters<typeof createView3D>[0]) => {
@@ -567,10 +569,13 @@ describe('touch follows the drawing', () => {
           const covered = fill(shapes);
           const xs = shapes.flatMap(([ax, , bx, , cx]) => [ax, bx, cx]);
           const ys = shapes.flatMap(([, ay, , by, , cy]) => [ay, by, cy]);
+          // Once for all the touches: a queen has thousands of triangles.
+          const [left, right] = [Math.max(1, Math.floor(Math.min(...xs)) - 12), Math.min(meta.view.width - 1, Math.max(...xs) + 12)];
+          const [top, bottomEdge] = [Math.max(1, Math.floor(Math.min(...ys)) - 6), Math.max(...ys) + 6];
           const wrong: unknown[] = [];
           let [inside, outside] = [0, 0];
-          for (let y = Math.max(1, Math.floor(Math.min(...ys)) - 6); y <= Math.max(...ys) + 6; y += EVERY) {
-            for (let x = Math.max(1, Math.floor(Math.min(...xs)) - 12); x <= Math.min(meta.view.width - 1, Math.max(...xs) + 12); x += EVERY) {
+          for (let y = top; y <= bottomEdge; y += EVERY) {
+            for (let x = left; x <= right; x += EVERY) {
               const hits = AROUND.filter(([dx, dy]) => covered(x + dx, y + dy)).length;
               if (hits > 0 && hits < AROUND.length) continue; // on the outline, within the tolerance
               const ground = pickCell(r3.camera!, x, y, SIZE);
@@ -993,6 +998,57 @@ describe('camera', () => {
   });
 });
 
+describe('the arrows on a board that the player has turned', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  const at = (game: ChessGame, name: string) => { game.focus = { square: squareFrom(name), onButton: false }; };
+  /** How far the square under the keyboard goes on the picture, for each arrow. */
+  const seenMoves = (game: ChessGame) => Object.keys(ARROWS).map((key) => {
+    at(game, 'd4');
+    const [x, y] = shownCentre(game, 'd4', 0);
+    press(game, key as keyof typeof ARROWS);
+    const [toX, toY] = shownCentre(game, squareName(game.focus!.square), 0);
+    return [toX - x, toY - y];
+  });
+
+  it('go where the player sees them go, from every side and for both players', () => {
+    for (const [fen, bottom] of [[undefined, WHITE], ['4k3/8/8/8/8/8/8/4K2R b - - 0 1', BLACK]] as const) {
+      for (let side = 0; side < 360; side += 90) for (const away of [-30, 0, 30]) {
+        const game = start({ plateau: 'tourne' }, fen);
+        expect(game.bottom).toBe(bottom);
+        turnBy(game.view, side + away);
+        seenMoves(game).forEach(([x, y], i) => {
+          const [across, down] = Object.values(ARROWS)[i];
+          expect([side + away, i, x * across + y * down > Math.abs(x * down + y * across)]).toEqual([side + away, i, true]);
+        });
+      }
+    }
+  });
+
+  it('stay the arrows of the player in 2D, whatever the turn in 3D', () => {
+    const game = start({ vue: '2d' });
+    turnBy(game.view, 90);
+    for (const [key, name] of [['right', 'e4'], ['down', 'd3'], ['left', 'c4'], ['up', 'd5']] as const) {
+      at(game, 'd4');
+      press(game, key);
+      expect(squareName(game.focus!.square)).toBe(name);
+    }
+  });
+
+  it('reach the button under the board by the edge that is at the bottom, and by no other', () => {
+    for (const [yaw, bottom] of [[0, 'd1'], [90, 'h4'], [180, 'd8'], [270, 'a4']] as const) {
+      const game = start();
+      turnBy(game.view, yaw);
+      for (const name of ['d1', 'h4', 'd8', 'a4']) for (const key of ['up', 'left', 'right', 'down'] as const) {
+        at(game, name);
+        press(game, key);
+        expect([yaw, name, key, game.focus!.onButton]).toEqual([yaw, name, key, key === 'down' && name === bottom]);
+      }
+      press(game, 'up');
+      expect(game.focus!.onButton).toBe(false);
+    }
+  });
+});
+
 describe('two players around a board that turns', () => {
   const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
   /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
@@ -1041,6 +1097,39 @@ describe('two players around a board that turns', () => {
     press(game, 'up');
     press(game, 'primary');
     expect(game.match.history).toHaveLength(2);
+  });
+
+  it.each([0.1, 0.25, 0.6, 2])('forgets a finger that came down while the move was shown, lifted %f s later, and turns once it has left', (hold) => {
+    const [seat, other] = [WHITE, BLACK].map((side) => seatedCamera(side === BLACK).views[0].view.join());
+    const eye = (game: ChessGame) => scene(game).camera!.views[0].view.join();
+    // A piece of the next player, one of the other, an empty square, then the button.
+    for (const name of ['e7', 'd2', 'd5', null]) {
+      for (const slides of [false, true]) {
+        for (const wait of [0, 0.1]) {
+          const game = start({ plateau: 'tourne' });
+          tapMove(game, 'e2e4', wait);
+          const [x, y] = name ? shownCentre(game, name) : [TAKE_BACK_BUTTON.x + TAKE_BACK_BUTTON.width / 2, TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height / 2];
+          const { value } = game.status;
+          game.input({ type: 'pointer', phase: 'down', x, y });
+          advance(game, hold);
+          expect(eye(game)).toBe(seat);
+          if (slides) game.input({ type: 'pointer', phase: 'move', x: x + 5, y: y + 3 });
+          const given = game.bottom === BLACK;
+          game.input({ type: 'pointer', phase: 'up', x, y });
+          // The button does not move with the board: lifted before the board is given, it takes back.
+          if (!name && !given) {
+            expect(game.match.history).toHaveLength(0);
+            continue;
+          }
+          const when = [name, slides, wait];
+          expect([...when, game.selected, game.mark, game.hover, game.status.value, game.match.history.length]).toEqual([...when, -1, null, -1, value, 1]);
+          advance(game, 2);
+          expect([game.bottom, eye(game)]).toEqual([BLACK, other]);
+          tapSquare(game, 'e7');
+          expect(squareName(game.selected)).toBe('e7');
+        }
+      }
+    }
   });
 
   it('turns once after an early touch or take-back', () => {
@@ -1131,7 +1220,7 @@ describe('scene', () => {
     expect(count()).toBe(idle + 16 + 4);
     expect(overlay(game).texts()).toContain('?');
     const check = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
-    const red = scene(check).shapes('box').filter(({ color }) => color[0] > 0.8 && color[1] < 0.2);
+    const red = scene(check).shapes('box').filter(({ color }) => ALARM.slice(0, 3).every((part, i) => Math.abs(part - color[i]) < 0.01));
     expect(red).toHaveLength(16);
     const badge = (call: { method: string }) => call.method === 'circle';
     expect(overlay(check).calls.filter(badge).length).toBeGreaterThan(overlay(start({}, '4k3/8/8/8/8/8/4b3/N3K3 w - - 0 1')).calls.filter(badge).length);
@@ -1198,10 +1287,11 @@ describe('scene', () => {
     expect([game.targets.length > 5, read]).toEqual([true, 0]);
   });
 
-  it('writes the coordinates, the players and the button over the scene', () => {
+  it('writes the coordinates and the button over the scene, and leaves the players to the page', () => {
     const r = overlay(start());
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
-    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Annuler']));
+    expect(r.texts().join()).not.toMatch(/Blancs|Noirs|Ordinateur|Toi/);
     for (const call of r.calls) {
       if (call.method !== 'text') continue;
       expect(call.args[1]).toBeGreaterThan(0);
@@ -1371,6 +1461,20 @@ describe('turning around the board', () => {
     expect(overlay(played).texts()).not.toContain(help);
   });
 
+  it('says how to turn for a few seconds only, that the 2D view does not use up', () => {
+    const help = 'Fais glisser la table pour tourner autour du plateau.';
+    const flat = start({ vue: '2d' });
+    advance(flat, HELP_TIME + 1);
+    flat.view.turn({ key: 'switch', phase: 'down' });
+    advance(flat, 1);
+    expect(overlay(flat).texts()).toContain(help);
+    const game = start();
+    expect(overlay(game).texts()).toContain(help);
+    advance(game, HELP_TIME);
+    expect(overlay(game).texts()).not.toContain(help);
+    expect([game.view.moved.value, game.match.history.length]).toEqual([false, 0]);
+  });
+
   it('keeps every coordinate in view, wherever the eye is', () => {
     const game = start();
     for (let i = 0; i < 24; i++) {
@@ -1482,7 +1586,7 @@ describe('from 3D to 2D and back, in the round', () => {
     const opacities = calls.flatMap((call) => (call.method === 'opacity' ? [call.args[0]] : []));
     expect(opacities.some((value) => value > 0 && value < 1)).toBe(true);
     expect(opacities.at(-1)).toBe(1);
-    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Reprendre')).toHaveLength(1);
+    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Annuler')).toHaveLength(1);
     expect(scene(game).shapes().length).toBeGreaterThan(100);
     advance(game, 0.2);
     const flat = overlay(game);
