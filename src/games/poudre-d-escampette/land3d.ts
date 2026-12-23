@@ -3,7 +3,7 @@ import type { Model } from '../../gl3d/renderer';
 import type { Renderer3D } from '../../gl3d/types';
 import { Sculptor } from './sculptor';
 import { APRON, PIECE, type Slope, type Thing } from './slope';
-import { drawStanding, drawWorks } from './works3d';
+import { drawPine, drawStanding, drawWorks } from './works3d';
 
 const ROWS = 32;
 const CELL = PIECE / ROWS;
@@ -24,8 +24,7 @@ const offsetOf = (column: number, half: number): number => {
 
 /** The groomer leaves lanes, never quite the same white. */
 const LANES = [0xf3f8fe, 0xeaf1fa, 0xf1f6fd, 0xe6eef9, 0xf3f8fe, 0xecf3fb, 0xe8f0fa];
-const SNOW = { powder: 0xf8fbff, ice: 0x9fd2ec, deep: 0x8cc4e4, road: 0x59606c, rock: 0x7d8698 };
-const PINE = { dark: 0x17544f, light: 0x2b7a62, snow: 0xf4f9ff, trunk: 0x6a4a3a };
+const SNOW = { fresh: 0xf4f9ff, powder: 0xf8fbff, ice: 0x9fd2ec, deep: 0x8cc4e4, road: 0x59606c, rock: 0x7d8698 };
 
 /** What makes a piece, some rows or things at a time. */
 class Maker {
@@ -85,21 +84,6 @@ class Maker {
   }
 }
 
-function drawPine(o: Sculptor, x: number, y: number, z: number, size: number, tone: number) {
-  o.at(x, y - 0.3, z, tone * 6.28, size);
-  o.paint(PINE.trunk, 'earth').ring(0.26, 0, 0.2, 1.6, 5);
-  const tiers = 4;
-  for (let i = 0; i < tiers; i++) {
-    const share = i / tiers;
-    const wide = 2.05 * (1 - share * 0.72) * (1 + 0.1 * Math.sin(tone * 40 + i * 2));
-    const low = 1 + i * 1.32;
-    const tall = 2.1 - share * 0.5;
-    const middle = 0.52;
-    o.paint(i % 2 ? PINE.light : PINE.dark, 'leaf').ring(wide, low, wide * middle, low + tall * (1 - middle), 8, 0.3);
-    o.paint(PINE.snow, 'felt').ring(wide * (middle + 0.14), low + tall * (1 - middle) - 0.12, 0, low + tall, 8, 0.24);
-  }
-}
-
 function drawThing(o: Sculptor, slope: Slope, thing: Thing, night: boolean) {
   if (drawStanding(o, slope, thing, night)) return;
   const { kind, x, s, size, tone } = thing;
@@ -108,39 +92,55 @@ function drawThing(o: Sculptor, slope: Slope, thing: Thing, night: boolean) {
   else if (kind === 'rock') {
     o.at(x, y - 0.4, -s, tone * 6.28, size);
     o.paint(SNOW.rock, 'stone').ring(1.35, 0, 1.05, 0.9, 7, 0.2);
-    o.paint(PINE.snow, 'felt').ring(1.12, 0.82, 0, 1.45, 7, 0.16);
+    o.paint(SNOW.fresh, 'felt').ring(1.12, 0.82, 0, 1.45, 7, 0.16);
   }
 }
 
 export interface Land {
-  /** Draws what is seen from `s`, and goes on with the piece that comes next. */
+  /** Goes on with the pieces that come into the view: called at each step, never by a picture. */
+  step(s: number): void;
   draw(r3: Renderer3D, s: number): void;
   /** Triangles of all the pieces. */
   readonly triangles: number;
 }
 
+/** Each mountain has its own numbers: the renderer sees that a piece has changed. */
+let mountains = 0;
+
 export function createLand(slope: Slope, night = false): Land {
   const makers = Array.from({ length: SLOTS }, () => new Maker(slope, night));
   const names = makers.map((_, i) => `piece${i}`);
+  const own = 1e6 * (++mountains % 1000);
   const last = slope.length === Infinity ? Infinity : Math.ceil((slope.length + APRON * 5) / PIECE);
   let current: Maker;
   const take = (): Model => current.sculptor.model();
   const nothing = () => {};
-  const makerOf = (k: number) => makers[((k % SLOTS) + SLOTS) % SLOTS];
+  const slotOf = (k: number) => ((k % SLOTS) + SLOTS) % SLOTS;
+  /** `far`: rows for each step of what is far away, which has the time of a whole piece to be made. */
+  const make = (s: number, close: number, far: number) => {
+    const here = Math.floor(s / PIECE);
+    for (let k = here - 1; k <= Math.min(last, here + AHEAD); k++) {
+      const maker = makers[slotOf(k)];
+      if (maker.k !== k) maker.start(k);
+      if (maker.done) continue;
+      maker.work(k <= here + close ? Infinity : far);
+      return;
+    }
+  };
+  for (let i = 0; i < 4; i++) make(0, 2, 0);
   return {
     get triangles() {
       return makers.reduce((sum, { sculptor }) => sum + sculptor.count / 3, 0);
     },
+    step: (s) => make(s, 1, 4),
     draw(r3, s) {
       const here = Math.floor(s / PIECE);
       for (let k = here - 1; k <= Math.min(last, here + AHEAD); k++) {
-        const maker = makerOf(k);
-        if (maker.k !== k) maker.start(k);
-        // What comes into the view is far away: it has the time of a whole piece to be made.
-        if (!maker.done) maker.work(k === here + AHEAD ? 3 : Infinity);
-        if (!maker.done) continue;
+        const slot = slotOf(k);
+        const maker = makers[slot];
+        if (maker.k !== k || !maker.done) continue;
         current = maker;
-        r3.still(names[((k % SLOTS) + SLOTS) % SLOTS], take, nothing, k);
+        r3.still(names[slot], take, nothing, own + k);
       }
     },
   };

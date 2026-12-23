@@ -1,0 +1,143 @@
+/** Over the picture: the station before the start, then what a skier has time to read. */
+import { withAlpha } from '../../gl/color';
+import type { Color, Renderer } from '../../gl/types';
+import type { GameShape } from '../../core/contract';
+import { VIEW } from './controls';
+import { paint } from './hero3d';
+import type { Play, Run } from './mode';
+import type { HeroId, Ride, Trick } from './rules';
+import { speedOf } from './rules';
+import { texts } from './texts';
+
+const [WHITE, INK, CORAL, GOLD] = [0xffffff, 0x101b3d, 0xf0443a, 0xffcf3a].map(paint);
+const PANEL = withAlpha(INK, 0.74);
+const SHADES = [0x2ea35a, 0x2f7df0, 0xe8383f, 0x15161f].map(paint);
+
+/** Where all lies in the box: the station keeps its width, in the middle. */
+export interface Layout { width: number; height: number; middle: number; bottom: number; top: number }
+export const layoutOf = ({ width, height, wide, over }: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout =>
+  ({ width, height, middle: width / 2, bottom: height, top: wide ? 14 : Math.max(over.left, over.right) + 14 });
+export const UPRIGHT = layoutOf({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
+
+const GO = { width: 210, height: 54, up: 64 };
+const CARD = { width: 316, height: 92, up: 164 };
+const HERO = { up: 226, side: 128, reach: 30 };
+
+export type Touched = 'go' | 'run-' | 'run+' | 'hero-' | 'hero+' | null;
+/** Everything can be touched with a wide thumb: 48 units at the least. */
+export function touchedAt({ middle, bottom }: Layout, x: number, y: number): Touched {
+  const [across, up] = [x - middle, bottom - y];
+  if (up <= GO.up + 4 && up >= 0 && Math.abs(across) <= GO.width / 2) return 'go';
+  if (up <= CARD.up && up > CARD.up - CARD.height && Math.abs(across) <= CARD.width / 2) return Math.abs(across) < CARD.width / 2 - 62 ? null : across < 0 ? 'run-' : 'run+';
+  if (Math.abs(up - HERO.up) <= HERO.reach && Math.abs(Math.abs(across) - HERO.side) <= HERO.reach) return across < 0 ? 'hero-' : 'hero+';
+  return null;
+}
+
+export function say(r: Renderer, text: string, x: number, y: number, size: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
+  r.text(text, x + size * 0.05, y + size * 0.07, size, withAlpha(INK, 0.7), { align, weight: 'title' });
+  r.text(text, x, y, size, color, { align, weight: 'title' });
+}
+/** As large as it can be in so much room. */
+const fit = (r: Renderer, text: string, size: number, room: number) => Math.min(size, (size * room) / Math.max(1, r.measureText(text, size, { weight: 'label' })));
+
+function arrow(r: Renderer, x: number, y: number, side: number, color: Color) {
+  r.line(x - side * 4, y - 9, x + side * 5, y, 4, color);
+  r.line(x + side * 5, y, x - side * 4, y + 9, 4, color);
+}
+
+export function star(r: Renderer, x: number, y: number, size: number, color: Color) {
+  for (let i = 0; i < 5; i++) {
+    const at = (turn: number, out: number) => [x + Math.sin(turn) * out, y - Math.cos(turn) * out];
+    const turn = (i * 2 * Math.PI) / 5;
+    r.poly([...at(turn, size), ...at(turn + 0.63, size * 0.48), x, y, ...at(turn - 0.63, size * 0.48)], color);
+  }
+}
+
+function lock(r: Renderer, x: number, y: number) {
+  r.circle(x, y - 6, 7, GOLD, { stroke: 3 });
+  r.rect(x - 9, y - 4, 18, 14, GOLD, { radius: 3 });
+}
+
+/** `missing`: stars to win before this hero comes. */
+export function drawStation(r: Renderer, { middle, bottom }: Layout, run: Run, runs: number, hero: HeroId, missing: number): void {
+  const [name, note] = texts.heroes[hero];
+  const y = bottom - HERO.up;
+  for (const side of [-1, 1]) {
+    r.circle(middle + side * HERO.side, y, 24, PANEL);
+    arrow(r, middle + side * HERO.side, y, side, WHITE);
+  }
+  say(r, name, middle, y - 6, 25, WHITE);
+  const line = missing ? texts.locked(missing) : note;
+  const size = fit(r, line, 13, 200);
+  const wide = r.measureText(line, size, { weight: 'label' }) + 18;
+  r.rect(middle - wide / 2, y + 10, wide, 21, PANEL, { radius: 10 });
+  r.text(line, middle, y + 21, size, missing ? GOLD : WHITE, { weight: 'label' });
+
+  const top = bottom - CARD.up;
+  r.rect(middle - CARD.width / 2, top, CARD.width, CARD.height, PANEL, { radius: 18 });
+  if (runs > 1) for (const side of [-1, 1]) arrow(r, middle + side * (CARD.width / 2 - 22), top + CARD.height / 2, side, WHITE);
+  const room = CARD.width - (runs > 1 ? 88 : 28);
+  const large = Math.min(22, (22 * (room - (run.shade === null ? 0 : 24))) / Math.max(1, r.measureText(run.name, 22, { weight: 'title' })));
+  const half = r.measureText(run.name, large, { weight: 'title' }) / 2;
+  if (run.shade !== null) {
+    r.circle(middle - half - 4, top + 19, 8, WHITE);
+    r.circle(middle - half - 4, top + 19, 6.5, SHADES[run.shade]);
+  }
+  r.text(run.name, middle + (run.shade === null ? 0 : 9), top + 19, large, WHITE, { weight: 'title' });
+  const notes = run.missing ? [texts.locked(run.missing)] : run.notes;
+  notes.forEach((text, i) => r.text(text, middle, top + 41 + i * 16, fit(r, text, 12.5, room), i || run.missing ? GOLD : WHITE, { weight: 'label' }));
+  if (run.missing) lock(r, middle, top + 68);
+  else if (run.stars !== null) for (let i = 0; i < 3; i++) star(r, middle + (i - 1) * 22, top + 77, 9, i < run.stars ? GOLD : withAlpha(WHITE, 0.25));
+
+  const shut = missing + run.missing > 0;
+  r.rect(middle - GO.width / 2, bottom - GO.up, GO.width, GO.height, shut ? withAlpha(INK, 0.6) : CORAL, { radius: 27 });
+  if (shut) lock(r, middle, bottom - GO.up + 27);
+  else r.text(texts.go, middle, bottom - GO.up + 28, 22, WHITE, { weight: 'title' });
+}
+
+export const nameOfTrick = ({ spins, flips, grab }: Trick): string => {
+  const [half, flip] = [Math.abs(spins), Math.abs(flips)];
+  const parts: string[] = [];
+  if (flip) parts.push(flip > 1 ? texts.tricks.flips(flip) : texts.tricks.flip);
+  if (half) parts.push(half === 1 ? texts.tricks.half : half < 4 ? texts.tricks.turn : texts.tricks.turns(half >> 1));
+  if (grab) parts.push(texts.tricks.grab);
+  return parts.join(' + ');
+};
+
+/** A sentence that jumps in, then goes away. */
+export interface Banner { text: string; more: string; age: number; gold: boolean }
+
+export function drawRun(r: Renderer, { width, middle, bottom, top }: Layout, ride: Ride, play: Play, banner: Banner): void {
+  say(r, play.large, middle, top + 12, 27, WHITE);
+  say(r, play.small, middle, top + 35, 14, WHITE);
+  say(r, texts.speed(Math.round(speedOf(ride.rider) * 3.6)), middle, bottom - 18, 19, WHITE);
+  // The way that is left, along the side, with the best run of the player.
+  const { slope: { length }, rider } = ride;
+  if (length !== Infinity) {
+    const [x, from, long] = [width - 13, bottom * 0.3, bottom * 0.42];
+    r.line(x, from, x, from + long, 5, withAlpha(INK, 0.35));
+    const at = Math.min(1, rider.s / length) * long;
+    r.line(x, from, x, from + at, 5, WHITE);
+    if (play.ghost && !play.ghost.done) r.circle(x, from + Math.min(1, play.ghost.s / length) * long, 5, paint(0x6cc6f0));
+    r.circle(x, from + at, 7, WHITE);
+    r.circle(x, from + at, 5, CORAL);
+  }
+  // The ball that comes: the edges of the picture turn white.
+  if (play.danger > 0.35) {
+    const veil = withAlpha(play.danger > 0.8 ? CORAL : WHITE, (play.danger - 0.35) * 0.5);
+    r.rect(0, bottom - 6, width, 6, veil, { radius: 0 });
+  }
+  if (banner.text === '') return;
+  const grown = r.reducedMotion ? 1 : 1 + 0.5 * Math.exp(-banner.age * 9) * Math.cos(banner.age * 22);
+  const size = Math.min(30, (30 * (Math.min(width, 520) - 40)) / Math.max(1, r.measureText(banner.text, 30, { weight: 'title' }))) * grown;
+  const y = top + bottom * 0.17 - (r.reducedMotion ? 0 : banner.age * 6);
+  say(r, banner.text, middle, y, size, banner.gold ? GOLD : WHITE);
+  if (banner.more) say(r, banner.more, middle, y + 27, 21, WHITE);
+}
+
+/** A soft mark under the thumb. */
+export function drawThumb(r: Renderer, ring: { x: number; y: number; dx: number; dy: number } | null): void {
+  if (!ring) return;
+  r.circle(ring.x, ring.y, 30, withAlpha(INK, 0.16), { stroke: 3 });
+  r.circle(ring.x + ring.dx, ring.y + ring.dy, 13, withAlpha(CORAL, 0.55));
+}

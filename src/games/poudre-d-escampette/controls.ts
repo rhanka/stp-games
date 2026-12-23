@@ -21,6 +21,8 @@ export interface Hand {
   readonly ring: { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number } | null;
   /** Something is held or pressed: the player is there. */
   readonly busy: boolean;
+  /** The thumb has pulled since the last look, or an arrow was pressed: for the lessons. */
+  pulled: boolean;
   input(event: InputEvent): void;
   /** Writes what is asked for in this step. */
   step(out: Command, air: boolean): void;
@@ -34,9 +36,12 @@ export function createHand(): Hand {
   let jump = false;
   let steer = 0;
   let wasAir = false;
+  /** A quick stroke in the air goes on for a moment: one stroke, one trick. */
+  const stroke = { spin: 0, flip: 0, left: 0 };
   const down = { left: false, right: false, up: false, down: false, primary: false, secondary: false };
 
-  return {
+  const hand: Hand = {
+    pulled: false,
     get ring() {
       return thumb ? ring : null;
     },
@@ -48,6 +53,7 @@ export function createHand(): Hand {
         const pressed = event.phase === 'down';
         if (pressed && event.action === 'primary' && !down.primary) jump = true;
         down[event.action] = pressed;
+        if (pressed && (event.action === 'left' || event.action === 'right')) hand.pulled = true;
         return;
       }
       if (event.type === 'swipe') return;
@@ -64,6 +70,12 @@ export function createHand(): Hand {
       }
       if (thumb?.finger !== finger) return;
       if (phase !== 'move') {
+        if (phase === 'up' && (Math.abs(ring.dx) > TWIST || Math.abs(ring.dy) > TWIST)) {
+          const across = Math.abs(ring.dx) >= Math.abs(ring.dy);
+          stroke.spin = across ? Math.sign(ring.dx) : 0;
+          stroke.flip = across ? 0 : -Math.sign(ring.dy);
+          stroke.left = 0.3;
+        }
         thumb = null;
         return;
       }
@@ -74,6 +86,7 @@ export function createHand(): Hand {
       ring.y = clamp(ring.y, y - FULL, y + FULL);
       ring.dx = x - ring.x;
       ring.dy = y - ring.y;
+      if (Math.abs(ring.dx) > TWIST) hand.pulled = true;
       if (flickFrom - y > FLICK.up && flickFrom - y > 1.2 * Math.abs(ring.dx)) {
         jump = true;
         flickFrom = y;
@@ -119,7 +132,12 @@ export function createHand(): Hand {
         out.spin = keyX;
         out.flip = keyX === 0 ? keyY : 0;
         out.grab = down.primary;
+        if (stroke.left > 0 && out.spin === 0 && out.flip === 0) {
+          out.spin = stroke.spin;
+          out.flip = stroke.flip;
+        }
       }
+      stroke.left = air ? Math.max(0, stroke.left - DT) : 0;
     },
     release() {
       thumb = null;
@@ -128,4 +146,5 @@ export function createHand(): Hand {
       for (const key of Object.keys(down) as (keyof typeof down)[]) down[key] = false;
     },
   };
+  return hand;
 }

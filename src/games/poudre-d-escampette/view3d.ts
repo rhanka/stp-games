@@ -6,18 +6,20 @@ import { bornNow, createPose, drawRider, stepPose } from './hero3d';
 import { createLand } from './land3d';
 import { drawMoving } from './moving3d';
 import { chance } from './maths';
+import type { Mode, Play } from './mode';
 import type { Ride } from './rules';
 import { PIECE } from './slope';
 import { createPowder } from './snow3d';
 import { type Hour, lookOf, SKIES } from './sky';
+import { MODELS } from './works3d';
 
 /** Metres between two places of the box of the shadows. */
 const STEP = 6;
 
 export interface Scene {
   readonly eye: Eye;
-  step(ride: Ride, dt: number): void;
-  draw(r3: Renderer3D, ride: Ride): void;
+  step(ride: Ride, dt: number, play: Play | null): void;
+  draw(r3: Renderer3D, ride: Ride, play: Play | null, mode?: Mode): void;
   readonly triangles: number;
 }
 
@@ -55,7 +57,8 @@ export function createScene(ride: Ride, hour: Hour): Scene {
 
   return {
     eye,
-    step(now, dt) {
+    step(now, dt, play) {
+      pose.greet = play === null;
       clock += dt;
       since += dt;
       stepPose(pose, now);
@@ -75,9 +78,10 @@ export function createScene(ride: Ride, hour: Hour): Scene {
           ({ passed } = event);
         } else if (event.type === 'burst') powder.burst(event.thing.x, rider.y + 0.5, -event.thing.s, 30, 4);
       }
-      eye.follow(now, dt);
+      eye.follow(now, dt, play?.danger, play === null);
+      land.step(now.rider.s);
     },
-    draw(r3, now) {
+    draw(r3, now, play, mode) {
       const { rider, slope } = now;
       const { free } = r3;
       eye.aim(free.width, free.height, r3.reducedMotion);
@@ -111,6 +115,16 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       }
       land.draw(r3, rider.s);
       drawMoving(r3, now, eye, hour, clock, since, passed);
+      if (play) {
+        const { ghost } = play;
+        if (ghost && !ghost.done) {
+          r3.push();
+          r3.translate(ghost.x, ghost.y, -ghost.s);
+          r3.still('ghost', MODELS.ghost, nothing);
+          r3.pop();
+        }
+        mode?.draw?.(r3, play, clock);
+      }
       drawRider(r3, rider, pose, slope);
       powder.draw(r3, eye, sky.flakes, white);
     },

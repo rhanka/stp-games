@@ -200,7 +200,12 @@ function fly(ride: Ride, command: Command): void {
   rider.flipRate = near(rider.flipRate, command.flip * 6.6 * way.spin, 8);
   rider.spin += rider.spinRate * DT;
   rider.flip += rider.flipRate * DT;
-  if (!asked || (level === 'facile' && rise < 1.6)) {
+  if (!asked && level === 'facile' && rise > 1.6 && Math.abs(rider.spinRate) + Math.abs(rider.flipRate) > 1.5) {
+    // Easy: what is begun is finished by itself, as long as there is room under the skis.
+    rider.spinRate = Math.sign(rider.spinRate) * Math.max(Math.abs(rider.spinRate), Math.abs(rider.spinRate) > 1 ? 7 : 0);
+    rider.flipRate = Math.sign(rider.flipRate) * Math.max(Math.abs(rider.flipRate), Math.abs(rider.flipRate) > 1 ? 6 : 0);
+    if (Math.abs(missOf(rider.spin, turn)) < 0.25 && Math.abs(missOf(rider.flip, 6.28319)) < 0.25) rider.spinRate = rider.flipRate = 0;
+  } else if (!asked || (level === 'facile' && rise < 1.6)) {
     // The body looks for its feet.
     const help = level === 'facile' ? 9 : 5;
     rider.spin = near(rider.spin, Math.round(rider.spin / turn) * turn, help);
@@ -419,7 +424,11 @@ function pass(ride: Ride, before: number): void {
   ride.door++;
   const share = clamp((rider.s - gate.s) / Math.max(1e-6, rider.s - before), 0, 1);
   const passed = Math.abs(rider.x - rider.vx * DT * share - gate.x) < gate.half + 0.25;
-  if (passed) ride.gates++;
+  if (passed) {
+    ride.gates++;
+    // A small push, to be felt.
+    rider.push = Math.min(4, rider.push + 0.7);
+  }
   else ride.missed++;
   events.push({ type: 'gate', passed });
 }

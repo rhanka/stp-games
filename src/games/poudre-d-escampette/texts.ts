@@ -1,6 +1,10 @@
 /** The texts of the game, in both languages. */
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
+import type { HeroId } from './rules';
+import type { RunId } from './runs';
+
+const many = (count: number, one: string, more: string) => `${count} ${count > 1 ? more : one}`;
 
 export const fr = {
   title: 'Poudre d’escampette',
@@ -9,15 +13,72 @@ export const fr = {
   rules: [
     ['Pose le pouce où tu veux et glisse-le de côté : plus il va loin, plus tu tournes.', 'Flèches gauche et droite : tu tournes.'],
     ['Garde le pouce sans tourner : tu te baisses, et tu vas plus vite.', 'Flèche du haut : tu te baisses, et tu vas plus vite.'],
-    ['Un petit coup de pouce vers le haut : tu sautes.', 'Espace : tu sautes.'],
+    'Tiens un virage, puis relâche : la neige te relance.',
+    ['Un petit coup de pouce vers le haut : tu sautes. Au bord d’une bosse, tu voles plus loin.', 'Espace : tu sautes. Au bord d’une bosse, tu voles plus loin.'],
+    ['En l’air, glisse de côté pour tourner, en haut ou en bas pour un salto, ou ne bouge plus pour attraper tes skis.', 'En l’air, les flèches font tourner, et Espace attrape les skis.'],
+    'Une figure compte si tu retombes sur tes skis.',
   ] as Words[],
-  options: { level: 'Niveau' },
+  options: { mode: 'Départ', level: 'Niveau', view: 'Vue' },
+  modes: { descente: 'La descente', libre: 'La glisse libre', jour: 'La piste du jour' },
   levels: { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' },
-  ready: 'Touche la neige pour partir',
-  speed: (value: number) => `${value} km/h`,
+  tutorial: [
+    { text: 'Glisse le pouce de côté pour tourner.', keys: 'Presse la flèche droite pour tourner.' },
+    { text: 'Donne un coup de pouce vers le haut pour sauter.', keys: 'Presse Espace pour sauter.' },
+    { text: 'En l’air, glisse de côté pour faire un tour.', keys: 'En l’air, presse la flèche droite pour faire un tour.' },
+    { text: 'Vas-y, la montagne est à toi !' },
+  ],
+  heroes: {
+    noisette: ['Noisette', 'Elle mord dans les virages.'], nox: ['Nox', 'Il tourne vite, et retombe des deux côtés.'],
+    louis: ['Grand-Louis', 'Il file tout droit, rien ne l’arrête.'], fondue: ['Mamie Fondue', 'Elle glisse partout, et marque plus.'],
+  } satisfies Record<HeroId, readonly [string, string]> as Record<HeroId, readonly [string, string]>,
+  runs: {
+    moufles: ['Les Moufles', 'De grands virages pour commencer.'], bosquets: ['Les Bosquets', 'Entre les sapins.'],
+    toboggan: ['Le Toboggan', 'Des bosses, et encore des bosses.'], saute: ['Saute-Route', 'Le car est garé : passe par-dessus.'],
+    chamois: ['Les Chamois', 'Ils traversent sans regarder.'], flambeaux: ['Les Flambeaux', 'La nuit, à la lueur des torches.'],
+    patinoire: ['La Patinoire', 'De la glace : tourne tôt, et doucement.'], pont: ['Le Pont du Gel', 'Étroit, avec du vide des deux côtés.'],
+    tunnel: ['Le Tunnel', 'Sous la glace, entre les cristaux.'], mur: ['Le Mur', 'Très raide, avec des bosses serrées.'],
+    tempete: ['La Tempête', 'Le vent pousse : penche-toi contre lui.'], grande: ['La Grande Escampette', 'Toute la montagne d’un coup.'],
+  } satisfies Record<RunId, readonly [string, string]> as Record<RunId, readonly [string, string]>,
+  go: 'C’est parti !',
+  ready: ['Choisis ta piste et ton skieur', 'Flèches pour choisir, Espace pour partir'] as Words,
   going: 'Tu dévales la pente',
-  arrived: (time: string) => `Arrivée en ${time} s`,
-  seconds: (value: number) => value.toFixed(1).replace('.', ','),
+  locked: (count: number) => `Encore ${many(count, 'étoile', 'étoiles')} pour l’ouvrir`,
+  speed: (value: number) => `${value} km/h`,
+  seconds: (value: number) => `${value.toFixed(1).replace('.', ',')} s`,
+  metres: (value: number) => `${value} m`,
+  doors: (count: number, need: number) => `Portes ${count}/${need}`,
+  goal: (time: string) => `Vise ${time}`,
+  best: (time: string, wanted: string) => `Ton record : ${time}. Vise ${wanted}`,
+  arrived: (time: string, stars: number) => `Arrivée en ${time}, ${many(stars, 'étoile', 'étoiles')} sur 3.`,
+  opened: (name: string) => `Une piste s’ouvre : ${name} !`,
+  slower: (time: string) => `Descends en moins de ${time} pour une étoile de plus.`,
+  fewer: (count: number) => `Passe ${many(count, 'porte', 'portes')} pour une étoile de plus.`,
+  record: 'C’est ton record !',
+  perfect: 'Bravo, c’est du grand ski !',
+  tricks: { half: 'Demi-tour', turn: 'Tour complet', turns: (count: number) => `${count} tours`, flip: 'Salto', flips: (count: number) => `${count} saltos`, grab: 'Skis attrapés' },
+  oops: ['Boule de neige !', 'Pouf !', 'Et hop, dans la poudreuse !'],
+  shaky: 'Ouh là !',
+  missed: 'Porte ratée',
+  day: {
+    name: 'La piste du jour', note: 'La même pour tous, jusqu’à minuit.', once: 'Ton premier essai compte !',
+    tried: (time: string) => `Ton essai du jour : ${time}`, row: (count: number) => `${many(count, 'jour', 'jours')} de suite. À toi !`, late: (count: number) => `Portes ratées : +${count} s`,
+    first: (time: string, row: number) => `${time} : c’est ton temps du jour${row > 1 ? `, ${row} jours de suite` : ''}. Une autre piste t’attend demain.`,
+    again: (time: string, first: string) => `${time} pour t’entraîner. Ton essai du jour reste ${first}.`,
+  },
+  free: {
+    name: 'La glisse libre', note: 'Va le plus loin possible : la boule te suit !', best: (far: number) => `Ton record : ${far} m`,
+    goals: {
+      far: (count: number) => `Va jusqu’à ${count} m`, snowmen: (count: number) => `Fais voler ${count} bonshommes de neige`, tricks: (count: number) => `Réussis ${count} figures`,
+      air: (count: number) => `Reste ${count} s en l’air`, points: (count: number) => `Marque ${count} points de figures`, turns: (count: number) => `Fais ${count} tours ou saltos`,
+    },
+    left: {
+      far: (now: number, count: number) => `But : ${now}/${count} m`, snowmen: (now: number, count: number) => `Bonshommes : ${now}/${count}`, tricks: (now: number, count: number) => `Figures : ${now}/${count}`,
+      air: (now: number, count: number) => `En l’air : ${now}/${count} s`, points: (now: number, count: number) => `Points : ${now}/${count}`, turns: (now: number, count: number) => `Tours : ${now}/${count}`,
+    },
+    done: (goal: string) => `Réussi : ${goal} !`,
+    caught: (far: string) => `La boule t’attrape après ${far}.`, reached: (count: number) => `Tu gagnes ${many(count, 'étoile', 'étoiles')}.`, record: 'C’est ton record !',
+    next: 'Tes buts t’attendent pour la prochaine fois.',
+  },
 };
 export type Texts = typeof fr;
 export const en: Texts = {
@@ -27,14 +88,71 @@ export const en: Texts = {
   rules: [
     ['Put your thumb anywhere and slide it sideways: the further it goes, the more you turn.', 'Left and right arrows: you turn.'],
     ['Keep your thumb still: you crouch and go faster.', 'Up arrow: you crouch and go faster.'],
-    ['A quick flick of the thumb upwards: you jump.', 'Space: you jump.'],
+    'Hold a bend, then let go: the snow gives you a push.',
+    ['A quick flick of the thumb upwards: you jump. At the edge of a bump, you fly further.', 'Space: you jump. At the edge of a bump, you fly further.'],
+    ['In the air, slide sideways to spin, up or down for a somersault, or keep still to grab your skis.', 'In the air, the arrow keys spin you, and Space grabs the skis.'],
+    'A trick counts when you land on your skis.',
   ],
-  options: { level: 'Level' },
+  options: { mode: 'Start', level: 'Level', view: 'View' },
+  modes: { descente: 'The descent', libre: 'Free ride', jour: 'Slope of the day' },
   levels: { facile: 'Easy', moyen: 'Medium', difficile: 'Hard' },
-  ready: 'Touch the snow to start',
-  speed: (value) => `${value} km/h`,
+  tutorial: [
+    { text: 'Slide your thumb sideways to turn.', keys: 'Press the right arrow to turn.' },
+    { text: 'Flick your thumb upwards to jump.', keys: 'Press Space to jump.' },
+    { text: 'In the air, slide sideways to spin around.', keys: 'In the air, press the right arrow to spin around.' },
+    { text: 'Off you go, the mountain is yours!' },
+  ],
+  heroes: {
+    noisette: ['Hazel', 'She bites into the bends.'], nox: ['Nox', 'He spins fast, and lands both ways.'],
+    louis: ['Big Louis', 'Straight on: nothing stops him.'], fondue: ['Granny Fondue', 'She slides all over, and scores more.'],
+  },
+  runs: {
+    moufles: ['Mittens', 'Wide bends to begin with.'], bosquets: ['The Thickets', 'In and out of the pines.'],
+    toboggan: ['The Slide', 'Bumps, and more bumps.'], saute: ['Hop the Road', 'The bus is parked: go over it.'],
+    chamois: ['The Chamois', 'They cross without looking.'], flambeaux: ['Torchlight', 'At night, by the light of the torches.'],
+    patinoire: ['The Ice Rink', 'Ice: turn early, and gently.'], pont: ['Frost Bridge', 'Narrow, with a drop on both sides.'],
+    tunnel: ['The Tunnel', 'Under the ice, among the crystals.'], mur: ['The Wall', 'Very steep, with close bumps.'],
+    tempete: ['The Storm', 'The wind pushes: lean against it.'], grande: ['The Great Getaway', 'The whole mountain at once.'],
+  },
+  go: 'Let’s go!',
+  ready: ['Choose your run and your skier', 'Arrow keys to choose, Space to start'],
   going: 'You are racing down',
-  arrived: (time) => `You made it in ${time} s`,
-  seconds: (value) => value.toFixed(1),
+  locked: (count) => `${many(count, 'more star', 'more stars')} to open it`,
+  speed: (value) => `${value} km/h`,
+  seconds: (value) => `${value.toFixed(1)} s`,
+  metres: (value) => `${value} m`,
+  doors: (count, need) => `Gates ${count}/${need}`,
+  goal: (time) => `Aim for ${time}`,
+  best: (time, wanted) => `Your best: ${time}. Aim for ${wanted}`,
+  arrived: (time, stars) => `Down in ${time}, ${many(stars, 'star', 'stars')} out of 3.`,
+  opened: (name) => `A new run opens: ${name}!`,
+  slower: (time) => `Get down in less than ${time} for one more star.`,
+  fewer: (count) => `Pass ${many(count, 'gate', 'gates')} for one more star.`,
+  record: 'That is your best time!',
+  perfect: 'Well done, what a run!',
+  tricks: { half: 'Half turn', turn: 'Full turn', turns: (count) => `${count} turns`, flip: 'Somersault', flips: (count) => `${count} somersaults`, grab: 'Ski grab' },
+  oops: ['Snowball!', 'Poof!', 'Headfirst into the powder!'],
+  shaky: 'Whoa!',
+  missed: 'Gate missed',
+  day: {
+    name: 'Slope of the day', note: 'The same for all, until midnight.', once: 'Your first try counts!',
+    tried: (time) => `Your try today: ${time}`, row: (count) => `${many(count, 'day', 'days')} in a row. Your turn!`, late: (count) => `Missed gates: +${count} s`,
+    first: (time, row) => `${time}: that is your time today${row > 1 ? `, ${row} days in a row` : ''}. Another slope waits for you tomorrow.`,
+    again: (time, first) => `${time} for practice. Your try today stays ${first}.`,
+  },
+  free: {
+    name: 'Free ride', note: 'Go as far as you can: the ball is after you!', best: (far) => `Your best: ${far} m`,
+    goals: {
+      far: (count) => `Reach ${count} m`, snowmen: (count) => `Burst ${count} snowmen`, tricks: (count) => `Land ${count} tricks`,
+      air: (count) => `Spend ${count} s in the air`, points: (count) => `Score ${count} trick points`, turns: (count) => `Do ${count} spins or somersaults`,
+    },
+    left: {
+      far: (now, count) => `Goal: ${now}/${count} m`, snowmen: (now, count) => `Snowmen: ${now}/${count}`, tricks: (now, count) => `Tricks: ${now}/${count}`,
+      air: (now, count) => `In the air: ${now}/${count} s`, points: (now, count) => `Points: ${now}/${count}`, turns: (now, count) => `Turns: ${now}/${count}`,
+    },
+    done: (goal) => `Done: ${goal}!`,
+    caught: (far) => `The ball catches you after ${far}.`, reached: (count) => `You win ${many(count, 'star', 'stars')}.`, record: 'That is your furthest ride!',
+    next: 'Your goals will wait for the next ride.',
+  },
 };
 export const texts = spoken({ fr, en });

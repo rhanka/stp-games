@@ -1,0 +1,126 @@
+import type { Renderer3D } from '../../../core/contract';
+import { bake } from '../../../gl3d/bake';
+import { drawBall } from '../hero3d';
+import { clamp, DT, near } from '../maths';
+import type { Ball, Mode, Play } from '../mode';
+import { save } from '../progress';
+import type { Level, Ride } from '../rules';
+import { planOfRide } from '../runs';
+import { texts } from '../texts';
+import { MODELS } from '../works3d';
+
+/** Metres per second of the ball at the start, then what a kilometre adds, and its most. */
+const PACE: Readonly<Record<Level, readonly [number, number, number]>> = { facile: [12.5, 1.4, 17], moyen: [15, 2, 20.5], difficile: [17, 2.6, 24] };
+/** Metres: behind the skier at the start, and at the most later on. */
+const [START, MOST] = [48, 70];
+
+/** In one ride, one after the other: three are shown. The last one comes back, further each time. */
+type What = 'far' | 'snowmen' | 'tricks' | 'air' | 'points' | 'turns';
+const GOALS: readonly (readonly [What, number])[] = [
+  ['far', 400], ['snowmen', 3], ['tricks', 2], ['far', 900], ['air', 8], ['points', 600], ['snowmen', 8], ['turns', 3], ['far', 1600], ['tricks', 8], ['points', 2500], ['air', 25],
+];
+const goalAt = (i: number) => GOALS[i] ?? (['far', 1600 + 400 * (i - GOALS.length + 1)] as const);
+const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i));
+
+const THINGS = ['snowman', 'pine', 'chair', 'chamois', 'chalet'] as const;
+const nothing = () => {};
+
+const mode: Mode = {
+  runs(saved, level, random) {
+    const best = saved.far[level];
+    return [{
+      id: 'libre', name: texts.free.name, shade: null, hour: (['morning', 'evening', 'night'] as const)[Math.floor(random() * 2.6)], stars: null, missing: 0,
+      plan: planOfRide(1 + Math.floor(random() * 1e6)),
+      notes: [best ? texts.free.best(Math.round(best)) : texts.free.note, ...shown(saved.goals).slice(0, 2).map(([what, count]) => texts.free.goals[what](count))],
+    }];
+  },
+  start(_, ride: Ride, level, saved) {
+    const [from, more, most] = PACE[level];
+    const ball: Ball = { x: ride.rider.x, s: -START, y: 0, size: 1.7, roll: 0, taken: 0 };
+    const counts: Record<What, number> = { far: 0, snowmen: 0, tricks: 0, air: 0, points: 0, turns: 0 };
+    let [goals, reached, caught, side] = [saved.goals, 0, 0, 1];
+    const play: Play & { large: string; small: string; danger: number; news: string | null } = {
+      ghost: null, ball, danger: 0, large: '', small: '', news: null,
+      step() {
+        const { rider, slope, events } = ride;
+        play.news = null;
+        const gap = rider.s - ball.s;
+        const speed = Math.min(most, from + (more * rider.s) / 1000);
+        ball.s = caught > 0 ? ball.s + 9 * DT : Math.max(ball.s + speed * DT, rider.s - MOST);
+        ball.size = 1.7 + Math.min(3.2, rider.s / 700);
+        ball.taken = Math.min(THINGS.length, Math.floor(rider.s / 260));
+        ball.roll += (speed / ball.size) * DT;
+        play.danger = clamp((34 - gap) / 26, 0, 1);
+        // It comes along one side, where it is seen, and closes in at the end.
+        if (gap > 30) side = rider.x > slope.centre(rider.s) ? -1 : 1;
+        const beside = side * (ball.size + 1.6) * clamp((gap + 1.5) / 5, 0, 1);
+        ball.x = near(ball.x, rider.x + beside, 2.4);
+        ball.y = slope.soil(ball.x, ball.s) + ball.size * 0.9 + Math.abs(Math.sin(ball.s * 0.21)) * 0.7;
+        if (caught === 0 && gap < 0.5) caught = DT;
+        if (caught > 0) {
+          caught += DT;
+          rider.fall = 0.5;
+          rider.s = ball.s + 0.4;
+          rider.x = ball.x;
+          rider.y = ball.y + ball.size * 0.35;
+        }
+        for (const event of events) {
+          if (event.type === 'burst') counts.snowmen++;
+          else if (event.type === 'land' && event.trick) {
+            counts.tricks++;
+            counts.turns += Math.floor(Math.abs(event.trick.spins) / 2) + Math.abs(event.trick.flips);
+          }
+        }
+        counts.far = rider.s;
+        counts.points = ride.score;
+        if (rider.air) counts.air += DT;
+        for (let i = goals; i < goals + 3 && caught === 0; i++) {
+          const [what, count] = goalAt(i);
+          if (counts[what] < count || i !== goals) continue;
+          play.news = texts.free.done(texts.free.goals[what](count));
+          goals++;
+          reached++;
+          break;
+        }
+        play.large = texts.metres(Math.max(0, Math.round(rider.s)));
+        const [what, count] = goalAt(goals);
+        play.small = texts.free.left[what](Math.min(count, Math.floor(counts[what])), count);
+      },
+      score: () => Math.max(0, Math.round(ride.rider.s)) + ride.score,
+      end(_, now) {
+        if (caught === 0) return null;
+        const far = Math.round(ride.rider.s);
+        const record = far > (now.far[level] ?? 0);
+        now.far[level] = Math.max(far, now.far[level] ?? 0);
+        now.goals = goals;
+        save(now);
+        return { result: 'finished', score: play.score(ride), message: `${texts.free.caught(texts.metres(far))} ${reached ? texts.free.reached(reached) : record ? texts.free.record : texts.free.next}` };
+      },
+    };
+    return play;
+  },
+  /** The ball with all that it has met. */
+  draw(r3: Renderer3D, { ball }: Play) {
+    if (!ball) return;
+    r3.push();
+    r3.translate(ball.x, ball.y, -ball.s);
+    r3.rotateX(-ball.roll);
+    r3.push();
+    r3.scale(ball.size);
+    r3.still('ball', bake, drawBall);
+    r3.pop();
+    for (let i = 0; i < ball.taken; i++) {
+      const name = THINGS[i];
+      r3.push();
+      r3.rotateZ(i % 2 ? 0.8 : -0.7);
+      r3.rotateX(i * 1.9);
+      r3.translate(0, ball.size * 0.86, 0);
+      if (name === 'chair') r3.translate(0, 2.4, 0);
+      r3.scale(name === 'pine' ? 0.55 : name === 'chalet' ? 0.5 : 0.85);
+      r3.still(name, MODELS[name], nothing);
+      r3.pop();
+    }
+    r3.pop();
+  },
+};
+export default mode;

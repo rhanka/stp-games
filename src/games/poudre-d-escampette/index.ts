@@ -1,13 +1,26 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, TutorialStep } from '../../core/contract';
+import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { createHand, VIEW } from './controls';
-import { createRide, type HeroId, type Level, REST, speedOf, step } from './rules';
-import { FIRST } from './runs';
-import { createSlope } from './slope';
+import { createFlat } from './flat';
+import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
+import { clamp, DT } from './maths';
+import type { Mode, Play, Run } from './mode';
+import { allStars, HEROES, load, nothing, save } from './progress';
+import { createRide, JUMP, type Level, REST, type Ride, step } from './rules';
+import { createSounds } from './sounds';
+import { createSlope, type Plan, type Slope } from './slope';
 import { texts } from './texts';
-import { createScene } from './view3d';
-import type { Hour } from './sky';
+import { createScene, type Scene } from './view3d';
+
+/** Seconds at the finish, before the page tells the result. */
+const AFTER = 2.6;
+/** For the lessons: a wide, soft slope. `sky`: high in the air, waiting for the hand. */
+const LESSON: Plan = { seed: 5, word: '.'.repeat(80), steep: 0.24, half: 14, sway: 14 };
+
+const lesson = (index: number, prepared?: string, action?: string): TutorialStep =>
+  ({ ...texts.tutorial[index], ...(prepared && { start: { prepared, options: { niveau: 'facile' } } }), ...(action && { action }) });
 
 const meta: GameMeta = {
   id: 'poudre-d-escampette',
@@ -17,60 +30,181 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  wide: { height: 540 },
   categories: ['adresse'],
+  educational: false,
   energy: 'very-lively',
   // The whole screen: a thumb plays from its very edge.
   fingers: 2,
-  hands: 'one',
   draft: true,
+  parts: { option: 'mode', first: 'descente' },
   options: [
-    { id: 'niveau', label: texts.options.level, choices: (['facile', 'moyen', 'difficile'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'facile' },
+    { id: 'mode', label: texts.options.mode, default: 'descente', choices: (['descente', 'libre', 'jour'] as const).map((value) => ({ value, label: texts.modes[value] })) },
+    { id: 'niveau', label: texts.options.level, default: 'facile', choices: (['facile', 'moyen', 'difficile'] as const).map((value) => ({ value, label: texts.levels[value] })) },
+    { id: 'vue', label: texts.options.view, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
   ],
+  tutorial: [lesson(0, 'slope', 'turned'), lesson(1, 'slope', 'jumped'), lesson(2, 'sky', 'spun'), lesson(3, 'slope')],
 };
 
 function create(ctx: GameContext): GameInstance {
-  const level = ctx.options.niveau as Level;
-  const slope = createSlope({ ...FIRST, seed: 1 + Math.floor(ctx.random() * 1e6) });
-  const [hero, hour] = (ctx.prepared ?? 'noisette morning').split(' ') as [HeroId, Hour];
-  const ride = createRide(slope, hero, level);
-  const scene = createScene(ride, hour);
+  const { prepared, did, options, part } = ctx;
+  const mode = part as Mode;
+  const level = options.niveau as Level;
+  const solid = options.vue !== '2d';
+  const learning = prepared !== undefined;
+  // A lesson never reads nor writes what the player has won.
+  const saved = learning ? nothing() : load();
+  const runs = mode.runs(saved, level, () => ctx.random());
+  let chosen = Math.max(0, runs.findIndex(({ id }) => id === saved.run));
+  let hero = Math.max(0, HEROES.findIndex(({ id }) => id === saved.hero));
+  const stars = allStars(saved);
+  const missingHero = () => Math.max(0, HEROES[hero].needs - stars);
+
+  let run!: Run;
+  let slope!: Slope;
+  let ride!: Ride;
+  let scene: Scene | null = null;
+  let play: Play | null = null;
+  let clock = 0;
+  let ended: Outcome | null = null;
+  let left = AFTER;
+  /** In the air, a lesson waits for the hand. */
+  let frozen = false;
+  let layout = UPRIGHT;
+  let shape: Pick<GameShape, 'width' | 'height'> = VIEW;
+  const flat = createFlat();
   const hand = createHand();
+  const sounds = createSounds(ctx.sound);
   const command = { ...REST };
-  const status = signal(texts.ready);
+  const banner: Banner = { text: '', more: '', age: 0, gold: false };
+  const status = signal(texts.ready[0]);
+  const score = signal<number | null>(null);
+  const tension = signal(0);
   const outcome = signal<Outcome | null>(null);
-  let started = false;
-  let after = 0;
+
+  const board = () => (ride = createRide(slope, HEROES[hero].id, level));
+  const show = (index: number) => {
+    chosen = (index + runs.length) % runs.length;
+    run = learning ? { ...runs[0], plan: LESSON, hour: 'morning' } : runs[chosen];
+    slope = createSlope(run.plan);
+    board();
+    if (!solid) return;
+    scene = createScene(ride, run.hour);
+    scene.eye.fit(shape.width, shape.height);
+  };
+  const tell = (text: string, more = '', gold = false) => Object.assign(banner, { text, more, gold, age: 0 });
+
+  const start = () => {
+    if (run.missing || missingHero()) return;
+    play = learning ? QUIET : mode.start(run, ride, level, saved);
+    status.value = texts.going;
+    score.value = 0;
+    ctx.sound?.('step');
+    if (learning) return;
+    saved.hero = HEROES[hero].id;
+    if (runs.length > 1) saved.run = run.id;
+    save(saved);
+  };
+  const choose = (index: number, who: number) => {
+    ctx.sound?.('tap');
+    if (who !== hero) {
+      hero = (who + HEROES.length) % HEROES.length;
+      board();
+    } else if (runs.length > 1) show(index);
+    status.value = `${run.name}, ${texts.heroes[HEROES[hero].id][0]}. ${worded(texts.ready)}`;
+  };
+
+  show(chosen);
+  status.value = worded(texts.ready);
+  if (learning) {
+    start();
+    if (prepared === 'sky') {
+      const { rider } = ride;
+      Object.assign(rider, { s: 60, x: slope.centre(60), vs: 17, air: true, vy: 6.5 });
+      rider.y = slope.ground(rider.x, 60) + 5.5;
+      frozen = true;
+    }
+  }
+
+  function read(now: Play) {
+    for (const event of ride.events) {
+      if (event.type === 'land' && event.trick) tell(nameOfTrick(event.trick), `+${event.trick.points}`, true);
+      else if (event.type === 'fall') tell(texts.oops[ride.falls % texts.oops.length]);
+      else if (event.type === 'wobble') tell(texts.shaky);
+      else if (event.type === 'gate' && !event.passed) tell(texts.missed);
+      else if (event.type === 'jump' && command.jump) did?.('jumped');
+    }
+    if (now.news) tell(now.news, '', true);
+    if (!did || !hand.pulled) return;
+    did(ride.rider.air && ride.rider.flight > JUMP ? 'spun' : 'turned');
+    hand.pulled = false;
+  }
 
   return {
-    status,
-    score: signal(null),
-    outcome,
+    status, score, outcome, tension,
     input(event) {
-      if (outcome.value) return;
-      hand.input(event);
-      if (!started && event.type !== 'swipe' && event.phase === 'down') {
-        started = true;
-        status.value = texts.going;
+      if (outcome.peek()) return;
+      if (play) {
+        hand.input(event);
+        return;
+      }
+      if (event.type === 'action' && event.phase === 'down') {
+        const { action } = event;
+        if (action === 'primary') start();
+        else if (action === 'left' || action === 'right') choose(chosen + (action === 'left' ? -1 : 1), hero);
+        else if (action === 'up' || action === 'down') choose(chosen, hero + (action === 'up' ? -1 : 1));
+      } else if (event.type === 'pointer' && event.phase === 'down') {
+        const touched = touchedAt(layout, event.x, event.y);
+        if (touched === 'go') start();
+        else if (touched) choose(chosen + (touched === 'run-' ? -1 : touched === 'run+' ? 1 : 0), hero + (touched === 'hero-' ? -1 : touched === 'hero+' ? 1 : 0));
       }
     },
     update(dt) {
-      if (outcome.value || !started) return;
-      hand.step(command, ride.rider.air);
-      step(ride, command);
-      scene.step(ride, dt);
-      if (ride.finish === null) return;
-      after += dt;
-      if (after > 2) outcome.value = { result: 'finished', message: texts.arrived(texts.seconds(ride.finish)) };
+      if (outcome.peek()) return;
+      clock += dt;
+      banner.age += dt;
+      if (banner.age > 1.5) banner.text = '';
+      if (frozen && !hand.busy && !hand.pulled) return;
+      frozen = false;
+      if (play) {
+        hand.step(command, ride.rider.air);
+        if (command.spin || command.flip) command.grab = false;
+        step(ride, command);
+        play.step(ride);
+        sounds(ride, play);
+        read(play);
+        score.value = play.score(ride);
+        tension.value = clamp(slope.length === Infinity ? play.danger : ride.rider.s / slope.length, 0, 1);
+        ended ??= play.end(ride, saved);
+        if (ended && (left -= DT) <= 0) outcome.value = ended;
+      }
+      scene?.step(ride, dt, play);
     },
+    fit(next) {
+      shape = next;
+      layout = layoutOf(next);
+      flat.fit(next.width, next.height);
+      scene?.eye.fit(next.width, next.height);
+    },
+    field: () => (scene ? scene.eye.field(ride) : flat.field()),
     render(r) {
-      r.text(texts.speed(Math.round(speedOf(ride.rider) * 3.6)), VIEW.width / 2, VIEW.height - 20, 18, r.theme.textInverse, { weight: 'label' });
+      if (!scene) flat.draw(r, ride, run.hour, play, clock);
+      if (!play) drawStation(r, layout, run, runs.length, HEROES[hero].id, missingHero());
+      else {
+        drawRun(r, layout, ride, play, banner);
+        drawThumb(r, hand.ring);
+      }
     },
-    render3d: (r3) => scene.draw(r3, ride),
-    dispose() {
-      hand.release();
-    },
+    ...(solid && { render3d: (r3) => scene!.draw(r3, ride, play, mode) }),
+    dispose: () => hand.release(),
   };
 }
 
-const module: GameModule = { meta, create, scene: FluidRenderer };
+/** A lesson has no goal, and no end. */
+const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
+
+const module: GameModule = {
+  meta, create, scene: FluidRenderer,
+  cover: { area: { x: 0, y: 40, size: 336 }, play({ press, wait }) { press('primary'); wait(3.4); } },
+};
 export default module;

@@ -14,6 +14,22 @@ function beam(o: Sculptor, x0: number, y0: number, z0: number, x1: number, y1: n
   o.box(0, 0, 0, thick, thick, Math.hypot(flat, dy), -Math.atan2(dy, flat));
 }
 
+const PINE = { dark: 0x17544f, light: 0x2b7a62, trunk: 0x6a4a3a };
+export function drawPine(o: Sculptor, x: number, y: number, z: number, size: number, tone: number) {
+  o.at(x, y - 0.3, z, tone * 6.28, size);
+  o.paint(PINE.trunk, 'earth').ring(0.26, 0, 0.2, 1.6, 5);
+  const tiers = 4;
+  for (let i = 0; i < tiers; i++) {
+    const share = i / tiers;
+    const wide = 2.05 * (1 - share * 0.72) * (1 + 0.1 * Math.sin(tone * 40 + i * 2));
+    const low = 1 + i * 1.32;
+    const tall = 2.1 - share * 0.5;
+    const middle = 0.52;
+    o.paint(i % 2 ? PINE.light : PINE.dark, 'leaf').ring(wide, low, wide * middle, low + tall * (1 - middle), 8, 0.3);
+    o.paint(SNOW, 'felt').ring(wide * (middle + 0.14), low + tall * (1 - middle) - 0.12, 0, low + tall, 8, 0.24);
+  }
+}
+
 function drawChalet(o: Sculptor, x: number, y: number, z: number, size: number, turn: number, tone: number, lit: number) {
   const wood = [0xa8663a, 0x8a4f33, 0xb5743f][Math.floor(tone * 3)];
   o.at(x, y, z, turn, size);
@@ -257,6 +273,14 @@ export const MODELS = {
     }
     // It has a scarf, like everybody here.
     o.paint(RED, 'cloth').box(0.6, 1.33, 0, 0.4, 0.16, 0.34, 0, -0.45);
+  }),
+  chalet: once((o) => drawChalet(o, 0, -1, 0, 1, 0, 0.4, 0.3)),
+  pine: once((o) => drawPine(o, 0, 0, 0, 1, 0.3)),
+  /** The best run of the player: snow and frost. */
+  ghost: once((o) => {
+    o.paint(0xdff4ff, 'enamel', 0.45).ball(0, 0.95, 0.05, 0.34).ball(0, 1.45, -0.12, 0.26).ring(0.3, 1.5, 0, 1.95, 7);
+    for (const side of [-0.17, 0.17]) o.box(side, 0.45, 0, 0.18, 0.7, 0.2, 0.25).paint(0x8fd6f4, 'enamel', 0.5).box(side, 0.05, 0, 0.12, 0.05, 1.5).paint(0xdff4ff, 'enamel', 0.45);
+    o.paint(0x6cc6f0, 'enamel', 0.5).box(0, 1.2, 0.35, 0.16, 0.12, 0.7);
   }),
   balloon: once((o) => {
     const [parts, rows] = [16, 7];

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { VIEW } from './controls';
 import { AHEAD } from './land3d';
+import type { Play } from './mode';
 import { createRide, REST, robot, step } from './rules';
 import { createSlope } from './slope';
 import { createScene } from './view3d';
 
+const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 const WORD = '..b.r.x.i.p.u.m.s.c.f.v...';
 
 describe('the budget of a frame', () => {
@@ -18,9 +20,9 @@ describe('the budget of a frame', () => {
     for (let i = 0; i < 60 * 70; i++) {
       robot(ride, command);
       step(ride, command);
-      scene.step(ride, 1 / 60);
+      scene.step(ride, 1 / 60, QUIET);
       if (i % 40) continue;
-      r3.record({ render3d: (r) => scene.draw(r, ride) });
+      r3.record({ render3d: (r) => scene.draw(r, ride, QUIET) });
       const { triangles, drawCalls } = r3.stats();
       // The pieces are made outside the recorder.
       most = Math.max(most, triangles + scene.triangles);

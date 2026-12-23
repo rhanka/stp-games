@@ -27,8 +27,10 @@ export interface Pose {
   /** Of the scarf: places in the world. */
   tail: Float64Array;
   born: boolean;
+  /** At the station, it looks at the player. */
+  greet: boolean;
 }
-export const createPose = (): Pose => ({ crouch: 0.4, lean: 0, twist: 0, arms: 0, grab: 0, breath: 0, roll: 0, turn: 0, pitch: 0, tilt: 0, tail: new Float64Array(SCARF * 3), born: false });
+export const createPose = (): Pose => ({ crouch: 0.4, lean: 0, twist: 0, arms: 0, grab: 0, breath: 0, roll: 0, turn: 0, pitch: 0, tilt: 0, tail: new Float64Array(SCARF * 3), born: false, greet: false });
 
 /** Once per step. */
 export function stepPose(pose: Pose, { rider, slope, finish }: Ride): void {
@@ -39,9 +41,9 @@ export function stepPose(pose: Pose, { rider, slope, finish }: Ride): void {
   pose.crouch = near(pose.crouch, clamp(0.25 + rider.tuck * 0.6 + Math.abs(rider.edge) * 0.32 + bumps - hit - (rider.push > 0.3 ? 0.35 : 0), 0, 1), rider.air ? 5 : 11);
   pose.lean = near(pose.lean, rider.air ? rider.edge * 0.2 : rider.edge * clamp(speed / 13, 0.25, 1) * 0.92, 12);
   pose.twist = near(pose.twist, clamp(rider.skid, -0.9, 0.9), 14);
-  pose.arms = near(pose.arms, rider.air || rider.wobble > 0 || finish !== null ? 1 : 0, 8);
+  pose.arms = near(pose.arms, rider.air || rider.wobble > 0 || finish !== null || (pose.greet && Math.sin(pose.breath * 1.3) > 0.4) ? 1 : 0, 8);
   pose.grab = near(pose.grab, rider.grab, 10);
-  pose.turn = near(pose.turn, rider.back ? Math.PI : 0, 9);
+  pose.turn = near(pose.turn, pose.greet ? 2.75 + 0.25 * Math.sin(pose.breath * 0.9) : rider.back ? Math.PI : 0, 9);
   const [sin, cos] = [Math.sin(rider.heading), Math.cos(rider.heading)];
   if (rider.air) {
     pose.pitch = near(pose.pitch, clamp(rider.vy * 0.035, -0.35, 0.3), 5);
@@ -499,7 +501,7 @@ export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
 }
 
 const [BALL, BALL_DARK] = [paint(0xf4f9ff), paint(0xd4e4f6)];
-const drawBall: Part = (r3) => {
+export const drawBall: Part = (r3) => {
   r3.material('felt');
   r3.sphere(0, 0, 0, 1, BALL);
   for (let i = 0; i < 9; i++) {

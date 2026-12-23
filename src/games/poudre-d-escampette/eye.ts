@@ -22,7 +22,14 @@ export interface Eye extends Camera {
   /** Heading of the look, positive to the right. */
   readonly heading: number;
   readonly dip: number;
-  follow(ride: Ride, dt: number): void;
+  /** `danger`: from 0 to 1, what follows the skier is close. `waiting`: at the station. */
+  follow(ride: Ride, dt: number, danger?: number, waiting?: boolean): void;
+  /** Size of the box of the game. */
+  fit(width: number, height: number): void;
+  /** Outline of the snow where one can ski, in the box. */
+  field(ride: Ride): readonly number[];
+  /** Where a place of the scene is in the box. */
+  seen(x: number, y: number, z: number, out: number[]): void;
   /** `wide` and `high`: size of what is free on the screen, in units of the view. With `calm`, no lean, no opening, no shake. */
   aim(wide: number, high: number, calm: boolean): void;
   shake(amount: number): void;
@@ -33,7 +40,9 @@ export function createEye(ride: Ride): Eye {
   const { rider, slope } = ride;
   let [x, s, y] = [rider.x, rider.s, rider.y];
   let around = 0;
-  let [heading, dip, lean, field, back, up, jolt, clock] = [0, 0.3, 0, FIELD.calm, EYE.back, EYE.up, 0, 0];
+  let [heading, dip, lean, field, back, up, jolt, clock] = [0, Math.atan(slope.plan.steep) * 0.86, 0, FIELD.calm, EYE.back - 1.9, EYE.up - 0.75, 0, 0];
+  const box = { ...VIEW };
+  const spot = [0, 0, 0];
   const place = { x: 0, y: 0, z: 0 };
 
   const eye: Eye = {
@@ -43,7 +52,37 @@ export function createEye(ride: Ride): Eye {
     get z() { return place.z; },
     get heading() { return heading; },
     get dip() { return dip; },
-    follow(now, dt) {
+    fit(width, height) {
+      box.width = width;
+      box.height = height;
+      own.area.width = width;
+      own.area.height = height + 1;
+    },
+    field(now) {
+      const { rider, slope } = now;
+      eye.aim(box.width, box.height, true);
+      // Up to 34 m from the line on each side, as far as the haze: what is out of the box is cut.
+      const outline: number[] = [];
+      const point = [0, 0];
+      const [left, right]: [number[], number[]] = [[], []];
+      for (const ahead of [120, 90, 60, 40, 25, 14, 6]) for (const side of [-1, 1]) {
+        const s = rider.s + ahead;
+        const x = slope.centre(s) + side * 34;
+        eye.seen(x, slope.soil(slope.centre(s), s), -s, point);
+        (side < 0 ? left : right).push(clamp(point[0], 0, box.width), clamp(point[1], 0, box.height));
+      }
+      for (let i = left.length - 2; i >= 0; i -= 2) outline.push(left[i], left[i + 1]);
+      outline.push(...right, box.width, box.height, 0, box.height);
+      return outline;
+    },
+    seen(px, py, pz, out) {
+      const [v, p] = [own.view, own.projection];
+      for (let i = 0; i < 3; i++) spot[i] = v[i] * px + v[4 + i] * py + v[8 + i] * pz + v[12 + i];
+      const w = Math.max(0.01, p[3] * spot[0] + p[7] * spot[1] + p[11] * spot[2] + p[15]);
+      out[0] = (((p[0] * spot[0] + p[4] * spot[1] + p[8] * spot[2] + p[12]) / w + 1) / 2) * box.width;
+      out[1] = ((1 - (p[1] * spot[0] + p[5] * spot[1] + p[9] * spot[2] + p[13]) / w) / 2) * box.height;
+    },
+    follow(now, dt, danger = 0, waiting = false) {
       const { rider } = now;
       const speed = speedOf(rider);
       const line = Math.atan(slope.drift(rider.s + speed * 0.45));
@@ -56,8 +95,8 @@ export function createEye(ride: Ride): Eye {
       y = near(y, ground + (rider.y - ground) * 0.62, rider.air ? 9 : 16, dt);
       const down = (slope.soil(slope.centre(s - 3), s - 3) - slope.soil(slope.centre(s + 15), s + 15)) / 18;
       dip = near(dip, Math.atan(down) * 0.86, 3.2, dt);
-      back = near(back, EYE.back + clamp((speed - 16) * 0.07, -0.6, 1.1) + (rider.air ? 0.9 : 0) + (rider.fall > 0 ? 1.4 : 0), 3.5, dt);
-      up = near(up, EYE.up - rider.tuck * 0.35 + (rider.air ? 0.5 : 0) + (rider.fall > 0 ? 1.2 : 0), 3.5, dt);
+      back = near(back, EYE.back + clamp((speed - 16) * 0.07, -0.6, 1.1) + (rider.air ? 0.9 : 0) + (rider.fall > 0 ? 1.4 : 0) + danger * 4.5 - (waiting ? 1.9 : 0), 3.5, dt);
+      up = near(up, EYE.up - rider.tuck * 0.35 + (rider.air ? 0.5 : 0) + (rider.fall > 0 ? 1.2 : 0) + danger * 1.9 - (waiting ? 0.75 : 0), 3.5, dt);
       lean = near(lean, rider.air ? 0 : rider.edge * clamp(speed / 20, 0, 1) * 5.5 * DEGREES, 5, dt);
       field = near(field, FIELD.calm + (FIELD.fast - FIELD.calm) * clamp((speed - 13) / 16, 0, 1), 2.5, dt);
       // At the finish, it walks around the skier to see the face.
@@ -94,8 +133,8 @@ export function createEye(ride: Ride): Eye {
         own.view[i] = c * a - n * b;
         own.view[i + 1] = n * a + c * b;
       }
-      const boxTall = 2 * Math.atan((Math.tan(tall / 2) * VIEW.height) / high);
-      perspective(own.projection, boxTall, VIEW.width / VIEW.height, NEAR, FAR);
+      const boxTall = 2 * Math.atan((Math.tan(tall / 2) * box.height) / high);
+      perspective(own.projection, boxTall, box.width / box.height, NEAR, FAR);
     },
   };
   return eye;
