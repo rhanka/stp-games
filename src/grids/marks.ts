@@ -1,5 +1,5 @@
 /** The marks of a grid, the same in every game: the cell under the finger, those of a hint, those that cannot stay so. Each has its own shape. */
-import { roundOf } from '../gl/color';
+import { roundOf } from '../gl/options';
 import type { Color, Renderer } from '../gl/types';
 import { drawMarkBox, woodsOf } from '../gl/wood';
 import { SIGNAL } from '../gl3d/places/table';

@@ -2,7 +2,8 @@
  * What the flat boards are made of: a table of planks, frames, hollows, squares of two woods, discs and tiles that stand out. The same things as
  * in the 3D views (src/gl3d/places/table.ts), seen from above. Each one has a light edge above and a dark one below, as the buttons of ivory.ts.
  */
-import { hex, mix, roundOf, withAlpha } from './color';
+import { hex, mix, withAlpha } from './color';
+import { roundOf } from './options';
 import type { Color, Renderer, Theme } from './types';
 
 const BLACK = hex(0x140700);

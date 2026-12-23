@@ -2,7 +2,7 @@
 import type { Rect } from '../core/contract';
 import { tied } from '../core/words';
 import { drawButton, drawUndo, faceOf, IVORY } from '../gl/ivory';
-import { roundOf } from '../gl/color';
+import { roundOf } from '../gl/options';
 import type { Color, Renderer } from '../gl/types';
 import type { Mark } from './progress';
 import { CLOSE, type Layout, stoneRect, VIEW } from './layout';

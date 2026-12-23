@@ -1,5 +1,6 @@
 /** The 2D sheet: the village seen from the sky, with the faces of its cats. */
-import { hex, luminance, mix, roundOf, withAlpha } from '../../gl/color';
+import { hex, luminance, mix, withAlpha } from '../../gl/color';
+import { roundOf } from '../../gl/options';
 import type { Color, Renderer } from '../../gl/types';
 import { woodsOf } from '../../gl/wood';
 import type { Sheet } from '../../grids/game';

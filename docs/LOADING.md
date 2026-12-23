@@ -191,14 +191,14 @@ from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Lin
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 124.3 |
-| The 3D part | 19.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 125.7 |
+| The 3D part | 20.0 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
 | Painted pictures in the evening, with the same boxes and parts | 249.8 |
 | All of them once, with their addresses | 391.3 |
 | Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 32.2 |
-| All the games, with these scripts and the 3D part once | 626.1 |
+| All the games, with these scripts and the 3D part once | 652.0 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -207,31 +207,32 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 29.9 | 18.5 |
-| aligne-4 | 22.5 | 7.4 |
+| a-sa-place | 29.8 | 18.5 |
+| aligne-4 | 20.2 | 7.4 |
 | asteroides | 28.4 | 25.6 |
 | bac-endormi | 40.0; loaded later: 3.7 | 39.4 |
 | bond-par-bond | 24.4 | 12.8 |
-| briques | 11.8 | 9.0 |
-| bulles | 24.1 | 23.1 |
+| briques | 11.7 | 9.0 |
+| bulles | 24.2 | 23.1 |
 | cascade | 10.2 | 7.2 |
 | course | 21.6 | 18.8 |
-| cube | 30.2 | 24.3 |
-| dames | 30.6 | 12.9 |
-| demineur | 11.1 | 8.0 |
+| cube | 30.1 | 24.3 |
+| dames | 31.2 | 13.0 |
+| demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.1 | 13.5 |
-| echecs | 38.3; its part: `apprendre` 10.0 | 20.6 |
-| ecris-et-hop | 36.1 | 23.1 |
+| echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
+| ecris-et-hop | 36.0 | 23.1 |
 | envahisseurs | 26.2 | 23.4 |
 | flipper | 38.8; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 15.0 | 32.4 |
 | jardin-des-nombres | 8.4 | 5.3 |
 | labyrinthe | 18.8 | 14.7 |
 | mahjong | 17.2 | 15.3 |
 | mot-mystere | 33.3 | 29.6 |
-| paires | 32.8 | 12.5 |
-| petit-saut | 75.4, for a limit of 80 | 71.2 |
-| reversi | 25.5 | 8.8 |
+| paires | 30.5 | 12.5 |
+| petit-saut | 75.5, for a limit of 80 | 71.2 |
+| reversi | 23.3 | 8.8 |
 | serpent | 9.0 | 5.9 |
-| solitaire | 40.0 | 18.8 |
-| sudoku | 16.1 | 13.0 |
+| solitaire | 37.7 | 18.7 |
+| sudoku | 16.0 | 13.0 |
+| un-chat-par-jardin | 35.6 | 25.0 |
 | verger | 19.8 | 17.2 |

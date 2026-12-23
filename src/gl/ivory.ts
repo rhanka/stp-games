@@ -1,6 +1,7 @@
 /** The buttons of a canvas: the pieces of ivory and of brass that the page lays around the board, drawn in 2D. The same one takes a move back in every game. */
 import { spoken } from '../core/i18n';
-import { hex, mix, roundOf, withAlpha } from './color';
+import { hex, mix, withAlpha } from './color';
+import { roundOf } from './options';
 import type { Color, Renderer, Theme } from './types';
 
 /** The values of src/shell/theme/games.css, which a canvas does not read: ivory.test.ts compares them. */
