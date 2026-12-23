@@ -1,7 +1,7 @@
 # Games of tiles
 
 The engine of the family "Sliding, pushing and tipping": levels one after the other on a small board of tiles, no clock, no chance. It is in `src/tiles/`; the
-games that use it are `caisses-au-quai` and `sur-la-glace`. A game gives its rules, its levels, its texts and its two views. The engine does the rest.
+games that use it are `caisses-au-quai`, `sur-la-glace` and `bloc-qui-roule`. A game gives its rules, its levels, its texts and its two views. The engine does the rest.
 
 ## What the engine does
 
