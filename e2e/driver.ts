@@ -1,5 +1,6 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
 import { SETTLE_MS } from '../src/shell/settle';
@@ -288,7 +289,8 @@ export class Driver {
 
   /** Repeats a move until the round ends. */
   async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
-    await playUntilEnd(move, { ...times, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
+    const clock = await gameClock(this.page);
+    await playUntilEnd(move, { ...times, clock, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }
 
   /**
