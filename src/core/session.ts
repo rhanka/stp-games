@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
+import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -102,6 +102,8 @@ export interface Session {
   resume(): void;
   /** Pauses the round until `block(null)`, which leaves it paused. */
   block(reason: string | null): void;
+  /** Gives its box to the game, and to those that follow: src/shell/GameCanvas.tsx. */
+  fit(shape: GameShape): void;
   input(event: InputEvent): void;
   /** Turns the view of a game that has one. */
   turn(event: ViewEvent): void;
@@ -144,6 +146,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let unseen = false; // steps that nobody sees make no sound
   /** For a game of one hand: the finger that is down, at its latest place. */
   let finger: { x: number; y: number } | null = null;
+  let shape: GameShape | null = null; // the last one that the page gave
   /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
   let touchOver = false;
 
@@ -229,6 +232,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       }),
     });
     current = game;
+    if (shape) game.fit?.(shape);
     finger = null;
     touchOver = false;
     return game;
@@ -320,6 +324,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     resume() {
       if (current && blocked.peek() === null && state.peek().phase === 'paused') state.value = { phase: 'playing', game: current };
+    },
+    fit(next) {
+      shape = next;
+      guard(() => current?.fit?.(next));
     },
     input(event) {
       if (state.peek().phase !== 'playing') return;

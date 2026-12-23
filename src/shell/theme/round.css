@@ -226,14 +226,33 @@ button.g-capsule {
   align-content: start;
 }
 
+/* A game that has the whole stage of a screen held flat: the bar lies over its upper corners, with the capsule under the pause, then the message.
+   That of a lesson stays above. The places on the stage are those of `placeWide`, in placeBoard.ts. */
+.play-body:not(.play-lesson):has(.stage-wide) .play-bar {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+}
+
+.play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+  position: absolute;
+  top: calc(max(.75rem, env(safe-area-inset-top)) + 3.5rem);
+}
+
+.stage-wide .stage-message {
+  --g-fall: -.5rem;
+  align-content: start;
+  justify-items: start;
+}
+
 /* The button of the view is beside it on a phone: two lines still hold the longest message. */
-.stage-hands .stage-message .g-long,
-.stage-hands .stage-message .g-more {
+:is(.stage-hands, .stage-wide) .stage-message .g-long,
+:is(.stage-hands, .stage-wide) .stage-message .g-more {
   padding-inline: .5rem;
   font-size: .875rem;
 }
 
-.stage-hands .stage-message .g-more {
+:is(.stage-hands, .stage-wide) .stage-message .g-more {
   padding-inline: 0;
 }
 

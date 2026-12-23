@@ -38,6 +38,7 @@ export interface GameMeta {
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
+  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high in logical units; needs `fit` and `field`: docs/WIDE_SCREENS.md
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
@@ -87,6 +88,16 @@ export interface GameContext {
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
+/** The box of a game now, in logical units. */
+export interface GameShape {
+  readonly width: number;
+  readonly height: number;
+  /** The whole stage of a screen held flat, for a game with `meta.wide`. False: the box is `meta.view`. */
+  readonly wide: boolean;
+  /** How far down the pieces of the page go in the corners of a wide box: pause, score and message at the left, help and view at the right. */
+  readonly over: { readonly left: number; readonly right: number };
+}
+
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`, called only while 3D is shown. */
 export interface GameView {
   readonly shown: ReadonlySignal<ShownView>;
@@ -110,6 +121,8 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never the answer
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
+  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture

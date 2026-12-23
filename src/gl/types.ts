@@ -73,7 +73,7 @@ export interface TextOptions {
  */
 export interface Renderer {
   readonly theme: Theme;
-  /** Logical size, equal to `meta.view`. */
+  /** Logical size of the box: `meta.view`, or the stage of a screen held flat for a game with `meta.wide`. */
   readonly width: number;
   readonly height: number;
   /** True when the player asked for reduced motion: draw the end state of animations. */
