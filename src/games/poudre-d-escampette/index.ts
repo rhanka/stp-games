@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
+import { box } from './box';
 import { createHand, VIEW } from './controls';
 import { createFlat } from './flat';
 import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
@@ -232,6 +233,6 @@ const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', 
 
 const module: GameModule = {
   meta, create, scene: FluidRenderer,
-  cover: { area: { x: 0, y: 40, size: 336 }, play({ press, wait }) { press('primary'); wait(3.4); } },
+  cover: { box, area: { x: 0, y: 40, size: 336 }, play({ press, wait }) { press('primary'); wait(3.4); } },
 };
 export default module;

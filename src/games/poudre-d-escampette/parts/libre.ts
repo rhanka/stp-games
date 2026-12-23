@@ -10,7 +10,7 @@ import { texts } from '../words';
 import { MODELS } from '../works3d';
 
 /** Metres per second of the ball at the start, then what the first kilometre adds. Each one adds a little more than the one before. */
-const PACE: Readonly<Record<Level, readonly [number, number]>> = { facile: [12.5, 1.6], moyen: [15, 2.2], difficile: [17, 2.8] };
+const PACE: Readonly<Record<Level, readonly [number, number]>> = { facile: [12.5, 1.6], moyen: [15, 2.2], difficile: [16, 2.4] };
 const GROWS = 0.2;
 /** Faster than any skier: the ride always has an end. */
 const FASTEST = 36;

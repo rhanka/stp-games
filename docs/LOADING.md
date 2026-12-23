@@ -231,7 +231,7 @@ The games below are without the 3D part.
 | mot-mystere | 33.3 | 29.6 |
 | paires | 30.5 | 12.5 |
 | petit-saut | 75.5, for a limit of 80 | 71.2 |
-| poudre-d-escampette | 38.6; its parts: `descente` 4.1, `jour` 3.6, `libre` 4.4 | 31.1 |
+| poudre-d-escampette | 39.6; its parts: `descente` 4.2, `jour` 3.6, `libre` 4.5 | 32.1 |
 | reversi | 23.3 | 8.8 |
 | serpent | 9.0 | 5.9 |
 | solitaire | 37.7 | 18.7 |

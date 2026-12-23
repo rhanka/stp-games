@@ -139,13 +139,15 @@ export interface Banner { text: string; more: string; age: number; gold: boolean
 /** A banner comes in three sizes, and a long one is smaller by whole steps: a new size at each frame would make the renderer draw every letter again. */
 const [GROWTH, STEP] = [0.25, 4];
 
-export function drawRun(r: Renderer, { width, middle, bottom, top, unit: z }: Layout, ride: Ride, play: Play, banner: Banner): void {
+export function drawRun(r: Renderer, { wide: flat, width, middle, bottom, top, unit: z }: Layout, ride: Ride, play: Play, banner: Banner): void {
   const room = Math.max(116 * z, r.measureText(play.small, 14 * z, { weight: 'label' }) + 26 * z);
   r.rect(middle - room / 2, top - 6 * z, room, 53 * z, PANEL, { radius: 16 * z });
   r.text(play.large, middle, top + 13 * z, 26 * z, WHITE, { weight: 'title' });
   r.text(play.small, middle, top + 35 * z, 14 * z, WHITE, { weight: 'label' });
-  r.rect(middle - 50 * z, bottom - 34 * z, 100 * z, 28 * z, PANEL, { radius: 14 * z });
-  r.text(texts.speed(Math.round(speedOf(ride.rider) * 3.6)), middle, bottom - 20 * z, 17 * z, WHITE, { weight: 'title' });
+  // On a flat screen the skier is at the foot of the picture: the speed goes beside it.
+  const side = flat ? width - 64 * z : middle;
+  r.rect(side - 50 * z, bottom - 34 * z, 100 * z, 28 * z, PANEL, { radius: 14 * z });
+  r.text(texts.speed(Math.round(speedOf(ride.rider) * 3.6)), side, bottom - 20 * z, 17 * z, WHITE, { weight: 'title' });
   // The way that is left, along the side, with the best run of the player.
   const { slope: { length }, rider } = ride;
   if (length !== Infinity) {

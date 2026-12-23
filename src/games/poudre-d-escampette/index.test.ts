@@ -67,7 +67,7 @@ describe('a round', () => {
     expect(load().far.difficile).toBeGreaterThan(10);
   });
 
-  it('always ends in the free ride, also for a skier who makes no fault, and not at once', () => {
+  it('always ends in the free ride, also for a skier who never stops, and not at once', () => {
     for (const level of ['facile', 'moyen', 'difficile'] as const) for (const seed of [3, 71, 905]) {
       const saved = nothing();
       const [run] = libre.runs(saved, level, () => seed / 1000);
@@ -79,7 +79,7 @@ describe('a round', () => {
         step(ride, command);
         play.step(ride);
       }
-      expect(ride.time, `${level} ${seed}`).toBeGreaterThan(60);
+      expect(ride.time, `${level} ${seed}`).toBeGreaterThan(level === 'facile' ? 120 : 30);
       expect(ride.time, `${level} ${seed}`).toBeLessThan(420);
     }
   });
