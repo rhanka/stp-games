@@ -97,7 +97,7 @@ it('keeps the numbers of a line on their plate, however many they are', () => {
 });
 
 it('tells a line that follows its numbers by a mark too, not by its colour alone', () => {
-  // The third row of the house is whole; without its last tile, nothing is right.
+  // The last tile of the third row of the house makes two lines right: the row, and the last column, which asks for one tile.
   const drawn = (tiles: string) => openGrid(module, {}, { prepared: `s1|${'.'.repeat(10)}${tiles}${'.'.repeat(10)}` });
   const [right, open] = [drawn('11111'), drawn('1111.')];
   const strokes = (round: GameInstance) => {
@@ -105,7 +105,7 @@ it('tells a line that follows its numbers by a mark too, not by its colour alone
     round.render(r);
     return r.calls.filter(({ method }) => method === 'line').length;
   };
-  expect(strokes(right) - strokes(open)).toBe(2);
+  expect(strokes(right) - strokes(open)).toBe(2 * 2);
 });
 
 it('lays tiles that stand out on the mortar, whatever their colour', () => {
