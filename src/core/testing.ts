@@ -50,6 +50,8 @@ export const testTheme: Theme = {
     hex(0x59a14f), hex(0xedc948), hex(0xb07aa1), hex(0xff9da7),
   ],
   fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
 /** A colour given in OKLCH, as the dark theme is written. */
@@ -176,7 +178,7 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
-      return [...value].length * size * (options?.weight === 'bold' ? 0.6 : 0.55);
+      return [...value].length * size * ((options?.weight ?? 'normal') === 'normal' ? 0.55 : 0.6);
     },
     texts: () => calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : [])),
     reset() {

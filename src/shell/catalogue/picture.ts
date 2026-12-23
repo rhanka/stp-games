@@ -10,9 +10,12 @@ export type Mark =
   | ['o', cx: number, cy: number, radius: number, Paint, stroke?: number]
   | ['l', x1: number, y1: number, x2: number, y2: number, width: number, Paint]
   | ['p', points: number[], Paint]
-  | ['t', value: string, x: number, y: number, size: number, Paint, align?: Align | 0, baseline?: Baseline | 0, bold?: 1];
+  | ['t', value: string, x: number, y: number, size: number, Paint, align?: Align | 0, baseline?: Baseline | 0, weight?: 0 | 1 | 2 | 3];
 type Align = 'left' | 'right';
 type Baseline = 'top' | 'bottom';
+
+/** The number of a weight in a mark. */
+export const WEIGHTS = ['normal', 'bold', 'label', 'title'] as const;
 
 export interface Picture {
   view: { width: number; height: number };
@@ -41,7 +44,7 @@ export function drawPicture(r: Renderer, { colors, marks, darkMarks }: Picture, 
       case 'p': r.poly(mark[1], palette[mark[2]]); break;
       case 't':
         r.text(mark[1], mark[2], mark[3], mark[4], palette[mark[5]], {
-          align: mark[6] || 'center', baseline: mark[7] || 'middle', weight: mark[8] ? 'bold' : 'normal',
+          align: mark[6] || 'center', baseline: mark[7] || 'middle', weight: WEIGHTS[mark[8] ?? 0],
         });
     }
   }

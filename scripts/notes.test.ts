@@ -40,16 +40,25 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
   expect(existsSync(output)).toBe(false);
 });
 
-/** What the lines that wait for a version number are about, next-<id>.md: a game, or a directory of the shell. */
+/** What waits for a version number: next-<id>.md for a new game or a directory of the shell, next-<name>.md for a change of games that are named in its first line. */
 const waiting = (file: string) => /^next-(.+)\.md$/.exec(file)?.[1];
+
+/** Titles of the games, as their texts write them. */
+const titles = readdirSync(join(root, 'src/games')).flatMap((id) => {
+  const file = join(root, 'src/games', id, 'texts.ts');
+  return existsSync(file) ? /^ +title: '([^']+)'/m.exec(readFileSync(file, 'utf8'))?.slice(1) ?? [] : [];
+});
 
 it('the lines that wait for a version number are ready to take one, and are never released without it', () => {
   for (const file of readdirSync(releases)) {
-    const id = waiting(file);
-    if (!id) continue;
-    expect(['src/games', 'src/shell'].some((home) => existsSync(join(root, home, id))), file).toBe(true);
-    expect(() => read(readFileSync(join(releases, file), 'utf8')), file).not.toThrow();
-    expect(() => readNotes(releases, `next-${id}`), file).toThrow('Not a version');
+    const name = waiting(file);
+    if (!name) continue;
+    expect(name, file).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    const lines = readFileSync(join(releases, file), 'utf8');
+    expect(() => read(lines), file).not.toThrow();
+    const [change] = lines.split('\n');
+    expect(['src/games', 'src/shell'].some((home) => existsSync(join(root, home, name))) || titles.some((title) => change.includes(title)), file).toBe(true);
+    expect(() => readNotes(releases, `next-${name}`), file).toThrow('Not a version');
   }
 });
 

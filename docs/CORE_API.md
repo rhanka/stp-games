@@ -234,6 +234,8 @@ input(event) {
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept
   for the next ones once 30 more frames have been slower than 20 ms than not. So a good device that had a bad start begins the next
   round at the level it had.
+- Pictures never run late behind the game: while three frames of a scene are sent and not finished, the loop of a round updates the game and leaves the
+  picture out. The time between two pictures is then what they really cost, and the quality goes down when it must. A good device has one or two on the way.
 - A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing
   in it moves for nothing.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.

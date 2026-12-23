@@ -11,10 +11,10 @@ import type { Gifts } from './gifts';
 import { MISSION_HEIGHT, MISSION_ROWS, STRIP, VIEW } from './layout';
 import { isDone, missionOf, SHOWN } from './missions';
 import { PATH, PRINTS, stepsDone } from './path';
+import { drawBar, drawFocus, drawPiece, drawTable, LABEL_LEFT, LABEL_RIGHT, piecesOf, TITLE } from './pieces';
 import type { Progress } from './progress';
 import { nameOf, type Texts } from './texts';
 import { createTones, type Tones } from './tones';
-import { BOLD } from './view';
 import { WORLDS } from './worlds';
 
 /** Metres between two stones. */
@@ -27,12 +27,8 @@ const placeZ = (step: number) => Math.sin(step * 0.95) * 0.42;
 /** World of a stone. */
 const worldAt = (step: number) => Math.min(WORLDS.length - 1, Math.max(0, Math.floor((step / PATH.length) * WORLDS.length)));
 
-const CARD = { radius: 11 };
-const EDGE = { radius: 11, stroke: 1.5 };
-const FOCUS = { radius: 13, stroke: 3 };
-const BAR = { radius: 3 };
 const RING = { stroke: 2.5 };
-const RIGHT = { weight: 'bold', align: 'right' } as const;
+const THIN = { stroke: 1.5 };
 const LEFT = { align: 'left' } as const;
 
 /** Two feet, for the footprints. */
@@ -130,7 +126,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
         if (step < -1 || step >= PATH.length) continue;
         const z = placeZ(step);
         const open = step < done;
-        const stone = step === done ? r3.theme.accent : open ? tones[worldAt(step)].specks.star : ground.path.base;
+        const stone = step === done ? piecesOf(r3.theme).gold : open ? tones[worldAt(step)].specks.star : ground.path.base;
         r3.cylinder(x, 0.03, z, 0.46, 0.06, ground.path.side);
         r3.cylinder(x, 0.065, z, 0.38, 0.05, stone);
         // Pebbles towards the next stone.
@@ -138,7 +134,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
           for (let i = 1; i <= PEBBLES; i++) {
             const t = 0.3 + (0.4 * (i - 1)) / (PEBBLES - 1);
             const full = step + 1 < done || (step + 1 === done && i <= Math.floor(share * (PEBBLES + 0.001)));
-            r3.cylinder(x + STEP * t, 0.02, placeZ(step) + (placeZ(step + 1) - placeZ(step)) * t + (i % 2 === 0 ? 0.06 : -0.06), 0.055, 0.04, full ? r3.theme.accent : ground.path.side);
+            r3.cylinder(x + STEP * t, 0.02, placeZ(step) + (placeZ(step + 1) - placeZ(step)) * t + (i % 2 === 0 ? 0.06 : -0.06), 0.055, 0.04, full ? piecesOf(r3.theme).gold : ground.path.side);
           }
         }
         r3.push();
@@ -172,50 +168,49 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
           for (let i = 1; i <= PEBBLES; i++) {
             const t = 0.32 + (0.36 * (i - 1)) / (PEBBLES - 1);
             const full = step + 1 < done || (step + 1 === done && i <= Math.floor(share * (PEBBLES + 0.001)));
-            r.circle(x + wide * t, y + (ahead - y) * t, 3, full ? r.theme.accent : ground.path.side);
+            r.circle(x + wide * t, y + (ahead - y) * t, 3, full ? piecesOf(r.theme).gold : ground.path.side);
           }
         }
         r.circle(x, y, 20, ground.path.side);
-        r.circle(x, y, 16.5, step === done ? r.theme.accent : open ? specks.star : ground.path.base);
+        r.circle(x, y, 16.5, step === done ? piecesOf(r.theme).gold : open ? specks.star : ground.path.base);
         if (step === done - 1) drawHero(x, y + 5, 5);
         else if (step >= 0) gifts.draw(r, step, open || step === done, x, y + 5, 4.4, r.reducedMotion ? 0 : now);
       }
     },
     drawOver(r) {
-      const { theme: colors } = r;
-      r.text(title, VIEW.width / 2, 31, r.measureText(title, 19, BOLD) > VIEW.width - 60 ? 16 : 19, colors.text, BOLD);
-      r.text(line, 34, 55, 14.5, colors.textSecondary, LEFT);
+      const pieces = piecesOf(r.theme);
+      r.text(title, VIEW.width / 2, 30, r.measureText(title, 20, TITLE) > VIEW.width - 60 ? 16 : 20, pieces.text, TITLE);
+      r.text(line, 36, 54, 14.5, pieces.soft, LEFT);
       if (next) {
-        r.text(left, VIEW.width - 52, 55, 14.5, colors.text, RIGHT);
-        drawPrint(r, VIEW.width - 40, 55, colors.text);
+        r.text(left, VIEW.width - 54, 54, 15, pieces.text, LABEL_RIGHT);
+        drawPrint(r, VIEW.width - 42, 54, pieces.text);
       }
-      r.rect(34, 71, VIEW.width - 68, 8, colors.border, BAR);
-      r.rect(34, 71, Math.max(8, (VIEW.width - 68) * share), 8, colors.accent, BAR);
-      r.rect(0, STRIP.y + STRIP.height, VIEW.width, 474 - STRIP.y - STRIP.height, colors.surface);
+      drawBar(r, 36, 68, VIEW.width - 72, share);
+      drawTable(r, STRIP.y + STRIP.height, VIEW.width, VIEW.height);
       for (let place = 0; place < SHOWN; place++) {
-        const { x, y, width, height } = MISSION_ROWS[place];
+        const box = MISSION_ROWS[place];
+        const { x, y, width } = box;
         const row = rows[place];
-        r.rect(x, y, width, height, colors.raised, CARD);
-        r.rect(x, y, width, height, row.done ? colors.success : colors.border, EDGE);
-        if (place === page.focus) r.rect(x - 2, y - 2, width + 4, height + 4, colors.accent, FOCUS);
-        r.text(row.name, x + 11, y + 15, 14.5, colors.text, LEFT);
-        r.rect(x + 11, y + 29, 150, 6, colors.border, BAR);
-        if (row.share > 0) r.rect(x + 11, y + 29, Math.max(6, 150 * row.share), 6, row.done ? colors.success : colors.accent, BAR);
-        r.text(row.count, x + 170, y + 32, 13.5, colors.textSecondary, LEFT);
-        r.text(gain, x + 244, y + 32, 13.5, colors.textSecondary, RIGHT);
-        drawPrint(r, x + 255, y + 33, colors.textSecondary);
+        if (place === page.focus) drawFocus(r, box);
+        const middle = drawPiece(r, box, 'ivory', false, 3, 11);
+        r.text(row.name, x + 12, y + 13.5, 14.5, pieces.text, LEFT);
+        drawBar(r, x + 12, y + 26.5, 150, row.share, row.done);
+        r.text(row.count, x + 170, y + 30.5, 14, pieces.text, LABEL_LEFT);
+        r.text(gain, x + 246, y + 30.5, 14, pieces.soft, LABEL_RIGHT);
+        drawPrint(r, x + 257, y + 31.5, pieces.soft);
         const cx = x + width - 25;
-        const cy = y + height / 2;
         if (row.done) {
-          r.circle(cx, cy, 13, colors.success);
-          r.line(cx - 6, cy, cx - 1.5, cy + 5, 3, colors.raised);
-          r.line(cx - 1.5, cy + 5, cx + 6.5, cy - 5, 3, colors.raised);
+          r.circle(cx, middle, 13, pieces.success);
+          r.line(cx - 6, middle, cx - 1.5, middle + 5, 3, pieces.line);
+          r.line(cx - 1.5, middle + 5, cx + 6.5, middle - 5, 3, pieces.line);
         } else {
-          // Another one: a ring with the head of an arrow.
-          r.circle(cx, cy, 16, colors.surface);
-          r.circle(cx, cy, 8, colors.text, RING);
-          r.rect(cx + 2, cy - 11, 9, 8, colors.surface);
-          r.poly(HEADS[place], colors.text);
+          // Another one: a counter of its own, with a ring and the head of an arrow.
+          r.circle(cx, middle + 2, 16, pieces.edge);
+          r.circle(cx, middle - 1, 16, pieces.plain);
+          r.circle(cx, middle - 1, 16, pieces.ring, THIN);
+          r.circle(cx, middle - 1, 8, pieces.text, RING);
+          r.rect(cx + 2, middle - 11, 8, 7, pieces.plain);
+          r.poly(HEADS[place], pieces.text);
         }
       }
     },
@@ -225,6 +220,6 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
 
 const HEADS = MISSION_ROWS.map(({ x, y, width }) => {
   const cx = x + width - 25;
-  const cy = y + (MISSION_HEIGHT - 3) / 2;
-  return [cx + 0.5, cy - 13, cx + 0.5, cy - 3, cx + 7.5, cy - 8];
+  const cy = y + (MISSION_HEIGHT - 6) / 2 - 1;
+  return [cx + 0.5, cy - 12, cx + 0.5, cy - 3, cx + 7, cy - 7.5];
 });

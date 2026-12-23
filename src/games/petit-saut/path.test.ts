@@ -94,7 +94,7 @@ describe('what is counted of an outing', () => {
       const most = noFeats();
       for (const seed of SEEDS) {
         const { game, feats } = outing(seed, world, 0);
-        expect(feats).toMatchObject({ row: game.best, springs: game.tally.springs, lanterns: game.tally.lanterns });
+        expect(feats).toMatchObject({ row: game.best, springs: game.tally.springs, lanterns: game.tally.lanterns - game.tally.sky, sky: game.tally.sky });
         expect(feats.run).toBeLessThanOrEqual(game.best);
         expect(feats.rivers).toBeLessThanOrEqual(feats.run);
         for (const id of FEAT_IDS) most[id] = Math.max(most[id], feats[id]);
@@ -143,7 +143,7 @@ describe('an outing', () => {
   it('tells at once what is won, keeps it, and says at the end what comes next', () => {
     const { meta, create } = module;
     const told = new Set<string>();
-    for (let seed = 1; seed <= 40 && told.size < 3; seed++) {
+    for (let seed = 1; seed <= 120 && told.size < 3; seed++) {
       const game = create(createTestContext({ seed, meta, options: { rythme: 'vif' } }));
       for (let i = 0; i < 300 && !game.outcome.value; i++) {
         press(game, i % 5 === 4 ? (i % 60 < 30 ? 'left' : 'right') : 'up');

@@ -6,7 +6,7 @@ import pictures from 'virtual:pictures';
 import spare from 'virtual:spare-pictures';
 import type { GameModule } from '../../core/contract';
 import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
-import type { Renderer, Theme } from '../../gl/types';
+import type { Renderer, TextOptions, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
@@ -53,7 +53,7 @@ it('completes the card of an older game with the shared file, which describes on
 
 it('reads the same colours as a browser in the style sheet, and stops on what it cannot read', () => {
   // testTheme was read in a browser. Its accent is outside sRGB: ways to bring it back differ by a few steps of 1/255.
-  const flat = ({ dark: _, fontFamily: __, pieces, ...colours }: Theme) => [...Object.values(colours), ...pieces].flat() as number[];
+  const flat = ({ dark: _, fontFamily: __, titleFamily: ___, labelFamily: ____, pieces, ...colours }: Theme) => [...Object.values(colours), ...pieces].flat() as number[];
   const [read, expected] = [flat(light), flat(testTheme)];
   expect(read).toHaveLength(expected.length);
   read.forEach((channel, index) => expect(Math.abs(channel - expected[index])).toBeLessThan(4 / 255));
@@ -93,7 +93,7 @@ const same = (a: ReturnType<typeof read>, b: ReturnType<typeof read>) =>
 
 function callsOf(view: { width: number; height: number }, theme: Theme, draw: (r: Renderer) => void) {
   const recorder = createRecordingRenderer(view);
-  draw(Object.assign(recorder, { theme, measureText: (text: string, size: number, options?: { weight?: 'normal' | 'bold' }) => estimateWidth(text, size, options?.weight) }));
+  draw(Object.assign(recorder, { theme, measureText: (text: string, size: number, options?: Pick<TextOptions, 'weight'>) => estimateWidth(text, size, options?.weight) }));
   return recorder.calls;
 }
 

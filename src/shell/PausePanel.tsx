@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
 import { rulesFor } from '../core/words';
@@ -23,7 +23,8 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
+  // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
+  useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
   return (
     <>
       <div class="g-veil" />

@@ -1,4 +1,5 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
+import type { GameInstance } from '../core/contract';
 
 /** Milliseconds that a message stays, and what a long one gets. */
 export const READ = 3400;
@@ -7,12 +8,20 @@ export const READ_LONG = 6000;
 const LONG = 40;
 /** Letters that two lines hold on the narrowest phone, in the smaller writing of a long message. */
 export const TWO_LINES = 66;
+/** Letters that one of them holds on a phone of 320 px. */
+export const LINE = 36;
 
 /** What a game says, and who plays, when it has turns. */
 export interface Told {
   readonly status: string;
   readonly hint: string;
   readonly turn?: 0 | 1;
+}
+
+/** What the page shows of it. What the scene writes itself, or the capsule as the step of the round, stays in the hidden status only: nothing is written twice. */
+export function toldBy({ status, hint, turn, written, chapter }: Pick<GameInstance, 'status' | 'hint' | 'turn' | 'written' | 'chapter'>): Told {
+  const elsewhere = written?.value || (chapter && status.value.startsWith(chapter.value.name));
+  return { status: elsewhere ? '' : status.value, hint: hint?.value ?? '', turn: turn?.value };
 }
 
 export interface RoundMessage {
@@ -30,9 +39,12 @@ export interface RoundMessage {
 
 const lettersOf = ({ status, hint }: Told) => [...status, ...hint].length;
 
-/** What is read at once. A help that does not fit under the sentence comes after it: a message never takes a third line, over the board. */
+/**
+ * What is read at once. A sentence and its help have a line each, one under the other: they say two things, and never run into one another.
+ * When one of them is longer than its line, the help comes after the sentence: a message never takes a third line, over the board.
+ */
 const partsOf = (told: Told): readonly Told[] =>
-  (told.status && told.hint && lettersOf(told) > TWO_LINES ? [{ ...told, hint: '' }, { ...told, status: '' }] : [told]);
+  (told.status && told.hint && Math.max([...told.status].length, [...told.hint].length) > LINE ? [{ ...told, hint: '' }, { ...told, status: '' }] : [told]);
 
 /** Two sentences that differ only by their numbers say the same thing: a count that goes down is not news. */
 const kindOf = ({ status, hint }: Told) => `${status}\n${hint}`.replace(/\d+/g, '#');

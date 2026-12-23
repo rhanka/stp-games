@@ -201,7 +201,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     });
 
     // Frames run only while playing; otherwise the last one stays on screen.
-    const stopFrames = followSession(session, draw);
+    const stopFrames = followSession(session, draw, () => shown.renderer.ready());
     const stopFocus = effect(() => {
       if (session.state.value.phase !== 'playing') return;
       // On the next frame, once the pause panel is gone and the canvas can take the focus.
