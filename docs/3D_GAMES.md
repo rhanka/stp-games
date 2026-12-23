@@ -242,7 +242,7 @@ reads its layout from a variable, takes `FLIGHT` = 0.3 in 3D, calls `view.advanc
 ![On the left, four ribbons of cards fly from the shelf; on the right, four fans lie open on the mat](design/3d/solitaire-win.jpg)
 
 A fan: 13 cards on a circle of radius 1.25 around (±1.88, z), z = 3.6 for the reds and 7.6 for the blacks, from -54° by steps of 9°, the whole leaning by 26°; each
-card 0.03 above the last. It is finished 0.73 s after the win, inside the 1.3 s of today: rest and end panel come after. No shower of bouncing cards: that picture
+card 0.03 above the last. It is finished 0.8 s after the win, inside the 1.3 s of today: rest and end panel come after. No shower of bouncing cards: that picture
 belongs to a well-known product.
 
 **Into 2D and back:** the clock of section 2.4 of the direction. Places go from one layout to the other in a straight line, tilts and heights go to 0, the shelf
