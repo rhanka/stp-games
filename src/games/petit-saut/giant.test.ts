@@ -79,41 +79,40 @@ describe('the seed', () => {
 });
 
 describe('a giant', () => {
-  it.each(['calme', 'vif'] as const)('lasts about ten seconds, clears its rows, is never stopped, and gets small where one can go on: %s', (pace) => {
-    for (const { id } of WORLDS) {
-      let tossed = 0;
-      for (let seed = 1; seed <= 60; seed++) {
-        const world = grown(seed, id, pace);
-        const start = world.time;
-        const { row: from } = world.hog;
-        let landings = world.tally.landings;
-        shrink(world, seed, () => {
-          expect(world.end).toBeNull();
-          if (!world.giant || world.giant.leaving || world.tally.landings === landings) return;
-          landings = world.tally.landings;
-          const row = world.rows[world.hog.row];
-          if (row.kind === 'meadow') expect(row.blocks.every((block) => block === 0)).toBe(true);
-          if (row.kind === 'path') expect(row.items.map((item) => itemX(row, item, world.time)).filter((x) => x > -1 && x < COLUMNS)).toEqual([]);
-        });
-        expect(world.time - start).toBeGreaterThan(GIANT.time - 0.1);
-        expect(world.time - start).toBeLessThan(GIANT.time + GIANT.hop * 2 + GIANT.leap + 0.1);
-        expect(world.best).toBeGreaterThan(from + 3);
-        tossed += world.tally.tossed;
-        expect(world.tally.tossed, `${id} ${seed}`).toBeGreaterThan(0);
+  // Each world on its own: all of them together would be long for one test.
+  it.each(WORLDS.flatMap(({ id }) => [[id, 'calme'], [id, 'vif']] as const))('lasts about ten seconds, clears its rows, is never stopped, and gets small where one can go on: %s, %s', (id, pace) => {
+    let tossed = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const world = grown(seed, id, pace);
+      const start = world.time;
+      const { row: from } = world.hog;
+      let landings = world.tally.landings;
+      shrink(world, seed, () => {
+        expect(world.end).toBeNull();
+        if (!world.giant || world.giant.leaving || world.tally.landings === landings) return;
+        landings = world.tally.landings;
+        const row = world.rows[world.hog.row];
+        if (row.kind === 'meadow') expect(row.blocks.every((block) => block === 0)).toBe(true);
+        if (row.kind === 'path') expect(row.items.map((item) => itemX(row, item, world.time)).filter((x) => x > -1 && x < COLUMNS)).toEqual([]);
+      });
+      expect(world.time - start).toBeGreaterThan(GIANT.time - 0.1);
+      expect(world.time - start).toBeLessThan(GIANT.time + GIANT.hop * 2 + GIANT.leap + 0.1);
+      expect(world.best).toBeGreaterThan(from + 3);
+      tossed += world.tally.tossed;
+      expect(world.tally.tossed, `${id} ${seed}`).toBeGreaterThan(0);
 
-        const { row: at, x } = world.hog;
-        const row = world.rows[at] as Meadow;
-        expect(row.kind, `${id} ${seed}`).toBe('meadow');
-        expect(row.blocks[x]).toBe(0);
-        const lanes: Lane[] = [];
-        for (let i = at + 1; world.rows[i].kind !== 'meadow'; i++) lanes.push(world.rows[i] as Lane);
-        const after = world.rows[at + lanes.length + 1] as Meadow;
-        const here = { ...row, trail: x };
-        if (lanes.length > 0) expect(findCrossing(here, lanes, after), `${id} ${seed}`).not.toBeNull();
-        else expect(openColumns(here).some((column) => after.blocks[column] === 0), `${id} ${seed}`).toBe(true);
-      }
-      expect(tossed / 60, id).toBeGreaterThan(8);
+      const { row: at, x } = world.hog;
+      const row = world.rows[at] as Meadow;
+      expect(row.kind, `${id} ${seed}`).toBe('meadow');
+      expect(row.blocks[x]).toBe(0);
+      const lanes: Lane[] = [];
+      for (let i = at + 1; world.rows[i].kind !== 'meadow'; i++) lanes.push(world.rows[i] as Lane);
+      const after = world.rows[at + lanes.length + 1] as Meadow;
+      const here = { ...row, trail: x };
+      if (lanes.length > 0) expect(findCrossing(here, lanes, after), `${id} ${seed}`).not.toBeNull();
+      else expect(openColumns(here).some((column) => after.blocks[column] === 0), `${id} ${seed}`).toBe(true);
     }
+    expect(tossed / 60, id).toBeGreaterThan(8);
   });
 
   it('scores by its hops only: what comes against a giant that stands still flies for nothing', () => {
