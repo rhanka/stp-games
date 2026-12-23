@@ -54,10 +54,15 @@ export function testedBy(ids: readonly string[], changes: readonly Change[] | nu
   return { games: ids.filter((id) => found.has(id)), reason: `changed: ${[...why].join('; ') || 'no game'}; and the witness` };
 }
 
-/** For scripts/test-game.mjs: the unit tests of a game, and those that lie beside the files that it uses. */
+/** For scripts/test-game.mjs: the unit tests of a game, those that lie beside the files that it uses, and those of its family, such as src/tiles/tiles.test.ts. */
 export function filesFor(id: string, graph: Graph = readGraph()): string[] {
   const used = testsOf(graph, [id]).games.get(id)!;
-  return [...graph.uses.keys()].filter((file) => isTest(file) && (gameOf(file) === id || (gameOf(file) === undefined && ['.ts', '.tsx'].some((end) => used.has(file.replace(/\.test\.tsx?$/, end))))))
+  const beside = (file: string) => ['.ts', '.tsx'].some((end) => used.has(file.replace(/\.test\.tsx?$/, end)));
+  const family = (file: string) => {
+    const directory = /^(src\/(?:.+\/)?([^/]+)\/)\2\.test\.tsx?$/.exec(file)?.[1];
+    return directory !== undefined && [...used].some((one) => one.startsWith(directory));
+  };
+  return [...graph.uses.keys()].filter((file) => isTest(file) && (gameOf(file) === id || (gameOf(file) === undefined && (beside(file) || family(file)))))
     .concat(THROUGH);
 }
 
