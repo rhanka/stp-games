@@ -483,7 +483,7 @@ const FALL = { x: 172, width: 30 };
 const balcon: Picture = {
   spots: {
     'lire-signaux': { x: 14, y: 56, width: 58, height: 46 }, signal: { x: 14, y: 104, width: 58, height: 62 },
-    lancer: { x: 90, y: 92, width: 112, height: 72 }, 'parler-yael': { x: 218, y: 92, width: 62, height: 74 }, guetter: { x: 284, y: 88, width: 58, height: 66 },
+    lancer: { x: 90, y: 92, width: 112, height: 72 }, 'parler-yael': { x: 218, y: 92, width: 62, height: 62 }, guetter: { x: 284, y: 88, width: 58, height: 66 },
   },
   draw(r, see) {
     night(r, see, 140);
