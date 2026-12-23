@@ -4,6 +4,7 @@
  */
 import type { Color } from '../../gl/types';
 import { hex } from './kit';
+import type { TableView } from './scenes/types';
 
 /** Draws in units of the table. */
 export interface Brush {
@@ -12,17 +13,12 @@ export interface Brush {
   /** Convex. */
   poly(points: readonly number[], color: Color): void;
 }
-/** What moves in the picture of a table. */
-export interface FlatView {
+/** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
+export interface FlatView extends Pick<TableView, 'time' | 'step' | 'told' | 'on' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
-  /** Whether the part is there. */
-  on(id: string): boolean;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */
   carrier: number;
-  /** The step of the story, from 0, and whether it has been told to its end. */
-  readonly step: number;
-  readonly told: boolean;
 }
 export interface FlatTable {
   /** Beyond the arch, around the cabinet, floor. */

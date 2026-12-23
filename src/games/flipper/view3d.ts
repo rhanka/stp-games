@@ -13,7 +13,7 @@ import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEIL } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
-import type { Round } from './rules';
+import { leftOf, riding, type Round } from './rules';
 import { plain } from './scenes/plain';
 import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT, VIEW } from './view2d';
@@ -93,14 +93,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     reached: (id) => (calm ? ENDED : reached[byId[id].index]),
     up: (id) => standing(sim.on[byId[id].index], calm ? ENDED : changed[byId[id].index]),
     turns: (id) => sim.turns[byId[id].index],
-    riding(rail) {
-      for (const b of sim.balls) if (b.rail?.part.id === rail) return b;
-      return undefined;
-    },
-    left(goal) {
-      for (const { id, count } of round.left) if (id === goal) return count;
-      return 0;
-    },
+    riding: (rail) => riding(sim, rail),
+    left: (goal) => leftOf(round, goal),
   };
 
   // Places used again and again.

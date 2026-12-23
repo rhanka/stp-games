@@ -13,6 +13,7 @@ import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, ler
 import { arch, ENDED, left, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
+import { aboard, depth, needle } from './twenty-thousand-leagues.dive';
 import type { Scenery, TableView } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------- light
@@ -497,7 +498,6 @@ function rays(veils: number): Mesh {
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
-const DIVE = 2.6;
 const JELLIES = [['jelly1', 'ff4f9e'], ['jelly2', '6f82ff'], ['jelly3', '22d3e0']] as const;
 const RAY: [number, number, number, number] = [0.6, 1, 0.94, 0.05];
 const GLASS: Color = [0.62, 0.95, 1, 0.34];
@@ -581,15 +581,6 @@ export function twentyThousandLeagues(world: World): Scenery {
     }),
   };
 
-  /** What a ride brings little by little; at once with reduced motion, where the time of the view stands still. */
-  const aboard = (view: TableView, share: number) => (view.time === 0 ? 1 : smooth(share));
-  /** How deep the table is, from 0 to 1: it goes down with the ball in the salon, and comes up at the end. */
-  const depth = (view: TableView) => {
-    if (view.told >= 0) return 1 - smooth(view.told / 1.6);
-    if (view.step > 0) return 1;
-    const ball = view.left('plates') === 0 ? view.riding('salon') : undefined;
-    return ball ? aboard(view, ball.wait / DIVE) : 0;
-  };
   /** Seconds since the step `n` was done, or -1. */
   const since = (view: TableView, n: number) => (view.told >= 0 ? (n === 3 ? view.told : ENDED) : view.step > n ? (view.step === n + 1 ? view.since : ENDED) : -1);
 
@@ -826,11 +817,13 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.rotateX(-wide);
       show.shell(r);
       r.pop();
-      r.translate(0, 0.14, 0.56);
-      r.glow(0.15 + 0.4 * glow);
-      r.material('ceramic', 1);
-      r.scale(0.26);
-      r.mesh(BEADS[cutOf(r.level)], 0, 0, 0, NACRE);
+      if (glow > 0) { // nothing of it is seen in a shut shell, as in the flat view
+        r.translate(0, 0.14, 0.56);
+        r.glow(0.15 + 0.4 * glow);
+        r.material('ceramic', 1);
+        r.scale(0.26);
+        r.mesh(BEADS[cutOf(r.level)], 0, 0, 0, NACRE);
+      }
       r.pop();
       if (glow > 0) r.halo(-3.05, 0.45, 6.15, 2.6 * glow, PINK);
       for (let i = 0; i < 3; i++) pearlLamp.color[i] = [1.2, 0.95, 1.05][i] * glow;
@@ -874,7 +867,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       // The gauge goes from the lagoon to the deep, and mad in the whirlpool.
       r.push();
       r.translate(GAUGE[0], 0.03, GAUGE[1]);
-      r.rotateY((225 - 270 * lerp(0.12, view.step === 1 ? 0.62 : 0.9, deep)) * RAD + (view.on('swirl') ? 0.25 * Math.sin(time * 5) : 0));
+      r.rotateY(needle(view));
       show.needle(r);
       r.pop();
       if (view.on('swirl')) {

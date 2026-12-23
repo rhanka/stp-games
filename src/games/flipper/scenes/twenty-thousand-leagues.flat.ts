@@ -2,9 +2,10 @@
 import { mix, withAlpha } from '../../../gl/color';
 import type { Color } from '../../../gl/types';
 import { type Brush, type FlatTable, PLAIN } from '../flat';
-import { hex } from '../kit';
+import { hex, RAD } from '../kit';
 import { curve, radians, sincos } from '../physics';
 import type { Place } from '../tables/types';
+import { depth, needle } from './twenty-thousand-leagues.dive';
 
 const at = (degrees: number, radius: number): Place => {
   const [s, c] = sincos(radians(degrees));
@@ -20,7 +21,7 @@ const onShip = (along: number, across: number): Place => [SX + along * UX - acro
 export function twentyThousandLeaguesFlat(): FlatTable {
   const [ink, shallow, water, deep, line, gold, foam, iron, light] = ['0a2430', '2a9296', '14697f', '0a2a50', '6cc4c4', 'e2b35a', 'dff6f2', '3f6b7a', 'ffc46a'].map(hex);
   const corals = ['ff6a5a', 'ffab45', 'ee5a9c', 'b57ae8'].map(hex);
-  const sand = hex('cdb684');
+  const [sand, blue] = ['cdb684', '0c3a5c'].map(hex);
   // Deeper and deeper, as on the floor in 3D.
   const depths = Array.from({ length: 7 }, (_, i) => ({
     color: i < 2 ? mix(shallow, water, (i + 1) / 2) : mix(water, deep, (i - 1) / 5),
@@ -61,11 +62,12 @@ export function twentyThousandLeaguesFlat(): FlatTable {
     ramp: hex('6f9fb0'), wire: hex('a5dfe6'), hole: hex('041220'), zone: hex('bfe9e4'), trail: hex('8fe8f2'),
     carries: { rail: 'salon', back: 1 },
     behind(b, view) {
-      // The sand rises in dunes, with corals on it. Once the ship has gone down, all this is in the blue of the deep.
+      // The sand rises in dunes, with corals on it. All this goes into the blue of the deep with the ship.
       for (let i = 0; i < 24; i++) b.disc(-26 + i * 2.2 + (i % 3) * 0.4, 6.95 + (i % 4) * 0.14, 2.6, sand);
       for (let i = 0; i < 12; i++) b.line(-25 + i * 4.4, 8 + (i % 5) * 2.7, -22.6 + i * 4.4, 8.2 + (i % 5) * 2.7, 0.07, mix(sand, ink, 0.16));
       for (const [x, z, size, k] of [[-6.6, 6.2, 0.9, 0], [6.7, 5.8, 1, 2], [-6.9, 13.2, 0.7, 3], [6.6, 14.6, 0.8, 1], [-9.6, 8, 1.2, 1], [10.4, 8.6, 1.2, 3], [-12.4, 14, 1.1, 2], [13, 15, 1.1, 0]] as const) branch(b, x, z, size, corals[k]);
-      if (view.step > 0 && !view.told) b.poly([-40, -30, 40, -30, 40, 40, -40, 40], withAlpha(hex('0c3a5c'), 0.76));
+      const deep = depth(view);
+      if (deep > 0) b.poly([-40, -30, 40, -30, 40, 40, -40, 40], withAlpha(blue, 0.76 * deep));
       for (let i = 0; i < 7; i++) {
         const x = -6.6 + i * 2.2;
         b.poly([x, -3, x + 0.7, -3, x + 1.9, 4.8, x + 0.6, 4.8], withAlpha(foam, 0.07));
@@ -109,8 +111,7 @@ export function twentyThousandLeaguesFlat(): FlatTable {
       for (const x of [-4.86, -4.12]) for (const z of [5.6, 6.4, 7.2]) b.disc(x, z, 0.11, hex('c9cbb4'));
     },
     things(b, view) {
-      // The needle of the gauge, as in 3D: the lagoon, the deep of the wonders, then deeper.
-      const [nx, nz] = at(225 - 270 * (view.told || view.step === 0 ? 0.12 : view.step === 1 ? 0.62 : 0.9), 0.85);
+      const [nx, nz] = at(needle(view) / RAD, 0.85);
       b.line(...GAUGE, GAUGE[0] + nx, GAUGE[1] + nz, 0.12, hex('d8361f'));
       b.disc(...GAUGE, 0.13, gold);
       // The three jellyfish, then the dome that sailors took for a monster.
