@@ -34,7 +34,7 @@ export const fr: Texts = {
   summary: 'Choisis les bons bonds pour que la rainette traverse l’étang et passe par toutes les baies.',
   learning: 'Compter à partir d’un nombre, prévoir où l’on arrive, et voir qu’une distance se fait de plusieurs façons.',
   rules: [
-    'Choisis une carte : elle dit combien de cailloux la rainette saute.',
+    'Choisis une carte : elle dit combien de cailloux la rainette saute.',
     'Touche le caillou où elle va arriver.',
     'Passe par toutes les baies, puis arrête-toi sur le drapeau.',
   ],
@@ -45,31 +45,31 @@ export const fr: Texts = {
   chosen: (hops) => {
     const count = Math.abs(hops);
     const what = `${count} ${count > 1 ? 'bonds' : 'bond'}`;
-    return hops < 0 ? `${what} en arrière : où arrives-tu ?` : `${what} : où arrives-tu ?`;
+    return hops < 0 ? `${what} en arrière : où arrives-tu ?` : `${what} : où arrives-tu ?`;
   },
   stepByStep: 'Touche les cailloux un à un.',
-  exact: (stone) => `Oui, ${stone} ! Bien vu.`,
+  exact: (stone) => `Oui, ${stone} ! Bien vu.`,
   startCounted: (stone) => `Le ${stone} est le départ, pas un bond.`,
   off: (stone) => `Tu arrives sur ${stone}. Regarde les bonds.`,
   nextStone: (before) => `Après ${before}, c’est ${before + 1}.`,
-  berry: 'Une baie !',
+  berry: 'Une baie !',
   missed: (berries) => (berries > 1 ? `Il reste ${berries} baies. Annule un bond.` : 'Il reste une baie. Annule un bond.'),
-  tooFar: 'Trop loin : essaie une autre carte.',
-  beyond: 'Trop loin : arrête-toi au drapeau.',
+  tooFar: 'Trop loin : essaie une autre carte.',
+  beyond: 'Trop loin : arrête-toi au drapeau.',
   undone: (stone) => `Retour sur ${stone}.`,
   crossing: (index, total) => `Traversée ${index} sur ${total}.`,
-  plan: 'Combien de cailloux jusqu’à la baie ?',
+  plan: 'Combien de cailloux jusqu’à la baie ?',
   undo: 'Annuler',
   restart: 'Recommencer',
-  won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
+  won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
   tutorial: [
-    'La carte 3 fait sauter trois cailloux : touche-la.',
-    'La rainette est sur 2 : touche le caillou 5.',
-    'La rainette a mangé la baie : joue les autres cartes.',
+    'La carte 3 fait sauter trois cailloux : touche-la.',
+    'La rainette est sur 2 : touche le caillou 5.',
+    'La rainette a mangé la baie : joue les autres cartes.',
   ],
   tutorialKeys: [
-    'Au clavier : flèches jusqu’à la carte 3, puis Entrée.',
-    'Au clavier : flèche droite jusqu’au 5, puis Entrée.',
+    'Au clavier : flèches jusqu’à la carte 3, puis Entrée.',
+    'Au clavier : flèche droite jusqu’au 5, puis Entrée.',
     'Flèches et Entrée, et Retour arrière pour revenir.',
   ],
 };

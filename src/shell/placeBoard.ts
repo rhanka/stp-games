@@ -2,8 +2,8 @@
 
 export interface Size { readonly width: number; readonly height: number }
 
-/** A row under the box, or a column on its right. Their corner, from the corner of the stage. */
-export interface PlacedControls { readonly at: 'below' | 'beside'; readonly left: number; readonly top: number }
+/** A row under the box, a column on its right, or the top right corner of the stage. Their corner, from the corner of the stage. */
+export interface PlacedControls { readonly at: 'below' | 'beside' | 'corner'; readonly left: number; readonly top: number }
 
 export interface Placed {
   /** CSS pixels per logical unit. */
@@ -13,8 +13,8 @@ export interface Placed {
   readonly top: number;
   /** Null when there are none. */
   readonly controls: PlacedControls | null;
-  /** The band of the message: against the box, never far from it. Its text is at the foot of the band. */
-  readonly message: { readonly top: number; readonly height: number };
+  /** The band of the message: against the box, never far from it. Its text is at the foot of the band. `width`: when it is not that of the stage. */
+  readonly message: { readonly top: number; readonly height: number; readonly width?: number };
 }
 
 /** Between the box and what is beside it, when there is room. */
@@ -25,6 +25,8 @@ export const TOAST = 50;
 export const MESSAGE = TOAST + GAP;
 /** What the box leaves to the message at the least, on a stage higher than wide. src/ergo/check.ts counts with it. */
 export const ROOM = TOAST + 2;
+/** Narrower than this, a message is not beside a box: it is over it. */
+const ASIDE = 240;
 
 /**
  * The box is as large as the stage allows. What it leaves is shared above and below it, and the message comes just above it. The buttons
@@ -80,4 +82,23 @@ export function placeBoard(stage: Size, view: Size, row: Size | null = null, col
     const left = Math.min((stage.width - width) / 2, stage.width - column.width - GAP - width);
     return { scale, left, controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 }, ...middle(scale) };
   }
+}
+
+/**
+ * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
+ * `edge` more on each side. Nothing of the page lies under a thumb nor over the near half of the game: the button of the view is in the corner
+ * at the top right, and the message at the top left, over the box or beside it. Its room is kept all the same: what is behind it, seen on the whole screen, belongs to the scene.
+ */
+export function placeForHands(stage: Size, view: Size, column: Size | null = null, edge = 0): Placed {
+  const scale = Math.min((stage.width + 2 * edge) / view.width, Math.max(0, stage.height - ROOM) / view.height);
+  const left = (stage.width - view.width * scale) / 2;
+  const aside = left * 0.8; // a scene is a little wider than the box
+  const kept = column ? column.width + GAP : 0;
+  return {
+    scale,
+    left,
+    top: stage.height - view.height * scale,
+    controls: column && { at: 'corner', left: stage.width - column.width, top: 0 },
+    message: { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - kept },
+  };
 }

@@ -1,0 +1,23 @@
+import type { Story } from '../texts';
+
+export const FR: Story = {
+  title: 'Le Livre de la jungle', from: 'D’après Rudyard Kipling, 1894',
+  steps: {
+    council: { name: 'Le Rocher du Conseil', goal: 'Présente-toi aux trois loups.', done: 'La meute t’adopte. Qui rit, là-haut ?' },
+    monkeys: { name: 'La cité des singes', goal: 'Les singes te lancent : Kaa te ramènera.', done: 'Il te faut la fleur rouge des hommes.' },
+    flower: { name: 'La fleur rouge', goal: ['Prends une braise dans le pot.', 'Allume la première torche.', 'Allume la deuxième.', 'Et la troisième.'], done: 'Deux yeux brillent. C’est Shere Khan.' },
+    tiger: { name: 'Shere Khan', goal: 'Il craint le feu : fais-le reculer.' },
+  },
+  told: 'La jungle connaît ton nom, maintenant.',
+};
+
+export const EN: Story = {
+  title: 'The Jungle Book', from: 'After Rudyard Kipling, 1894',
+  steps: {
+    council: { name: 'The Council Rock', goal: 'Show yourself to the three wolves.', done: 'The pack takes you in. Who laughs up there?' },
+    monkeys: { name: 'The city of the monkeys', goal: 'The monkeys toss you: Kaa will bring you back.', done: 'You need the red flower of men.' },
+    flower: { name: 'The red flower', goal: ['Take an ember from the pot.', 'Light the first torch.', 'Light the second one.', 'And the third.'], done: 'Two eyes shine. It is Shere Khan.' },
+    tiger: { name: 'Shere Khan', goal: 'He fears fire: make him step back.' },
+  },
+  told: 'The jungle knows your name now.',
+};

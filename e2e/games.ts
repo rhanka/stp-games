@@ -14,10 +14,13 @@ for (const id of ids) {
   if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
 }
 
+/** Games that no list shows: they open by their address only. */
+export const drafts = new Set<string>();
 /** For each game with an option `vue`, the labels of the views that are not its default. */
 export const otherViews = new Map<string, string[]>();
 for (const id of ids) {
   const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
+  if (meta.draft) drafts.add(id);
   const views = meta.options?.find((option) => option.id === 'vue');
   if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
 }

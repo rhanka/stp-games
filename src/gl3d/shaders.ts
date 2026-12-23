@@ -15,7 +15,11 @@ layout(location = 3) in vec4 row1;
 layout(location = 4) in vec4 row2;
 layout(location = 5) in vec4 size; // width, height, depth, corner radius
 layout(location = 6) in vec4 color;
-layout(location = 7) in vec4 own;      // material, seed of the grain, glow, spare
+layout(location = 7) in vec4 own;      // material, seed of the grain, glow, kind of disc
+// Only of a model, which has its colours in its vertices. Elsewhere they keep their default, (0, 0, 0, 1).
+layout(location = 8) in vec4 within;   // place in the shape, before any group
+layout(location = 9) in vec4 facet;    // normal of the shape
+layout(location = 10) in vec4 group;   // own of the group where the model is
 vec3 place(vec3 local) {
   vec4 point = vec4(local, 1.0);
   return vec3(dot(row0, point), dot(row1, point), dot(row2, point));
@@ -23,6 +27,7 @@ vec3 place(vec3 local) {
 // The normal of a rounded box does not depend on its size, because its corners are never stretched.
 vec3 shapeNormal() { return size.w > 0.0 ? normal : normal / size.xyz; }
 vec3 shapePoint() { return position * (size.xyz - 2.0 * size.w) + normal * size.w; }
+float glowing() { return own.z + group.z; }
 // Matrix of cofactors: right for any scale of the groups.
 vec3 turn(vec3 n) {
   return vec3(dot(cross(row1.xyz, row2.xyz), n), dot(cross(row2.xyz, row0.xyz), n), dot(cross(row0.xyz, row1.xyz), n));
@@ -65,7 +70,7 @@ export const SHADOW_VERTEX = `${INSTANCE}${LIGHT_PLACE}
 void main() {
   vec3 at = lightAxes * place(shapePoint());
   vec3 seen = vec3(at.xy - shadowFrom.xy, max(shadowFrom.z - at.z, 0.0)) * shadowScale;
-  gl_Position = own.z > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(seen * 2.0 - 1.0, 1.0);
+  gl_Position = glowing() > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(seen * 2.0 - 1.0, 1.0);
 }`;
 
 export const SHADOW_FRAGMENT = `#version 300 es
@@ -107,10 +112,11 @@ vec3 toLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 void main() {
-  vLocal = shapePoint();
-  vShape = shapeNormal();
-  vWorld = place(vLocal);
-  vNormal = turn(vShape);
+  bool model = within.w < 0.5;
+  vLocal = model ? within.xyz : shapePoint();
+  vShape = model ? facet.xyz : shapeNormal();
+  vWorld = place(shapePoint());
+  vNormal = turn(shapeNormal());
   int material = 2 * int(own.x + 0.5);
   vSurface = materials[material];
   vGrain = materials[material + 1];
@@ -118,7 +124,7 @@ void main() {
   vDepth = -eyePoint.z;
   vColor = vec4(toLinear(color.rgb), color.a);
   float low = min(vColor.r, min(vColor.g, vColor.b));
-  vOwn = vec3(shine * (low < 0.04 ? 0.4 * sqrt(low) - low : 0.04), own.y, own.z);
+  vOwn = vec3(shine * (low < 0.04 ? 0.4 * sqrt(low) - low : 0.04), own.y, glowing());
   gl_Position = projection * eyePoint;
 }`;
 
@@ -196,8 +202,8 @@ uniform vec3 rimColor;
 uniform vec3 windowDir;     // what glossy things reflect
 uniform vec3 windowColor;
 uniform vec2 windowEdge;    // cosines of its outer and inner edge
-uniform vec4 lamp;          // a small lamp in the scene: its place, then 1 / metres of its reach
-uniform vec3 lampColor;
+uniform vec4 lamp[2];       // small lamps in the scene: their place, then 1 / metres of their reach
+uniform vec3 lampColor[2];
 uniform vec3 pool;          // of a lamp: radius of the full light, 1 / metres to its end, share left there
 uniform vec4 haze;          // colour, then density per metre
 uniform vec4 hazeSun;       // colour added towards the sun, then the distance where the haze starts
@@ -336,10 +342,11 @@ void main() {
   vec3 around = mix(bounce, sky, n.y * 0.5 + 0.5) * air;
 
   vec3 rgb = (base + vOwn.x) * (1.0 - metal) * (key * max(mix(facing, 1.0, leaf * 0.35), 0.0) * lit + around);
-  if (lampColor.r > 0.0) {
-    vec3 way = lamp.xyz - vWorld;
-    float near = 1.0 + dot(way, way) * lamp.w * lamp.w;
-    rgb += base * (1.0 - metal) * lampColor * max(dot(n, normalize(way)), 0.0) * air / (near * near);
+  for (int i = 0; i < 2; i++) {
+    if (lampColor[i].r <= 0.0) continue;
+    vec3 way = lamp[i].xyz - vWorld;
+    float near = 1.0 + dot(way, way) * lamp[i].w * lamp[i].w;
+    rgb += base * (1.0 - metal) * lampColor[i] * max(dot(n, normalize(way)), 0.0) * air / (near * near);
   }
   // Through leaves, then on the edges of cloth and fur.
   rgb += base * vec3(1.25, 1.1, 0.45) * key * leaf * max(0.35 - 0.75 * dot(v, keyDir), 0.0) * (0.35 + 0.65 * lit) * 0.5;
@@ -452,20 +459,27 @@ void main() {
   result = vec4(rgb * vColor.a, vColor.a);
 }`;
 
-/** A soft disc under a shape. */
+/** A soft disc under a shape, or a halo: flat (1) or turned to the eye (2). */
 export const DISC_VERTEX = `${PLAIN}${LIGHT_PLACE}${INSIDE}
 uniform float mapped;       // 1 when the scene has real shadows: the discs are then left out where they are
 uniform vec2 drift;         // moves a disc away from the light, as a share of its size
 out vec2 vPlane;
 flat out vec2 vHalf;
 flat out vec4 vColor;
+flat out float vLight;
 void main() {
-  vec3 away = vec3(drift.x, 0.0, drift.y) * min(size.x, size.z);
-  vec4 eyePoint = view * vec4(place(position * size.xyz) + away, 1.0);
+  vLight = own.w;
+  vec3 away = own.w > 0.5 ? vec3(0.0) : vec3(drift.x, 0.0, drift.y) * min(size.x, size.z);
+  vec4 eyePoint = view * vec4(place(own.w > 1.5 ? vec3(0.0) : position * size.xyz) + away, 1.0);
+  if (own.w > 1.5) {
+    eyePoint.xy += vec2(position.x, -position.z) * size.xz;
+    // The same picture, in front of what it is around: towards the eye, wherever the projection puts it.
+    eyePoint.xyz += size.x * normalize(vec3(0.0, 0.0, projection[3][3]) + projection[2][3] * eyePoint.xyz);
+  }
   vPlane = position.xz * size.xz;
   vHalf = size.xz * 0.5;
   vec2 at = ((lightAxes * place(vec3(0.0))).xy - shadowFrom.xy) * shadowScale.xy;
-  vColor = vec4(color.rgb, color.a * (1.0 - fogAt(eyePoint)) * (1.0 - mapped * inside(at)));
+  vColor = vec4(color.rgb, color.a * (1.0 - fogAt(eyePoint)) * (own.w > 0.5 ? 1.0 : 1.0 - mapped * inside(at)));
   gl_Position = projection * eyePoint;
 }`;
 
@@ -474,11 +488,13 @@ precision highp float;
 in vec2 vPlane;
 flat in vec2 vHalf;
 flat in vec4 vColor;
+flat in float vLight;
 out vec4 result;
 ${MELT}
 void main() {
   float radius = min(vHalf.x, vHalf.y);
   float d = length(max(abs(vPlane) - vHalf + radius, vec2(0.0))) / radius;
-  float alpha = vColor.a * (1.0 - smoothstep(0.3, 1.0, d)) * (1.0 - meltAt());
-  result = vec4(vColor.rgb * alpha, alpha);
+  float soft = vLight > 0.5 ? max(1.0 - d, 0.0) * max(1.0 - d, 0.0) : 1.0 - smoothstep(0.3, 1.0, d);
+  float alpha = vColor.a * soft * (1.0 - meltAt());
+  result = vec4(vColor.rgb * alpha, vLight > 0.5 ? alpha * 0.4 : alpha);
 }`;

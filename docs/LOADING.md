@@ -17,6 +17,7 @@ No game is large today. Sizes shown to the player are those of the files once de
 | --- | --- |
 | `src/shell/build/` | Runs with the build: cards and pictures of the games, from the games themselves ([CATALOGUE.md](CATALOGUE.md)) |
 | `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
+| `src/core/parts.ts`, `src/shell/games.ts` | Give a round the part that its options name; load the code of a game and of its parts |
 | `src/pwa/library.ts` | What is stored, downloads, removal |
 | `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the 3D part |
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
@@ -28,6 +29,27 @@ once all of them are there.
 Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
 leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
 code of another one, or if the page loads the code of a game or the 3D renderer. `src/pwa/build.test.ts` checks it on a real build.
+
+## The parts of a game
+
+A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has one.
+
+| | First part, the default choice | The others |
+| --- | --- | --- |
+| Downloaded | With the game: a small game promises a round without a connection | When the player chooses it, before "Jouer" |
+| Offline | As the game | Kept from then on, like a large game, and brought to each new version |
+| In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
+| Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
+
+The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
+"Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
+when the connection is back. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
+
+What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of
+them. The build stops if the game carries the code of a part, or if no option names it. `src/pwa/build.test.ts` checks both on real builds, one of
+them with two made-up parts, and `versions.test.ts` follows a part from one version to the next.
 
 ## The 3D part
 
@@ -105,6 +127,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
+| One part of a game, not counted in its game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
@@ -118,13 +141,13 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 107.5 |
-| The 3D part | 18.9 |
-| Painted pictures by day, with the 23 boxes | 269.2 |
-| Painted pictures in the evening, with the same boxes | 275.6 |
-| All of them once, with their addresses | 403.5 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.3 |
-| All the games, with these scripts and the 3D part once | 360.5 |
+| Page, with its scripts, styles and two fonts | 109.8 |
+| The 3D part | 19.1 |
+| Painted pictures by day, with the 24 boxes | 211.5 |
+| Painted pictures in the evening, with the same boxes | 219.6 |
+| All of them once, with their addresses | 324.6 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.6 |
+| All the games, with these scripts and the 3D part once | 401.7 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -133,24 +156,25 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| aligne-4 | 3.6 | 3.5 |
+| aligne-4 | 3.7 | 3.5 |
 | asteroides | 24.9 | 23.5 |
-| bond-par-bond | 20.1 | 11.4 |
+| bond-par-bond | 20.2 | 11.4 |
 | briques | 9.5 | 8.1 |
 | bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
 | course | 18.8 | 17.4 |
-| dames | 24.7 | 11.5 |
+| dames | 25.2 | 11.4 |
 | demineur | 7.2 | 7.1 |
-| dix-par-boite | 20.0 | 11.3 |
-| echecs | 29.9 | 16.7 |
+| dix-par-boite | 20.1 | 11.3 |
+| echecs | 30.7 | 16.8 |
 | envahisseurs | 23.0 | 21.6 |
+| flipper | 29.5, and 13.4 for its part `ile-au-tresor` | 27.4 |
 | jardin-des-nombres | 4.5 | 4.4 |
-| labyrinthe | 14.0 | 12.6 |
+| labyrinthe | 13.9 | 12.5 |
 | mahjong | 14.8 | 14.1 |
-| mot-mystere | 29.5 | 28.8 |
+| mot-mystere | 29.6 | 28.9 |
 | paires | 5.9 | 5.8 |
-| petit-saut | 52.3, for a limit of 80 | 51.0 |
+| petit-saut | 52.4, for a limit of 80 | 51.0 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
 | solitaire | 10.5 | 10.4 |
