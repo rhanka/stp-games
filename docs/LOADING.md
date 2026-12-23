@@ -154,8 +154,8 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Painted pictures by day, with the 24 boxes | 211.5 |
 | Painted pictures in the evening, with the same boxes | 219.6 |
 | All of them once, with their addresses | 324.6 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.8 |
-| All the games, with these scripts and the 3D part once | 404.2 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.9 |
+| All the games, with these scripts and the 3D part once | 404.8 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -166,14 +166,14 @@ The games below are without the 3D part.
 | --- | --- | --- |
 | aligne-4 | 3.7 | 3.5 |
 | asteroides | 25.4 | 24.0 |
-| bond-par-bond | 20.7 | 11.9 |
+| bond-par-bond | 20.8 | 11.8 |
 | briques | 9.5 | 8.1 |
 | bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
 | course | 18.9 | 17.5 |
 | dames | 25.5 | 11.4 |
 | demineur | 7.2 | 7.1 |
-| dix-par-boite | 20.2 | 11.4 |
+| dix-par-boite | 20.7 | 11.8 |
 | echecs | 30.9 | 16.9 |
 | envahisseurs | 23.1 | 21.7 |
 | flipper | 29.8, and 13.4 for its part `ile-au-tresor` | 27.7 |
