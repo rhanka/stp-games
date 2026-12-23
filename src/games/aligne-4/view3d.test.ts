@@ -189,6 +189,122 @@ describe('touch', () => {
   });
 });
 
+describe('the arrows', () => {
+  /** The column of the disc that waits. */
+  const aimed = (game: Game) => {
+    advance(game, 0.5);
+    return Math.round(discs(game, 1)[0][0]) + 3;
+  };
+
+  it('go to the column seen on that side of the screen, from the front and from behind', () => {
+    for (let yaw = 0; yaw < 360; yaw += 15) {
+      if (yaw % 180 === 90) continue; // on edge: below
+      const game = start();
+      turnBy(game, yaw);
+      const places = [aimed(game)];
+      for (const action of ['right', 'left', 'left'] as const) {
+        press(game, action);
+        places.push(aimed(game));
+      }
+      const [before, right, back, left] = places.map((column) => seen(game, column, 3).x);
+      expect([yaw, right > before, back === before, left < before]).toEqual([yaw, true, true, true]);
+    }
+  });
+
+  it('are those of the front from exactly the side, where the columns are one behind the other', () => {
+    for (const yaw of [90, -90, 270, -270]) {
+      const game = start();
+      turnBy(game, yaw);
+      press(game, 'right');
+      expect([yaw, aimed(game)]).toEqual([yaw, 4]);
+      press(game, 'left');
+      press(game, 'left');
+      expect([yaw, aimed(game)]).toEqual([yaw, 2]);
+    }
+  });
+
+  it('stop at the last column, and play it, from behind too', () => {
+    const game = start();
+    turnBy(game, 180);
+    for (let i = 0; i < 9; i++) press(game, 'right');
+    expect(aimed(game)).toBe(0);
+    press(game, 'primary');
+    advance(game, 1);
+    expect(discs(game, 1).map(([x]) => Math.round(x) + 3)).toEqual([0]);
+  });
+
+  it('are those of the drawing in 2D, and of the turned grid again after it', () => {
+    const game = start();
+    turnBy(game, 180);
+    game.view!.show('2d');
+    press(game, 'right');
+    game.view!.show('3d');
+    expect(aimed(game)).toBe(4);
+    press(game, 'right');
+    expect(aimed(game)).toBe(3);
+  });
+});
+
+describe('a change of view', () => {
+  const change = (game: Game) => game.view!.turn({ key: 'switch', phase: 'down' });
+  /** The sentence of each step, with a change of view at some of them. */
+  const story = (changes: readonly number[], prepared?: string, reducedMotion = false) => {
+    const game = start({}, prepared);
+    scene(game, reducedMotion);
+    tap(game, 4.5 * CELL, 200);
+    const told: string[] = [];
+    for (let step = 0; step < 240 && !game.outcome.value; step++) {
+      if (changes.includes(step)) change(game);
+      game.update(STEP);
+      told.push(game.status.value);
+    }
+    return { game, told };
+  };
+
+  it.each([['with movements', false], ['with reduced motion', true]])('changes nothing to the time of a disc that falls, %s', (_, reducedMotion) => {
+    const { told } = story([], undefined, reducedMotion);
+    expect(new Set(told).size).toBe(2);
+    for (const changes of [[0], [14], [5, 12], [5, 40], [26]]) expect(story(changes, undefined, reducedMotion).told).toEqual(told);
+  });
+
+  it('is at its end when the round ends, and so is the last disc', () => {
+    const WINS = '162635';
+    const usual = story([], WINS).told.length;
+    // While the last disc falls, while it bounces, at the very end, and twice.
+    for (const changes of [[0], [20], [40], [70], [usual - 2], [60, 75], [usual - 12, usual - 2]]) {
+      const { game, told } = story(changes, WINS);
+      expect([changes, game.outcome.value?.result]).toEqual([changes, 'won']);
+      expect([changes, game.view!.shown.value]).toEqual([changes, changes.length === 2 ? '3d' : '2d']);
+      expect(told.length).toBeGreaterThanOrEqual(usual);
+      expect(told.length).toBeLessThanOrEqual(usual + 32);
+      game.view!.show('3d');
+      const lowest = discs(game, 1).map(([, y]) => y / Math.cos(LEAN));
+      expect(Math.min(...lowest)).toBeCloseTo(0.5, 5);
+      expect(lowest).toHaveLength(4);
+    }
+    expect(story([usual - 2], WINS, true).game.view!.shown.value).toBe('2d');
+  });
+
+  it('lets a camera that comes back arrive before the round ends, but does not wait for a finger that stays', () => {
+    const game = start({}, '162635');
+    turnBy(game, 120);
+    const { x, y } = seen(game, 4, 3);
+    tap(game, x, y);
+    while (game.status.value.startsWith('Au tour')) game.update(STEP);
+    advance(game, 0.8);
+    game.view!.turn({ key: 'base', phase: 'down' });
+    advance(game, 2);
+    expect(game.outcome.value?.result).toBe('won');
+    expect(eye(game)).toBe(eye(start()));
+
+    const held = start({}, '162635');
+    tap(held, 4.5 * CELL, 200);
+    held.view!.turn({ phase: 'down', x: 168, y: 380 });
+    advance(held, 4);
+    expect(held.outcome.value?.result).toBe('won');
+  });
+});
+
 describe('a disc', () => {
   it('has a relief of its own for each side, on both faces', () => {
     const shapes = ([1, 2] as const).map((player) => {

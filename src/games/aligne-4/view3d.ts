@@ -6,6 +6,7 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { type BoardCamera, columnX, createSeatedCamera, drawRing, drawTable, MARK_GLOW } from '../../gl3d/board/board';
+import { seenStep } from '../../gl3d/board/keys';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { project } from '../../gl3d/picking';
@@ -61,6 +62,8 @@ export interface View3D {
   readonly camera: Orbit;
   /** Column meant by a touch, as the grid is shown now, or null. */
   columnAt(x: number, y: number): number | null;
+  /** The step between columns for an arrow, 1 to the right of the screen, as the grid is shown now. */
+  step(across: 1 | -1): number;
   /** Where the middle of a cell is seen now; row -1 is the waiting disc. */
   centre(column: number, row: number): { x: number; y: number };
   /** True when the event turned the view: the game ignores it. */
@@ -164,6 +167,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
   return {
     camera,
     columnAt,
+    step: (across) => seenStep(SIZE, camera.camera.pose.yaw, across, 0).columns,
     centre(column, row) {
       see(column, row < 0 ? WAITING : ROWS - row - 0.5, foot);
       return { x: foot[0], y: foot[1] };

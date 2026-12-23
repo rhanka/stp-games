@@ -91,7 +91,9 @@ describe.each(named(boards))('%s, in its room', (_, module) => {
         const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      expect(written).toBeGreaterThan(module.meta.id === 'aligne-4' ? 0 : 10); // the grid has no number: only the help
+      // The grid of Aligne 4 has no number: only the help, all of it.
+      if (module.meta.id === 'aligne-4') expect(r.texts()).toEqual(['Glisse la table pour tourner autour de la grille.']);
+      else expect(written).toBeGreaterThan(10);
     });
   });
 });
