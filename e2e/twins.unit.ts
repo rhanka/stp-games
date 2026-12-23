@@ -34,7 +34,7 @@ function game({ deaf = false, frozen = false, clears = false, chance = false, on
     const data = new Uint8Array(SIZE * SIZE * 3);
     const square = (x: number, y: number) => { for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) data.fill(255, ((y + j) * SIZE + x + i) * 3, ((y + j) * SIZE + x + i) * 3 + 3); };
     if (!(clears && given > 0)) {
-      square(10 + (frozen ? 0 : hero % 3) * 10, 10);
+      square(10 + (frozen ? 0 : hero % 4) * 10, 10);
       square(10 + (moving && !frozen ? (frames + (chance ? rounds * 9 : 0)) % 30 : 0), 40);
     }
     return { width: SIZE, height: SIZE, channels: 3, data };
