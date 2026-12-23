@@ -51,6 +51,7 @@ describe('missions', () => {
       if (feat === 'ice') expect(course.ice).toBeGreaterThan(0);
       if (feat === 'belts') expect(course.belts).toBeGreaterThan(0);
       if (feat === 'dives') expect(course.dives).toBeGreaterThan(0);
+      if (feat === 'turns') expect(course.turns).toBeGreaterThan(0);
     }
     // The first three ask for nothing that only one world has.
     for (const { world } of MISSIONS.slice(0, SHOWN)) expect(world).toBeUndefined();
@@ -67,6 +68,11 @@ describe('missions', () => {
       state.active.forEach((id) => seen.add(id));
     }
     expect(seen.size).toBe(MISSIONS.length);
+    // Never for a world that is still closed.
+    for (let i = 0; i < 60; i++) {
+      state = change(state, i % SHOWN, ({ world }) => world !== 'marche') as typeof state;
+      if (i >= SHOWN) expect(state.active).not.toContain('demi-tours');
+    }
     expect(renew(FIRST_MISSIONS)).toBe(FIRST_MISSIONS);
   });
 });

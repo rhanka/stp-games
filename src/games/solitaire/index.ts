@@ -218,11 +218,15 @@ function create(ctx: GameContext): GameInstance {
     const text = move.type === 'move' ? `${describe(move.from, move.to)}.` : move.type === 'recycle' ? 'La pioche est refaite.' : null;
     const before = seen();
     const previous = state;
+    const couldFinish = finish !== null;
     history.push(previous);
     state = next;
     settle(previous, before);
-    // The automatic finish keeps one sentence instead of announcing every card.
-    if (!running) status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+    // The automatic finish keeps one sentence, and one sound, instead of announcing every card.
+    if (!running) {
+      status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+      ctx.sound?.(finish && !couldFinish ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card');
+    }
     if (isWon(state)) {
       running = null;
       status.value = 'Toutes les familles sont rangées !';
@@ -238,6 +242,7 @@ function create(ctx: GameContext): GameInstance {
   function undo(): void {
     const previous = history.pop();
     if (!previous) {
+      ctx.sound?.('error');
       status.value = 'Rien à annuler.';
       return;
     }
@@ -245,18 +250,24 @@ function create(ctx: GameContext): GameInstance {
     const undone = state;
     state = previous;
     settle(undone, before);
+    ctx.sound?.('card');
     status.value = 'Coup annulé.';
   }
 
   function refuse(cards: readonly Card[]): void {
     shake = { cards, time: 0 };
+    ctx.sound?.('error');
     status.value = `Pas de place pour : ${cardName(cards[0])}`;
   }
 
   function useStock(): void {
     const move = stockMove(state);
-    if (move) commit(move);
-    else status.value = 'La pioche est vide.';
+    if (move) {
+      commit(move);
+      return;
+    }
+    ctx.sound?.('error');
+    status.value = 'La pioche est vide.';
   }
 
   /** The hinted place when the hint is about these cards, else the best one. */
@@ -310,6 +321,7 @@ function create(ctx: GameContext): GameInstance {
       held = null;
       running = [...finish!];
       pause = 0;
+      ctx.sound?.('card');
       status.value = 'Les cartes se rangent toutes seules.';
     } else if (middle() === 'stop') {
       const placed = placedCount(state);
@@ -377,7 +389,10 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       putBack();
-      if (targets.length === 0) status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      if (targets.length === 0) {
+        ctx.sound?.('error');
+        status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      }
       return;
     }
     gesture = null;

@@ -14,6 +14,8 @@ export interface WorldTexts {
   ahead: { meadow: string; path: string; stream: string; special: string };
   /** Names of the two chapters that only this world has: its rule, and the veil that hides the far rows. 24 characters at most. */
   chapters: { twist: string; veil: string };
+  /** What the seed turns a hero into: 20 characters at most. */
+  giant: string;
   /** Status when the hero falls in the water: 38 characters at most. */
   splash: string;
   /** The small rule of this world, in one sentence for the game page. */
@@ -35,7 +37,7 @@ export interface Ground {
   side: number;
   /** Marks on it: ruts, foam, seams. */
   mark: number;
-  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints' | 'glass';
+  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints' | 'glass' | 'returns';
 }
 
 /** Small things in the air: `fall` and `drift` in metres per second. */
@@ -45,6 +47,8 @@ export interface Air {
   size: number;
   fall: number;
   drift: number;
+  /** Height of a drop of rain, in metres. Default: `size`. */
+  long?: number;
 }
 
 export interface WorldData {
@@ -70,7 +74,7 @@ export interface WorldData {
   };
   /** Dusk, snow or mist: the far rows fade into this colour during a veiled chapter. */
   veil: number;
-  ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice or belt. */ special?: Ground };
+  ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice, belt, or carts with a beat. */ special?: Ground };
   /** Dust under the feet, then water. */
   dust: number;
   /** The bank under a meadow. */

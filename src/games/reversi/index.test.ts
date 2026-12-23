@@ -3,15 +3,8 @@ import { optionApplies } from '../../core/options';
 import { woodsOf } from '../../gl/wood';
 import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
 import { inputKind } from '../../core/words';
-import gameModule, {
-  AI_SLICES_PER_UPDATE,
-  BOARD_LEFT,
-  BOARD_SIZE,
-  BOARD_TOP,
-  CELL_SIZE,
-  VIEW_HEIGHT,
-  cellCenter,
-} from './index';
+import gameModule, { AI_SLICES_PER_UPDATE } from './index';
+import { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, VIEW_HEIGHT, cellCenter } from './view';
 import { applyMove, countDiscs, indexOf, initialBoard, legalMoves, opponent, resolveTurn } from './rules';
 import type { Board, Player } from './rules';
 import { toCard } from '../../shell/build/card';
@@ -80,7 +73,7 @@ describe('meta', () => {
     expect(gameModule.meta.id).toBe('reversi');
     expect(gameModule.meta.players).toBe('1-2');
     expect(gameModule.meta.view.width).toBeGreaterThan(0);
-    const [mode, niveau] = gameModule.meta.options ?? [];
+    const [mode, niveau, vue] = gameModule.meta.options ?? [];
     expect(mode.id).toBe('mode');
     expect(mode.choices.map((choice) => choice.value)).toEqual(['ordinateur', 'duo']);
     expect(niveau.id).toBe('niveau');
@@ -93,12 +86,13 @@ describe('meta', () => {
     expect(niveau.when).toEqual({ option: 'mode', value: 'ordinateur' });
     expect(optionApplies(niveau, { mode: 'ordinateur' })).toBe(true);
     expect(optionApplies(niveau, { mode: 'duo' })).toBe(false);
+    expect([vue.id, vue.default]).toEqual(['vue', '3d']);
   });
 });
 
 describe('render', () => {
   it('draws both disc symbols by name, live counts and hints, with no restart button', () => {
-    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
@@ -124,7 +118,7 @@ describe('render', () => {
   });
 
   it('draws the settled position under reduced motion, even mid-animation', () => {
-    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     tapCell(game, indexOf(2, 4));
     advance(game, 0.05);
     const settled = createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true });
@@ -147,7 +141,7 @@ describe('render', () => {
   });
 
   it('draws a readable checkerboard and grid in the light theme', () => {
-    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 4, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const squares = r.calls.filter(
@@ -167,7 +161,7 @@ describe('render', () => {
 
 describe('playing moves', () => {
   it('places and flips by touch, and refuses an illegal square', () => {
-    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     tapCell(game, indexOf(0, 0));
     expect(game.status.value).toContain('Coup illégal');
     expect(game.score.value).toBe(2);
@@ -180,7 +174,7 @@ describe('playing moves', () => {
   });
 
   it('plays on release, not on touch down, and aims at the nearest legal square', () => {
-    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     const centre = cellCenter(indexOf(2, 4));
     game.input({ type: 'pointer', phase: 'down', x: centre.x, y: centre.y });
     expect(game.score.value).toBe(2);
@@ -188,14 +182,14 @@ describe('playing moves', () => {
     expect(game.score.value).toBe(4);
 
     // A release just left of the border with (2,4) is half a cell from its centre: aim assist plays it.
-    const assisted = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const assisted = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     tap(assisted, BOARD_LEFT + 4 * CELL_SIZE - 1, centre.y);
     expect(assisted.score.value).toBe(4);
     expect(assisted.status.value).toBe('1 disque retourné.');
   });
 
   it('plays by keyboard: arrows wrap, primary plays, secondary cycles legal moves', () => {
-    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     // The cursor starts on a legal move; step right onto an illegal square and try.
     press(game, 'right');
     press(game, 'primary');
@@ -209,7 +203,7 @@ describe('playing moves', () => {
     expect(game.score.value).toBe(4);
     advance(game, 1);
     // Wrap-around verified on the drawn cursor: top row up lands on the bottom row.
-    const wrapped = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const wrapped = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     press(wrapped, 'up');
     press(wrapped, 'up');
     expect(cursorCentre(wrapped)).toEqual(cellCenter(indexOf(0, 4)));
@@ -218,7 +212,7 @@ describe('playing moves', () => {
   });
 
   it('holds the flip message under reduced motion instead of flashing it for one frame', () => {
-    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     game.render(createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true }));
     tapCell(game, indexOf(2, 4));
     advance(game, 0.5);
@@ -228,7 +222,7 @@ describe('playing moves', () => {
   });
 
   it('does not restart when the old button area is tapped: the shell owns restarting', () => {
-    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     tapCell(game, indexOf(2, 4));
     expect(game.score.value).toBe(4);
     tap(game, 180, 572);
@@ -242,7 +236,7 @@ describe('computer opponent', () => {
   it('answers inside update at the three levels and hands the turn back', () => {
     for (const niveau of ['facile', 'moyen', 'difficile'] as const) {
       const game = gameModule.create(
-        createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau } }),
+        createTestContext({ seed: 9, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau } }),
       );
       tapCell(game, indexOf(2, 4));
       expect(game.score.value).toBe(4);
@@ -262,7 +256,7 @@ describe('computer opponent', () => {
     const script = [indexOf(2, 4)];
     const boards = (['facile', 'moyen', 'difficile'] as const).map((niveau) => {
       const game = gameModule.create(
-        createTestContext({ seed: 4, meta: gameModule.meta, options: { mode: 'ordinateur', niveau } }),
+        createTestContext({ seed: 4, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau } }),
       );
       for (const index of script) {
         tapCell(game, index);
@@ -274,11 +268,15 @@ describe('computer opponent', () => {
     expect(boards[2]).not.toBe(boards[0]);
   });
 
-  it('answers within 300 ms at the hardest level, in slices that never stall a frame', () => {
+  // The discs that the player turned are shown first, a little longer in 3D: this wait has its own limit.
+  it.each([['2d', 0.32], ['3d', 0.52]])('answers within 300 ms at the hardest level, in slices that never stall a frame, in %s', (vue, longestTurn) => {
     const game = gameModule.create(
-      createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'difficile' } }),
+      createTestContext({ seed: 9, meta: gameModule.meta, options: { vue, mode: 'ordinateur', niveau: 'difficile' } }),
     );
-    tapCell(game, indexOf(2, 4));
+    // The first legal square, by the keyboard: the same one in both views.
+    press(game, 'primary');
+    expect(game.score.value).toBe(4);
+    let turningSteps = 0;
     // Step update by update: from the first "thinking" status to the computer's
     // flip message must stay inside 300 ms of simulated time.
     let thinkingSteps = -1;
@@ -293,10 +291,14 @@ describe('computer opponent', () => {
       } else if (thinkingSteps >= 0) {
         thinkingSteps++;
         break;
+      } else {
+        turningSteps++;
       }
     }
     expect(thinkingSteps).toBeGreaterThanOrEqual(0);
     expect(thinkingSteps * STEP).toBeLessThanOrEqual(0.3);
+    expect(turningSteps * STEP).toBeGreaterThan(0.2);
+    expect(turningSteps * STEP).toBeLessThanOrEqual(longestTurn);
     expect(game.status.value).toContain('retourne');
     // A handful of search slices per update at most: no single update runs the search.
     expect(AI_SLICES_PER_UPDATE).toBeLessThanOrEqual(8);
@@ -306,7 +308,7 @@ describe('computer opponent', () => {
 
 describe('full rounds', () => {
   it('drives a two-player round through input/update to a non-null outcome', () => {
-    const game = gameModule.create(createTestContext({ seed: 7, meta: gameModule.meta, options: { mode: 'duo' } }));
+    const game = gameModule.create(createTestContext({ seed: 7, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
     let board: Board = initialBoard();
     let player: Player = 0;
     for (let turn = 0; turn < 80 && !game.outcome.value; turn++) {
@@ -345,7 +347,7 @@ describe('full rounds', () => {
     let found: string | null = null;
     let foundGame: ReturnType<typeof gameModule.create> | null = null;
     for (let seed = 1; seed <= 16 && !found; seed++) {
-      const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta, options: { mode: 'duo' } }));
+      const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
       // Cache the reduced-motion preference so the pass runs under it.
       game.render(createRecordingRenderer({ ...gameModule.meta.view, reducedMotion: true }));
       let board: Board = initialBoard();
@@ -390,7 +392,7 @@ describe('full rounds', () => {
 
   it('drives a solo round against the computer to a non-null outcome', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 3, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'facile' } }),
+      createTestContext({ seed: 3, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau: 'facile' } }),
     );
     // Aim assist (secondary) plus primary plays a legal move whenever it is the human turn;
     // advance() lets the computer search, flip animation and any automatic pass run their course.
@@ -407,7 +409,7 @@ describe('full rounds', () => {
 
   it('keeps every status on one line at 360 px (at most 38 characters)', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 5, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'difficile' } }),
+      createTestContext({ seed: 5, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau: 'difficile' } }),
     );
     const seen = new Set<string>([game.status.value]);
     // Short steps so transient statuses (thinking, flips, passes) are all recorded.
@@ -435,12 +437,12 @@ it('is calm for the time limits', () => {
 });
 
 it('tells the shell who plays, and which one is the computer', () => {
-  const duo = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { mode: 'duo' } }));
+  const duo = gameModule.create(createTestContext({ seed: 2, meta: gameModule.meta, options: { vue: '2d', mode: 'duo' } }));
   expect([duo.turn!.value, duo.robot]).toEqual([0, undefined]);
   tapCell(duo, indexOf(2, 4));
   advance(duo, 1);
   expect(duo.turn!.value).toBe(1);
-  const alone = gameModule.create(createTestContext({ seed: 9, meta: gameModule.meta, options: { mode: 'ordinateur', niveau: 'facile' } }));
+  const alone = gameModule.create(createTestContext({ seed: 9, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau: 'facile' } }));
   expect(alone.robot).toBe(1);
   tapCell(alone, indexOf(2, 4));
   const turns = [alone.turn!.value];

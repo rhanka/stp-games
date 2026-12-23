@@ -153,6 +153,8 @@ function create(ctx: GameContext): GameInstance {
   const doGuess = (letter: string) => {
     const shown = plainForm(letter).toUpperCase();
     const result = guessLetter(state, letter);
+    // A petal that falls only rustles. A letter already tried changes nothing.
+    ctx.sound?.(result === 'found' ? 'pickup' : result === 'missed' ? 'card' : 'tap');
     if (result === 'found') {
       popT = 0;
       popPlain = plainForm(letter);
@@ -176,6 +178,7 @@ function create(ctx: GameContext): GameInstance {
     if (result === 'placed') {
       popT = 0;
       popPlain = '';
+      ctx.sound?.(state.over ? 'pickup' : isWrongOrder(state) ? 'tap' : 'move');
       if (state.over) {
         status.value = texts.wonOrder;
         beginEnd();
@@ -188,6 +191,7 @@ function create(ctx: GameContext): GameInstance {
         refreshScore();
       }
     } else if (result === 'removed') {
+      ctx.sound?.('card');
       popT = 1;
       status.value = texts.removed;
       refreshScore();
@@ -195,7 +199,9 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const doRemoveLast = () => {
-    if (removeLast(state)) {
+    const removed = removeLast(state);
+    ctx.sound?.(removed ? 'card' : 'tap');
+    if (removed) {
       popT = 1;
       status.value = texts.removed;
       refreshScore();

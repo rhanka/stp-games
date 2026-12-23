@@ -7,6 +7,7 @@ import { drawHud } from './hud';
 import { flatX, FLAT, VIEW } from './layout';
 import { clamp, createGame, type Game, type GameEvent, laneX, sendBouquet, stepGame, steerTo } from './rules';
 import { createShow } from './show';
+import { createSounds } from './sounds';
 import { fr as texts } from './texts';
 import { createSteps, MOVE_LANE } from './tutorial';
 import { createFlatView } from './view';
@@ -77,6 +78,7 @@ function create(ctx: GameContext): GameInstance {
   const { nuit, niveau, vue } = ctx.options;
   const game = createGame({ random: ctx.random, level: niveau as Level, night: nuit as Night, prepared: ctx.prepared });
   const show = createShow(game);
+  const listen = createSounds(ctx.sound);
   const flat = createFlatView(game, show);
   const solid = vue === '3d' ? createView3D(game, show) : null;
   const controls = createControls(() => sendBouquet(game));
@@ -143,6 +145,7 @@ function create(ctx: GameContext): GameInstance {
       show.update(dt);
       notice = Math.max(0, notice - dt);
       tell();
+      listen(game.events, dt);
       advise();
       game.events.length = 0;
       score.value = game.score;

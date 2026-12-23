@@ -30,7 +30,11 @@ export interface Outline {
   readonly pace: Pace;
 }
 
-export const createOutline = (twist: boolean, pace: Pace): Outline => ({ pace, efforts: EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
+/** What a giant likes to meet: rows full of things. */
+const BUSY: readonly Idea[] = ['road', 'crowd', 'narrow'];
+
+export const createOutline = (twist: boolean, pace: Pace, busy = false): Outline =>
+  ({ pace, efforts: busy ? BUSY : EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
 
 export const isAbout = (chapter: Chapter, idea: Idea): boolean => chapter.idea === idea || chapter.also === idea;
 
@@ -45,8 +49,8 @@ export const climbAt = (row: number, pace: Pace): number => {
   const t = Math.min(1, Math.max(0, (row - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.73 at 60, 0.79 at 100, 0.89 at 200. */
-export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.6 * climbAt(row, pace));
+/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.83 at 60, 0.87 at 100, 0.93 at 200. */
+export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.75 * climbAt(row, pace));
 
 /** Rows for one more percent of speed. */
 const ROWS_PER_PERCENT = 25;
@@ -67,7 +71,7 @@ function drawEffort({ efforts, bag, chapters }: Outline, random: () => number): 
     bag.push(...shuffled(random, efforts));
     const last = chapters[chapters.length - 2]?.idea;
     if (bag[bag.length - 1] === last) bag.unshift(bag.pop()!);
-    while (chapters.length === 1 && LATER.includes(bag[bag.length - 1])) bag.unshift(bag.pop()!);
+    while (chapters.length === 1 && LATER.includes(bag[bag.length - 1]) && efforts !== BUSY) bag.unshift(bag.pop()!);
   }
   return bag.pop()!;
 }

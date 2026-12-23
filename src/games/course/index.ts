@@ -7,6 +7,7 @@ import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
 import { VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, PILOTS, type PilotId, type Race, type RaceEvent, stepRace } from './rules';
+import { createSounds } from './sounds';
 import { fr as texts } from './texts';
 import { TRACK_IDS, type TrackId } from './tracks';
 import { createView } from './view';
@@ -72,6 +73,7 @@ function create(ctx: GameContext): GameInstance {
   const race = createRace(ctx.random, circuit as TrackId, niveau as Level, pilote as PilotId);
   const player = race.karts[0];
   const wheel = createWheel();
+  const listen = createSounds(ctx.sound, race);
   const lively = createEye(player);
   const calm = createEye(player);
   const hud = createHud(race, texts);
@@ -99,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
       if (outcome.value) return;
       wheel.step(dt);
       stepRace(race, wheel, dt);
+      listen();
       followKart(lively, race, LIVELY, dt);
       followKart(calm, race, CALM, dt);
       notice = Math.max(0, notice - dt);
