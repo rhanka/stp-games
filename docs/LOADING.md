@@ -38,7 +38,8 @@ settings loads the page again.
 
 - The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
   of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
-- A game keeps both languages in its own script, within its own limit.
+- A game keeps both languages in its own script, within its own limit. One made of parts does not: its texts, and those of each part, are in a file for each language, loaded before its code
+  (`src/shell/games.ts`). The device keeps both, and the heavier one counts in the limit. Write them in files that end with `export const X = spoken({ fr, en });`.
 - `manifest.en.webmanifest` is the same app under its English name. `src/shell/language.ts` adds the link once the language is known: `index.html` has none, so the browser never reads
   the French name on an English page.
 - **One app, whatever its language**: both manifests have the same `"id": "/"`. A browser recognises an installed app by this identity. Without an `id` it is `start_url`, and an `id` is resolved
@@ -177,14 +178,14 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 120.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 121.3 |
 | The 3D part | 19.8 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
 | Painted pictures in the evening, with the same boxes and parts | 244.9 |
 | All of them once, with their addresses | 350.2 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.8 |
-| All the games, with these scripts and the 3D part once | 540.3 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 29.9 |
+| All the games, with these scripts and the 3D part once | 542.2 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -207,13 +208,13 @@ The games below are without the 3D part.
 | echecs | 36.3 | 18.7 |
 | ecris-et-hop | 34.9 | 23.6 |
 | envahisseurs | 26.1 | 23.4 |
-| flipper | 38.2; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.9 | 34.0 |
+| flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
 | jardin-des-nombres | 8.3 | 5.3 |
 | labyrinthe | 16.3 | 13.8 |
 | mahjong | 17.1 | 15.3 |
 | mot-mystere | 33.2 | 29.6 |
 | paires | 32.6 | 12.5 |
-| petit-saut | 69.2, for a limit of 80 | 67.8 |
+| petit-saut | 75.0, for a limit of 80 | 71.4 |
 | reversi | 25.4 | 8.8 |
 | serpent | 8.9 | 5.9 |
 | solitaire | 39.9 | 18.8 |

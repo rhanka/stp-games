@@ -110,7 +110,7 @@ export interface Placement {
 }
 
 /** The passage from the scene to what is behind it, outside the box: a share of the smaller side of the box. */
-const PASSAGE = 0.12;
+export const PASSAGE = 0.12;
 
 /** The angle of an eye around the scene, in radians: 0 when it looks along -z. */
 export const headingOf = ({ view }: Pick<EyeView, 'view'>): number => Math.atan2(-view[8], view[0]);
@@ -124,6 +124,8 @@ export type Recorded = Pick<Scene, 'batches' | 'camera' | 'look' | 'theme'>;
 
 /** Draws a `Scene` on the context of the 2D renderer, which then restores its own program and buffers. */
 export class SceneRenderer {
+  /** The scene is always drawn beside the canvas, with smooth edges: the canvas needs none. */
+  static readonly beside: boolean = false;
   protected readonly gl: WebGL2RenderingContext;
   protected readonly scene: Scene;
   /** Its canvas can have less than one pixel for one of the page: too few for a 2D view. */

@@ -33,7 +33,7 @@ export default defineConfig({
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
     // The parts of the pinball need its kit: without this, the bundler cuts the game in two files that compress less well, with the list of all they exchange.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index))|gl3d\/fluid)[^?]*$/ }] } } },
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index))|gl3d\/fluid\.)[^?]*$/ }] } } },
   },
   preview: { headers: securityHeaders },
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.

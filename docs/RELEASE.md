@@ -13,16 +13,16 @@ One version is one GitHub release, built by [`release.yml`](../.github/workflows
 A small delivery is one game, one pull request, one release. The merge into `main` puts nothing online: the host serves a release.
 
 1. On a branch from the last `main`, change the game, in `src/games/<id>/` only.
-2. On the same branch, run `npm version 0.5.0 --no-git-tag-version` (the next free number) and write the three lines of `docs/releases/0.5.0.md`, below.
+2. On the same branch, run `npm version 0.2.9 --no-git-tag-version`, with a new unused number, and write the three lines of `docs/releases/0.2.9.md`, below.
 3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green.
-4. Wait until the CI run of `main` for the merge is green: it plays every game, and is the proof that the release looks for.
-5. In Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.5.0` on that commit, does the same.
+4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
+5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.2.9` on that commit, does the same.
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
 
 Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
 A branch that waits for others has no number yet: it leaves `package.json` as it is and writes its three lines in `docs/releases/next-<name>.md`, under the same rules: the id of a new game, a directory of `src/shell/` such as `sound`, or another name when the first line names the game that changes. The one who delivers it gives the number to both: step 2 renames the file.
-Several games can also be merged first, and released together by one last pull request with the version and its three lines: the browser then plays the witness only.
+Several games can also be merged first, and released together by one last pull request with the version and its three lines: its browser check plays the witness only, so the release plays every game itself.
 
 `docs/releases/<version>.md` is for the host. It has three lines, in this order, and nothing else:
 
@@ -33,14 +33,61 @@ Several games can also be merged first, and released together by one last pull r
 They come first in the notes of the release, as they are written. One new file for each version, never a shared one. A unit test fails when the version of `package.json` has no such file, and the
 release stops before the build when it is missing or does not have three lines.
 
-Types, unit tests and the build always run first. Then every game must have been played in a browser, in one of two ways:
+Every release builds the site, tests what makes the archive (`npm run test:archive`), checks its sums, opens that archive in a browser and starts one game
+(`npm run e2e:archive`). The types, all the unit tests and the games in the browser are checked in one of two ways:
 
-- The CI run of `main` for the same commit already played them all with success. `e2e/proof.ts` asks the API of GitHub: same commit, same repository, workflow CI, branch
-  `main`, conclusion `success`, each game in a job that succeeded, and no failed run for this commit. The release goes on, and its notes and its summary name that run.
-- Otherwise (no such run, a red one, one that is not over, an answer that cannot be read), the release plays every game itself, from the archive, in parallel jobs.
+- The pull request that this commit merges already did it **on the same tree**. A tree is the exact content of all the files, whatever the commit. `e2e/proof.ts` looks for its run of CI, and the summary of the job
+  `proof` names it: run, commit tested, commit released, tree, build. The release then takes about 3 minutes, an estimate.
+- Otherwise, or on any doubt, the release does it all itself, from the archive, in parallel jobs, with **every game of the catalogue**. This takes about 10 minutes, an estimate.
 
-A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed. In the first way, the games were played on the build that CI
-made from the same commit, not on the bytes of the archive. To save about 8 minutes, wait for the run of CI on `main` to end before you start the release.
+That run must have played the games that can have changed **since the last published version**, and the witness. `e2e/published.ts` finds that version: the one with the latest date of publication, never the highest number, among those
+before this commit whose own release workflow succeeded. The rule is the one of the pull requests ([VISUAL_QA.md](VISUAL_QA.md)): a change outside the directories of the games asks for every game, and so does a version that cannot be found.
+The notes of the release name the games that were played. Each release is marked as the latest by the workflow itself, since GitHub alone would go by the number.
+
+A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
+
+### What a release does not check any more, and what catches it
+
+A game whose files have not changed since the last published version, when nothing that the games share has changed either, is not played again: it was played for that version, or for one before it. So a slow or red test of
+one game does not hold another one. What is not seen before such a release: a game that breaks another one without any import, a test that fails only from time to time, a new version of the browser. What catches it:
+
+1. the run of every game on `main`, every day at 07:23 UTC, on demand and after a merge if it is left to its end: a red one names the games in its job, and the failed test names the game;
+2. the short check of the archive, for a site that does not open;
+3. the previous version, which the host can serve again at once ([Roll back](#roll-back)).
+
+A red run of `main` does not stop the release of another game by itself: look at it.
+
+### What a proof is
+
+GitHub tests a pull request on a merge that it makes itself, not on the commit that `main` receives. So the trees are compared, never the commits. All of this is required:
+
+| Required | So this is refused |
+| --- | --- |
+| The commit to release is the merge of one pull request into `main`, from a branch of this repository | a squash, a rebase, a push, a fork |
+| No other pull request ever had the same branch and commit | another target, which could run another workflow |
+| It changes only the site (`src/`, `public/`, `index.html`), documents, unit tests and the version of the project | a change of the workflows, of `e2e/`, `scripts/`, a configuration or a package: such a run would judge itself |
+| A run of `ci.yml` for that pull request, by the event `pull_request` | another workflow, a run on `main` or on demand, which may play some games only |
+| Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit | a partial run, a red run that was started again until it passed |
+| The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs | a log that is missing, cut or expired, jobs that differ |
+| This commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release | `main` moved after the test, a merge finished by hand |
+| Each game to play in a job that succeeded | a pull request on one game when several were merged since the last version |
+| The same build: every job that plays writes the SHA-256 of the site, whatever its commit (`scripts/site.mjs`), and the release has the same one | another version of Node or of a dependency |
+| Whole answers of the API of GitHub | an error, a list that is cut |
+
+The games to play are chosen after this decision, never before: without a proof, there is no short list.
+
+The build is reproducible: two computers give the same files. With another commit, only `index.html`, which holds it, and `sw.js`, which holds the hash of the page, change; `scripts/site.mjs` leaves
+out these values and nothing else. So the archive itself cannot have the same sum as a file of CI, but its site has.
+
+What is trusted, and not checked:
+
+- **The people who can push a branch here**, today the owner alone. A log is text that the workflow of a run writes. A pull request whose target was changed, or a branch that was removed and made again to hide a run, is not looked for.
+- **The content of `main`**: the unit tests and the scripts `play.e2e.ts` of a game change with that game, and a review reads them.
+- **GitHub**: its API, its logs and its signature of the merges.
+
+To try the decision on a past commit, with Node 22.18 or later and `gh`: `COMMIT=$(git rev-parse v0.24.5) node e2e/proof.ts`,
+and `node e2e/published.ts` in the same way.
+
 There is no secret to manage: GitHub issues short-lived tokens to each job.
 In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop
 a person with write access from editing a release by hand or from tagging another commit.

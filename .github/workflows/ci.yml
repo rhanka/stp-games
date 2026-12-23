@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: it is the proof that a release looks for.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: a release can use it as a proof, as it uses the run of the pull request.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -85,7 +85,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps --only-shell chromium
+      # A release reads this line: it must have the same build (e2e/proof.ts).
+      - run: node scripts/site.mjs
+      - run: bash scripts/chromium.sh
       - run: echo "PLAY_START=$(date +%s)" >> "$GITHUB_ENV"
       - run: npm run e2e
       # Report only: see BLOCKING in e2e/ergonomics.spec.ts. The table is in the summary of each job.

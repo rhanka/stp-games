@@ -6,13 +6,13 @@
  * - The canvas loses pixels step by step before the scene loses its lights.
  * - The device is judged in its first frames, and the step is kept for each game.
  */
-import { FluidMeter } from './fluidMeter';
-import { MOST_PIXELS } from './quality';
-import { type Placement, type Recorded, SceneRenderer, widen } from './renderer';
+import { checkFrame, createPicture, createStore, freeStore, resolve, type Store, UNIT } from './offscreen';
+import { MOST_PIXELS, QUALITIES } from './quality';
+import { type Placement, type Program, type Recorded, widen } from './renderer';
 import { type Batch, Scene, type SceneInit } from './scene';
 import { litFragment, LIT_VERTEX } from './shaders';
 import { ALL, Maps } from './shadows';
-import { QUALITIES, type Level } from './quality';
+import { SteppedRenderer } from './stepped';
 import type { Camera, Mat4, Renderer3D, SceneLook } from './types';
 import type { Theme } from '../gl/types';
 
@@ -27,7 +27,6 @@ export const FADE = 10;
 const SETTLED = 20;
 /** Frames without a new picture before the memory that only serves to draw one is given back. */
 const IDLE = 300;
-const SAMPLES = 4;
 /** A lamp that changes less than this share is not worth a new picture. */
 const FAINT = 0.12;
 /**
@@ -35,8 +34,6 @@ const FAINT = 0.12;
  * the depth changes over `slope` pixels, and `most` at most. More than that, and the edge of a wall would let the ball through.
  */
 export const BACK = { slope: 0.75, most: 0.0006 };
-/** Texture units: 0 is the 2D one, 1 to 3 belong to the lights. */
-const UNIT = 4;
 
 /** Takes apart what stays where it is. */
 export class FluidScene extends Scene {
@@ -138,7 +135,6 @@ void main() {
 }`;
 
 interface Sheet { color: WebGLTexture; depth: WebGLTexture; frame: WebGLFramebuffer; projection: Mat4; view: Mat4 }
-interface Store { color: WebGLRenderbuffer; depth: WebGLRenderbuffer; frame: WebGLFramebuffer }
 
 /** Two still pictures: the one that is shown, and the one that is drawn or that it replaces. */
 class Sheets {
@@ -163,16 +159,7 @@ class Sheets {
 
   private sheet(): Sheet {
     const { gl, width, height } = this;
-    const texture = (format: GLenum, filter: GLenum) => {
-      const made = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE0 + UNIT);
-      gl.bindTexture(gl.TEXTURE_2D, made);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
-      for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, name, filter);
-      for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, name, gl.CLAMP_TO_EDGE);
-      gl.activeTexture(gl.TEXTURE0);
-      return made;
-    };
+    const texture = (format: GLenum, filter: GLenum) => createPicture(gl, format, filter, width, height);
     const sheet = {
       color: texture(gl.RGBA8, gl.LINEAR), depth: texture(gl.DEPTH_COMPONENT24, gl.NEAREST), frame: gl.createFramebuffer(),
       projection: new Float32Array(16), view: new Float32Array(16),
@@ -185,17 +172,8 @@ class Sheets {
     gl.clearDepth(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.clearDepth(1);
-    this.check(() => this.freeSheet(sheet));
+    checkFrame(gl, () => this.freeSheet(sheet));
     return sheet;
-  }
-
-  private check(undo: () => void) {
-    const { gl } = this;
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (status === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost()) return;
-    undo();
-    throw new Error(`WebGL framebuffer: ${status}`);
   }
 
   private freeSheet({ color, depth, frame }: Sheet) {
@@ -205,32 +183,11 @@ class Sheets {
     gl.deleteFramebuffer(frame);
   }
 
-  /** Smooth edges need several samples for each pixel, only while a picture is drawn. */
-  private samples(): Store {
-    const { gl, width, height } = this;
-    const buffer = (format: GLenum) => {
-      const made = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, made);
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMPLES, format, width, height);
-      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-      return made;
-    };
-    const store = { color: buffer(gl.RGBA8), depth: buffer(gl.DEPTH_COMPONENT24), frame: gl.createFramebuffer() };
-    gl.bindFramebuffer(gl.FRAMEBUFFER, store.frame);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store.color);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, store.depth);
-    this.store = store;
-    this.check(() => this.rest());
-    return store;
-  }
-
   /** Gives back what only serves to draw a picture. */
   rest() {
     const { gl, store } = this;
     if (!store) return;
-    gl.deleteRenderbuffer(store.color);
-    gl.deleteRenderbuffer(store.depth);
-    gl.deleteFramebuffer(store.frame);
+    freeStore(gl, store);
     this.store = null;
   }
 
@@ -241,7 +198,8 @@ class Sheets {
   draw(first: boolean, from: number, to: number, paint: () => void) {
     const { gl, width, height } = this;
     const sheet = first ? this.shown : (this.other ??= this.sheet());
-    const { frame } = this.store ?? this.samples();
+    // Several samples for each pixel, only while a picture is drawn.
+    const { frame } = (this.store ??= createStore(gl, width, height));
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, from, width, to - from);
@@ -251,10 +209,7 @@ class Sheets {
       gl.disable(gl.SCISSOR_TEST);
     }
     if (to === height) {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sheet.frame);
-      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      resolve(gl, frame, sheet.frame, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return sheet;
@@ -280,11 +235,8 @@ interface Made extends Recorded {
   air: Float64Array;
 }
 
-export class FluidRenderer extends SceneRenderer {
+export class FluidRenderer extends SteppedRenderer {
   declare protected readonly scene: FluidScene;
-  declare protected readonly meter: FluidMeter;
-  /** The level of the current shaders. Set by `setupSolid`, which the constructor of the parent calls: no first value here. */
-  declare private linked: Level;
   /** The device cannot keep a picture. */
   private refused = false;
   /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
@@ -293,9 +245,9 @@ export class FluidRenderer extends SceneRenderer {
   private unproved = 0;
   override readonly coarse = true;
   private sheets: Sheets | null = null;
-  private lay: ReturnType<SceneRenderer['link']> | null = null;
+  private lay: Program | null = null;
   /** The shaders and the maps of the still picture, when those of the level are lighter. */
-  private rich: { solid: ReturnType<SceneRenderer['link']>; maps: Maps } | null = null;
+  private rich: { solid: Program; maps: Maps } | null = null;
   private made: Made | null = null;
   /** The next band to draw, or `BANDS`; how much of the new picture is seen, in frames. */
   private band = BANDS;
@@ -308,7 +260,7 @@ export class FluidRenderer extends SceneRenderer {
   private readonly slides = [new Float32Array(4), new Float32Array(4)] as const;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
-    super(gl, init, new FluidScene(init), new FluidMeter(init.name, init.level));
+    super(gl, init, new FluidScene(init));
   }
 
   /** Under the best level, less than one pixel of the canvas for one of the page can be enough: the texts are not on it. */
@@ -317,28 +269,11 @@ export class FluidRenderer extends SceneRenderer {
     return Math.min(device, this.meter.ratio * Math.min(this.quality.pixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, cssWidth * cssHeight))));
   }
 
-  override setImage(image: SceneInit['image']): boolean {
-    this.meter.image = image;
-    return this.changeSolid();
-  }
-
   override setup() {
     // Those of a lost context are gone with it.
     this.sheets = this.lay = this.rich = this.made = null;
     this.proved?.fill(false);
     super.setup();
-  }
-
-  protected override setupSolid() {
-    this.linked = this.level;
-    super.setupSolid();
-  }
-
-  /** Without new shaders when only the size of the canvas changes. */
-  protected override changeSolid(): boolean {
-    if (this.failure === undefined && this.linked !== this.level) return super.changeSolid();
-    this.shown = null;
-    return true;
   }
 
   protected override releaseSolid() {
