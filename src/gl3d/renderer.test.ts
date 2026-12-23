@@ -391,6 +391,35 @@ it('goes down one quality when the frames are slow: fewer pixels, then no maps a
   expect(onSimple).not.toHaveBeenCalled();
 });
 
+it('gets its quality back at the start of the next round of the same view, never before', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  const { canvas, named, renderer, sources } = setup(true);
+  const play = (frames: number, each: number) => {
+    for (let i = 0; i < frames; i++) {
+      now += each;
+      renderer.frame(flat, (r3) => {
+        r3.begin(camera);
+        r3.box(now, 0, 0, 1, 1, 1, testTheme.accent);
+      });
+    }
+  };
+  const programs = () => named('createProgram').length - named('deleteProgram').length;
+  const first = programs();
+  renderer.newRound();
+  play(100, 30);
+  expect([renderer.level, canvas.width]).toEqual(['low', 125]);
+  play(400, 16);
+  expect(renderer.level).toBe('low');
+  now += 20_000; // the end panel
+  renderer.newRound();
+  expect([renderer.level, canvas.width]).toEqual(['high', 200]);
+  expect([...sources.values()].findLast((source) => source.includes('keyColor'))).toContain('#define TAPS 8');
+  expect(programs()).toBe(first);
+  play(400, 16);
+  expect(renderer.level).toBe('high');
+});
+
 it('leaves the lights and the materials on a device far too slow, without a word: the third frame has the plain colours', () => {
   let now = 0;
   vi.stubGlobal('performance', { now: () => now });

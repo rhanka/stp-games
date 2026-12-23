@@ -78,6 +78,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
     steps,
     session: {
       ...session,
+      round: () => 1, // its steps are one and the same
       change(changes) {
         const options = session.change(changes);
         view = options.vue; // also when the game has ended and is not created again

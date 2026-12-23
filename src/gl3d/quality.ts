@@ -54,12 +54,38 @@ const GAP = 100;
 /** Milliseconds of long frames that count, in one row, that are enough to go down by two levels, or to the last one when they are longer than `FAR`. */
 const STRUGGLE = 1500;
 const FAR = 250;
+/** The same for a level that is only tried: it must leave the player alone within a second or two. */
+const TRIAL_STRUGGLE = 1000;
+/** Milliseconds of frames after the first ones that are enough to judge a trial, when they come before the `TRIAL` frames. */
+const TRIAL_TIME = 1000;
 /** The average of a round that leaves room for more. */
 const FAST = 17.5;
-/** Frames that make an average worth keeping. */
-const ENOUGH = 300;
+/** Frames that make an average worth keeping: two seconds. */
+const ENOUGH = 120;
+/** Each time there are that many, the frames of before count for half: the end of a round tells more about the next one than its start. */
+const RECENT = 2 * ENOUGH;
+/** Rounds without a trial after the second fall. */
+const WAIT = 5;
+/** Rounds in a row that the best level, or one found by a trial, must hold before the falls are forgotten. */
+const HOLD = 3;
 
-interface Kept { level: Level; since: number; last: number | null }
+interface Kept {
+  /** Of the next round, unless it tries a better one. */
+  level: Level;
+  /** Time of the last fall. */
+  since: number;
+  /** Average of the last round at this level. */
+  last: number | null;
+  /** The level before a fall, until it has been tried again. */
+  best: Level | null;
+  /** Rounds with a fall that are not forgotten, trials included. The next trial waits for the next round, for `WAIT` rounds, then for a day. */
+  falls: number;
+  /** How many of these rounds are left. */
+  wait: number;
+  /** Rounds that the best level, or one found by a trial, has held since the last fall. */
+  held: number;
+}
+const NEW: Kept = { level: 'high', since: 0, last: null, best: null, falls: 0, wait: 0, held: 0 };
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const pageStore = (): Store | null => {
@@ -74,12 +100,16 @@ function read(store: Store | null, now: number): Kept {
   try {
     const kept = JSON.parse(store?.getItem(QUALITY_KEY) ?? 'null') as Partial<Kept> | null;
     if (kept && LEVELS.includes(kept.level!) && Number.isFinite(kept.since)) {
-      return { level: kept.level!, since: Math.min(kept.since!, now), last: typeof kept.last === 'number' ? kept.last : null };
+      const { level, since, best = null, falls, wait = 0, held = 0 } = kept as Kept;
+      const last = typeof kept.last === 'number' ? kept.last : null;
+      if (Number.isFinite(falls)) return { level, since: Math.min(since, now), last, best: LEVELS.includes(best!) ? best : null, falls, wait, held };
+      // Stored by 0.6.0 to 0.7.0, which kept a slow moment for days: as if the device had just fallen from the best level.
+      return { ...NEW, level, since: now, last, ...(level !== 'high' && { best: 'high', falls: 1 }) };
     }
   } catch {
     // Unreadable: as for a new device.
   }
-  return { level: 'high', since: now, last: null };
+  return { ...NEW, since: now };
 }
 
 /** A phone that saves its battery holds its frames at 30 per second. One that needs no more than this for a frame would keep up with 60. */
@@ -150,37 +180,69 @@ export class WorkClock {
 }
 
 /**
- * The level of one opened view. It never goes up while the view is open. One that comes from a few long frames is for this view only, until
- * the device proves slow there too: a good one that had a bad start finds its level again in the next view.
+ * The level of one opened view. It goes up only when a round begins: after a fluid round, the next one tries the level that the device had
+ * before a recent fall, or else the one above. A trial that fails goes back at once, and the next one waits longer. A level that comes from
+ * a few long frames is for this round only, until the device proves slow there too, or falls again in the next one: a good device that had
+ * a bad start finds its level again.
  */
 export class QualityMeter {
   private readonly store: Store | null;
   private readonly now: () => number;
-  private readonly kept: Kept;
+  private kept: Kept;
+  private current: Level;
+  /** During a trial, what to come back to: the state before it, and whether the better level has lasted long enough to be kept. */
+  private trial: { before: Kept; passed: boolean } | null = null;
+  /** The fall of this round is already counted. */
+  private fell = false;
   private seen = 0;
   private sum = 0;
   private slow = 0;
   /** Long frames in a row, and the milliseconds of those that count. */
   private row = 0;
   private struggle = 0;
-  /** Whether the level may be kept for the next view, and until then, how many more slow frames than others it had. */
+  /** Whether the level may be kept for the next round, and until then, how many more slow frames than others it had. */
   private sure = true;
   private late = 0;
   private total = 0;
   private frames = 0;
 
-  constructor(store: Store | null = pageStore(), now: () => number = Date.now) {
+  /** `most` is the level of a round that goes on in a new view: it stays the best one of this view, until `begin`. */
+  constructor(store: Store | null = pageStore(), now: () => number = Date.now, most: Level = 'high') {
     this.store = store;
     this.now = now;
-    const kept = read(store, now());
-    const next = LEVELS[LEVELS.indexOf(kept.level) + 1];
-    const better = next !== undefined && kept.last !== null && kept.last < FAST && now() - kept.since >= DAY;
-    this.kept = better ? { level: next, since: now(), last: null } : kept;
-    if (better) this.save();
+    this.kept = read(store, now());
+    this.current = LEVELS[Math.min(LEVELS.indexOf(most), LEVELS.indexOf(this.kept.level))];
+    this.sure = this.current === this.kept.level;
   }
 
   get level(): Level {
-    return this.kept.level;
+    return this.current;
+  }
+
+  /** At the start of a round, before its first frame. Returns true when the level is no longer the one of the view. */
+  begin(): boolean {
+    this.end();
+    const { kept } = this;
+    const shown = this.current;
+    this.current = kept.level;
+    this.trial = null;
+    this.fell = false;
+    this.sure = true;
+    this.restart();
+    const { level, since, last, falls, wait, held } = kept;
+    const recent = this.now() - since < DAY;
+    const due = held > 0 || falls < 2 || (falls === 2 ? wait === 0 : !recent);
+    if (due && level !== 'high' && last !== null && last < FAST) {
+      this.trial = { before: { ...kept }, passed: false };
+      this.current = (recent && kept.best) || LEVELS[LEVELS.indexOf(level) + 1];
+      // Counted as a fall until it passes: a page closed in the middle of it does not try again at once.
+      Object.assign(kept, { since: this.now(), best: null, falls: falls + 1, wait: WAIT, held: 0 });
+      this.save();
+    } else if (wait > 0) {
+      kept.wait--;
+      this.save();
+    }
+    return this.current !== shown;
   }
 
   /**
@@ -194,45 +256,101 @@ export class QualityMeter {
       this.late = Math.max(0, this.late + (milliseconds > SLOW ? 1 : -1));
       if (this.late >= TRIAL) {
         this.sure = true;
-        this.save();
+        this.keepFall();
       }
     }
     if (milliseconds > GAP) {
       if (this.row++ > 0) this.struggle += milliseconds;
-      if (this.struggle < STRUGGLE) return false;
+      if (this.struggle < (this.trial?.passed === false ? TRIAL_STRUGGLE : STRUGGLE)) return false;
       // Each level costs about half of the one above: at once to the one that can do, instead of one slow trial after the other.
       // No start has that many long frames: such a row is a proof by itself.
       return this.lower(milliseconds > FAR ? LEVELS.length : 2, this.row > WARM_UP);
     }
     this.row = this.struggle = 0;
-    const last = this.level === 'low';
+    const last = this.current === 'low';
     this.seen++;
     if (this.seen <= WARM_UP) return false;
     this.total += milliseconds;
     this.frames++;
     this.slow = milliseconds > (last ? SLOW_WITHOUT : SLOW) ? this.slow + 1 : 0;
-    if (this.seen <= WARM_UP + TRIAL) this.sum += milliseconds;
-    const failed = this.seen === WARM_UP + TRIAL && this.sum / TRIAL > (last ? SLOW_WITHOUT : TRIAL_LIMIT);
-    return (failed || this.slow >= SLOW_FRAMES) && this.lower(1);
+    const judged = this.seen - WARM_UP;
+    if (judged <= TRIAL) {
+      this.sum += milliseconds;
+      const ripe = judged === TRIAL || (this.trial?.passed === false && this.sum >= TRIAL_TIME);
+      if (ripe && this.sum / judged > (last ? SLOW_WITHOUT : TRIAL_LIMIT)) return this.lower(1);
+    }
+    if (this.slow >= SLOW_FRAMES) return this.lower(1);
+    if (this.frames === RECENT) {
+      this.total /= 2;
+      this.frames /= 2;
+    }
+    if (judged === ENOUGH) this.note(); // the page can be closed without a word
+    return false;
   }
 
-  /** Goes down by some levels, as far as there are any. Returns false at the lowest one. */
+  /** Goes down by some levels, as far as there are any, or back from a trial. Returns false at the lowest one. */
   private lower(steps: number, sure = this.sure): boolean {
-    const at = LEVELS.indexOf(this.level);
+    const at = LEVELS.indexOf(this.current);
     this.slow = this.row = this.struggle = 0;
     if (at === 0) return false;
-    Object.assign(this.kept, { level: LEVELS[Math.max(0, at - steps)], since: this.now(), last: null });
-    this.seen = this.sum = this.total = this.frames = this.late = 0;
-    this.sure = sure;
-    if (this.sure) this.save();
+    this.restart();
+    if (this.trial) {
+      const { level, last } = this.trial.before;
+      this.current = level;
+      Object.assign(this.kept, { level, last, held: 0 });
+      this.trial = null;
+      this.fell = true;
+      this.save();
+      return true;
+    }
+    this.current = LEVELS[Math.max(0, at - steps)];
+    this.sure = sure || (!this.fell && this.kept.falls > 0);
+    this.keepFall();
     return true;
   }
 
-  /** At the end of the view: keeps how fast it was, for the next one. */
-  end() {
-    if (this.frames < ENOUGH || !this.sure) return;
-    this.kept.last = this.total / this.frames;
+  /** Counts one fall for the round. When it is sure, the next round starts at the level of this one. */
+  private keepFall() {
+    const { kept } = this;
+    if (this.sure) Object.assign(kept, { best: kept.best ?? kept.level, level: this.current, last: null });
+    Object.assign(kept, { since: this.now(), held: 0, wait: WAIT, falls: kept.falls + (this.fell ? 0 : 1) });
+    this.fell = true;
     this.save();
+  }
+
+  private restart() {
+    this.seen = this.sum = this.slow = this.row = this.struggle = this.total = this.frames = this.late = 0;
+  }
+
+  /** Keeps how fast the level is, and the level itself when it was only tried. */
+  private note() {
+    if (this.frames < ENOUGH || !this.sure) return;
+    const { kept, trial } = this;
+    kept.last = this.total / this.frames;
+    if (trial && !trial.passed) {
+      trial.passed = true;
+      kept.level = this.current;
+      kept.held = 1;
+    }
+    this.save();
+  }
+
+  /** At the end of the round, or of the view: keeps how fast it was, for the next one. Without effect a second time. */
+  end() {
+    this.note();
+    const { kept, trial } = this;
+    if (trial && !trial.passed) {
+      this.kept = trial.before; // too short to tell
+      this.save();
+    } else if (trial) {
+      kept.falls = trial.before.falls;
+      this.save();
+    } else if (!this.fell && this.frames >= ENOUGH && kept.falls > 0 && (kept.held > 0 || kept.level === 'high')) {
+      if (++kept.held >= HOLD) Object.assign(kept, { falls: 0, wait: 0, held: 0 });
+      this.save();
+    }
+    this.trial = null;
+    this.restart();
   }
 
   private save() {

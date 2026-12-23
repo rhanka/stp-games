@@ -1,6 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import { buildGeometry, type Geometry, type Range, type Shape, SHAPES } from './geometry';
 import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
+import type { Level } from './quality';
 import type { Mesh } from './shapes';
 import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
@@ -36,6 +37,8 @@ export interface SceneInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
+  /** The quality of a round that goes on in a new view: this one starts no higher. */
+  level?: Level;
 }
 
 /** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */

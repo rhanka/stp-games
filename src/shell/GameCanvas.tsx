@@ -5,7 +5,7 @@ import { type GameMeta, showsScene } from '../core/contract';
 import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
-import { GLRenderer } from '../gl/renderer';
+import { GLRenderer, type GLRendererInit } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
@@ -24,6 +24,9 @@ interface GameCanvasProps {
   /** The player has touched the board. */
   onTouch?(): void;
 }
+
+/** The round that each session has shown last, with the quality it had when its view was closed: the help opens in the middle of a round. */
+const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit['level'] }>();
 
 /**
  * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
@@ -59,6 +62,10 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       return shown.scene && current !== undefined && showsScene(current);
     };
     const frame = () => {
+      if ('game' in session.state.peek() && lastRounds.get(session)?.round !== session.round()) {
+        lastRounds.set(session, { round: session.round() });
+        shown.renderer.newRound();
+      }
       // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
       if (whole === true && !shown.scene) fit();
       else shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
@@ -75,6 +82,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
           theme: readTheme(dark.peek()),
           reducedMotion: motion.matches,
           scene: scene ? session.scene : undefined,
+          level: lastRounds.get(session)?.level,
           ...events,
         });
       }, draw);
@@ -202,6 +210,8 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       observer.disconnect();
       window.removeEventListener('resize', fit);
       motion.removeEventListener('change', updateMotion);
+      const last = lastRounds.get(session);
+      if (last) last.level = renderer.level;
       renderer.dispose();
       session.block(null);
     };

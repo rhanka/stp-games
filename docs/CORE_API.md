@@ -190,11 +190,15 @@ input(event) {
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
   goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
   buttons there. A pointer can come from outside the view: test the bounds.
-- Quality: four levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
+- Quality: four levels, chosen by the time that frames take and kept on the device. When frames come slowly, what counts is the work of the
   page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. The last one has the plain colours of the shapes under a soft light. A level goes down by one
   when 30 frames, after the first 10, take more than 19 ms on average, or when 45 in a row take more than 20 ms. For the third one, both
   limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this.
+- Quality that comes back: it goes up only when a round begins, never during one. After a round whose last frames took less than 17.5 ms on
+  average, the next one tries the level that the device had before a fall of the same day, or else the level above. A trial that fails goes
+  back within a second or two (two frames, when each takes longer), and the wait grows: a trial at the next round after the first fall, after
+  five more rounds after the second one, then once a day. A level that holds for three rounds clears the count. What 0.6.0 to 0.7.0 stored counts as one recent fall.
 - Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
   pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept
