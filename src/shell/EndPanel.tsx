@@ -36,6 +36,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
   const { result, score, message } = outcome;
   const won = result === 'won' && rank !== null;
   const under = result === 'lost' ? rank?.easier : null;
+  const lower = easier ? under : null;
   const names = [won && 'end-stars', 'end-title', won && 'end-level', 'end-message', minutes.reward.value && 'end-minutes'].filter(Boolean).join(' ');
   return (
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
@@ -60,7 +61,9 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
         <div class="end-dock">
           <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
-          <button type="button" class="g-play" onClick={under && easier ? onEasier : session.restart}><Icon name="again" />{texts.replay}</button>
+          <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
+            <Icon name="again" /><span>{lower ? texts.replayEasier(lower.label) : texts.replay}</span>
+          </button>
         </div>
       </div>
     </section>

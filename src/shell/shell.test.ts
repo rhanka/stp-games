@@ -3,6 +3,7 @@ import { contrast, mix } from '../gl/color';
 import type { Color } from '../gl/types';
 import game from './theme/games.css?raw';
 import css from './theme/round.css?raw';
+import { TOAST } from './placeBoard';
 
 const parseColor = (hex: string): Color => [...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255), 1] as unknown as Color;
 /** What the rules with exactly this selector say, all together. */
@@ -29,6 +30,18 @@ it.each(['day', 'evening'])('writes over a scene only on pieces whose colours ar
   // The view on screen: light on dark.
   expect(block('.view-switch .view-shown')).toContain('background: var(--st-semantic-game-ivory-text);');
   expect(contrast(value('ivory-light', light), value('ivory-text', light))).toBeGreaterThanOrEqual(4.5);
+});
+
+it('writes the message in the room that the board leaves to it: two lines, and the edge of the piece', () => {
+  const long = block('.stage-message .g-long,\n.stage-low .g-toast');
+  const [, padding] = /padding: ([.\d]+)rem /.exec(long)!;
+  const [, line] = /line-height: ([.\d]+)rem;/.exec(long)!;
+  const [, edge] = /padding-bottom: ([.\d]+)rem;/.exec(block('.stage .stage-message'))!;
+  expect(16 * (2 * Number(padding) + 2 * Number(line) + Number(edge))).toBeLessThanOrEqual(TOAST);
+  expect(block('.g-toast .g-more')).toContain(`/${line}rem `); // the help has the same lines
+  // A short one, in the writing of the theme.
+  const [, tall] = /min-height: ([.\d]+)rem;/.exec(/\n\.g-toast \{([^}]*)\}/.exec(game)![1])!;
+  expect(16 * (Number(tall) + Number(edge))).toBeLessThanOrEqual(TOAST);
 });
 
 it('shows who plays by a ring that stands out, not only by a colour', () => {
@@ -58,7 +71,9 @@ it.each(['day', 'evening'])('keeps the texts of the end readable over any pictur
   expect(block('.end-head')).toContain('background: linear-gradient(var(--st-semantic-game-room-veil) calc(100% - 3rem), transparent);');
   const veils = [...game.matchAll(/--st-semantic-game-room-veil: rgb\((\d+) (\d+) (\d+) \/ ([.\d]+)\);/g)].map((match) => match.slice(1).map(Number));
   const [red, green, blue, share] = light === 'day' ? veils[0] : veils.at(-1)!;
-  for (const behind of [[0, 0, 0, 1], [1, 1, 1, 1]] as const) {
+  // The sentences have their own piece of veil: it is enough alone, where that of the head has melted, over any picture.
+  expect(block('.end-head > p')).toContain('background: var(--st-semantic-game-room-veil);');
+  for (const behind of [[0, 0, 0, 1], [1, 1, 1, 1], [1, 0.9, 0, 1], [0, 1, 1, 1]] as const) {
     const ground = mix(behind, [red / 255, green / 255, blue / 255, 1], share);
     expect(contrast(value('room-text', light), ground)).toBeGreaterThanOrEqual(4.5);
   }

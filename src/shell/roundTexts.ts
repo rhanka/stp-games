@@ -21,6 +21,7 @@ export const fr = {
   stars: (count: number) => `${count} ${count > 1 ? 'étoiles' : 'étoile'} sur 3`,
   easier: (label: string) => `Essayer en ${label}`,
   replay: 'Rejouer',
+  replayEasier: (label: string) => `Jouer en ${label}`,
   settings: 'Réglages',
   home: 'Tous les jeux',
 };
@@ -47,6 +48,7 @@ export const en: typeof fr = {
   stars: (count) => `${count} ${count > 1 ? 'stars' : 'star'} out of 3`,
   easier: (label) => `Try it on ${label}`,
   replay: 'Play again',
+  replayEasier: (label) => `Play on ${label}`,
   settings: 'Settings',
   home: 'All games',
 };

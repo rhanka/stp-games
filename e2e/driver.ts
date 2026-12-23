@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
@@ -184,8 +185,8 @@ export class Driver {
   }
 
   async expectDrawn() {
-    // A share of 0.5 % is already a few small shapes.
-    await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+    // A share of 0.5 % is already a few small shapes. Without the message: its shadow on a blank canvas is not a drawing.
+    await expect.poll(async () => drawnShare((await this.look('without the message')).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
@@ -199,7 +200,8 @@ export class Driver {
     };
     const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
 
-    const before = await step(this.look());
+    // Without the message: one that leaves by itself is not an effect of the inputs. The status, compared too, says what it said.
+    const before = await step(this.look('without the message'));
     for (let i = 0; i <= cycle; i++) {
       if (i < cycle) {
         await step(this.nextInput());
@@ -207,7 +209,7 @@ export class Driver {
       } else {
         await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
       }
-      const after = await step(this.look());
+      const after = await step(this.look('without the message'));
       if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
     }
     throw new Error(failure());
@@ -239,7 +241,7 @@ export class Driver {
         `The page did not take the tap on Pause within ${DEVTOOLS_LIMIT / 1000} s`));
   }
 
-  /** Nothing moves during a pause, and inputs go nowhere. */
+  /** Nothing moves during a pause, the message included, and inputs go nowhere. */
   async expectPaused() {
     await this.page.waitForTimeout(600); // the sheet has come up
     const before = await this.look();
@@ -277,13 +279,51 @@ export class Driver {
     await expect(this.page.locator('html')).toHaveAttribute('data-color-mode', mode);
   }
 
-  /** Takes a screenshot during a round. */
+  /** Takes a screenshot during a round, on the phone with the latest message, which has to leave the box of the game alone. */
   async screenshotInPlay(mode: 'light' | 'dark') {
     await expect(async () => {
       await this.replayIfEnded();
+      if (this.device === 'phone') {
+        await touchOnly(this.page, '.g-capsule', 'the capsule', ({ x, y, width, height }) => this.page.touchscreen.tap(x + width / 2, y + height / 2));
+        await this.expectMessageBesideBoard();
+      }
       await this.screenshot(mode);
       await expect(this.pauseButton).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 15_000 });
+  }
+
+  /** The message on screen, if any, then one of two full lines: neither lies over the box of the game, nor under the bar or over the buttons. */
+  private async expectMessageBesideBoard() {
+    const found = await this.page.evaluate(async (letters) => {
+      const band = document.querySelector('.stage-message')!;
+      const full = document.createElement('div');
+      full.className = 'g-toast g-long';
+      full.style.animation = 'none';
+      full.textContent = 'Une phrase longue '.repeat(9).slice(0, letters - 1) + '.';
+      const over: string[] = [];
+      const look = (what: string, toast: Element) => {
+        const { left, right, top, bottom: foot } = toast.getBoundingClientRect();
+        const bottom = foot + 4; // the edge of the piece
+        for (const other of ['.stage .board', '.play-bar .g-capsule', '.view-controls > *']) {
+          for (const element of document.querySelectorAll(other)) {
+            const box = element.getBoundingClientRect();
+            const [across, down] = [Math.min(right, box.right) - Math.max(left, box.left), Math.min(bottom, box.bottom) - Math.max(top, box.top)];
+            if (across > 0.5 && down > 0.5) over.push(`${what}: ${down.toFixed(1)} px over ${other}`);
+          }
+        }
+      };
+      const shown = [...band.querySelectorAll('.g-toast')];
+      await Promise.all(shown.flatMap((toast) => toast.getAnimations()).map((animation) => animation.finished));
+      for (const toast of shown) look(`“${toast.textContent}”`, toast);
+      const hidden = shown.map((toast) => toast.parentElement === band ? toast as HTMLElement : null);
+      for (const toast of hidden) if (toast) toast.style.display = 'none';
+      band.append(full);
+      look('two lines', full);
+      full.remove();
+      for (const toast of hidden) if (toast) toast.style.display = '';
+      return over;
+    }, TWO_LINES);
+    expect(found, 'the message lies over something else').toEqual([]);
   }
 
   async expectEnded() {
@@ -312,9 +352,9 @@ export class Driver {
     return this.page.locator(VIEW_BUTTONS[button]);
   }
 
-  /** What the player sees of the game: its box, without the buttons around it. */
+  /** What the player sees of the game: its box, without the buttons around it. view.spec.ts compares two of them, so without the message. */
   async picture(): Promise<Pixels> {
-    return (await this.look()).pixels;
+    return (await this.look('without the message')).pixels;
   }
 
   /** Repeats a move until the round ends. */
@@ -503,8 +543,12 @@ export class Driver {
     throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
-  /** Without the message of the moment, which lies over the box when the game leaves it no room: it is not a change of the game. */
-  private async look(): Promise<Look> {
+  /**
+   * The status and the box of the game. The message lies beside the box on a phone, but its shadow falls on it, and it goes over it on a wide
+   * screen: the comparisons of pixels that it would disturb ask for a box without it, and say why. All else sees it.
+   */
+  private async look(message: 'as it is' | 'without the message' = 'as it is'): Promise<Look> {
+    if (message === 'as it is') return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
     const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
       document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
       return status.textContent;

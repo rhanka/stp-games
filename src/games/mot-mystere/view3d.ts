@@ -8,7 +8,7 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { MAX_MISTAKES, type RoundState } from './rules';
-import { createPalette, drawUI, SCENE_H, VIEW, type Palette, type ViewInfo } from './view';
+import { drawUI, paletteFor, SCENE_H, VIEW, type Palette, type ViewInfo } from './view';
 
 const DROOP = 0.5;
 const STEM_BASE_Y = 1.05;
@@ -26,7 +26,7 @@ interface Colors extends Palette {
 }
 
 function createColors(theme: Theme): Colors {
-  const p = createPalette(theme);
+  const p = paletteFor(theme);
   return {
     ...p,
     look: { background: p.sky, fog: { near: 14, far: 30 } },

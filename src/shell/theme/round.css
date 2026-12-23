@@ -194,7 +194,7 @@ button.g-capsule {
   pointer-events: none;
 }
 
-/* 3. The message of the moment, against the box. When the box leaves no room, it goes over it: it never changes its size. */
+/* 3. The message of the moment, against the box, in the room that placeBoard.ts keeps for it: 50 px, the edge of the piece included. */
 
 .stage .stage-message {
   z-index: 1;
@@ -204,7 +204,9 @@ button.g-capsule {
   align-content: safe end;
   justify-items: center;
   gap: .375rem;
+  box-sizing: border-box;
   width: 100%;
+  padding-bottom: .25rem; /* the edge of the piece */
   pointer-events: none;
 }
 
@@ -221,13 +223,29 @@ button.g-capsule {
   padding: .5625rem 1.125rem;
 }
 
+/* Two lines in the height of one, and one line in a lower band. */
+.stage-message .g-long,
+.stage-low .g-toast {
+  min-height: 0;
+  padding: .3125rem .75rem;
+  border-radius: 1rem;
+  font-size: .9375rem;
+  line-height: 1.125rem;
+  text-wrap: balance;
+}
+
 .g-toast > p {
   margin: 0;
 }
 
 .g-toast .g-more {
   color: var(--st-semantic-game-ivory-textSoft);
-  font: 400 .9375rem/1.25rem var(--st-font-sans);
+  font: 400 .9375rem/1.125rem var(--st-font-sans);
+}
+
+/* The sentence, then its help, in one run of text: it takes no third line. */
+.g-toast > p:not(:only-child) {
+  display: inline;
 }
 
 /* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
@@ -465,6 +483,13 @@ button.g-capsule {
   text-wrap: balance;
 }
 
+/* A piece of the same veil under the sentences: they stay readable where the veil of the head has melted, on any last picture. */
+.end-head > p {
+  padding: .125rem .75rem;
+  border-radius: .75rem;
+  background: var(--st-semantic-game-room-veil);
+}
+
 .end .g-stars {
   height: 7.75rem;
 }
@@ -533,6 +558,17 @@ button.g-capsule {
   flex: 1;
   min-width: 0;
   font-size: 1.4375rem;
+}
+
+/* "Jouer en Facile", on two lines beside the arrow. */
+.end-dock .end-easier {
+  font-size: 1.1875rem;
+  line-height: 1.3125rem;
+}
+
+.end-easier > span {
+  max-width: 6rem;
+  text-wrap: balance;
 }
 
 /* The buttons of the view keep their room, so that the board does not move. */
