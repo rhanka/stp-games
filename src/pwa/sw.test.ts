@@ -214,6 +214,28 @@ describe('games', () => {
     expect(await worker.request(`${base}assets/huge-aaaaaaa1.js`)).toBe('huge');
   });
 
+  it('takes the boxes of the shelves one by one as they are seen, all of them after a game, and carries them to the next version', async () => {
+    const shelf = (name: string) => `assets/_virtual_shelf-${name}-aaaaaaaa.js`;
+    const drawn = { [shelf('cartes')]: 'cards', [shelf('calcul')]: 'numbers' };
+    const worker = start(await publish({ ...one, ...drawn }, template, games('aaaaaaa1')), base);
+    await worker.run('install');
+    const boxes = (from = worker) => from.caches.paths(base).filter((path) => path.includes('shelf'));
+    expect(boxes()).toEqual([]);
+    expect(await worker.request(base + shelf('cartes'))).toBe('cards');
+    expect(boxes()).toEqual([shelf('cartes')]);
+    await worker.run('message', { data: 'boxes' });
+    expect(boxes()).toEqual([shelf('calcul'), shelf('cartes')]);
+    // Without a connection from here on.
+    worker.fetch.mockClear();
+    expect(await worker.request(base + shelf('calcul'))).toBe('numbers');
+    expect(worker.fetch).not.toHaveBeenCalled();
+
+    const next = await deploy(worker, [], { ...two, ...drawn });
+    await next.run('install');
+    expect(next.fetch.mock.calls.filter(([url]) => String(url).includes('shelf'))).toEqual([]);
+    expect(next.caches.paths(base).filter((path) => path === shelf('cartes'))).toHaveLength(2); // in the cache of each version
+  });
+
   it('writes in the page the files of every game, with their size, the same for the same build', async () => {
     const site = await publish(one, template, games('aaaaaaa1'));
     const packs = readPacks(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1])!;

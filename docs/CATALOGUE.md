@@ -65,7 +65,8 @@ SHARP_FROM=<folder with sharp in its node_modules> npm run boxes -- /tmp/sheet.p
 draws it without a browser, beside painted ones (`=`), and gives its weight. `softBox.ts` holds the same light as the shaders: change both together. The letters of a print may differ a little there.
 
 The records are kept by shelf, the first of `meta.categories`: `virtual:shelf-<shelf>`, and `virtual:shelf-<shelf>-fr` or `-en` for the boxes that have words. A box near the screen asks for
-the file of its shelf, and the first one for the painter, 5 kB. A box of twenty things weighs 0.3 to 0.6 kB compressed, a board with many marks up to 4 kB. All of them count in the 280 kB of the painted pictures.
+the file of its shelf, and the first one for the painter, 5 kB. A box of twenty things weighs 0.3 to 0.6 kB compressed, and 1 kB at most: a heavier one stops the build, as a
+2D view with many marks can do. A shelf above 13 kB goes on in a second file. They have limits of their own, apart from the painted pictures: [LOADING.md](LOADING.md).
 
 ### The 2D view
 

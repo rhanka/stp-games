@@ -119,6 +119,20 @@ They are decoration: `alt=""`, the words are in the page, and a quiet ground sta
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
 sets, which `style-src 'self'` allows too.
 
+## Boxes drawn by the games
+
+A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by shelf, and a script of 5 kB that draws it: neither is a painted picture.
+
+| When | What |
+| --- | --- |
+| After the first display | the list that says in which file each box is, less than 1 kB |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file |
+| The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
+| At the install of the worker | the painter alone. A new version copies the files that have not changed |
+
+**With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
+the first display. This is an estimate from the first boxes, not a measure.
+
 ## Several tabs, several versions
 
 A new version can be applied in one tab while another one plays, shows a tutorial or loads a game. That tab loses nothing:
@@ -157,6 +171,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | The 3D part, which the games in 3D share | 20 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
+| Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |

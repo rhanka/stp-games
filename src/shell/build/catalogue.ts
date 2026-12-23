@@ -1,4 +1,5 @@
 // Runs when the site is built, never in the page: what the catalogue shows of each game, taken from the games themselves.
+import { gzipSync } from 'node:zlib';
 import { type Language, LANGUAGES } from '../../core/i18n';
 import type { GameCard } from '../catalogue/card';
 import type { Picture } from '../catalogue/picture';
@@ -23,7 +24,12 @@ export interface CatalogueData {
 /** The shelf where a box is kept: a page asks for the file of the shelves that it shows. */
 export const shelfOf = ({ meta }: GameCard): string => meta.categories?.[0] ?? 'others';
 
-/** Those that say the same in both languages, by shelf, then those with words in them, by shelf and language. */
+/** Limits in bytes, compressed: one box, then what one file holds before the shelf goes on in a second one, below the limit of the build (src/pwa/packs.ts). */
+export const BOX_LIMIT = 1000;
+const FILE_LIMIT = 13_000;
+const sizeOf = (value: unknown) => gzipSync(JSON.stringify(value)).length;
+
+/** Those that say the same in both languages, by shelf, then those with words in them, by shelf and language. A long shelf has several files: `cartes`, `cartes-2`. */
 export function byShelf(made: Readonly<Record<Language, Pick<CatalogueData, 'cards' | 'solids'>>>): Record<string, Record<string, Solid>> {
   const files: Record<string, Record<string, Solid>> = {};
   for (const language of LANGUAGES) for (const card of made[language].cards) {
@@ -31,7 +37,12 @@ export function byShelf(made: Readonly<Record<Language, Pick<CatalogueData, 'car
     const solid = made[language].solids[id];
     if (!solid) continue;
     const same = LANGUAGES.every((one) => JSON.stringify(made[one].solids[id]) === JSON.stringify(solid));
-    (files[`${shelfOf(card)}${same ? '' : `-${language}`}`] ??= {})[id] = solid;
+    const size = sizeOf(solid);
+    if (size > BOX_LIMIT) throw new Error(`The box of ${id} takes ${size} bytes, over the limit of ${BOX_LIMIT}: draw a lighter one with cover.box`);
+    const end = same ? '' : `-${language}`;
+    let name = `${shelfOf(card)}${end}`;
+    for (let i = 2; files[name] && !files[name][id] && sizeOf(files[name]) + size > FILE_LIMIT; i++) name = `${shelfOf(card)}-${i}${end}`;
+    (files[name] ??= {})[id] = solid;
   }
   return files;
 }

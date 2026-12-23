@@ -1,5 +1,5 @@
 /*
- * Offline support, written by hand. src/pwa/plugin.ts fills in VERSION, FILES and GAMES and publishes this file as sw.js,
+ * Offline support, written by hand. src/pwa/plugin.ts fills in VERSION, FILES, GAMES and BOXES and publishes this file as sw.js,
  * next to index.html. Every path is relative to it, so it works in a sub-directory and at a domain root.
  *
  * Two kinds of caches
@@ -34,6 +34,11 @@ const VERSION = '__VERSION__';
 const FILES = '__FILES__';
 /** The files that only large games and parts need: for each one, the same pairs. */
 const GAMES = '__GAMES__';
+/**
+ * The boxes that the games draw, by shelf: the same pairs. The install does not wait for them. One is kept once a shelf has shown it, and all of them
+ * once the player has opened a game: the page then says so.
+ */
+const BOXES = '__BOXES__';
 
 const BASE = new URL('./', self.location.href).href;
 // Sites published under the same origin share the cache storage: the name says which one owns a cache.
@@ -43,6 +48,7 @@ const GAMES_CACHE = `${PREFIX}games`; // the same names as in src/pwa/pack.ts
 const keptMark = (id) => `${BASE}kept/${id}`;
 const absolute = (files) => files.map(([path, integrity]) => [new URL(path, BASE).href, integrity]);
 const urls = new Map(absolute(FILES));
+const boxes = new Map(absolute(BOXES));
 /** Every file here has a hash of its content in its name. */
 const ASSETS = `${BASE}assets/`;
 
@@ -84,9 +90,23 @@ async function keptFiles() {
   return kept.flat();
 }
 
+/** Those that an older version had already, and that have not changed: its cache will go. Nothing is asked from the server, and one missing is no failure. */
+async function keepOldBoxes() {
+  const cache = await caches.open(CACHE);
+  for (const [url, integrity] of boxes) {
+    for (const name of await siteCaches()) {
+      const copy = await find(name, url);
+      if (!copy || !(await hasContent(copy, integrity))) continue;
+      await cache.put(url, copy);
+      break;
+    }
+  }
+}
+
 async function install() {
   const parts = [[CACHE, [...urls]], [GAMES_CACHE, await keptFiles()]].filter(([, files]) => files.length > 0);
   for (const [name, files] of parts) await fill(name, files);
+  await keepOldBoxes();
   // The last word before this version can be used: nothing was deleted meanwhile, by the player or by an older version.
   for (const [name, files] of parts) {
     for (const [url] of files) if (!(await find(name, url))) throw new Error(`Lost during the install: ${url}`);
@@ -130,7 +150,11 @@ async function answer(url, request) {
       if (found) return found;
     }
   }
-  return fetch(request);
+  if (!boxes.has(url)) return fetch(request);
+  const box = await obtain(url, boxes.get(url));
+  // Without room for it, the shelf shows it all the same.
+  await caches.open(CACHE).then((cache) => cache.put(url, box.clone())).catch(() => {});
+  return box;
 }
 
 self.addEventListener('install', (event) => {
@@ -143,6 +167,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'apply-update') event.waitUntil(self.skipWaiting());
+  // Without a connection, the shelves still to be seen wait for the next game.
+  if (event.data === 'boxes' && !RETIRED) event.waitUntil(fill(CACHE, [...boxes]).catch(() => {}));
   if (typeof event.data?.clean === 'string' && !RETIRED) {
     event.waitUntil(clean(event.data.clean, event.source).then((done) => event.ports?.[0]?.postMessage(done)));
   }

@@ -1,7 +1,9 @@
 // The boxes that the games draw themselves: their record, their files, and what they look like without a browser.
+import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { BoxKit } from '../../core/box';
 import type { GameModule } from '../../core/contract';
+import { DRAWINGS } from '../../pwa/packs';
 import { darkTestTheme } from '../../core/testing';
 import { meshOf, FLOATS, type SolidShape } from '../catalogue/solid';
 import { byShelf } from './catalogue';
@@ -71,4 +73,16 @@ it('keeps the boxes shelf by shelf, and only those with words for each language'
   const cards = [card('a', 'cartes'), card('b', 'cartes'), card('c'), card('painted', 'cartes')];
   const files = byShelf({ fr: { cards, solids: { a: 1, b: 'fr', c: 2 } as never }, en: { cards, solids: { a: 1, b: 'en', c: 2 } as never } });
   expect(files).toEqual({ cartes: { a: 1 }, 'cartes-fr': { b: 'fr' }, 'cartes-en': { b: 'en' }, others: { c: 2 } });
+});
+
+it('goes on in a second file when a shelf is long, and refuses a box that is too heavy', () => {
+  const noise = (seed: number, length: number) => Array.from({ length }, (_, i) => Math.sin(seed * 1000 + i).toString(36).slice(-6)).join('');
+  const ids = Array.from({ length: 40 }, (_, i) => `g${i}`);
+  const cards = ids.map((id) => ({ meta: { id, categories: ['cartes'] } })) as never;
+  const made = (length: number) => ({ cards, solids: Object.fromEntries(ids.map((id, i) => [id, noise(i + 1, length)])) as never });
+  const files = byShelf({ fr: made(160), en: made(160) });
+  expect(Object.keys(files).slice(0, 2)).toEqual(['cartes', 'cartes-2']);
+  expect(Object.values(files).flatMap(Object.keys).sort()).toEqual([...ids].sort());
+  for (const file of Object.values(files)) expect(gzipSync(JSON.stringify(file)).length).toBeLessThan(DRAWINGS.shelf);
+  expect(() => byShelf({ fr: made(400), en: made(400) })).toThrow(/^The box of g0 takes \d+ bytes, over the limit of 1000/);
 });

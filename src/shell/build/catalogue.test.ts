@@ -11,7 +11,7 @@ import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
 import { toCard } from './card';
-import { behindBox, byShelf, describeGames } from './catalogue';
+import { behindBox, describeGames } from './catalogue';
 import { modules } from './modules';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
@@ -39,7 +39,6 @@ it('gives the page the box that a game has drawn only when nobody has painted on
   expect(Object.keys(pictures).sort()).toEqual(listed.map(({ meta }) => meta.id).filter((id) => !painted.includes(id)).sort());
   const made = describeGames(css, new Set(painted.filter((id) => id !== 'serpent')));
   expect(made.solids.serpent.parts.length).toBeGreaterThan(0);
-  expect(Object.values(byShelf({ fr: made, en: made })).filter((file) => file.serpent)).toHaveLength(1);
   // The page finds each box in the file that its list gives.
   for (const [id, load] of Object.entries(pictures)) expect((await load()).default[id].parts.length).toBeGreaterThan(0);
 });
