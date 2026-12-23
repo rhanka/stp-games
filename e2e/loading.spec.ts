@@ -47,8 +47,8 @@ test.describe('without a worker', () => {
     const scene = await sceneOf(page);
     expect(scene).toHaveLength(1);
     await expect.poll(() => asked).toEqual(scene); // nobody has opened a game
-    const driver = new Driver(page, 'phone', 'reversi');
-    await page.goto('./#/jeu/reversi'); // the same page: only its hash changes
+    const driver = new Driver(page, 'phone', 'sudoku');
+    await page.goto('./#/jeu/sudoku'); // the same page: only its hash changes
     await driver.start();
     await driver.quit();
     // A 3D game waits for the request that is under way, and does not make another one.

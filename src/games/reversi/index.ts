@@ -1,9 +1,10 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
-import { worded, type Words } from '../../core/words';
-import { withAlpha } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
-import { drawDisc as drawRound, drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawPlate, drawSign, drawTable, woodsOf } from '../../gl/wood';
+import type { GameContext, GameInstance, GameMeta, GameModule, GameView, InputEvent, Outcome } from '../../core/contract';
+import type { Renderer } from '../../gl/types';
+import type { BoardEvent } from '../../gl3d/board/events';
+import { isSettled } from '../../gl3d/board/seat';
+import { SceneRenderer } from '../../gl3d/renderer';
+import type { Renderer3D } from '../../gl3d/types';
 import { planMove } from './ai';
 import type { AiLevel } from './ai';
 import {
@@ -17,12 +18,11 @@ import {
   resolveTurn,
   rowOf,
 } from './rules';
-import type { Board, Cell, Player } from './rules';
+import type { Board, LegalMove, Player } from './rules';
+import { BOARD_LEFT, BOARD_TOP, CELL_SIZE, SIGNS, type Scene, type Turning, VIEW_HEIGHT, VIEW_WIDTH, cellCenter, drawFlat } from './view';
+import { type View3D, createView3D, pieceOf } from './view3d';
 
 type Phase = 'play' | 'animating' | 'passing' | 'ai-wait' | 'ai-search' | 'ended';
-
-export const VIEW_WIDTH = 360;
-export const VIEW_HEIGHT = 500;
 
 /** Seconds the pass message stays up: reading time does not shrink under reduced motion. */
 const PASS_SECONDS = 1.8;
@@ -32,23 +32,6 @@ const REDUCED_FLIP_HOLD_SECONDS = 1.2;
 export const AI_SLICES_PER_UPDATE = 8;
 /** Brief beat before the computer search starts; the search itself is sliced and lands well inside 300 ms. */
 const AI_WAIT_SECONDS = 0.06;
-
-/**
- * Board geometry in logical units: 45-unit cells spanning the whole width.
- * The view is short enough that the shell scales it by width at 360 px across,
- * so a cell renders at about 42 CSS px: the most 8 columns can reach there.
- */
-export const BOARD_LEFT = 0;
-export const BOARD_TOP = 80;
-export const CELL_SIZE = 45;
-export const BOARD_SIZE = CELL_SIZE * 8;
-
-export function cellCenter(index: number): { x: number; y: number } {
-  return {
-    x: BOARD_LEFT + columnOf(index) * CELL_SIZE + CELL_SIZE / 2,
-    y: BOARD_TOP + rowOf(index) * CELL_SIZE + CELL_SIZE / 2,
-  };
-}
 
 const meta: GameMeta = {
   id: 'reversi',
@@ -61,6 +44,8 @@ const meta: GameMeta = {
     "Si un joueur n'a aucun coup possible, il passe son tour.",
     "La partie se termine quand les deux joueurs sont bloqués : le plus de disques l'emporte.",
     ['', 'Au clavier : flèches pour viser, Entrée pour jouer, X pour aller au coup légal suivant.'],
+    'En 3D, fais glisser la table pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où.',
+    ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: '1-2' as const,
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
@@ -85,49 +70,19 @@ const meta: GameMeta = {
       default: 'facile',
       when: { option: 'mode', value: 'ordinateur' },
     },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [
+        { value: '2d', label: '2D' },
+        { value: '3d', label: '3D' },
+      ],
+      default: '3d',
+    },
   ],
 };
 
-/** Around the plate of who plays and of who wins, on ivory in both lights. */
-const BRASS_EDGE: Color = [0.64, 0.4, 0.1, 1];
-const WINS: Color = [0.17, 0.42, 0.2, 1];
-
-function ellipsePoints(cx: number, cy: number, rx: number, ry: number): number[] {
-  const points: number[] = [];
-  const steps = 24;
-  for (let i = 0; i < steps; i++) {
-    const angle = (i / steps) * Math.PI * 2;
-    points.push(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry);
-  }
-  return points;
-}
-
-/**
- * A disc, distinguished by a drawn symbol as well as its colour: player 0 is black and carries a centre point,
- * player 1 is of ivory with a centre diamond. `scaleX` squashes the disc edge-on for the flip animation.
- */
-function drawDisc(
-  r: Renderer,
-  cx: number,
-  cy: number,
-  radius: number,
-  player: Player,
-  scaleX = 1,
-): void {
-  const { ebony, ivory } = woodsOf(r.theme);
-  const tone = player === 0 ? ebony : ivory;
-  if (scaleX > 0.98) {
-    drawRound(r, cx, cy, radius, tone);
-    drawSign(r, cx, cy, radius, player === 0 ? 'point' : 'diamond', tone);
-    return;
-  }
-  r.poly(ellipsePoints(cx, cy + 2, Math.max(2.4, radius * scaleX), radius), tone.edge);
-  r.poly(ellipsePoints(cx, cy, Math.max(1.6, radius * scaleX), radius), tone.face);
-  if (scaleX <= 0.35) return;
-  const reach = radius * (player === 0 ? 0.32 : 0.44);
-  if (player === 0) r.poly(ellipsePoints(cx, cy, Math.max(0.6, reach * scaleX), reach), tone.mark);
-  else r.poly([cx, cy - reach, cx + reach * scaleX, cy, cx, cy + reach, cx - reach * scaleX, cy], tone.mark);
-}
+const NONE: readonly LegalMove[] = [];
 
 class ReversiGame implements GameInstance {
   readonly status = signal('À toi de jouer.');
@@ -150,9 +105,6 @@ class ReversiGame implements GameInstance {
   private disposed = false;
 
   private animMover: Player = 0;
-  private animPlaced = -1;
-  private animFlips: readonly number[] = [];
-  private animStep = 0;
   private animDuration = 0;
 
   private pendingPlayer: Player = 0;
@@ -161,6 +113,23 @@ class ReversiGame implements GameInstance {
   private aiGenerator: Generator<void, { index: number; flips: readonly number[] } | null> | null = null;
   private aiWaitDuration = 0;
 
+  /** Of the player whose turn it is; read again when the board or the turn changes. */
+  private legal: readonly LegalMove[] = NONE;
+  private counts: readonly [number, number] = [2, 2];
+  private turning: Turning | null = null;
+  /** Of a round that is over, until the shell is told. */
+  private ending: Outcome | null = null;
+  /** A finger is down, and its release will play. */
+  private pressed = false;
+  /** What the views read. The same object each time: a frame makes none. */
+  private readonly shown: Scene;
+  private readonly solid: View3D;
+  /** Told at each move: the 3D view, or a test. */
+  readonly listeners = new Set<(events: readonly BoardEvent[]) => void>();
+  readonly view: GameView;
+  /** The place of a touch on the 2D board; reused. */
+  private readonly touch = { x: 0, y: 0 };
+
   constructor(ctx: GameContext) {
     this.ctx = ctx;
     this.versusComputer = ctx.options.mode !== 'duo';
@@ -168,6 +137,48 @@ class ReversiGame implements GameInstance {
     const rawLevel = ctx.options.niveau;
     this.level = rawLevel === 'moyen' || rawLevel === 'difficile' ? rawLevel : 'facile';
     this.restartRound();
+    this.shown = {
+      board: this.board, counts: this.counts, turn: 0, winner: null, ended: false, legal: NONE, cursor: null, lastMove: null, turning: null, elapsed: 0,
+      names: [this.playerLabel(0), this.playerLabel(1)],
+    };
+    const solid = createView3D(() => this.scene());
+    this.solid = solid;
+    if (ctx.options.vue === '2d') solid.camera.show('2d', true);
+    this.listeners.add((events) => solid.show(events));
+    // A change of view or two fingers never play a move.
+    this.view = {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn: (event) => {
+        if (event.phase === 'down') this.pressed = false;
+        solid.camera.turn(event);
+      },
+      show: (view) => {
+        this.pressed = false;
+        solid.camera.show(view, true);
+      },
+    };
+  }
+
+  private get in3D(): boolean {
+    return this.solid.camera.shown.peek() !== '2d';
+  }
+
+  private scene(): Scene {
+    const { shown, counts } = this;
+    const plays = this.isHumanTurn;
+    const ended = this.phase === 'ended';
+    shown.board = this.board;
+    shown.counts = counts;
+    shown.turn = this.current;
+    shown.ended = ended;
+    shown.winner = !ended || counts[0] === counts[1] ? null : counts[0] > counts[1] ? 0 : 1;
+    shown.legal = plays ? this.legal : NONE;
+    shown.cursor = plays ? this.cursor : null;
+    shown.lastMove = this.lastMove;
+    shown.turning = this.phase === 'animating' ? this.turning : null;
+    shown.elapsed = this.elapsed;
+    return shown;
   }
 
   private get current(): Player {
@@ -191,14 +202,9 @@ class ReversiGame implements GameInstance {
     return player === 0 ? 'Toi' : 'Ordinateur';
   }
 
-  private discLabel(player: Player): string {
-    // Names match the drawn symbols: a centre point, and a diamond.
-    return player === 0 ? 'Point' : 'Losange';
-  }
-
   private turnStatus(player: Player): string {
     if (!this.versusComputer) {
-      return `Au tour du Joueur ${player + 1} · ${this.discLabel(player).toLowerCase()}.`;
+      return `Au tour du Joueur ${player + 1} · ${SIGNS[player].toLowerCase()}.`;
     }
     return player === 0 ? 'À toi de jouer.' : "L'ordinateur réfléchit...";
   }
@@ -214,22 +220,21 @@ class ReversiGame implements GameInstance {
     return count === 1 ? '1 disque retourné.' : `${count} disques retournés.`;
   }
 
-  private firstLegal(player: Player): number {
-    const moves = legalMoves(this.board, player);
-    return moves.length > 0 ? moves[0].index : this.cursor;
+  private setBoard(board: Board): void {
+    this.board = board;
+    this.counts = countDiscs(board);
+    this.score.value = this.counts[0];
   }
 
   private restartRound(): void {
-    this.board = initialBoard();
+    this.setBoard(initialBoard());
     this.current = 0;
     this.lastMove = null;
     this.outcome.value = null;
-    this.score.value = countDiscs(this.board)[0];
-    this.cursor = this.firstLegal(0);
+    this.legal = legalMoves(this.board, 0);
+    this.cursor = this.legal[0].index;
     this.phase = 'play';
     this.phaseTime = 0;
-    this.animFlips = [];
-    this.animPlaced = -1;
     this.aiGenerator = null;
     this.status.value = this.turnStatus(0);
   }
@@ -238,25 +243,28 @@ class ReversiGame implements GameInstance {
   private commitMove(mover: Player, index: number): boolean {
     const applied = applyMove(this.board, mover, index);
     if (!applied) return false;
-    this.board = applied.board;
+    this.setBoard(applied.board);
+    this.legal = NONE;
     this.lastMove = index;
-    this.score.value = countDiscs(this.board)[0];
     this.status.value = this.flipStatus(mover, applied.flips.length);
     this.animMover = mover;
-    this.animPlaced = index;
     const placedRow = rowOf(index);
     const placedColumn = columnOf(index);
-    this.animFlips = [...applied.flips].sort((a, b) => {
+    const flips = [...applied.flips].sort((a, b) => {
       const distance = (value: number): number =>
         Math.max(Math.abs(rowOf(value) - placedRow), Math.abs(columnOf(value) - placedColumn));
       return distance(a) - distance(b) || a - b;
     });
-    this.animStep = this.animFlips.length > 1 ? Math.min(0.045, 0.24 / this.animFlips.length) : 0;
+    const step = flips.length > 1 ? Math.min(0.045, 0.24 / flips.length) : 0;
+    this.turning = { placed: index, flips, mover, step, time: 0 };
     this.animDuration = this.reducedMotion
       ? REDUCED_FLIP_HOLD_SECONDS
-      : 0.26 + this.animStep * (this.animFlips.length - 1) + 0.04;
+      : 0.26 + step * (flips.length - 1) + 0.04;
     this.phase = 'animating';
     this.phaseTime = 0;
+    const [piece, other] = [pieceOf(mover), pieceOf(opponent(mover))];
+    const events: BoardEvent[] = [{ type: 'placed', piece, at: index }, ...flips.map((at): BoardEvent => ({ type: 'turned', at, piece: other, into: piece }))];
+    for (const listener of this.listeners) listener(events);
     return true;
   }
 
@@ -264,6 +272,7 @@ class ReversiGame implements GameInstance {
     const resolution = resolveTurn(this.board, opponent(this.animMover));
     if (resolution.kind === 'end') {
       this.phase = 'ended';
+      this.phaseTime = 0;
       const [first, second] = resolution.counts;
       let result: Outcome['result'];
       let message: string;
@@ -286,10 +295,9 @@ class ReversiGame implements GameInstance {
         result = 'draw';
         message = `Match nul : ${first} partout.`;
       }
-      // Set only here, once the last flip animation has run its course.
-      this.outcome.value =
-        outcomeScore === undefined ? { result, message } : { result, score: outcomeScore, message };
+      this.ending = outcomeScore === undefined ? { result, message } : { result, score: outcomeScore, message };
       this.status.value = message;
+      this.giveOutcome();
       return;
     }
     if (resolution.kind === 'pass') {
@@ -305,6 +313,11 @@ class ReversiGame implements GameInstance {
     this.beginTurn();
   }
 
+  /** Only once the last disc lies and the camera is at its end: nothing moves any more after it. */
+  private giveOutcome(): void {
+    if (isSettled(this.solid.camera, this.phaseTime)) this.outcome.value = this.ending;
+  }
+
   private beginTurn(): void {
     if (this.isAiTurn) {
       this.phase = 'ai-wait';
@@ -316,6 +329,7 @@ class ReversiGame implements GameInstance {
     }
     this.phase = 'play';
     const moves = legalMoves(this.board, this.current);
+    this.legal = moves;
     if (moves.length > 0 && !moves.some((move) => move.index === this.cursor)) {
       this.cursor = moves[0].index;
     }
@@ -367,21 +381,12 @@ class ReversiGame implements GameInstance {
     const cell = this.cellAt(x, y);
     if (cell === null) return;
     this.cursor = cell;
-    const moves = legalMoves(this.board, this.current);
+    const moves = this.legal;
     if (moves.some((move) => move.index === cell)) {
       this.commitMove(this.current, cell);
       return;
     }
-    let best: number | null = null;
-    let bestDistance = CELL_SIZE;
-    for (const move of moves) {
-      const centre = cellCenter(move.index);
-      const distance = Math.hypot(centre.x - x, centre.y - y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = move.index;
-      }
-    }
+    const best = this.nearestLegal(x, y);
     if (best !== null) {
       this.cursor = best;
       this.commitMove(this.current, best);
@@ -390,6 +395,27 @@ class ReversiGame implements GameInstance {
     this.status.value = 'Coup illégal : case non marquée.';
   }
 
+  /** The legal square whose middle is the nearest, up to the size of a square. */
+  private nearestLegal(x: number, y: number): number | null {
+    let best: number | null = null;
+    let bestDistance = CELL_SIZE;
+    for (const { index } of this.legal) {
+      const centre = cellCenter(index);
+      const distance = Math.hypot(centre.x - x, centre.y - y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = index;
+      }
+    }
+    return best;
+  }
+
+  /** In 3D, a drag that starts where a touch would play nothing turns the board. */
+  private readonly isFree = (x: number, y: number): boolean => {
+    const { touch } = this;
+    return !this.isHumanTurn || !this.solid.flatten(x, y, touch) || this.cellAt(touch.x, touch.y) === null || this.nearestLegal(touch.x, touch.y) === null;
+  };
+
   private cellAt(x: number, y: number): number | null {
     const column = Math.floor((x - BOARD_LEFT) / CELL_SIZE);
     const row = Math.floor((y - BOARD_TOP) / CELL_SIZE);
@@ -397,40 +423,53 @@ class ReversiGame implements GameInstance {
     return indexOf(row, column);
   }
 
-  private moveCursor(dr: number, dc: number): void {
+  /** An arrow goes to the next square on that side of the screen. */
+  private moveCursor(across: number, down: number): void {
     if (!this.isHumanTurn) return;
-    const row = (rowOf(this.cursor) + dr + 8) % 8;
-    const column = (columnOf(this.cursor) + dc + 8) % 8;
+    const { columns, rows } = this.solid.step(across, down);
+    const row = (rowOf(this.cursor) + rows + 8) % 8;
+    const column = (columnOf(this.cursor) + columns + 8) % 8;
     this.cursor = indexOf(row, column);
     this.status.value = this.turnStatus(this.current);
   }
 
   input(event: InputEvent): void {
     if (this.disposed) return;
+    if (this.solid.input(event, this.isFree)) {
+      this.pressed = false;
+      return;
+    }
     if (event.type === 'pointer') {
+      // A release plays only what this finger began: a turn or a change of view in between forgets it.
+      const plays = event.phase === 'up' && this.pressed;
+      if (event.phase !== 'move') this.pressed = event.phase === 'down';
+      // In 3D, a touch means the place of the board that is seen under it.
+      const { touch } = this;
+      if (!this.in3D) [touch.x, touch.y] = [event.x, event.y];
+      else if (!this.solid.flatten(event.x, event.y, touch)) return;
       // No in-canvas restart: the shell owns restarting (pause menu, end panel),
       // and it stops forwarding input once the round has ended anyway.
       if (event.phase === 'down' || event.phase === 'move') {
-        const cell = this.cellAt(event.x, event.y);
+        const cell = this.cellAt(touch.x, touch.y);
         if (cell !== null && this.isHumanTurn) this.cursor = cell;
-      } else if (event.phase === 'up') {
-        this.tryHumanMoveAt(event.x, event.y);
+      } else if (plays) {
+        this.tryHumanMoveAt(touch.x, touch.y);
       }
       return;
     }
     if (event.type !== 'action' || event.phase !== 'down') return;
     switch (event.action) {
       case 'up':
-        this.moveCursor(-1, 0);
-        break;
-      case 'down':
-        this.moveCursor(1, 0);
-        break;
-      case 'left':
         this.moveCursor(0, -1);
         break;
-      case 'right':
+      case 'down':
         this.moveCursor(0, 1);
+        break;
+      case 'left':
+        this.moveCursor(-1, 0);
+        break;
+      case 'right':
+        this.moveCursor(1, 0);
         break;
       case 'primary':
         this.tryHumanMove(this.cursor);
@@ -438,7 +477,7 @@ class ReversiGame implements GameInstance {
       case 'secondary':
         if (this.isHumanTurn) {
           // Cycle through the legal moves instead of always returning to the first.
-          const moves = legalMoves(this.board, this.current);
+          const moves = this.legal;
           const next = moves.find((move) => move.index > this.cursor);
           if (next) this.cursor = next.index;
           else if (moves.length > 0) this.cursor = moves[0].index;
@@ -450,11 +489,20 @@ class ReversiGame implements GameInstance {
   update(dt: number): void {
     if (this.disposed || this.outcome.value) return;
     this.elapsed += dt;
+    this.solid.update(dt, this.reducedMotion);
     switch (this.phase) {
       case 'animating':
         this.phaseTime += dt;
-        // Under reduced motion the board already draws settled; this wait only holds the message.
-        if (this.phaseTime >= this.animDuration) this.finishAnimation();
+        if (this.turning) this.turning.time = this.phaseTime;
+        // Under reduced motion the board already draws settled; this wait only holds the message. In 3D, the last disc has to lie down first.
+        if (this.phaseTime < this.animDuration || this.solid.busy) break;
+        // Seen in 2D only, they lie there sooner than in the scene.
+        this.solid.settle();
+        this.finishAnimation();
+        break;
+      case 'ended':
+        this.phaseTime += dt;
+        this.giveOutcome();
         break;
       case 'passing':
         this.phaseTime += dt;
@@ -483,142 +531,28 @@ class ReversiGame implements GameInstance {
     this.aiGenerator = null;
   }
 
+  /** While the view changes, the 2D board appears over the scene. */
   render(r: Renderer): void {
     // Cache only the motion preference for starting the next animation; drawing itself changes no game state.
     this.reducedMotion = r.reducedMotion;
-    const theme = r.theme;
-    const counts = countDiscs(this.board);
-    const ended = this.phase === 'ended';
-    const winner: Player | null = ended
-      ? counts[0] === counts[1]
-        ? null
-        : counts[0] > counts[1]
-          ? 0
-          : 1
-      : null;
+    const { ink } = this.solid.camera;
+    this.solid.drawOver(r);
+    if (ink === 0) return;
+    if (ink < 1) r.opacity(ink);
+    drawFlat(r, this.scene());
+    if (ink < 1) r.opacity(1);
+  }
 
-    const woods = woodsOf(theme);
-    drawTable(r);
-
-    // The shell already shows the title and the status line above the canvas:
-    // drawing them here again would only shrink the board.
-
-    // Score cards: a miniature of each disc (colour plus symbol), its owner and its live count.
-    const cardY = 8;
-    const cardHeight = 56;
-    const cardWidth = 172;
-    const cardXs: readonly number[] = [0, 188];
-    ([0, 1] as const).forEach((player) => {
-      const x = cardXs[player];
-      const isWinner = winner === player;
-      const isActive = !ended && this.current === player;
-      drawPlate(r, x + 2, cardY, cardWidth - 4, cardHeight, 12);
-      if (isWinner || isActive) r.rect(x + 2, cardY, cardWidth - 4, cardHeight - 2.5, isWinner ? WINS : BRASS_EDGE, { radius: 12, stroke: 3 });
-      drawDisc(r, x + 27, cardY + cardHeight / 2, 16, player);
-      r.text(this.playerLabel(player), x + 50, cardY + 20, 14, woods.ivory.mark, {
-        align: 'left',
-        weight: 'bold',
-      });
-      r.text(`Disque ${this.discLabel(player).toLowerCase()}`, x + 50, cardY + 39, 12, woods.ivory.mark, {
-        align: 'left',
-      });
-      r.text(String(counts[player]), x + cardWidth - 16, cardY + 28, 22, woods.ivory.mark, {
-        align: 'right',
-        weight: 'bold',
-      });
-    });
-
-    // Squares of two greens, far enough apart to read in both lights, with a groove between them.
-    for (let row = 0; row < 8; row++) {
-      for (let column = 0; column < 8; column++) {
-        const fill = (row + column) % 2 === 0 ? woods.felt : woods.feltDark;
-        r.rect(
-          BOARD_LEFT + column * CELL_SIZE,
-          BOARD_TOP + row * CELL_SIZE,
-          CELL_SIZE,
-          CELL_SIZE,
-          fill,
-        );
-      }
-    }
-    for (let i = 1; i < 8; i++) {
-      const along = i * CELL_SIZE;
-      r.line(BOARD_LEFT + along, BOARD_TOP, BOARD_LEFT + along, BOARD_TOP + BOARD_SIZE, 1.5, woods.feltLine);
-      r.line(BOARD_LEFT, BOARD_TOP + along, BOARD_LEFT + BOARD_SIZE, BOARD_TOP + along, 1.5, woods.feltLine);
-    }
-    drawInset(r, BOARD_LEFT, BOARD_TOP, BOARD_SIZE, BOARD_SIZE);
-    r.rect(BOARD_LEFT, BOARD_TOP - 7, BOARD_SIZE, 7, woods.frame.face);
-    r.rect(BOARD_LEFT, BOARD_TOP - 7, BOARD_SIZE, 1.5, woods.frame.light);
-    r.rect(BOARD_LEFT, BOARD_TOP + BOARD_SIZE, BOARD_SIZE, 8, woods.frame.face);
-    r.rect(BOARD_LEFT, BOARD_TOP + BOARD_SIZE + 6, BOARD_SIZE, 2, woods.frame.edge);
-
-    // Legal-move hints on a human turn: a dot, and a ghost disc under the cursor.
-    const humanTurn = this.isHumanTurn;
-    const legal = new Map<number, number>();
-    if (humanTurn) {
-      for (const move of legalMoves(this.board, this.current)) legal.set(move.index, move.flips.length);
-    }
-    const pulse = r.reducedMotion ? 4.5 : 4.5 + 1.2 * Math.sin(this.elapsed * 4);
-    for (const index of legal.keys()) {
-      const centre = cellCenter(index);
-      if (index === this.cursor) {
-        r.circle(centre.x, centre.y, 17, withAlpha((this.current === 0 ? woods.ebony : woods.ivory).face, 0.45));
-        drawMarkDot(r, centre.x, centre.y, 6);
-      } else {
-        drawMarkDot(r, centre.x, centre.y, pulse);
-      }
-    }
-
-    // Discs, with the flip animation while it runs (the settled position under reduced motion).
-    for (let index = 0; index < 64; index++) {
-      const cell: Cell = this.board[index];
-      if (cell === null) continue;
-      const centre = cellCenter(index);
-      let displayPlayer: Player = cell;
-      let scaleX = 1;
-      let radius = 18;
-      if (this.phase === 'animating' && !r.reducedMotion) {
-        if (index === this.animPlaced) {
-          const progress = Math.min(1, this.phaseTime / 0.22);
-          radius = 18 * (0.65 + 0.35 * progress + 0.08 * Math.sin(Math.PI * progress));
-        } else {
-          const flipPosition = this.animFlips.indexOf(index);
-          if (flipPosition >= 0) {
-            const local = Math.min(
-              1,
-              Math.max(0, (this.phaseTime - flipPosition * this.animStep) / 0.26),
-            );
-            scaleX = Math.abs(Math.cos(Math.PI * local));
-            if (local < 0.5) displayPlayer = opponent(this.animMover);
-          }
-        }
-      }
-      drawDisc(r, centre.x, centre.y, radius, displayPlayer, scaleX);
-    }
-
-    // The square just played, and the keyboard/touch cursor on a human turn.
-    if (this.lastMove !== null && this.board[this.lastMove] !== null) {
-      const centre = cellCenter(this.lastMove);
-      drawMarkRing(r, centre.x, centre.y, 20);
-    }
-    if (humanTurn) {
-      const centre = cellCenter(this.cursor);
-      drawMarkBox(r, centre.x - CELL_SIZE / 2 + 2, centre.y - CELL_SIZE / 2 + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-    }
-
-    const hintsY = BOARD_TOP + BOARD_SIZE + 20;
-    r.text(worded(HELP), VIEW_WIDTH / 2, hintsY, 13, woods.ink, {
-      align: 'center',
-    });
+  render3d(r3: Renderer3D): void {
+    this.reducedMotion = r3.reducedMotion;
+    this.solid.draw(r3);
   }
 }
-
-/** Under the board. */
-const HELP: Words = ['Touche une case marquée pour jouer.', 'Flèches + Entrée · X : coup légal suivant.'];
 
 const gameModule: GameModule = {
   meta,
   create: (ctx: GameContext): GameInstance => new ReversiGame(ctx),
+  scene: SceneRenderer,
 };
 
 export default gameModule;

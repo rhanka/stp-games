@@ -30,7 +30,7 @@ const named = (modules: GameModule[]) => modules.map((module): [string, GameModu
 /** Every game in a room is named in one group, which says what measures its colours. */
 const ROOMS = {
   /** One table and one set of pieces: measured below. */
-  boards: ['aligne-4', 'dames', 'echecs'],
+  boards: ['aligne-4', 'dames', 'echecs', 'reversi'],
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
   pinball: ['flipper'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
@@ -91,9 +91,9 @@ describe.each(named(boards))('%s, in its room', (_, module) => {
         const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      // The grid of Aligne 4 has no number: only the help, all of it.
+      // The grid of Aligne 4 has no number: only the help, all of it. Reversi has it too, and three texts on each of its two plates.
       if (module.meta.id === 'aligne-4') expect(r.texts()).toEqual(['Glisse la table pour tourner autour de la grille.']);
-      else expect(written).toBeGreaterThan(10);
+      else expect(written).toBeGreaterThan(module.meta.id === 'reversi' ? 6 : 10);
     });
   });
 });
