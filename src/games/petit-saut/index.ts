@@ -49,7 +49,7 @@ const meta: GameMeta = {
       id: 'rythme',
       label: texts.options.pace,
       choices: [{ value: 'calme', label: texts.paces.calme }, { value: 'vif', label: texts.paces.vif }],
-      default: 'calme',
+      default: 'vif',
     },
     {
       id: 'vue',
