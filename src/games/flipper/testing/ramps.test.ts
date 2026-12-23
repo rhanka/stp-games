@@ -11,6 +11,8 @@ import { apart, drawn, DRAWN, onFloor, openScene } from './space';
 
 /** The lower side of the boards of a ramp, under its line. */
 const UNDER = 0.085;
+/** Half of the widest boards: `boards` looks no further than 2.2 from their middle, and its numbers are only right up to 1.3. */
+const WIDEST = 0.9;
 const rampsOf = ({ rails }: World) => rails.filter(({ sides }) => sides.length);
 const largest = ({ byId }: World) => Math.max(0.36, ...Object.values(byId).map(({ def }) => def.size ?? 0));
 
@@ -19,16 +21,16 @@ const waysOf = ({ pts, s, part: { def: { mouth, wide } } }: Rail) => pts.slice(1
   const [dx, dz] = [pts[i + 2][0] - pts[i][0], pts[i + 2][2] - pts[i][2]];
   const long = Math.hypot(dx, dz);
   const [foot, half] = [Math.hypot(mouth![0][0] - mouth![1][0], mouth![0][1] - mouth![1][1]) / 2, wide! / 2 + 0.01];
+  if (Math.max(foot, half) > WIDEST) throw new Error('boards too wide for the quick distance');
   return { x, y, z, nx: dz / long, nz: -dx / long, half: foot + (half - foot) * Math.min(1, s[i + 1] / 1.2) };
 });
 /** From the middle of a ball on the floor to the nearest board, 9 when it is far. */
-const boards = (rail: Rail) => {
-  const ways = waysOf(rail);
+const boards = (rail: Rail, ways = waysOf(rail)) => {
   return (px: number, pz: number, r: number) => {
     let least = 9;
     for (const { x, y, z, nx, nz, half } of ways) {
       const [dx, dz, up] = [x - px, z - pz, y - UNDER - r];
-      if (dx * dx + dz * dz > 5) continue; // a half of the boards is 0.9 at most
+      if (dx * dx + dz * dz > 5) continue;
       for (let i = -7; i <= 7; i++) {
         const [ax, az] = [dx + (nx * half * i) / 7, dz + (nz * half * i) / 7];
         const flat = ax * ax + az * az;
@@ -37,6 +39,12 @@ const boards = (rail: Rail) => {
     }
     return least;
   };
+};
+/** The ways up to the top. The rest comes down, to the floor on some tables, and has no walls. */
+const climbOf = (rail: Rail) => {
+  const ways = waysOf(rail);
+  const top = ways.findIndex(({ y }, i) => i > 0 && y < ways[i - 1].y - 1e-6);
+  return top < 0 ? ways : ways.slice(0, top);
 };
 /** Places of a chain, every 0.1. */
 const along = (chain: readonly (readonly [number, number])[]) => chain.slice(1).flatMap(([bx, bz], i) => {
@@ -75,14 +83,14 @@ describe.each(TABLE_NAMES)('%s', (name) => {
       const room = boards(rail);
       const ways = waysOf(rail);
       // The end: a ball that rolls down against it, then 0.3 further. A point in its middle only turns the ball away.
-      const { x, z, nx, nz } = ways[2 * rail.sides[0].length - 3];
+      const { x, z, nx, nz, half } = ways[2 * rail.sides[0].length - 3];
       const up = r - 0.3;
-      expect(room(x - nz * up, z + nx * up, r), 'at the end').toBeLessThanOrEqual(r + 0.08);
-      // The walls of the table under the boards that climb: 0.2 more of height than the end, for the slope that they need.
-      const climb = ways.slice(0, ways.findIndex(({ y }, i) => i > 0 && y < ways[i - 1].y - 1e-6) >>> 0);
-      const wrong = (TABLES[name].walls ?? []).filter(({ floor }) => !floor).flatMap(({ p }) => along(p)).filter(([px, pz]) => climb.some((way) => {
+      for (const across of [-half, -half / 2, 0, half / 2, half]) expect(room(x - nz * up + nx * across, z + nx * up + nz * across, r), 'at the end').toBeLessThanOrEqual(r + 0.08);
+      // The walls of the table under the boards that climb: a little more room than at the end, for the slope that they need.
+      const climb = climbOf(rail);
+      const wrong = (TABLES[name].walls ?? []).filter(({ floor }) => !floor).flatMap(({ p }) => along(p)).filter(([px, pz]) => room(px, pz, r) > r + 0.16 && climb.some((way) => {
         const [across, down] = [(px - way.x) * way.nx + (pz - way.z) * way.nz, (px - way.x) * way.nz - (pz - way.z) * way.nx];
-        return Math.abs(down) < 0.12 && Math.abs(across) < way.half && way.y > 0.95 + 2 * (r - 0.36);
+        return Math.abs(down) < 0.12 && Math.abs(across) < way.half;
       }));
       expect(wrong.map(([px, pz]) => `${px.toFixed(1)} ${pz.toFixed(1)}`), 'rocks').toEqual([]);
     }
@@ -136,20 +144,19 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     let sent = 0;
     let under = 0;
     for (const rail of ramps) {
-      const room = boards(rail);
-      // Every place at the first step, with each size; then every step of the story as it is, at one place out of eight, also with the fastest shot.
-      const tries = [...new Set([0.36, largest(world)])].map((size) => ({ state: states[0], size, every: 1, ways: [[1.4, 5], [1.4, 14], [1.4, 40], [0.2, 0]] }));
-      tries.push(...states.slice(1).map((state) => ({ state, size: 0, every: 8, ways: [[1.4, 14], [1.4, 40]] })));
-      for (const { state, size: asked, every, ways } of tries) for (const [n, { x, y, z, nx, nz }] of waysOf(rail).entries()) {
-        if (y > 1.6 || z < 1) break;
-        if (n % every) continue;
-        for (const side of [-1, 1]) for (const [out, speed] of ways) {
+      const [room, climbing] = [boards(rail), boards(rail, climbOf(rail))];
+      // Every place, at every step of the story as it is, and with each size at the first one: balls put down, slow, quick, and the fastest shot.
+      const tries = [...new Set([0.36, largest(world)])].map((size) => ({ state: states[0], size }));
+      tries.push(...states.slice(1).map((state) => ({ state, size: 0 })));
+      for (const { state, size: asked } of tries) for (const { x, y, z, nx, nz } of waysOf(rail)) {
+        if (y > 1.6 || z < 1) continue;
+        for (const side of [-1, 1]) for (const [out, speed] of [[1.4, 5], [1.4, 14], [1.4, 40], [0.2, 0]]) {
           const [px, pz] = [x + nx * side * out, z + nz * side * out];
           const sim = createSim(world, sent + 1);
           state.prepare(sim);
           const size = asked || sim.size;
           sim.size = size;
-          if (px < -4.6 || px > 3.8 || room(px, pz, size) < size || world.solids.some((s) => s.floor === 0 && (!s.part || sim.on[s.part.index]) && distance(s, px, pz) < size)) continue;
+          if (px < -4.6 || px > 3.8 || (pz < 5 && Math.hypot(px, pz - 5) > 5 - size) || room(px, pz, size) < size || world.solids.some((s) => s.floor === 0 && (!s.part || sim.on[s.part.index]) && distance(s, px, pz) < size)) continue;
           const b = sim.add({ x: px, z: pz, vx: -nx * side * speed, vz: -nz * side * speed });
           sent++;
           let low = false;
@@ -159,7 +166,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
             const gap = Math.hypot(b.x - x, b.z - z) < 3 ? room(b.x, b.z, size) : 9;
             if (gap < 0.9) low = true;
             // The mouth is where a ball does touch the boards: it goes up on them.
-            if (gap < size - 0.08 && b.z < rail.sides[0][1][1] - 1.5) through.add(`${b.x.toFixed(1)} ${b.z.toFixed(1)}`);
+            if (gap < size - 0.08 && climbing(b.x, b.z, size) < size - 0.08 && b.z < rail.sides[0][1][1] - 1.5) through.add(`${b.x.toFixed(1)} ${b.z.toFixed(1)}`);
           }
           if (low) under++;
           if (sim.stuck || (b.live && b.z < 16.6)) kept.add(`${b.x.toFixed(1)} ${b.z.toFixed(1)}`);
