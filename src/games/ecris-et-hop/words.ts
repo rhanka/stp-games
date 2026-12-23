@@ -8,14 +8,17 @@
  */
 export type Lang = 'fr' | 'en';
 export const OBSTACLES = ['riviere', 'mur', 'nuit', 'pluie', 'ours', 'route'] as const;
-export type ObstacleId = (typeof OBSTACLES)[number];
+/** The six that come with the game. Those of the book, in parts/histoires.ts, have a name of their own: see book.ts. */
+export type FirstId = (typeof OBSTACLES)[number];
+export type ObstacleId = string;
 
 export const TOY_NAMES = [
   'boat', 'raft', 'canoe', 'gift', 'hat', 'castle', 'rake', 'ladder', 'rope', 'fir', 'rabbit', 'salad', 'lamp', 'moon', 'star', 'umbrella', 'house',
   'apple', 'pear', 'grapes', 'bike', 'moto', 'truck', 'car', 'bridge', 'coat', 'goat', 'ramp', 'stair', 'chair', 'light', 'jar', 'loon', 'tent', 'cat', 'mouse',
   'cake', 'fish', 'pie', 'lake', 'van', 'train', 'trike',
 ] as const;
-export type ToyName = (typeof TOY_NAMES)[number];
+export type FirstToy = (typeof TOY_NAMES)[number];
+export type ToyName = string;
 
 export interface Thing {
   readonly word: string;
@@ -39,23 +42,27 @@ export interface Tray {
   readonly more: readonly string[];
 }
 
-const things = (article: string, list: string): Thing[] =>
+/** A tray before it has a name: that of its obstacle, or of its story. */
+export type Pieces = Omit<Tray, 'obstacle'>;
+
+export const things = (article: string, list: string): Thing[] =>
   list.split(' ').map((pair) => {
     const [word, toy] = pair.split(':');
-    return { word, article, toy: (toy ?? word) as ToyName };
+    return { word, article, toy: toy ?? word };
   });
 /** Pieces are told apart by a dash: "ba-teau". A star is for a rare word. */
-const tray = (obstacle: ObstacleId, pieces: string, helps: string, appears: string, real: string, extra: string, more = ''): Tray => {
+export const tray = (pieces: string, helps: string, appears: string, real: string, extra: string, more = ''): Pieces => {
   const list = (text: string) => (text ? text.split(' ') : []);
   const [ordinary, added] = [list(real), list(more)];
   const isRare = (word: string) => word.startsWith('*');
   return {
-    obstacle, pieces: list(pieces), helps: list(helps), appears: list(appears), extra, real: ordinary.filter((word) => !isRare(word)), more: added.filter((word) => !isRare(word)),
+    pieces: list(pieces), helps: list(helps), appears: list(appears), extra, real: ordinary.filter((word) => !isRare(word)), more: added.filter((word) => !isRare(word)),
     rare: [...ordinary, ...added].filter(isRare).map((word) => word.slice(1)),
   };
 };
 
-export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
+/** What can be written, in the whole game: the stories of the book add theirs. */
+export const THINGS: Readonly<Record<Lang, Thing[]>> = {
   fr: [
     ...things('Un', 'bateau:boat radeau:raft canot:canoe cadeau:gift chapeau:hat château:castle râteau:rake sapin:fir lapin:rabbit parapluie:umbrella chaton:cat vélo:bike camion:truck'),
     ...things('Une', 'échelle:ladder corde:rope salade:salad lampe:lamp lune:moon étoile:star maison:house pomme:apple poire:pear moto:moto auto:car'),
@@ -64,23 +71,25 @@ export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
   en: things('A', 'boat raft bridge coat goat rope ramp stair chair lamp moon star light jar loon hat house tent cat mouse cake pear fish pie lake bike van car train trike'),
 };
 
-export const TRAYS: Readonly<Record<Lang, readonly Tray[]>> = {
-  fr: [
-    tray('riviere', 'ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau *cacha *bâcha *rabâcha', 'mai', 'mai *ramai'),
-    tray('mur', 'é chel le cor de sa pin la', 'é-chel-le cor-de', 'sa-pin la-pin sa-la-de', 'le sale cor décor décoré de delà sa la pin *corsa *cordela *cordelé *sala *lésa *désa *lapiné', 'mo', 'mode modèle démo *môle *modela'),
-    tray('nuit', 'lam pe lu ne é toi le', 'lam-pe lu-ne é-toi-le', '', 'lu ne le élu toi toile pelé épelé *lamé *pêne', 'son', 'son sonne *toison *peson'),
-    tray('pluie', 'cha peau pa ra pluie mai son ton', 'cha-peau pa-ra-pluie mai-son', 'cha-ton', 'peau pacha raton pluie mai son ton *râpa *para *pâton *pâmai *ramai', 'to', '*topa *tomaison *toton'),
-    tray('ours', 'pom me poi re rai sin cou de', 'pom-me poi-re rai-sin', '', 'me mère de cou coude cousin raide remède *coure *couderai *pommerai *rai *raire', 'lo', '*mélo'),
-    tray('route', 'vé lo mo to ca mion au ra', 'vé-lo mo-to ca-mion au-to', '', 'véto loto *lové au aura', 'sin'),
-  ],
-  en: [
-    tray('riviere', 'b c g r br oat aft idge', 'b-oat r-aft br-idge', 'c-oat g-oat', 'craft *graft ridge oat *aft', 'ish'),
-    tray('mur', 'r st ch l ope amp air', 'r-ope r-amp st-air ch-air', 'l-amp', 'stamp champ *lope lair *amp air', 'ish'),
-    tray('nuit', 'm l st j oon amp ar ight', 'm-oon l-amp st-ar l-ight', 'j-ar l-oon', 'might stamp arm maroon *lampoon *aright *amp *mar', 'ent', 'lent *stent'),
-    tray('pluie', 'h m c t at ouse oat ent', 'h-at h-ouse c-oat t-ent', 'c-at m-ouse', 'mat moat cent that math chat oat *oath at tenth *tat', 'ike', 'hike *tike'),
-    tray('ours', 'c p f l ake ear ish ie', 'c-ake p-ear f-ish p-ie', 'l-ake', 'fake fear lie ear flake clear pearl *earl *fie *lief', 'an', 'can pan fan an clan plan *flan'),
-    tray('route', 'b v c tr ike an ar ain', 'b-ike v-an c-ar tr-ain tr-ike', '', 'can bar ban vain an arc', 'ight', '*aright *bight'),
-  ],
+const named = (...trays: readonly Pieces[]): Tray[] => trays.map((one, i) => ({ obstacle: OBSTACLES[i], ...one }));
+/** Those of the start are in the order of `OBSTACLES`. */
+export const TRAYS: Readonly<Record<Lang, Tray[]>> = {
+  fr: named(
+    tray('ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau *cacha *bâcha *rabâcha', 'mai', 'mai *ramai'),
+    tray('é chel le cor de sa pin la', 'é-chel-le cor-de', 'sa-pin la-pin sa-la-de', 'le sale cor décor décoré de delà sa la pin *corsa *cordela *cordelé *sala *lésa *désa *lapiné', 'mo', 'mode modèle démo *môle *modela'),
+    tray('lam pe lu ne é toi le', 'lam-pe lu-ne é-toi-le', '', 'lu ne le élu toi toile pelé épelé *lamé *pêne', 'son', 'son sonne *toison *peson'),
+    tray('cha peau pa ra pluie mai son ton', 'cha-peau pa-ra-pluie mai-son', 'cha-ton', 'peau pacha raton pluie mai son ton *râpa *para *pâton *pâmai *ramai', 'to', '*topa *tomaison *toton'),
+    tray('pom me poi re rai sin cou de', 'pom-me poi-re rai-sin', '', 'me mère de cou coude cousin raide remède *coure *couderai *pommerai *rai *raire', 'lo', '*mélo'),
+    tray('vé lo mo to ca mion au ra', 'vé-lo mo-to ca-mion au-to', '', 'véto loto *lové au aura', 'sin'),
+  ),
+  en: named(
+    tray('b c g r br oat aft idge', 'b-oat r-aft br-idge', 'c-oat g-oat', 'craft *graft ridge oat *aft', 'ish'),
+    tray('r st ch l ope amp air', 'r-ope r-amp st-air ch-air', 'l-amp', 'stamp champ *lope lair *amp air', 'ish'),
+    tray('m l st j oon amp ar ight', 'm-oon l-amp st-ar l-ight', 'j-ar l-oon', 'might stamp arm maroon *lampoon *aright *amp *mar', 'ent', 'lent *stent'),
+    tray('h m c t at ouse oat ent', 'h-at h-ouse c-oat t-ent', 'c-at m-ouse', 'mat moat cent that math chat oat *oath at tenth *tat', 'ike', 'hike *tike'),
+    tray('c p f l ake ear ish ie', 'c-ake p-ear f-ish p-ie', 'l-ake', 'fake fear lie ear flake clear pearl *earl *fie *lief', 'an', 'can pan fan an clan plan *flan'),
+    tray('b v c tr ike an ar ain', 'b-ike v-an c-ar tr-ain tr-ike', '', 'can bar ban vain an arc', 'ight', '*aright *bight'),
+  ),
 };
 
 /** The accents, without the cedilla: "ca" is not read as "ça", it is another word. */
