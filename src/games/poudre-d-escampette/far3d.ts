@@ -17,7 +17,7 @@ export const mix = (a: number, b: number, t: number) => {
   return at(16) + at(8) + at(0);
 };
 /** Its own light adds to the one of the sky: a darker paint gives the colour that is asked for. */
-const dim = (color: number) => mix(color, 0, 0.24);
+const dim = (color: number) => mix(color, 0, 0.13);
 
 type Point = readonly [number, number, number];
 

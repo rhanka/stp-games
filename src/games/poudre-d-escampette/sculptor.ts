@@ -108,7 +108,7 @@ export class Sculptor {
   }
 
   /** The side of a round thing, from the radius `r0` at the height `y0` to `r1` at `y1`. `star` pulls every other point in and down. */
-  ring(r0: number, y0: number, r1: number, y1: number, sides: number, star = 0, x = 0, z = 0) {
+  ring(r0: number, y0: number, r1: number, y1: number, sides: number, star = 0, x = 0, z = 0): this {
     const first = this.vertices;
     const up = r0 - r1;
     const out = y1 - y0;
@@ -125,10 +125,20 @@ export class Sculptor {
       if (r0 > 0) this.triangle(a, b, b + 1);
       if (r1 > 0) this.triangle(a, b + 1, a + 1);
     }
+    return this;
+  }
+
+  /** A round thing of few faces. */
+  ball(x: number, y: number, z: number, radius: number): this {
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [(i * Math.PI) / 4, ((i + 1) * Math.PI) / 4];
+      this.ring(i ? Math.sin(a) * radius : 0, y - Math.cos(a) * radius, i < 3 ? Math.sin(b) * radius : 0, y - Math.cos(b) * radius, 7, 0, x, z);
+    }
+    return this;
   }
 
   /** `tip`: around x, the front down when it is positive. */
-  box(x: number, y: number, z: number, width: number, height: number, depth: number, tip = 0, roll = 0) {
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, tip = 0, roll = 0): this {
     const [st, ct, sr, cr] = [Math.sin(tip), Math.cos(tip), Math.sin(roll), Math.cos(roll)];
     const put = (px: number, py: number, pz: number, nx: number, ny: number, nz: number) => {
       const [ax, ay, bx, by] = [px * cr - py * sr, px * sr + py * cr, nx * cr - ny * sr, nx * sr + ny * cr];
@@ -149,6 +159,7 @@ export class Sculptor {
       this.triangle(a, b, c);
       this.triangle(d, a, c);
     }
+    return this;
   }
 }
 const point = [0, 0, 0];

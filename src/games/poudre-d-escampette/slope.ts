@@ -27,14 +27,20 @@ export interface Plan {
   /** Doors, a pair in each piece. */
   gates?: boolean;
   trees?: number;
+  /** Torches in the place of the posts. */
+  torches?: boolean;
+  /** Metres per second squared of the gusts. */
+  wind?: number;
 }
 
 export type ThingKind = 'pine' | 'rock' | 'snowman' | 'chalet' | 'pole' | 'torch' | 'post';
 /** Something that stands: `r` is the radius where a skier meets it, 0 when it is only seen. */
 export interface Thing { kind: ThingKind; x: number; s: number; r: number; size: number; tone: number }
+/** A chamois goes from one side of the run to the other and comes back. */
+export interface Chamois { s: number; middle: number; wide: number; turn: number; pace: number }
 export interface Gate { s: number; x: number; half: number; side: -1 | 1 }
 export interface Ramp { s: number; x: number; long: number; high: number; half: number }
-export interface Piece { k: number; idea: Idea; things: Thing[]; gate: Gate | null; ramp: Ramp | null; bumps: number }
+export interface Piece { k: number; idea: Idea; things: Thing[]; gate: Gate | null; ramp: Ramp | null; bumps: number; herd: Chamois[] }
 
 export type Snow = 'groomed' | 'powder' | 'ice' | 'road';
 export const ROAD = { from: 21, long: 9 };
@@ -58,6 +64,21 @@ export interface Slope {
 
 const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const KEPT = 24;
+
+/** Metres between the run and the lift, on its left. */
+export const LIFT = 10.5;
+/** Its cable goes straight from one pylon to the next: they stand where two pieces meet. */
+const between = (slope: Slope, s: number, at: (slope: Slope, s: number) => number) => {
+  const from = Math.floor(s / PIECE) * PIECE;
+  const start = at(slope, from);
+  return start + ((at(slope, from + PIECE) - start) * (s - from)) / PIECE;
+};
+const pylonX = (slope: Slope, s: number) => slope.centre(s) - slope.plan.half - LIFT;
+const pylonY = (slope: Slope, s: number) => slope.soil(pylonX(slope, s), s) + 9.5;
+export const liftX = (slope: Slope, s: number): number => between(slope, s, pylonX);
+export const cableAt = (slope: Slope, s: number): number => between(slope, s, pylonY);
+/** Where a chamois is, in metres across, at a time of the ride. */
+export const chamoisX = ({ middle, wide, turn, pace }: Chamois, time: number): number => middle + wide * Math.sin(time * pace + turn);
 
 export function createSlope(plan: Plan): Slope {
   const { seed, word, steep, sway } = plan;
@@ -182,7 +203,7 @@ export function createSlope(plan: Plan): Slope {
     const draw = (i: number) => lot(k * 64 + i, 903);
     const things: Thing[] = [];
     const wide = plan.half;
-    const own: Piece = { k, idea, things, gate: null, ramp: null, bumps: draw(1) < 0.5 ? 2 : 3 };
+    const own: Piece = { k, idea, things, gate: null, ramp: null, bumps: draw(1) < 0.5 ? 2 : 3, herd: [] };
     // `centre` alone: the width asks for this very piece.
     const put = (kind: ThingKind, s: number, d: number, r: number, size: number, i: number) =>
       void things.push({ kind, s, x: centre(s) + d, r, size, tone: lot(k * 64 + i, 904) });
@@ -192,6 +213,11 @@ export function createSlope(plan: Plan): Slope {
         const s = from + 14;
         own.ramp = { s, x: centre(s) + (draw(2) - 0.5) * wide * 0.7, long: 8, high: 1.7, half: 2.7 };
       }
+      if (idea === 'c') for (let i = 0; i < 3; i++) {
+        const s = from + 10 + i * 13;
+        own.herd.push({ s, middle: centre(s), wide: wide + 2.5, turn: 6.28 * draw(4 + i), pace: 0.55 + 0.2 * draw(8 + i) });
+      }
+      if (idea === 'v') for (let i = 0; i < 4; i++) put('chalet', from + 9 + (i >> 1) * 24 + (i % 2) * 7, (i % 2 ? 1 : -1) * (wide + 6.5 + 2 * draw(4 + i)), 2.7, 1 + 0.25 * draw(8 + i), i);
       if (idea === 's') for (let i = 0; i < 3; i++) put('snowman', from + 10 + i * 13, (draw(4 + i) * 1.5 - 0.75) * wide, 0.7, 0.9 + 0.3 * draw(8 + i), i);
       if (plan.gates && k > 0 && idea !== 'p' && idea !== 'u') {
         const side = k % 2 ? -1 : 1;
@@ -200,7 +226,7 @@ export function createSlope(plan: Plan): Slope {
       }
     }
     // The posts of the run, on both sides.
-    if (idea !== 'p') for (let i = 0; i < 2; i++) for (const side of [-1, 1]) if (idea !== 'u') put('post', from + 8 + i * 24, side * (wide + 1.1), 0, 1, 14 + i);
+    if (idea !== 'p') for (let i = 0; i < 2; i++) for (const side of [-1, 1]) if (idea !== 'u') put(plan.torches ? 'torch' : 'post', from + 8 + i * 24, side * (wide + 1.1), 0, 1, 14 + i);
     if (idea === 'p') return own;
     const close = idea === 'f' ? 1.8 : 3.4;
     const count = Math.round((idea === 'f' ? 30 : 17) * (plan.trees ?? 1));
@@ -210,6 +236,8 @@ export function createSlope(plan: Plan): Slope {
       const s = from + (PIECE * (i + lot(k * 64 + i, 905))) / count;
       if (idea === 'x' && s - from > ROAD.from - 5 && s - from < ROAD.from + ROAD.long + 5) continue;
       const d = side * ((idea === 'u' ? 11 : wide) + close + share * share * 46);
+      // Room for the chairs of the lift, and for the chalets.
+      if (Math.abs(d + wide + LIFT) < 3.2 || (idea === 'v' && Math.abs(d) < wide + 12)) continue;
       const what = lot(k * 64 + i, 906);
       if (what > 0.9) put('rock', s, d, 1, 0.8 + 1.2 * draw(20 + i), i);
       else put('pine', s, d, 0.55, 0.75 + 0.7 * lot(k * 64 + i, 907), i);

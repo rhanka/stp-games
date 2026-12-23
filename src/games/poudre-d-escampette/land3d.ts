@@ -3,6 +3,7 @@ import type { Model } from '../../gl3d/renderer';
 import type { Renderer3D } from '../../gl3d/types';
 import { Sculptor } from './sculptor';
 import { APRON, PIECE, type Slope, type Thing } from './slope';
+import { drawStanding, drawWorks } from './works3d';
 
 const ROWS = 32;
 const CELL = PIECE / ROWS;
@@ -31,7 +32,7 @@ class Maker {
   readonly sculptor = new Sculptor(6000);
   k = Number.NaN;
   private at = 0;
-  constructor(private readonly slope: Slope) {}
+  constructor(private readonly slope: Slope, private readonly night: boolean) {}
 
   start(k: number) {
     this.k = k;
@@ -48,8 +49,8 @@ class Maker {
     const { things } = slope.piece(k);
     for (; count > 0 && !this.done; count--, this.at++) {
       if (this.at <= ROWS) this.row(this.at);
-      else drawThing(sculptor, slope, things[this.at - ROWS - 1]);
-      if (this.at === ROWS) drawWorks(sculptor, slope, k);
+      else drawThing(sculptor, slope, things[this.at - ROWS - 1], this.night);
+      if (this.at === ROWS) drawWorks(sculptor, slope, k, this.night);
     }
   }
 
@@ -99,33 +100,15 @@ function drawPine(o: Sculptor, x: number, y: number, z: number, size: number, to
   }
 }
 
-function drawThing(o: Sculptor, slope: Slope, { kind, x, s, size, tone }: Thing) {
+function drawThing(o: Sculptor, slope: Slope, thing: Thing, night: boolean) {
+  if (drawStanding(o, slope, thing, night)) return;
+  const { kind, x, s, size, tone } = thing;
   const y = slope.soil(x, s);
   if (kind === 'pine') drawPine(o, x, y, -s, size, tone);
   else if (kind === 'rock') {
     o.at(x, y - 0.4, -s, tone * 6.28, size);
     o.paint(SNOW.rock, 'stone').ring(1.35, 0, 1.05, 0.9, 7, 0.2);
     o.paint(PINE.snow, 'felt').ring(1.12, 0.82, 0, 1.45, 7, 0.16);
-  } else if (kind === 'post') {
-    o.at(x, y, -s);
-    o.paint(0x2b2f55).ring(0.05, -0.2, 0.05, 1.3, 5);
-    o.paint(x > slope.centre(s) ? 0xff5a3c : 0x24b8c8, 'enamel').ring(0.13, 1.3, 0.13, 1.75, 6);
-  }
-}
-
-/** The road, the bridge and the other works of a piece. */
-function drawWorks(o: Sculptor, slope: Slope, k: number) {
-  const { ramp } = slope.piece(k);
-  if (!ramp) return;
-  const steps = 6;
-  // Boxes that overlap: a lip of packed snow with a bright edge.
-  o.at(0, 0, 0);
-  for (let i = 0; i < steps; i++) {
-    const s = ramp.s + ((i + 0.5) * ramp.long) / steps;
-    const [a, b] = [slope.ground(ramp.x, s - 0.6), slope.ground(ramp.x, s + 0.6)];
-    const last = i === steps - 1;
-    o.paint(last ? 0xff4f7b : i % 2 ? 0xdbe9fa : 0xcfe0f6, last ? 'enamel' : 'felt');
-    o.box(ramp.x, (a + b) / 2 - 0.9, -s, ramp.half * 2, 1.8, ramp.long / steps + 0.12, -Math.atan2(b - a, 1.2));
   }
 }
 
@@ -136,8 +119,8 @@ export interface Land {
   readonly triangles: number;
 }
 
-export function createLand(slope: Slope): Land {
-  const makers = Array.from({ length: SLOTS }, () => new Maker(slope));
+export function createLand(slope: Slope, night = false): Land {
+  const makers = Array.from({ length: SLOTS }, () => new Maker(slope, night));
   const names = makers.map((_, i) => `piece${i}`);
   const last = slope.length === Infinity ? Infinity : Math.ceil((slope.length + APRON * 5) / PIECE);
   let current: Maker;

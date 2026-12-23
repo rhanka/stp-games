@@ -32,6 +32,7 @@ export function createEye(ride: Ride): Eye {
   const own = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, ...VIEW, height: VIEW.height + 1 } } satisfies EyeView;
   const { rider, slope } = ride;
   let [x, s, y] = [rider.x, rider.s, rider.y];
+  let around = 0;
   let [heading, dip, lean, field, back, up, jolt, clock] = [0, 0.3, 0, FIELD.calm, EYE.back, EYE.up, 0, 0];
   const place = { x: 0, y: 0, z: 0 };
 
@@ -59,6 +60,8 @@ export function createEye(ride: Ride): Eye {
       up = near(up, EYE.up - rider.tuck * 0.35 + (rider.air ? 0.5 : 0) + (rider.fall > 0 ? 1.2 : 0), 3.5, dt);
       lean = near(lean, rider.air ? 0 : rider.edge * clamp(speed / 20, 0, 1) * 5.5 * DEGREES, 5, dt);
       field = near(field, FIELD.calm + (FIELD.fast - FIELD.calm) * clamp((speed - 13) / 16, 0, 1), 2.5, dt);
+      // At the finish, it walks around the skier to see the face.
+      if (now.finish !== null) around = near(around, 2.65, 0.9, dt);
       jolt = Math.max(0, jolt - dt * 3);
       clock += dt;
     },
@@ -71,17 +74,19 @@ export function createEye(ride: Ride): Eye {
       const across = 2 * Math.atan((Math.tan(tall / 2) * wide) / high);
       if (across < NARROWEST) tall = Math.min(TALLEST, 2 * Math.atan((Math.tan(NARROWEST / 2) * high) / wide));
       else if (wide > high * 1.2) tall *= 0.84;
-      const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+      const way = heading + around;
+      const [sin, cos] = [Math.sin(way), Math.cos(way)];
       const shake = calm ? 0 : jolt * jolt * 0.2;
-      place.x = x - sin * back + shake * Math.sin(clock * 53);
-      const behind = s - cos * back;
+      const far = back * (1 + 0.1 * around);
+      place.x = x - sin * far + shake * Math.sin(clock * 53);
+      const behind = s - cos * far;
       const floor = slope.ground(place.x, behind) + 1.3;
       const roof = slope.piece(Math.floor(s / 48)).idea === 'u' ? 0.9 : 0;
-      place.y = Math.max(floor, y + Math.tan(dip) * back * 0.72 + up - roof + shake * Math.sin(clock * 41));
+      place.y = Math.max(floor, y + Math.tan(dip) * far * 0.72 * Math.cos(around) + up * (1 - 0.15 * around) - roof + shake * Math.sin(clock * 41));
       place.z = -behind;
       // What is looked at: over the snow, some metres in front of the skier.
-      const pitch = Math.atan2(place.y - (y + 0.9 - Math.tan(dip) * EYE.ahead), back + EYE.ahead) - (high > wide ? 0.035 : 0.075);
-      orbit(own.view, place.x, place.y, place.z, -heading, pitch, 0);
+      const pitch = Math.atan2(place.y - (y + 0.9 - Math.tan(dip) * EYE.ahead * Math.cos(around)), far + EYE.ahead * (1 - around * 0.3)) - (high > wide ? 0.035 : 0.075);
+      orbit(own.view, place.x, place.y, place.z, -way, pitch, 0);
       const angle = calm ? 0 : lean;
       const [c, n] = [Math.cos(angle), Math.sin(angle)];
       for (let i = 0; i < 16; i += 4) {

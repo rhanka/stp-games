@@ -1,6 +1,6 @@
 /** The hours of the mountain: light, haze, what lies behind. Linear light, as in src/gl3d/moods.ts. */
 import type { Mood } from '../../gl3d/moods';
-import type { MutableVec3, SceneLook, Vec3 } from '../../gl3d/types';
+import type { Lamp, MutableVec3, SceneLook, Vec3 } from '../../gl3d/types';
 
 export type Hour = 'morning' | 'evening' | 'night' | 'storm';
 
@@ -26,12 +26,12 @@ export const SKIES: Readonly<Record<Hour, Sky>> = {
       rim: { direction: from(0.5, 0.4, -0.72), color: [0.5, 0.5, 0.52] },
       window: { direction: from(-0.42, 0.62, -0.66), outer: 0.93, inner: 0.98, color: [2.4, 2.6, 2.9] },
       occlusion: none,
-      haze: { color: [0.42, 0.62, 0.9], density: 0.0021, start: 40, most: 0.86, sun: [0.5, 0.34, 0.12] },
+      haze: { color: [0.42, 0.62, 0.9], density: 0.0013, start: 50, most: 0.86, sun: [0.5, 0.34, 0.12] },
       exposure: 1, saturation: 1.12, vignette: 0.16, shine: 0,
       backdrop: { top: [0.02, 0.14, 0.52], middle: [0.36, 0.62, 0.92], bottom: [0.6, 0.76, 0.93], horizon: 0.42 },
     },
     mark: [0.2, 0.36, 0.68, 0.3],
-    peaks: { lit: 0xf3f6ff, shade: 0x8fb0e2, rock: 0x64769f, clouds: 0xeaf2ff, low: 0xb9d2f4 },
+    peaks: { lit: 0xf3f6ff, shade: 0x6d95dc, rock: 0x43558c, clouds: 0xeaf2ff, low: 0xb9d2f4 },
     sun: { color: [1, 0.94, 0.75, 0.85], size: 620 },
     flakes: 0.35,
   },
@@ -43,7 +43,7 @@ export const SKIES: Readonly<Record<Hour, Sky>> = {
       rim: { direction: from(0.5, 0.45, -0.72), color: [0.8, 0.42, 0.52] },
       window: { direction: from(-0.6, 0.4, -0.66), outer: 0.9, inner: 0.99, color: [3, 1.7, 0.9] },
       occlusion: none,
-      haze: { color: [0.62, 0.36, 0.5], density: 0.0025, start: 30, most: 0.88, sun: [0.85, 0.4, 0.05] },
+      haze: { color: [0.62, 0.36, 0.5], density: 0.0016, start: 45, most: 0.88, sun: [0.85, 0.4, 0.05] },
       exposure: 1, saturation: 1.12, vignette: 0.2, shine: 0,
       backdrop: { top: [0.07, 0.09, 0.36], middle: [0.86, 0.36, 0.34], bottom: [0.95, 0.52, 0.36], horizon: 0.4 },
     },
@@ -60,7 +60,7 @@ export const SKIES: Readonly<Record<Hour, Sky>> = {
       rim: { direction: from(-0.5, 0.4, -0.72), color: [0.3, 0.42, 0.8] },
       window: { direction: from(0.5, 0.6, -0.6), outer: 0.95, inner: 0.99, color: [0.8, 1, 1.6] },
       occlusion: none,
-      haze: { color: [0.035, 0.07, 0.19], density: 0.003, start: 26, most: 0.88, sun: [0.03, 0.05, 0.1] },
+      haze: { color: [0.035, 0.07, 0.19], density: 0.0022, start: 40, most: 0.88, sun: [0.03, 0.05, 0.1] },
       exposure: 1.18, saturation: 1.1, vignette: 0.32, shine: 0,
       backdrop: { top: [0.004, 0.008, 0.045], middle: [0.03, 0.055, 0.19], bottom: [0.05, 0.09, 0.25], horizon: 0.42 },
     },
@@ -88,7 +88,8 @@ export const SKIES: Readonly<Record<Hour, Sky>> = {
   },
 };
 
-export interface HourLook extends SceneLook { stage: { min: MutableVec3; max: MutableVec3 }; shadows: number }
+export interface HourLook extends SceneLook { lamps: Lamp[]; stage: { min: MutableVec3; max: MutableVec3 }; shadows: number }
 export const lookOf = (hour: Hour): HourLook => ({
   mood: SKIES[hour].mood, whole: true, shadow: SKIES[hour].mark, stage: { min: [0, 0, 0], max: [1, 1, 1] }, shadows: 0,
+  lamps: hour === 'night' ? [{ at: [0, 0, 0], color: [1.9, 1.5, 1], reach: 7 }, { at: [0, 0, 0], color: [3.4, 1.7, 0.6], reach: 5 }] : [],
 });

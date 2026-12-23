@@ -7,7 +7,7 @@ import { FALL, type HeroId, type Ride, type Rider, speedOf } from './rules';
 import type { Slope } from './slope';
 
 export const paint = (code: number): Color => [(code >> 16) / 255, ((code >> 8) & 255) / 255, (code & 255) / 255, 1];
-const [INK, WHITE, CREAM, STEEL, PINK] = [0x23243f, 0xfafcff, 0xf3e3c8, 0xc9d2de, 0xf79aa8].map(paint);
+const [INK, WHITE, STEEL, PINK] = [0x23243f, 0xfafcff, 0xc9d2de, 0xf79aa8].map(paint);
 
 interface Outfit { coat: number; trim: number; legs: number; skin: number; belly: number; scarf: number; gear: number; stance: 'ski' | 'board' | 'sit'; size: number }
 const OUTFITS: Readonly<Record<HeroId, Outfit>> = {
@@ -31,7 +31,7 @@ export interface Pose {
 export const createPose = (): Pose => ({ crouch: 0.4, lean: 0, twist: 0, arms: 0, grab: 0, breath: 0, roll: 0, turn: 0, pitch: 0, tilt: 0, tail: new Float64Array(SCARF * 3), born: false });
 
 /** Once per step. */
-export function stepPose(pose: Pose, { rider, slope }: Ride): void {
+export function stepPose(pose: Pose, { rider, slope, finish }: Ride): void {
   const speed = speedOf(rider);
   pose.breath += DT;
   const hit = rider.air ? 0.15 : 0;
@@ -39,7 +39,7 @@ export function stepPose(pose: Pose, { rider, slope }: Ride): void {
   pose.crouch = near(pose.crouch, clamp(0.25 + rider.tuck * 0.6 + Math.abs(rider.edge) * 0.32 + bumps - hit - (rider.push > 0.3 ? 0.35 : 0), 0, 1), rider.air ? 5 : 11);
   pose.lean = near(pose.lean, rider.air ? rider.edge * 0.2 : rider.edge * clamp(speed / 13, 0.25, 1) * 0.92, 12);
   pose.twist = near(pose.twist, clamp(rider.skid, -0.9, 0.9), 14);
-  pose.arms = near(pose.arms, rider.air || rider.wobble > 0 ? 1 : 0, 8);
+  pose.arms = near(pose.arms, rider.air || rider.wobble > 0 || finish !== null ? 1 : 0, 8);
   pose.grab = near(pose.grab, rider.grab, 10);
   pose.turn = near(pose.turn, rider.back ? Math.PI : 0, 9);
   const [sin, cos] = [Math.sin(rider.heading), Math.cos(rider.heading)];
@@ -60,16 +60,16 @@ export function stepPose(pose: Pose, { rider, slope }: Ride): void {
 function stepScarf({ tail, crouch, lean, breath, born }: Pose, rider: Rider): void {
   const { heading } = rider;
   const reach = 0.17;
-  const high = 1.08 - crouch * 0.3;
-  tail[0] = rider.x + Math.cos(heading) * lean * high * 0.8 - Math.sin(heading) * 0.12;
+  const high = 1.2 - crouch * 0.3;
+  tail[0] = rider.x + Math.cos(heading) * lean * high * 0.8 - Math.sin(heading) * 0.42;
   tail[1] = rider.y + high * (1 - 0.35 * Math.abs(lean));
-  tail[2] = -(rider.s - Math.cos(heading) * 0.16);
+  tail[2] = -(rider.s - Math.cos(heading) * 0.42);
   for (let i = 1; i < SCARF; i++) {
     const [to, from] = [i * 3, i * 3 - 3];
     if (!born) for (let axis = 0; axis < 3; axis++) tail[to + axis] = tail[axis] + (axis === 2 ? i * reach : 0);
     const flap = Math.sin(breath * 17 - i * 1.1) * 0.8;
     tail[to] += flap * DT * 1.2;
-    tail[to + 1] += (Math.cos(breath * 13 - i) * 0.9 - 2.2) * DT;
+    tail[to + 1] += (Math.cos(breath * 13 - i) * 1.5 + 0.8 - 1.6 / (1 + speedOf(rider) / 9)) * DT;
     const [dx, dy, dz] = [tail[to] - tail[from], tail[to + 1] - tail[from + 1], tail[to + 2] - tail[from + 2]];
     const pull = reach / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
     tail[to] = tail[from] + dx * pull;
@@ -199,6 +199,12 @@ function headOf(hero: HeroId, o: Outfit): Part {
 function bodyOf(hero: HeroId, o: Outfit): Part {
   const [coat, trim, skin, belly, legs] = [o.coat, o.trim, o.skin, o.belly, o.legs].map(paint);
   // From the hips, at 0, to the neck, at 0.55.
+  const belt = (r3: Renderer3D, y: number, tall: number, radius = 0.292) => {
+    r3.push();
+    r3.scale(1, 1, 0.82);
+    r3.cylinder(0, y, 0, radius, tall, trim);
+    r3.pop();
+  };
   return (r3) => {
     r3.material('cloth');
     const round = hero === 'louis' ? 1.22 : hero === 'fondue' ? 1.08 : hero === 'nox' ? 0.88 : 1;
@@ -207,10 +213,10 @@ function bodyOf(hero: HeroId, o: Outfit): Part {
     r3.sphere(0, 0.06, 0.01, 0.27, legs);
     r3.box(0, 0.28, 0, 0.56, 0.5, 0.44, coat, 0.19);
     r3.sphere(0, 0.42, 0.01, 0.24, coat);
-    r3.box(0, 0.1, 0, 0.58, 0.09, 0.46, trim, 0.045);
+    belt(r3, 0.1, 0.08);
     r3.pop();
     if (hero === 'noisette') {
-      r3.box(0, 0.33, 0, 0.585, 0.075, 0.465, trim, 0.037);
+      belt(r3, 0.36, 0.07);
       // A rucksack, with a rolled mat and a piece of cheese for the way.
       r3.box(0, 0.33, 0.29, 0.4, 0.4, 0.2, paint(0x3b6fd8), 0.08);
       r3.box(0, 0.24, 0.39, 0.27, 0.18, 0.08, paint(0x2b55b4), 0.035);
@@ -233,7 +239,7 @@ function bodyOf(hero: HeroId, o: Outfit): Part {
       r3.material('fur');
       for (let i = 0; i < 4; i++) r3.sphere(0, 0.02 + i * i * 0.03, 0.3 + i * 0.16, [0.1, 0.15, 0.16, 0.1][i], i === 3 ? belly : skin);
     } else if (hero === 'louis') {
-      r3.box(0, 0.32, 0, 0.7, 0.1, 0.56, trim, 0.05);
+      belt(r3, 0.32, 0.1, 0.355);
       r3.box(0, 0.32, 0.27, 0.16, 0.16, 0.06, trim, 0.03);
       r3.material('fur');
       r3.sphere(0, 0.02, 0.33, 0.12, skin);
@@ -556,7 +562,7 @@ export function drawRider(r3: Renderer3D, { hero, x, s, y, heading, fall, spin, 
   drawFigure(r3, hero, pose);
   r3.pop();
 
-  // The scarf: short boxes, one after the other.
+  // The scarf: short rolls, one after the other.
   const { tail } = pose;
   const cloth = scarves[hero] ??= paint(scarf);
   r3.push();
@@ -565,10 +571,9 @@ export function drawRider(r3: Renderer3D, { hero, x, s, y, heading, fall, spin, 
     const at = i * 3;
     r3.push();
     aim(r3, tail[at - 3], tail[at - 2], tail[at - 1], tail[at], tail[at + 1], tail[at + 2]);
-    r3.box(0, -0.09, 0, 0.17 - i * 0.008, 0.2, 0.035, i % 2 ? cloth : WHITE, 0.015);
+    r3.cylinder(0, -0.085, 0, 0.075 - i * 0.004, 0.2, i % 2 ? cloth : WHITE);
     r3.pop();
   }
   r3.pop();
 }
 const scarves: Partial<Record<HeroId, Color>> = {};
-void CREAM;

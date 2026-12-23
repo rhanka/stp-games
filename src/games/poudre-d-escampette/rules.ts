@@ -1,6 +1,6 @@
 /** The slide: how skis bite, let go, fly and land. No drawing here. `x` goes to the right, `s` down the run, `heading` is positive to the right. */
 import { clamp, DT, near } from './maths';
-import { PIECE, type Slope, type Snow, type Thing } from './slope';
+import { chamoisX, PIECE, type Slope, type Snow, type Thing } from './slope';
 
 export type Level = 'facile' | 'moyen' | 'difficile';
 export type HeroId = 'noisette' | 'nox' | 'louis' | 'fondue';
@@ -50,7 +50,7 @@ export interface Command {
 export const REST: Readonly<Command> = { steer: 0, tuck: false, jump: false, spin: 0, flip: 0, grab: false };
 
 export type RideEvent =
-  | { type: 'jump' } | { type: 'land'; hard: number; trick: Trick | null } | { type: 'wobble' } | { type: 'fall'; on: Thing['kind'] | 'trick' | 'edge' }
+  | { type: 'jump' } | { type: 'land'; hard: number; trick: Trick | null } | { type: 'wobble' } | { type: 'fall'; on: Thing['kind'] | 'chamois' | 'trick' | 'edge' }
   | { type: 'up' } | { type: 'push'; amount: number } | { type: 'gate'; passed: boolean } | { type: 'burst'; thing: Thing } | { type: 'bounce' } | { type: 'finish' };
 /** Half turns, somersaults, and whether something was held. */
 export interface Trick { spins: number; flips: number; grab: boolean; points: number }
@@ -322,6 +322,20 @@ function tumble(ride: Ride): void {
   events.push({ type: 'up' });
 }
 
+/** After the line: a long skid that ends facing the crowd. */
+function stop({ rider, slope }: Ride): void {
+  const speed = speedOf(rider);
+  rider.heading = near(rider.heading, speed > 3 ? 1.2 : 0.2, 3);
+  rider.vx = near(rider.vx, (slope.centre(rider.s) - rider.x) * 0.5, 2);
+  rider.vs = near(rider.vs, 0, 1.5);
+  rider.x += rider.vx * DT;
+  rider.s += rider.vs * DT;
+  rider.y = slope.ground(rider.x, rider.s);
+  rider.vy = rider.tuck = 0;
+  rider.edge = -clamp(speed / 20, 0, 0.7);
+  rider.spray = clamp(speed / 14, 0, 1);
+}
+
 /** What stands on the way, and the sides of the run. */
 function meet(ride: Ride): void {
   const { rider, slope, level, gone, events } = ride;
@@ -329,7 +343,20 @@ function meet(ride: Ride): void {
   const { walls, edge } = LEVELS[level];
   const k = Math.floor(rider.s / PIECE);
   for (let at = k; at <= k + 1; at++) {
-    const { things } = slope.piece(at);
+    const { things, herd } = slope.piece(at);
+    for (let i = 0; i < herd.length; i++) {
+      const dx = rider.x - chamoisX(herd[i], ride.time);
+      if (Math.abs(rider.s - herd[i].s) > 0.9 || Math.abs(dx) > 1.1 || rider.y > slope.ground(rider.x, rider.s) + 1.6 || rider.safe > 0) continue;
+      // It is the chamois who is surprised: only the hard level makes the skier fall.
+      rider.safe = 0;
+      if (level === 'difficile') fall(ride, 'chamois');
+      else {
+        rider.safe = 0.6;
+        rider.wobble = 0.5;
+        rider.vx += (Math.sign(dx) || 1) * 3;
+        events.push({ type: 'bounce' });
+      }
+    }
     for (let i = 0; i < things.length; i++) {
       const thing = things[i];
       if (thing.r === 0 || gone.has(thing)) continue;
@@ -397,6 +424,9 @@ function pass(ride: Ride, before: number): void {
   events.push({ type: 'gate', passed });
 }
 
+/** From -1 to 1. */
+export const gust = (time: number): number => Math.sin(time * 0.9) * Math.max(0, Math.sin(time * 0.43 + 1)) ** 0.5;
+
 /** One step of 1/60 s. */
 export function step(ride: Ride, command: Command): void {
   const { rider, slope, events } = ride;
@@ -404,7 +434,11 @@ export function step(ride: Ride, command: Command): void {
   const before = rider.s;
   rider.safe = Math.max(0, rider.safe - DT);
   rider.wobble = Math.max(0, rider.wobble - DT);
-  if (rider.fall > 0) tumble(ride);
+  const { wind } = slope.plan;
+  // Gusts, with calm in between: what flies feels them more.
+  if (wind) rider.vx += wind * gust(ride.time) * (rider.air ? 1.4 : 0.6) * DT;
+  if (ride.finish !== null && !rider.air && rider.fall === 0) stop(ride);
+  else if (rider.fall > 0) tumble(ride);
   else {
     if (rider.air) fly(ride, command);
     else slide(ride, command);

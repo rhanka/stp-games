@@ -6,7 +6,11 @@ import type { Eye } from './eye';
 
 const PUFFS = 130;
 const MARKS = 150;
+const MARK = 7;
 const FLAKES = 110;
+/** One puff out of so many is a crumb of snow, which has a shadow side: it is seen on white. */
+const CRUMB = 3;
+const LUMP = [0.86, 0.92, 1, 1] as const;
 const LONG = 0.95;
 /** Of a puff: place, speed, age, life, size. */
 const OWN = 9;
@@ -21,7 +25,7 @@ export interface Powder {
 
 export function createPowder(): Powder {
   const puffs = new Float32Array(PUFFS * OWN);
-  const marks = new Float32Array(MARKS * 6);
+  const marks = new Float32Array(MARKS * MARK);
   let [next, line, owed, clock, dice] = [0, 0, 0, 0, 0];
   let [lastX, lastS, drawing] = [0, -9, false];
   const tint: [number, number, number, number] = [1, 1, 1, 1];
@@ -76,7 +80,7 @@ export function createPowder(): Powder {
           const far = Math.hypot(dx, ds);
           const [x, s] = [lastX + dx / 2, lastS + ds / 2];
           const wide = 0.1 + Math.min(0.5, Math.abs(Math.sin(rider.skid)) * 0.9);
-          marks.set([x, slope.ground(x, s) + 0.02, -s, Math.atan2(dx, ds), Math.atan2(slope.ground(rider.x, rider.s) - slope.ground(lastX, lastS), far), wide], line * 6);
+          marks.set([x, slope.ground(x, s) + 0.02, -s, Math.atan2(dx, ds), Math.atan2(slope.ground(rider.x, rider.s) - slope.ground(lastX, lastS), far), wide, far + wide * 0.85], line * MARK);
           line = (line + 1) % MARKS;
         }
         lastX = rider.x;
@@ -85,21 +89,27 @@ export function createPowder(): Powder {
       }
     },
     draw(r3, eye, flakes, white) {
-      for (let i = 0; i < marks.length; i += 6) {
+      for (let i = 0; i < marks.length; i += MARK) {
         if (marks[i + 5] === 0 || marks[i + 2] > eye.z) continue;
         r3.push();
         r3.translate(marks[i], marks[i + 1], marks[i + 2]);
         r3.rotateY(-marks[i + 3]);
         r3.rotateX(marks[i + 4]);
-        for (let side = -0.17; side < 0.2; side += 0.34) r3.shadow(side, 0, 0, marks[i + 5], LONG + 0.05);
+        for (let side = -0.17; side < 0.2; side += 0.34) r3.shadow(side, 0, 0, marks[i + 5], marks[i + 6]);
         r3.pop();
       }
       tint[0] = white[0];
       tint[1] = white[1];
       tint[2] = white[2];
+      r3.material('felt');
       for (let i = 0; i < puffs.length; i += OWN) {
         const share = puffs[i + 6] / puffs[i + 7];
         if (!(share < 1)) continue;
+        const size = puffs[i + 8] * 0.42 * (1 - share * 0.6);
+        if (i % (OWN * CRUMB) === 0) {
+          if (eye.z - puffs[i + 2] > 2.4) r3.sphere(puffs[i], puffs[i + 1], puffs[i + 2], size * 0.4, LUMP);
+          continue;
+        }
         const near = eye.z - puffs[i + 2];
         // What comes close to the eye would hide everything.
         if (near < 1.5) continue;
