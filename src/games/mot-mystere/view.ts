@@ -10,6 +10,7 @@
  * crossed out, the keyboard cursor is a double frame, a placed tray tile leaves a dotted ghost
  * in the tray, and a wrongly ordered word is crossed out in its slots.
  */
+import { tied, worded } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Texts } from './texts';
@@ -195,7 +196,7 @@ export function wrapLines(
 ): string[] {
   const lines: string[] = [];
   let current = '';
-  for (const word of text.split(' ')) {
+  for (const word of tied(text).split(' ')) {
     const candidate = current ? `${current} ${word}` : word;
     if (current && r.measureText(candidate, size, weight ? { weight } : undefined) > maxWidth) {
       lines.push(current);
@@ -523,7 +524,7 @@ function drawBottomLine(r: Renderer, info: ViewInfo): void {
   const { state, texts } = info;
   let line: string;
   if (state.mode === 'deviner') {
-    line = state.guessed.length === 0 && !state.over ? texts.keysHint : texts.petalsLeft(MAX_MISTAKES - state.mistakes, MAX_MISTAKES);
+    line = state.guessed.length === 0 && !state.over ? worded(texts.keysHint) : texts.petalsLeft(MAX_MISTAKES - state.mistakes, MAX_MISTAKES);
   } else {
     line = texts.placedCount(state.placed.length, state.letters.length);
   }

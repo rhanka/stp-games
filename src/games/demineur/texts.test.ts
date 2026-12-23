@@ -83,7 +83,7 @@ describe('texts', () => {
       en.title,
       en.summary,
       en.learning,
-      ...en.rules,
+      ...en.rules.flat().filter(Boolean),
       en.optionLevel,
       en.toolbarUncover,
       en.toolbarMark,

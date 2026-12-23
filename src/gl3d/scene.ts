@@ -51,7 +51,7 @@ export interface SceneInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
-  /** Default: `high`. */
+  /** The quality of a round that goes on in a new view: this one starts no higher. Default: `high`. */
   level?: Level;
 }
 

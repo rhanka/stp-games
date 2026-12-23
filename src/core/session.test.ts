@@ -302,3 +302,15 @@ it('prefers a stop at once to one that waits, whatever the order of the policies
   expect(combinePolicies(says(wait), says(null)).spend!('demo', 1, 0)).toBe(wait);
   expect(combinePolicies(says(null), allowAll).spend!('demo', 1, 0)).toBeNull();
 });
+
+it('numbers the rounds: one more at each start, and not when the game is created again in the same round', () => {
+  const { session } = setup();
+  expect(session.round()).toBe(0);
+  session.start({});
+  session.change({});
+  session.pause();
+  session.resume();
+  expect(session.round()).toBe(1);
+  session.restart();
+  expect(session.round()).toBe(2);
+});

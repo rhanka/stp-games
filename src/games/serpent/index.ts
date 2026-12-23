@@ -1,6 +1,7 @@
 /** Serpent: guide the snake to the fruit on a 15x20 grid. Draws only through the shared renderer. */
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import {
@@ -17,10 +18,10 @@ import type { Cell, Direction, GameState, SpeedId, WallsMode } from './rules';
 const meta: GameMeta = {
   id: 'serpent',
   title: 'Serpent',
-  summary: 'Guidez le serpent pour manger les fruits, grandir et remplir la grille.',
+  summary: 'Guide le serpent pour manger les fruits, grandir et remplir la grille.',
   learning: 'Repérage dans un quadrillage, anticipation et douceur dans les gestes.',
   rules: [
-    'Glissez le doigt sur la grille, touchez les flèches de la croix directionnelle ou utilisez les touches fléchées.',
+    ['Glisse le doigt sur la grille ou touche les flèches de la croix directionnelle.', 'Au clavier : utilise les touches fléchées, ou Entrée pour partir.'],
     'Chaque fruit mangé allonge le serpent d’une case.',
     'En bords fermés, les murs arrêtent le serpent ; en bords traversants, ils le font réapparaître de l’autre côté.',
     'Toucher un mur en bords fermés, ou son propre corps, arrête le serpent.',
@@ -106,6 +107,14 @@ function swipeDirection(from: { x: number; y: number }, to: { x: number; y: numb
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
 }
 
+/** Short enough to stay on one line in the shell at 360 px wide. */
+const INVITES: Readonly<Record<WallsMode, Words>> = {
+  stop: ['Bords fermés : glisse pour partir.', 'Bords fermés : flèche ou Entrée pour partir.'],
+  wrap: ['Bords traversants : glisse pour partir.', 'Bords traversants : flèche ou Entrée.'],
+};
+/** On the grid, under the name of the game. */
+const HELP: Words = ['Glisse ou touche les flèches.', 'Flèches du clavier, ou Entrée.'];
+
 class SerpentGame implements GameInstance {
   readonly status = signal('');
   readonly score = signal<number | null>(0);
@@ -114,6 +123,8 @@ class SerpentGame implements GameInstance {
   private state: GameState;
   private readonly random: () => number;
   private readonly interval: number;
+  /** The status until the player does something. */
+  private invite: Words | null;
   private started = false;
   private ended = false;
   private endKind: 'lost' | 'won' | null = null;
@@ -140,15 +151,15 @@ class SerpentGame implements GameInstance {
       ctx.options.speed === 'slow' || ctx.options.speed === 'fast' ? ctx.options.speed : 'medium';
     this.interval = speedIntervalSeconds(speed);
     this.state = createGame(ctx.random, walls);
-    // Short enough to stay on one line in the shell at 360 px wide.
-    this.status.value =
-      walls === 'wrap' ? 'Bords traversants : flèche ou Entrée.' : 'Bords fermés : flèche ou Entrée pour partir.';
+    this.invite = INVITES[walls];
+    this.status.value = worded(this.invite);
   }
 
   private start(): void {
     if (this.started || this.ended) return;
     this.started = true;
-    this.status.value = 'C’est parti ! Mangez les fruits.';
+    this.invite = null;
+    this.status.value = 'C’est parti ! Mange les fruits.';
   }
 
   private tryTurn(direction: Direction): void {
@@ -165,9 +176,10 @@ class SerpentGame implements GameInstance {
       return;
     }
     if (result.rejection === 'reversal') {
+      this.invite = null;
       this.status.value = this.started
         ? 'Demi-tour refusé : le serpent continue.'
-        : 'Cap à droite : choisissez une autre flèche.';
+        : 'Cap à droite : choisis une autre flèche.';
     }
   }
 
@@ -243,6 +255,7 @@ class SerpentGame implements GameInstance {
   update(dt: number): void {
     if (this.outcome.value) return;
     this.clock += dt;
+    if (this.invite) this.status.value = worded(this.invite);
     if (this.ended) {
       // Show the final position briefly, then let the shell close the round.
       this.endTimer -= dt;
@@ -470,12 +483,11 @@ class SerpentGame implements GameInstance {
     this.drawPad(r);
 
     if (!this.started) {
-      const panelY = BOARD_Y + BOARD_H - 78;
-      r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, withAlpha(theme.raised, 0.94), { radius: 10 });
-      r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 68, theme.borderStrong, { radius: 10, stroke: 1 });
-      r.text('À vous de guider le serpent !', 180, panelY + 17, 15, theme.text, { weight: 'bold' });
-      r.text('Glissez ou touchez les flèches.', 180, panelY + 38, 13, theme.textSecondary);
-      r.text('Flèches du clavier acceptées aussi.', 180, panelY + 55, 13, theme.textSecondary);
+      const panelY = BOARD_Y + BOARD_H - 62;
+      r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 52, withAlpha(theme.raised, 0.94), { radius: 10 });
+      r.rect(BOARD_X + 10, panelY, BOARD_W - 20, 52, theme.borderStrong, { radius: 10, stroke: 1 });
+      r.text('À toi de guider le serpent !', 180, panelY + 17, 15, theme.text, { weight: 'bold' });
+      r.text(worded(HELP), 180, panelY + 38, 13, theme.textSecondary);
     }
 
     if (this.ended) {
@@ -493,7 +505,7 @@ class SerpentGame implements GameInstance {
         const causeLabel = this.deathCause === 'self' ? 'Son corps touché' : 'Mur touché';
         r.text(`${causeLabel} — ${fruitsEaten(this.state.score)}.`, 180, panelY + 60, 13, theme.textSecondary);
       }
-      r.text('Recommencez quand vous voulez.', 180, panelY + 79, 13, theme.textMuted);
+      r.text('Recommence quand tu veux.', 180, panelY + 79, 13, theme.textMuted);
     }
   }
 

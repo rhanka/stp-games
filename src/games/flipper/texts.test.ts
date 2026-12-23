@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import game from './index';
+import { expect, it } from 'vitest';
+import { frenchFaults, sentencesOf } from '../../core/testing';
+import { type Words, worded } from '../../core/words';
 import { TABLE_NAMES, TABLES } from './tables';
 import { STORIES } from './stories';
-import { COMMON } from './texts';
+import { en, fr } from './texts';
 
 const [reference] = Object.values(import.meta.glob<Record<string, any>>('../../../docs/design/pinball/texts.mjs', { eager: true }));
 const LANGS = ['fr', 'en'] as const;
+const COMMON = { fr, en };
 
 // The French of the reference still says "vous": only its English is compared.
 it('tells the ten stories of the reference', () => {
@@ -14,11 +16,13 @@ it('tells the ten stories of the reference', () => {
 });
 
 it('says what the reference says, with any number', () => {
-  const { status, ended, ...rest } = COMMON.en;
+  const { status, ended, rules, ...rest } = COMMON.en;
   const { status: examples, ended: last, ...others } = reference.COMMON.en;
-  expect(rest).toEqual(others);
+  // The reference has one side of each rule: the one of a finger, or the only one.
+  const first = (rule: Words) => (typeof rule === 'string' ? rule : rule[0] || rule[1]);
+  expect({ ...rest, rules: rules.map(first) }).toEqual(others);
   const { chest, fort } = STORIES['treasure-island'].en.steps;
-  expect({ ready: status.ready(2, 3), step: status.step(chest.name, 1, 3), saved: status.saved, lost: status.lost(2), last: status.lost(1) }).toEqual(examples);
+  expect({ ready: worded(status.ready(2, 3)), step: status.step(chest.name, 1, 3), saved: status.saved, lost: status.lost(2), last: status.lost(1) }).toEqual(examples);
   expect(ended(fort.name)).toBe(last);
 });
 
@@ -31,7 +35,7 @@ it.each(LANGS)('has every text in %s, short enough', (lang) => {
   const { tutorial, status } = COMMON[lang];
   expect(tutorial).toHaveLength(5);
   for (const { text, keys } of tutorial) for (const t of keys === undefined ? [text] : [text, keys]) most(t, 60, 'tutorial');
-  for (const t of [status.ready(5, 5), status.saved, status.lost(4), status.lost(1)]) most(t, 38, 'status');
+  for (const t of [...status.ready(5, 5), status.saved, status.lost(4), status.lost(1)]) most(t, 38, 'status');
   for (const name of TABLE_NAMES) {
     const story = STORIES[name][lang];
     const { story: steps } = TABLES[name];
@@ -53,33 +57,10 @@ it.each(LANGS)('has every text in %s, short enough', (lang) => {
   expect(wrong).toEqual([]);
 });
 
-/** Every string of a value, however deep; a sentence with a number or a name is said with an example. */
-const textsOf = (value: unknown): string[] =>
-  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : [];
-
-describe('the French of the game', () => {
+// The stories of the tables to come, and the sentences with a number or a name: src/shell/helpWords.test.ts sees the rest, as for every game.
+it('speaks the French of the site in every story', () => {
   const { status, ended } = COMMON.fr;
-  const { title, summary, learning, rules, options, tutorial } = game.meta;
-  const steps = tutorial!.map(({ text, keys }) => ({ text, keys }));
-  const texts = textsOf([
-    COMMON.fr, TABLE_NAMES.map((name) => STORIES[name].fr), status.ready(2, 3), status.step('Le fortin', 1, 4), status.lost(2), status.lost(1), ended('Le fortin'),
-    title, summary, learning, rules, options!.map(({ label, choices }) => [label, choices.map((choice) => choice.label)]), steps,
-  ]);
-
-  it('says "tu": no "vous", no verb in -ez', () => {
-    const formal = /(?<!\p{L})(?:vous|votre|vos|êtes|(?:re)?dites|(?:re)?faites|(?!(?:chez|assez|nez)(?!\p{L}))\p{L}+ez)(?!\p{L})/iu;
-    for (const text of ['Tirez !', 'Il est à vous', 'Présentez-vous', 'Ne lui dites pas']) expect(text).toMatch(formal);
-    expect('Chez la grand-mère').not.toMatch(formal);
-    expect(texts.length).toBeGreaterThan(100);
-    expect(texts.filter((text) => formal.test(text))).toEqual([]);
-  });
-
-  it('keeps ":", "!", "?" and ";" on the line of the word before', () => {
-    expect(texts.filter((text) => /(?<!\u00a0)[:!?;»]|«(?!\u00a0)/.test(text))).toEqual([]);
-  });
-
-  it('names a key only where it speaks of the keyboard', () => {
-    const key = /touche [A-Z]|Espace|[Ff]lèche (?:gauche|droite|du )/;
-    expect([...rules, ...steps.map(({ text }) => text)].filter((text) => key.test(text) && !text.startsWith('Au clavier'))).toEqual([]);
-  });
+  const texts = [TABLE_NAMES.map((name) => STORIES[name].fr), status.ready(2, 3), status.step('Le fortin', 1, 4), status.lost(2), status.lost(1), ended('Le fortin')];
+  expect(sentencesOf(texts).length).toBeGreaterThan(100);
+  expect(frenchFaults(texts)).toEqual([]);
 });

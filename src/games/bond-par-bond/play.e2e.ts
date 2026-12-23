@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { allowed, ANSWER, follow, gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
+import { tied } from '../../core/words';
 import { fullRound, SECONDS } from './fullRound';
 import { BANDS } from './rules';
 import { texts } from './texts';
@@ -18,7 +19,7 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   for (const [turn, { x, y, says }] of taps.entries()) {
     await tap(x, y);
     // The end itself tells about the last touch.
-    if (turn < taps.length - 1) await until(async () => (await status.textContent())?.trim() === says);
+    if (turn < taps.length - 1) await until(async () => tied((await status.textContent())?.trim() ?? '') === tied(says));
   }
   await until(() => page.locator('.end').isVisible());
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible({ timeout: ANSWER });

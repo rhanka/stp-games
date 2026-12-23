@@ -68,7 +68,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await follow(over, () => page.locator('.end').isVisible(), (milliseconds) => page.waitForTimeout(milliseconds));
     await expect(page.getByRole('heading', { name: 'Partie terminée', exact: true })).toBeVisible();
     // The first lane, or the row before it when the hop ends in the water.
-    await expect(page.locator('#end-message')).toHaveText(/Score : [12]\./);
+    await expect(page.locator('#end-message')).toHaveText(/Score\s: [12]\./);
   }
 };
 

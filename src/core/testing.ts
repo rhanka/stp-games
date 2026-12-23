@@ -5,6 +5,7 @@ import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
+import { tied } from './words';
 
 export { STEP };
 
@@ -205,16 +206,35 @@ export function tap(game: GameInstance, x: number, y: number): void {
   game.input({ type: 'pointer', phase: 'up', x, y });
 }
 
-/** Every string of a value, however deep. A function says nothing: give an example of what it returns. */
-const stringsOf = (value: unknown): string[] =>
-  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(stringsOf) : [];
+/** A key, by its name. The arrows drawn on a screen or on a table are not keys: "touche une flèche du bas", "the amber arrow". */
+export const KEYS = {
+  fr: /Entrée|Espace|[Cc]lavier|Retour arrière|(?<!\p{L})(?:Maj|X)(?!\p{L})|[Tt]ouches? (?:fléchée|Début|[A-Z](?!\p{L}))|(?<!touche les |sens des )flèches(?! opposées)|[Tt]iens (?:une|les) flèche|Flèche|une flèche ou|(?<!une )flèche (?:gauche|droite|du )|La flèche du bas/u,
+  en: /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber )arrows?(?! point)|Arrows)\b/,
+};
+
+/**
+ * Every string of a value, however deep, and whether only a player with a keyboard reads it: the second side of a pair of src/core/words.ts,
+ * known by its keys, and all that is called `keys`. A function says nothing: give an example of what it returns.
+ */
+export function sentencesOf(value: unknown, names: RegExp = KEYS.fr, keys = false): { text: string; keys: boolean }[] {
+  if (typeof value === 'string') return [{ text: value, keys }];
+  if (Array.isArray(value)) {
+    const pair = value.length === 2 && value.every((side) => typeof side === 'string') && names.test(value[1]);
+    return value.flatMap((one, side) => sentencesOf(one, names, keys || (pair && side === 1)));
+  }
+  return value && typeof value === 'object' ? Object.entries(value).flatMap(([name, one]) => sentencesOf(one, names, keys || name === 'keys')) : [];
+}
+
 const FORMAL = /(?<!\p{L})(?:vous|votre|vos|êtes|(?:re)?dites|(?:re)?faites|(?!(?:chez|assez|nez)(?!\p{L}))\p{L}+ez)(?!\p{L})/iu;
 const LOOSE = /(?<!\u00a0)[:!?;»]|«(?!\u00a0)/;
-const KEY = /clavier|Entrée|Espace|Retour arrière|flèches|flèche (?:gauche|droite|du )|touche [A-Z](?!\p{L})/iu;
 
-/** The French that a player must not read: "vous", a sign that a line could start with, or a key outside the texts for the keyboard (`keys`). */
-export const frenchFaults = (texts: unknown, keys = false): string[] =>
-  stringsOf(texts).filter((text) => FORMAL.test(text) || LOOSE.test(text) || (!keys && KEY.test(text)));
+/**
+ * The French that a player must not read: "vous", unless the game is `formal`; a sign that stays apart from its word, or stuck to it, once
+ * the page has set the spaces; a space that does not break, since the page alone sets them; a key outside the texts for the keyboard.
+ */
+export const frenchFaults = (texts: unknown, { formal = false } = {}): string[] => sentencesOf(texts)
+  .filter(({ text, keys }) => (!formal && FORMAL.test(text)) || /[\u00a0\u202f]/.test(text) || LOOSE.test(tied(text)) || (!keys && KEYS.fr.test(text)))
+  .map(({ text }) => text);
 
 /** Longest French text of a tutorial step or of a hint. */
 export const HELP_LIMIT = 60;
