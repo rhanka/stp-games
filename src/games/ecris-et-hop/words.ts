@@ -2,6 +2,9 @@
  * The words: things that can be written with pieces, and the tray of each obstacle, in each language. Every order of one to three
  * pieces of a tray was tried against a word list, to know the real words that have no drawing and to keep rude words out. Try them
  * again before a piece changes.
+ * In French, the pieces of a thing are its written syllables, as they are cut at school: "é-chel-le", with a cut between two consonants,
+ * and the final e counts. In English, the words have one syllable: they are cut in their first sound and the rest, "b-oat", which are
+ * no syllables and are never called so.
  */
 export type Lang = 'fr' | 'en';
 export const OBSTACLES = ['riviere', 'mur', 'nuit', 'pluie', 'ours', 'route'] as const;
@@ -64,7 +67,7 @@ export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
 export const TRAYS: Readonly<Record<Lang, readonly Tray[]>> = {
   fr: [
     tray('riviere', 'ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau *cacha *bâcha *rabâcha', 'mai', 'mai *ramai'),
-    tray('mur', 'é chelle cor de sa pin la', 'é-chelle cor-de', 'sa-pin la-pin sa-la-de', 'cor décor décoré de delà sa la pin *corsa *cordela *sala', 'mo', 'mode démo *modela'),
+    tray('mur', 'é chel le cor de sa pin la', 'é-chel-le cor-de', 'sa-pin la-pin sa-la-de', 'le sale cor décor décoré de delà sa la pin *corsa *cordela *cordelé *sala *lésa *désa *lapiné', 'mo', 'mode modèle démo *môle *modela'),
     tray('nuit', 'lam pe lu ne é toi le', 'lam-pe lu-ne é-toi-le', '', 'lu ne le élu toi toile pelé épelé *lamé *pêne', 'son', 'son sonne *toison *peson'),
     tray('pluie', 'cha peau pa ra pluie mai son ton', 'cha-peau pa-ra-pluie mai-son', 'cha-ton', 'peau pacha raton pluie mai son ton *râpa *para *pâton *pâmai *ramai', 'to', '*topa *tomaison *toton'),
     tray('ours', 'pom me poi re rai sin cou de', 'pom-me poi-re rai-sin', '', 'me mère de cou coude cousin raide remède *coure *couderai *pommerai *rai *raire', 'lo', '*mélo'),

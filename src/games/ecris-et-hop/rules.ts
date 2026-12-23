@@ -84,7 +84,10 @@ export interface State {
   readonly wrong: boolean;
   /** The snail has said that a piece alone, even if it is a word, is not enough. It says so once in a round, and it costs nothing. */
   readonly told: boolean;
+  /** Which of the things that help the player has made each snail think of: see `turnOf`. The first one when it is not there. */
+  readonly ideas: Ideas;
 }
+export type Ideas = Readonly<Record<number, number>>;
 
 /** Stars that win a round: more than chance finds. Every round comes to its end without them too. */
 export const WINNING = 2;
@@ -98,10 +101,12 @@ export function makesSense(lang: Lang, tray: Tray, pieces: readonly string[], pi
   return good([]);
 }
 
-/** Two words with at most four pieces between them, and other pieces up to `size`, that make words too if there are any: a tray to begin with. */
+/** Two words with few pieces between them, four if there are any, and other pieces up to `size`, that make words too if there are any: a tray to begin with. */
 function easyTray(random: () => number, lang: Lang, tray: Tray, size: number): { tray: Tray; shown: string[] } {
   const pairs = tray.helps.flatMap((one, i) => tray.helps.slice(i + 1).map((other) => [one, other]));
-  const small = pairs.filter((pair) => new Set(pair.flatMap(partsOf)).size <= 4);
+  const sizeOf = (pair: readonly string[]) => new Set(pair.flatMap(partsOf)).size;
+  const few = Math.max(4, Math.min(...pairs.map(sizeOf)));
+  const small = pairs.filter((pair) => sizeOf(pair) <= few);
   const shown = small[Math.floor(random() * small.length)];
   const pieces = [...new Set(shown.flatMap(partsOf))];
   const others = shuffled(random, tray.pieces.filter((piece) => !pieces.includes(piece)));
@@ -125,8 +130,8 @@ export function createRound(random: () => number, level: Level, lang: Lang): Rou
   return { lang, level, trays, shown, snails: SNAILS[level] };
 }
 
-export const start = (round: Round): State =>
-  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false, told: false });
+export const start = (round: Round, ideas: Ideas = {}): State =>
+  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false, told: false, ideas });
 
 export const isDone = ({ at, round }: State): boolean => at >= round.trays.length;
 /** Another snail waits behind the one that looks for a way. */
@@ -138,21 +143,47 @@ export function piecesOf({ round, at, extended }: State): readonly string[] {
   return extended ? [...pieces, extra] : pieces;
 }
 
-/** The first word that would help and is not there yet. */
-export function wanted({ round, at, here }: State): string {
-  const { helps } = round.trays[at];
-  const free = (list: readonly string[]) => list.find((word) => !here.includes(thingOf(round.lang, joined(partsOf(word)))!));
-  return free(round.shown[at]) ?? free(helps)!;
+/** The words that would help, that these pieces can make and that are not there yet: the snail thinks of one of them. */
+export function helpful({ round, at, here }: State): readonly string[] {
+  const { helps, pieces } = round.trays[at];
+  return [...new Set([...round.shown[at], ...helps])].filter((word) => partsOf(word).every((part) => pieces.includes(part)) && !here.includes(thingOf(round.lang, joined(partsOf(word)))!));
 }
-/** What the snail thinks of, at every level and until the right answer: nobody can guess what to write. `written`: with its word. */
-export const thoughtOf = (state: State): { readonly thing: Thing; readonly written: boolean } =>
-  ({ thing: thingOf(state.round.lang, joined(partsOf(wanted(state))))!, written: state.round.level === 'images' || state.help === 2 });
+/** A number for each snail of the round. */
+const turnOf = ({ at, passed }: State): number => at * OBSTACLES.length + passed;
+const ideaOf = (state: State): number => state.ideas[turnOf(state)] ?? 0;
+/** The word of the thing that the snail thinks of. */
+export function wanted(state: State): string {
+  const words = helpful(state);
+  return words[ideaOf(state) % words.length];
+}
+export interface Thought {
+  readonly thing: Thing;
+  /** With its word. */
+  readonly written: boolean;
+  /** Pieces of its word: as many boxes to fill. */
+  readonly pieces: number;
+  /** Something else would help too. */
+  readonly others: boolean;
+}
+/** What the snail thinks of, at every level and until the right answer: nobody can guess what to write. */
+export function thoughtOf(state: State): Thought {
+  const parts = partsOf(wanted(state));
+  return { thing: thingOf(state.round.lang, joined(parts))!, written: state.round.level === 'images' || state.help === 2, pieces: parts.length, others: helpful(state).length > 1 };
+}
 /** After two more misses with the most help, the first piece of a useful word is put in place. */
 const LATE = 2;
 const settled = (state: State): State => {
   if (isDone(state) || state.late < LATE || state.picked.length > 0) return state;
   return { ...state, picked: [piecesOf(state).indexOf(partsOf(wanted(state))[0])] };
 };
+
+/** The snail thinks of another thing that helps. The pieces in place stay if its word begins with them; otherwise they go back. Null: nothing else helps. */
+export function rethink(state: State): State | null {
+  if (isDone(state) || helpful(state).length < 2) return null;
+  const next = { ...state, ideas: { ...state.ideas, [turnOf(state)]: ideaOf(state) + 1 } };
+  const [parts, pieces] = [partsOf(wanted(next)), piecesOf(next)];
+  return state.picked.every((piece, i) => pieces[piece] === parts[i]) ? next : settled({ ...next, picked: [] });
+}
 
 export function pick(state: State, piece: number): State | null {
   const { picked } = state;
@@ -202,8 +233,13 @@ export function hop(state: State): { state: State; answer: Answer } {
 }
 
 export interface Evidence { readonly skill: string; readonly tries: number; readonly firstTry: number; readonly help: number }
+/** The French pieces are syllables; the English ones are the first sound of a word and the rest of it. */
+const SKILLS: Readonly<Record<Lang, readonly string[]>> = {
+  fr: ['skill_read_syllables', 'skill_read_words', 'skill_spell_sounds', 'skill_blend_syllables'],
+  en: ['skill_read_first_sound_and_rest', 'skill_read_words', 'skill_spell_sounds', 'skill_blend_first_sound_and_rest'],
+};
 /** What the round showed: counts only. */
 export function evidence({ tries, firstTry, served, helps, round }: State): Evidence[] {
   const help = round.level === 'images' ? 2 : served ? Math.round(helps / served) : 1;
-  return ['skill_read_syllables', 'skill_read_words', 'skill_spell_sounds', 'skill_blend_syllables'].map((skill) => ({ skill, tries, firstTry, help }));
+  return SKILLS[round.lang].map((skill) => ({ skill, tries, firstTry, help }));
 }
