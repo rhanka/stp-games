@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Engine } from '../../audio/engine';
-import { createSettings } from './settings';
+import { createSettings, isHeard } from './settings';
 import { createSound, LEVELS } from './sound';
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -28,7 +28,7 @@ class FakeContext extends EventTarget {
 
 function setup({ muted = false, load: loads = async () => {} } = {}) {
   const settings = createSettings(() => { throw new Error('No storage'); });
-  if (muted) settings.toggleAll();
+  if (isHeard(settings.state.peek()) === muted) settings.toggleAll(); // whatever the first visit is
   const log: string[] = [];
   const note = (name: string) => (...values: unknown[]) => { log.push([name, ...values.filter((value) => value !== undefined)].join(' ')); };
   const engine: Engine = {
@@ -149,6 +149,77 @@ it.each(['interrupted', 'suspended'])('stops for a call (%s), pauses the round, 
   expect(context.state).toBe('suspended');
   expect(await told(() => sound.go())).toEqual(['go']);
   expect(onCut).toHaveBeenCalledOnce();
+});
+
+/** Milliseconds: the first look at the state of a context that says nothing, then the time after which only a gesture looks again. */
+const [SOON, LATE] = [300, 5500];
+
+it('starts with a context that runs, though its promise never answers and nothing tells the change', async () => {
+  const { context, told, start, sound } = setup();
+  context.resume.mockImplementation(() => {
+    context.state = 'running';
+    return new Promise(() => {});
+  });
+  expect(await start()).toEqual([VOLUMES]);
+  expect(await told(() => vi.advanceTimersByTime(SOON))).toEqual(['open jardin', 'go']);
+  expect(await told(() => sound.effect('tap'))).toEqual(['effect tap']);
+  await told(() => sound.rest());
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(vi.getTimerCount()).toBe(0);
+  await told(() => sound.go());
+  expect(await told(() => vi.advanceTimersByTime(SOON))).toEqual(['go']);
+});
+
+it('does not believe a promise that answers while the context does not run, and starts once it does', async () => {
+  const { context, onCut, told, start, sound } = setup();
+  context.resume.mockImplementation(async () => {});
+  expect(await start()).toEqual([VOLUMES]);
+  expect(await told(() => sound.effect('tap'))).toEqual([]);
+  expect(await told(() => vi.advanceTimersByTime(1000))).toEqual([]);
+  context.state = 'running'; // without a word
+  expect(await told(() => vi.advanceTimersByTime(SOON))).toEqual(['open jardin', 'go']);
+  expect(onCut).not.toHaveBeenCalled(); // the round has never waited for its music
+});
+
+it('looks for some seconds, then again at a gesture, even one that comes again and again', async () => {
+  const { context, told, start, sound } = setup();
+  context.resume.mockImplementation(() => new Promise(() => {}));
+  await start();
+  await vi.advanceTimersByTimeAsync(LATE);
+  expect(vi.getTimerCount()).toBe(0);
+  context.state = 'running';
+  expect(await told(() => vi.advanceTimersByTime(LATE))).toEqual([]);
+  expect(await told(() => {
+    for (let i = 0; i < 6; i++) {
+      sound.touch();
+      vi.advanceTimersByTime(50);
+    }
+  })).toEqual(['open jardin', 'go']);
+});
+
+it('does not look any more once the round is paused, left or silent', async () => {
+  for (const stop of ['rest', 'hide', 'close', 'mute'] as const) {
+    const { context, settings, told, start, sound } = setup();
+    context.resume.mockImplementation(() => new Promise(() => {}));
+    await start();
+    if (stop === 'mute') settings.toggleAll();
+    else sound[stop]();
+    context.state = 'running';
+    expect(await told(() => vi.advanceTimersByTime(LATE)), stop).toEqual([]);
+    expect(vi.getTimerCount(), stop).toBe(0);
+  }
+});
+
+it('pauses the round for a call that comes before the first note, but not for its own last rest that ends late', async () => {
+  const { context, onCut, told, start, sound } = setup();
+  context.resume.mockImplementation(() => new Promise(() => {}));
+  await start();
+  expect(await told(() => context.move('interrupted'))).toEqual(['rest cut']);
+  expect(onCut).toHaveBeenCalledOnce();
+  await told(() => sound.go());
+  context.move('suspended');
+  expect(onCut).toHaveBeenCalledOnce();
+  expect(await told(() => context.move('running'))).toEqual(['open jardin', 'go']);
 });
 
 it('believes a system that says by itself that it takes the sound', async () => {

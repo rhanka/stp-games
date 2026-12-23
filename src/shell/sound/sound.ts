@@ -38,6 +38,11 @@ export const LEVELS = { music: 0.4, effects: 0.6 } as const;
 
 /** Milliseconds before the audio hardware can rest: after the fade of a pause, a cut, a round that is left, the last phrase of a round. */
 const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
+/**
+ * Milliseconds between two looks at the state of a context that was asked to run, and how many of them follow a gesture. On an iPhone, the
+ * promise of `resume` may never answer. The first look also leaves a context that was on its way to rest the time to say so.
+ */
+const LOOK = { every: 250, times: 20 } as const;
 
 export function createSound({ settings, createContext, load }: SoundInit): Sound {
   let context: AudioContext | null = null;
@@ -49,11 +54,18 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let watch: ReturnType<typeof setTimeout> | undefined;
+  let looks = 0; // left, before the next gesture
 
+  const stopWatch = () => {
+    clearTimeout(watch);
+    watch = undefined;
+  };
   const sleep = (delay: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       awake = running = false;
+      stopWatch();
       void context?.suspend().catch(() => {});
     }, delay);
   };
@@ -73,27 +85,41 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     if (!awake) return;
     engine?.rest(cut);
     awake = running = false;
+    stopWatch();
     sleep(cut ? AFTER.cut : AFTER.pause);
   };
 
-  /** The system takes the sound away. The round waits too: the player says when to go on. */
+  /** The system takes the sound away, also from a music that was about to start. The round waits too: the player says when to go on. */
   const lose = () => {
-    if (!running) return;
+    if (!awake) return;
     const cut = going ? round?.onCut : undefined;
     silence(true);
     cut?.();
   };
 
+  /** Starts what should be heard if the context really runs. Only its state says so: its promises may lie, or never answer. */
+  const look = () => {
+    if (context!.state !== 'running') return;
+    if (!awake) sleep(0); // the call is over, but the player has not come back yet
+    else if (!running) {
+      running = true;
+      stopWatch();
+      follow();
+    }
+  };
+  const lookAgain = () => {
+    watch = undefined;
+    look();
+    if (awake && !running && --looks > 0) watch = setTimeout(lookAgain, LOOK.every);
+  };
+
   /** The state of the context has changed: by this module, or by the system, for a call for instance. */
   const changed = () => {
-    if (context!.state === 'running') {
-      if (!awake) sleep(0); // the call is over, but the player has not come back yet
-      else if (!running) {
-        running = true;
-        follow();
-      }
+    // 'suspended' may only be the end of the last rest, that comes after the player. 'interrupted', of an iPhone, is always the system.
+    if (running || (context!.state as string) === 'interrupted') {
+      if (context!.state !== 'running') lose();
     } else {
-      lose();
+      look();
     }
   };
 
@@ -108,7 +134,9 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
       clearTimeout(timer);
       awake = true;
       // Also when it seems to run: it may be on its way to rest.
-      context.resume().then(changed, () => {}); // refused without a gesture or during a call: the next gesture tries again
+      context.resume().then(look, () => {}); // refused without a gesture or during a call: the next gesture tries again
+      looks = LOOK.times;
+      if (!running) watch ??= setTimeout(lookAgain, LOOK.every);
     } catch (error) {
       console.warn('No sound on this device.', error);
       return;
