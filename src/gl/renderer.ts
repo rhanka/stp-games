@@ -58,6 +58,8 @@ const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
 const MAX_VERTICES = 6 * 2048;
 /** A rectangle that is not higher is a line. */
 const LINE = 2;
+/** Width in pixels of a line that is nothing but its smooth edge. */
+const HAIR = 0.02;
 
 export interface GLRendererInit {
   view: { width: number; height: number };
@@ -94,6 +96,8 @@ export class GLRenderer implements Renderer {
   reducedMotion: boolean;
 
   private readonly canvas: HTMLCanvasElement;
+  /** The canvas does not smooth the edges: the scene comes with its own, and only `poly` has none. */
+  private readonly rough: boolean;
   private readonly gl: WebGL2RenderingContext;
   private readonly onLost: () => void;
   private readonly onRestore: (sceneError?: unknown) => void;
@@ -125,9 +129,10 @@ export class GLRenderer implements Renderer {
 
   /** Throws when WebGL2 is not available or the scene cannot be built, and then leaves nothing on the context. */
   constructor(canvas: HTMLCanvasElement, init: GLRendererInit) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: init.scene !== undefined });
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: !init.scene?.beside, depth: init.scene !== undefined });
     if (!gl) throw new Error('WebGL2 is not available');
     this.canvas = canvas;
+    this.rough = init.scene?.beside === true;
     this.gl = gl;
     this.width = init.view.width;
     this.height = init.view.height;
@@ -357,6 +362,8 @@ export class GLRenderer implements Renderer {
       this.vertex(points[i - 2], points[i - 1], 0, 0, 0, 0, 0, 0, color, POLYGON);
       this.vertex(points[i], points[i + 1], 0, 0, 0, 0, 0, 0, color, POLYGON);
     }
+    const { length } = points;
+    if (this.rough) for (let i = 0; i < length; i += 2) this.line(points[i], points[i + 1], points[(i + 2) % length], points[(i + 3) % length], HAIR / this.scale, color);
   }
 
   text(value: string, x: number, y: number, size: number, color: Color, options: TextOptions = {}) {

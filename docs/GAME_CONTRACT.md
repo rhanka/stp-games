@@ -44,11 +44,12 @@ export interface GameMeta {
   rules: Words[];                   // short rules; Words: src/core/words.ts, see Help
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
+  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
-  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts; see LOADING.md
+  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -80,17 +81,28 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
+  rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
-  prepared?: string;                // tutorial only: position to start from
+  prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
+  progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
+
+/** The box of a game now, in logical units. */
+export interface GameShape {
+  readonly width: number;
+  readonly height: number;
+  readonly wide: boolean;                   // the whole stage of a screen held flat; false: the box is `meta.view`
+  readonly over: { readonly left: number; readonly right: number }; // how far down the pieces of the page go in the two upper corners
+}
 
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`. */
 export interface GameView {
@@ -109,6 +121,8 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
+  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -119,6 +133,9 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep
+  progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most
+  panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
   dispose(): void;
 }
 
@@ -132,6 +149,7 @@ export interface CoverRound {
 export interface GameCover {
   seed?: number;
   options?: Readonly<Record<string, string>>; // others keep their default
+  prepared?: string;                // position shown, given to `create` as `ctx.prepared`
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
 }
@@ -140,7 +158,8 @@ export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
-  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+  scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
+  kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
@@ -161,6 +180,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
+- A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
+  to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
+- A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
 
@@ -229,6 +251,21 @@ Run npm commands one at a time across lanes: `flock ~/.cache/stp-games.lock npm 
 No container, no watch process left running, no browser bench unless the task asks for one check.
 Commit messages are in English and carry no attribution to an AI or an agent.
 
+## Wide screens
+
+A tablet or a computer held flat shows an upright box as a band in the middle. A new game has `meta.wide`, and is told the shape of its box:
+
+- In 3D the scene goes to the edges of the screen, with no band and no frame, and the camera frames what is played as large as the stage allows.
+  In 2D and on a board, what is played has the full height, and the score, the buttons, the tray, the reserve and the messages go to the sides.
+- What is played takes at least 45 % of the stage at 1280 x 800, 1280 x 720 and 1024 x 768. `src/shell/wide.test.ts` holds it for the
+  whole catalogue. A game whose playing area is truly tall has the full height and a living scenery with its panels at the sides.
+- The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
+- **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
+  the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
+- An upright screen keeps `meta.view`, with exactly the same picture.
+
+[WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
+
 ## 2D and 3D (v0.1)
 
 Games may be 2D or 3D. The 2D `Renderer` above is the base layer. The shared 3D layer is in `src/gl3d/`: instanced boxes and simple
@@ -236,7 +273,8 @@ meshes, orthographic or perspective camera, moods (linear light, tone curve, bac
 A game with a `render3d` gives the shared renderer in its module, `scene: SceneRenderer`: this import loads it with the game, since it is not in
 the page ([LOADING.md](LOADING.md)). A `GameInstance` with a `render3d` is a 3D game: on each frame the shell calls `render3d(r3)`, then `render(r)` over the scene, on the
 same canvas. `render` then draws only texts and buttons, and never calls `clear`. Without `render3d` nothing changes.
-The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out.
+The canvas of a 3D game covers the whole screen, behind the bar and the message; `meta.view` stays the box where the game is laid out,
+or the stage itself on a screen held flat, for a game with `meta.wide`.
 Échecs and Dames ask for a mood: a table in the evening in the dark theme, by day in the light one. A game that asks for none keeps the
 neutral light, where a level face has the colour of the theme.
 When a device cannot run the lights, the scene keeps a simple rendering, and the player is told.

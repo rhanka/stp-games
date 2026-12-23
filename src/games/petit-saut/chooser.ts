@@ -5,6 +5,7 @@
  */
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Words } from '../../core/words';
+import { Framed } from '../../gl/framed';
 import { approach, createPerspectiveCamera } from '../../gl3d/camera';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { hatSize, isHat, wearing } from './art/hats';
@@ -14,7 +15,7 @@ import { CUBE, type Facing } from './art/voxels';
 import { createGifts, drawFlatWake, drawWake } from './gifts';
 import { HERO_IDS, type HeroId, UNLOCKS } from './heroes';
 import { createHousePage } from './housePage';
-import { BESIDE, CHOOSE, FIELD_HEIGHT, inside, missionAt, tabAt, TABS, TAKE, VIEW } from './layout';
+import { BESIDE, FIELD_HEIGHT, inside, type Layout, missionAt, sceneIn, tabAt, TABS, TAKE, UPRIGHT, VIEW, within } from './layout';
 import { SHOWN } from './missions';
 import { type Moment, poseHero } from './motion';
 import { HAT_IDS, type HatId, PATH, type RewardType, stepOf, stepsDone, THING_IDS, TRAIL_IDS, type TrailId } from './path';
@@ -42,6 +43,8 @@ const FACINGS: readonly Facing[] = ['down', 'right', 'up', 'left'];
 const REFUSAL = 0.4;
 /** The flat view draws the hero in front last. */
 const FLAT_ORDER = [-1, 1, 0] as const;
+/** With two more in a wide box. */
+const WIDE_ORDER = [-2, 2, ...FLAT_ORDER] as const;
 
 export const PAGES = ['hero', 'hat', 'trail', 'path', 'house'] as const;
 export type Page = (typeof PAGES)[number];
@@ -76,6 +79,7 @@ export interface Chooser {
   /** A direction, a tap or the main key. Returns true when the player wants to play. */
   press(direction: Direction): boolean;
   tap(x: number, y: number): boolean;
+  fit(layout: Layout): void;
   update(dt: number): void;
   draw3d(r3: Renderer3D): void;
   /** Buttons and texts over the scene, or the whole picture in the flat view. */
@@ -88,9 +92,11 @@ export interface ChooserInit {
   texts: Texts;
   store: ProgressStore;
   portraits: ReturnType<typeof createPortraits>;
+  /** Default: the upright box. */
+  layout?: Layout;
 }
 
-export function createChooser({ data, look, texts, store, portraits }: ChooserInit): Chooser {
+export function createChooser({ data, look, texts, store, portraits, layout = UPRIGHT }: ChooserInit): Chooser {
   // Nothing opens while the camp is shown: only the clothes and the missions change.
   const progress = store.current;
   const step = (type: RewardType, id: string): Card => {
@@ -126,8 +132,9 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
   let turn = 0;
   let clock = 0;
   let refused = REFUSAL;
-  const area = { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT };
-  const camera = createPerspectiveCamera(VIEW, { area, target: [0, 0.62, 0], distance: 9, pitch: 0.42, fov: 0.5 });
+  const framed = new Framed();
+  const cameraFor = () => createPerspectiveCamera(layout, { area: sceneIn(layout, { ...VIEW, x: 0, y: 0, height: FIELD_HEIGHT }), target: [0, 0.62, 0], distance: 9, pitch: 0.42, fov: 0.5 });
+  let camera = cameraFor();
   const rigs = new Map<ReturnType<typeof wearing>, { rig: BuiltRig; fit: number }>();
   let decor: Model[] = [];
   const pose = createPose();
@@ -139,6 +146,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
   const path = createPathPage(look, texts, () => store.current, gifts);
   const house = createHousePage(data, look);
   const opened = progress.things;
+  if (layout.wide) for (const other of [path, house]) other.fit(layout);
   const around = (offset: number) => (((current.index + offset) % current.ids.length) + current.ids.length) % current.ids.length;
   const cardAt = (offset: number) => current.cards[around(offset)];
   const heroAt = (offset: number): HeroId => (PAGES[page] === 'hero' ? HERO_IDS[around(offset)] : store.current.hero);
@@ -207,7 +215,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
     theme = next;
     tones = createTones(data, next);
     gifts.retone(tones);
-    scene = { background: tones.sky, light: data.light.sun, ambient: data.light.ambient, shadow: tones.shadow, sharp: look === 'pixels' };
+    scene = { background: tones.sky, light: data.light.sun, ambient: data.light.ambient, shadow: tones.shadow, sharp: look === 'pixels', whole: layout.wide };
     decor = [data.blocks[1], data.decor[1], data.decor[0]].map((prop) => {
       const model = build(prop, look);
       paint(model, tones.colorOf);
@@ -270,7 +278,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
 
   const drawFlatShelf = (r: Renderer) => {
     r.rect(0, 250, VIEW.width, FIELD_HEIGHT - 250, tones.ground.meadow.base);
-    for (const offset of FLAT_ORDER) {
+    for (const offset of layout.wide ? WIDE_ORDER : FLAT_ORDER) {
       // It turns by quarters: the flat view has four pictures of each hero.
       const facing = offset === 0 && !r.reducedMotion ? FACINGS[Math.floor(turn / 0.9) % 4] : 'down';
       const { open } = cardAt(offset);
@@ -313,7 +321,14 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       else return take();
       return false;
     },
-    tap(x, y) {
+    fit(next) {
+      layout = next;
+      camera = cameraFor();
+      theme = null;
+      for (const other of [path, house]) other.fit(next);
+    },
+    tap(atX, atY) {
+      const { x, y } = within(layout.camp, atX, atY);
       if (y > FIELD_HEIGHT) return false;
       if (inside(TAKE, x, y)) return take();
       const tab = tabAt(x, y, PAGES.length);
@@ -354,7 +369,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       const { base, other, side } = tones.ground.meadow;
       // A turntable cut out of the ground of this world.
       const radius = look === 'pixels' ? 0 : 0.12;
-      r3.box(0, -0.2, -0.3, 12, 0.02, 9, side);
+      r3.box(0, -0.2, -0.3, layout.wide ? 24 : 12, 0.02, 9, side);
       r3.box(0, -0.13, 0, 1.9, 0.14, 1.9, tones.bank, radius / 2);
       r3.box(0, -0.035, 0, 1.96, 0.07, 1.96, base, radius / 4);
       for (let i = 0; i < 8; i++) r3.box(((i % 4) - 1.5) * 0.49, 0, (Math.floor(i / 4) * 2 + (i % 2) - 1.5) * 0.49, 0.49, 0.006, 0.49, other);
@@ -370,12 +385,14 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       drawModel(r3, decor[2]);
       r3.pop();
       const shift = still ? 0 : slide;
-      for (let offset = -2; offset <= 2; offset++) {
+      const most = layout.wide ? 3 : 2;
+      for (let offset = -most; offset <= most; offset++) {
         const x = (offset + shift) * GAP;
-        if (Math.abs(x) < GAP * 1.6) drawOne(r3, offset, x, still);
+        if (Math.abs(x) < GAP * (most - 0.4)) drawOne(r3, offset, x, still);
       }
     },
-    draw(r, pressed, flat) {
+    draw(box, pressed, flat) {
+      const r = layout.wide ? framed.on(box, layout.camp) : box;
       const pieces = piecesOf(r.theme);
       if (r.theme !== theme) useTheme(r.theme);
       /** The path and the house lie on the table. */
@@ -422,7 +439,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
         r.text(texts.locked, middle, y, 19, pieces.pale, LABEL);
       }
       // One brass button on the screen: here, the one that plays.
-      drawPad(r, pressed, onTable ? pieces.wood : flat ? tones.ground.meadow.base : tones.foot, false);
+      drawPad(box, pressed, onTable ? pieces.wood : flat ? tones.ground.meadow.base : tones.foot, false, layout);
     },
   };
 
@@ -453,11 +470,11 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
 const ROOF = [(TABS.width * 4.5) / 5 - 10.5, TABS.y + 16.5, (TABS.width * 4.5) / 5, TABS.y + 7, (TABS.width * 4.5) / 5 + 10.5, TABS.y + 16.5];
 
 /** The button that opens the camp, over the scene of a round that has not begun. */
-export function drawChooseButton(r: Renderer, texts: Texts): void {
+export function drawChooseButton(r: Renderer, texts: Texts, { choose }: Layout): void {
   const { text } = piecesOf(r.theme);
-  const y = drawPiece(r, CHOOSE, 'ivory', false, 4, 23);
-  const x = CHOOSE.x + 30;
+  const y = drawPiece(r, choose, 'ivory', false, 4, 23);
+  const x = choose.x + 30;
   r.circle(x, y - 6, 6, text);
   r.rect(x - 9, y + 2, 18, 11, text, SHOULDERS);
-  r.text(texts.choose, CHOOSE.x + 50, y, 19, text, LABEL_LEFT);
+  r.text(texts.choose, choose.x + 50, y, 19, text, LABEL_LEFT);
 }

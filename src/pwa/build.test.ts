@@ -75,7 +75,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // The story of a part is in its own file, and nowhere else: neither in the page nor in what the game always loads.
   for (const { meta: { id, parts: named } } of modules.filter((module) => module.meta.parts)) {
-    expect([...parts.keys()]).toContain(`${id}/${named!.first}`);
+    for (const value of named!.only ?? [named!.first]) expect([...parts.keys()]).toContain(`${id}/${value}`);
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
 

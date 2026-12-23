@@ -524,6 +524,11 @@ body:has(.page) {
   line-height: 1.25rem;
 }
 
+/* A ladder: numbers only, five on a line. */
+.g-slabs.g-ladder {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .g-scene .g-chips {
   position: relative;
 }

@@ -1,0 +1,26 @@
+/** From what a scenario says of a gesture to what the page plays. */
+import type { Move, Scenario, Step, Text } from './format';
+
+export type Gesture =
+  /** Look closer: a picture on the whole sheet. */
+  | { readonly kind: 'look'; readonly text?: Text; readonly picture: string; readonly alt: Text }
+  /** Turn a wheel, a crank or a key, so many times. */
+  | { readonly kind: 'turn'; readonly text?: Text; readonly turns: number }
+  /** Move a light over a picture until each hidden thing has been seen. */
+  | { readonly kind: 'search'; readonly text?: Text; readonly picture: string; readonly alt: Text; readonly finds: NonNullable<Move['finds']> }
+  | { readonly kind: 'listen'; readonly text?: Text; readonly notes: NonNullable<Move['notes']> };
+
+export const turnsOf = ({ kind, right }: Move): number | null =>
+  (kind === 'set' && typeof right === 'object' && right !== null && 'turns' in right && typeof right.turns === 'number' ? right.turns : null);
+
+/** Null for a step that is played with the plain control. */
+export function gestureOf({ play }: Scenario, { id, ask }: Step): Gesture | null {
+  const move = play?.moves?.[id];
+  if (!move || ask) return null;
+  const { kind, text, picture, alt, finds, notes } = move;
+  const turns = turnsOf(move);
+  if (turns !== null) return { kind: 'turn', text, turns };
+  if (kind === 'look' && picture && alt) return { kind: 'look', text, picture, alt };
+  if (kind === 'move' && picture && alt && finds) return { kind: 'search', text, picture, alt, finds };
+  return kind === 'listen' && notes ? { kind: 'listen', text, notes } : null;
+}

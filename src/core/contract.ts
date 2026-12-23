@@ -1,4 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals';
+import type { ComponentType } from 'preact';
 import type { Renderer } from '../gl/types';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
@@ -38,11 +39,12 @@ export interface GameMeta {
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
+  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high in logical units; needs `fit` and `field`: docs/WIDE_SCREENS.md
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
-  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
+  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
@@ -74,18 +76,32 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
+  rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
-  prepared?: string;                // tutorial only: position to start from
+  later?(): Promise<unknown>;       // a game with a file later.ts: its default export, already on its way. Refused when it cannot come now; ask again
+  prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
+  progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
+
+/** The box of a game now, in logical units. */
+export interface GameShape {
+  readonly width: number;
+  readonly height: number;
+  /** The whole stage of a screen held flat, for a game with `meta.wide`. False: the box is `meta.view`. */
+  readonly wide: boolean;
+  /** How far down the pieces of the page go in the corners of a wide box: pause, score and message at the left, help and view at the right. */
+  readonly over: { readonly left: number; readonly right: number };
+}
 
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`, called only while 3D is shown. */
 export interface GameView {
@@ -100,6 +116,9 @@ export interface GameView {
 /** The step of a round, all the time on screen: "Le fortin", 26 characters at most, and "2/4". A new object only when one of them changes. */
 export interface Chapter { readonly name: string; readonly count: string }
 
+/** `act` runs what a control of the panel does, as an input of the game: only during the round. */
+export interface PanelProps { act(run: () => void): void }
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
@@ -110,6 +129,8 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
+  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -121,6 +142,9 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep. The shell keeps the latest one on the device
+  progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most. The shell keeps it until the player erases it
+  panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
   dispose(): void;
 }
 
@@ -134,6 +158,7 @@ export interface CoverRound {
 export interface GameCover {
   seed?: number;
   options?: Readonly<Record<string, string>>; // others keep their default
+  prepared?: string;                // position shown, given to `create` as `ctx.prepared`. `play` starts from there
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
 }
@@ -148,6 +173,10 @@ export interface GameModule {
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
+  /** Given by the shell to a game with a file later.ts: src/shell/games.ts. */
+  later?: GameContext['later'];
+  /** What the page of the game says of the progress that the device keeps: one sentence, or '' for nothing. */
+  kept?(progress: string): string;
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
 }

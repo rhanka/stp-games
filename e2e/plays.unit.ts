@@ -80,7 +80,7 @@ const known: [id: string, game: GameModule, script: PlayFullRound][] = [];
 for (const id of ids.filter((one) => existsSync(scriptOf(one)))) {
   const { default: alone } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
   // With its first part, as the page gives it.
-  const part = alone.meta.parts && ((await import(`../src/games/${id}/parts/${alone.meta.parts.first}.ts`)) as { default: unknown }).default;
+  const part = alone.meta.parts?.first && ((await import(`../src/games/${id}/parts/${alone.meta.parts.first}.ts`)) as { default: unknown }).default;
   const game = withParts(alone, () => part);
   if (game.meta.educational || id === WITNESS) known.push([id, game, ((await import(`../src/games/${id}/play.e2e.ts`)) as { default: PlayFullRound }).default]);
 }

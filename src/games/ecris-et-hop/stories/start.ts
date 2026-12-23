@@ -10,37 +10,37 @@ import { DOT, steam } from './shared';
 const toys: Record<string, Toy> = {
   scarf: createToy(
     rod('red', 0, 1, 0, 0.85, 0.3), rod('yellow', 0, 1, 0, 0.9, 0.09), block('red', -0.2, 0.5, 0.35, 0.3, 0.85, 0.1, 0.04, -0.1), block('red', 0.2, 0.6, 0.4, 0.3, 0.65, 0.1, 0.04, 0.15),
-    block('yellow', -0.25, 0.3, 0.35, 0.3, 0.1, 0.15, 0.02, -0.1), block('yellow', 0.2, 0.45, 0.4, 0.3, 0.1, 0.15, 0.02, 0.15), range(3, (i) => rod('yellow', -0.35 + i * 0.1, 0.03, 0.35, 0.05, 0.15)),
+    block('yellow', -0.25, 0.3, 0.35, 0.3, 0.1, 0.15, 0.02, -0.1), block('yellow', 0.2, 0.45, 0.4, 0.3, 0.1, 0.15, 0.02, 0.15),
   ),
   soup: createToy(
-    ball('blue', 0, 0.4, 0, 1.3, 0.85, 1.1), rod('blue', 0, 0.06, 0, 0.6, 0.1), rod('white', 0, 0.6, 0, 1.35, 0.1), rod('orange', 0, 0.7, 0, 1.2, 0.05), range(3, (i) => ball('leaf', -0.3 + i * 0.3, 0.7, 0.2 - (i % 2) * 0.3, 0.15, 0.05, 0.15)),
+    ball('blue', 0, 0.35, 0, 1.3, 0.7, 1.1), rod('blue', 0, 0.06, 0, 0.6, 0.1), rod('white', 0, 0.6, 0, 1.35, 0.1), rod('orange', 0, 0.7, 0, 1.2, 0.05), range(3, (i) => ball('leaf', -0.3 + i * 0.3, 0.75, 0.2 - (i % 2) * 0.3, 0.15, 0.05, 0.15)),
     bar('grey', 0.3, 0.7, 0.7, 1.35, 0, 0.09), steam(-0.2, 1),
   ),
   tea: createToy(
     rod('red', 0, 0.05, 0, 1.25, 0.1), rod('white', 0, 0.5, 0, 0.85, 0.8), rod('red', 0, 0.55, 0, 0.88, 0.15), rod('walnut', 0, 0.85, 0, 0.7, 0.04),
-    bar('white', 0.4, 0.7, 0.7, 0.65, 0, 0.1), bar('white', 0.7, 0.65, 0.65, 0.4, 0, 0.1), bar('white', 0.65, 0.4, 0.4, 0.3, 0, 0.1), steam(-0.1, 1.1),
+    bar('white', 0.4, 0.7, 0.7, 0.65, 0, 0.1), bar('white', 0.7, 0.65, 0.4, 0.3, 0, 0.1), steam(-0.1, 1.1),
   ),
-  balloon: createToy(bar('ink', 0, 0, 0.05, 0.6, 0, 0.035), ball('red', 0, 1.15, 0, 1, 1.15, 1), cone('red', 0, 0.55, 0, 0.2, 0.15), ball('white', -0.25, 1.4, 0.4, 0.2, 0.3, 0.08, -0.4)),
+  balloon: createToy(bar('ink', 0, 0, 0.05, 0.6, 0, 0.035), ball('red', 0, 1.15, 0, 1, 1.15, 1), cone('red', 0, 0.55, 0, 0.2, 0.15)),
   basket: createToy(
     rod('wood', 0, 0.35, 0, 1, 0.6), range(3, (i) => rod(i % 2 ? 'walnut' : 'pine', 0, 0.15 + i * 0.2, 0, 1.05, 0.08)), rod('walnut', 0, 0.65, 0, 1.1, 0.1),
     range(8, (i) => { const [a, b] = [i, i + 1].map((k) => (k / 8) * Math.PI); return bar(i % 2 ? 'pine' : 'walnut', Math.cos(a) * 0.5, 0.65 + Math.sin(a) * 0.7, Math.cos(b) * 0.5, 0.65 + Math.sin(b) * 0.7, 0, 0.1); }),
   ),
   kite: createToy(
-    block('red', 0, 1.05, 0, 0.8, 0.8, 0.05, 0.02, Math.PI / 4), block('yellow', 0, 1.05, 0.02, 0.45, 0.45, 0.06, 0.02, Math.PI / 4), bar('walnut', 0, 0.5, 0, 1.6, 0.05, 0.05), bar('walnut', -0.55, 1.05, 0.55, 1.05, 0.05, 0.05),
+    block('red', 0, 1.05, 0, 0.8, 0.8, 0.05, 0.02, Math.PI / 4), block('yellow', 0, 1.05, 0.02, 0.45, 0.45, 0.06, 0.02, Math.PI / 4), bar('walnut', 0, 0.5, 0, 1.6, 0.05, 0.05),
     bar('blue', 0, 0.5, 0.15, 0.25, 0, 0.05), bar('blue', 0.15, 0.25, 0, 0.04, 0, 0.05), ball('green', 0.15, 0.25, 0, 0.25, 0.15, 0.08, 0.5), ball('green', 0, 0.06, 0, 0.25, 0.15, 0.08, -0.5),
   ),
   crane: createToy(
     block('ink', -0.4, 0.15, 0, 0.9, 0.3, 0.7, 0.1), block('yellow', -0.4, 0.5, 0, 0.7, 0.5, 0.6, 0.06), block('blue', -0.25, 0.55, 0.02, 0.3, 0.25, 0.6, 0.03), bar('yellow', -0.5, 0.7, 0.5, 1.75, 0, 0.15), rod('ink', 0.5, 1.35, 0, 0.05, 0.6),
-    bar('grey', 0.5, 1.05, 0.5, 0.95, 0, 0.1), bar('grey', 0.5, 0.9, 0.7, 0.95, 0, 0.1),
+    bar('grey', 0.5, 1.05, 0.5, 0.95, 0, 0.1),
   ),
-  candle: createToy(rod('brass', 0, 0.06, 0, 0.95, 0.1), rod('cream', 0, 0.55, 0, 0.4, 0.9), ball('cream', 0.2, 0.85, 0.1, 0.15, 0.4, 0.15), rod('ink', 0, 1.05, 0, 0.05, 0.15), ball('orange', 0, 1.3, 0, 0.35, 0.55, 0.3), ball('yellow', 0, 1.25, 0.06, 0.2, 0.35, 0.25), bar('brass', 0.45, 0.1, 0.6, 0.25, 0, 0.1)),
+  candle: createToy(rod('brass', 0, 0.06, 0, 0.95, 0.1), rod('cream', 0, 0.55, 0, 0.4, 0.9), rod('ink', 0, 1.05, 0, 0.05, 0.15), ball('orange', 0, 1.3, 0, 0.35, 0.55, 0.3), ball('yellow', 0, 1.25, 0.06, 0.2, 0.35, 0.25), bar('brass', 0.45, 0.1, 0.6, 0.25, 0, 0.1)),
   teddy: createToy(
     ball('wood', 0, 0.5, 0, 0.85, 0.9, 0.7), ball('pine', 0, 0.5, 0.2, 0.55, 0.6, 0.4), ball('wood', 0, 1.2, 0.02, 0.8, 0.7, 0.65), [-1, 1].map((s) => [ball('wood', s * 0.3, 1.5, 0, 0.3), ball('pink', s * 0.3, 1.5, 0.1, 0.15), ball('wood', s * 0.45, 0.65, 0.2, 0.25, 0.45, 0.25, s * 0.9), ball('wood', s * 0.3, 0.15, 0.25, 0.35, 0.3, 0.4)]).flat(2),
-    ball('ink', -0.15, 1.25, 0.3, 0.1), ball('ink', 0.15, 1.25, 0.3, 0.1), ball('pine', 0, 1.05, 0.3, 0.3, 0.25, 0.15), ball('ink', 0, 1.1, 0.4, 0.1, 0.08, 0.06), ball('red', 0, 0.85, 0.35, 0.35, 0.15, 0.1),
+    ball('ink', -0.15, 1.25, 0.3, 0.1), ball('ink', 0.15, 1.25, 0.3, 0.1), ball('pine', 0, 1.05, 0.3, 0.3, 0.25, 0.15), ball('ink', 0, 1.1, 0.4, 0.1, 0.1, 0.1), ball('red', 0, 0.85, 0.35, 0.35, 0.15, 0.1),
   ),
   lantern: createToy(
     rod('red', 0, 0.08, 0, 0.85, 0.15), rod('yellow', 0, 0.55, 0, 0.6, 0.8), range(4, (i) => rod('red', [-0.35, 0.35, 0, 0][i], 0.55, [0, 0, 0.35, -0.35][i], 0.07, 0.8)), cone('red', 0, 1.15, 0, 1, 0.35), ball('orange', 0, 0.55, 0.25, 0.25, 0.4, 0.2),
-    bar('ink', -0.25, 1.25, -0.15, 1.5, 0, 0.06), bar('ink', -0.15, 1.5, 0.15, 1.5, 0, 0.06), bar('ink', 0.15, 1.5, 0.25, 1.25, 0, 0.06),
+    bar('ink', -0.25, 1.25, 0, 1.5, 0, 0.06), bar('ink', 0, 1.5, 0.25, 1.25, 0, 0.06),
   ),
 };
 
@@ -58,7 +58,7 @@ export const bird = (body: Paint, wing: Paint) => createToy(
 const [CHICK, MOTHER] = [bird('yellow', 'orange'), bird('blue', 'red')];
 /** A tree with a nest on its branch, at 1.6 metres. */
 const TREE = createToy(
-  rod('walnut', 0.5, 1.1, 0, 0.35, 2.2), bar('walnut', 0.5, 1.2, -0.5, 1.5, 0, 0.2), ball('leaf', 0.5, 2.5, -0.1, 1.5, 1.1, 1), ball('green', 0.15, 2.2, 0.15, 0.8, 0.65, 0.7), ball('green', 1, 2.3, 0.1, 0.7, 0.6, 0.6),
+  rod('walnut', 0.5, 1.1, 0, 0.35, 2.2), bar('walnut', 0.5, 1.2, -0.5, 1.5, 0, 0.2), ball('leaf', 0.5, 2.5, -0.1, 1.5, 1.1, 1), ball('green', 0.15, 2.2, 0.15, 0.8, 0.65, 0.7),
   ball('wood', -0.5, 1.6, 0, 0.9, 0.35, 0.8), range(5, (i) => bar(i % 2 ? 'walnut' : 'pine', -0.9 + i * 0.15, 1.55, -0.7 + i * 0.15, 1.75, 0.35 - Math.abs(i - 2) * 0.05, 0.06)),
 );
 
@@ -89,7 +89,7 @@ export const start: Book = {
         const drinks = how === 'soup' && got >= 0 && got < 1.5;
         add(drinks ? DOWN : UP, 1.75, -0.55, joy(0.2), 1, sick ? sway(7, 0.02) : end >= 0 && blow < 1 ? -0.1 * blow : blow >= 1 && end < 1.4 ? 0.1 : 0);
         if (sick || (end >= 0 && end < 1.6)) add(DOT.red, 0.75, -0.3, 1.65, 0.25);
-        if (sick) for (let i = 0; i < 2; i++) add(DOT.water, 0.7 - i * 0.15, -0.2, 1.5 - (turns(0.7, i * 0.5) * 1.1), 0.1);
+        if (sick) for (let i = 0; i < 2; i++) add(DOT.water, 0.7 - i * 0.15, -0.2, 1.5 - turns(0.7, i * 0.5) * 1.1, 0.1);
         if (how === 'scarf') give(1.35, -0.4, 0.9, 0.6);
         else if (how === 'soup') give(0.6, -0.3, 0, 0.7);
         else give(0.6, -0.1, 1.2, 0.8, 0.2);
@@ -122,7 +122,7 @@ export const start: Book = {
         else if (how === 'stair') give(1.3, -0.4, 0, 0.9);
         else if (how === 'basket') give(x, z, lift - 0.1, 0.7);
         else if (how === 'crane') give(x - 0.6, z, lift * 0.6, 0.9);
-        else if (how) give(x, z, lift + 0.6 - part(up, 0.9, 1) * -1.6, 0.7, 0);
+        else if (how) give(x, z, lift + 0.6 + part(up, 0.9, 1) * 1.6, 0.7, 0);
         add(CHICK, x, z + 0.02, lift + (t < 0 || got < 0 ? bounce(5, 0.15) : 0) + (up >= 1 ? joy(0.15, 2) : 0), 0.8, fret(9, 0.05));
         if (end >= 0) {
           const land = ended(0.2, 1);
@@ -147,11 +147,11 @@ export const start: Book = {
         const hidden = ended(1.2, 1.5);
         const glow = how === 'teddy' ? 0.35 : 1;
         light(1.2, done(0, 0.5) * glow);
-        add(GHOST, 1.45 + (afraid || hidden > 0 ? sway(26, 0.035) : 0), -0.5, (afraid ? 0 : 0.2 + sway(3, 0.08)) * (1 - hidden) + joy(0.2) + boo * 0.8, (1 + boo * 0.35), 0, 1 + hidden * 0.2, 1 - hidden * 0.45);
+        add(GHOST, 1.45 + (afraid || hidden > 0 ? sway(26, 0.035) : 0), -0.5, (afraid ? 0 : 0.2 + sway(3, 0.08)) * (1 - hidden) + joy(0.2) + boo * 0.8, 1 + boo * 0.35, 0, 1 + hidden * 0.2, 1 - hidden * 0.45);
         if (how === 'star') give(1.5, -1.6, 2.4 + sway(2, 0.06), 0.8);
         else if (how === 'teddy') give(1.45, 0, 0.3, 0.6);
         else if (how) give(0.55, 0.1, how === 'lantern' ? 0.5 + sway(3, 0.06) : 0, 0.8);
-        if (how === 'teddy' && got >= 0 && got < 2) for (let i = 0; i < 3; i++) add(DOT.pink, 1 + i * 0.45, 0, 1.7 + (((scene.got * 0.8 + i * 0.35) % 1) * 0.7), 0.15);
+        if (how === 'teddy' && got >= 0 && got < 2) for (let i = 0; i < 3; i++) add(DOT.pink, 1 + i * 0.45, 0, 1.7 + turns(0.8, i * 0.35) * 0.7, 0.15);
       },
     },
   ],

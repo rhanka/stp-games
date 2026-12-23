@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { LARGE, MESSAGE, placeBoard, placeForHands, ROOM, TOAST } from './placeBoard';
+import { flatRatio, LARGE, MESSAGE, placeBoard, placeForHands, placeWide, ROOM, TOAST } from './placeBoard';
 
 // The boards of chess and of draughts, and the buttons of their view as round.css draws them.
 const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
@@ -126,6 +126,26 @@ it('leaves the near half of the game to the thumbs, on a phone and on a computer
     if (width > 1000) expect(message.width!, about).toBeLessThan(left); // nor over the table
   }
   expect(placeForHands({ width: 336, height: 556 }, view)).toMatchObject({ controls: null, message: { width: 336 } });
+});
+
+it('gives the whole stage to a wide box, and says how far the pieces of the page go down in its corners', () => {
+  const stage = { width: 1256, height: 776 };
+  const { scale, left, top, message, controls, shape } = placeWide(stage, 540, { width: 48, height: 76 });
+  expect([left, top, shape.wide, shape.height]).toEqual([0, 0, true, 540]);
+  expect(shape.width * scale).toBeCloseTo(stage.width, 9);
+  expect(controls).toEqual({ at: 'corner', left: 1208, top: 56 });
+  // The pause of 48 px, the capsule of 52, then the message.
+  expect(message).toEqual({ top: 116, height: TOAST, width: 296 });
+  expect(shape.over.left * scale).toBeCloseTo(116 + MESSAGE, 9);
+  expect(shape.over.right * scale).toBeCloseTo(140, 9);
+  // In a lesson the bar stays above the stage: nothing lies over it.
+  expect(placeWide(stage, 540, null, false).shape.over).toEqual({ left: 0, right: 0 });
+});
+
+it('draws a flat picture of the whole screen with as many pixels as a slow tablet can fill, and never fewer than a plain screen has', () => {
+  expect(flatRatio({ width: 1280, height: 800 }, 1)).toBe(1);
+  expect(flatRatio({ width: 1280, height: 800 }, 2) ** 2 * 1280 * 800).toBeCloseTo(1_100_000, 0);
+  expect(flatRatio({ width: 1920, height: 1200 }, 1.5)).toBe(1);
 });
 
 it('gives all the height of a large screen to a game of two thumbs, with nothing over it', () => {

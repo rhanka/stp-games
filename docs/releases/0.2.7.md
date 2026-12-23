@@ -1,0 +1,3 @@
+What changes: held flat, or on a computer, the pinball has its own camera, low behind the flippers: the table takes almost half of the screen instead of less than a third, and the ball and the flippers are about half as large again where the player strikes. The far end keeps its size. Held upright, nothing changes, and neither do the rules, the physics and the view in 2D.
+To see in the browser: open the pinball on a tablet held flat, or in a wide window: the table is wide at the bottom and its far end is all in view. Turn the tablet during a round: the camera changes, the ball goes on.
+Saved data: no change; return to the previous version without loss.

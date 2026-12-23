@@ -14,7 +14,7 @@ const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
 /** These games keep the drawing that they make themselves, until somebody paints their box. */
-const NOT_PAINTED: string[] = [];
+const NOT_PAINTED: string[] = ['bac-endormi'];
 
 it('has a painted box for each game, except for the drafts and for those of the list', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);
@@ -38,9 +38,14 @@ it('shows the letters of the language on the boxes that have some', async () => 
   expect(en['box-echecs']).toBe(fr['box-echecs']);
 });
 
+/** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
+const WITHOUT_PICTURE = ['echecs-apprendre'];
+
 it('has a picture for each part of a game, the same in both lights, and no other', () => {
   expect(parts.length).toBeGreaterThan(1);
-  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(parts.map((part) => `part-${part}.webp`).sort());
+  expect(parts).toEqual(expect.arrayContaining(WITHOUT_PICTURE));
+  const shown = parts.filter((part) => !WITHOUT_PICTURE.includes(part));
+  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(shown.map((part) => `part-${part}.webp`).sort());
 });
 
 it('has, by day and in the evening, everything that a screen can ask for', () => {

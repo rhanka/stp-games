@@ -32,7 +32,7 @@ const { loadPart } = await import('../games');
 /** As the site does: a game comes with its first part. */
 const open = async (id: string) => {
   const { parts } = modules[id].meta;
-  if (parts) await loadPart(id, parts.first);
+  if (parts?.first) await loadPart(id, parts.first);
   await act(() => render(h(GamePage, { module: modules[id], games: [] }), page.root as unknown as Element));
 };
 beforeEach(() => {
