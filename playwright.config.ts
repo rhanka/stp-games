@@ -22,7 +22,7 @@ export default defineConfig({
   // Without E2E_GAMES or E2E_SHORT, every game is played, for as long as it takes: only on a computer, never in a workflow.
   globalTimeout: process.env.E2E_GAMES || process.env.E2E_SHORT ? MINUTES.check * 60_000 : 0,
   expect: { timeout: 10_000 },
-  reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts']],
+  reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts'], ['./e2e/red-reporter.ts']],
   use: {
     baseURL: site,
     browserName: 'chromium',

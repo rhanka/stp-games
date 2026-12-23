@@ -4,7 +4,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readF
 import { basename, dirname, join, sep } from 'node:path';
 import type { View } from '../cost.ts';
 import type { GameRecord } from './record.ts';
-import { ergonomicsPicture, type ErgonomicsReport, keyOf, mergeReports, type Timing, toHtml, toMarkdown } from './sheet.ts';
+import { ergonomicsPicture, type ErgonomicsReport, keyOf, mergeReports, type RedTest, type Timing, toHtml, toMarkdown } from './sheet.ts';
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node e2e/visual/make-sheet.ts <results> <sheet>');
@@ -34,13 +34,14 @@ for (const report of reports) {
     ergonomicsPictures.push(keyOf({ game, view }));
   }
 }
+const red = files.filter((file) => /^red-\w+\.json$/.test(basename(file))).flatMap((file) => read(file) as RedTest[]);
 const timings = files.filter((file) => basename(file) === 'timing.json').map((file) => read(file) as Timing);
 const expected = (process.env.EXPECTED ?? '').split(',').filter(Boolean).map((name) => {
   const [game, view = null] = name.split(':');
   return { game, view: view as View | null };
 });
 
-const input = { records, ergonomics, ergonomicsPictures, expected, timings };
+const input = { red, records, ergonomics, ergonomicsPictures, expected, timings };
 mkdirSync(target, { recursive: true });
 if (ergonomics) writeFileSync(join(target, 'ergonomics.json'), `${JSON.stringify(ergonomics, null, 2)}\n`);
 writeFileSync(join(target, 'index.html'), toHtml(input));

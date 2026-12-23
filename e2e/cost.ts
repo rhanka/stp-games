@@ -130,6 +130,9 @@ export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] 
   ];
 }
 
+/** Time of tests that take `total` seconds together, and `longest` for the longest one. */
+export const wallOf = (total: number, longest: number) => (total - longest) / WORKERS + longest;
+
 /**
  * Longest time that each step can take: with tests given in turn to the free worker, the last one starts at the latest when the others
  * are shared evenly.
@@ -137,8 +140,7 @@ export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] 
 export function stepSeconds(units: readonly Unit[]): Record<Step, number> {
   const wall = (step: Step) => {
     const own = units.filter((unit) => unit.step === step).flatMap(({ tests }) => tests);
-    const longest = Math.max(0, ...own);
-    return (sum(own) - longest) / WORKERS + longest;
+    return wallOf(sum(own), Math.max(0, ...own));
   };
   return { check: wall('check'), ergonomics: wall('ergonomics'), film: wall('film') };
 }
@@ -146,11 +148,13 @@ export function stepSeconds(units: readonly Unit[]): Record<Step, number> {
 /** Longest time that a job plays, without its installation. */
 export const playSeconds = (units: readonly Unit[]) => sum(Object.values(stepSeconds(units)));
 
-/** Even on the slowest runner seen, each step ends before its limit, and every film starts. */
+/** What a step may last at the cost of the table: even on the slowest runner seen, it ends before its limit, and every film starts. */
+export const STEP_LIMITS: Readonly<Record<Step, number>> = {
+  check: (MINUTES.check * 60 - SPARE_SECONDS) / SLOW, ergonomics: (MINUTES.ergonomics * 60 - SPARE_SECONDS) / SLOW, film: LAST_FILM_MS / 1000 / SLOW,
+};
 export function fits(units: readonly Unit[]): boolean {
   const seconds = stepSeconds(units);
-  const limits = { check: MINUTES.check * 60 - SPARE_SECONDS, ergonomics: MINUTES.ergonomics * 60 - SPARE_SECONDS, film: LAST_FILM_MS / 1000 };
-  return STEPS.every((step) => seconds[step] * SLOW <= limits[step]);
+  return STEPS.every((step) => seconds[step] <= STEP_LIMITS[step]);
 }
 
 /** Time of a whole run: each job goes to the first free place, after the installation. `pace` is 1 at the cost of the table. */

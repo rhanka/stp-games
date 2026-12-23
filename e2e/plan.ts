@@ -12,14 +12,14 @@ const odd = ids.filter((id) => !/^[a-z0-9-]+$/.test(id));
 if (odd.length > 0) throw new Error(`Directory names must match [a-z0-9-]+: ${odd.join(', ')}`);
 
 const asked = requested(process.env.GAMES, ids);
-const { games, short, reason } = asked ? { games: asked, short: [], reason: 'asked for by name' } : select(ids, changesOf(process.env.BASE), readUsers(ids));
+const { games, short, reports, reason } = asked ? { games: asked, short: [], reports: asked, reason: 'asked for by name' } : select(ids, changesOf(process.env.BASE), readUsers(ids));
 const steps = process.env.STEPS ? process.env.STEPS.split(',').map((name) => {
   const step = STEPS.find((known) => known === name);
   if (!step) throw new Error(`Unknown step: ${name}`);
   return step;
 }) : STEPS;
 const shapes = (some: readonly string[]) => some.map((id) => shapeOf(id, games.length + short.length));
-const shards = split(shapes(games), shapes(short), steps);
+const shards = split(shapes(games), { short: shapes(short), reports: shapes(reports), steps });
 const minutes = Math.ceil(runSeconds(shards) / 60);
 const text = `${games.length} of ${ids.length} games whole, ${short.length} by the short check, in ${shards.length} jobs, ${minutes} minutes at most on a usual runner (${reason}).`;
 console.log(text);

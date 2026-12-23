@@ -39,7 +39,7 @@ test('the short check takes some seconds for each view, and has no report', () =
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
   const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
   for (const run of runs) {
-    const jobs = split(run.map((id) => shapeOf(id, ids.length)), ids.filter((id) => !run.includes(id)).map((id) => shapeOf(id, ids.length)), steps);
+    const jobs = split(run.map((id) => shapeOf(id, ids.length)), { short: ids.filter((id) => !run.includes(id)).map((id) => shapeOf(id, ids.length)), steps });
     expect(jobs.length).toBeLessThanOrEqual(PARALLEL);
     for (const { name, seconds } of jobs) expect(seconds * SLOW, name).toBeLessThan((MINUTES.check + MINUTES.ergonomics + MINUTES.film) * 60);
     expect(jobs.filter(({ games }) => games.split(',').includes(WITNESS))).toHaveLength(1);
@@ -71,15 +71,16 @@ test('a slow film ends by itself, before any limit of Playwright', () => {
 // docs/VISUAL_QA.md, "Duration": the failure lists the lines that the page should have, so a change of cost has to change the page.
 test('the docs show the sums of the present costs', () => {
   const minutes = (seconds: number) => (seconds / 60).toFixed(1);
-  const row = (name: string, games: GameShape[]) => {
-    const jobs = split(games);
+  const row = (name: string, games: GameShape[], reports = games) => {
+    const jobs = split(games, { reports });
     const longest = jobs.reduce((a, b) => (b.seconds > a.seconds ? b : a));
     return `| ${name} | ${games.length} | ${jobs.length} | ${longest.seconds} s | ${Math.round(longest.seconds * SLOW)} s | ${minutes(runSeconds(jobs))} min |`;
   };
   const mixed = Array.from({ length: 200 }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 2 : 1, script: i % 3 === 0 }));
   const steps = stepSeconds(all(...plain(5)));
   const expected = [
-    row('Pull request, one game', [...plain(1), shapeOf(WITNESS, 2)]),
+    row('Pull request, one game', [...plain(1), shapeOf(WITNESS, 2)], plain(1)),
+    row('Pull request, one game with a 3D view and a script', [solid, shapeOf(WITNESS, 2)], [solid]),
     row('Every game, one view each', plain(20)),
     row('Every game, one view each', plain(200)),
     row('Every game, 40 of them with a 3D view, 67 with a script', mixed),

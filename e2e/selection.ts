@@ -1,5 +1,5 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { checkOf, fits, type GameShape, PARALLEL, playSeconds, reportsOf, type Step, STEPS, sum, type Unit, type View } from './cost.ts';
+import { checkOf, fits, type GameShape, PARALLEL, playSeconds, reportsOf, type Step, STEP_LIMITS, STEPS, sum, type Unit, type View, wallOf } from './cost.ts';
 import { gameOf, type Users } from './graph.ts';
 
 /**
@@ -24,7 +24,7 @@ const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)
 export const VERSIONED = ['package.json', 'package-lock.json'];
 
 /** A job plays at most this long, at the cost of cost.ts, as long as the account can run all the jobs at once. */
-export const QUICK_SECONDS = 420;
+export const QUICK_SECONDS = 240;
 /** Jobs that GitHub accepts in one matrix. */
 const MAX_JOBS = 256;
 
@@ -49,6 +49,8 @@ export interface Selection {
   games: string[];
   /** Only by the short check. */
   short: string[];
+  /** Those of `games` with the two reports, the ergonomics checker and the films: they take most of the time, and never stop a merge by what they measure. */
+  reports: string[];
   /** Why these games, for the summary of the run. */
   reason: string;
 }
@@ -119,13 +121,15 @@ export const trusted = (change: Change) => HARMLESS.test(change.file) || /^(src|
  * - a file of a game plays this game whole, and any other one that uses it;
  * - a file that some games share plays these games whole;
  * - a file behind every game, such as the shell, plays the REPRESENTATIVES whole, and gives each other game the short check;
+ * - the reports are for the games whose own files changed, and for those of the REPRESENTATIVES that a shared file plays;
  * - what chooses or proves, a dependency, a workflow, a file that is not known, or no comparison: every game, whole.
  * `changes` is null when there is no comparison.
  */
 export function select(ids: readonly string[], changes: readonly Change[] | null, users: Users): Selection {
-  const every = (why: string): Selection => ({ games: [...ids], short: [], reason: `every game: ${why}` });
+  const every = (why: string): Selection => ({ games: [...ids], short: [], reports: [...ids], reason: `every game: ${why}` });
   if (!changes?.length) return every('no comparison');
   const whole = new Set([WITNESS]);
+  const reports = new Set<string>();
   const why: string[] = [];
   let common: string | null = null;
   for (const change of changes) {
@@ -136,17 +140,23 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
     const own = ids.filter((game) => game === id || users.games.get(game)!.has(file));
     if (users.everywhere.has(file) || own.length === ids.length || file.startsWith('public/')) common ??= file;
     else if (own.length > 0) {
-      for (const game of own) whole.add(game);
+      for (const game of own) {
+        whole.add(game);
+        if (game === id || (id === undefined && REPRESENTATIVES.includes(game))) reports.add(game);
+      }
       const text = id && own.length === 1 ? id : `${file} for ${own.join(', ')}`;
       if (!why.includes(text)) why.push(text);
     } else if (!users.once.has(file) && !(/^(src|e2e)\//.test(file) && users.files.has(file))) return every(`${file} changed`);
   }
   if (common !== null) {
-    for (const game of REPRESENTATIVES) whole.add(game);
+    for (const game of REPRESENTATIVES) {
+      whole.add(game);
+      reports.add(game);
+    }
     why.push(`${common} for every game, most of them by the short check`);
   }
   return {
-    games: ids.filter((id) => whole.has(id)), short: common === null ? [] : ids.filter((id) => !whole.has(id)),
+    games: ids.filter((id) => whole.has(id)), short: common === null ? [] : ids.filter((id) => !whole.has(id)), reports: ids.filter((id) => reports.has(id)),
     reason: `changed: ${why.join('; ') || 'no game'}; and the witness`,
   };
 }
@@ -165,32 +175,38 @@ export function playedBy(name: string): { games: string[]; short: boolean } | nu
 }
 
 /**
- * Deals the work between parallel jobs: the heaviest piece first, each to the job with the least to do. There are as many jobs as needed for short
+ * Deals the work between parallel jobs: the heaviest unit first, each to the job with the least to do,
+ * among those that can still end in time. There are as many jobs as needed for short
  * ones, up to `places`, what the account runs at once. Past that, they grow to their limit, and only then come more jobs, which wait.
- * A piece that is long by itself has its own job, and does not multiply the others.
+ * A unit that is long by itself has its own job, and does not multiply the others.
  */
-function deal(pieces: readonly (readonly Unit[])[], places: number): Unit[][] {
-  if (pieces.length === 0) return [];
-  const weightOf = (piece: readonly Unit[]) => sum(piece.flatMap(({ tests }) => tests));
-  const heaviest = [...pieces].sort((a, b) => weightOf(b) - weightOf(a));
+function deal(units: readonly Unit[], places: number): Unit[][] {
+  if (units.length === 0) return [];
+  const heaviest = [...units].sort((a, b) => sum(b.tests) - sum(a.tests));
   const share = (count: number) => {
-    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as (readonly Unit[])[] }));
-    for (const piece of heaviest) {
-      const lightest = jobs.reduce((least, job) => (job.weight < least.weight ? job : least));
-      lightest.own.push(piece);
-      lightest.weight += weightOf(piece);
+    // The sum of the tests of each step and the longest one are kept: a large catalogue has thousands of units to deal.
+    const nothing = () => ({ total: 0, longest: 0 });
+    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as Unit[], check: nothing(), ergonomics: nothing(), film: nothing() }));
+    for (const unit of heaviest) {
+      const [weight, longest] = [sum(unit.tests), Math.max(...unit.tests)];
+      const able = jobs.filter((job) => job.own.length === 0 || wallOf(job[unit.step].total + weight, Math.max(job[unit.step].longest, longest)) <= STEP_LIMITS[unit.step]);
+      const lightest = (able.length > 0 ? able : jobs).reduce((least, job) => (job.weight < least.weight ? job : least));
+      lightest.own.push(unit);
+      lightest.weight += weight;
+      lightest[unit.step].total += weight;
+      lightest[unit.step].longest = Math.max(lightest[unit.step].longest, longest);
     }
     return jobs.map(({ own }) => own);
   };
-  const long = (own: readonly (readonly Unit[])[]) => own.length > 1 && (playSeconds(own.flat()) > QUICK_SECONDS || nameOf(PARALLEL, listsOf(own.flat())).length > MAX_NAME);
+  const long = (own: readonly Unit[]) => own.length > 1 && (playSeconds(own) > QUICK_SECONDS || nameOf(PARALLEL, listsOf(own)).length > MAX_NAME);
   let count = 1;
   let jobs = share(count);
-  while (count < Math.min(places, pieces.length) && jobs.some(long)) jobs = share(++count);
-  while (count < pieces.length && !jobs.every((own) => fits(own.flat()))) {
-    count = Math.min(pieces.length, count < places ? count + 1 : count + places);
+  while (count < Math.min(places, units.length) && jobs.some(long)) jobs = share(++count);
+  while (count < units.length && count <= MAX_JOBS && !jobs.every(fits)) {
+    count = Math.min(units.length, count < places ? count + 1 : count + places);
     jobs = share(count);
   }
-  return jobs.map((own) => own.flat());
+  return jobs;
 }
 
 function listsOf(units: readonly Unit[]) {
@@ -198,10 +214,14 @@ function listsOf(units: readonly Unit[]) {
   return { games: some('check'), short: some('check', true), ergonomics: some('ergonomics'), films: some('film') };
 }
 
-/** The jobs of a run: `games` whole, `short` by the short check alone, which has its own jobs. `steps` are the parts that the jobs run. */
-export function split(games: readonly GameShape[], short: readonly GameShape[] = [], steps: readonly Step[] = STEPS): Shard[] {
-  const quick = deal(short.map((game) => [checkOf(game, true)]), PARALLEL);
-  const whole = deal(games.map((game) => [checkOf(game), ...reportsOf(game)].filter(({ step }) => steps.includes(step))), Math.max(1, PARALLEL - quick.length));
+/**
+ * The jobs of a run: `games` whole, `short` by the short check alone, which has its own jobs. The check, the ergonomics and the films of a game can be in
+ * several jobs at once, and so can its two views in a report: a heavy game does not hold the run alone. `steps` are the parts that the jobs run.
+ */
+export function split(games: readonly GameShape[], { short = [], reports = games, steps = STEPS }: { short?: readonly GameShape[]; reports?: readonly GameShape[]; steps?: readonly Step[] } = {}): Shard[] {
+  const quick = deal(short.map((game) => checkOf(game, true)), PARALLEL);
+  const units = [...games.map((game) => checkOf(game)), ...reports.flatMap(reportsOf)].filter(({ step }) => steps.includes(step));
+  const whole = deal(units, Math.max(1, PARALLEL - quick.length));
   const jobs = [...whole, ...quick];
   if (jobs.length > MAX_JOBS) throw new Error(`${games.length + short.length} games need ${jobs.length} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
   return jobs.map((units, i) => {

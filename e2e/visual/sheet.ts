@@ -50,7 +50,16 @@ export interface Timing {
   total: number;
 }
 
+/** A test that is not green, written by e2e/red-reporter.ts in each job. */
+export interface RedTest {
+  /** Null for a test of the shell. */
+  game: string | null;
+  test: string;
+  status: string;
+}
+
 export interface SheetInput {
+  red: RedTest[];
   records: GameRecord[];
   /** Null when no ergonomics report was found. */
   ergonomics: ErgonomicsReport | null;
@@ -221,13 +230,25 @@ function projection(timings: Timing[]): string {
 function coverage({ records, expected }: SheetInput): string {
   const total = sequencesOf({ records, expected }).length * SCREENS.length;
   const whole = records.filter(({ notCovered }) => notCovered.length === 0).length;
+  if (total === 0) return 'No film in this run: only the games whose own files change are filmed.';
   return whole === total ? `All the ${total} films are complete.` : `${total - whole} of ${total} films are missing or partial: each game says what is not covered.`;
+}
+
+/** First in the summary: the games to look at, each with its failed tests. */
+function alarm(red: readonly RedTest[], cell: (text: string) => string): string[] {
+  if (red.length === 0) return [];
+  const names = [...new Set(red.map(({ game }) => game ?? 'the shell'))].sort();
+  return [
+    `## Red: ${names.map(cell).join(', ')}`, '',
+    ...names.map((name) => `- **${cell(name)}**: ${red.filter(({ game }) => (game ?? 'the shell') === name).map(({ test, status }) => cell(`${test} (${status})`)).join('; ')}`), '',
+  ];
 }
 
 export function toMarkdown(input: SheetInput): string {
   const cell = (text: string) => text.replace(/[|\r\n]/g, ' ').replace(/[<>]/g, '');
   const all = rows(input);
   const lines = [
+    ...alarm(input.red, cell),
     '## Visual QA', '',
     'Report only. Pictures and grid: artifact `visual-qa`, file `index.html`. Grid and severity levels: docs/VISUAL_QA.md.', '',
     coverage(input), '', projection(input.timings), '',

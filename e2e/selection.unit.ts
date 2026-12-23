@@ -36,12 +36,12 @@ test('a change that stays inside its games plays them and the witness', () => {
   expect(short).toEqual([]);
   expect(reason).toBe('changed: briques; and the witness');
   expect(select(ids, change('src/games/briques/rules.ts', 'src/games/serpent/view.ts'), users).games).toEqual(['briques', 'serpent', WITNESS]);
-  expect(select(ids, change('docs/CORE_API.md'), users)).toEqual({ games: [WITNESS], short: [], reason: 'changed: no game; and the witness' });
+  expect(select(ids, change('docs/CORE_API.md'), users)).toEqual({ games: [WITNESS], short: [], reports: [], reason: 'changed: no game; and the witness' });
 });
 
 test('a file that some games share plays them whole, and no other', () => {
   const play = (...files: string[]) => select(ids, change(...files), users);
-  expect(play('src/gl/wood.ts')).toEqual({ games: ['paires', 'serpent', WITNESS], short: [], reason: 'changed: src/gl/wood.ts for paires, serpent; and the witness' }); // one by its script
+  expect(play('src/gl/wood.ts')).toEqual({ games: ['paires', 'serpent', WITNESS], short: [], reports: [], reason: 'changed: src/gl/wood.ts for paires, serpent; and the witness' }); // one by its script
   expect(play('src/gl3d/cards.ts').games).toEqual(['paires', WITNESS]); // through a part
   expect(play('src/games/cascade/rules.ts').games).toEqual(['cascade', 'serpent', WITNESS]); // a game that another one uses
   expect(play('src/gl/wood.ts', 'src/games/briques/rules.ts').games).toEqual(['briques', 'paires', 'serpent', WITNESS]);
@@ -49,11 +49,22 @@ test('a file that some games share plays them whole, and no other', () => {
 
 test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/pwa/plugin.ts', 'src/pwa/sw.js', 'e2e/driver.ts', 'e2e/games.spec.ts', 'index.html', 'src/gl/color.ts', 'public/icons/icon.svg'])(
   'a change of %s, behind every game, plays four of them whole and gives the others the short check', (file) => {
-    expect(select(ids, change(file), users)).toEqual({ games: REPRESENTATIVES.toSorted(), short: others, reason: `changed: ${file} for every game, most of them by the short check; and the witness` });
+    expect(select(ids, change(file), users)).toEqual({ games: REPRESENTATIVES.toSorted(), short: others, reports: REPRESENTATIVES.toSorted(), reason: `changed: ${file} for every game, most of them by the short check; and the witness` });
     const both = select(ids, change('src/games/briques/rules.ts', file), users);
     expect(both.games).toEqual([...REPRESENTATIVES, 'briques'].sort());
+    expect(both.reports).toEqual(both.games);
     expect(both.short).toEqual(others.filter((id) => id !== 'briques'));
   });
+
+test('the reports are for the games whose own files changed, and for those of the four that a shared file plays', () => {
+  const reports = (...files: string[]) => select(ids, change(...files), users).reports;
+  expect(reports('src/games/briques/rules.ts')).toEqual(['briques']); // not the witness
+  expect(reports('src/games/sudoku/rules.ts')).toEqual([WITNESS]);
+  expect(reports('src/games/cascade/rules.ts')).toEqual(['cascade']); // serpent only uses it
+  expect(reports('src/gl/wood.ts', 'src/games/paires/rules.ts')).toEqual(['paires']);
+  const shared = usersOf(graphOf(Object.keys(project), (file) => (file === 'src/games/asteroides/index.ts' ? "import '../../gl/wood';" : project[file])), ids);
+  expect(select(ids, change('src/gl/wood.ts'), shared)).toMatchObject({ games: ['asteroides', 'paires', 'serpent', WITNESS], reports: ['asteroides'] });
+});
 
 test.each(['e2e/voice.spec.ts', 'e2e/ear.ts', 'src/gl3d/types.ts', 'src/core/spare.ts'])('a change of %s, which no game runs, plays the witness with the shared tests', (file) => {
   expect(select(ids, change(file), users).games).toEqual([WITNESS]);
@@ -65,7 +76,7 @@ test.each([
   'scripts/release.mjs', 'package.json', 'package-lock.json', 'tsconfig.json', '.nvmrc', '.github/workflows/ci.yml', '.gitignore',
   'unknown', 'other/README.md', 'src/games/README.md', 'src/games/shared.ts', 'src/games/removed/index.ts',
 ])('a change of %s plays every game', (file) => {
-  expect(select(ids, change('src/games/briques/view.ts', file), users)).toEqual({ games: ids, short: [], reason: `every game: ${file} changed` });
+  expect(select(ids, change('src/games/briques/view.ts', file), users)).toEqual({ games: ids, short: [], reports: ids, reason: `every game: ${file} changed` });
 });
 
 test('without a comparison or a change, every game is played', () => {
@@ -116,30 +127,43 @@ const catalogue = (count: number): GameShape[] =>
 test.each([1, 2, 4, 59, 60, 61, 100, 200, 233, 800])('%d games: each one once, and no job past its limits', (count) => {
   const games = catalogue(count);
   const shards = split(games);
-  expect(shards.flatMap((shard) => shard.games.split(',')).sort()).toEqual(games.map(({ id }) => id).sort());
+  expect(shards.flatMap((shard) => shard.games.split(',').filter(Boolean)).sort()).toEqual(games.map(({ id }) => id).sort());
   for (const [i, { shard, name, short }] of shards.entries()) {
     expect([shard, short]).toEqual([i + 1, '']);
-    expect(playedBy(name), name).toEqual({ games: shards[i].games.split(','), short: false });
+    expect(name.length).toBeLessThanOrEqual(100); // GitHub cuts the longer ones
+    // A job that only reports proves nothing.
+    expect(playedBy(name), name).toEqual(shards[i].games ? { games: shards[i].games.split(','), short: false } : null);
   }
   // Every view has its report and its film, once.
   const looks = games.flatMap(({ id, views }) => (views > 1 ? [`${id}:2D`, `${id}:3D`] : [id])).sort();
   for (const list of ['ergonomics', 'films'] as const) expect(shards.flatMap((shard) => shard[list].split(',').filter(Boolean)).sort()).toEqual(looks);
   // Jobs that wait are only worth it once the others are full, and then they fill the places of the account.
-  if (shards.length > PARALLEL) expect(shards.length % PARALLEL === 0 || shards.length === count).toBe(true);
+  if (shards.length > PARALLEL) expect(shards.length % PARALLEL).toBe(0);
   if (shards.length < PARALLEL) for (const job of shards) if (job.count > 1) expect(job.seconds).toBeLessThanOrEqual(QUICK_SECONDS);
 });
 
 test('a game that is long by itself does not multiply the jobs of the others', () => {
   const others = catalogue(8);
   const long: GameShape = { id: 'long', views: 2, script: true, long: 115 };
+  const alone = split(others).length;
   const shards = split([...others, long]);
-  expect(shards.find(({ games }) => games === 'long')).toBeDefined();
-  expect(shards.length).toBeLessThan(others.length);
+  expect(shards.length).toBeLessThanOrEqual(alone + 5); // its check, and each report of its two views
+});
+
+test('the check of a heavy game and its films are in different jobs', () => {
+  const heavy: GameShape = { id: 'heavy', views: 2, script: true, long: 60 };
+  const jobs = split([heavy, { id: 'witness', views: 1, script: false }], { reports: [heavy] });
+  expect(jobs.find(({ games }) => games.split(',').includes('heavy'))).toMatchObject({ ergonomics: '', films: '' });
+  for (const { seconds } of jobs) expect(seconds).toBeLessThanOrEqual(QUICK_SECONDS);
+  // Without a file of its own that changed, a game has no report.
+  expect(jobs.map(({ ergonomics, films }) => ergonomics + films).join()).not.toContain('witness');
+  expect(split([heavy], { reports: [] })).toMatchObject([{ games: 'heavy', ergonomics: '', films: '' }]);
+  expect(split([heavy], { steps: ['check'] })).toHaveLength(1);
 });
 
 test('the short checks have their own jobs, few of them, and never more jobs at once than the account runs', () => {
   const [some, rest] = [catalogue(4), catalogue(40).slice(4)];
-  const shards = split(some, rest);
+  const shards = split(some, { short: rest });
   const quick = shards.filter(({ short }) => short);
   expect(quick.flatMap(({ short }) => short.split(',')).sort()).toEqual(rest.map(({ id }) => id).sort());
   for (const { games, ergonomics, films, name, short } of quick) {
@@ -147,8 +171,8 @@ test('the short checks have their own jobs, few of them, and never more jobs at 
     expect(playedBy(name)).toEqual({ games: short.split(','), short: true });
     expect(name.length).toBeLessThanOrEqual(100); // GitHub cuts the longer ones
   }
-  for (const count of [4, 26, 60]) expect(split(catalogue(count), catalogue(26)).length, String(count)).toBeLessThanOrEqual(PARALLEL * Math.ceil(count / 20 + 1));
-  expect(split(catalogue(26), []).length).toBeLessThanOrEqual(PARALLEL);
+  for (const count of [4, 26, 60]) expect(split(catalogue(count), { short: catalogue(26) }).length, String(count)).toBeLessThanOrEqual(PARALLEL * Math.ceil(count / 20 + 1));
+  expect(split(catalogue(26)).length).toBeLessThanOrEqual(PARALLEL);
 });
 
 test('a job knows its part from its variables; without any, every game', () => {
