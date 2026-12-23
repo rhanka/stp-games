@@ -14,7 +14,7 @@ import module from './index';
 import { cellCentre, mazeLayout, VIEW } from './layout';
 import { LEVELS } from './rules';
 import { paletteFor } from './view';
-import { gardenCamera } from './view3d';
+import { gardenCamera, LIGHT_HEIGHT } from './view3d';
 
 /** Width of the canvas on the phone of the browser check, in CSS pixels. */
 export const WIDTH = 329;
@@ -111,7 +111,7 @@ function paint3d(game: GameInstance, painter: Renderer, reducedMotion: boolean) 
   // What lies flat on the ground comes before all that stands on it.
   const flat = (shape: (typeof shapes)[number]) => top(shape) < 0.05;
   shapes.sort((a, b) => Number(flat(b)) - Number(flat(a)) || (flat(a) ? top(a) - top(b) : a.position[2] - b.position[2] || top(a) - top(b)));
-  for (const { shape, position: [x, y, z], size: [w, h, d], color } of shapes) {
+  for (const { shape, position: [x, y, z], size: [w, h, d], up, color } of shapes) {
     const face = (corners: [number, number, number][], light: number) => painter.poly(corners.flatMap(([dx, dy, dz]) => {
       project(camera, x + (dx * w) / 2, y + (dy * h) / 2, z + (dz * d) / 2, point);
       return [point[0], point[1]];
@@ -122,8 +122,12 @@ function paint3d(game: GameInstance, painter: Renderer, reducedMotion: boolean) 
     } else {
       project(camera, x, y, z, point);
       const [cx, cy] = point;
-      project(camera, x + w / 2, y, z, point);
-      painter.circle(cx, cy, Math.abs(point[0] - cx), color);
+      // With the scale of its groups: a wing is a unit mesh made smaller.
+      project(camera, x + (w * Math.hypot(...up)) / 2, y, z, point);
+      const radius = Math.abs(point[0] - cx);
+      if (shape !== 'halo') painter.circle(cx, cy, radius, color);
+      // It fades to its edge, as in the shader.
+      else for (let i = 8; i > 0; i--) painter.circle(cx, cy, (radius * i) / 8, [color[0], color[1], color[2], (color[3] * (2 * (8 - i) + 1)) / 64]);
     }
   }
 }
@@ -238,7 +242,7 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
           for (let cell = 0; cell < cols * rows; cell++) {
             const [col, row] = [cell % cols, Math.floor(cell / cols)];
             const point: MutableVec3 = [0, 0, 0];
-            if (view === '3d') project(gardenCamera(cols, rows), col - (cols - 1) / 2, 0.3, row - (rows - 1) / 2, point);
+            if (view === '3d') project(gardenCamera(cols, rows), col - (cols - 1) / 2, LIGHT_HEIGHT, row - (rows - 1) / 2, point);
             const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows), col, row);
             painter.circle(x, y, 13, paletteFor(testTheme)[broken === 'lit' ? 'glow' : 'path']);
           }
