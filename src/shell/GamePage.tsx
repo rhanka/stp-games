@@ -82,6 +82,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       <HowToPlay
         module={module}
         view={options.vue}
+        part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
         playLabel={inRound ? 'Reprendre' : 'Jouer'}
         onPlay={() => {
           setHelp(false);

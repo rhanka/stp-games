@@ -22,7 +22,8 @@ const CROSSING = 0.25;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
- * lost. That of `goal` stands still on the right flipper until a flipper rises: at that very place, any touch sends it to the first goal.
+ * lost. That of `goal` stands still on the right flipper until a flipper rises: at that very place, any touch sends it to the first goal. A table
+ * whose first goal is elsewhere brings its own: `aim` in part.ts.
  */
 const SCENES: Readonly<Record<string, Partial<Ball>>> = {
   left: { x: -3.7, z: 14.6, vz: 2 },
@@ -36,7 +37,7 @@ const step = (index: number, prepared: string, target: TutorialStep['target'], a
 
 function create(ctx: GameContext): GameInstance {
   const { options, prepared, did } = ctx;
-  const { table, story, scene: scenery, flat: picture } = ctx.part as TablePart;
+  const { table, story, scene: scenery, flat: picture, aim } = ctx.part as TablePart;
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
@@ -66,7 +67,8 @@ function create(ctx: GameContext): GameInstance {
     pushed: () => did?.('pushed'),
   });
 
-  const scene = prepared === undefined ? undefined : SCENES[prepared];
+  const aims = prepared === 'goal' ? aim : undefined;
+  const scene = prepared === undefined ? undefined : aims?.ball ?? SCENES[prepared];
   /** The world waits for the first flipper. */
   let frozen = false;
   const setScene = () => {
@@ -183,7 +185,7 @@ function create(ctx: GameContext): GameInstance {
       calm = r3.reducedMotion;
       solid.render(r3, hands.pull);
     },
-    target3d: (target) => (shown.peek() === '2d' ? null : solid.seen(target)),
+    target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),
     view: {
       shown, moved,
       turn(event) {

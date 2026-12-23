@@ -9,6 +9,7 @@ import { prepareCover } from '../../shell/catalogue/cover';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES } from './tables';
+import { READY } from './tables/ready';
 import { arrowAt } from './lamps';
 import { flatView, game as module } from './testing/parts';
 
@@ -191,8 +192,8 @@ it('shows the ball that plays on its picture', () => {
 
 describe('the tutorial', () => {
   /** One tutorial at the step `index`, with what completes it. */
-  const at = (index: number) => {
-    const tutorial = createTutorial(module)!;
+  const at = (index: number, table = READY[0].value) => {
+    const tutorial = createTutorial(module, undefined, table)!;
     for (let i = 0; i < index; i++) tutorial.next();
     const run = (seconds: number) => {
       for (let i = 0; i < seconds / STEP && !tutorial.completed.peek(); i++) tutorial.session.tick(STEP);
@@ -200,9 +201,10 @@ describe('the tutorial', () => {
     };
     return { tutorial, run, send: (event: InputEvent) => tutorial.session.input(event) };
   };
-  it.each([[0, 'down'], [1, 'left'], [2, 'right'], [3, 'primary'], [4, 'up']] as const)('has a step %i that the key %s completes, at once or after a long look', (index, action) => {
+  const everyTable = <T extends readonly unknown[]>(rows: readonly T[]) => READY.flatMap(({ value }) => rows.map((row) => [...row, value] as const));
+  it.each(everyTable([[0, 'down'], [1, 'left'], [2, 'right'], [3, 'primary'], [4, 'up']] as const))('has a step %i that the key %s completes, at once or after a long look: %s', (index, action, table) => {
     for (const wait of [0, 7]) {
-      const { tutorial, run, send } = at(index);
+      const { tutorial, run, send } = at(index, table);
       run(wait);
       expect(tutorial.completed.peek()).toBe(false);
       send({ type: 'action', action, phase: 'down' });
@@ -214,10 +216,14 @@ describe('the tutorial', () => {
   });
   /** What each step points at, on the table: launcher, flippers, the ball on the flipper, the middle. */
   const THINGS: readonly Vec3[] = [[4.6, 0.3, 20.6], [-2.3, 0.3, 18.8], [1.6, 0.3, 18.8], [-4.2, 0.4, 12.4], [0, 0, 10]];
-  it.each([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const)('points at the thing of the step %i where it is seen in 3D, and a finger on it completes the step', (index, slide) => {
+  /** Where the first goal of the second table is: the dome of iron. */
+  const DOME: Vec3 = [-0.25, 0.5, 4.6];
+  it.each(everyTable([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const))('points at the thing of the step %i where it is seen in 3D, and a finger on it (%s) completes the step: %s', (index, slide, table) => {
+    const isOwn = index === 3 && table !== READY[0].value;
+    const thing = isOwn ? DOME : THINGS[index];
     const { target } = meta.tutorial![index];
     for (const free of [undefined, { x: -20, y: -60, width: 400, height: 760 }]) {
-      const { tutorial, run, send } = at(index);
+      const { tutorial, run, send } = at(index, table);
       const state = tutorial.session.state.peek();
       if (!('game' in state)) throw new Error('no game');
       const { game } = state;
@@ -227,7 +233,7 @@ describe('the tutorial', () => {
       r.record(game);
       const seen = game.target3d!(target!)!;
       const place: MutableVec3 = [0, 0, 0];
-      project(r.camera!, THINGS[index][0], THINGS[index][1], THINGS[index][2], place); // also beside the box of the game, on a tall screen
+      project(r.camera!, thing[0], thing[1], thing[2], place); // also beside the box of the game, on a tall screen
       expect(place[0]).toBeGreaterThan(seen.x);
       expect(place[0]).toBeLessThan(seen.x + seen.width);
       expect(place[1]).toBeGreaterThan(seen.y);
@@ -242,9 +248,25 @@ describe('the tutorial', () => {
       send({ type: 'pointer', phase: 'up', x, y: to, finger: 0 });
       if (slide !== 'none') send({ type: 'swipe', direction: slide });
       expect(run(3)).toBe(true);
-      // The flat view keeps the places of the step.
+      // The flat view keeps the places of the step, or has those of its table.
       game.view!.show('2d');
-      expect(game.target3d!(target!)).toBeNull();
+      const flat = game.target3d!(target!);
+      expect(flat === null).toBe(!isOwn);
+      if (flat) {
+        const [px, py] = [180 + 26 * DOME[0], 18 + 26 * DOME[2]];
+        expect(px > flat.x && px < flat.x + flat.width && py > flat.y && py < flat.y + flat.height).toBe(true);
+      }
+      tutorial.stop();
+    }
+  });
+  it.each(READY.map(({ value }) => value))('sends the waiting ball to the first goal however long the touch lasts: %s', (table) => {
+    for (const updates of [1, 2, 3, 4, 5, 6, 7, 9, 12, 20, 60]) {
+      const { tutorial, run, send } = at(3, table);
+      run(0.5);
+      send({ type: 'action', action: 'primary', phase: 'down' });
+      run((updates - 0.5) * STEP);
+      send({ type: 'action', action: 'primary', phase: 'up' });
+      expect(run(3), `${updates} updates`).toBe(true);
       tutorial.stop();
     }
   });

@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from '../../core/contract';
+import type { GameContext, GameModule, Outcome } from '../../core/contract';
 import { createTutorial } from '../../core/tutorial';
 import type { Session } from '../../core/session';
 import type { Pack } from '../../pwa/pack';
@@ -254,6 +254,29 @@ it('loads a part when the player chooses it, and starts the round once it is the
   await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
   await press('Rejouer');
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('explains the part that is chosen, and the first one while that part is not there', async () => {
+  const played: unknown[] = [];
+  loadGame.mockResolvedValue({ ...withStories, create: (ctx: GameContext) => {
+    if (ctx.prepared !== undefined || ctx.did) played.push(ctx.options.conte);
+    return module.create(ctx);
+  }, meta: { ...withStories.meta, tutorial: [{ text: 'Joue.', start: { prepared: 'un' }, action: 'up' }] } });
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  await press('Comment jouer');
+  await press('Fermer');
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Deux');
+  await until(() => expect(text()).toContain(fr.partNotHere));
+  await press('Comment jouer');
+  await press('Fermer');
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(canPlay()).toBe(true));
+  await press('Comment jouer');
+  expect(played).toEqual(['a', 'a', 'b']);
+  await press('Fermer');
 });
 
 it('tries a part again when the connection is back', async () => {

@@ -46,6 +46,8 @@ The page before a round shows the parts over the levels (`src/shell/PartChoice.t
 there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
 device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
 
+"Comment jouer" plays its steps on the part that is chosen, or on the first one while that part is not there.
+
 The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
 "Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
 when the connection is back. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
