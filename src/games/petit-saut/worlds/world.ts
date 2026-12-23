@@ -3,6 +3,7 @@ import type { Vec3 } from '../../../gl3d/types';
 import type { Paint } from '../art/model';
 import type { Rig, Twin } from '../art/twin';
 import type { Course, Kind } from '../rules';
+import type { TrapKind } from '../traps';
 import type { WorldId } from './ids';
 
 export interface WorldTexts {
@@ -12,6 +13,8 @@ export interface WorldTexts {
   record: string;
   /** Status for the row ahead: 38 characters at most. */
   ahead: { meadow: string; path: string; stream: string; special: string };
+  /** The same for the obstacles that only this world has. */
+  traps: Partial<Record<TrapKind, string>>;
   /** Names of the two chapters that only this world has: its rule, and the veil that hides the far rows. 24 characters at most. */
   chapters: { twist: string; veil: string };
   /** What the seed turns a hero into: 20 characters at most. */
@@ -90,6 +93,10 @@ export interface WorldData {
   gait?: number;
   /** What floats, `size` columns long. Its top is a quarter of a metre above the water. */
   float(size: number, dives: boolean): Prop;
+  /** What its own obstacles are made of. A jet, a wave and a gust are drawn by gl3d/hazards.ts. */
+  traps: Partial<Record<TrapKind, Prop>>;
+  /** Between two gates. */
+  wall?: Prop;
   /** Small things on free cells, never in the way: at most a hand high. */
   decor: readonly Prop[];
   /** Closes both sides of a meadow row, one metre wide. */

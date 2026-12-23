@@ -15,9 +15,11 @@ import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPRIGHT, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
+import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
+import { BRIM, LEAP, type Trap, type TrapKind } from './traps';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -112,6 +114,8 @@ interface Pictures {
   floats: Map<number, Painted>;
   decor: Painted[];
   behind: Painted[];
+  traps: Partial<Record<TrapKind, Painted>>;
+  wall: Painted | null;
   spring: Painted;
   lantern: Painted;
   kite: Painted;
@@ -148,6 +152,8 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
     floats,
     decor: data.decor.map((prop) => make(prop)),
     behind: data.behind.map((prop) => make(prop)),
+    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop)])),
+    wall: data.wall ? make(data.wall) : null,
     spring: make(data.spring),
     lantern: make(LANTERN),
     kite: pictureOf(KITE, 'right', tones.heroColor(RARE_PAINT), tones.shade),
@@ -380,6 +386,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       }
     }
     const cue = cueOf(lane, world.time);
+    if (lane.trap) drawTrap(lane.trap, index, y);
     for (const item of lane.items) {
       // What goes out on one side comes back on the other: its lamp is there before it.
       for (let turn = -1; turn <= 1; turn++) {
@@ -390,13 +397,105 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         if (item.cargo) {
           drawLamp(item, lane, x, feet, 1);
           shadow(x, feet + 5, item.size * CELL, 30);
-          if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
+          drawCue(item, x, feet, cue);
           drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
         } else {
           drawFloat(item, lane, x, feet, index);
+          drawCue(item, x, feet, cue);
+          if (lane.trap?.kind === 'cranes') for (let side = -1; side <= 1; side += 2) r.rect(x + side * 1.1 * CELL - 1.5, feet - 70, 3, 58, tones.bank);
         }
       }
     }
+    if (lane.trap?.kind === 'leaps') drawLeap(lane.trap, y);
+  };
+
+  const drawCue = (item: Item, x: number, feet: number, cue: number) => {
+    if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
+  };
+
+  /** The obstacles of this world, with the same warnings as in the scene. */
+  const drawTrap = (trap: Trap, index: number, y: number) => {
+    const { kind, cells, way } = trap;
+    const { time, hog } = world;
+    const { specks, ground } = tones;
+    const picture = pictures.traps[kind];
+    const feet = y - ROW_DEPTH / 2;
+    const [first] = cells;
+    const omen = first ? omenOf(trap, first.at, time) : 0;
+    const act = first ? actionOf(trap, first.at, time) : -1;
+    if (kind === 'gates') {
+      for (let column = 0; column < COLUMNS; column++) {
+        const cell = cells.find((one) => one.column === column);
+        const x = screenX(column);
+        if (!cell) {
+          drawSprite(r, pictures.wall!, x, feet);
+          continue;
+        }
+        const shut = actionOf(trap, cell.at, time);
+        const open = shut < 0 || (hog.row === index && Math.round(hog.x) === column);
+        const shiver = (open ? omenOf(trap, cell.at, time) > 0 : shut > 0.7) ? 1.5 * Math.sin(time * 22) : 0;
+        for (let side = -1; side <= 1; side += 2) r.rect(x + side * 18 - 2, feet - 34, 4, 36, tones.bank);
+        if (open) r.rect(x - 16 + shiver, feet - 28, 5, 34, tones.bankSide);
+        else drawSprite(r, picture!, x + shiver, feet, CUBE * 0.86);
+      }
+    } else if (kind === 'waves') {
+      const high = act < 0 ? 0 : 12 * Math.min(1, act * 6, (1 - act) * 3);
+      for (let i = 0; i < 5 && omen > 0; i++) r.rect(((i + 0.5 - omen / 2) * VIEW.width) / 5, y - 12 - 24 * omen, (VIEW.width / 5) * omen, 24 * omen, ground.stream.base, SOFT);
+      if (high > 0) {
+        r.rect(0, y - ROW_DEPTH - high, VIEW.width, ROW_DEPTH + high, ground.stream.base);
+        for (let i = 0; i < 9; i++) r.rect(i * CELL + (i % 2) * 12, y - 12 - (i % 3) * 12 - high, 24, 5, specks.drop);
+      }
+      for (let side = 0; side < 2; side++) {
+        const x = side ? VIEW.width - 8 : 4;
+        r.rect(x, y - 62, 4, 40, tones.bank);
+        r.rect(x - 3, y - 30 - 26 * Math.max(omen, act < 0 ? 0 : 1), 10, 7, specks.drop);
+      }
+    } else if (kind === 'gusts') {
+      for (let i = 0; i < 3; i++) drawArrow(r, (i + 0.5) * 3 * CELL, feet, way < 0 ? 'left' : 'right', ground.path.mark);
+      const long = act >= 0 ? 56 : 8 + 12 * omen;
+      for (let i = 0; i < 8 && (omen > 0 || act >= 0); i++) {
+        const along = (time * (act >= 0 ? 360 : 80) + i * 116) % VIEW.width;
+        r.rect((way < 0 ? VIEW.width - along : along) - long / 2, feet - 24 + (i % 4) * 10, long, 2.5, specks.dust);
+      }
+    } else if (kind === 'jets') {
+      for (const { column, at } of cells) {
+        const x = screenX(column);
+        const boil = omenOf(trap, at, time);
+        const spout = actionOf(trap, at, time);
+        drawSprite(r, picture!, x, feet);
+        for (let i = 0; i < 4 && boil > 0; i++) r.circle(x + ((i % 2) - 0.5) * 14, feet - 4 - ((time * 2.2 + i * 0.27) % 1) * 16 * (0.4 + boil), 2 + 4 * boil, specks.drop);
+        if (spout < 0) continue;
+        const high = 50 * Math.min(1, spout * 6, (1 - spout) * 3);
+        r.rect(x - 8, feet - high, 16, high, ground.stream.base);
+        r.rect(x - 16, feet - high - 5, 32, 11, specks.drop);
+      }
+    } else if (kind === 'rollers' || kind === 'slants') {
+      for (const { column, at } of cells) {
+        for (let step = -1; step <= 1; step++) r.rect(screenX(column - way * step * 0.33) - 10, feet - step * 14 - 4, 20, 8, ground.path.mark);
+        const past = (sinceStart(trap, at, time) - BRIM) / (trap.hot - 2 * BRIM);
+        const rolling = past >= 0 && past < 1;
+        const waits = trap.top ? omenOf(trap, at, time) : 0;
+        if (!rolling && waits === 0) continue;
+        const t = rolling ? past : 0;
+        const x = screenX(column + way * (t - 0.5)) + (rolling ? 0 : 1.5 * Math.sin(time * 24));
+        const foot = feet + (t - 0.5) * ROW_DEPTH;
+        shadow(x, foot + 4, 30, 16);
+        drawSprite(r, picture!, x, foot, CUBE * (rolling ? 1 : 0.4 + 0.6 * Math.min(1, waits * 3)));
+      }
+    }
+  };
+
+  /** Over what floats. */
+  const drawLeap = (trap: Trap, y: number) => {
+    const { cells, way, hot } = trap;
+    const [{ at }] = cells;
+    const feet = y - ROW_DEPTH / 2;
+    const omen = omenOf(trap, at, world.time);
+    for (let i = 0; i < cells.length && omen > 0; i++) r.circle(screenX(cells[i].column), feet - 4, (i === 0 ? 17 : 11) * omen, tones.specks.drop, WIDE);
+    const t = sinceStart(trap, at, world.time) / (hot + cells[LEAP.columns - 1].at - at);
+    if (t >= 1) return;
+    const x = screenX(cells[0].column - way * 0.6 + way * t * (LEAP.columns + 0.2));
+    drawSprite(r, pictures.traps.leaps!, x, feet - 34 * Math.sin(Math.PI * t), CUBE, -way * Math.cos(Math.PI * t) * 0.8);
   };
 
   const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
@@ -418,16 +517,23 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
   };
 
   const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
-    const left = item.dive ? item.dive.period - DIVE.under - sinceDive(item, world.time) : 9;
+    const left = untilDive(item, world.time);
+    const own = lane.trap && lane.trap.kind !== 'leaps' ? pictures.traps[lane.trap.kind] : undefined;
     const depth = depthOf(item, world.time);
     if (depth < 1) {
       const scale = 1 - SHRINK * depth;
       // It goes out with a back that dives.
       drawLamp(item, lane, x, feet, 1 - depth);
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
-      drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
+      if (own && lane.trap?.kind === 'bridges') {
+        // Both leaves go back to their ends.
+        const shiver = left > 0 && left < DIVE.warn ? Math.sin(world.time * 26) : 0;
+        for (let side = -1; side <= 1; side += 2) drawSprite(r, own, x + side * item.size * CELL * (0.25 + 0.2 * depth), feet + shiver, CUBE * (1 - 0.8 * depth));
+        return;
+      }
+      drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
-    if (left > DIVE.warn) return;
+    if (left > DIVE.warn || lane.trap?.kind === 'bridges') return;
     for (let bubble = 0; bubble < 6; bubble++) {
       const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
       r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, THIN);

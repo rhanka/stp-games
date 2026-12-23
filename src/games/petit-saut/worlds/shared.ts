@@ -1,6 +1,6 @@
 /** Things that every world has, and short ways to write a few shapes. */
 import type { Part } from '../art/model';
-import { stretch, type View } from '../art/voxels';
+import { mergeVoxels, readVoxels, stretch, type View } from '../art/voxels';
 import type { Prop } from './world';
 
 /** Colours known in every world: K lantern caps, L its paper, M its light. */
@@ -53,6 +53,23 @@ export const long = (from: number, to: number, size: number, rows: string, start
 export const lift = (rows: string, gap: number): string => {
   const drawing = rows.trim();
   return drawing + `\n${'.'.repeat(drawing.indexOf('\n') < 0 ? drawing.length : drawing.indexOf('\n'))}`.repeat(gap);
+};
+
+/** A thing written once, as cubes: in the soft look, its large blocks have round edges. */
+export const cubed = (shade: Prop['shade'], cubes: readonly View[]): Prop => ({
+  shade, cubes,
+  soft: mergeVoxels(readVoxels(cubes)).map((part): Part =>
+    part[0] === 'box' && Math.min(part[5], part[6], part[7]) > 0.2 ? ['box', part[1], part[2], part[3], part[4], part[5], part[6], part[7], 0.08] : part),
+});
+
+/** A ball that rolls, seven cubes wide: `rows` is one line of it, `end` the same line without its two ends. */
+export const ball = (line: string, end: string): Prop => {
+  const none = '.......';
+  return cubed([0.8, 0.8, 0.5], [
+    [0, 1, [end, line, line, line, line, line, end].join('\n')],
+    [2, 2, [none, end, line, line, line, end, none].join('\n')],
+    [3, 3, [none, none, end, end, end, none, none].join('\n')],
+  ]);
 };
 
 /** Places `count` things from one end of a cart to the other. */

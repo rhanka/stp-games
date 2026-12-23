@@ -1,6 +1,6 @@
 /** A village in the snow, at night: a cold moon, warm lamps and windows, sleds on the lanes, floes on the river, and ice. */
 import type { Part } from '../art/model';
-import { long, spread } from './shared';
+import { ball, long, spread } from './shared';
 import type { Prop, WorldData } from './world';
 
 const sled = (size: number, kind: 1 | 2 | 3): Prop => {
@@ -512,7 +512,7 @@ const bigFir: Prop = {
 
 export const village: WorldData = {
   id: 'village',
-  course: { ice: 0.35 },
+  course: { ice: 0.35, traps: ['rollers', 'gusts'] },
   texts: {
     fr: {
       name: 'Village sous la neige',
@@ -523,6 +523,7 @@ export const village: WorldData = {
         stream: 'Rivière devant : saute sur la glace.',
         special: 'Verglas devant : de côté, ça glisse !',
       },
+      traps: { rollers: 'Pente : gare aux boules de neige.', gusts: 'Rue du vent : il pousse d’une case.' },
       chapters: { twist: 'Tout en verglas', veil: 'Rafale de neige' },
       giant: 'Chouette géante',
       splash: 'Plouf ! Vite, une boisson chaude.',
@@ -537,6 +538,7 @@ export const village: WorldData = {
         stream: 'River ahead: hop onto a floe.',
         special: 'Ice ahead: a side step slides!',
       },
+      traps: { rollers: 'Slope: mind the snowballs.', gusts: 'Windy street: it pushes you one cell.' },
       chapters: { twist: 'All ice', veil: 'Snow flurry' },
       giant: 'Giant owl',
       splash: 'Splash! Quick, a warm drink.',
@@ -568,6 +570,7 @@ export const village: WorldData = {
   blocks: { 1: fir, 2: woodpile, 3: well },
   cart: sled,
   float: floe,
+  traps: { rollers: ball('wwWwwww', '.wwwWw.') },
   decor: [
     { shade: [0, 0, 0], soft: [['can', 'W', 0, 0.01, 0, 0.15, 0.05], ['can', 'W', 0.13, 0.01, 0.07, 0.08, 0.05]], cubes: [[0, 1, '.WWW.'], [0, 0, 'WWWWW']] },
     {

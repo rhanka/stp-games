@@ -1,6 +1,6 @@
 /** A harbour in the fresh light of the morning: cranes, containers, barges on the dock and belts that carry whoever stands on them. */
 import type { Part } from '../art/model';
-import { lift, long, spread, wheels } from './shared';
+import { cubed, lift, long, spread, wheels } from './shared';
 import type { Prop, WorldData } from './world';
 
 /** On wheels in a street, on a pallet when a belt carries it. */
@@ -410,7 +410,7 @@ const lighthouse: Prop = {
 
 export const port: WorldData = {
   id: 'port',
-  course: { belts: 0.45 },
+  course: { belts: 0.45, traps: ['waves', 'cranes'] },
   texts: {
     fr: {
       name: 'Port du matin',
@@ -421,6 +421,7 @@ export const port: WorldData = {
         stream: 'Bassin devant : saute sur une barge.',
         special: 'Tapis devant : il t’emporte !',
       },
+      traps: { waves: 'Cale : passe entre deux vagues.', cranes: 'Grue : monte, elle revient.' },
       chapters: { twist: 'Tapis roulants', veil: 'Brume du matin' },
       giant: 'Crabe géant',
       splash: 'Plouf ! Une mouette te salue.',
@@ -435,6 +436,7 @@ export const port: WorldData = {
         stream: 'Dock ahead: hop onto a barge.',
         special: 'Belt ahead: it carries you!',
       },
+      traps: { waves: 'Slipway: go between two waves.', cranes: 'Crane: step on, it comes back.' },
       chapters: { twist: 'Moving belts', veil: 'Morning mist' },
       giant: 'Giant crab',
       splash: 'Splash! A gull says hello.',
@@ -467,6 +469,16 @@ export const port: WorldData = {
   blocks: { 1: bollard, 2: crates, 3: barrels },
   cart,
   float: barge,
+  traps: {
+    cranes: cubed([2.5, 0.85, 0.1], [
+      long(0, 3, 2.5, `
+        cccccccccccc
+        SSSSSSSSSSSS`),
+      long(3, 3, 2.5, `
+        ynynynynynyn
+        SSSSSSSSSSSS`),
+    ]),
+  },
   decor: [
     { shade: [0, 0, 0], soft: [['can', 'e', 0, 0.02, 0, 0.15, 0.05], ['box', 'b', 0, 0.03, 0, 0.1, 0.05, 0.1]], cubes: [[0, 1, 'eee'], [0, 0, 'ebe']] },
     // A crab out for a walk.

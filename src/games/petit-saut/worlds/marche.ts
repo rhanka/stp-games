@@ -1,6 +1,6 @@
 /** A night market in the rain: warm paper lamps over dark wet stones, stalls that push their way back and forth, boats on the canal. */
 import type { Part } from '../art/model';
-import { lift, long, spread, wheels } from './shared';
+import { ball, cubed, lift, long, spread, wheels } from './shared';
 import type { Prop, WorldData } from './world';
 
 /** Stalls on wheels. Both ends are the same: they go back without turning round. */
@@ -314,7 +314,7 @@ const garland: Prop = {
 
 export const marche: WorldData = {
   id: 'marche',
-  course: { turns: 0.4 },
+  course: { turns: 0.4, traps: ['bridges', 'slants'] },
   texts: {
     fr: {
       name: 'Marché sous la pluie',
@@ -325,6 +325,7 @@ export const marche: WorldData = {
         stream: 'Canal devant : saute sur une barque.',
         special: 'Étals qui font demi-tour devant !',
       },
+      traps: { bridges: 'Pont-levis : attends qu’il descende.', slants: 'Rue en pente : les pastèques roulent.' },
       chapters: { twist: 'Demi-tours', veil: 'Grosse averse' },
       giant: 'Escargot géant',
       splash: 'Plouf ! De toute façon, il pleuvait.',
@@ -339,6 +340,7 @@ export const marche: WorldData = {
         stream: 'Canal ahead: hop onto a boat.',
         special: 'Stalls that turn back ahead!',
       },
+      traps: { bridges: 'Drawbridge: wait until it comes down.', slants: 'Sloping street: melons roll down.' },
       chapters: { twist: 'There and back', veil: 'Heavy shower' },
       giant: 'Giant snail',
       splash: 'Splash! It was raining anyway.',
@@ -362,11 +364,23 @@ export const marche: WorldData = {
   paint: {
     // Wood b, c, d, e; paper r and w, its light l; metal s; pots t and v; fruits o, g, y.
     b: 0x8a5344, c: 0xb87650, d: 0x3f2a42, e: 0xe0aa68, r: 0xe8503f, w: 0xffeed2, l: 0xffd06a, s: 0x9aa0c4, t: 0x2fa39a, v: 0xc65b86,
-    o: 0xff8f3a, g: 0x8fc84f, y: 0xffcf45, p: 0x6a4f8c, q: 0x4c5f98, h: 0xb58a74, k: 0x241a38,
+    o: 0xff8f3a, g: 0x8fc84f, y: 0xffcf45, p: 0x6a4f8c, q: 0x4c5f98, h: 0xb58a74, k: 0x241a38, G: 0x3f8a4a,
   },
   blocks: { 1: lamp, 2: baskets, 3: umbrella('v', 'w') },
   cart,
   float: boat,
+  traps: {
+    // One leaf out of two.
+    bridges: cubed([1.5, 0.8, 0.1], [
+      [0, 3, `
+        cbccbccbccbc
+        dddddddddddd`],
+      [3, 3, `
+        eeeeeeeeeeee
+        dddddddddddd`],
+    ]),
+    slants: ball('gGgGgGg', '.GgGgG.'),
+  },
   decor: [
     // A puddle that keeps the light of a lamp.
     { shade: [0, 0, 0], soft: [['can', 'q', 0, 0.008, 0, 0.33, 0.016], ['box', 'h', 0.05, 0.012, 0.04, 0.09, 0.012, 0.34], ['box', 'l', 0.05, 0.016, 0.02, 0.04, 0.012, 0.16]], cubes: [[0, 1, 'qqqq'], [1, 1, '.h..']] },

@@ -58,7 +58,8 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
           expect(-3 + item.size / 2).toBeLessThan(-0.5);
           expect(row.loop - 3 - item.size / 2).toBeGreaterThan(COLUMNS - 0.5);
           for (const other of row.items) {
-            if (other === item) continue;
+            // Leaves that do not move can touch: one walks from one to the next.
+            if (other === item || row.velocity === 0) continue;
             const apart = Math.abs(itemX(row, item, 0) - itemX(row, other, 0));
             expect(Math.min(apart, row.loop - apart)).toBeGreaterThan((item.size + other.size) / 2 + 1);
           }

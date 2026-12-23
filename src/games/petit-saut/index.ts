@@ -109,6 +109,7 @@ function create(ctx: GameContext): GameInstance {
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
+    if (ahead.kind !== 'meadow' && ahead.trap) return words.traps[ahead.trap.kind]!;
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 

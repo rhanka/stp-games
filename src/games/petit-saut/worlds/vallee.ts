@@ -1,6 +1,6 @@
 /** A valley from before the first garden, at the end of a pink day: ferns, eggs, big animals on the march, and backs that dive. */
 import type { Part } from '../art/model';
-import { lift, long, spread } from './shared';
+import { cubed, lift, long, spread } from './shared';
 import type { Prop, WorldData } from './world';
 
 /** Four short legs under a body of `size` columns. */
@@ -344,7 +344,7 @@ const volcano: Prop = {
 
 export const vallee: WorldData = {
   id: 'vallee',
-  course: { dives: 0.5 },
+  course: { dives: 0.5, traps: ['jets', 'leaps'] },
   texts: {
     fr: {
       name: 'Vallée d’avant',
@@ -355,6 +355,7 @@ export const vallee: WorldData = {
         stream: 'Rivière devant : saute sur un tronc.',
         special: 'Dos qui plongent : guette les bulles.',
       },
+      traps: { jets: 'Geysers : évite le trou qui bout.', leaps: 'Rivière : un poisson va bondir.' },
       chapters: { twist: 'Dos qui plongent', veil: 'Poussière du volcan' },
       giant: 'Long-cou géant',
       splash: 'Plouf ! Les nageurs te font signe.',
@@ -369,6 +370,7 @@ export const vallee: WorldData = {
         stream: 'River ahead: hop onto a trunk.',
         special: 'Diving backs ahead: watch for bubbles.',
       },
+      traps: { jets: 'Geysers: avoid the hole that boils.', leaps: 'River: a fish is about to leap.' },
       chapters: { twist: 'Diving backs', veil: 'Volcano dust' },
       giant: 'Giant long-neck',
       splash: 'Splash! The swimmers wave at you.',
@@ -398,6 +400,26 @@ export const vallee: WorldData = {
   cart: walker,
   gait: 0.06,
   float,
+  traps: {
+    jets: cubed([0, 0, 0], [[0, 3, '.sssss.'], [0, 2, 'sSSSSSs'], [0, 1, 'sSkkkSs']]),
+    leaps: cubed([0.9, 0.4, 0.3], [
+      [0, 1, `
+        ...oo....
+        O.oooooo.
+        OOooooooo
+        O.wwwwww.`],
+      [0, 0, `
+        ..zzzz...
+        .........
+        .........
+        .........
+        .........`],
+      [1, 1, `
+        ......k..
+        .........
+        .........`],
+    ]),
+  },
   decor: [
     {
       shade: [0, 0, 0],
