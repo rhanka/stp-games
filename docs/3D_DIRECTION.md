@@ -303,7 +303,7 @@ it. A game not adapted yet keeps its box, centred in `free`, and the renderer wi
 A device starts on high, or on the level it kept (`stp-games.3d-quality`, on the device only). The arrival of the camera is the test: average of 30 frames above 19 ms, one
 level down. Later, 45 frames in a row above 20 ms: one level down. Never up during a round; at the start of a round, one level up if the last round stayed under 17.5 ms and a day
 has passed. High and medium look alike at arm's length (r); low keeps colours, light and backdrop. **Reduced motion** changes no quality: same light and shadows, no dust, no wind,
-no halo that pulses, no camera that moves by itself.
+no halo that pulses, no camera that moves by itself. A game of fast action has its own steps and never accepts 30 pictures per second: [3D_GAMES.md](3D_GAMES.md).
 
 **Budget of a frame:** 60,000 triangles, 100,000 at most, twice that when the shadow map is drawn again; 40 draw calls, 80 at most; script 4 ms; graphics 10 ms. The two pictures have
 61,000 and 111,000 triangles, trees outside the picture included.
