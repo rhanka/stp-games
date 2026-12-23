@@ -202,13 +202,12 @@ it('invites at the end of a round only, without taking the focus, and once per v
   expect(buttons()).toEqual(['Rejouer', 'Options']);
 });
 
-it('gives the invitation no touch for its first 0.7 s, in its place', async () => {
+it('shows the invitation at once, in its place', async () => {
   await show(round('guard', 'ended'));
   const [invitation] = all('div').filter((element) => element.getAttribute('class') === 'rating-invitation');
   expect(all('button', invitation).map((button) => button.textContent)).toContain(fr.noThanks);
-  // Hidden, not absent: a hidden element takes no touch and keeps its place. The e2e tests do not tap that early.
-  expect(css).toMatch(/\.rating-invitation \{\s*animation: rating-invitation 700ms step-end;\s*\}/);
-  expect(css).toMatch(/@keyframes rating-invitation \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/);
+  // Nothing hides it at first: the keyboard and the screen readers use it at once. settle.ts holds the late presses back.
+  expect(css).not.toContain('visibility: hidden');
 });
 
 it('never invites again after a dismissal, on a later visit either', async () => {

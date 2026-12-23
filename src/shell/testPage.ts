@@ -127,6 +127,29 @@ export function choose(label: string) {
 }
 
 export const click = (element: FakeElement) => element.dispatchEvent(new Event('click'));
+
+/** An event of the page with its own time, as the finger gives it. It goes through `window` first, then to the element. */
+function send(element: FakeElement, type: string, timeStamp: number, detail: number) {
+  let stopped = false;
+  const event = Object.defineProperties(new Event(type, { cancelable: true }), {
+    timeStamp: { value: timeStamp },
+    target: { value: element },
+    detail: { value: detail },
+    pointerId: { value: 1 },
+    stopImmediatePropagation: { value: () => { stopped = true; } },
+  });
+  window.dispatchEvent(event);
+  if (type === 'click' && !stopped) click(element);
+}
+/** Presses with a finger at `began` and leaves at `ended`, in milliseconds of `performance.now()`. */
+export function tap(element: FakeElement, began = performance.now(), ended = began) {
+  send(element, 'pointerdown', began, 0);
+  send(element, 'pointerup', ended, 0);
+  send(element, 'click', ended, 1);
+}
+/** What a key or a screen reader does on a button. */
+export const activate = (element: FakeElement) => send(element, 'click', performance.now(), 0);
+
 export const submit = (index = 0) => all('form')[index].dispatchEvent(new Event('submit', { cancelable: true }));
 
 /** Replaces the globals of a browser. Call it before importing a component. */
