@@ -131,7 +131,7 @@ export const fr: Texts = {
   minute: (seconds) => `Encore ${seconds} seconde${seconds > 1 ? 's' : ''} de géant.`,
   timeUp: 'La minute est finie.',
   seed: 'La graine te fait grandir : les jouets s’envolent !',
-  giantHint: 'Une minute de géant : fais voler le plus de jouets !',
+  giantHint: 'Une minute de géant : fais voler les jouets !',
   games: { balade: 'Balade', geant: 'Géant' },
   minuteOver: ({ record, opened, next }) => [
     'Quelle minute ! Tout s’est reposé en douceur.',
@@ -243,7 +243,7 @@ export const en: Texts = {
   minute: (seconds) => `Giant for ${seconds} more second${seconds > 1 ? 's' : ''}.`,
   timeUp: 'The minute is over.',
   seed: 'The seed makes you grow: the toys fly away!',
-  giantHint: 'One minute as a giant: make as many toys fly as you can!',
+  giantHint: 'One minute as a giant: make the toys fly!',
   games: { balade: 'Stroll', geant: 'Giant' },
   minuteOver: ({ record, opened, next }) => [
     'What a minute! Everything landed softly.',
