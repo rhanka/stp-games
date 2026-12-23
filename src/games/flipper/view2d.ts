@@ -349,7 +349,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
       // A ball rolls under the glass; where it has no room, the ramp is full.
-      const [full, glass] = [withAlpha(mix(look.ramp, look.ink, 0.3), 0.9), withAlpha(look.ramp, 0.35)];
+      const [full, glass] = [withAlpha(mix(look.ramp, look.ink, 0.3), 0.9), withAlpha(look.ramp, 0.5)];
       for (let i = 0; ramp && i + 1 < left.length; i++) {
         quad(left[i][0], left[i][1], left[i + 1][0], left[i + 1][1], right[i + 1][0], right[i + 1][1], right[i][0], right[i][1], i + 1 < rail.sides[0].length ? full : glass);
       }
