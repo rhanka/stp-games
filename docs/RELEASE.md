@@ -19,6 +19,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.5.0` on that commit, does the same.
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
 
+Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
 A branch that waits for others has no number yet: it leaves `package.json` as it is and writes its three lines in `docs/releases/next-<name>.md`, under the same rules: the id of a new game, a directory of `src/shell/` such as `sound`, or another name when the first line names the game that changes. The one who delivers it gives the number to both: step 2 renames the file.
 Several games can also be merged first, and released together by one last pull request with the version and its three lines: the browser then plays the witness only.
@@ -143,5 +144,5 @@ your domain allows. Installed players get a changed header with the next version
 
 - **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
   games deletes the large games of the device, never the results.
-- **Repository**: revert on `main` and publish a higher version. Never move a tag or replace a file of a release.
+- **Repository**: revert on `main` and publish a new version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
