@@ -13,7 +13,9 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
 | `pickRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
-| `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `projectBadge`, `nearSide`, `drawBoard`, `drawTable`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `createOpenSpots`, `projectBadge`, `projectLabel`, `firstSides`, `followSides`, `drawBoard`, `drawTable`, `drawArc`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `seatColors`, `createArc`, `drawHelp` | `../../gl3d/board/seat` |
+| `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
@@ -23,6 +25,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - Arrows and the physical W, A, S, D keys (Z, Q, S, D on AZERTY) send the four directions. Enter and Space send `primary`.
   Backspace, X and the right mouse button send `secondary`. Key auto-repeat is filtered out.
 - Escape and P belong to the shell (pause).
+- In a game with a `view`, while its scene can be shown, some inputs go to `view.turn` and never to `input`: two fingers, Shift with a
+  direction, Home (base view) and V (2D or 3D). A second finger first sends `cancel` for the first one.
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
@@ -152,6 +156,7 @@ input(event) {
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
 - A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
   and puts its scene in `view3d.ts`. The browser check plays both. When 3D cannot start, the shell creates the game again in 2D.
+  With a `view` in the instance, the player changes inside the round, and a failure of 3D keeps the round: see "Turning around a board".
 
 ```ts
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -163,7 +168,7 @@ r3.stats();          // { drawCalls, triangles, instances }
 
 ## Board games in 3D
 
-`src/gl3d/board/` holds what board games share; `src/games/echecs/` is the full example. One square is one metre, and squares are
+`src/gl3d/board/` holds what board games share; `src/games/echecs/` is the full example, and `src/games/dames/` the one with discs. One square is one metre, and squares are
 numbered `row * columns + column`.
 
 ```text
@@ -176,22 +181,22 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
   one action together to its `BoardListener`s, in both views: the same round gives the same events in 2D and in 3D.
 - **Words of one game** go in `noted`: `{ type: 'noted', what: 'checked', at, hops: true }` in Échecs. The shared layer never reads `what`.
 - **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
-  keeps its `yaw` when it moves; the third argument of `createPlayback` gives the first one, for instance half a turn for one side.
+  keeps its `yaw` when it moves; `yawOf`, in the third argument of `createPlayback`, gives the first one, for instance half a turn for one side.
 - **Order matters**: put a `captured` before the `moved` that takes it, so that it leaves while the other piece arrives. A
   `captured` after the last `moved` leaves at the end. It tips over and rolls off the board, on the
   side with fewer pieces. Two `moved` of one piece follow each other; those of two pieces overlap.
 - **Playback** (`playback.ts`) starts from the first board, then needs only events. `pieces` is what to draw now, `settled` the end of
   every animation: draw that one with reduced motion. Actions wait for each other, faster when several wait.
-  A move is an arc of about half a second, with a small rebound; `drawDust` shows the `dust` of a pose.
+  A move is an arc of about half a second, longer with the distance (`travelTime`), with a small rebound. `jump` sets its height; `drawDust` shows the `dust` of a pose.
   A `promoted` starts when its move lands, and a check `hops` once the new piece shows: less than 0.9 s in all.
   Call `settle()` when the player touches the board: an animation never blocks an input. Keep `outcome` null while `busy`.
   With reduced motion, call `settle()` in `update` too, so that the clock of the game does not wait for movements nobody sees.
-- **Camera**: `createSeatedCamera(view, size, { fit, back, arrives })` shows the board in perspective, as from a chair: 54 degrees above
+- **Camera**: `createSeatedCamera(view, size, { fit, back, arrives, flat, pitch, converge, tallest })` shows the board in perspective, as from a chair: 54 degrees above
   the horizon, a field of view of 40 degrees, the far edge at 0.75 of the near one, which takes the width of `fit`. For 8 columns at
   360 px, squares go from 38 x 35 CSS px in front to 29 x 22 at the back. `arrives` starts from above and sits down in 0.8 s.
-  `createBoardCamera(view, size, area, back)` looks from higher, with parallel lines: every square is 41 x 34. Échecs offers both with
-  its option `camera`. `face(back, dt)` turns the board to the other player; the touch stays right while it turns. Do not call it
-  between the `down` and the `up` of a pointer: the finger would end on another square.
+  `createBoardCamera(view, size, { fit, back, flat })` looks from higher, with parallel lines: every square is 41 x 34. Échecs offers both with
+  its option `camera`. `face(back)` gives the board to the other player, and `update(dt, reducedMotion)` moves the camera. Do not call `update`
+  while a touch of the game is down: the finger would end on another square. Keep 44 units under `fit` for the arc.
 - **Touch**: `pickSquare` sends a ray under the finger: it meets the pieces first, exactly as they are drawn, then the board, and the
   nearest useful one wins. `pieces.solidAt` gives their volume: make it once per piece with `createSolid(draw)` (`gl3d/solid.ts`), from the
   function that draws it; `liftAt` tells how high a chosen piece is held. So a head means its own piece, never a move to the square behind, and an idle piece lets the touch through. With nothing
@@ -204,7 +209,25 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
   colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
   draw the piece with its foot on the origin, inside a radius of 0.32, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
-  while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
+  while the board turns. For the coordinates, keep the result of `firstSides`, let `followSides` change it, and write at `projectLabel`.
+
+### Turning around a board
+
+Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a browser.
+
+- **Input**: give each event to `camera.input(event, isFree)` first, and stop there when it returns true. The view takes a finger that starts
+  where `isFree` is true, once it has moved by 8 units, and keeps it until it leaves, also outside the canvas. A shorter gesture is a tap for
+  the game, however slow. `isFree` must be false on a button, on a piece that can be dragged and near a useful square.
+- **View**: `shown` and `moved` are the signals of `GameView`; `turn` takes two fingers and keys; `reset` comes back; `show` changes the view.
+- **Change of view**: with `flat`, the place of the 2D board, the camera rises and flattens until its squares lie exactly on it, in half a second.
+  `depth` goes from 1 to 0: give `1 - depth` and `home` to `pushPiece`, and tall pieces lie down; a disc needs neither. `ink` is the opacity of the 2D drawing over the scene.
+  The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. Call `endChange` before
+  the `outcome`, because `update` stops there.
+- **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
+- **Marks**: `createOpenSpots` gives `findOpenSpot` for each square and lets a mark glide while the board turns.
+- **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
+- **Reduced motion**: every goal is reached in one `update`, and nothing glides.
+- **Tests**: check `pickSquare` against the drawn shapes at several angles, as `src/games/dames/view3d.test.ts` does.
 
 ## Browser check
 
