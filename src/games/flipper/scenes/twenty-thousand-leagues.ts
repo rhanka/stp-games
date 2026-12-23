@@ -227,14 +227,14 @@ const FOREST = [
 
 const BED = (x: number, z: number) => -0.25 + 0.14 * Math.sin(x * 0.9 + z * 0.6) + 0.1 * Math.sin(z * 1.7 - x * 0.4) - 0.13 * Math.max(0, 1.5 - z) ** 1.25;
 /** The sea floor around the table, and what lies there: ruins on the left, a wreck and its garden on the right. */
-function bed(w: Pen) {
+function bed(w: Pen, dive = 0) {
   const rows = between(32, -15, [34, 22, 14][w.cut]);
   const wide = w.cut ? across(w.cut > 1 ? 12 : 20) : [-46, -36, ...between(-29, -5.4, 15), ...between(-4.8, 4.8, 8), ...between(5.4, 29, 15), 36, 46];
   // Sand near the table, the blue of the depths away from it: each square has its colour.
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < wide.length; i++) {
     const [x, z] = [(wide[i] + wide[i + 1]) / 2, (rows[j] + rows[j + 1]) / 2];
     if (!w.cut && Math.abs(x) < 5 && z < 21.8 && (z > 5 || Math.hypot(x, z - 5) < 5.2)) continue;
-    w.use('earth', blend(SAND, w.cut > 1 && z < 2 ? FAR : ABYSS, 0.9 * smooth((Math.hypot(x, (z - 10) * 0.8) - 5) / 17)), 2);
+    w.use('earth', blend(blend(SAND, w.cut > 1 && z < 2 ? FAR : ABYSS, 0.9 * smooth((Math.hypot(x, (z - 10) * 0.8) - 5) / 17)), hex('0c3a5c'), dive), 2);
     w.mesh(field([wide[i], wide[i + 1]], [rows[j], rows[j + 1]], BED, () => true));
   }
   if (w.cut) return;
@@ -559,6 +559,8 @@ export function twentyThousandLeagues(world: World): Scenery {
     fish: model('fish', fishOf),
     kelp: model('kelp', kelp),
     clear: model('clear water', water('d9f5e6', '2f97a2')), dark: model('dark water', water('3f9fae', '0b3a56')),
+    // Without the lights of the scene, the sand itself has the blue of the deep.
+    shallow: model('clear sand', (w) => bed(w)), sunk: model('dark sand', (w) => bed(w, 0.62)),
     needle: model('needle', (w) => {
       w.use('enamel', 'd8361f', 1);
       w.slab([[0.84, 0], [0, 0.085], [-0.3, 0], [0, -0.085]], 0.03, 0.03, 0.01);
@@ -610,7 +612,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       }
     },
     still(w) {
-      bed(w);
+      if (w.cut < 2) bed(w);
       // The frame of a ship: iron ribs with their rivets.
       const rib = (x: number, z: number, turn: number) => w.at(x, 0, z, () => {
         w.use('brass', COPPER, x + z);
@@ -676,7 +678,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       const knocked = view.left('plates') === 0 || view.step > 0 || told >= 0 ? 1 : 0;
 
       const plain = r.level === 'plain';
-      if (plain) (deep > 0.5 ? show.dark : show.clear)(r);
+      if (plain) for (const part of deep > 0.5 ? [show.dark, show.sunk] : [show.clear, show.shallow]) part(r);
       // Light that falls from the surface; it turns with the sea at the end.
       shafts ??= rays();
       const [wild, squall] = [since(view, 2), smooth(since(view, 2) / 2)];
