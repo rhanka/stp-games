@@ -154,14 +154,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 117.0 |
+| Page, with its scripts, styles and two fonts | 117.1 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 24.3 |
-| All the games, with these scripts and the 3D part once | 489.2 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
+| All the games, with these scripts and the 3D part once | 497.4 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -189,10 +189,10 @@ The games below are without the 3D part.
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.1 |
 | mot-mystere | 32.5 | 29.0 |
-| paires | 30.6 | 13.9 |
+| paires | 31.4 | 11.3 |
 | petit-saut | 67.0, for a limit of 80 | 65.6 |
 | reversi | 24.4 | 7.8 |
 | serpent | 7.9 | 5.0 |
-| solitaire | 13.5 | 10.6 |
+| solitaire | 39.1 | 18.0 |
 | sudoku | 14.6 | 11.7 |
 | verger | 18.1 | 15.6 |

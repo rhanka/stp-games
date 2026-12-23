@@ -95,7 +95,7 @@ export function drawOpen(r3: Renderer3D, shape: CardShape, faceId: string): void
     pen.rect(-47.5, -62.5, 95, 125, PAPER, { radius: 8.5 });
     pen.rect(-43.5, -58.5, 87, 117, LINE, { radius: 6, stroke: 1 });
     drawFace(pen, faceId, 0, -14, 54);
-    pen.word(name, 0, 45, Math.min(NAME, NAME_WIDTH / pen.measure(name, 1)), FACE_THEME.text, PAPER);
+    pen.word(name, 0, 45, Math.min(NAME, NAME_WIDTH / pen.measure(name, 1)), FACE_THEME.text);
   });
 }
 

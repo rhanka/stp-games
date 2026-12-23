@@ -23,8 +23,12 @@ export function groundAt({ views }: Camera, x: number, y: number, height: number
   return true;
 }
 
-/** Index of the card that is seen at `x`, `y`, the nearest to the eye, or -1. The thickness does not count: the edges are thin. */
-export function cardAt({ views }: Camera, { width, length }: CardShape, count: number, poseOf: (index: number) => Readonly<CardPose>, x: number, y: number): number {
+/**
+ * Index of the card that is seen at `x`, `y`, the nearest to the eye, or -1. The side that the eye sees is touched; the edges do not count, they
+ * are thin. `spot` takes the place on the card, from 0 to 1 from its far left corner when its face is up.
+ */
+export function cardAt({ views }: Camera, { width, length, thickness }: CardShape, count: number, poseOf: (index: number) => Readonly<CardPose>, x: number, y: number,
+  spot?: { u: number; v: number }): number {
   let found = -1;
   let nearest = Infinity;
   for (let i = 0; i < count; i++) {
@@ -38,9 +42,11 @@ export function cardAt({ views }: Camera, { width, length }: CardShape, count: n
       back(v, 1, 2, pose.tilt);
       back(v, 0, 1, pose.turn);
     }
-    const at = -start[1] / along[1];
+    const at = ((Math.sign(start[1]) * thickness) / 2 - start[1]) / along[1];
     if (!(at >= 0 && at < nearest)) continue;
-    if (Math.abs(start[0] + along[0] * at) > (width * pose.wide) / 2 || Math.abs(start[2] + along[2] * at) > (length * pose.long) / 2) continue;
+    const [u, v] = [(start[0] + along[0] * at) / (width * pose.wide), (start[2] + along[2] * at) / (length * pose.long)];
+    if (Math.abs(u) > 0.5 || Math.abs(v) > 0.5) continue;
+    if (spot) [spot.u, spot.v] = [u + 0.5, v + 0.5];
     found = i;
     nearest = at;
   }
