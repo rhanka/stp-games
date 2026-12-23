@@ -10,10 +10,13 @@ import type { PlayFullRound } from './play';
 const directory = join(import.meta.dirname, '../src/games');
 const ids = readdirSync(directory).filter((id) => existsSync(join(directory, id, 'index.ts'))).sort();
 
+/** Games that no list shows: they open by their address only. */
+const drafts = new Set<string>();
 /** For each game with an option `vue`, the labels of the views that are not its default. */
 const otherViews = new Map<string, string[]>();
 for (const id of ids) {
   const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
+  if (meta.draft) drafts.add(id);
   const views = meta.options?.find((option) => option.id === 'vue');
   if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
 }
@@ -28,7 +31,7 @@ async function playable(driver: Driver) {
   // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
   // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
   test.setTimeout(60_000 + 2 * driver.effectLimit);
-  await driver.openFromCatalogue();
+  await driver.open(drafts);
   await driver.start();
   await driver.expectDrawn();
   await driver.expectNoOverflow('round');
@@ -54,7 +57,7 @@ test('the catalogue lists every game', async ({ page }) => {
   const cards = page.locator('a.card');
   await expect(cards.first()).toBeVisible();
   const links = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));
-  expect(links.sort()).toEqual(ids.map((id) => `#/jeu/${id}`));
+  expect(links.sort()).toEqual(ids.filter((id) => !drafts.has(id)).map((id) => `#/jeu/${id}`));
 });
 
 // When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
@@ -98,7 +101,7 @@ test.describe('full round', () => {
   for (const [id, play] of fullRounds) {
     test(id, async ({ page }) => {
       const driver = new Driver(page, 'phone', id);
-      await driver.openFromCatalogue();
+      await driver.open(drafts);
       await play({
         page,
         status: driver.status,

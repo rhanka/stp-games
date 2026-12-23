@@ -34,6 +34,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
+  draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 

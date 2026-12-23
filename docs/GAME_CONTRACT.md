@@ -45,6 +45,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   fingers?: 2;                      // a second finger plays too; one is always enough
+  draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -129,6 +130,8 @@ Batched 2D in logical units, origin top left: `clear`, `rect` (optional corner r
 `opacity` applies to the calls that follow, until the end of the frame.
 It handles device pixel ratio, resize and WebGL context loss.
 Games take colours from `r.theme`; a colour must never be the only way to tell two pieces apart.
+One exception: *Dégringolade !* keeps a palette of its own, the same in both themes, because its town is made of bright colours.
+Its texts and its buttons still come from the theme.
 
 ## Shell and rounds
 

@@ -81,6 +81,15 @@ export class Driver {
     this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
 
+  /** The page of the game, from its card or, for a draft, by its address. */
+  async open(drafts: ReadonlySet<string>) {
+    if (!drafts.has(this.id)) return this.openFromCatalogue();
+    await this.page.goto(`./#/jeu/${this.id}`);
+    await expect(this.button('Jouer')).toBeVisible();
+    await this.expectNoOverflow('game page');
+    if (this.view) await this.choose(this.view);
+  }
+
   /** Opens the catalogue, then the page of the game from its card. */
   async openFromCatalogue() {
     await this.page.goto('./');

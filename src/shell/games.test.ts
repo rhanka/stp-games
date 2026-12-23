@@ -48,7 +48,8 @@ for (const [path, module] of Object.entries(modules)) {
       expect(new Set(own).size).toBe(own.length);
     });
 
-    it('has a picture that is always the same, inside its view', () => {
+    // A draft has no card: its picture comes with its last step.
+    it.skipIf(meta.draft)('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
         expect(showsScene(game), 'the pictures are drawn in 2D').toBe(false);

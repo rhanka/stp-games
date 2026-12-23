@@ -96,7 +96,7 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
       <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
       <h1>{meta.title}</h1>
       <p class="lead">{meta.summary}</p>
-      <GameIntro module={module} />
+      {!meta.draft && <GameIntro module={module} />}
       {rules.minutes.limited.value && <MinutesLeft />}
       {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
       {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}

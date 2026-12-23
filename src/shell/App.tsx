@@ -72,10 +72,12 @@ function Catalogue({ games, version }: AppProps) {
 
 export function App({ games, version }: AppProps) {
   const current = route.value;
-  if (current.page === 'catalogue') return <Catalogue games={games} version={version} />;
+  /** A draft opens by its address only. */
+  const listed = games.filter(({ meta }) => !meta.draft);
+  if (current.page === 'catalogue') return <Catalogue games={listed} version={version} />;
   if (current.page === 'parents') return <ParentsPage />;
   const module = games.find((game) => game.meta.id === current.id);
-  if (module) return <GamePage key={module.meta.id} module={module} games={games} />;
+  if (module) return <GamePage key={module.meta.id} module={module} games={listed} />;
   return (
     <main class="page">
       <h1>Jeu introuvable</h1>

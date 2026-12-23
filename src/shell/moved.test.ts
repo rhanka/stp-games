@@ -77,7 +77,22 @@ it('shows the announcement above the list of games', async () => {
   const list = parts.findIndex(({ type }) => type === Shelf);
   expect(notice).toBeGreaterThan(-1);
   expect(list).toBeGreaterThan(notice);
-  expect(parts[list].props.games).toBe(games);
+  expect(parts[list].props.games).toEqual(games);
+});
+
+it('opens a draft by its address, and names it nowhere else', async () => {
+  const { App, GamePage, route } = await open(undefined);
+  const { Shelf } = await import('./catalogue/Shelf');
+  const [ready, draft] = [{ meta: { id: 'a-game' } }, { meta: { id: 'a-draft', draft: true } }] as GameModule[];
+  const games = [ready, draft];
+  const catalogue = App({ games }) as VNode;
+  const page = (catalogue.type as FunctionComponent)(catalogue.props) as VNode<{ children: ComponentChildren[] }>;
+  const shelf = page.props.children.find((child) => isValidElement(child) && child.type === Shelf) as VNode<Record<string, unknown>>;
+  expect(shelf.props.games).toEqual([ready]); // the search, the counts and the sorts all read this list
+  route.value = { page: 'game', id: 'a-draft' };
+  const own = App({ games });
+  expect(own.type).toBe(GamePage);
+  expect(own.props).toEqual({ module: draft, games: [ready] }); // the page of the play limits suggests from this one
 });
 
 it('shows the version at the bottom of the catalogue', async () => {
