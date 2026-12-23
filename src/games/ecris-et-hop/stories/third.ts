@@ -89,7 +89,7 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
           add(LUNA, x, -0.4 - up * 0.8, lift, 0.95, fret(3, 0.1));
           for (let i = 0; i < 4 && got < 0.8; i++) add(DOT.white, 0.8 + i * 0.45, 0.35, 0.1 + (arc(part(got, 0.1, 0.8)) * (1 + (i % 2) * 0.4)), 0.15);
           if (how === 'net') give(x + 0.35, 0.2, -0.2 + up * 0.7, 1, arc(up) * 0.5);
-          else if (how === 'rope') give(x, -1.3, lift + 1.1, 0.8);
+          else if (how === 'rope') give(x, -0.3 - up * 0.8, lift - 0.15, 1.3);
           else if (how === 'rocket') give(x - 0.8, 0.2 - up * 0.9, lift - 0.1, 0.9);
           else give(0.7, -0.5, up * 0.2, 1.4 + up * 0.35);
           if (how === 'rocket' && up > 0 && up < 1) for (let i = 0; i < 4; i++) add(DOT.white, x - 0.3 + i * 0.2, 0.1, lift - 0.9 - (i % 2) * 0.2, 0.3);
@@ -223,7 +223,7 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
           // The balloons keep away from it, then come close.
           for (let i = 0; i < 6; i++) if (i || pop <= 0) add(BALLOONS[i % 3], 0.65 + i * 0.45, -1 + (i % 2) * 0.3, 2.15 - near * (0.5 + (i % 2) * 0.2) + sway(2, 0.07, i) + (got < 0 ? bounce(5, 0.1, i) : 0), 0.7);
           add(HEDGEHOG, 1.7, -0.2, joy(0.2), 1.05, fret(3, 0.03), 1, end > 0.5 ? 0.85 : 1);
-          if (how === 'coat') give(1.9, 0.02, 0.1 + joy(0.2), 0.95, 0, end < 0 ? 0 : 1);
+          if (how === 'coat') give(1.9, 0.02, 0.1 + joy(0.2), 0.95);
           else if (how === 'sponge') give(1.9, 0, 0.7 + joy(0.2));
           else if (how) {
             give(0.35, 0.5, 0, 0.6);
