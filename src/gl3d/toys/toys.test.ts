@@ -6,8 +6,8 @@ import sheet from '../../shell/theme/games.css?raw';
 import { moodOf, shade } from '../moods';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3, Renderer3D } from '../types';
-import { createRoom, createRoomOf, FOCUS, MARK, MATTER, PIECES } from './paints';
-import { createTableCamera, drawButton, drawFlatPlanks, drawHand, drawTable, layOn, settingOf } from './table';
+import { createRoom, createRoomOf, FOCUS, MARK, MATTER } from './paints';
+import { createTableCamera, drawButton, drawHand, drawTable, layOn, settingOf } from './table';
 import { ball, block, cone, createToy, drawFlatToy, drawToy, eye, rod, wheel } from './toy';
 
 const VIEW = { width: 336, height: 494 };
@@ -70,14 +70,10 @@ describe('toys', () => {
 describe('room', () => {
   it('keeps the lacquer of the toys, and changes the light: ink stays readable on what is written on, in both', () => {
     for (const theme of [testTheme, darkTestTheme]) {
-      const { ink, quietInk, paper, paints, look, pieces } = createRoom(theme, setting);
+      const { ink, quietInk, paper, paints, look } = createRoom(theme, setting);
       expect(paints).toEqual(room.paints);
       expect(contrast(ink, paper)).toBeGreaterThan(7);
       expect(contrast(quietInk, paper)).toBeGreaterThan(4.5);
-      for (const { ready, flat } of Object.values(pieces)) {
-        expect(contrast(ready.ink, ready.face)).toBeGreaterThan(7);
-        expect(contrast(flat.ink, flat.face)).toBeGreaterThan(4.5);
-      }
       // The figures over a thing that lies on the table: the ergonomics checker does not see what is behind them.
       for (const lit of [1, 0]) {
         for (const paint of ['cream', 'white'] as const) {
@@ -88,18 +84,9 @@ describe('room', () => {
     }
   });
 
-  it('has the pieces of the page', () => {
-    const [day, evening] = ['light', 'dark'].map((word) => (name: string) => {
-      const found = [...sheet.matchAll(new RegExp(`--st-semantic-game-${name}: (#[0-9a-f]{6})`, 'g'))].map(([, value]) => value);
-      return word === 'light' ? found[0] : found.at(-1);
-    });
+  it('marks with the colours of the page', () => {
+    const day = (name: string) => new RegExp(`--st-semantic-game-${name}: (#[0-9a-f]{6})`).exec(sheet)?.[1];
     const hex = (color: Color) => `#${color.slice(0, 3).map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`;
-    for (const [set, value] of [[PIECES.day, day], [PIECES.evening, evening]] as const) {
-      for (const piece of ['ivory', 'brass'] as const) {
-        for (const part of ['light', 'dark', 'edge'] as const) expect(hex(set[piece][part])).toBe(value(`${piece}-${part}`));
-      }
-      expect(hex(set.ivory.ring)).toBe(value('ivory-ring'));
-    }
     expect([hex(FOCUS.line), hex(FOCUS.halo), hex(MARK.fill), hex(MARK.rim)]).toEqual([day('focus-line'), day('focus-halo'), day('mark-fill'), day('mark-rim')]);
   });
 
@@ -163,25 +150,24 @@ describe('table', () => {
   it('shrinks a long label, never below 12 units, and shows the state of a button by a shape', () => {
     const calls = (label: string, look = {}) => {
       const r = createRecordingRenderer(VIEW);
-      drawButton(r, room, { x: 10, y: 10, width: 104, height: 50 }, label, look);
+      drawButton(r, { x: 10, y: 10, width: 104, height: 50 }, label, look);
       return r.calls;
     };
     const size = (label: string) => calls(label).flatMap((call) => (call.method === 'text' ? [call.args[3]] : []))[0];
     expect(size('Oui')).toBe(16);
     expect(size('Recommencer tout de suite')).toBe(12);
     const plain = calls('Oui').length;
-    for (const look of [{ focused: true }, { called: true }, { icon: 'go' }, { icon: 'again' }]) expect(calls('Oui', look).length).toBeGreaterThan(plain);
+    for (const look of [{ focused: true }, { called: true }, { icon: 'go' }, { icon: 'again' }, { icon: 'back' }]) expect(calls('Oui', look).length).toBeGreaterThan(plain);
     expect(calls('Oui', { pressed: true })).not.toEqual(calls('Oui'));
   });
 
-  it('draws the flat table and the hand', () => {
+  it('draws the hand, and nothing once it has faded', () => {
     const r = createRecordingRenderer(VIEW);
-    drawFlatPlanks(r, room);
-    const planks = r.calls.length;
-    expect(planks).toBeGreaterThan(20);
     drawHand(r, room, 100, 100, 1);
-    expect(r.calls.length).toBeGreaterThan(planks);
+    const hand = r.calls.length;
+    expect(hand).toBeGreaterThan(5);
     drawHand(r, room, 100, 100, 1, 0);
+    expect(r.calls.length).toBe(hand);
   });
 });
 
@@ -191,9 +177,8 @@ it('makes no object at each frame', () => {
   const pose = { scale: 40 };
   const rect = { x: 10, y: 10, width: 104, height: 50 };
   expect(freshObjects(r, (one) => {
-    drawFlatPlanks(one, room);
-    drawButton(one, room, rect, 'Oui', look);
-    drawButton(one, room, rect, 'Oui');
+    drawButton(one, rect, 'Oui', look);
+    drawButton(one, rect, 'Oui');
     drawHand(one, room, 100, 100, 1);
     drawFlatToy(one, toy, room.paints, 100, 200, pose);
   })).toEqual([]);

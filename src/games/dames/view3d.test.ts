@@ -16,7 +16,7 @@ import { cellOf } from './view3d';
 
 const { meta } = module;
 const DUO = { opponent: 'duo' };
-const HELP = 'Glissez la table pour tourner autour du plateau.';
+const HELP = 'Glisse la table pour tourner autour du plateau.';
 
 const create = (options: Record<string, string> = {}, state?: State, seed = 1) =>
   new DamesGame(createTestContext({ seed, meta, options: { ...DUO, ...options } }), state);
@@ -258,7 +258,7 @@ describe('touch', () => {
       return [game.status.value, game.targets().length, overlay(game).texts().includes('?')];
     });
     expect(said[1]).toEqual(said[0]);
-    expect(said[1]).toEqual(['Jouez une pièce blanche.', 0, true]);
+    expect(said[1]).toEqual(['Joue une pièce blanche.', 0, true]);
   });
 
   it('plays a round from other sides, each touch on what is seen', () => {
@@ -318,7 +318,7 @@ describe('touch', () => {
   it('answers a tap on an empty square, and forgets a touch that two fingers replace', () => {
     const game = start();
     tapSquare(game, 22);
-    expect(game.status.value).toBe('Jouez une pièce blanche.');
+    expect(game.status.value).toBe('Joue une pièce blanche.');
     expect(overlay(game).texts()).toContain('?');
     finger(game, 'down', game.centre(31));
     finger(game, 'move', game.centre(22));
@@ -328,6 +328,31 @@ describe('touch', () => {
     tapSquare(game, 27);
     advance(game, 1);
     expect(game.state.turn).toBe(BLACK);
+  });
+});
+
+describe('the arrows on a board that the player has turned', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  const cursorOf = (game: DamesGame) => Number(/^Case (\d+)/.exec(game.status.value)![1]) - 1;
+
+  it('go where the player sees them go, from every side, and reach every row', () => {
+    for (const vue of ['2d', '3d']) for (let side = 0; side < 360; side += 90) for (const away of [-40, 0, 40]) {
+      const game = start({ vue });
+      turnBy(game, side + away);
+      press(game, 'primary');
+      const seen = new Set<string>();
+      for (const key of ['up', 'right', 'down', 'left'] as const) {
+        const { x, y } = game.centre(cursorOf(game));
+        // To the next row, the step is on a slant: over two of them, the slants cancel out.
+        press(game, key);
+        press(game, key);
+        const next = game.centre(cursorOf(game));
+        const [across, down] = ARROWS[key];
+        expect([vue, side + away, key, (next.x - x) * across + (next.y - y) * down > 0]).toEqual([vue, side + away, key, true]);
+        seen.add(key);
+      }
+      expect([vue, side + away, seen.size]).toEqual([vue, side + away, 4]);
+    }
   });
 });
 
@@ -476,4 +501,16 @@ describe('scene', () => {
       }
     }
   });
+});
+
+it('writes what was taken beside the button, once there is something, and nothing over the table', () => {
+  const written = (game: DamesGame) => {
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    return r.calls.flatMap((call) => (call.method === 'text' && String(call.args[0]).startsWith('Prises') ? [call.args] : []));
+  };
+  expect(written(start())).toEqual([]);
+  const taken = written(start({}, createState(board([32, MAN], [17, -MAN]), WHITE)));
+  expect(taken.map(([text]) => text)).toEqual(['Prises : 19', 'Prises : 19']);
+  for (const [, , y] of taken) expect(y).toBeGreaterThan(BACK_BUTTON.y);
 });

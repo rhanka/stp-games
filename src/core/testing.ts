@@ -1,5 +1,6 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
+import { vividOf } from '../gl/vivid';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
@@ -26,75 +27,62 @@ export function createTestContext({ seed = 1, meta, options = {}, prepared, did,
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 
-/** Fixed copy of the light default theme, for tests only. The app reads the CSS variables. */
+/** Fixed copies of the theme of the page, for tests only: catalogue.test.ts compares them. The app reads the CSS variables. */
 export const testTheme: Theme = {
   dark: false,
-  background: hex(0xffffff),
-  surface: hex(0xf8fafc),
-  raised: hex(0xffffff),
-  inverse: hex(0x0f172a),
-  text: hex(0x0f172a),
-  textSecondary: hex(0x475569),
-  textMuted: hex(0x64748b),
-  textInverse: hex(0xffffff),
-  border: hex(0xe2e8f0),
-  borderStrong: hex(0x94a3b8),
-  accent: hex(0x0067a5),
-  accentText: hex(0xffffff),
-  success: hex(0x16a34a),
-  warning: hex(0xd97706),
-  error: hex(0xdc2626),
-  info: hex(0x2563eb),
+  background: hex(0xfbf3e3),
+  surface: hex(0xf1e4ca),
+  raised: hex(0xfffaf0),
+  inverse: hex(0x2c1a0f),
+  text: hex(0x2c1a0f),
+  textSecondary: hex(0x63432a),
+  textMuted: hex(0x75553a),
+  textInverse: hex(0xfffaf0),
+  border: hex(0xdcc79c),
+  borderStrong: hex(0x93692f),
+  accent: hex(0x8a4b0c),
+  accentText: hex(0xfffaf0),
+  success: hex(0x2c6b34),
+  warning: hex(0x8a4b0c),
+  error: hex(0xa5281b),
+  info: hex(0x1d5c86),
   pieces: [
-    hex(0x4e79a7), hex(0xf28e2b), hex(0xe15759), hex(0x76b7b2),
-    hex(0x59a14f), hex(0xedc948), hex(0xb07aa1), hex(0xff9da7),
+    hex(0x1f66a3), hex(0x7c4526), hex(0xb23a22), hex(0x1c7577),
+    hex(0x2f7a45), hex(0x9a6206), hex(0x6d4a9e), hex(0xb13468),
   ],
+  vivid: vividOf(false),
   fontFamily: 'sans-serif',
   titleFamily: 'serif',
   labelFamily: 'sans-serif',
 };
 
-/** A colour given in OKLCH, as the dark theme is written. */
-function oklch(lightness: number, chroma: number, hue: number): Color {
-  const a = chroma * Math.cos((hue * Math.PI) / 180);
-  const b = chroma * Math.sin((hue * Math.PI) / 180);
-  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const screen = (value: number) => {
-    const inside = Math.min(1, Math.max(0, value));
-    return inside <= 0.0031308 ? inside * 12.92 : 1.055 * inside ** (1 / 2.4) - 0.055;
-  };
-  return [
-    screen(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    screen(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    screen(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-    1,
-  ];
-}
-
-/** Fixed copy of the dark default theme, for tests only. */
+/** The same in the evening. */
 export const darkTestTheme: Theme = {
-  ...testTheme,
   dark: true,
-  background: oklch(0.15, 0.012, 250),
-  surface: oklch(0.19, 0.012, 250),
-  raised: oklch(0.21, 0.012, 250),
-  inverse: oklch(0.96, 0.005, 250),
-  text: oklch(0.96, 0.005, 250),
-  textSecondary: oklch(0.78, 0.01, 250),
-  textMuted: oklch(0.66, 0.01, 250),
-  textInverse: oklch(0.15, 0.012, 250),
-  border: oklch(0.29, 0.014, 250),
-  borderStrong: oklch(0.42, 0.016, 250),
-  accent: oklch(0.62, 0.15, 242),
-  accentText: oklch(0.17, 0.012, 250),
-  warning: oklch(0.76, 0.15, 75),
-  error: oklch(0.64, 0.19, 25),
+  background: hex(0x22150d),
+  surface: hex(0x2b1c12),
+  raised: hex(0x34241a),
+  inverse: hex(0xf8eedc),
+  text: hex(0xf8eedc),
+  textSecondary: hex(0xd3bfa1),
+  textMuted: hex(0xb59d7d),
+  textInverse: hex(0x2c1a0f),
+  border: hex(0x4a3423),
+  borderStrong: hex(0x9b7a4f),
+  accent: hex(0xf1b043),
+  accentText: hex(0x2c1a0f),
+  success: hex(0x7fc487),
+  warning: hex(0xf1b043),
+  error: hex(0xf2917f),
+  info: hex(0x8cc6ec),
   pieces: [
-    oklch(0.6, 0.08, 242), oklch(0.75, 0.14, 67), oklch(0.68, 0.16, 23), oklch(0.73, 0.09, 195),
-    oklch(0.68, 0.14, 148), oklch(0.83, 0.13, 90), oklch(0.65, 0.1, 320), oklch(0.78, 0.12, 15),
+    hex(0x6db3ea), hex(0xd1996f), hex(0xf08a72), hex(0x5fc4c4),
+    hex(0x7dc48a), hex(0xf0bd52), hex(0xb79be6), hex(0xf08db4),
   ],
+  vivid: vividOf(true),
+  fontFamily: 'sans-serif',
+  titleFamily: 'serif',
+  labelFamily: 'sans-serif',
 };
 
 type DrawMethod = 'opacity' | 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';

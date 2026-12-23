@@ -607,7 +607,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     r3.box(MIDDLE, 1.6, z, COLUMNS, 0.035, 0.035, tones.bank);
     for (let i = 0; i < COLUMNS * 2 - 1; i++) {
-      const color = i % 3 === 0 ? r3.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r3.theme.pieces[3];
+      const color = i % 3 === 0 ? r3.theme.vivid[2] : i % 3 === 1 ? tones.specks.star : r3.theme.vivid[3];
       r3.box(i / 2 - 0.0, 1.5, z, 0.26, 0.16, 0.03, color);
       r3.box(i / 2 - 0.0, 1.38, z, 0.12, 0.1, 0.03, color);
     }

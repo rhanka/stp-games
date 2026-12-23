@@ -19,7 +19,7 @@ const module: GameModule = {
       'Un joueur qui n’a plus de pièce ou qui ne peut plus jouer a perdu.',
       'La partie est nulle si la même position apparaît trois fois, après 25 coups chacun sans prise ni pion avancé, ou si une dame seule résiste assez longtemps en fin de partie.',
       ['', 'Au clavier : flèches pour viser, Entrée pour choisir, Retour arrière pour annuler.'],
-      'En 3D, faites glisser la table ou une case vide pour tourner autour du plateau. Avec deux doigts, partez de n’importe où, même d’une pièce.',
+      'En 3D, fais glisser la table ou une case vide pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où, même d’une pièce.',
       ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
     ],
     players: '1-2',
@@ -47,7 +47,7 @@ const module: GameModule = {
       },
       {
         id: 'side',
-        label: 'Votre couleur',
+        label: 'Ta couleur',
         choices: [
           { value: 'blancs', label: 'Blancs' },
           { value: 'noirs', label: 'Noirs' },

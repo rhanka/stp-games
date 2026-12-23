@@ -10,6 +10,8 @@ import { COMMON_PAINT } from './worlds/shared';
 import type { Ground, WorldData } from './worlds/world';
 
 const DUSK: Color = [0.1, 0.08, 0.2, 1];
+/** The sky of the evening: a plum colour, where the dusk of the ground makes an orange sky grey. */
+const NIGHT: Color = [0.16, 0.1, 0.36, 1];
 const rgb = (hex: number): Color => readPaint([{ c: hex }], 'c');
 
 export interface GroundTones {
@@ -57,7 +59,7 @@ export function createTones(data: WorldData, theme: Theme): Tones {
   const reader = (paints: readonly Paint[]) => (letter: string) => near(readPaint(paints, letter));
   const drop = rgb(data.drop);
   return {
-    sky: dim ? mix(rgb(light.sky), DUSK, 0.6) : rgb(light.sky),
+    sky: dim ? mix(rgb(light.sky), NIGHT, 0.7) : rgb(light.sky),
     veil: dim ? mix(rgb(data.veil), DUSK, 0.5) : rgb(data.veil),
     shadow: withAlpha(rgb(light.shadow), light.shadowStrength),
     shade: rgb(light.shadow),
