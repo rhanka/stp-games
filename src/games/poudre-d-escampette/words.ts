@@ -6,7 +6,7 @@ import { many } from './texts';
 export const fr = {
   runs: {
     moufles: ['Les Moufles', 'De grands virages pour commencer.'], bosquets: ['Les Bosquets', 'Entre les sapins.'],
-    toboggan: ['Le Toboggan', 'Des bosses, et encore des bosses.'], saute: ['Saute-Route', 'Le car est garé : passe par-dessus.'],
+    toboggan: ['Le Toboggan', 'Des bosses, et encore des bosses.'], saute: ['Saute-Route', 'Un tremplin passe par-dessus la route.'],
     chamois: ['Les Chamois', 'Ils traversent sans regarder.'], flambeaux: ['Les Flambeaux', 'La nuit, à la lueur des torches.'],
     patinoire: ['La Patinoire', 'De la glace : tourne tôt, et doucement.'], pont: ['Le Pont du Gel', 'Étroit, avec du vide des deux côtés.'],
     tunnel: ['Le Tunnel', 'Sous la glace, entre les cristaux.'], mur: ['Le Mur', 'Très raide, avec des bosses serrées.'],
@@ -48,7 +48,7 @@ export type ModeTexts = typeof fr;
 export const en: ModeTexts = {
   runs: {
     moufles: ['Mittens', 'Wide bends to begin with.'], bosquets: ['The Thickets', 'In and out of the pines.'],
-    toboggan: ['The Slide', 'Bumps, and more bumps.'], saute: ['Hop the Road', 'The bus is parked: go over it.'],
+    toboggan: ['The Slide', 'Bumps, and more bumps.'], saute: ['Hop the Road', 'A ramp takes you over the road.'],
     chamois: ['The Chamois', 'They cross without looking.'], flambeaux: ['Torchlight', 'At night, by the light of the torches.'],
     patinoire: ['The Ice Rink', 'Ice: turn early, and gently.'], pont: ['Frost Bridge', 'Narrow, with a drop on both sides.'],
     tunnel: ['The Tunnel', 'Under the ice, among the crystals.'], mur: ['The Wall', 'Very steep, with close bumps.'],

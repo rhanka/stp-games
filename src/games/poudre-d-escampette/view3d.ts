@@ -106,7 +106,7 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       }
       if (hour === 'night') for (let i = 0; i < 46; i++) {
         const [turn, high] = [(chance(i, 1, 3) - 0.5) * 2.4, 0.1 + chance(i, 2, 3) * 0.75];
-        twinkle[3] = 0.55 + 0.4 * Math.sin(clock * (1 + chance(i, 3, 3)) * 1.7 + i);
+        twinkle[3] = 0.55 + 0.4 * Math.sin((r3.reducedMotion ? 0 : clock) * (1 + chance(i, 3, 3)) * 1.7 + i);
         r3.halo(eye.x + Math.sin(turn) * 2300, eye.y + high * 2300, eye.z - Math.cos(turn) * 2300, 9 + 16 * chance(i, 4, 3) ** 3, twinkle);
       }
       // From the near to the far: what is hidden is not painted.

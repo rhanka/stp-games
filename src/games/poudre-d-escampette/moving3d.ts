@@ -17,6 +17,9 @@ const FLAME = [1, 0.52, 0.14, 0.75] as const;
 export function drawMoving(r3: Renderer3D, ride: Ride, eye: Eye, hour: Hour, clock: number, since: number, passed: boolean): void {
   const { slope, rider, gone, time } = ride;
   const here = Math.floor(rider.s / PIECE);
+  // With less motion, only what the rules move goes on: the chamois cross, without a hop.
+  const calm = r3.reducedMotion;
+  if (calm) clock = 0;
   for (let k = Math.max(0, here - 1); k <= here + SEEN; k++) {
     const { gate, things, herd } = slope.piece(k);
     if (gate) for (const side of [-1, 1]) {
@@ -25,7 +28,7 @@ export function drawMoving(r3: Renderer3D, ride: Ride, eye: Eye, hour: Hour, clo
       r3.translate(x, slope.soil(x, gate.s), -gate.s);
       if (side < 0) r3.rotateY(Math.PI);
       // Passed, it nods; missed, it hangs its head.
-      if (k === ride.door - 1) r3.rotateZ(passed ? Math.sin(since * 17) * 0.55 * Math.exp(-since * 2.6) : -0.5 * Math.min(1, since * 4));
+      if (k === ride.door - 1) r3.rotateZ(passed ? calm ? 0 : Math.sin(since * 17) * 0.55 * Math.exp(-since * 2.6) : -0.5 * (calm ? 1 : Math.min(1, since * 4)));
       put(r3, k % 2 ? 'red' : 'blue');
       r3.pop();
     }
@@ -48,11 +51,11 @@ export function drawMoving(r3: Renderer3D, ride: Ride, eye: Eye, hour: Hour, clo
       const one = herd[i];
       const x = chamoisX(one, time);
       const way = Math.cos(time * one.pace + one.turn);
-      const hop = Math.abs(Math.sin(time * 5 + i));
+      const hop = calm ? 0 : Math.abs(Math.sin(time * 5 + i));
       r3.push();
       r3.translate(x, slope.soil(x, one.s) + hop * 0.75, -one.s);
       if (way < 0) r3.rotateY(Math.PI);
-      r3.rotateZ(Math.cos(time * 5 + i) * Math.sign(Math.sin(time * 5 + i)) * 0.3);
+      if (!calm) r3.rotateZ(Math.cos(time * 5 + i) * Math.sign(Math.sin(time * 5 + i)) * 0.3);
       put(r3, 'chamois');
       r3.pop();
     }

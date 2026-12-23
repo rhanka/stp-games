@@ -43,6 +43,17 @@ describe('one thumb', () => {
     for (let i = 0; i < 30; i++) hand.step(out, true);
     expect(out.spin).toBe(0);
   });
+  it('leaves the thumb when a key is pressed: one hand plays', () => {
+    const hand = createHand();
+    const out = { ...REST };
+    hand.input(at('down', 100, 300));
+    hand.input(at('move', 158, 300));
+    hand.input({ type: 'action', action: 'left', phase: 'down' });
+    hand.input(at('move', 170, 300));
+    for (let i = 0; i < 30; i++) hand.step(out, false);
+    expect(out.steer).toBeLessThan(-0.5);
+    expect(hand.ring).toBeNull();
+  });
   it('plays all of it with the keys too', () => {
     const hand = createHand();
     const out = { ...REST };

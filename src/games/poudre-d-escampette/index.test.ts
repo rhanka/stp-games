@@ -67,6 +67,38 @@ describe('a round', () => {
     expect(load().far.difficile).toBeGreaterThan(10);
   });
 
+  it('always ends in the free ride, also for a skier who makes no fault, and not at once', () => {
+    for (const level of ['facile', 'moyen', 'difficile'] as const) for (const seed of [3, 71, 905]) {
+      const saved = nothing();
+      const [run] = libre.runs(saved, level, () => seed / 1000);
+      const ride = createRide(createSlope(run.plan), 'louis', level);
+      const play = libre.start(run, ride, level, saved);
+      const command = { ...REST };
+      while (!play.end(ride, saved) && ride.time < 600) {
+        robot(ride, command);
+        step(ride, command);
+        play.step(ride);
+      }
+      expect(ride.time, `${level} ${seed}`).toBeGreaterThan(60);
+      expect(ride.time, `${level} ${seed}`).toBeLessThan(420);
+    }
+  });
+
+  it('can stop at rest in the free ride and at the station, never in a run that ends by itself', () => {
+    for (const mode of ['libre', 'descente', 'jour']) {
+      const game = open({ mode, vue: '2d' });
+      advance(game, 1);
+      expect(game.atRest!()).toBe(true);
+      press(game, 'primary');
+      let rests = 0;
+      for (let i = 0; i < 60 * 15; i++) {
+        advance(game, 1 / 60);
+        rests += Number(game.atRest!());
+      }
+      expect(rests > 0, mode).toBe(mode === 'libre');
+    }
+  });
+
   it('keeps the first try of the day', () => {
     const times = [0, 1].map(() => {
       const game = open({ mode: 'jour', vue: '2d' });

@@ -27,8 +27,8 @@ export const fr = {
     { text: 'Vas-y, la montagne est à toi !' },
   ],
   heroes: {
-    noisette: ['Noisette', 'Elle mord dans les virages.'], nox: ['Nox', 'Il tourne vite, et retombe des deux côtés.'],
-    louis: ['Grand-Louis', 'Il file tout droit, rien ne l’arrête.'], fondue: ['Mamie Fondue', 'Elle glisse partout, et marque plus.'],
+    noisette: ['Noisette', 'Elle mord dans les virages.'], nox: ['Nox', 'Il retombe des deux côtés.'],
+    louis: ['Grand-Louis', 'Rien ne l’arrête.'], fondue: ['Mamie Fondue', 'Elle glisse et marque plus.'],
   } satisfies Record<HeroId, readonly [string, string]> as Record<HeroId, readonly [string, string]>,
   go: 'C’est parti !',
   ready: ['Choisis ta piste et ton skieur', 'Flèches pour choisir, Espace pour partir'] as Words,
@@ -39,6 +39,7 @@ export const fr = {
   oops: ['Boule de neige !', 'Pouf !', 'Et hop, dans la poudreuse !'],
   shaky: 'Ouh là !',
   missed: 'Porte ratée',
+  close: 'La boule est tout près !',
 };
 export type Texts = typeof fr;
 export const en: Texts = {
@@ -63,8 +64,8 @@ export const en: Texts = {
     { text: 'Off you go, the mountain is yours!' },
   ],
   heroes: {
-    noisette: ['Hazel', 'She bites into the bends.'], nox: ['Dusk', 'He spins fast, and lands both ways.'],
-    louis: ['Big Louis', 'Straight on: nothing stops him.'], fondue: ['Granny Fondue', 'She slides all over, and scores more.'],
+    noisette: ['Hazel', 'She bites into the bends.'], nox: ['Dusk', 'He lands both ways.'],
+    louis: ['Big Louis', 'Nothing stops him.'], fondue: ['Granny Fondue', 'She slides and scores more.'],
   },
   go: 'Let’s go!',
   ready: ['Choose your run and your skier', 'Arrow keys to choose, Space to start'],
@@ -75,5 +76,6 @@ export const en: Texts = {
   oops: ['Snowball!', 'Poof!', 'Headfirst into the powder!'],
   shaky: 'Whoa!',
   missed: 'Gate missed',
+  close: 'The ball is right behind you!',
 };
 export const texts = spoken({ fr, en });

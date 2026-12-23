@@ -51,6 +51,8 @@ export function createHand(): Hand {
     input(event) {
       if (event.type === 'action') {
         const pressed = event.phase === 'down';
+        // One hand plays: a key ends the touch of the thumb. `meta.hands` cannot say it beside `meta.fingers`, which gives the thumb the whole screen.
+        if (pressed) thumb = null;
         if (pressed && event.action === 'primary' && !down.primary) jump = true;
         down[event.action] = pressed;
         if (pressed && (event.action === 'left' || event.action === 'right')) hand.pulled = true;

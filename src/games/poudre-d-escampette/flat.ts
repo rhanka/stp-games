@@ -27,6 +27,8 @@ const HOURS: Readonly<Record<Hour, readonly [land: Color, run: Color, lane: Colo
   night: [paint(0x2c3f78), paint(0x4c66ab), paint(0x4259a0)], storm: [paint(0xc4d1e2), paint(0xe2eaf4), paint(0xd5e0ee)],
 };
 
+const [GORGE, RAMP, GHOST] = [paint(0x5b7fb8), withAlpha(paint(0xb7cdee), 0.9), withAlpha(paint(0x5dbdee), 0.65)];
+
 export interface Flat {
   fit(width: number, height: number): void;
   /** Outline of the snow where one can ski. */
@@ -48,6 +50,8 @@ export function createFlat(): Flat {
     },
     draw(r, { slope, rider, gone, door, time }, hour, play, clock) {
       const u = (SCALE * height) / VIEW.height;
+      /** Size of the signs, which have no metres. */
+      const z = u / SCALE;
       const [land, run, lane] = HOURS[hour];
       r.clear(land);
       const eye = slope.centre(rider.s + 8) * 0.5 + rider.x * 0.5;
@@ -68,7 +72,7 @@ export function createFlat(): Flat {
         const { idea } = slope.piece(Math.floor(s / PIECE));
         const at = s - Math.floor(s / PIECE) * PIECE;
         const ice = slope.snow(slope.centre(s + 2), s + 2) === 'ice';
-        if (idea === 'p' && at >= BRIDGE.from - 1 && at < BRIDGE.to) r.rect(0, Y(s), width, ROW * u + 1, withAlpha(paint(0x5b7fb8), hour === 'night' ? 0.35 : 0.8));
+        if (idea === 'p' && at >= BRIDGE.from - 1 && at < BRIDGE.to) r.rect(0, Y(s), width, ROW * u + 1, withAlpha(GORGE, hour === 'night' ? 0.35 : 0.8));
         slice(s, ROW, -1, 1, ice ? ICE : run);
         if (!ice) {
           slice(s, ROW, -0.62, -0.3, lane);
@@ -95,18 +99,18 @@ export function createFlat(): Flat {
         if (k * PIECE === slope.length || k === 0) {
           const s = k === 0 ? 13 : slope.length;
           const [middle, half] = [slope.centre(s), slope.plan.half];
-          for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) r.rect(X(middle - half + (i * half) / 7), Y(s) + j * 6, (half * u) / 7 + 0.5, 6, (i + j) % 2 ? INK : WHITE);
+          for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) r.rect(X(middle - half + (i * half) / 7), Y(s) + j * 6 * z, (half * u) / 7 + 0.5, 6 * z, (i + j) % 2 ? INK : WHITE);
         }
         if (ramp) {
-          r.rect(X(ramp.x - ramp.half), Y(ramp.s), ramp.half * 2 * u, ramp.long * u, withAlpha(paint(0xb7cdee), 0.9), { radius: 4 });
-          r.rect(X(ramp.x - ramp.half), Y(ramp.s + ramp.long) - 6, ramp.half * 2 * u, 7, PINK, { radius: 3 });
+          r.rect(X(ramp.x - ramp.half), Y(ramp.s), ramp.half * 2 * u, ramp.long * u, RAMP, { radius: 4 });
+          r.rect(X(ramp.x - ramp.half), Y(ramp.s + ramp.long) - 6 * z, ramp.half * 2 * u, 7 * z, PINK, { radius: 3 });
         }
         if (gate) {
           const passed = k < door;
           const color = k % 2 ? RED : BLUE;
           for (const side of [-1, 1]) {
-            r.rect(X(gate.x + side * gate.half) - (side < 0 ? 13 : 0), Y(gate.s) - 7, 13, 9, passed ? withAlpha(color, 0.35) : color, { radius: 2 });
-            r.circle(X(gate.x + side * gate.half), Y(gate.s), 3.4, INK);
+            r.rect(X(gate.x + side * gate.half) - (side < 0 ? 13 * z : 0), Y(gate.s) - 7 * z, 13 * z, 9 * z, passed ? withAlpha(color, 0.35) : color, { radius: 2 });
+            r.circle(X(gate.x + side * gate.half), Y(gate.s), 3.4 * z, INK);
           }
           if (!passed) r.line(X(gate.x - gate.half), Y(gate.s), X(gate.x + gate.half), Y(gate.s), 2, withAlpha(color, 0.35));
         }
@@ -135,8 +139,8 @@ export function createFlat(): Flat {
             r.rect(px - 2.5 * size * u, py - 2.2 * size * u, 2.4 * size * u, 4.4 * size * u, WHITE, { radius: 3 });
             r.rect(px + 0.1 * size * u, py - 2.2 * size * u, 2.4 * size * u, 4.4 * size * u, lane, { radius: 3 });
           } else {
-            if (kind === 'torch') r.circle(px, py, 15 + 2 * Math.sin(clock * 11 + s), withAlpha(ORANGE, 0.3));
-            r.circle(px, py, 3.6, kind === 'torch' ? GOLD : x > slope.centre(s) ? RED : TEAL);
+            if (kind === 'torch') r.circle(px, py, (15 + 2 * (r.reducedMotion ? 0 : Math.sin(clock * 11 + s))) * z, withAlpha(ORANGE, 0.3));
+            r.circle(px, py, 3.6 * z, kind === 'torch' ? GOLD : x > slope.centre(s) ? RED : TEAL);
           }
         }
         for (let i = 0; i < herd.length; i++) {
@@ -152,14 +156,14 @@ export function createFlat(): Flat {
         }
       }
       if (play?.ghost && !play.ghost.done) {
-        r.circle(X(play.ghost.x), Y(play.ghost.s), 0.7 * u, withAlpha(paint(0x5dbdee), 0.65));
+        r.circle(X(play.ghost.x), Y(play.ghost.s), 0.7 * u, GHOST);
         r.circle(X(play.ghost.x), Y(play.ghost.s), 0.35 * u, withAlpha(WHITE, 0.8));
       }
       const high = Math.max(0, rider.y - slope.ground(rider.x, rider.s));
       drawSkier(r, rider.hero, X(rider.x), Y(rider.s), u * (1 + Math.min(1, high * 0.12)), rider.heading, play ? rider.spin + rider.flip : 0, rider.fall, high * u * 0.35, rider.edge);
       if (rider.spray > 0.25 && !r.reducedMotion) for (let i = 0; i < 5; i++) {
         const t = (clock * 3 + i * 0.2) % 1;
-        r.circle(X(rider.x) - rider.edge * t * 26 + Math.sin(i * 9) * 5, Y(rider.s) - t * 26, 2 + 6 * t, withAlpha(WHITE, 0.7 * (1 - t)));
+        r.circle(X(rider.x) - (rider.edge * t * 26 + Math.sin(i * 9) * 5) * z, Y(rider.s) - t * 26 * z, (2 + 6 * t) * z, withAlpha(WHITE, 0.7 * (1 - t)));
       }
       const ball = play?.ball;
       if (ball) {

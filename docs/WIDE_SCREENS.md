@@ -91,7 +91,8 @@ A game must be the same on both sides of a table: same seed, same rows, same cha
 The scene, and the snow in the view from above, have the whole screen. The snow where one can ski takes 45 % of it or more in each view: `field()` is its outline, up to 34 m on each side of the line of the run.
 
 - **Fair play**: the angle from top to bottom is the same upright and flat but for what the width needs; the haze hides the slope at the same distance. The rules never know the shape.
-- **The station**: the card and the button are at the right, the skier stands at the left of them.
+- **The station**: the card and the button are at the right, the skier stands at the left of them. The box is 340 high, about the pixels of a phone held flat:
+  there the button is 50 px and the notes are 12. A tablet has more pixels for a unit, so its signs are smaller in units (`layoutOf` in `hud.ts`).
 
 ### Petit Saut
 

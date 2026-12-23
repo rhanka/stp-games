@@ -30,12 +30,15 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
-  wide: { height: 540 },
+  // The whole height of a phone held flat, near enough: one unit is then one CSS pixel, and the signs keep the size of a finger.
+  wide: { height: 340 },
   categories: ['adresse'],
   educational: false,
   energy: 'very-lively',
   // The whole screen: a thumb plays from its very edge.
   fingers: 2,
+  // The free ride: the ball always wins in the end.
+  endless: true,
   parts: { option: 'mode', first: 'descente' },
   options: [
     { id: 'mode', label: texts.options.mode, default: 'descente', choices: (['descente', 'libre', 'jour'] as const).map((value) => ({ value, label: texts.modes[value] })) },
@@ -78,7 +81,12 @@ function create(ctx: GameContext): GameInstance {
   const banner: Banner = { text: '', more: '', age: 0, gold: false };
   const status = signal(texts.ready[0]);
   const score = signal<number | null>(null);
+  /** During a run, the banners and the signs say on the picture what the status says to a screen reader. */
+  const written = signal(false);
   const tension = signal(0);
+  /** Seconds since the last touch at the station, and whether the ball was told to be close. */
+  let still = 0;
+  let close = false;
   const outcome = signal<Outcome | null>(null);
 
   const board = () => (ride = createRide(slope, HEROES[hero].id, level));
@@ -91,12 +99,22 @@ function create(ctx: GameContext): GameInstance {
     scene = createScene(ride, run.hour);
     scene.eye.fit(shape.width, shape.height);
   };
-  const tell = (text: string, more = '', gold = false) => Object.assign(banner, { text, more, gold, age: 0 });
+  const tell = (text: string, more = '', gold = false) => {
+    Object.assign(banner, { text, more, gold, age: 0 });
+    if (!learning) status.value = more ? `${text} ${more}` : text;
+  };
 
+  /** Why this start is refused, or nothing. */
+  const shut = () => (run.missing ? `${run.name}. ${texts.locked(run.missing)}` : missingHero() ? `${texts.heroes[HEROES[hero].id][0]}. ${texts.locked(missingHero())}` : '');
   const start = () => {
-    if (run.missing || missingHero()) return;
+    if (shut()) {
+      ctx.sound?.('error');
+      status.value = shut();
+      return;
+    }
     play = learning ? QUIET : mode.start(run, ride, level, saved);
     status.value = texts.going;
+    written.value = !learning;
     score.value = 0;
     ctx.sound?.('step');
     if (learning) return;
@@ -110,7 +128,7 @@ function create(ctx: GameContext): GameInstance {
       hero = (who + HEROES.length) % HEROES.length;
       board();
     } else if (runs.length > 1) show(index);
-    status.value = `${run.name}, ${texts.heroes[HEROES[hero].id][0]}. ${worded(texts.ready)}`;
+    status.value = shut() || `${run.name}, ${texts.heroes[HEROES[hero].id][0]}. ${worded(texts.ready)}`;
   };
 
   show(chosen);
@@ -130,21 +148,30 @@ function create(ctx: GameContext): GameInstance {
       if (event.type === 'land' && event.trick) tell(nameOfTrick(event.trick), `+${event.trick.points}`, true);
       else if (event.type === 'fall') tell(texts.oops[ride.falls % texts.oops.length]);
       else if (event.type === 'wobble') tell(texts.shaky);
-      else if (event.type === 'gate' && !event.passed) tell(texts.missed);
+      else if (event.type === 'gate') {
+        if (!event.passed) tell(texts.missed);
+        if (!learning) status.value = event.passed ? now.small : `${texts.missed}. ${now.small}`;
+      }
       else if (event.type === 'jump' && command.jump) did?.('jumped');
     }
     if (now.news) tell(now.news, '', true);
+    if (now.danger > 0.75 && !close) status.value = texts.close;
+    close = now.danger > (close ? 0.5 : 0.75);
     if (!did || !hand.pulled) return;
     did(ride.rider.air && ride.rider.flight > JUMP ? 'spun' : 'turned');
     hand.pulled = false;
   }
 
   return {
-    status, score, outcome, tension,
+    status, written, score, outcome, tension,
+    // A run ends by itself. The free ride can stop when the skier goes straight on the snow, with the ball far behind.
+    atRest: () => (play ? play.ball !== null && !ended && !outcome.peek() && !ride.rider.air && ride.rider.fall === 0 && Math.abs(command.steer) < 0.3 && play.danger < 0.4 : still > 0.5),
     input(event) {
       if (outcome.peek()) return;
+      still = 0;
       if (play) {
-        hand.input(event);
+        // In signs, so that a pull is as long for the thumb on any screen.
+        hand.input(event.type === 'pointer' ? { ...event, x: event.x / layout.unit, y: event.y / layout.unit } : event);
         return;
       }
       if (event.type === 'action' && event.phase === 'down') {
@@ -162,6 +189,7 @@ function create(ctx: GameContext): GameInstance {
       if (outcome.peek()) return;
       clock += dt;
       banner.age += dt;
+      still += dt;
       if (banner.age > 1.5) banner.text = '';
       if (frozen && !hand.busy && !hand.pulled) return;
       frozen = false;
@@ -191,7 +219,7 @@ function create(ctx: GameContext): GameInstance {
       if (!play) drawStation(r, layout, run, runs.length, HEROES[hero].id, missingHero());
       else {
         drawRun(r, layout, ride, play, banner);
-        drawThumb(r, hand.ring);
+        drawThumb(r, layout, hand.ring);
       }
     },
     ...(solid && { render3d: (r3) => scene!.draw(r3, ride, play, mode) }),

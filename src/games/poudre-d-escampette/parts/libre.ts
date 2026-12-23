@@ -9,18 +9,26 @@ import { planOfRide } from '../runs';
 import { texts } from '../words';
 import { MODELS } from '../works3d';
 
-/** Metres per second of the ball at the start, then what a kilometre adds, and its most. */
-const PACE: Readonly<Record<Level, readonly [number, number, number]>> = { facile: [12.5, 1.4, 17], moyen: [15, 2, 20.5], difficile: [17, 2.6, 24] };
+/** Metres per second of the ball at the start, then what the first kilometre adds. Each one adds a little more than the one before. */
+const PACE: Readonly<Record<Level, readonly [number, number]>> = { facile: [12.5, 1.6], moyen: [15, 2.2], difficile: [17, 2.8] };
+const GROWS = 0.2;
+/** Faster than any skier: the ride always has an end. */
+const FASTEST = 36;
+export const paceOf = (level: Level, metres: number): number => {
+  const far = Math.max(0, metres) / 1000;
+  return Math.min(FASTEST, PACE[level][0] + (PACE[level][1] + GROWS * far) * far);
+};
 /** Metres: behind the skier at the start, and at the most later on. */
 const [START, MOST] = [48, 70];
 
-/** In one ride, one after the other: three are shown. The last one comes back, further each time. */
+/** In one ride, one after the other: three are shown. After the last one: metres, further each time in a ride, and always within reach at its start. */
 type What = 'far' | 'snowmen' | 'tricks' | 'air' | 'points' | 'turns';
 const GOALS: readonly (readonly [What, number])[] = [
   ['far', 400], ['snowmen', 3], ['tricks', 2], ['far', 900], ['air', 8], ['points', 600], ['snowmen', 8], ['turns', 3], ['far', 1600], ['tricks', 8], ['points', 2500], ['air', 25],
 ];
-const goalAt = (i: number) => GOALS[i] ?? (['far', 1600 + 400 * (i - GOALS.length + 1)] as const);
-const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i));
+/** `from`: goals done before this ride. */
+const goalAt = (i: number, from: number) => GOALS[i] ?? (['far', from < GOALS.length ? 2000 + 400 * (i - GOALS.length) : 1200 + 400 * (i - from)] as const);
+const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i, done));
 
 const THINGS = ['snowman', 'pine', 'chair', 'chamois', 'chalet'] as const;
 const nothing = () => {};
@@ -35,17 +43,17 @@ const mode: Mode = {
     }];
   },
   start(_, ride: Ride, level, saved) {
-    const [from, more, most] = PACE[level];
     const ball: Ball = { x: ride.rider.x, s: -START, y: 0, size: 1.7, roll: 0, taken: 0 };
     const counts: Record<What, number> = { far: 0, snowmen: 0, tricks: 0, air: 0, points: 0, turns: 0 };
-    let [goals, reached, caught, side] = [saved.goals, 0, 0, 1];
+    const before = saved.goals;
+    let [goals, reached, caught, side] = [before, 0, 0, 1];
     const play: Play & { large: string; small: string; danger: number; news: string | null } = {
       ghost: null, ball, danger: 0, large: '', small: '', news: null,
       step() {
         const { rider, slope, events } = ride;
         play.news = null;
         const gap = rider.s - ball.s;
-        const speed = Math.min(most, from + (more * rider.s) / 1000);
+        const speed = paceOf(level, rider.s);
         ball.s = caught > 0 ? ball.s + 9 * DT : Math.max(ball.s + speed * DT, rider.s - MOST);
         ball.size = 1.7 + Math.min(3.2, rider.s / 700);
         ball.taken = Math.min(THINGS.length, Math.floor(rider.s / 260));
@@ -75,7 +83,7 @@ const mode: Mode = {
         counts.points = ride.score;
         if (rider.air) counts.air += DT;
         for (let i = goals; i < goals + 3 && caught === 0; i++) {
-          const [what, count] = goalAt(i);
+          const [what, count] = goalAt(i, before);
           if (counts[what] < count || i !== goals) continue;
           play.news = texts.free.done(texts.free.goals[what](count));
           goals++;
@@ -83,7 +91,7 @@ const mode: Mode = {
           break;
         }
         play.large = texts.metres(Math.max(0, Math.round(rider.s)));
-        const [what, count] = goalAt(goals);
+        const [what, count] = goalAt(goals, before);
         play.small = texts.free.left[what](Math.min(count, Math.floor(counts[what])), count);
       },
       score: () => Math.max(0, Math.round(ride.rider.s)) + ride.score,

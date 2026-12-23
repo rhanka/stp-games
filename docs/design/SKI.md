@@ -51,7 +51,7 @@ its edges. A sea of clouds hides the end of the slope; peaks stand over it. The 
 | Part | Content |
 | --- | --- |
 | `descente` | Twelve runs, one new idea each. Three stars: arrive, the time, the gates. Stars open the next runs. The best run comes back as a ghost |
-| `libre` | As far as one can, with the snowball behind: it grows with all it meets (trees, snowmen, a chalet). Goals of a session: three at a time |
+| `libre` | As far as one can, with the snowball behind: it grows with all it meets (trees, snowmen, a chalet). It is faster with each kilometre, without a limit that a skier could beat: a ride ends within about five minutes. Goals of a session: three at a time |
 | `jour` | One run made from the date, the same for all. The first try counts; the next ones are training |
 
 Green: Les Moufles (carve), Les Bosquets (trees). Blue: Le Toboggan (bumps), Saute-Route (jump over a road), Les Chamois (a herd that crosses), Les Flambeaux (night).

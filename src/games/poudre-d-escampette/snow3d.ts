@@ -98,6 +98,8 @@ export function createPowder(): Powder {
         for (let side = -0.17; side < 0.2; side += 0.34) r3.shadow(side, 0, 0, marks[i + 5], marks[i + 6]);
         r3.pop();
       }
+      // With less motion, the tracks alone.
+      if (r3.reducedMotion) return;
       tint[0] = white[0];
       tint[1] = white[1];
       tint[2] = white[2];
@@ -116,7 +118,6 @@ export function createPowder(): Powder {
         tint[3] = 0.62 * (1 - share) * Math.min(1, share * 9 + 0.35) * Math.min(1, near / 4);
         r3.halo(puffs[i], puffs[i + 1], puffs[i + 2], puffs[i + 8] * (0.55 + 1.5 * share), tint);
       }
-      if (r3.reducedMotion) return;
       // Flakes fill a box around the eye, and come back on the other side.
       const count = Math.round(FLAKES * flakes);
       const [wide, tall, deep] = [22, 11, 30];
