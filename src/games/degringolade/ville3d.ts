@@ -45,6 +45,8 @@ const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 };
 
 export interface Course {
   readonly track: Track;
+  /** The piece that was made ready last. */
+  warmed: number;
   readonly pieces: readonly { readonly from: number; readonly to: number; readonly name: string; readonly x: number; readonly y: number; readonly z: number }[];
   /** Heads of the lamps, for their light on the road. */
   readonly lamps: readonly { readonly s: number; readonly at: Vec3; readonly ground: Vec3 }[];
@@ -77,7 +79,7 @@ export function createCourse(track: Track): Course {
     const side = lampSide(s);
     lamps.push({ s, at: at(s, side * (sideAt(track, s, side) - 1.4), 6.6), ground: at(s, side * (read(track.half, s) - 2), 0.05) });
   }
-  return { track, pieces, lamps };
+  return { track, pieces, lamps, warmed: 0 };
 }
 
 /** Whether a tower with this foot leaves every other stretch of the road free. Returns how high it may go. */
@@ -334,19 +336,19 @@ function buildFar(track: Track): Solid {
 
 export interface Sight { readonly x: number; readonly z: number; /** Unit vector of the look, on the ground, and the tangent of half of its width. */ readonly lookX: number; readonly lookZ: number; readonly wide: number }
 
-let warmed = 0;
 /** What the eye can see of the course. With `warm`, one more piece is made ready in each frame: before the start, when nobody waits for it. */
-export function drawCourse(r3: Renderer3D, { track, pieces, lamps }: Course, sight: Sight, s: number, warm: boolean): void {
+export function drawCourse(r3: Renderer3D, course: Course, sight: Sight, s: number, warm: boolean): void {
+  const { track, pieces, lamps } = course;
   const show = (name: string, make: () => Solid) => r3.still(name, bake, (into) => make().draw(into), 0);
   show(`${track.circuit.id}-far`, () => buildFar(track));
-  if (warm) warmed = (warmed + 1) % pieces.length;
+  if (warm) course.warmed = (course.warmed + 1) % pieces.length;
   for (let i = 0; i < pieces.length; i++) {
     const { from, to, name, x, z } = pieces[i];
     const [dx, dz] = [x - sight.x, z - sight.z];
     const deep = dx * sight.lookX + dz * sight.lookZ;
     const aside = Math.abs(dx * sight.lookZ - dz * sight.lookX);
     const seen = deep > -70 && deep < 520 && aside < Math.max(0, deep) * sight.wide + 85;
-    if (seen || (warm && i === warmed)) show(name, () => buildPiece(track, from, to, i + 1));
+    if (seen || (warm && i === course.warmed)) show(name, () => buildPiece(track, from, to, i + 1));
   }
   const { color } = INK.lamp;
   for (const lamp of lamps) {

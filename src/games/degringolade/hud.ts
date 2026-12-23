@@ -30,8 +30,7 @@ export function placeButtons(free: Area, buttons: Wheel['buttons']): void {
   buttons.use.y = bottom - 130;
 }
 
-export function drawRace(r: Renderer, texts: Texts, free: Area, kart: Kart, lap: number, laps: number, count: number): void {
-  const [left, top] = [free.x + 12, free.y + 10];
+export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, lap: number, laps: number, count: number): void {
   const rank = Math.min(count, kart.rank + 1);
   const size = 46;
   const color = rank === 1 ? hex(0xffe14a) : WHITE;

@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, SoundEffect } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../../core/contract';
 import { type Words, worded } from '../../core/words';
-import { FluidRenderer } from '../../gl3d/fluid';
+import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
@@ -27,6 +27,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  wide: { height: VIEW.height },
   categories: ['adresse'],
   fingers: 2,
   draft: true,
@@ -61,7 +62,9 @@ function create(ctx: GameContext): GameInstance {
   let course: ReturnType<typeof createCourse> | null = null;
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   const look: SceneLook = { mood: NIGHT, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
+  const corner = { x: 0, y: 0 };
   let stagedAt = Infinity;
   let banner = '';
   let bannered = 0;
@@ -106,6 +109,17 @@ function create(ctx: GameContext): GameInstance {
     score: signal(null),
     outcome,
     hint,
+    fit(next) {
+      shape = next;
+      camera.fit(next);
+      free = { x: 0, y: 0, width: next.width, height: next.height };
+    },
+    /** All that is under the horizon: the road goes from one side of the screen to the other, and the machines jump over it. */
+    field() {
+      const { width, height } = shape;
+      const top = height * camera.horizon(width / height);
+      return [0, top, width, top, width, height, 0, height];
+    },
     input(event: InputEvent) {
       if (!outcome.value) wheel.input(event);
     },
@@ -129,14 +143,17 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       placeButtons(free, wheel.buttons);
       drawThumb(r, wheel, mine);
-      drawRace(r, texts, free, mine, lapOf(race, mine), race.laps, race.karts.length);
+      // The page has its own pieces in the corners of a wide box: the place is beside them, in the sky.
+      corner.x = shape.wide ? shape.width * 0.29 : free.x + 12;
+      corner.y = free.y + (shape.wide ? 8 : 10);
+      drawRace(r, texts, corner, mine, lapOf(race, mine), race.laps, race.karts.length);
       if (mine.finish === null) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     render3d(r3) {
       course ??= createCourse(track);
-      free = r3.free;
+      if (!shape.wide) free = r3.free;
       camera.look(eye, track, free.width / free.height, r3.reducedMotion);
       const { x, z, lookX, lookZ } = camera.sight;
       // The part of the world with real shadows goes with the eye, by steps: each one draws the shadows of the town again.
@@ -159,7 +176,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
-  scene: FluidRenderer,
+  scene: ScaledRenderer,
   cover: {
     seed: 4,
     area: { x: 0, y: 60, size: 336 },

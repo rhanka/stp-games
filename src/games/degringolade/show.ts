@@ -4,7 +4,7 @@ import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { drawMachine, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
-import { clamp } from './maths';
+import { clamp, createDice, type Dice, roll } from './maths';
 import type { Kart, Race, RaceEvent } from './state';
 import { hex, paint, Solid } from './solid';
 import { ACCENT } from './ville3d';
@@ -45,20 +45,16 @@ export interface Show {
   readonly sparks: Spark[];
   next: number;
   clock: number;
+  /** Only for the picture: the seed of the race has nothing to do with it. */
+  readonly dice: Dice;
   /** Changes whenever the shadows must be drawn again. */
   shadows: number;
 }
 
-/** Only for the picture: the seed of the race has nothing to do with it. */
-let noise = 1;
-const chance = () => {
-  noise = (Math.imul(noise, 48271) >>> 0) % 2147483647 || 1;
-  return (noise % 100000) / 100000;
-};
 
 export const createShow = (race: Race): Show => ({
   poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, bounce: new Float64Array(4), bouncing: new Float64Array(4) })),
-  sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0,
+  sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
 
 const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
@@ -86,6 +82,7 @@ function spark(show: Show, track: Track, kart: Kart, nose: number, right: number
 export function stepShow(show: Show, race: Race, track: Track, pulls: number, seat: number, dt: number): void {
   show.clock += dt;
   show.shadows++;
+  const chance = () => roll(show.dice);
   const { karts } = race;
   for (let i = 0; i < karts.length; i++) {
     const [kart, pose] = [karts[i], show.poses[i]];
@@ -133,6 +130,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
 }
 
 export function tellShow(show: Show, race: Race, track: Track, events: readonly RaceEvent[]): void {
+  const chance = () => roll(show.dice);
   for (const { type, kart: seat, amount = 0, what } of events) {
     if (seat < 0) continue;
     const [kart, pose] = [race.karts[seat], show.poses[seat]];
@@ -338,9 +336,9 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (kart.shield > 0) {
       // An umbrella, open and black: nothing of it is a bubble.
       r3.push();
-      r3.translate(0, 1.95, 0.1);
+      r3.translate(0, 1.85, 0.1);
       r3.rotateY(clock * 2);
-      r3.cone(0, 0, 0, 1.25, 0.5, hex(0x14152a));
+      r3.cone(0, 0, 0, 0.92, 0.42, hex(0x14152a));
       r3.pop();
       r3.box(0, 1.35, 0.1, 0.04, 1.2, 0.04, hex(0xb9c0d4), 0);
     }

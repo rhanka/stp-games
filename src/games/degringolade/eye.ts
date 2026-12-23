@@ -69,22 +69,38 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
 
 export interface EyeCamera extends Camera {
   readonly sight: Sight;
+  /** The box of the game has another shape. */
+  fit(size: { width: number; height: number }): void;
+  /** How far down the horizon is on a level road, from 0 to 1. */
+  horizon(aspect: number): number;
   /** `aspect` is that of what the screen shows, `calm` is for reduced motion: no opening, no lean, no shake. */
   look(eye: Eye, track: Track, aspect: number, calm: boolean): void;
 }
 
-export function createEyeCamera(view: { width: number; height: number }): EyeCamera {
-  // A hair more than the view: the renderer must not take this for a table that stands still (fluid.ts).
-  const own = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: view.width, height: view.height + 0.001 } } satisfies EyeView;
+export function createEyeCamera(size: { width: number; height: number }): EyeCamera {
+  let view = size;
+  const own = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: view.width, height: view.height } } satisfies EyeView;
   const straight = new Float64Array(16);
   const lean = new Float64Array(16);
   lean[10] = lean[15] = 1;
   const sight = { x: 0, z: 0, lookX: 0, lookZ: -1, wide: 1 };
+  const tallness = (aspect: number) => clamp((1.3 - aspect) / 0.7, 0, 1);
   return {
     views: [own],
     sight,
+    fit(next) {
+      view = next;
+      own.area.width = next.width;
+      own.area.height = next.height;
+    },
+    horizon(aspect) {
+      const tall = tallness(aspect);
+      const [near, high] = [EYE.wide.back + (EYE.tall.back - EYE.wide.back) * tall, EYE.wide.up + (EYE.tall.up - EYE.wide.up) * tall];
+      const field = FIELD.wide + (FIELD.tall - FIELD.wide) * tall;
+      return 0.5 - (high - EYE.aim) / (near + EYE.ahead) / Math.tan(field / 2) / 2 - 0.15 * tall;
+    },
     look(eye, track, aspect, calm) {
-      const tall = clamp((1.3 - aspect) / 0.7, 0, 1);
+      const tall = tallness(aspect);
       const mix = (wide: number, high: number) => wide + (high - wide) * tall;
       const rush = calm ? 0 : eye.rush;
       const { heading, dip } = eye;
