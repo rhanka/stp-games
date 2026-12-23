@@ -90,7 +90,7 @@ export function ground(site: Site): void {
 function stones({ m, theme: { road }, detail, at, half }: Site, from: number, to: number): void {
   const deep = detail > 2 ? 0.75 : 1.5;
   const up: V = [0, 1, 0];
-  m.use('stone', 0, 2);
+  m.use('matte');
   for (let s = from, i = Math.round(from / deep); s < to - 0.01; s += deep, i++) {
     const [end, wide] = [Math.min(to, s + deep), half(s)];
     const tone = (...seeds: number[]) => dim(road.coat[0], 0.92 + chance(i, ...seeds) * 0.16);
