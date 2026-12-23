@@ -34,7 +34,121 @@ it('goes down one level after a slow start, tries again, and keeps the level for
   expect(phone.open().level).toBe('medium');
   expect(run(meter, 1000, 33)).toBe(1);
   expect(meter.level).toBe('low');
+  expect(run(meter, 1000, 33)).toBe(0); // 30 images per second are worth the lights
+  expect(run(meter, 1000, 50)).toBe(1);
+  expect(meter.level).toBe('plain');
   expect(run(meter, 1000, 50)).toBe(0); // nothing lower
+  expect(run(meter, 1000, 500)).toBe(0);
+});
+
+/** Plays frames of these milliseconds. Returns those that were shown and the time they took until the level went down, or null when it did not. */
+const untilLower = (meter: QualityMeter, frames: readonly number[], work?: number) => {
+  let time = 0;
+  for (const [i, milliseconds] of frames.entries()) {
+    time += milliseconds;
+    if (meter.add(milliseconds, work)) return { frames: i + 1, seconds: time / 1000 };
+  }
+  return null;
+};
+const times = (count: number, milliseconds: number) => Array.from({ length: count }, () => milliseconds);
+
+describe('a device far too slow, such as a computer that draws without a graphics card', () => {
+  it.each([
+    { each: 4000, frames: 2, seconds: 8 },
+    { each: 2000, frames: 2, seconds: 4 },
+    { each: 1000, frames: 3, seconds: 3 },
+    { each: 300, frames: 6, seconds: 1.8 },
+  ])('has the plain colours after $frames frames of $each ms, and keeps them once they are slow too', ({ each, frames, seconds }) => {
+    const computer = device();
+    const meter = computer.open();
+    expect(untilLower(meter, times(50, each))).toEqual({ frames, seconds });
+    expect(meter.level).toBe('plain');
+    expect(run(meter, 29, 200)).toBe(0);
+    expect(computer.open().level).toBe('high');
+    expect(run(meter, 1, 200)).toBe(0);
+    meter.end();
+    computer.wait(DAY);
+    expect(computer.open().level).toBe('plain');
+  });
+
+  it('goes down by two levels when its frames are only long, and keeps that one: no start has so many', () => {
+    const phone = device();
+    const meter = phone.open();
+    expect(untilLower(meter, times(50, 120))).toEqual({ frames: 14, seconds: 1.68 });
+    expect(meter.level).toBe('low');
+    expect(phone.open().level).toBe('low');
+  });
+
+  it('keeps a third level that shows 30 images per second', () => {
+    const phone = device();
+    const meter = phone.open();
+    expect(untilLower(meter, times(9, 240))).toEqual({ frames: 8, seconds: 1.92 });
+    expect(run(meter, 1000, 33.3)).toBe(0);
+    expect(phone.open().level).toBe('low');
+  });
+});
+
+describe('a good device', () => {
+  /** The rest of its round, then its next one a minute later. */
+  const next = (phone: ReturnType<typeof device>, meter: QualityMeter) => {
+    expect(run(meter, 1000, 16.7)).toBe(0);
+    meter.end();
+    phone.wait(60_000);
+    return phone.open().level;
+  };
+
+  it.each([
+    { long: 2, each: 900, lowered: null },
+    { long: 3, each: 300, lowered: null },
+    { long: 5, each: 300, lowered: null },
+    { long: 3, each: 900, lowered: { frames: 3, seconds: 2.7 } },
+    { long: 5, each: 900, lowered: { frames: 3, seconds: 2.7 } },
+  ])('that starts with $long frames of $each ms is at its best level in the next round', ({ long, each, lowered }) => {
+    const phone = device();
+    const meter = phone.open();
+    expect(untilLower(meter, times(long, each))).toEqual(lowered);
+    expect(meter.level).toBe(lowered ? 'plain' : 'high');
+    expect(next(phone, meter)).toBe('high');
+  });
+
+  it.each([{ work: 16, name: 'with' }, { work: undefined, name: 'without' }])('comes back from hidden pages at the same level, $name a measure of the work', ({ work }) => {
+    const phone = device();
+    const meter = phone.open();
+    for (let i = 0; i < 20; i++) {
+      expect(run(meter, 50, 16.7)).toBe(0);
+      expect(meter.add(60_000, work)).toBe(false);
+      expect(meter.add(900)).toBe(false); // the first frame after it
+    }
+    expect(meter.level).toBe('high');
+    expect(next(phone, meter)).toBe('high');
+  });
+
+  it('comes back many times in a row: its work was short', () => {
+    const meter = device().open();
+    for (let i = 0; i < 20; i++) expect(meter.add(3000, 16)).toBe(false);
+    expect(untilLower(meter, times(5, 3000), 2500)).toEqual({ frames: 2, seconds: 6 });
+  });
+
+  it('may stumble in the middle of a round', () => {
+    const phone = device();
+    const meter = phone.open();
+    run(meter, 300, 16.7);
+    expect(untilLower(meter, [1200, 1200])).toBeNull();
+    for (let i = 0; i < 300; i++) expect(meter.add(i % 10 < 2 ? 110 : 12)).toBe(false);
+    expect(meter.level).toBe('high');
+    expect(untilLower(meter, times(4, 800))).toEqual({ frames: 3, seconds: 2.4 });
+    expect(next(phone, meter)).toBe('high');
+  });
+
+  it('that shows 30 images per second ends at the third level, one after the other, and starts there', () => {
+    const phone = device();
+    const meter = phone.open();
+    expect(untilLower(meter, times(100, 33.3))?.frames).toBe(40);
+    expect(untilLower(meter, times(100, 33.3))?.frames).toBe(40);
+    expect(run(meter, 1000, 33.3)).toBe(0);
+    meter.end();
+    expect(phone.open().level).toBe('low');
+  });
 });
 
 it('ignores the first frames and the pauses', () => {
