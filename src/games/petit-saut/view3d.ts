@@ -817,7 +817,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const { time } = world;
     const left = untilDive(item, time);
     const depth = depthOf(item, time);
-    const angle = 1.3 * depth + (left > 0 && left < DIVE.warn ? 0.09 + (still ? 0 : 0.07 * Math.sin(time * 26)) : 0);
+    const angle = 1.3 * depth + (left > 0 && left < DIVE.warn ? 0.05 + (still ? 0 : 0.04 * Math.sin(time * 26)) : 0);
     if (depth < 0.5) cast(r3, x, HEIGHTS.stream, z, item.size, shade[1], shade[2]);
     for (let side = -1; side <= 1; side += 2) {
       r3.box(x + side * (item.size / 2 + 0.06), 0.3, z, 0.16, 0.6, 0.94, tones.bank);

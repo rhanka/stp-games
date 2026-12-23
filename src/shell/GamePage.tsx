@@ -114,12 +114,13 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // A round can stop under the finger. The panels of a round have their own guard.
   useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
+    const explained = partOf(module, inRound ? session.options() : left ?? options);
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
       <HowToPlay
         module={module}
         view={options.vue}
-        part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
+        part={isHere(explained) ? explained : undefined} // one that is still on its way leaves its place to the first one
         playLabel={inRound || round ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);
@@ -131,7 +132,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     );
   }
   if (inRound) {
-    const rank = levelRank(meta, options);
+    // Those of the round: a saved one can have others than the form.
+    const own = session.options();
+    const rank = levelRank(meta, own);
     return (
       <PlayScreen
         meta={played}
@@ -142,9 +145,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         rank={rank}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
-          // The part of this round is there. The one of the form can still be on its way, after a saved round.
-          const { parts } = meta;
-          session.start({ ...form.options.value, ...(parts && { [parts.option]: session.options()[parts.option] }) });
+          session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
         }}
         onHelp={() => setHelp(true)}
         onView={(view) => form.choose('vue', view)}
