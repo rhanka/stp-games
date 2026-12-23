@@ -739,6 +739,9 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     const after = makeMeadow(random, {
       trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true),
     });
+    // Nothing stands behind a gate: there is no way aside in it.
+    const { trap: last } = lanes[lanes.length - 1];
+    if (last?.kind === 'gates') for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.

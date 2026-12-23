@@ -206,9 +206,13 @@ it('keeps the scenery that is seen when the device gets slower during a round: o
   // Beyond the rows of that first picture, it is the scenery of a slow device.
   const SEEN = 14;
   for (const one of [game, fresh]) {
-    for (let hop = 0; hop < 14; hop++) {
+    for (let hop = 0; hop < 20; hop++) {
+      const { value } = one.score;
       press(one, 'up');
       advance(one, 0.5);
+      // Around what stands in the way.
+      if (one.score.value === value) press(one, hop % 6 < 3 ? 'right' : 'left');
+      advance(one, 0.3);
       createRecordingRenderer3D({ ...shape, level: 'low' }).record(one);
     }
   }

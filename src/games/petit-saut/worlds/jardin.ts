@@ -425,12 +425,12 @@ export const jardin: WorldData = {
   float: log,
   traps: {
     gates: cubed([0.9, 0.2, 0.6], [[0, 0, `
-      ..cccc..
-      .cbccbc.
-      cbbccbbc
-      cbbccbac
-      cbbccbbc
-      cbbccbbc`]]),
+      .cccccc.
+      bbbbbbbb
+      cccccccc
+      ccccccac
+      bbbbbbbb
+      cccccccc`]]),
     pads: cubed([1, 0.9, 0.1], [
       [0, 2, `
         .ggggggg.
@@ -447,7 +447,12 @@ export const jardin: WorldData = {
         .........`],
     ]),
   },
-  wall: fence,
+  wall: cubed([0.95, 0.4, 0.6], [[0, 1, `
+    jjjjjjjj
+    gggggggg
+    gggggggg
+    gggggggg
+    GGGGGGGG`]]),
   decor: [
     {
       shade: [0, 0, 0],
