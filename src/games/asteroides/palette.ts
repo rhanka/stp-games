@@ -65,9 +65,12 @@ export function vivid(color: Color, amount: number): Color {
   return [at(0), at(1), at(2), color[3]];
 }
 
-/** `power` makes the colours of what gives light stronger. The 3D view leaves them as they are: its renderer adds the light. */
-export function createPalette(theme: Theme, power = 1.5): Palette {
-  const glow = ([r, g, b, a]: Color): Color => [r * power, g * power, b * power, a];
+/** What gives light, in a flat drawing: stronger, and still with channels from 0 to 1. */
+const flatGlow = ([r, g, b, a]: Color): Color => [Math.min(1, r * 1.5), Math.min(1, g * 1.5), Math.min(1, b * 1.5), a];
+
+/** `flat` is for the 2D view. The 3D view takes the colours as they are: its renderer adds the light. */
+export function createPalette(theme: Theme, flat = false): Palette {
+  const glowing = flat ? flatGlow : (color: Color) => color;
   const { dark } = theme;
   const ink = dark ? theme.background : theme.inverse;
   const bright = dark ? theme.inverse : theme.background;
@@ -92,9 +95,9 @@ export function createPalette(theme: Theme, power = 1.5): Palette {
     ],
     rubble: [shade(mix(violet, teal, 0.3), night - 0.3), light(shade(mix(violet, pink, 0.4), night - 0.36), 0.1)],
     field: shade(violet, night),
-    star: glow(light(yellow, 0.7)),
-    sun: glow(light(gold, 0.55)),
-    halo: withAlpha(glow(light(gold, 0.2)), 0.1),
+    star: glowing(light(yellow, 0.7)),
+    sun: glowing(light(gold, 0.55)),
+    halo: withAlpha(glowing(light(gold, 0.2)), 0.1),
     planet: [shade(mix(pink, orange, 0.5), dark ? 0.25 : 0.08), light(shade(mix(pink, orange, 0.3), dark ? 0.2 : 0), 0.35), shade(mix(pink, purple, 0.6), dark ? 0.4 : 0.22)],
     air: withAlpha(light(pink, 0.4), 0.14),
     buoy: mix(light(ice, 0.35), shade(violet, night), 0.35),
@@ -104,7 +107,7 @@ export function createPalette(theme: Theme, power = 1.5): Palette {
       clay: comet(clay, light(clay, 0.2), shade(clay, 0.18), shade(clay, 0.5)),
       hollow: comet(hollow, light(hollow, 0.22), shade(hollow, 0.2), shade(hollow, 0.68)),
     },
-    lantern: glow(light(green, 0.4)),
+    lantern: glowing(light(green, 0.4)),
     gold,
     goldLight: light(gold, 0.6),
     goldDeep: shade(gold, 0.35),
@@ -114,8 +117,8 @@ export function createPalette(theme: Theme, power = 1.5): Palette {
     trim: light(yellow, 0.8),
     metal: mix(theme.borderStrong, ink, dark ? 0.05 : 0.3),
     glass: withAlpha(light(ice, 0.75), 0.24),
-    flame: glow(vivid(orange, 1.2)),
-    flameCore: glow(light(gold, 0.55)),
+    flame: glowing(vivid(orange, 1.2)),
+    flameCore: glowing(light(gold, 0.55)),
     shield: withAlpha(light(ice, 0.5), 0.17),
     shieldRim: light(ice, 0.6),
     white: light(theme.borderStrong, 0.88),
@@ -125,7 +128,7 @@ export function createPalette(theme: Theme, power = 1.5): Palette {
     craftDark: shade(teal, 0.45),
     feather: light(vivid(blue, 1.4), 0.15),
     warn: light(vivid(red, 1.3), 0.15),
-    shot: glow(light(gold, 0.75)),
+    shot: glowing(light(gold, 0.75)),
     shotGlow: withAlpha(vivid(orange, 1.2), 0.45),
     rope: light(orange, 0.65),
     aim: light(gold, 0.5),
@@ -134,11 +137,11 @@ export function createPalette(theme: Theme, power = 1.5): Palette {
 }
 
 /** Keeps the palette of the last theme, so that a frame mixes nothing. */
-export function createPaletteCache(power?: number): (theme: Theme) => Palette {
+export function createPaletteCache(flat = false): (theme: Theme) => Palette {
   let last: Theme | null = null;
   let palette: Palette;
   return (theme) => {
-    if (theme !== last) [last, palette] = [theme, createPalette(theme, power)];
+    if (theme !== last) [last, palette] = [theme, createPalette(theme, flat)];
     return palette;
   };
 }

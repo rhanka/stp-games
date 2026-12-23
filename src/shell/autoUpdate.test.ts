@@ -178,6 +178,25 @@ it('waits while a field, a search, a dialog or a section is in use, then a littl
   expect(tab.reload).toHaveBeenCalledOnce();
 });
 
+it('waits for the end of a download, then applies the version', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  const { library } = await import('./library');
+  let end = () => {};
+  await library.open([{ id: 'a', large: true, files: [['./a.js', '', 1]] }], {
+    base: 'https://games.example/', fetch: () => new Promise((_, reject) => { end = () => reject(new TypeError('Failed to fetch')); }),
+  });
+  let work: Promise<boolean>;
+  await tab.enter(() => { work = library.ensure('a'); });
+  await tab.enter(() => site.download('v2'));
+  await tab.show();
+  expect(tab.reload).not.toHaveBeenCalled();
+  await tab.enter(() => end());
+  await work!;
+  await settle();
+  expect(tab.reload).toHaveBeenCalledOnce();
+});
+
 it('never loops when the version still waits after the reload, and leaves the button', async () => {
   const site = new Site();
   site.stuck = true;

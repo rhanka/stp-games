@@ -33,6 +33,12 @@ const fr = {
   long: 'Tu joues depuis un bon moment. Une petite pause fait du bien : le jeu t’attend.',
 
   // On the catalogue
+  wait: {
+    closed: 'Fermé pour le moment :',
+    minutes: 'Minutes à gagner',
+    from: (time: number) => `Dès ${clockFr(time)}`,
+    tomorrow: 'Demain',
+  },
   now: {
     break: (time: number) => `C’est la pause des jeux toniques, jusqu’à ${clockFr(time)}.`,
     evening: (time: number) => `C’est l’heure calme : les jeux toniques reviennent à ${clockFr(time)}.`,
@@ -162,6 +168,12 @@ export const texts: Readonly<Record<'fr' | 'en', LimitTexts>> = {
     leftGift: (minutes) => `You have about ${minutesEn(minutes)} given by an adult left.`,
     long: 'You have been playing for a good while. A little break feels good: the game will wait for you.',
 
+    wait: {
+      closed: 'Closed for now:',
+      minutes: 'Earn minutes',
+      from: (time) => `From ${clockEn(time)}`,
+      tomorrow: 'Tomorrow',
+    },
     now: {
       break: (time) => `The lively games are having a break, until ${clockEn(time)}.`,
       evening: (time) => `It is quiet time: the lively games come back at ${clockEn(time)}.`,

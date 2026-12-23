@@ -1,59 +1,4 @@
-/* Catalogue: search, sort, cards, pins. Loaded after shell.css; colours and sizes come from the default theme. */
-
-/* Labels above their fields, on two columns filled one after the other. */
-.tools {
-  display: grid;
-  grid-template: auto auto / minmax(0, 1.2fr) minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: var(--st-foundation-spacing-1) var(--st-foundation-spacing-3);
-  max-width: 40rem;
-  margin-top: var(--st-foundation-spacing-4);
-}
-
-.tools label {
-  font-size: var(--st-typography-label-size);
-  font-weight: var(--st-typography-label-weight);
-}
-
-/* A font size of 1rem at least: below it, iOS zooms on the page when the field takes the focus. */
-.tools input,
-.tools select {
-  width: 100%;
-  height: var(--st-component-button-anatomy-density-lg-controlHeight);
-  margin: 0;
-  padding: 0 var(--st-foundation-spacing-3);
-  border: 1px solid var(--st-semantic-border-strong);
-  border-radius: var(--st-component-input-radius);
-  background: var(--st-component-input-background);
-  color: var(--st-semantic-text-primary);
-  font-family: inherit;
-  font-size: 1rem;
-}
-
-.count-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--st-foundation-spacing-3);
-  max-width: 40rem;
-  margin-top: var(--st-foundation-spacing-1);
-}
-
-.only {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--st-foundation-spacing-2);
-  min-height: 2.75rem;
-  cursor: pointer;
-}
-
-.only input {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
-  accent-color: var(--st-semantic-action-primary);
-}
+/* Pictures, tags, pins, and the cards of the pages that keep the former look. The shelves and the boxes are in theme/. */
 
 .educational-icon {
   flex: none;
@@ -71,28 +16,6 @@
   vertical-align: -0.2em;
 }
 
-.count {
-  color: var(--st-semantic-text-secondary);
-  font-size: var(--st-typography-label-size);
-}
-
-.nothing {
-  display: grid;
-  justify-items: start;
-  gap: var(--st-foundation-spacing-4);
-  max-width: 40rem;
-  margin-top: var(--st-foundation-spacing-4);
-  overflow-wrap: anywhere;
-}
-
-.group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--st-foundation-spacing-3);
-  margin-top: var(--st-foundation-spacing-4);
-}
-
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
@@ -107,7 +30,7 @@
   min-width: 0;
 }
 
-.card {
+.page .card {
   display: flex;
   align-items: flex-start;
   gap: var(--st-foundation-spacing-3);
@@ -122,7 +45,7 @@
   transition: border-color var(--st-motion-fast) var(--st-motion-easing);
 }
 
-.card:hover {
+.page .card:hover {
   border-color: var(--st-semantic-border-interactive);
 }
 
@@ -137,13 +60,11 @@
   flex: 1;
 }
 
-/* Leaves room for the pin button, which sits over the corner of the card. */
-.card h3 {
+.page .card h3 {
   display: grid;
   align-items: center;
   min-height: 2.25rem;
   margin: 0;
-  padding-inline-end: 2.25rem;
   font-family: var(--st-font-display);
   font-size: 1.0625rem;
   line-height: 1.2;
@@ -173,44 +94,18 @@
   background: var(--st-semantic-surface-subtle);
 }
 
-.cover canvas {
+.cover :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: 50% 0; /* the name of the game covers the foot of a box */
   opacity: 0;
   transition: opacity var(--st-motion-fast) var(--st-motion-easing);
 }
 
 .cover .cover-drawn {
   opacity: 1;
-}
-
-.cover-large {
-  width: 12rem;
-  height: 12rem;
-}
-
-@media (min-width: 40rem) {
-  .cover-large {
-    width: 18rem;
-    height: 18rem;
-  }
-}
-
-.game-intro {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--st-foundation-spacing-3);
-  margin-top: var(--st-foundation-spacing-4);
-}
-
-.game-intro > div {
-  display: grid;
-  flex: 1;
-  align-content: start;
-  justify-items: start;
-  gap: var(--st-foundation-spacing-3);
-  min-width: 7rem;
 }
 
 .pin,
@@ -231,21 +126,6 @@
   touch-action: manipulation;
 }
 
-.cards .pin {
-  position: absolute;
-  top: var(--st-foundation-spacing-1);
-  right: var(--st-foundation-spacing-1);
-}
-
-.pin-wide {
-  gap: var(--st-foundation-spacing-2);
-  width: auto;
-  min-width: 7rem;
-  padding: 0 var(--st-foundation-spacing-3);
-  border-color: var(--st-component-button-secondaryBorder);
-  color: var(--st-component-button-secondaryText);
-}
-
 .pin:hover,
 .move:hover {
   background: var(--st-component-button-secondaryHoverBackground);
@@ -256,6 +136,9 @@
   flex: none;
   width: 1.375rem;
   height: 1.375rem;
+}
+
+.move svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -269,7 +152,7 @@
 }
 
 .pin[aria-pressed='true'] svg {
-  fill: currentColor;
+  --fill: currentColor;
 }
 
 .pin-order {

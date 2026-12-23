@@ -53,7 +53,12 @@ export class FakeElement extends FakeNode {
   readonly attributes: { name: string; value: string }[] = [];
   readonly localName: string;
   readonly namespaceURI: string;
-  readonly style: Record<string, string> = {};
+  /** Preact gives the names that begin with `--` to setProperty, and sets the others. */
+  readonly style: Record<string, string> = Object.create({
+    setProperty(this: Record<string, string>, name: string, value: string) {
+      this[name] = value;
+    },
+  });
   readonly classes = new Set<string>();
   readonly classList = {
     add: (name: string) => void this.classes.add(name),

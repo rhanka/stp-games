@@ -1,6 +1,7 @@
 // Touches meant for one element, most often the canvas. The page can change between the look of a script and its finger: a touch
 // that would fall on anything else is stopped in the page, and the script is told.
 import type { Page } from '@playwright/test';
+import { type GameClock, limitPlay } from './pace';
 
 /** The round ended before the touch, which did nothing. */
 export class RoundEnded extends Error {
@@ -112,16 +113,17 @@ export async function unlessEnded(touch: Promise<void>) {
 interface UntilEnd {
   hasEnded(): Promise<boolean>;
   wait(milliseconds: number): Promise<void>;
-  /** Milliseconds for the whole round, then between two moves. */
+  clock: GameClock;
+  /** Milliseconds of play for the whole round, then of the clock between two moves. */
   timeout: number;
   interval: number;
 }
 
 /** Plays `move` again and again until the round ends, even when it ends between a look and the touch that follows. */
-export async function playUntilEnd(move: (turn: number) => Promise<void>, { hasEnded, wait, timeout, interval }: UntilEnd) {
-  const limit = Date.now() + timeout;
-  for (let turn = 0; !(await hasEnded()); turn++) {
-    if (Date.now() >= limit) throw new Error(`The round did not end in ${timeout / 1000} s, after ${turn} moves`);
+export async function playUntilEnd(move: (turn: number) => Promise<void>, { hasEnded, wait, clock, timeout, interval }: UntilEnd) {
+  let turn = 0;
+  const look = limitPlay(clock, timeout / 1000, { about: () => `, after ${turn} moves` });
+  for (; !(await look(hasEnded)); turn++) {
     await unlessEnded(move(turn));
     await wait(interval);
   }

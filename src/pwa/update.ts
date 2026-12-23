@@ -8,12 +8,16 @@ export const LOOK_EVERY = 60_000;
 /** The version of the last automatic reload of this tab, kept by the tab only. */
 export const RELOADED_KEY = 'stp-games.reloaded';
 const ANSWER_TIME = 5000;
+/** Time before the files of the older versions can go, in milliseconds: a tab that is only starting is not counted as open yet. */
+export const CLEAN_AFTER = 10_000;
 
 export interface UpdateHooks {
   /** Whether the page can be loaded again by itself without disturbing the player. */
   mayReload(): boolean;
   /** Called just before this page is loaded again, by itself or by the player. */
   beforeReload?(): void;
+  /** Address of the main script of this page: it tells the worker which version the page is. */
+  script?: string;
 }
 
 let hooks: UpdateHooks = { mayReload: () => false };
@@ -22,23 +26,44 @@ let registration: ServiceWorkerRegistration | undefined;
 let own: ServiceWorker | null = null;
 let lastLook = -Infinity;
 let reloading = false;
+/** The older files can go, and no worker has said yet that it is done. */
+let cleanDue = false;
 
-/** Registers the service worker (src/pwa/sw.js), which makes every game available offline from the second visit. */
+/** Registers the service worker (src/pwa/sw.js), which keeps the page and the small games offline. */
 export async function followUpdates(given: UpdateHooks = hooks) {
   hooks = given;
-  if (!('serviceWorker' in navigator)) return;
+  const current = await register();
+  if (!current) return;
+  registration = current;
+  const watch = () => current.installing?.addEventListener('statechange', tryUpdate);
+  watch();
+  current.addEventListener('updatefound', watch);
+  lookForUpdate();
+  if (!hooks.script) return;
+  setTimeout(() => {
+    cleanDue = true;
+    void askToClean();
+  }, CLEAN_AFTER);
+}
+
+/** Undefined without a worker: the games still work online. */
+async function register(): Promise<ServiceWorkerRegistration | undefined> {
+  if (!('serviceWorker' in navigator)) return undefined;
   try {
     // Relative to the page, hence valid in a sub-directory and at a domain root.
-    const current = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-    registration = current;
-    const watch = () => current.installing?.addEventListener('statechange', tryUpdate);
-    watch();
-    current.addEventListener('updatefound', watch);
-    lookForUpdate();
+    // What blocks the workers can also replace `register` with a function that gives nothing: Playwright does, and so can an extension.
+    return await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
   } catch (error) {
-    // Private browsing or storage turned off: the games still work online.
-    console.error(error);
+    console.warn('The games are not kept for offline play: the browser refuses the service worker.', error); // private browsing, storage turned off
+    return undefined;
   }
+}
+
+/** The worker refuses while another window is open or a version is on its way: asked again at the next looks, until it is done. */
+async function askToClean() {
+  const worker = registration?.active;
+  if (!cleanDue || !worker) return;
+  if ((await ask(worker, { clean: hooks.script })) === true) cleanDue = false;
 }
 
 /** Applies a version that is ready, if the player can be left undisturbed. Otherwise the notice of the catalogue stays. */
@@ -56,7 +81,14 @@ export function lookForUpdate() {
   if (!registration?.active || Math.abs(Date.now() - lastLook) < LOOK_EVERY) return;
   lastLook = Date.now();
   // Offline, or a deployment in progress: the next look will tell.
-  registration.update().catch(() => {});
+  // The cleanup comes after: the worker then knows whether a version is on its way.
+  void registration.update().catch(() => {}).then(askToClean);
+}
+
+/** Asks the server at once: a file of this version is no longer there. */
+export function lookNow() {
+  lastLook = -Infinity;
+  lookForUpdate();
 }
 
 const newest = () => registration?.waiting ?? registration?.active ?? null;
@@ -71,19 +103,24 @@ async function applyAlone() {
   applyUpdate(() => hooks.mayReload() && noteReload(version));
 }
 
-/** Asks a worker for its version. Null without an answer: a retired worker gives none. */
-function versionOf(worker: ServiceWorker): Promise<string | null> {
+/** Null without an answer: a retired worker gives none. */
+function ask(worker: ServiceWorker, message: unknown): Promise<unknown> {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
-    const finish = (version: string | null) => {
+    const finish = (answer: unknown) => {
       clearTimeout(timer);
       port1.close();
-      resolve(version);
+      resolve(answer);
     };
     const timer = setTimeout(finish, ANSWER_TIME, null);
-    port1.onmessage = ({ data }) => finish(typeof data === 'string' ? data : null);
-    worker.postMessage('version', [port2]);
+    port1.onmessage = ({ data }) => finish(data);
+    worker.postMessage(message, [port2]);
   });
+}
+
+async function versionOf(worker: ServiceWorker): Promise<string | null> {
+  const version = await ask(worker, 'version');
+  return typeof version === 'string' ? version : null;
 }
 
 function canReloadFor(version: string): boolean {
@@ -106,8 +143,10 @@ function noteReload(version: string): boolean {
 }
 
 /**
- * Switches to the new version, then reloads this page only. Another tab keeps its round: its code is already loaded,
- * since src/main.tsx loads every game before it shows anything (src/pwa/lazy.test.ts).
+ * Switches to the new version, then reloads this page only. Another tab loses nothing:
+ * - the code of its round or of its tutorial is in memory, whole, since before the game was shown (src/shell/loading/opening.ts);
+ * - the files of its version stay in the caches as long as it is open, for the games that it has not loaded yet (src/pwa/sw.js).
+ * src/shell/loading/versions.test.ts and src/pwa/lazy.test.ts hold this.
  * `mayReload` is asked at the last moment, in case a game was opened in the meantime.
  */
 export function applyUpdate(mayReload: () => boolean) {

@@ -10,10 +10,35 @@ One version is one GitHub release, built by [`release.yml`](../.github/workflows
 
 ## Publish a version
 
-1. In a pull request, run `npm version 0.2.0 --no-git-tag-version`. Merge it into `main`.
-2. In Actions, run **Release** on `main`: it creates the tag. Pushing the tag `v0.2.0` on that commit does the same.
+A small delivery is one game, one pull request, one release. The merge into `main` puts nothing online: the host serves a release.
 
-The checks of CI run first, and the browser check plays every game from the archive itself, in parallel jobs: one that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
+1. On a branch from the last `main`, change the game, in `src/games/<id>/` only.
+2. On the same branch, run `npm version 0.5.0 --no-git-tag-version` (the next free number) and write the three lines of `docs/releases/0.5.0.md`, below.
+3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green.
+4. Wait until the CI run of `main` for the merge is green: it plays every game, and is the proof that the release looks for.
+5. In Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.5.0` on that commit, does the same.
+6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
+
+The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
+Several games can also be merged first, and released together by one last pull request with the version and its three lines: the browser then plays the witness only.
+
+`docs/releases/<version>.md` is for the host. It has three lines, in this order, and nothing else:
+
+1. what changes;
+2. what must be seen in the browser once the version is served;
+3. whether the data saved on the devices changes form.
+
+They come first in the notes of the release, as they are written. One new file for each version, never a shared one. A unit test fails when the version of `package.json` has no such file, and the
+release stops before the build when it is missing or does not have three lines.
+
+Types, unit tests and the build always run first. Then every game must have been played in a browser, in one of two ways:
+
+- The CI run of `main` for the same commit already played them all with success. `e2e/proof.ts` asks the API of GitHub: same commit, same repository, workflow CI, branch
+  `main`, conclusion `success`, each game in a job that succeeded, and no failed run for this commit. The release goes on, and its notes and its summary name that run.
+- Otherwise (no such run, a red one, one that is not over, an answer that cannot be read), the release plays every game itself, from the archive, in parallel jobs.
+
+A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed. In the first way, the games were played on the build that CI
+made from the same commit, not on the bytes of the archive. To save about 8 minutes, wait for the run of CI on `main` to end before you start the release.
 There is no secret to manage: GitHub issues short-lived tokens to each job.
 In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop
 a person with write access from editing a release by hand or from tagging another commit.
@@ -52,6 +77,8 @@ gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <secon
 
 Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
 file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
+Keep the `assets/` of the previous version too if you can, for a week for example: a page left open can then still download a large game of its version.
+Their names never clash. Without them, that page asks the player to load the new version ([LOADING.md](LOADING.md)).
 
 | Cache class | Files | `Cache-Control` |
 | --- | --- | --- |
@@ -62,7 +89,7 @@ If the server derives its ETag from the date and size of a file, keep the dates 
 Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
 
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Cross-Origin-Opener-Policy: same-origin
@@ -70,22 +97,14 @@ Cross-Origin-Resource-Policy: same-origin
 Permissions-Policy: camera=(), geolocation=(), microphone=()
 ```
 
-The app needs its own scripts, styles, icons, manifest and service worker, and `connect-src` for the downloads of that worker.
-It needs no inline code, `eval`, `data:` or `blob:` URL, web font or other origin. The browser check runs under these headers.
+The app needs its own scripts, styles, icons, fonts, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
+It needs no inline code, `eval`, `data:` or `blob:` URL or other origin. Without `font-src 'self'`, the names of the games are shown in Georgia. The browser check runs under these headers.
 Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
 your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.
 
 ## Roll back
 
-- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update.
+- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
+  games deletes the large games of the device, never the results.
 - **Repository**: revert on `main` and publish a higher version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
-
-## The day the address changes
-
-1. Once the new site is up, set the repository variable `MOVED_TO` (Settings, Actions, Variables) to its `https://` address.
-2. Run the **Pages** workflow on `main`. Only the old site gets the setting (`VITE_MOVED_TO` in the build), never a release.
-
-The old site then updates as usual. Its catalogue shows the new address in French and English, and still plays offline.
-Nothing redirects, and a round is never interrupted. Keep the old site online: installed players learn the address from it.
-To undo, delete the variable and run **Pages** again.

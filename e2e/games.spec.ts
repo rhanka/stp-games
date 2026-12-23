@@ -3,7 +3,7 @@ import { ids } from './catalogue';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { fullRounds, otherViews, phone, roundOf } from './games';
-import { FIXED, requested, runsOnce } from './selection';
+import { requested, runsOnce, WITNESS } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
@@ -35,7 +35,8 @@ async function playable(driver: Driver) {
 // catalogue of the built site: a game missing from it, or one without a test, fails here.
 test('the catalogue lists every game', async ({ page }) => {
   test.skip(!runsOnce(played), 'Needed once: another job runs it.');
-  await page.goto('./');
+  // The shelves of the first page can show a game several times, and only the first ones of a large category. The search shows each one once.
+  await page.goto('./#/recherche');
   const cards = page.locator('a.card');
   await expect(cards.first()).toBeVisible();
   const links = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));
@@ -47,7 +48,7 @@ test.describe('after a swipe', () => {
   test.use(phone);
   test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
   test('a button answers to the first tap', async ({ page }) => {
-    const driver = new Driver(page, 'phone', FIXED[0]);
+    const driver = new Driver(page, 'phone', WITNESS);
     await driver.openFromCatalogue();
     await driver.start();
     await driver.swipe('right');

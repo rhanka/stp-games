@@ -59,7 +59,7 @@ export interface View3D {
 
 export function createView3D(game: Game, fx: Effects): View3D {
   const camera = createEye();
-  const paletteFor = createPaletteCache(1);
+  const paletteFor = createPaletteCache();
   let theme: Theme | null = null;
   let look: SceneLook;
   let sway = 0;

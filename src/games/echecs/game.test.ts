@@ -8,6 +8,8 @@ import module from './index';
 import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
 import { MAX_STATUS, describeEnding, describeHint } from './texts';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 // The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
@@ -570,4 +572,8 @@ describe('module', () => {
     expect(meta.id).toBe('echecs');
     expect(meta.view.height / meta.view.width).toBeLessThan(1.4);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });
