@@ -187,7 +187,9 @@ it('draws less scenery at the sides for a slow device, and always the same path'
       return { triangles: scene.stats().triangles, at };
     });
     expect(medium.triangles, id).toBeLessThan(high.triangles * 0.9);
-    expect(low.triangles, id).toBeLessThan(high.triangles * 0.75);
+    // The whole picture is lighter since the long lens, by more than what a slow device leaves out: the share is smaller, and the number has its own limit.
+    expect(low.triangles, id).toBeLessThan(high.triangles * 0.78);
+    expect(low.triangles, id).toBeLessThan(26_000);
     expect(plain).toEqual(low);
     expect(low.at).toEqual(high.at);
   }
