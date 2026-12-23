@@ -929,8 +929,14 @@ const closer: Record<string, Picture> = {
   },
 };
 
-// The things and the options that nobody meets before these pictures are here.
+// The things and the options met after the first minute. Until this file is here, their names alone are shown.
 Object.assign(icons, {
+  manivelle: 'M4 6h4v4H4zM8 8h6v9h4M20 17a1.800 1.800 0 1 1-3.600 0 1.800 1.800 0 0 1 3.600 0',
+  't-tunnel': 'M3 20V13a9 9 0 0 1 18 0v7h-5v-7a4 4 0 0 0-8 0v7z',
+  't-arbre': 'M12 21v-7M12 14a5.500 5.500 0 1 0-.1 0M8 21h8M12 17l3-2',
+  't-moulin': 'M9 21l1.500-10h3L15 21zM12 10L6 4M12 10l6-6M12 10l-6 5M12 10l6 5',
+  't-cascade': 'M3 5h7M7 5v13M11 5v14M15 5v13M15 5h6M4 20c2-2 4-2 6 0s4 2 6 0 3-2 4-1',
+  't-pont': 'M2 9h20M4 9v11M20 9v11M8 20v-3a4 4 0 0 1 8 0v3M2 6h20',
   echarpe: 'M8 3c-3 2-3 6 0 7s8 0 8-3-5-5-8-4M9 10l-3 10h5l1-9M12 11l4 9h-5',
   'cle-voisine': 'M9 3a4 4 0 0 0-1 8l-1 6h10l-1-6a4 4 0 0 0-1-8zM8 17v3M12 17v4M16 17v3M12 5v2',
   'cle-nouee': 'M16 4a3.500 3.500 0 1 0 .1 0M13.500 10L6 17.500M8 15.500l2 2M6 17.500l1.500 1.500M17 11c4 3 3 6 0 7s-4 3-2 4',
