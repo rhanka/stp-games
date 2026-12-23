@@ -27,11 +27,16 @@ const inRoom = solid.filter((module) => {
 const plain = solid.filter((module) => !inRoom.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
-it('has a room for the boards, and leaves the other games as they were', () => {
-  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
+/** The boards have one table and one set of pieces. The other games in a room are made of toys: src/gl3d/toys/toys.test.ts measures them. */
+const boards = inRoom.filter((module) => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } })).view !== undefined);
+
+it('has a room for the boards, and leaves the games without toys as they were', () => {
+  expect(boards.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
+  const toys = import.meta.glob<string>('../games/*/view3d.ts', { query: '?raw', import: 'default', eager: true });
+  for (const { meta } of inRoom.filter((module) => !boards.includes(module))) expect(toys[`../games/${meta.id}/view3d.ts`]).toContain('gl3d/toys/');
 });
 
-describe.each(named(inRoom))('%s, in its room', (_, module) => {
+describe.each(named(boards))('%s, in its room', (_, module) => {
   describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
     const game = () => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
     const mood = () => moodOf(new RecordingRenderer3D({ ...module.meta.view, theme }).record(game()).look);

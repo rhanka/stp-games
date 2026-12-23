@@ -20,7 +20,7 @@ export const stoneX = (stone: number, scroll: number): number => STONE_X + (ston
 export const stoneAt = (x: number, y: number, scroll: number): number | null =>
   y >= TOUCH_TOP && y < TOUCH_BOTTOM ? Math.round(scroll + (x - STONE_X) / STONE_GAP) : null;
 
-export const RULER: Rect = { x: 10, y: 6, width: 316, height: 38 };
+export const RULER: Rect = { x: 10, y: 4, width: 316, height: 44 };
 
 const CARD_GAP = 4;
 const CARD_Y = 324;

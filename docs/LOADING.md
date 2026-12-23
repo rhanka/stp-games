@@ -114,17 +114,17 @@ A game that becomes large leaves the app: players have to download it again.
 
 ## Measured sizes
 
-In kB, as transferred, on 22 December 2026. The version of Node changes them by less than 1%.
+In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%.
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 103.4 |
-| The 3D part | 18.6 |
-| Painted pictures by day, with the 21 boxes | 249.8 |
-| Painted pictures in the evening, with the same boxes | 256.2 |
-| All of them once, with their addresses | 384.0 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 13.8 |
-| All the games, with these scripts and the 3D part once | 333.0 |
+| Page, with its scripts, styles and two fonts | 106.9 |
+| The 3D part | 18.9 |
+| Painted pictures by day, with the 22 boxes | 264.6 |
+| Painted pictures in the evening, with the same boxes | 271.0 |
+| All of them once, with their addresses | 398.9 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.1 |
+| All the games, with these scripts and the 3D part once | 348.4 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -135,6 +135,7 @@ The games below are without the 3D part.
 | --- | --- | --- |
 | aligne-4 | 3.6 | 3.5 |
 | asteroides | 24.9 | 23.5 |
+| bond-par-bond | 19.4 | 14.8 |
 | briques | 9.5 | 8.1 |
 | bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |

@@ -109,16 +109,16 @@ describe('mistakes', () => {
     expect(game.status.value).toBe('Retour sur 1.');
   });
 
-  it('shows where the frog lands after another stone, then calls "Reviens" for a berry left behind', () => {
+  it('shows where the frog lands after another stone, then calls "Annuler" for a berry left behind', () => {
     const game = create({ niveau: 'b' }, 1, TEN);
     tapCard(game, 2, 4);
     tapStone(game, 6);
-    expect(game.status.value).toBe('On arrive sur 3. Regarde les bonds.');
+    expect(game.status.value).toBe('Tu arrives sur 3. Regarde les bonds.');
     advance(game, 1.5);
     tapCard(game, 1, 4);
     tapStone(game, 2);
     advance(game, 1);
-    expect(game.status.value).toBe('Il reste une baie. Reviens ?');
+    expect(game.status.value).toBe('Il reste une baie. Annule un bond.');
     tap(game, ...middle(UNDO));
     expect(game.status.value).toBe('Retour sur 3.');
     advance(game, 1);
@@ -233,15 +233,15 @@ it('completes the tutorial by touch and by keyboard', () => {
 });
 
 describe('drawing', () => {
-  it.each(LEVELS)('level %s stays within 50,000 triangles and 60 draws, and changes nothing', (level) => {
+  it.each(LEVELS)('level %s stays within 60,000 triangles and 40 draws, and changes nothing', (level) => {
     for (let seed = 1; seed <= 6; seed++) {
       const game = create({ niveau: level }, seed);
       for (const { x, y } of fullRound(seed, level)) {
         const r3 = createRecordingRenderer3D(VIEW).record(game);
         const first = JSON.stringify(r3.shapes());
         expect(JSON.stringify(r3.record(game).shapes())).toBe(first);
-        expect(r3.stats().triangles).toBeLessThan(50_000);
-        expect(r3.stats().drawCalls).toBeLessThan(60);
+        expect(r3.stats().triangles).toBeLessThan(60_000);
+        expect(r3.stats().drawCalls).toBeLessThanOrEqual(40);
         tap(game, x * VIEW.width, y * VIEW.height);
         advance(game, 0.4);
       }
@@ -274,9 +274,9 @@ describe('drawing', () => {
 
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
-    const statuses = [t.start, t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), ...[-2, -1, 1, 6].map(t.chosen)];
+    const statuses = [t.start, t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen)];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [t.hintPlan, ...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    for (const help of [...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
     for (const level of LEVELS) expect(t.won(BANDS[level].length)).toMatch(/^(Quatre|Cinq|Four|Five) /);
   }

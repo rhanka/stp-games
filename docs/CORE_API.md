@@ -19,9 +19,9 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
 | `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
-| `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye` | `../../gl3d/toys/toy` |
-| `createRoomOf`: colours of the toys and of their table, for each theme | `../../gl3d/toys/paints` |
-| `createTableCamera`, `layOn`, `drawPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
+| `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
+| `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
+| `createTableCamera`, `settingOf`, `layOn`, `drawTable`, `drawFlatPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
 | `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
@@ -293,7 +293,10 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - `createTableCamera` puts the origin of the table at a place of the screen, with so many logical units for one metre there.
 - Lay the touch areas out in logical units, once for both views. `layOn(camera, rect, height)` tells where such a rectangle lies on the
   table: a thing drawn there is under the finger. Call it when the game is created.
-- `room.ink` on `room.paper` keeps 7:1 in both themes. `drawHand` shows a gesture to a child who cannot read.
+- `settingOf(camera, width, top, back)` says where the table is: give it to `createRoomOf`, for the light of the house (`room.look`), and to `drawTable`, which
+  goes on to the sides and to the foot of any screen, with the lamp, the books and the cup behind the toys. The lacquers stay the same in the evening: the light changes.
+- `drawToy` gives each part its material (`MATTER`). `drawButton` is a piece of ivory, or of brass with `tone: 'main'`, in the colours of the page; `dim` lays it flat.
+- `room.ink` on `room.paper` keeps 7:1 in both themes. The front of a thing is away from the light: write on a white one that glows a little (`r3.glow(0.35)`), or on `drawPaper`. `drawHand` shows a gesture to a child who cannot read.
 
 ## Browser check
 

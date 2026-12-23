@@ -1,5 +1,5 @@
 /**
- * The table of the toys: its camera, its planks, the shadows, and the painted buttons of both views.
+ * The table of the toys, in the room of the house: its camera, its planks, the shadows, and the pieces of ivory and brass of both views.
  * A game lays its touch areas out in logical units, then `layOn` tells where the same rectangle lies on the table.
  */
 import { withAlpha } from '../../gl/color';
@@ -7,9 +7,10 @@ import type { Color, Renderer } from '../../gl/types';
 import { type CameraRig, createRig } from '../camera';
 import { perspective } from '../matrix';
 import { pickGround } from '../picking';
+import { BEHIND, drawThings, PLANKS, UNDER } from '../places/table';
 import type { Area, Camera, MutableVec3, Renderer3D } from '../types';
-import { BOLD, BOLD_LEFT, outline, ring, rotated, rounded } from './options';
-import { type Room, TABLE_LIGHT } from './paints';
+import { BOLD_LEFT, BOLD, outline, ring, rotated, rounded } from './options';
+import { FOCUS, MARK, type Room, type Setting, TABLE_LIGHT } from './paints';
 
 const DEGREES = Math.PI / 180;
 
@@ -27,6 +28,12 @@ export interface TableCameraInit {
 export interface TableCamera extends CameraRig {
   /** From the eye to the origin of the table, in metres. */
   readonly distance: number;
+  /** Of the ground at a height of `top` metres: its z drawn at this height of the screen, or -Infinity above the horizon. */
+  groundAt(y: number, top: number): number;
+  /** Half of the width of the ground, in metres, that fills `aside` logical units on each side of the origin, at this z. */
+  halfAt(aside: number, z: number, top: number): number;
+  /** Height on the screen of the ground at this z. */
+  heightOf(z: number, top: number): number;
 }
 
 /** A player on a chair, who looks straight ahead: things on one line from left to right have the same size. */
@@ -40,7 +47,19 @@ export function createTableCamera(view: { width: number; height: number }, { pit
     projection[9] = (2 * y) / view.height - 1;
     return distance;
   });
-  return Object.assign(rig, { distance });
+  const [sin, cos] = [Math.sin(pitch * DEGREES), Math.cos(pitch * DEGREES)];
+  const focal = unit * distance;
+  const away = (z: number, top: number) => distance - z * cos - top * sin;
+  return Object.assign(rig, {
+    distance,
+    groundAt(at: number, top: number) {
+      const slope = (at - y) / focal;
+      const down = sin + slope * cos;
+      return down > 0.02 ? (slope * (distance - top * sin) + top * cos) / down : -Infinity;
+    },
+    halfAt: (aside: number, z: number, top: number) => (aside * away(z, top)) / focal,
+    heightOf: (z: number, top: number) => y + (focal * (z * sin - top * cos)) / away(z, top),
+  });
 }
 
 const corner: MutableVec3 = [0, 0, 0];
@@ -69,26 +88,36 @@ export function layOn(camera: Camera, rect: Area, height = 0): Laid {
 }
 
 const PLANK = 1.5;
-const PLANK_LENGTH = 9;
+const JOINT = 0.02;
+/** Logical units beyond what the page leaves free: the table also goes on under its buttons, to the sides of the screen. */
+const BEYOND = 120;
 
-/**
- * Planks from left to right, their top at height `y`, from `back` to `front`. `slide` moves them to the left with the camera of a
- * long game.
- */
-export function drawPlanks(r3: Renderer3D, { planks, joint }: Room, back: number, front: number, y = 0, slide = 0, half = 11): void {
-  const rows = Math.ceil((front - back) / PLANK);
-  r3.box(0, y - 0.2, front - (rows * PLANK) / 2, half * 2, 0.32, rows * PLANK, joint);
-  for (let row = 0; row < rows; row++) {
-    const z = front - (row + 0.5) * PLANK;
-    // Each row starts elsewhere, and its pieces go round when they leave the picture.
-    const from = ((((row * 3.7 - slide) % PLANK_LENGTH) + PLANK_LENGTH) % PLANK_LENGTH) - half - PLANK_LENGTH;
-    for (let i = 0; from + i * PLANK_LENGTH < half; i++) {
-      const left = Math.max(-half, from + i * PLANK_LENGTH + 0.02);
-      const right = Math.min(half, from + (i + 1) * PLANK_LENGTH - 0.02);
-      if (right <= left) continue;
-      r3.box((left + right) / 2, y - 0.05, z, right - left, 0.1, PLANK - 0.04, planks[(row + i + Math.round((slide + from) / PLANK_LENGTH) + 300) % 3]);
-    }
+/** What `createRoomOf` needs for the scene of a table whose toys end `back` metres behind the origin. */
+export function settingOf(camera: TableCamera, width: number, top: number, back: number): Setting {
+  return { camera, width, top, back, horizon: camera.heightOf(-back - BEHIND, top) };
+}
+
+/** The table from side to side of the screen and down to its foot, whatever the screen, with the lamp, the books and the cup of the house at its far side. */
+export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pick<Setting, 'top' | 'back'>): void {
+  const { free } = r3;
+  const far = -back - BEHIND;
+  const near = Math.min(camera.distance * 0.7, Math.max(4, camera.groundAt(Math.max(r3.height, free.y + free.height) + BEYOND, top)));
+  const aside = Math.max(r3.width / 2 - Math.min(0, free.x), Math.max(r3.width, free.x + free.width) - r3.width / 2) + BEYOND / 2;
+  const half = camera.halfAt(aside, far, top);
+  r3.push();
+  r3.material('wood');
+  r3.box(0, top - 0.26, (near + far) / 2, 2 * half + 0.04, 0.4, near - far + 0.04, UNDER, 0.06);
+  for (let i = Math.floor(far / PLANK); i * PLANK < near; i++) {
+    const from = Math.max(far, i * PLANK);
+    const to = Math.min(near, (i + 1) * PLANK) - JOINT;
+    if (to - from < 0.1) continue;
+    r3.material('wood', i + 50);
+    r3.box(0, top - 0.05, (from + to) / 2, 2 * half, 0.1, to - from, PLANKS[(i + 70) % PLANKS.length]);
   }
+  r3.material('satin');
+  r3.translate(0, top, 0);
+  drawThings(r3, back);
+  r3.pop();
 }
 
 /** The same planks from above, for the flat view. */
@@ -125,32 +154,41 @@ export interface ButtonLook {
   size?: number;
 }
 
-const THICKNESS = 5;
+/** How far a piece stands above the table. */
+const THICKNESS = 4;
 const PLAIN: ButtonLook = {};
+/** Room of an icon beside its label. */
+const ICON = 24;
 
-/** A key of painted wood. Its label is made of strong ink, never less than 12 units high. */
+/** A piece of ivory or brass, as those of the page. Its label is made of strong ink, never less than 12 units high. */
 export function drawButton(r: Renderer, room: Room, rect: Area, label: string, { tone = 'plain', icon = 'none', focused, pressed, dim, called, size = 16 }: ButtonLook = PLAIN): void {
-  const { paints } = room;
-  const down = pressed ? THICKNESS - 2 : 0;
-  const { face, shade } = dim ? room.dim[tone] : tone === 'main' ? paints.yellow : paints.cream;
+  const { ready, flat } = room.pieces[called ? 'main' : tone];
+  const { face, shine, edge, ring: rim, ink } = dim ? flat : ready;
+  const down = dim ? THICKNESS : pressed ? THICKNESS - 1 : 0;
   const height = rect.height - THICKNESS;
-  if (called) r.rect(rect.x - 4, rect.y - 4, rect.width + 8, rect.height + 8, paints.red.face, outline(15, 4));
-  if (!pressed) r.rect(rect.x + 2, rect.y + 4, rect.width, rect.height, room.veil, rounded(12));
-  r.rect(rect.x, rect.y + down, rect.width, rect.height - down, shade, rounded(11));
-  r.rect(rect.x, rect.y + down, rect.width, height, face, rounded(11));
-  const cy = rect.y + down + height / 2;
-  const room4icon = icon === 'none' ? 0 : 24;
+  const radius = Math.min(height / 2, 20);
+  const top = rect.y + down;
+  if (called) r.rect(rect.x - 5, rect.y - 5, rect.width + 10, rect.height + 10, MARK.fill, outline(radius + 5, 3.5));
+  if (!dim) {
+    r.rect(rect.x + 1, rect.y + 6, rect.width - 2, rect.height, room.veil, rounded(radius));
+    r.rect(rect.x, rect.y + THICKNESS, rect.width, height, edge, rounded(radius));
+  }
+  r.rect(rect.x, top, rect.width, height, face, rounded(radius));
+  if (!dim) r.rect(rect.x + radius * 0.5, top + 3, rect.width - radius, height * 0.17, shine, rounded(height * 0.08));
+  r.rect(rect.x, top, rect.width, height, rim, outline(radius, 2));
+  const cy = top + height / 2;
+  const beside = icon === 'none' ? 0 : label === '' ? 16 : ICON;
   let fit = size;
-  while (fit > 12 && r.measureText(label, fit, BOLD) + room4icon > rect.width - 12) fit--;
-  const width = r.measureText(label, fit, BOLD) + room4icon;
+  while (fit > 12 && r.measureText(label, fit, BOLD) + beside > rect.width - 18) fit--;
+  const width = r.measureText(label, fit, BOLD) + beside;
   const left = rect.x + (rect.width - width) / 2;
-  if (icon !== 'none') drawIcon(r, room, icon, left + 8, cy);
-  r.text(label, left + room4icon, cy, fit, room.ink, BOLD_LEFT);
-  if (focused) drawFocus(r, room, rect.x, rect.y + down, rect.width, rect.height - down, 11);
+  if (icon !== 'none') drawIcon(r, ink, icon, left + 8, cy);
+  if (label !== '') r.text(label, left + beside, cy, fit, ink, BOLD_LEFT);
+  if (focused) drawFocus(r, room, rect.x, top, rect.width, height, radius);
 }
 
 const arrow = [0, 0, 0, 0, 0, 0];
-function drawIcon(r: Renderer, { ink }: Room, icon: ButtonIcon, x: number, y: number): void {
+function drawIcon(r: Renderer, ink: Color, icon: ButtonIcon, x: number, y: number): void {
   if (icon === 'go') {
     arrow[0] = x - 6; arrow[1] = y - 8; arrow[2] = x + 8; arrow[3] = y; arrow[4] = x - 6; arrow[5] = y + 8;
     r.poly(arrow, ink);
@@ -167,17 +205,17 @@ function drawIcon(r: Renderer, { ink }: Room, icon: ButtonIcon, x: number, y: nu
   if (icon === 'again') r.line(x - 10, y - 9, x - 10, y + 6, 3, ink);
 }
 
-/** What the keyboard, or the finger, would play: two rings, to be seen on any colour. */
-export function drawFocus(r: Renderer, room: Room, x: number, y: number, width: number, height: number, radius: number): void {
-  r.rect(x - 5, y - 5, width + 10, height + 10, room.ink, outline(radius + 5, 3));
-  r.rect(x - 2.5, y - 2.5, width + 5, height + 5, room.paints.white.face, outline(radius + 2.5, 2.5));
+/** What the keyboard, or the finger, would play: a white line and a blue halo, to be seen on any colour. */
+export function drawFocus(r: Renderer, _room: Room, x: number, y: number, width: number, height: number, radius: number): void {
+  r.rect(x - 5, y - 5, width + 10, height + 10, FOCUS.halo, outline(radius + 5, 3));
+  r.rect(x - 2.5, y - 2.5, width + 5, height + 5, FOCUS.line, outline(radius + 2.5, 2.5));
 }
 
-/** A label of warm paper. */
+/** A plate of ivory, as the messages of the page: a text stands on it. */
 export function drawPaper(r: Renderer, room: Room, x: number, y: number, width: number, height: number, radius = 10): void {
-  r.rect(x + 1.5, y + 3, width, height, room.veil, rounded(radius));
-  r.rect(x, y, width, height, room.paperEdge, rounded(radius));
-  r.rect(x + 1.5, y + 1.5, width - 3, height - 3, room.paper, rounded(radius - 1.5));
+  r.rect(x + 1, y + 4, width - 2, height, room.veil, rounded(radius));
+  r.rect(x, y, width, height, room.paper, rounded(radius));
+  r.rect(x, y, width, height, room.paperEdge, outline(radius, 1.5));
 }
 
 const faded = (color: Color, alpha: number): Color => (alpha < 1 ? withAlpha(color, alpha) : color);

@@ -1,36 +1,39 @@
-/** The toys of the pond, in metres: one stone is 0.8 wide. */
-import { ball, block, cone, createToy, eye, rod, wheel } from '../../gl3d/toys/toy';
+/** The toys of the pond, in metres: one stone is 0.8 wide. The frog is the one of the box of the game. */
+import { ball, createToy, eye, type Part, rod, smile } from '../../gl3d/toys/toy';
 
-const face = [
-  ball('green', 0, 0.55, 0.08, 0.6, 0.42, 0.5),
-  ball('green', -0.17, 0.74, 0.12, 0.24),
-  ball('green', 0.17, 0.74, 0.12, 0.24),
-  ball('ink', 0, 0.5, 0.32, 0.27, 0.035, 0.04),
-  ball('pink', -0.22, 0.52, 0.25, 0.11, 0.07, 0.08),
-  ball('pink', 0.22, 0.52, 0.25, 0.11, 0.07, 0.08),
+const face: readonly Part[] = [
+  ball('green', 0, 0.58, 0.06, 0.76, 0.5, 0.58),
+  ball('green', -0.2, 0.82, 0.08, 0.29),
+  ball('green', 0.2, 0.82, 0.08, 0.29),
+  ...smile(0, 0.49, 0.325, 0.32, 0.36),
+  ball('pink', -0.27, 0.57, 0.25, 0.1, 0.09, 0.06),
+  ball('pink', 0.27, 0.57, 0.25, 0.1, 0.09, 0.06),
 ];
-const eyes = [...eye(-0.17, 0.77, 0.2, 0.17), ...eye(0.17, 0.77, 0.2, 0.17)];
-const closed = [ball('ink', -0.17, 0.75, 0.24, 0.15, 0.03, 0.04), ball('ink', 0.17, 0.75, 0.24, 0.15, 0.03, 0.04)];
-const sitting = [
-  ball('green', 0, 0.26, 0, 0.56, 0.46, 0.48),
-  ball('cream', 0, 0.25, 0.14, 0.36, 0.34, 0.24),
-  ball('leaf', -0.27, 0.15, -0.02, 0.24, 0.28, 0.36),
-  ball('leaf', 0.27, 0.15, -0.02, 0.24, 0.28, 0.36),
-  ball('orange', -0.2, 0.04, 0.2, 0.2, 0.08, 0.22),
-  ball('orange', 0.2, 0.04, 0.2, 0.2, 0.08, 0.22),
+const eyes = [...eye(-0.2, 0.85, 0.16, 0.22), ...eye(0.2, 0.85, 0.16, 0.22)];
+const closed = [...smile(-0.2, 0.83, 0.24, 0.17, 0.2, 0.03), ...smile(0.2, 0.83, 0.24, 0.17, 0.2, 0.03)];
+const toes = (x: number, y: number, z: number): readonly Part[] => [
+  ball('orange', x - 0.08, y, z, 0.1), ball('orange', x, y, z + 0.03, 0.1), ball('orange', x + 0.08, y, z, 0.1),
+];
+const sitting: readonly Part[] = [
+  ball('green', 0, 0.3, 0, 0.64, 0.54, 0.54),
+  ball('cream', 0, 0.27, 0.12, 0.44, 0.42, 0.34),
+  ball('green', -0.32, 0.17, -0.03, 0.27, 0.33, 0.42),
+  ball('green', 0.32, 0.17, -0.03, 0.27, 0.33, 0.42),
+  rod('green', -0.22, 0.17, 0.22, 0.12, 0.3, -0.1),
+  rod('green', 0.22, 0.17, 0.22, 0.12, 0.3, 0.1),
+  ...toes(-0.23, 0.04, 0.28), ...toes(0.23, 0.04, 0.28),
 ];
 export const frog = createToy(sitting, face, eyes);
 export const frogBlinks = createToy(sitting, face, closed);
 /** In the air: long legs behind, arms in front. */
 export const frogHops = createToy(
-  ball('green', 0, 0.3, 0, 0.5, 0.5, 0.44),
-  ball('cream', 0.02, 0.28, 0.14, 0.32, 0.36, 0.22),
-  rod('leaf', -0.26, 0.06, 0, 0.11, 0.42, -0.75),
-  rod('leaf', -0.12, 0.02, 0, 0.11, 0.42, -0.45),
-  ball('orange', -0.42, -0.1, 0.02, 0.2, 0.09, 0.2, 0.5),
-  ball('orange', -0.23, -0.16, 0.02, 0.2, 0.09, 0.2, 0.5),
-  rod('leaf', 0.28, 0.42, 0.06, 0.09, 0.3, -1.1),
-  ball('orange', 0.42, 0.49, 0.06, 0.13),
+  ball('green', 0, 0.32, 0, 0.56, 0.54, 0.48),
+  ball('cream', 0.02, 0.3, 0.12, 0.38, 0.4, 0.28),
+  rod('green', -0.28, 0.08, 0, 0.13, 0.42, -0.75),
+  rod('green', -0.13, 0.02, 0, 0.13, 0.42, -0.45),
+  toes(-0.44, -0.08, 0.02), toes(-0.25, -0.18, 0.02),
+  rod('green', 0.33, 0.44, 0.06, 0.11, 0.3, -1.1),
+  toes(0.48, 0.5, 0.06),
   face, eyes,
 );
 
@@ -74,31 +77,3 @@ export const duck = createToy(
   ball('orange', -0.03, 0.2, 0.17, 0.3, 0.17, 0.1),
 );
 export const flagPole = createToy(rod('brass', 0, 1.05, 0, 0.07, 2.1), ball('brass', 0, 2.14, 0, 0.15));
-
-/** Bricks, a pencil pot and a ball, left on the table behind the pond. */
-export const bricks = createToy(
-  block('red', -0.5, 0.3, 0, 0.9, 0.6, 0.6, 0.05),
-  block('yellow', 0.5, 0.3, 0, 0.9, 0.6, 0.6, 0.05),
-  block('blue', 0.02, 0.9, 0, 0.9, 0.6, 0.6, 0.05),
-  cone('green', 0.02, 1.5, 0, 0.8, 0.6),
-);
-export const pot = createToy(
-  rod('teal', 0, 0.45, 0, 0.8, 0.9),
-  rod('brass', 0, 0.82, 0, 0.84, 0.08),
-  rod('yellow', -0.18, 1.1, 0, 0.1, 1, 0.16),
-  rod('red', 0.05, 1.2, -0.1, 0.1, 1.1, -0.04),
-  rod('blue', 0.22, 1.05, 0.05, 0.1, 0.9, -0.22),
-  cone('pine', -0.27, 1.64, 0, 0.1, 0.16, 0.16),
-  cone('pine', 0.07, 1.82, -0.1, 0.1, 0.16, -0.04),
-  cone('pine', 0.33, 1.55, 0.05, 0.1, 0.16, -0.22),
-);
-export const cart = createToy(
-  block('orange', 0, 0.5, 0, 1.5, 0.45, 0.8, 0.06),
-  wheel('walnut', -0.45, 0.25, 0.42, 0.5, 0.1),
-  wheel('walnut', 0.45, 0.25, 0.42, 0.5, 0.1),
-  wheel('brass', -0.45, 0.25, 0.48, 0.18, 0.05),
-  wheel('brass', 0.45, 0.25, 0.48, 0.18, 0.05),
-  ball('red', -0.35, 0.86, 0, 0.42),
-  ball('blue', 0.08, 0.86, 0.05, 0.42),
-  ball('yellow', 0.45, 0.84, 0, 0.38),
-);
