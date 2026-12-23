@@ -1,0 +1,205 @@
+import type { ResolvedConfig } from 'vite';
+import { expect, it, vi } from 'vitest';
+import { gamesAsked } from '../../e2e/asked';
+import { readPacks, readScene } from './pack';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findScene, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { serviceWorker } from './plugin';
+import { memory, template } from './testSite';
+
+const chunk = (part: Partial<Bundle[string]> = {}) => ({ type: 'chunk' as const, ...part });
+const code = (...ids: string[]) => ids.map((id) => `/home/me/stp-games/src/games/${id}/index.ts`);
+const game = (id: string, part: Partial<Bundle[string]> = {}) => chunk({ facadeModuleId: code(id)[0], moduleIds: code(id), ...part });
+const files = (css: string[] = [], assets: string[] = []) => ({ importedCss: new Set(css), importedAssets: new Set(assets) });
+
+/** As the bundler makes it: the game b takes what it shares with the page from the main script, which leads to every game. */
+const bundle: Bundle = {
+  'index.html': { type: 'asset' },
+  'assets/index-aaaaaaaa.js': chunk({
+    isEntry: true, imports: ['assets/core-aaaaaaaa.js'], dynamicImports: ['assets/a-aaaaaaaa.js', 'assets/b-aaaaaaaa.js', 'assets/pictures-aaaaaaaa.js'],
+    viteMetadata: files(['assets/index-aaaaaaaa.css']),
+  }),
+  'assets/core-aaaaaaaa.js': chunk(),
+  'assets/pictures-aaaaaaaa.js': chunk(),
+  'assets/a-aaaaaaaa.js': game('a', { imports: ['assets/core-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js'] }),
+  'assets/b-aaaaaaaa.js': game('b', {
+    imports: ['assets/index-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js'], dynamicImports: ['assets/later-aaaaaaaa.js'], viteMetadata: files(['assets/b-aaaaaaaa.css'], ['assets/model-aaaaaaaa.bin']),
+  }),
+  'assets/shared-aaaaaaaa.js': chunk({ imports: ['assets/deep-aaaaaaaa.js'] }),
+  'assets/deep-aaaaaaaa.js': chunk({ imports: ['assets/shared-aaaaaaaa.js'] }), // a cycle
+  'assets/later-aaaaaaaa.js': chunk({ viteMetadata: files([], ['assets/late-aaaaaaaa.png']) }),
+  ...Object.fromEntries(['index-aaaaaaaa.css', 'b-aaaaaaaa.css', 'model-aaaaaaaa.bin', 'late-aaaaaaaa.png'].map((name) => [`assets/${name}`, { type: 'asset' as const }])),
+};
+
+it('gives each game all the files it reaches, those it needs first, except those of the page and what they reach', () => {
+  expect([...findCore(bundle)].sort()).toEqual(['assets/core-aaaaaaaa.js', 'assets/index-aaaaaaaa.css', 'assets/index-aaaaaaaa.js']);
+  const packs = findPacks(bundle, [{ id: 'a' }, { id: 'b' }]);
+  expect(packs.get('a')).toEqual(['assets/deep-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js', 'assets/a-aaaaaaaa.js']);
+  expect(packs.get('b')).toEqual([
+    'assets/deep-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js', 'assets/late-aaaaaaaa.png', 'assets/later-aaaaaaaa.js',
+    'assets/b-aaaaaaaa.css', 'assets/model-aaaaaaaa.bin', 'assets/b-aaaaaaaa.js',
+  ]);
+  expect(findLater(bundle, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+  // The ergonomics debugger is asked for by the address, never by the page itself: it counts nowhere.
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const debugged = { ...bundle, 'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/ergo-aaaaaaaa.js'] }, 'assets/ergo-aaaaaaaa.js': chunk() };
+  expect(findCore(debugged)).toEqual(findCore(bundle));
+  expect(findLater(debugged, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+});
+
+it('stops the build when a file holds two games, when a game needs the code of another, or when the page holds one', () => {
+  const games = [{ id: 'a' }, { id: 'b' }];
+  const change = (name: string, part: Partial<Bundle[string]>): Bundle => ({ ...bundle, [name]: { ...bundle[name], ...part } });
+  expect(() => findPacks(change('assets/shared-aaaaaaaa.js', { moduleIds: code('b', 'a') }), games)).toThrow('several games: a, b');
+  expect(() => findPacks(change('assets/shared-aaaaaaaa.js', { moduleIds: code('b') }), games)).toThrow('The game a loads the code of the game b');
+  expect(() => findPacks(change('assets/core-aaaaaaaa.js', { moduleIds: code('b') }), games)).toThrow('The page loads the code of the game b');
+});
+
+it('stops the build for a game without its own file, loaded by the page, or with a name without hash', () => {
+  expect(() => findPacks(bundle, [{ id: 'missing' }])).toThrow('missing');
+  const eager = { ...bundle, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/a-aaaaaaaa.js'] }) };
+  expect(() => findPacks(eager, [{ id: 'a' }])).toThrow('the game a');
+  expect(() => findPacks({ ...bundle, 'assets/plain.js': game('c') }, [{ id: 'c' }])).toThrow('No hash');
+});
+
+it('accepts a size at the limit and stops the build above it', () => {
+  const packs = new Map([['a', ['assets/a.js']], ['b', ['assets/b.js', 'assets/b.bin']]]);
+  const games = [{ id: 'a' }, { id: 'b', weight: 'large' as const }];
+  const sizes = (a: number, b: number, bin: number) => new Map([['assets/a.js', a], ['assets/b.js', b], ['assets/b.bin', bin]]);
+  const check = (core: number, a: number, b: number, bin: number) => () => checkBudgets(core, games, packs, sizes(a, b, bin));
+  expect(check(LIMITS.core, LIMITS.light, LIMITS.file, LIMITS.file)()).toMatch(/^core .*\n[^]*\na \(light\).*\nb \(large\)/);
+  expect(check(LIMITS.core + 1, 1, 1, 1)).toThrow('core');
+  expect(check(1, LIMITS.light + 1, 1, 1)).toThrow('a (light)');
+  expect(check(1, 1, 1, LIMITS.file + 1)).toThrow('assets/b.bin');
+  // What two games share counts in the limit of each one, and once in the total.
+  const both = new Map([['a', ['s', 'a']], ['b', ['s', 'b']]]);
+  const table = checkBudgets(1, games, both, new Map([['s', 3000], ['a', 1000], ['b', 2000], ['p', 7000]]), ['p']).replace(/ +/g, ' ');
+  for (const line of ['pictures 7.0 kB', 'shared by several games 3.0 kB', 'a (light) 4.0 / 40 kB, 1.0 of its own', 'b (large) 5.0 / 8000 kB, 2.0 of its own', 'all the games, once 6.0 kB']) {
+    expect(table.split('\n')).toContain(line);
+  }
+  expect(() => checkBudgets(1, games, both, new Map([['s', 1], ['a', 1]]))).toThrow('The size of b');
+  expect(() => checkBudgets(1, games, both, new Map([['s', LIMITS.light], ['a', 1], ['b', 1]]))).toThrow('a (light)');
+  expect(() => checkBudgets(1, [{ id: 'b', weight: 'large' }], new Map([['b', ['1', '2', '3', '4', '5']]]), new Map(['1', '2', '3', '4', '5'].map((name) => [name, LIMITS.file])))).toThrow('b (large)');
+});
+
+/** The game b is in 3D: it reaches the renderer, which takes a program from the page and brings a file of its own. */
+const with3D: Bundle = {
+  ...bundle,
+  'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: ['assets/index-aaaaaaaa.js', 'assets/solid-aaaaaaaa.js'] },
+  'assets/solid-aaaaaaaa.js': chunk({ moduleIds: ['/home/me/stp-games/src/gl3d/shaders.ts', '/home/me/stp-games/src/gl3d/renderer.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/lights-aaaaaaaa.js'] }),
+  'assets/lights-aaaaaaaa.js': chunk(),
+};
+
+it('finds the 3D part with what it needs beside the page, in the list of the games that import it only', () => {
+  expect(findScene(bundle)).toEqual([]);
+  const part = ['assets/lights-aaaaaaaa.js', 'assets/solid-aaaaaaaa.js'];
+  expect(findScene(with3D)).toEqual(part);
+  const packs = findPacks(with3D, [{ id: 'a' }, { id: 'b' }]);
+  expect(packs.get('b')).toEqual(expect.arrayContaining(part));
+  expect(packs.get('a')!.filter((path) => part.includes(path))).toEqual([]);
+  const eager = { ...with3D, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/solid-aaaaaaaa.js'] }) };
+  expect(() => findScene(eager)).toThrow('The page loads the 3D renderer');
+});
+
+it('counts the 3D part once, within a limit of its own, and not in the games', () => {
+  const packs = new Map([['a', ['solid', 'a']], ['b', ['solid', 'b']]]);
+  const check = (solid: number) => checkBudgets(1, [{ id: 'a' }, { id: 'b' }], packs, new Map([['solid', solid], ['a', LIMITS.light], ['b', 2000]]), [], ['solid']).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.scene)).toEqual(expect.arrayContaining([
+    '3D part 20.0 / 20 kB', 'shared by several games 0.0 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 62.0 kB',
+  ]));
+  expect(() => check(LIMITS.scene + 1)).toThrow('3D part: 20001 bytes, over the limit of 20000');
+});
+
+it('gives a higher limit only to the small game that declares it', () => {
+  const check = (id: string, size: number) => () => checkBudgets(1, [{ id }], new Map([[id, ['f']]]), new Map([['f', size]]));
+  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000 });
+  expect(check('petit-saut', 80_000)()).toContain('/ 80 kB');
+  expect(check('petit-saut', 80_001)).toThrow('petit-saut (light): 80001 bytes, over the limit of 80000');
+  for (const id of ['serpent', 'constructor']) {
+    expect(check(id, 40_000)()).toContain('/ 40 kB');
+    expect(check(id, 40_001)).toThrow(`${id} (light): 40001 bytes, over the limit of 40000`);
+  }
+});
+
+it('tells which games were asked for by the files of their own, not by those that games share', () => {
+  const page = 'https://games.example/stp/';
+  const file = (name: string) => [`./assets/${name}.js`, '', 1] as const;
+  const packs = [{ id: 'a', files: [file('colours'), file('a')] }, { id: 'b', files: [file('colours'), file('b')] }];
+  const asked = (...names: string[]) => gamesAsked(packs, names.map((name) => `${page}assets/${name}.js`), `${page}#/jeu/a`);
+  expect(asked('index')).toEqual([]);
+  expect(asked('index', 'colours', 'a')).toEqual(['a']); // the colours are in both lists
+  expect(asked('colours', 'a', 'b')).toEqual(['a', 'b']);
+});
+
+it('counts index.html with what the page loads, and refuses a size that is not known', () => {
+  const sizes = new Map([['assets/index-aaaaaaaa.js', 100], ['assets/core-aaaaaaaa.js', 20], ['assets/index-aaaaaaaa.css', 3], ['assets/a-aaaaaaaa.js', 5000]]);
+  expect(() => coreSize(bundle, sizes)).toThrow('The size of index.html');
+  expect(coreSize(bundle, sizes.set('index.html', 4000))).toBe(4123);
+});
+
+it('counts the painted pictures light by light, each one within the limit of its kind', () => {
+  const files = { 'box-a': 4000, 'box-b-light': 5000, 'hero-a-light': 20_000, 'hero-a-dark': 21_000, 'shelf-dark': 2000 };
+  const sizes = (more: Record<string, number> = {}) => new Map(Object.entries({ ...files, ...more }).map(([name, size]) => [`assets/${name}-aB_-1234.webp`, size]).concat([['assets/pictures-aaaaaaaa.js', 100]]) as [string, number][]);
+  const check = (more?: Record<string, number>) => checkBudgets(1, [], new Map(), sizes(more), [...sizes(more).keys()]).replace(/ +/g, ' ');
+  expect(check()).toContain('\npictures 52.1 kB\n painted, by day 29.0 / 280 kB\n painted, in the evening 27.0 / 280 kB\n');
+  expect(() => check({ 'box-a': PAINTED.box + 1 })).toThrow(`box-a-aB_-1234.webp: ${PAINTED.box + 1} bytes, over the limit of ${PAINTED.box}`);
+  expect(() => check({ 'star-full': 1 })).toThrow('over the limit of 0'); // a new kind needs a limit of its own
+  expect(() => check({ 'all-a': 1 })).toThrow('over the limit of 0');
+  const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`hero-${index}-dark`, 24_000]));
+  expect(() => check(many)).toThrow(/^Too large to download:\npainted, in the evening: 291000 bytes, over the limit of 280000$/);
+});
+
+it('counts text once compressed, and the rest as it is', () => {
+  const data = new Uint8Array(1000);
+  expect(transferSize('assets/a.js', data)).toBeLessThan(100);
+  expect(transferSize('assets/a.bin', data)).toBe(1000);
+});
+
+it('writes the list in the page so that it can be read again', () => {
+  const shared = ["./assets/it's&<b>-aaaaaaaa.js", 'sha256-+/=', 12] as const;
+  const packs = [{ id: 'a', large: true as const, files: [shared, ['./assets/a-aaaaaaaa.js', 'sha256-a', 1] as const] }, { id: 'b', files: [shared] }];
+  const content = /^<meta name="packs" content='([^']*)'>$/.exec(packsMeta(packs))![1];
+  expect(content).not.toContain('<');
+  expect(content.split('sha256-+/=')).toHaveLength(2); // described once for both games
+  expect(readPacks(content.replaceAll('&lt;', '<').replaceAll('&#39;', "'").replaceAll('&amp;', '&'))).toEqual(packs);
+  expect(readPacks(undefined)).toBeNull();
+  // The 3D part is named by the places of its files in the same list.
+  expect(readScene(content)).toEqual([]);
+  expect(readScene(undefined)).toEqual([]);
+  const [first, second] = [['./b.js', 'sha256-b', 2], ['./c.js', 'sha256-c', 3]] as const;
+  const named = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [first, second] }], ['./c.js']))![1];
+  expect(readScene(named)).toEqual([second]);
+  expect(named.split('sha256-c')).toHaveLength(2);
+});
+
+it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {
+  const publish = async (body = '', output = bundle) => {
+    const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': `<head>\n  </head>${body}` };
+    for (const name of Object.keys(bundle)) site[name] ??= name;
+    const fs = memory(site);
+    const read = fs.readFile;
+    fs.readFile = async (path) => (path.endsWith('src/pwa/sw.js') ? new TextEncoder().encode(template) : read(path));
+    const info = vi.fn();
+    const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
+    (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
+    const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
+    await handler.call({ fs }, { dir: 'dist' }, output);
+    return { site, table: info.mock.calls[0][0] as string };
+  };
+  const { site, table } = await publish();
+  expect(table).toMatch(/\ncore .*\n[^]*\nb \(large\).*\na \(light\)/);
+  const [a, b] = readPacks(/content='([^']*)'/.exec(site['index.html'])![1])!;
+  expect([a.id, a.large, b.id, b.large]).toEqual(['a', undefined, 'b', true]);
+  const [, files, large] = /const FILES = (\[.*?\n\]);.*?const GAMES = (\{.*?\n\});/s.exec(site['sw.js'])!;
+  // What the two games share comes with the small one.
+  expect(JSON.parse(files).map(([path]: [string]) => path)).toEqual(expect.arrayContaining(['./', './assets/shared-aaaaaaaa.js', './assets/pictures-aaaaaaaa.js', './icons/icon.svg']));
+  expect(JSON.parse(files).map(([path]: [string]) => path)).not.toContain('./assets/model-aaaaaaaa.bin');
+  expect(JSON.parse(large).b.map(([path]: [string]) => path)).toEqual([
+    './assets/late-aaaaaaaa.png', './assets/later-aaaaaaaa.js', './assets/b-aaaaaaaa.css', './assets/model-aaaaaaaa.bin', './assets/b-aaaaaaaa.js',
+  ]);
+  expect((await publish()).site).toEqual(site);
+
+  // The page counts as it is published, whether or not the bundler lists it.
+  const { 'index.html': _, ...withoutPage } = bundle;
+  const heavy = Array.from({ length: LIMITS.core / 5 }, (_, index) => Math.sin(index + 1).toString(36)).join('');
+  for (const output of [bundle, withoutPage]) await expect(publish(heavy, output)).rejects.toThrow('core');
+});

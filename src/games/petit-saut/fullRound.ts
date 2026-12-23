@@ -62,6 +62,9 @@ export const ROUNDS: readonly Round[] = [
   },
 ];
 
+/** Seconds of play from the last tap of a round to its end, at most: rules.test.ts checks it. */
+export const LONGEST_WAIT = 9;
+
 /** The scene without the buttons under it. */
 export const FIELD: Area = { x: 0, y: 0, width: 1, height: FIELD_HEIGHT / VIEW.height };
 /** Around the hero before the first hop, in 3D. */

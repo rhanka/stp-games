@@ -21,6 +21,10 @@ export function recorder(target: Renderer): { renderer: Renderer; recording: Rec
     get width() { return target.width; },
     get height() { return target.height; },
     get reducedMotion() { return target.reducedMotion; },
+    opacity(...args) {
+      calls.push({ method: 'opacity', args });
+      target.opacity(...args);
+    },
     clear(...args) {
       calls.push({ method: 'clear', args });
       target.clear(...args);

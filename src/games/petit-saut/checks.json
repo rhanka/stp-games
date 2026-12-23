@@ -1,0 +1,12 @@
+{
+  "round": {
+    "seconds": 60,
+    "from": "estimate: more than the 45 s after which a slow runner was cut (CI run 51226892963), opening included; then 10 s for the hops as a giant"
+  },
+  "known": {
+    "small": "signs of the distance at 11 px",
+    "padding": "signs of the distance, 1.9 px from their edge",
+    "shrink": "the board keeps 39 % of its surface at the end, 28 % with the long message seen on film",
+    "canvas-target": "signs, start message and scenery; they are not to be touched"
+  }
+}

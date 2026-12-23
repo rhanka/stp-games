@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer, createTestContext, STEP, testTheme } from '../../core/testing';
-import type { Renderer } from '../../gl/types';
+import type { Color, Renderer } from '../../gl/types';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
@@ -8,6 +8,7 @@ import { createRandom } from '../../core/random';
 import { createEffects, type Effects } from './effects';
 import { createEye, sceneX, sceneZ } from './eye';
 import { BUTTON, FLAT, GAUGE, VIEW } from './layout';
+import { createPalette } from './palette';
 import { copyX, copyY, createPassages, findCopies, findPassages, NOTICE, type Passage } from './passage';
 import module from './index';
 import { playByFinger, playRobot } from './robot';
@@ -131,7 +132,7 @@ describe.each(['2d', '3d'])('a frame in %s', (vue) => {
         fresh++;
       }
     };
-    const names = ['clear', 'rect', 'circle', 'line', 'poly', 'text', 'begin', 'push', 'pop', 'translate', 'rotateX', 'rotateY', 'rotateZ', 'scale', 'box', 'cylinder', 'cone', 'sphere', 'shadow'];
+    const names = ['clear', 'rect', 'circle', 'line', 'poly', 'text', 'begin', 'push', 'pop', 'translate', 'rotateX', 'rotateY', 'rotateZ', 'scale', 'glow', 'box', 'cylinder', 'cone', 'sphere', 'shadow'];
     const r = { theme: testTheme, ...VIEW, reducedMotion: false, ...Object.fromEntries(names.map((name) => [name, look])), measureText: (...args: unknown[]) => (look(...args), 40) } as unknown as Renderer & Renderer3D;
     /** The whole trip, with every kind of comet, the smuggler and throws. */
     const play = (seed: number) => {
@@ -159,6 +160,19 @@ describe.each(['2d', '3d'])('a frame in %s', (vue) => {
     expect(fresh - first).toBeLessThan(90);
     expect(known.size).toBe(fresh);
   }, 60_000);
+});
+
+it('gives both views channels from 0 to 1: the light of the 2D view is in its colours, that of the 3D view comes from the renderer', () => {
+  const channels = (palette: object): number[] => Object.values(palette).flatMap((part) => (typeof part === 'number' ? [part] : channels(part)));
+  for (const theme of [testTheme, dark]) {
+    const [flat, solid] = [createPalette(theme, true), createPalette(theme)];
+    for (const all of [channels(flat), channels(solid)]) {
+      expect(all.length).toBeGreaterThan(100);
+      expect([Math.min(...all), Math.max(...all)].every((channel) => channel >= 0 && channel <= 1)).toBe(true);
+    }
+    const light = ([red, green, blue]: Color) => red + green + blue;
+    for (const part of ['flame', 'lantern', 'sun'] as const) expect(light(flat[part]), part).toBeGreaterThan(light(solid[part]));
+  }
 });
 
 it('tells the points of a whole row in one label', () => {

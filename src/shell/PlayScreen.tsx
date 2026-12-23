@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { Button, ButtonLink, Message } from './components';
+import { BarTitle, Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
 import { NextRound } from './limits/TimeText';
@@ -10,6 +10,7 @@ import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
 import { useSettle } from './settle';
+import { ViewControls } from './ViewControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
@@ -19,9 +20,11 @@ interface PlayScreenProps {
   state: RoundState;
   minutes: RoundRules['minutes'];
   onHelp(): void;
+  /** The player has gone to 2D or to 3D inside the round. */
+  onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -50,7 +53,7 @@ export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreen
     <main class="play">
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
-          <h1>{meta.title}</h1>
+          <BarTitle title={meta.title} />
           {score !== null && <p class="score">Score : {score}</p>}
           {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
         </header>
@@ -59,7 +62,11 @@ export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreen
           {game.hint && <p class="hint">{game.hint}</p>}
         </Message>
         <RoundNotice minutes={minutes} />
-        <GameCanvas meta={meta} session={session}>
+        <GameCanvas
+          meta={meta}
+          session={session}
+          controls={game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
+        >
           <ViewNews paused={phase === 'paused'} />
         </GameCanvas>
         {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
@@ -78,7 +85,7 @@ function ViewNews({ paused }: { paused: boolean }) {
   return <div class="view-news" role="status">{news && <p>{news}</p>}</div>;
 }
 
-function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
+function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state' | 'onView'>) {
   useSettle('pause');
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);

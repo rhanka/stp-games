@@ -5,7 +5,7 @@ import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3 } from '../types';
 import {
   type BoardCamera, type BoardPieces, type BoardSize, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
-  drawFrame, drawRing, drawTable, findOpenSpot, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
+  drawFrame, drawRing, drawTable, findOpenSpot, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
 } from './board';
 
 const VIEW = { width: 328, height: 428 };
@@ -29,7 +29,7 @@ const squareUnits = (camera: BoardCamera, size: BoardSize, square: number) => {
 };
 const FIT = { x: 0, y: 40, width: 328, height: 336 };
 const cameras = [
-  { name: 'high', create: (size: BoardSize, back?: boolean) => createBoardCamera(VIEW, size, AREA, back) },
+  { name: 'high', create: (size: BoardSize, back?: boolean) => createBoardCamera(VIEW, size, { fit: AREA, back }) },
   { name: 'seated', create: (size: BoardSize, back?: boolean) => createSeatedCamera(VIEW, size, { fit: FIT, back }) },
 ];
 const any = { reach: 22, isUseful: () => true };
@@ -62,22 +62,22 @@ describe.each(cameras)('$name camera', ({ create }) => {
 
   it('turns to the other player, gliding or at once', () => {
     const camera = create(CHESS);
-    camera.face(true, 1 / 60);
-    expect(camera.isTurning()).toBe(true);
-    let steps = 1;
-    while (camera.isTurning()) {
-      camera.face(true, 1 / 60);
-      if (steps++ > 120) throw new Error('endless turn');
+    camera.face(true);
+    expect(camera.still).toBe(false);
+    for (let steps = 0; !camera.still; steps++) {
+      camera.update(1 / 60, false);
+      if (steps > 45) throw new Error('longer than 0.75 s');
     }
     expect(camera.views[0].view).toEqual(create(CHESS, true).views[0].view);
     camera.face(false);
+    camera.update(1 / 60, true);
     expect(camera.views[0].view).toEqual(create(CHESS).views[0].view);
   });
 });
 
 describe('high camera', () => {
   it('gives nearly the whole width to the squares, all of one size', () => {
-    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const camera = createBoardCamera(VIEW, CHESS, { fit: AREA });
     for (const square of [0, 27, 63]) expect(squareUnits(camera, CHESS, square) * 8).toBeCloseTo(squareUnits(camera, CHESS, 0) * 8, 3);
     expect(squareUnits(camera, CHESS, 0) * 8).toBeGreaterThan(0.97 * VIEW.width);
   });
@@ -116,14 +116,14 @@ describe('seated camera', () => {
     expect(height()).toBeGreaterThan(0.95);
     let steps = 0;
     for (let last = height(); camera.views[0].view.some((value, i) => value !== seat[i]); steps++) {
-      camera.face(false, 1 / 60);
+      camera.update(1 / 60, false);
       expect(height()).toBeLessThanOrEqual(last);
       last = height();
       if (steps > 60) throw new Error('longer than a second');
     }
     expect(steps).toBeGreaterThan(20);
     const calm = createSeatedCamera(VIEW, CHESS, { fit: FIT, arrives: true });
-    calm.face(false);
+    calm.update(1 / 60, true);
     expect(calm.views[0].view).toEqual(seat);
   });
 });
@@ -133,6 +133,7 @@ describe.each(cameras)('touch, $name', ({ create }) => {
     const camera = create(size);
     // A small piece in a crowd of the tallest ones.
     const crowds = Array.from({ length: size.columns * size.rows }, (_, square) => posts((other) => (other === square ? 0.88 : 1.42)));
+    camera.face(true);
     for (let turn = 0; turn < 20; turn++) {
       for (let square = 0; square < size.columns * size.rows; square++) {
         const [x, y] = centre(camera, size, square);
@@ -141,7 +142,7 @@ describe.each(cameras)('touch, $name', ({ create }) => {
         const [headX, headY] = centre(camera, size, square, 0.75);
         expect([turn, pickSquare(camera, size, headX, headY, { ...any, pieces })]).toEqual([turn, square]);
       }
-      camera.face(true, 1 / 60);
+      camera.update(1 / 30, false);
     }
     expect(pickSquare(camera, size, -5, 10, any)).toBe(-1);
   });
@@ -183,21 +184,94 @@ describe.each(cameras)('touch, $name', ({ create }) => {
   });
 });
 
+/** As two fingers do, in degrees from the view as it is. The rest of a gesture stops dead. */
+const turnBy = (camera: BoardCamera, yaw: number, pitch = 0) => {
+  camera.turn({ phase: 'down', x: 164, y: 420 });
+  camera.turn({ phase: 'move', x: 164 - yaw / 0.5, y: 420 + pitch / 0.25 });
+  camera.turn({ phase: 'cancel', x: 0, y: 0 });
+};
+
+describe.each(cameras)('all around the board, $name', ({ name, create }) => {
+  const base = name === 'high' ? 55 : 54;
+  const HEIGHTS = [28, 46, 62, 78];
+
+  it.each(SIZES)('picks back every square and every head: %o', (size) => {
+    const count = size.columns * size.rows;
+    const crowds = Array.from({ length: count }, (_, square) => posts((other) => (other === square ? 0.88 : 1.42)));
+    const spot: MutableVec3 = [0, 0, 0];
+    for (const height of HEIGHTS) {
+      for (let yaw = 0; yaw < 360; yaw += 15) {
+        const camera = create(size);
+        turnBy(camera, yaw, height - base);
+        expect(camera.camera.pose.pitch).toBeCloseTo((height * Math.PI) / 180, 6);
+        const wrong: unknown[] = [];
+        for (let square = 0; square < count; square++) {
+          const [x, y] = centre(camera, size, square);
+          if (pickSquare(camera, size, x, y, any) !== square) wrong.push([height, yaw, square, 'empty']);
+          const pieces = crowds[square];
+          const [headX, headY] = centre(camera, size, square, height < 50 ? 0.87 : 0.75);
+          // From very low, a small piece among the tallest ones is hidden whole.
+          if (height > 40 && pickSquare(camera, size, headX, headY, { ...any, pieces }) !== square) wrong.push([height, yaw, square, 'head']);
+          // The mark of an empty square among pieces: a touch there means the square.
+          const around = posts((other) => (other === square || other % 3 ? 0 : 1.42));
+          if (!findOpenSpot(camera, size, square, around, spot)) continue;
+          project(camera, spot[0], 0, spot[2], spot);
+          if (pickSquare(camera, size, spot[0], spot[1], { ...any, pieces: around }) !== square) wrong.push([height, yaw, square, 'mark']);
+        }
+        expect(wrong).toEqual([]);
+      }
+    }
+  }, 30_000); // thousands of touches: some seconds on a busy computer
+
+  it.each(SIZES)('keeps the frame, the coordinates and the squares in view, large enough: %o', (size) => {
+    const near = firstSides();
+    const out: MutableVec3 = [0, 0, 0];
+    const camera = create(size);
+    turnBy(camera, 0, HEIGHTS[0] - base);
+    let last = '';
+    let changes = 0;
+    for (let yaw = 0; yaw < 360; yaw += 15) {
+      followSides(camera, near);
+      if (last && last !== JSON.stringify(near)) changes++;
+      last = JSON.stringify(near);
+      for (const height of HEIGHTS) {
+        turnBy(camera, 0, height - (camera.camera.pose.pitch * 180) / Math.PI);
+        for (const axis of ['x', 'z'] as const) {
+          for (let i = 0; i < (axis === 'x' ? size.rows : size.columns); i++) {
+            projectLabel(camera, size, axis, near, i, out);
+            expect([yaw, height, axis, i, out[0] > 2 && out[0] < VIEW.width - 2 && out[1] > 40 && out[1] < 379]).toEqual([yaw, height, axis, i, true]);
+          }
+        }
+        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          project(camera, (x * size.columns) / 2, 0, (z * size.rows) / 2, out);
+          expect(out[0]).toBeGreaterThan(-0.01);
+          expect(out[0]).toBeLessThan(VIEW.width + 0.01);
+        }
+      }
+      turnBy(camera, 15);
+    }
+    expect(changes).toBe(4); // one side at each quarter, never back and forth
+  });
+});
+
 describe('over the scene', () => {
   it('keeps a badge over its square, far and on the right, at every moment of a turn', () => {
-    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const camera = createBoardCamera(VIEW, CHESS, { fit: AREA });
     const badge: MutableVec3 = [0, 0, 0];
+    const near = firstSides();
     const sides = new Set<number>();
+    camera.face(true);
     for (let turn = 0; turn < 60; turn++) {
-      sides.add(nearSide(camera));
+      followSides(camera, near);
+      sides.add(near.z);
       for (const square of [0, 7, 27, 56, 63]) {
         expect(projectBadge(camera, CHESS, square, badge)).toBe(true);
         const units = (camera.views[0].projection[0] * AREA.width) / 2; // the board shrinks a little while it turns
         const [x, y] = centre(camera, CHESS, square, 0.05);
         expect((badge[0] - x) / units).toBeCloseTo(0.34, 2);
-        expect((y - badge[1]) / units).toBeCloseTo(0.34 * Math.sin((55 * Math.PI) / 180), 2);
+        expect((y - badge[1]) / units).toBeCloseTo(0.34 * Math.sin(camera.camera.pose.pitch), 2);
       }
-      camera.face(true, 1 / 60);
+      camera.update(1 / 60, false);
     }
     expect([...sides]).toEqual([1, -1]);
   });
@@ -207,7 +281,7 @@ describe('drawing', () => {
   const color = [1, 0, 0, 1] as const;
 
   it('puts every mark inside its square, on the board', () => {
-    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const camera = createBoardCamera(VIEW, CHESS, { fit: AREA });
     const marks = {
       dot: (r3) => drawDot(r3, 0, 0, color, color),
       ring: (r3) => drawRing(r3, 0, 0, 0.42, 0.1, 0.05, color),
@@ -224,7 +298,7 @@ describe('drawing', () => {
   });
 
   it('draws each square once, and lays a fallen piece on its square', () => {
-    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const camera = createBoardCamera(VIEW, CHESS, { fit: AREA });
     const r3 = createRecordingRenderer3D(VIEW);
     r3.record({
       render3d() {
@@ -267,18 +341,51 @@ describe('drawing', () => {
     for (const back of [false, true]) {
       const camera = createSeatedCamera(VIEW, CHESS, { fit: FIT, back });
       const r3 = createRecordingRenderer3D(VIEW);
-      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS, { top: color, plank: color, side: color }); } });
+      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS); } });
       const [slab] = r3.shapes('roundedBox');
       expect(slab.position[1]).toBeLessThan(-0.4);
-      expect(slab.position[2] * (back ? -1 : 1)).toBeLessThan(0); // most of it is behind the board
+      const [way, half] = [back ? -1 : 1, slab.size[2] / 2];
+      expect(slab.position[2] * way - half).toBeLessThan(-CHESS.rows / 2 - 4); // room for the lamp behind the board
+      expect(slab.position[2] * way + half).toBeGreaterThan(CHESS.rows / 2 + 2); // and it goes on under the player
       const out: MutableVec3 = [0, 0, 0];
       const near = (CHESS.rows / 2) * (back ? -1 : 1);
       expect(project(camera, slab.size[0] / 2, -0.42, near, out)).toBe(false);
     }
   });
 
+  it('keeps the table under the whole view, its far edge at the same height, wherever the eye is', () => {
+    const horizon = (camera: BoardCamera) => {
+      const r3 = createRecordingRenderer3D(VIEW);
+      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS); } });
+      const slab = r3.shapes('roundedBox').at(-1)!;
+      const [width, , depth] = slab.size;
+      const { yaw } = camera.camera.pose;
+      const point = (x: number, z: number) => {
+        const out: MutableVec3 = [0, 0, 0];
+        const [across, away] = [x, slab.position[0] * Math.sin(yaw) + slab.position[2] * Math.cos(yaw) + z];
+        project(camera, across * Math.cos(yaw) + away * Math.sin(yaw), -0.42, away * Math.cos(yaw) - across * Math.sin(yaw), out);
+        return out;
+      };
+      return { left: point(-width / 2, -depth / 2), right: point(width / 2, -depth / 2), near: point(0, depth / 2) };
+    };
+    const seat = horizon(createSeatedCamera(VIEW, CHESS, { fit: FIT }));
+    for (const yaw of [0, 45, 130, 270]) {
+      for (const pitch of [28, 40, 54, 78]) {
+        const camera = createSeatedCamera(VIEW, CHESS, { fit: FIT });
+        turnBy(camera, yaw, pitch - 54);
+        const { left, right, near } = horizon(camera);
+        expect(left[0]).toBeLessThan(1);
+        expect(right[0]).toBeGreaterThan(VIEW.width - 1);
+        // From lower down, the end of any table comes nearer to the board.
+        expect(left[1]).toBeLessThan(pitch < 40 ? 24 : seat.left[1] + 1.5);
+        if (pitch < 54) expect(left[1]).toBeGreaterThan(seat.left[1] - 6);
+        expect([yaw, pitch, near[1] > 415]).toEqual([yaw, pitch, true]);
+      }
+    }
+  });
+
   it('turns a piece to face a direction, and over on its middle', () => {
-    const camera = createBoardCamera(VIEW, CHESS, AREA);
+    const camera = createBoardCamera(VIEW, CHESS, { fit: AREA });
     /** A point in front of a disc 0.2 high, and the way up of the disc. */
     const pose = (turn: { yaw?: number; flip?: number }) => {
       const r3 = createRecordingRenderer3D(VIEW);

@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
@@ -329,5 +330,5 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = { meta, create, scene: SceneRenderer };
 export default module;

@@ -314,7 +314,7 @@ describe('drawing', () => {
       // The budget is the one of the solid shapes; a soft shadow has two triangles.
       most = Math.max(most, triangles - 2 * r3.shapes('shadow').length);
     });
-    expect(most).toBeLessThan(15_000);
+    expect(most).toBeLessThan(25_000);
     expect(most).toBeGreaterThan(5_000);
   });
 

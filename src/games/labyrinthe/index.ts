@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { padAt, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, type Dir, type LevelId, type World } from './rules';
 import { fr, type Texts } from './texts';
@@ -212,6 +213,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // The catalogue picture, in 2D like every one: the firefly takes a turn, and the first moth to wake flies across the garden.
   cover: {
     seed: 9,

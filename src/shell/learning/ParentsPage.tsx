@@ -1,6 +1,6 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import type { GameModule } from '../../core/contract';
+import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
 import { useHold } from '../hold';
 import { LimitsPage } from '../limits/LimitsPage';
@@ -20,7 +20,7 @@ export function openSettings() {
 }
 
 /** The settings, behind the question for adults. Leaving the page closes them. */
-export function ParentsPage({ games }: { games: readonly GameModule[] }) {
+export function ParentsPage({ games }: { games: readonly GameCard[] }) {
   useHold();
   const [open, setOpen] = useState(() => answered);
   useEffect(() => {

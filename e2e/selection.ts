@@ -1,24 +1,19 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
+import { posix } from 'node:path';
 import { fits, type GameShape, PARALLEL, playSeconds, type Step, STEPS, weightOf } from './cost.ts';
-import { seedOf } from './seed.ts';
 
-/**
- * Played on every pull request, whatever it changes: a board game against the computer that has a full-round script, a game
- * that moves by itself and is played with swipes, and a game with timed pictures. catalogue.unit.ts checks that they exist.
- */
-export const FIXED = ['aligne-4', 'serpent', 'paires'];
+/** Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. catalogue.unit.ts checks that it exists. */
+export const WITNESS = 'aligne-4';
 /** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
-export const runsOnce = (played: readonly string[]) => played.includes(FIXED[0]);
-/** Added to the fixed set when shared files change: a game with a 3D view. */
-export const FIXED_3D = 'petit-saut';
-/**
- * Other games played when shared files change, drawn with the commit: each push draws others. Twelve games see a defect that
- * touches one game in five with a probability of 93 %, and one game in ten of 72 %.
- */
-export const SAMPLE = 12;
+export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 
-/** Files that every game depends on: core, renderers, shell, checks, build. */
-const SHARED = /^(src\/(?!games\/)|e2e\/|index\.html|package|playwright|vite)/;
+/** Read by nobody in the browser: the unit tests, always complete, check them. */
+const HARMLESS = /^(docs\/|[^/]+\.md$)/;
+/**
+ * Files that may change their version alone, for a release: the release needs the proof of main, where every game is played, anyway.
+ * plan.ts gives both versions of them.
+ */
+export const VERSIONED = ['package.json', 'package-lock.json'];
 
 /** A job plays at most this long, at the cost of cost.ts, as long as the account can run all the jobs at once. */
 export const QUICK_SECONDS = 420;
@@ -49,30 +44,75 @@ export function requested(value: string | undefined, ids: readonly string[]): st
   return ids.filter((id) => names.includes(id));
 }
 
-/** Draws games evenly: the same ones for the same commit, others for another commit. */
-export function sample(ids: readonly string[], commit: string, count = SAMPLE): string[] {
-  const drawn = ids.map((id) => ({ id, rank: seedOf(`${id} ${commit}`) })).sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
-  return drawn.slice(0, count).map(({ id }) => id);
+export interface Change {
+  file: string;
+  /** The two versions of a file of VERSIONED. */
+  before?: string;
+  after?: string;
 }
 
-/** Games of a run. `files` lists the changed files, or is null when they are not known: then every game is played. */
-export function select(ids: readonly string[], files: readonly string[] | null, commit: string): Selection {
-  if (files === null) return { games: [...ids], reason: 'every game' };
-  const touched = new Set(files.map((file) => /^src\/games\/([^/]+)\//.exec(file)?.[1]));
-  const changed = ids.filter((id) => touched.has(id));
-  const shared = files.some((file) => SHARED.test(file));
-  const chosen = new Set([...changed, ...FIXED, ...(shared ? [FIXED_3D] : [])]);
-  const others = ids.filter((id) => !chosen.has(id));
-  const drawn = shared ? sample(others, commit) : [];
-  for (const id of drawn) chosen.add(id);
-  const games = ids.filter((id) => chosen.has(id));
-  const why = [`changed games: ${changed.join(', ') || 'none'}`, 'the fixed set'];
-  if (drawn.length > 0) {
-    why.push(drawn.length === others.length
-      ? 'all the others, because shared files changed'
-      : `${drawn.length} of the ${others.length} others, drawn with the commit ${commit.slice(0, 10)}, because shared files changed`);
+const gameOf = (file: string) => /^src\/games\/([^/]+)\/./.exec(file)?.[1];
+
+/** The file with the version of the project replaced, or null when another change could hide in it: a key written twice, an unusual layout. */
+function withoutVersion(text: string): string | null {
+  try {
+    const data = JSON.parse(text);
+    const write = () => `${JSON.stringify(data, null, 2)}\n`;
+    if (write() !== text) return null;
+    // The lock file repeats it in its first package, the project itself.
+    for (const own of [data, data.packages?.['']]) if (typeof own?.version === 'string' && /^\d+\.\d+\.\d+$/.test(own.version)) own.version = '0.0.0';
+    return write();
+  } catch {
+    return null;
   }
-  return games.length > 0 ? { games, reason: why.join('; ') } : { games: [...ids], reason: 'every game' };
+}
+
+function onlyVersion({ file, before, after }: Change): boolean {
+  if (!VERSIONED.includes(file) || before === undefined || after === undefined) return false;
+  const rest = withoutVersion(before);
+  return rest !== null && rest === withoutVersion(after);
+}
+
+/**
+ * Games whose files are used by other code than their own, read from the relative paths and the `src/games/` paths of the sources. A change
+ * of one of them can break anything. Unit tests do not count: they always run, and never reach the browser.
+ */
+export function commonGames(ids: readonly string[], sources: readonly { file: string; text: string }[]): Set<string> {
+  const common = new Set<string>();
+  for (const { file, text } of sources) {
+    if (/\.(test|unit)\.tsx?$/.test(file)) continue;
+    const own = gameOf(file);
+    const paths = [...text.matchAll(/(['"`])([^\s'"`]+)\1/g), ...text.matchAll(/url\((['"]?)([^\s'")]+)\1\)/g)].map(([, , path]) => path);
+    for (const path of paths) {
+      const target = /^\.\.?(\/|$)/.test(path) ? posix.join(posix.dirname(file), path) : path;
+      const inside = /(?:^|\/)src\/games(?:\/([^/]*)|$)/.exec(target);
+      if (!inside || (own && inside[1] === own)) continue;
+      if (inside[1] && ids.includes(inside[1])) common.add(inside[1]);
+      // A game that reaches the others by a pattern. The shell and the checks do it by design: the catalogue.
+      else if (own) for (const id of ids) common.add(id);
+    }
+  }
+  return common;
+}
+
+/**
+ * Games of a run. Only a change that stays inside the directories of some games is limited to them, with the witness, whatever
+ * the docs and the version of the project become; anything else, known or not, plays every game. `changes` is null when there is no comparison. `common` comes from commonGames.
+ */
+export function select(ids: readonly string[], changes: readonly Change[] | null, common: ReadonlySet<string>): Selection {
+  const every = (why: string): Selection => ({ games: [...ids], reason: `every game: ${why}` });
+  if (!changes?.length) return every('no comparison');
+  const touched = new Set(changes.map(({ file }) => gameOf(file)));
+  const changed = ids.filter((id) => touched.has(id));
+  for (const change of changes) {
+    const { file } = change;
+    const id = gameOf(file);
+    if (id && common.has(id)) return every(`other code uses ${id}`);
+    if (HARMLESS.test(file) || (id && ids.includes(id))) continue;
+    if (onlyVersion(change)) continue;
+    return every(`${file} changed`);
+  }
+  return { games: ids.filter((id) => id === WITNESS || touched.has(id)), reason: `changed games: ${changed.join(', ') || 'none'}; the witness` };
 }
 
 /**

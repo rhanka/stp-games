@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import { decodePng } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
 import { unlessEnded } from '../../../e2e/touch';
@@ -8,10 +9,8 @@ import { padButton, VIEW } from './layout';
 import { PERSON, plan } from './person';
 import type { Dir, Walker } from './rules';
 
-/** Milliseconds for the whole round: 24 simulated ones took 49 to 88 s at the pace measured on a CI runner, one second per look. */
-const LIMIT = 100_000;
-/** Limit of the whole test, no shorter than those of the film and of the ergonomics checker, which run this script too. */
-const TEST_LIMIT = 180_000;
+/** Seconds of play for the whole round: 24 simulated ones took 49 to 88 s at the pace measured on a CI runner, one second per look. */
+const LIMIT = 100;
 /** Milliseconds without the firefly in the pictures after which the round is given up: another view was chosen, or the drawing is wrong. */
 const LOST_SIGHT = 20_000;
 /** Milliseconds between two looks, when the browser answers faster than that. */
@@ -62,12 +61,11 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   await choose('Facile');
   await choose('2D');
   await start();
-  const canvas = page.locator('.stage canvas');
+  const board = page.locator('.stage .board');
   const end = page.locator('.end');
   const look = createEyes(testTheme, 'facile');
 
   const began = Date.now();
-  const seconds = () => ((Date.now() - began) / 1000).toFixed(1);
   let wish: Dir | null = null;
   let last: { x: number; y: number } | null = null;
   let left = 0;
@@ -82,11 +80,11 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   /** Milliseconds of a touch, and from a picture to the moment the page takes the touch that it leads to: both are smoothed. */
   let touch = 100;
   let delay = 200;
-  while (!(await end.isVisible())) {
-    if (Date.now() - began > LIMIT) throw new Error(`No end after ${seconds()} s, with ${left} lights left on the canvas`);
+  const over = limitPlay(await gameClock(page), LIMIT, { about: () => `, with ${left} lights left on the canvas` });
+  while (!(await over(() => end.isVisible()))) {
     const asked = Date.now();
     // CSS pixels are enough, and four times fewer to read.
-    const sight = look(decodePng(await canvas.screenshot({ scale: 'css' })), asked);
+    const sight = look(decodePng(await board.screenshot({ scale: 'css' })), asked);
     const seen = (asked + Date.now()) / 2;
     const shown = sight.lights.filter(Boolean).length;
     gathered += Math.max(0, left - shown);

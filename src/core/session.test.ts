@@ -226,6 +226,33 @@ it('combines policies: each one is told everything, the first refusal wins', () 
   expect(combinePolicies(allowAll).spend!('demo', 1, 0)).toBeNull();
 });
 
+it('turns the view of a game that has one, only while it is played, and counts it as playing', () => {
+  const turn = vi.fn();
+  const create = vi.fn<GameModule['create']>(() => ({
+    status: signal(''), score: signal(null), outcome: signal(null), input() {}, update() {}, render() {}, dispose() {},
+    view: { shown: signal('3d'), moved: signal(false), turn, show() {} },
+  }));
+  const meta: GameModule['meta'] = {
+    id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 },
+    options: [{ id: 'vue', label: 'Vue', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' }],
+  };
+  const events: RoundEvent[] = [];
+  const session = createSession({ meta, create }, { policy: { refusal: () => null, record: (event) => events.push(event) } });
+  session.turn({ key: 'left', phase: 'down' });
+  session.start({});
+  session.turn({ key: 'left', phase: 'down' });
+  session.turn({ key: 'left', phase: 'up' });
+  session.pause();
+  session.turn({ key: 'left', phase: 'down' });
+  expect(turn.mock.calls).toEqual([[{ key: 'left', phase: 'down' }], [{ key: 'left', phase: 'up' }]]);
+  // The choice of the next rounds leaves the game of this one alone.
+  expect(session.keep({ vue: '2d' })).toEqual({ vue: '2d' });
+  expect(create).toHaveBeenCalledOnce();
+  session.restart();
+  expect(create.mock.lastCall![0].options).toEqual({ vue: '2d' });
+  expect(events[1]).toMatchObject({ type: 'round-end', actedSeconds: 1 });
+});
+
 it('waits for a moment of rest when the policy lets it, then stops without looking for a late end', () => {
   let atRest = false;
   let updates = 0;
