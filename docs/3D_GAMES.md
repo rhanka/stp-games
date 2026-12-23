@@ -1,286 +1,320 @@
 # 3D views of the existing games
 
-One brief per game, each for one developer agent. The look, the materials, the motion limits and the engine lots A to G are in
-[3D_DIRECTION.md](3D_DIRECTION.md); read it first. Written on 22 December 2026 against `main` at `88a03bf`.
+One brief per game, each for one developer agent. The look, the camera, the materials, the limits of motion and the engine lots 1 to 9 are in
+[3D_DIRECTION.md](3D_DIRECTION.md); read it first. Second version, 22 December 2026: every camera is seated and strong, and every game says why it reads as 3D at
+first sight.
 
-Sizes are CSS px at 336 x 494, the canvas of a phone of 360 x 640. (r) means read on a picture of the scene made with these very numbers.
+Sizes are CSS px on a phone of 360 x 640. (r) means read on a picture of the scene made with these very numbers; (computed) means computed again from the text by a
+script.
 
-| Order | Game | First view | Needs | Better with | Size of the work |
+| Order | Game | State | Needs | Better with | Size of the work |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [Briques](#1-briques) | 3D | A | B, C, F | about 450 lines |
-| 2 | [Cards: shared kit](#2-cards), then Solitaire and Paires | 3D | A, D | B, C, F | 450 + 350 + 300 lines |
+| 1 | [Briques](#1-briques) | in 3D on `main` | 1 to 4 for its second pass | 7, 9 | 150 lines |
+| 2 | [Cards: shared kit, Solitaire, Paires](#2-cards) | brief complete | 1 to 4, and 8 which this lane builds | 7, 9 | 550 + 400 + 300 lines |
+| 3 to 9 | Aligne 4, Dames and Reversi, Serpent, Cascade, Démineur, Sudoku, Jardin des nombres | being rewritten for the new camera | | | |
 
 ## Common to every game
 
-**Files.** `view3d.ts` draws the scene and holds its moving parts, `view3d.test.ts` tests it. `index.ts` gets the option `vue` (choices `2d`
-and `3d`, default `3d`), a `render3d` only for `3d`, and a `render` that draws either the 2D game or the texts and buttons over the scene.
-Nothing else moves: `rules.ts` keeps its numbers, and the 2D view stays as it is.
+**Files.** `view3d.ts` draws the scene and holds its moving parts, `view3d.test.ts` tests it. `index.ts` gets the option `vue` (choices `2d` and `3d`, default `3d`),
+a `render3d`, and a `render` that draws either the 2D game or the texts and buttons over the scene. Rules keep their numbers, and the 2D view stays as it is.
 
-**What happened.** The scene needs to know *when* a thing happens. Until `ctx.emit` exists, the function of the rules that advances the
-round takes one more optional argument, `tell: (event) => void`, and calls it with the names of
-[interactions.json](ontology/interactions.json) (branch `design/engine-principles`). Without it, the rules do exactly what they do today.
+**What happened.** The scene needs to know *when* a thing happens. Until `ctx.emit` exists, the function of the rules that advances the round takes one more optional
+argument, `tell: (event) => void`, and calls it with the names of [interactions.json](ontology/interactions.json) (branch `design/engine-principles`). Without it,
+the rules do exactly what they do today. Briques does it already.
 
-**Time.** The view advances its poses in `update(dt)`, never while drawing. Motions are visual: they never delay the rules, except where a brief
-says so. A pause freezes them.
+**Time.** The view advances its poses in `update(dt)`, never while drawing. Motions are visual: they never delay the rules, except where a brief says so. A pause
+freezes them.
+
+**Whole screen.** Once lot 4 is in, the scene covers the screen and the brief fits its camera to `r3.free`; before that, `free` is the whole view. `render` puts its
+texts and buttons inside `free` too.
 
 **Texts.** A 3D view adds no sentence. If a brief needs one, it gives it in French and in English.
 
+**Tutorial.** A `target` of a tutorial step is a rectangle of the 2D view. In 3D the thing is seen elsewhere: the contract needs an optional `target3d(): Rect`,
+asked to the game when the step shows. A test checks that it holds the projected centre of the thing.
+
 **Tests for every 3D view**, in Node with `createRecordingRenderer3D`:
 
-1. *Same story.* The same seed and the same gestures give the same `status`, `score` and `outcome`, step by step, in 2D and in 3D. Gestures
-   are written as places of the board; a helper turns a place into a screen position with the camera of the view.
-2. *Seen is picked.* For every target: project its centre and four inner points at its real height, press there, and check what was taken.
-3. *First glance.* The far edge of the play area is narrower than the near edge by the ratio of the brief, and the front face of what one
-   acts on is 3 CSS px high or more.
+1. *First glance.* `measureDepth` on the first frame at rest, with the ratio of the brief.
+2. *Same story.* The same seed and the same gestures give the same `status`, `score` and `outcome`, step by step, in 2D and in 3D. Gestures are written as places of
+   the board; a helper turns a place into a position on the screen with the camera of the view.
+3. *Seen is picked.* For every target: project its centre and four inner points at its real height, press there, and check what was taken.
 4. *Reduced motion.* Straight after an event, everything is drawn at its end; no spark, trail or ghost.
-5. *Budget.* The fullest position of the game stays under the triangles of the brief, and 60 draw calls.
+5. *Budget.* The fullest position of the game stays under the triangles and draw calls of the brief.
 6. `render` never calls `clear` in 3D; light and dark themes both draw.
 
 ## 1. Briques
 
-**What it becomes:** a garden bed in a wooden frame, seen from a chair. A mown lawn whose stripes run away from the player, enamel blocks that
-stand on it, a steel ball that rolls, a paddle, six flowers at the near end. The principles say 2D for this game, because one judges an
-angle. The owner asks for more, and the angle survives: walls, stripes and paths converge together, so a rebound still reads against its
-wall, and the tilt changes an angle by 4° at most. 2D stays one tap away.
+**On `main`** since the merge of `briques-3d`, built from the first version of this brief: the source is now `src/games/briques/view3d.ts`. Its camera stays: 60° and
+`fov` 40° give a far edge at 0.75 of the near one, fronts of 5 to 10 CSS px, and a bed that takes the whole width.
 
-### Scene
+**Second pass**, once lots 1 to 4 are in. Nothing changes in the rules, the places, the events or the touch.
 
-`meta.view3d = { width: 336, height: 494 }`: the field then uses the whole width of a phone, not 278 px. One metre is 20 logical units of the
-rules. Only two functions convert: `sceneX = (x) => (x - 180) / 20` and `sceneZ = (y) => (y - 350) / 20`.
-
-**Camera:** pitch 60°, `fov` 40°, yaw 0, distance 41.07 m, target (0, 0, 0.11), fixed. The paddle is then at y = 420, 0.955 px per logical
-unit, and the back rail starts at y = 51 (r).
-
-| Part | Shape, in metres | Colour, gloss |
+| Part | Now | Second pass |
 | --- | --- | --- |
-| Lawn | box from y = 56 to y = 600 of the rules, top at height 0 | ground, hue `pieces[4]` |
-| Stripes | every second eighth of the width, 0.004 thick | pattern of the ground |
-| Rails | boxes 0.7 wide, top at 1.3, radius 0.18; their inner faces are exactly at x = 16, x = 344 and y = 64 | wood |
-| One-hit brick | `w / 20` x 0.62 x `h / 20`, radius 0.15 | `mix(piece, raised, 0.2)`, 0.4; two discs of radius 0.12, one near, one far, as on a domino |
-| Two-hit brick | the same, 1.0 high | piece, 0.4; two bars of 0.95 x 0.05 x 0.13 across |
-| Ball | sphere of radius 0.4, centre at 0.4, with a paler band 0.08 wide so that rolling shows | `text`, or `inverse` in the dark theme, 0.9 |
-| Paddle | `paddleWidth / 20` x 0.64 x 0.7, radius 0.3; two ends 0.4 long, a little thicker | `accent`, 0.4; ends `mix(accent, raised, 0.6)` |
-| Aim, in `ready` | a flat bar and a V lying on the lawn, along `launchAngle`, 1.7 long | `accent` |
-| Flowers | three on each side in front of the lawn, 0.7 high, tipped by 30° towards the player: six discs around one | `pieces` 7, 1, 6 and 0, 2, 5; heart `pieces[5]` |
+| Rails; lawn; soil | plain colours | `varnish` `6b3f28`; `grass` `83a04c` and `779648` in turn, for the stripes; `earth` |
+| Bricks; their marks | rounded boxes | `enamel`, bevel 0.06; marks sunk by 0.02 instead of raised |
+| Ball | sphere with a band | `steel`: it mirrors the sky and the bricks tint nothing; the band stays, it shows that the ball rolls |
+| Paddle | boxes | `enamel`, ends in `brass`; a glow of 0.3 for 120 ms when it is hit |
+| Flowers | cylinders | petals are thin plates of `leaf`, bent up by 25°; stems are tubes |
+| Broken brick, garden cleared | cubes | `spark` of lot 9; a lamp of 0.6 for 150 ms at the last brick |
+| Around the frame | one plain colour | place `garden`, mood `golden`: a path of slabs on the near side, bushes and a watering can behind the far rail, sky above |
+| Soft discs under things | drawn | gone with the real shadows; the ball keeps its own, it is how its place is read |
 
-A far brick shows 21 x 13 px of top and 6 px of front, a near one 24 x 17 and 5; two-hit bricks show 8 to 10 px of front (r). In 2D a
-brick has 22.6 x 18.5. The paddle has 73 px, against 59.
-
-**Over the scene**, drawn by `render` at its own places: score left at (12, 18), 17 px; balls right at y = 18; name of the level centred at
-y = 41, 13 px; message box { 34, 250, 268, 84 }; launch button { 58, 440, 220, 48 }, below the paddle.
-
-### Motion
-
-`stepGame(state, dt, tell)` reports, with the place and the velocity of the ball *before* the rebound:
-
-```ts
-type BrickEvent =
-  | { type: 'hit'; what: 'rail' | 'paddle'; x: number; y: number; vx: number; vy: number }
-  | { type: 'changed'; brick: number; x: number; y: number; vx: number; vy: number } // two-hit brick, first hit
-  | { type: 'removed'; what: 'broken'; brick: number; x: number; y: number; vx: number; vy: number }
-  | { type: 'noted'; what: 'launched' | 'ball-lost' | 'cleared' | 'next-level' };
-```
-
-| Trigger | What is seen | Duration |
-| --- | --- | --- |
-| Start, `next-level` | Bricks fall from 4 m, far rows first, 28 ms between rows and 8 between columns, one rebound of 8 % | 700 ms at most; `launched` ends it |
-| Every step in `playing` | The ball rolls: `roll += speed * dt / 0.4` around the axis across its path. Three paler ghosts behind it, as in 2D | continuous |
-| `hit` rail | 4 sparks at the contact, colour of the wood | 450 ms |
-| `hit` paddle | The paddle sinks by 0.12 and comes back; 4 sparks | 120 ms |
-| Paddle moving | It leans by 4° at most towards its movement | follows the speed, 80 ms |
-| `changed` | The top layer breaks off: height 1.0 to 0.62, marks change; the brick rocks by 3° away from the ball, 30 % brighter for 150 ms; 4 sparks | 160 ms |
-| `removed` | A ghost of the brick jumps by 0.6 the way the ball was going, tips by 70° and shrinks to nothing; 10 sparks | 220 ms |
-| `ball-lost` | The ball goes on over the end of the lawn and drops among the flowers; its slot empties; a new ball grows on the paddle | 180 ms |
-| `cleared` | The flower of this level opens, from a bud to full size; 24 petals fly from the last brick; nudge of the camera | 500 ms, inside the 1.3 s of the rules |
-| `won-pending` | The six flowers hop one after the other, 90 ms apart | 280 ms each, inside 1.4 s |
-
-One flower opens per level: the scene itself tells the progress.
-
-### What does not change
-
-Rules, speeds, scores, 1.3, 1.4 and 0.9 s pauses, keyboard, launch on release anywhere, three balls. **The paddle stays under the finger:** with
-yaw 0, `x` on the screen gives the place of the paddle by one straight line, computed once from two projected points of the paddle row. The
-height of the finger is ignored: picking the ground under it would be wrong, since the field converges.
-
-### Traps
-
-- Do not draw `state.particles`: they live in the 2D plane. The view has its own sparks.
-- A ghost must never look like a brick to hit: it is smaller at once and gone after 220 ms, at most 12 at a time.
-- No brick higher than 1.0: behind it, the ball then keeps more than half of its disc in sight.
-- Two dots side by side look like eyes (r): place them on the diagonal.
-- Petals and dots are cylinders of 60 triangles, not spheres of 196.
-- The ball keeps a soft disc under it even with cast shadows: that is how its place is read.
-
-### Tests
-
-The six common ones, and: for fingers from x = 30 to 306 px, 20 steps later the middle of the paddle is projected within 1.5 px of the finger,
-unless a rail stops it; in each level, one box per living brick, at the place of the rules; during 60 s of automatic play, the ball never
-enters a living brick by more than 0.05 m; budget 15,000 triangles before shadows.
+`free` replaces the fixed `DISTANCE`: `fitPose` on the four corners of the frame, with the same pitch and convergence 0.75.
 
 ## 2. Cards
 
+| Solitaire, in the evening | Paires, by day |
+| --- | --- |
+| ![Cards in seven columns on a green mat, families on a sloping wooden shelf, a thick stock, a run in the air above its shadow, a lit lamp](design/3d/solitaire-evening.jpg) | ![Thick wooden tiles in a tray: two of them float, turned to the eye, with a cat and a fish and their names](design/3d/paires-day.jpg) |
+
+Both pictures use the numbers below, at 360 x 640 CSS px (r). The table, its lamp and its books are those of the chess game: `places/table.ts`, mood `evening` in the
+dark theme and `day` in the light one. Paper and wood keep their colours in both themes: the light of the room makes the difference.
+
+**Order of the work, for one lane.** (1) Layouts, poses, motions, picking and their tests: nothing here needs a graphics card, so it starts now. (2) Lot 8, pictures
+and sheets, once lots 1 to 3 are in. (3) The two scenes. They need lots 1 to 4; without lot 7 the table is bare, without lot 9 there are no sparks, and nothing else
+changes.
+
 ### 2.1 Shared kit, `src/gl3d/cards/`
 
-A game may not import another game, so the cards live beside the board layer. The kit knows no rule and no suit.
+A game may not import another game, so what both share lives beside the board layer. It knows no rule and no suit.
 
 ```ts
-/** Where a card is seen, in metres and radians. x, y, z is its centre; the order is spin, tilt, then turn. */
-export interface CardPose {
-  x: number; y: number; z: number;
-  turn: number; // around its long side: 0 face up, PI face down
-  tilt: number; // positive: the far edge is higher
-  spin: number; // on the table
-  bend: number; // height of the middle above the two short edges
-}
-export interface CardSize { width: number; depth: number; thickness: number; radius: number }
+/** Centre in metres; then, from the outside in: spin around y, tilt around x, turn around its long side. */
+export interface CardPose { x: number; y: number; z: number; spin: number; tilt: number; turn: number; bend: number; size: number }
+// tilt > 0: far edge higher. turn 0: face up, PI: face down. bend: height of the middle above both short edges. size: 1 at rest.
 
-export function drawCard(r3: Renderer3D, pictures: Pictures, front: number, back: number, pose: CardPose, size: CardSize): void;
-export function drawPile(r3, pictures, top: number, count: number, x: number, z: number, size): number; // returns the height of its top
-export function drawFrame(r3, x: number, z: number, y: number, size, grow: number, color): void;        // four thin bars around a card
+export interface CardShape { width: number; length: number; thickness: number; radius: number; bevel: number; rows: number }
+export const PLAYING_CARD: CardShape = { width: 1, length: 1.375, thickness: 0.035, radius: 0.12, bevel: 0, rows: 7 };   // paper: it bends; 120 triangles
+export const TILE: CardShape = { width: 1, length: 1.3, thickness: 0.2, radius: 0.13, bevel: 0.028, rows: 1 };           // wood: it does not; 192 triangles
 
-export function carry(from: CardPose, to: CardPose, t: number, out: CardPose): void; // t from 0 to 1
-export function turnOver(from: CardPose, to: CardPose, t: number, out: CardPose): void;
-export function fanTilt(step: number, thickness: number): number;
+export function drawCard(r3: Renderer3D, mesh: SheetMesh, pose: CardPose, front: number, back: number, edge: Color, glow?: number): void;
+export function drawMark(r3: Renderer3D, mesh: SheetMesh, pose: CardPose, mark: 'legal' | 'aimed' | 'picked' | 'cursor'): void;
+export function drawPile(r3: Renderer3D, mesh: SheetMesh, back: number, count: number, x: number, z: number): number;    // height of its top
 
-export interface CardTable {
-  readonly camera: CameraRig;
-  /** Logical units of the 2D layout to metres. */
-  place(x: number, y: number, out: MutableVec3): void;
-  /** What the finger points at, in logical units of the 2D layout, on the plane at `height` metres. */
-  at(x: number, y: number, height: number, out: { x: number; y: number }): boolean;
-}
-export function paperTheme(theme: Theme): Theme;
+/** A card at rest whose far edge is at `z`. */
+export function lay(out: CardPose, shape: CardShape, x: number, z: number, tilt: number): void;
+export function fly(out: CardPose, from: CardPose, to: CardPose, t: number, arc?: number): void;                         // t from 0 to 1
+export function page(out: CardPose, from: CardPose, to: CardPose, t: number): void;
+export function turnOver(out: CardPose, from: CardPose, to: CardPose, t: number): void;
+
+/** The card seen under a point, the nearest to the eye. `u`, `v`: 0 to 1 from its far left corner. */
+export function cardAt(camera: Camera, shape: CardShape, poses: readonly CardPose[], x: number, y: number, out: { index: number; u: number; v: number }): boolean;
 ```
 
-**A card** is `r3.sheet` of lot D: a slab with round corners and a picture on each face, about 130 triangles, with 8 rows along its length so
-that it can bend.
+**Laying.** `y = length / 2 · sin(tilt) + thickness / 2`, `z + length / 2 · cos(tilt)`: the near edge touches the cloth, the far edge is in the air. Cards laid like
+that, each one `step` nearer than the last, never cross each other as long as `step · sin(tilt)` is not under the thickness: a column needs no stacking order.
 
-| | Width x depth | Thickness | Radius |
+**A mark is a larger card under the card:** same mesh, no picture, same pose, 0.02 lower along its normal.
+
+| Mark | Size | Colour, glow | And |
 | --- | --- | --- | --- |
-| Playing card | 1 x 1.375 | 0.025 | 0.14 |
-| Picture card | from the layout of the game, 1 m = 70 units | 0.06 | 0.13 |
+| `legal`: a place that takes the cards | 1.07 | `38b6e8`, 0.2 | |
+| `aimed`: the one they go to | 1.11 | `38b6e8`, 0.55 | the light band of the 2D view, on the cloth |
+| `picked`: cards about to move | 1.07 | `f2c14e`, 0.4 | they rise by 0.12 |
+| `cursor` of the keyboard | two of them: 1.06 and 1.13 | `1d212b`, then `fdf8ec`, 0.4: seen on any cloth | it rises by 0.12 |
 
-**Paper stays paper in the dark theme.** `paperTheme` returns the light theme as it is. In the dark theme: `raised` is
-`mix(inverse, background, 0.1)`, `text` is `textInverse`, `error` is `mix(error, textInverse, 0.35)`, `borderStrong` is
-`mix(inverse, background, 0.45)`, and each of `pieces` moves by 0.3 towards `textInverse`. Black reads at 14:1 and red at 5:1 (computed).
-`createPictures` takes it as an option, so the drawing functions of the 2D views paint the pictures without a change.
+**Pile:** slabs of three cards, 0.035 per card, each slab moved by up to 0.017 and turned by up to 1° from a fixed table, edges `e9dfca` and `d8ccb4` in turn, a real
+card on top.
 
-**A fan is a roof.** Cards of a column do not pile up: each one leans on the one before. One angle for the whole column,
-`fanTilt(step) = min(0.14, asin(thickness / step))`, with the smallest step of that column in metres; the centre is at
-`depth / 2 * sin(tilt) + thickness / 2`. The top of a card is then never higher than 0.22 m, and each one shows its edge.
-
-**A pile** is made of slabs three cards thick, moved by up to 0.012 m from a fixed table of offsets, never at random. Height: count x thickness.
-
-**Motion.** `out = 1 - (1 - t)³`, `inOut` = cubic ease in and out.
+**Motions.** `io` is a cubic ease in and out, `out` a cubic ease-out.
 
 | Motion | Pose at `t` | Duration |
 | --- | --- | --- |
-| carry | ground position, spin and tilt: `out`; height: straight line plus `arc * 4t(1 - t)`, `arc` = 0.35, or 0.8 beyond 1.5 m so that it passes over the piles; bend `0.05 * sin(PI t)` | 300 ms |
-| turn over | `turn`: `inOut`; height: at least `width / 2 * abs(sin(turn)) + 0.05`, so that no edge goes through the table; bend `0.04 * sin(turn)` for a playing card, 0 for a picture card | 280 ms |
-| turn while travelling | both at once | 300 ms |
-| deal | carry with `arc` 0.3 and a spin that goes from -0.35 to 0; 22 ms between two cards | 300 ms each |
-| lift | height 0 to 0.7 with `out`; tilt 0.12 | 90 ms |
-| in the hand | spin and tilt lean by up to 0.2 against the speed of the finger, back in 120 ms | follows |
+| `fly` | `io` between both poses; height plus `arc · 4t(1 - t)`, `arc` = 0.35 + 0.12 per metre of way, 1.1 at most; tilt plus 8° and bend plus 0.05, both times `sin(PI t)` | 300 ms |
+| `page`: from a pile to the place beside it | `a = PI · io`: turn `PI - a`, x at `(1 - cos a) / 2` of the way, height plus `sin a · (width / 2 + 0.1)`; the left edge goes over the top, as a page | 320 ms |
+| `turnOver`, in place or on the way | turn with `io`; height at least `width / 2 · abs(sin turn) + 0.08`, so that no edge goes through the table | 280 ms |
+| rise into the hand | `out` | 90 ms |
+| landing | on a slope, a card lands 0.06 too high and slides to the lip; paper loses its bend; both with `out` | 120 ms |
 | refused | spin of plus and minus 3°, twice, without leaving the table | 350 ms |
 
-**Traps of the kit**
+A flight starts from the pose drawn at that instant, never from a place of the layout: a card caught in the air goes on from there. The view keeps the last pose of
+each card, changes it in `update`, and `render3d` only draws.
 
-- The covering card has no visible far edge under this light: without the line drawn around each face, white cards of a run melt together (r).
-- No gloss on faces: the ink washes out. 0.1 on the backs, so that light runs over a card that turns.
-- The renderer never receives the face of a hidden card: draw the back on both sides until the turn starts. Otherwise a tilted card, or
-  the recorded scene, gives the answer away.
-- No shower of bouncing cards at the end: that picture belongs to a well-known product.
+**Pictures** (lot 8): one texture for a game, painted once by the 2D renderer for a language, then kept. Cells of 128 pixels for one metre, or 192 when a card is
+wider than 140 pixels of the screen; 8 pixels of the colour of the edge around each cell, and three smaller levels at most: without them, neighbours show at the rim.
 
-**Tests of the kit:** both motions start and end exactly on their poses; at every sixtieth of a second, no corner is below the table; `at(place(p))`
-gives `p` back within 0.5 unit all over the table; `paperTheme` keeps 4.5:1 for text and red; one card has 140 triangles at most.
+```ts
+// src/gl3d/pictures.ts
+export interface Pictures { count: number; width: number; height: number; version: string; paint(r: Renderer, index: number): void } // origin at the top left of a picture
+// Renderer3D gains
+pictures(set: Pictures): void;                                                       // once a frame, before the first use
+picture(index: number, x: number, y: number, z: number, width: number, depth: number): void;                 // lies flat, looks up
+/** At the origin of the group. -1: no picture, `edge` on the whole face. */
+sheet(mesh: SheetMesh, front: number, back: number, edge: Color, bend?: number, glow?: number): void;
+```
+
+**Traps**
+
+- The lamp stands behind the cards: the far edge of a card throws no shadow on the one it covers. Without a line of 0.9 unit around each face, white cards of a run
+  melt together (r).
+- Paper takes a lot of light: `b81f28`, a normal card red, falls to 3.3:1 under the lamp. The inks below keep 4.7:1 and more, in both moods, lying, on the shelf and
+  in the hand (computed).
+- No gloss on a face, 0.22 on a back: the light then runs over a card that turns.
+- The renderer never receives the face of a hidden card: draw the back on both sides until its turn starts. Otherwise a tilted card, or the recorded scene, gives the
+  answer away.
+
+**Tests of the kit:** `fly`, `page` and `turnOver` start and end on their poses; every sixtieth of a second no corner is under the cloth; `cardAt` finds the centre
+and four inner points of every card of a column at every step from 0.2 to 0.8; a pile of 24 is 0.84 high; both meshes are closed and keep their number of triangles.
 
 ### 2.2 Solitaire
 
-**What it becomes:** cards on felt, between two wooden rails. The stock has a height that goes down, columns are roofs, a held run floats with its
-shadow under it.
+**What it becomes:** a stitched mat on the wooden table, a thick stock, a sloping shelf that shows the families to the eye, columns that come towards the player,
+cards that fly.
 
-**Table.** 1 m = 48 units: `x3 = (x - 180) / 48`, `z3 = (y - 260) / 48`. The canvas keeps its 360 x 520 units and `layout.ts` is not touched: every
-position of the 2D view is a position on the felt. **Camera:** pitch 72°, `fov` 18°, distance 35.55, target (0, 0, -0.173).
+**Why it reads as 3D at first sight:** the stock is a block, the shelf leans, the deal crosses the table in the air, and far cards are a quarter smaller than near
+ones. **Computed**: far edge / near edge 0.74; side of a full stock 21 CSS px; shelf 63 high; the mat takes the whole width.
 
-| | 2D | 3D, far row | 3D, near end |
-| --- | --- | --- | --- |
-| Card | 44.8 x 61.6 | 41.5 x 52.2 | 44.5 x 60.2 |
-| Column with its gap | 47.6 | 44.1 | 47.3 |
-| Visible strip of a covered card, at its smallest | 21.5 | 19.4 | 20.5 |
+**Scene.** The cloth is at 0, `z` = 0 is the far edge of the first card of a column, `x` = 0 the middle of the fourth. `X(c) = (c - 3) · 1.0833`.
 
-Felt: ground with hue `pieces[4]`, no pattern under the cards, one thin lighter line 6 units inside the edge, which converges. Rails of wood at
-y = -14 and y = 474. Slots: flat rectangles 0.006 high, darker than the felt, with the suit painted in.
+| Thing | Where, how large | Material, colour |
+| --- | --- | --- |
+| Mat | x ± 4.12, z from -2.55 to 9.72, corners 0.5, 0.07 thick; a line 0.035 wide, 0.17 inside | `felt` `2f6b4f`; `cloth` `86b295` |
+| Embroidery | picture of 5.2 x 3.5 at z = 7.05: a hedgehog between the four suits, in an oval, 20 % of the way to `9fc7ac` | `felt` |
+| Shelf | from x = -2.79 to 3.87. Section, from its foot at z = -0.42 backwards, `back,height`: 0,0 0,.29 .09,.29 .1,.13 1.5,.94 1.5,1.07 1.64,1.07 1.64,0 | `varnish` `4a2b1e` |
+| On its slope of 30° | cloth; a bar 0.09 wide between the waste and the families; on each empty place the suit in relief, 0.62 high, 0.05 thick | `felt` at 62 %; `varnish`; `brass` |
+| Room | lamp at (-3, -6.1); books, 0.92, at (0.4, -5); cup, 0.9, at (3.5, -4.7) | `places/table.ts` |
 
-**Pictures**, 128 x 176 pixels each, in one texture of 2048 x 2048: 52 faces (`part: 'full'`), 52 for the fan of three (`part: 'side'`) and one
-back, all painted by `drawFace` and `drawBack` of `cards.ts` with `frame: null`. The number of cards left in the stock stays drawn by `render`,
-over the top of the pile, with `project`.
+- **Columns:** `lay(X(c), z, 10°)`, bend -0.02. Steps of 0.8 for a card face up and 0.26 face down, squeezed as in 2D, down to 0.57 and 0.2 for the longest column
+  there is, six hidden cards and thirteen others, which ends at 9.4.
+- **Shelf:** the card at height `h` of its pile is at `X(c)`, `0.16 + 0.748 sin 30° + h cos 30°`, `-0.52 - 0.748 cos 30° + h sin 30°`, tilt 30°. Waste at column 1
+  (three cards: 0.54 apart to the right), families at 3 to 6. Each card adds 0.035.
+- **Stock:** `drawPile` at X(0), z = -1.28. Empty: its outline and the round arrow, as a picture on the cloth. The number of cards left is drawn by `render`, on a
+  disc over the top of the pile.
 
-**The view is a pure function** of the `Scene` that `render` already builds: `drawScene3D(r3, scene)` beside `drawScene(r, scene)`. No new state.
-A flight gives `t`, its start and its end; `turnOver` applies when the side changes.
+**Camera:** pitch 54°, target (0, 0, 3.6), convergence 0.70 on 11.4 m, so `lens` 0.0527. Points to keep in view: (±3.815, 0, 0), (±3.815, 0, 9.4), (±3.815, 1.05,
+-1.9). Area: `free` less 6 on each side, 8 on top and 76 at the bottom, where `render` draws the three buttons of today. `anchor` 1.
+
+| CSS px at 360 x 640 | 2D | On the shelf | First row | Near end |
+| --- | --- | --- | --- | --- |
+| Width of a card | 44.8 | 33 | 34 | 45 |
+| Capital of its index | 12 | 12 | 10 | 16 |
+| Strip of a covered card; the smallest there can be | 28; 21.5 | | 20; 15 | 32; 22 |
+
+A phone of 360 x 560 gives the same sizes: the room above the mat shrinks first. A wide screen, 640 units high, gives cards of 41 to 55; a free area of 360 x 440
+only, 31 to 42.
+
+**Faces for 3D**, `print.ts`, in units of a card of 48 x 66: a larger index, and nothing else in the strip that stays visible.
+
+| | |
+| --- | --- |
+| Paper; line around it | `fbf5e8`; `b9ad97`, 0.9 wide. Corner 5.2 |
+| Rank | bold, capital 17.2 high, left at 4.2, foot at 22.4; "10" squeezed to 88 %, left at 2.6 |
+| Suit | 17.5 high, centre (37, 13.6) |
+| Large suit | 25 high at (24, 48.5); ace 31 at (24, 46.5) |
+| Jack, queen, king | their suit with a face, 23 high at (24, 52.5), cap, flower or crown in `d9a441`: all of it below 38.4, where the next card begins |
+| Inks | `901820` and `1d212b` |
+| Under two cards of the waste, with three cards | a second set of 52: the suit, 17 high, under the rank at (12.5, 35) |
+| Back | border `f3e6cc`, panel `1f4e79` with a fine lattice, a rosette of eight petals in `f3e6cc` and `d9a441` |
+
+**In the code.** `layout.ts` becomes `createLayout(metrics)`: same functions, two sets of numbers, still in units of 1/48 m.
+
+| | `left` | `pitch` | `TABLEAU_BOTTOM` | `UP_STEP` | `DOWN_STEP` | `FAN` | Buttons at |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2D | 3 | 51 | 462 | 30 | 12, 6 | 25 | 468 |
+| 3D | 0 | 52 | 533 | 38.4 | 12.5, 9.6 | 26 | `free.y + free.height - 56` |
+
+`table3d.ts` turns a place of the layout into a pose: `z = (y - 82) / 48` for a column, the shelf or the stock for the top row. `index.ts` gets the option `vue`,
+reads its layout from a variable, takes `FLIGHT` = 0.3 in 3D, calls `view.advance(dt, scene)` in `update`, and passes touches through two functions of the view:
+
+- `touch(x, y, out)`, when the finger lands. `cardAt` on all cards seen, the stock (a box) and the empty places of the shelf; the point of the thing that was hit
+  becomes a point of the *layout*: `x = place.x + 48 u`, `y = place.y + 66 v`. Nothing hit: the point of the cloth under the finger. `isStock`, `sourceAt` and the
+  help of 24 units then work as they do today.
+- `over(x, y, out)`, for a drag: the point of the plane 0.1 above the cloth, so that the run follows smoothly. To aim, project the centre of its first card and give
+  that point of the screen to `touch`, without the run itself.
 
 | Trigger, already in the code | What is seen | Duration |
 | --- | --- | --- |
-| Start | Deal from the top of the stock, row after row; the last card of each column turns over as it lands | 22 ms apart, 300 ms each |
-| Tap on the stock | The card slides off the pile, turns over in the air and lands on the waste; with three, 50 ms apart | 300 ms |
-| Stock made again | The whole waste turns over as one block | 320 ms |
-| Tap or drop on a column | The run is carried, its cards 20 ms behind one another | 300 ms |
-| Hidden card uncovered | It turns over in place once the run has left | 280 ms |
-| To a foundation | Carried, lands at the height of the pile | 300 ms |
-| Finger moves 10 units | The run rises to 0.7 m and leans with the movement | 90 ms |
-| Released elsewhere | Carried back | 300 ms |
-| No place for it | Refused | 350 ms, as today |
-| Undo | The same carry, backwards | 300 ms |
-| Won | The four kings rise one after another to 0.8 m, stand up towards the player by 60°, and lie down again | 180 ms apart, 500 each, inside the 1.3 s of today |
+| Start | the camera arrives while cards leave the top of the stock in high arcs (0.5), with a spin from -20° to 0; the last of each column turns over as it lands | 22 ms apart, 300 ms each |
+| Finger down on cards | they rise by 0.12 with their mark; the best place lights up | 90 ms |
+| Finger moves 10 units | the run rises to 0.95 as one block, tilts by 16° towards the eye, leans by up to 11° against its speed; its shadow stays on the table and says where it would land | 90 ms, then follows |
+| Tap or drop on a column | `fly`; the cards of a run 20 ms behind one another | 300 ms |
+| Tap on the stock | `page`; with three cards, 50 ms apart; the pile goes down | 320 ms |
+| Stock made again | the whole waste turns over as one block and goes back | 320 ms |
+| Hidden card uncovered | `turnOver`, once the run has left | 280 ms |
+| To a family | `fly`, then it slides to the lip | 300, 120 ms |
+| Released elsewhere; undo | `fly` back | 300 ms |
+| No place for it | refused | 350 ms |
+| « Ranger » | cards leave every 120 ms, as today: two or three are always in the air | 300 ms each |
+| Won | the families leave the shelf in four ribbons and open as four fans on the mat, turned to the eye, ace on the left | 22 ms between cards, 40 between families, 420 each |
 
-In 3D, `FLIGHT` is 0.3 instead of 0.22: a turn is not readable in less. Flights never block the input, so this changes nothing else, except that
-the end panel waits 0.08 s more.
+![On the left, four ribbons of cards fly from the shelf; on the right, four fans lie open on the mat](design/3d/solitaire-win.jpg)
 
-**Marks.** A frame (`drawFrame`) lies on its card, 0.012 above it, in the colours and widths of today: covering cards hide the rest
-of it. Cards about to move also rise by 0.08. Empty places keep their outline on the felt. An aimed column gets its light band on the felt.
+A fan: 13 cards on a circle of radius 1.25 around (±1.88, z), z = 3.6 for the reds and 7.6 for the blacks, from -54° by steps of 9°, the whole leaning by 26°; each
+card 0.03 above the last. It is finished 0.73 s after the win, inside the 1.3 s of today: rest and end panel come after. No shower of bouncing cards: that picture
+belongs to a well-known product.
 
-**Input.** One line changes: except for the three buttons, `x` and `y` go through `table.at(x, y, 0.1, place)` before `sourceAt`, `isStock` and
-`movePointer`. One plane at 0.1 m is right within 2 units for the columns and 4 for a full foundation (computed). Clamp the result to `y >= 0`,
-because the top of a full stock is seen higher than its slot. The held run is drawn so that the point of the card taken by the finger stays under it:
-pick on the plane at the height of the run.
+**Into 2D and back:** the clock of section 2.4 of the direction. Places go from one layout to the other in a straight line, tilts and heights go to 0, the shelf
+sinks into the table, `render` appears at the end. The view is a function of one number from 1 to 0, so both ways are the same code. No turning around the table:
+`pitch` and `yaw` stay where they are.
 
-**Does not change:** rules, layout, statuses, hints, search, automatic finish, keyboard, buttons and their places.
+**Does not change:** rules, statuses, hints, search, automatic finish, keyboard, undo, buttons, and the 2D view.
 
-**Tests:** the scenarios of `index.test.ts` run in both views through one helper, `touch(x, y)`, that takes a place of the layout. On 200 positions of
-seeded play, the projected middle of every visible strip takes that very card. Budget: 9,000 triangles before shadows.
+**Reduced motion:** no arrival, no flight, no bend, no lean; cards are at their place on the next frame, the run follows the finger flat at 0.95, a won game shows
+its four fans at once.
+
+**Tests:** the scenarios of `index.test.ts` run in both views through one helper, `touchAt(place)`, that projects a place of the layout. On 200 positions of seeded
+play, for a free area of 360 x 552, 360 x 440 and 1138 x 552: the middle of every visible strip, of the stock and of each family takes that very source; no index is
+less than 9 CSS px high; nothing leaves the area. A hidden face never reaches the recorded scene. The first frame at rest passes `measureDepth`. Budget: 20,000
+triangles with the room, 25 draw calls.
 
 ### 2.3 Paires
 
-**What it becomes:** thick picture cards on a table. The card really turns over, and its shadow turns with it.
+**What it becomes:** thick wooden tiles in a tray. A touched tile rises, turns over in the air and shows its picture and its name to the eye, larger than it was.
 
-**Table.** `meta.view3d = { width: 336, height: 494 }`, and the layout of the rules on a longer table: `layoutBoard(count, 336, 556)`. 1 m = 70 units:
-`x3 = (x - 168) / 70`, `z3 = (y - 320) / 70`. **Camera:** pitch 68°, `fov` 26°, distance 16.35, target (0, 0, -0.33). Ground with hue `pieces[0]`,
-one wooden rail at y = 66.
+**Why it reads as 3D at first sight:** the tiles have a side, the tray has walls, two tiles float over their shadows. **Computed**: far edge / near edge 0.72; side
+of a tile 9 to 7 CSS px with 12 tiles, 7 to 5 with 24; the tray takes 96 % of the width.
 
-| Cards | 2D | 3D, far row | 3D, near row |
-| --- | --- | --- | --- |
-| 12 | 80 x 104 | 85 x 85 | 96 x 107 |
-| 16 | 59 x 76 | 62 x 71 | 70 x 90 |
-| 24 | 59 x 64 | 62 x 54 | 70 x 70 |
+**Scene.** The cloth is at 0, the origin is the middle of the tray. A cell is 1.12 x 1.46: `x = (col - (cols - 1) / 2) · 1.12`, `z = (row - (rows - 1) / 2) · 1.46`,
+plus 0.015 at most and 1° from a fixed table. Same rows and columns as in 2D.
 
-**Pictures:** one per face of the deck and one back, painted by `drawFace` of `art.ts` and the name below it. The name takes 17 units on a card 70
-wide: 13 px in the far row. **Marks** are never drawn on the card, where they would cut the word (r): a flat mat under the card, 4 units wider on
-each side, `success` for a found pair and `info` for the cards being compared; a small green coin with its tick on the corner of a found
-card; a frame around the mat, with its four diamonds, for the cursor.
+| Thing | Where, how large | Material, colour |
+| --- | --- | --- |
+| Cloth of the tray | half sizes `hx = 0.56 cols + 0.1`, `hz = 0.73 rows + 0.08` | `felt` `7a3b46` |
+| Walls | 0.2 wide, from the table (-0.12) to 0.24, bevel 0.06 | `varnish` `6b3f28` |
+| Hidden tile | centre at 0.104, turn PI; edges `e0b57e`, `varnish` with gloss 0.3 | `TILE` |
+| Open tile | tilt 30°; size 1.14, 1.22 or 1.34 for 12, 16 or 24; centre at the height `h = 0.24 + 0.325 size`, on the line from the centre of its cell to the eye | |
+| Found tile | centre at 0.18, tilt 7°, edges `3fa866`; on its far right corner a green coin, radius 0.17, with its tick | `enamel` `2f8f57`; `fdf8ec` |
+| Room | lamp, 0.9, at (-hx - 0.1, -hz - 3.2); books, 0.75, at (0.7, -hz - 2.4) | `places/table.ts` |
+
+"On the line to the eye": with `E = (0, sin 54° / lens, cos 54° / lens)`, the centre is `cell + (E - cell) · h / E.y`. An open tile then covers its own cell and 15 %
+of its neighbours, evenly.
+
+**Camera:** pitch 54°, convergence 0.72 on `2 hz + 0.4`. Points: the four corners of the walls, at 0.24, and (0, 0.9, -hz). Area: `free` less 8 on each side, 60 on
+top for the header of `render`, 12 at the bottom; `anchor` 0.75.
+
+| CSS px at 360 x 640 | 2D | Far row | Near row | Open tile, the longest word |
+| --- | --- | --- | --- | --- |
+| 12 tiles | 80 x 104 | 65 x 61 | 82 x 96 | 79 to 99 wide, letters of 17 |
+| 16 | 59 x 76 | 51 x 48 | 64 x 75 | 66 to 83, letters of 14 |
+| 24 | 59 x 64 | 50 x 46 | 65 x 78 | 70 to 91, letters of 15 |
+
+**Pictures**, 100 x 130 units on `fbf5e8`: for each face of the deck, one with its name (`drawFace` of `art.ts` at (50, 49), unit 57; name in bold `1d212b`, 25 or as
+large as 90 units allow, foot at 117) and one without (at (50, 65), unit 66) for found tiles; one back, in the colours of the playing cards, with four small flowers
+around the rosette.
 
 | Trigger | What is seen | Duration |
 | --- | --- | --- |
-| Start | Cards are dealt from a pile at the near edge, face down; any touch ends it and counts | 28 ms apart, 300 each |
-| Finger down on a hidden card, or Enter | It turns over in place, 0.12 higher than its half width needs, and lands flat | 280 ms |
-| Second card, a pair | Once it has landed, both hop by 0.35; mats and coins grow | 280 ms |
-| Second card, not a pair | It lies there with its mat. After the 2.5 s of the rules, both turn back, 60 ms apart | 280 ms |
-| Next player | The pill of the player changes, as today. The camera does not move | |
-| Last pair | Every card hops, 40 ms apart, along the diagonals | 280 each |
+| Start | tiles fall into the tray from 1.6, diagonal after diagonal; one rebound of 8 %; any touch puts them all down and counts | 30 ms apart, 260 ms each |
+| Finger down on a hidden tile, or Enter | `fly` and `turnOver` together, to the open pose | 320 ms |
+| Second tile, a pair | once it is there, both hop by 0.25; their edges turn green; they lie down as found tiles; the coin falls on each; 10 sparks | 200, 120, 300, 120 ms |
+| Second tile, not a pair | both stay in the air for the 2.5 s of the rules, then turn back, 60 ms apart | 300 ms |
+| Next player | the pill changes, as today. Nothing moves in the scene | |
+| Last pair | every tile hops by 0.3 along the diagonals | 40 ms apart, 280 each |
 
-`FINISH_VISIBLE_SECONDS` goes from 0.3 to 1.4 in **both** views, so that the last pair is seen; it is the only number of the rules that
-changes. The next card can be touched while others still move: rules first.
+`FINISH_VISIBLE_SECONDS` goes from 0.3 to 1.4 in **both** views, so that the last pair is seen: the only number of the rules that changes. The next tile can be
+touched while others still move: rules first.
 
-**Input:** `indexAt` receives `table.at(x, y, 0.06, place)`; the header is drawn over the scene and takes no touch. The status line inside
-the canvas is not drawn in 3D: the shell already shows it.
+**Input:** `indexAt` becomes `pickThing` on the tiles as boxes, hidden ones useful. So a touch on the part of an open tile that covers a hidden one takes the hidden
+one. The header is drawn over the scene and takes no touch. The status line inside the canvas is not drawn in 3D: the shell already shows it.
 
-**Tests:** hidden faces never reach the recorded scene, at any time, for 50 seeds; a card touched during the deal turns over;
-budget 5,000 triangles before shadows.
+**Does not change:** rules, deck, words, turns, scores, keyboard and its cursor.
+
+**Traps:** a tile of the 24 is 46 px high in the far row, seen from the seat: do not raise the camera, the open tile is there to be read. Two open tiles side by side
+overlap by 10 %: the last one opened is drawn 0.1 higher.
+
+**Tests:** for 12, 16 and 24, with no tile or any tile open, every hidden tile is picked back at its centre; letters of the 36 French and English names are 12 CSS px
+or more; hidden faces never reach the recorded scene, at any time, for 50 seeds; a tile touched during the opening turns over; `measureDepth` on the first frame at
+rest. Budget: 15,000 triangles with the room, 20 draw calls.
+

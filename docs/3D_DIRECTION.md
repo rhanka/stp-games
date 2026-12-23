@@ -22,7 +22,7 @@ garden at golden hour. Dark theme: the table in the evening, the garden at night
 | Sign | Test |
 | --- | --- |
 | It converges | far edge of the play area / near edge: 0.55 to 0.80, on the first frame at rest |
-| Things have a height | what the player acts on shows a side of 6 CSS px or more when it is flat, 18 or more when it is tall |
+| Things have a height | what the player acts on shows a side of 6 CSS px or more on average when it is flat, 18 or more when it is tall |
 | The scene fills the screen | the play area takes 85 % of the width or 60 % of the height of the free rectangle; no pixel of plain page around it |
 | Three tones | top, front and shaded side of a box: a luminance ratio of 1.3 or more between two neighbours |
 | It stands on something | everything that casts a shadow is in the box `stage`; a lifted thing leaves its shadow behind |
@@ -402,7 +402,7 @@ better without a change of its own. Lots 6, 8 and 9 touch other files and can st
 | 5 | Meshes: `lathe`, `plate`, `lump`, `tube`, `join`, `vary` (item 6) | M | Échecs, gardens, pinball, scenery |
 | 6 | `stage.ts`, `orbit.ts`, the change between 2D and 3D, with core and shell (section 2.4), applied to Échecs then Dames | L | boards |
 | 7 | The two places: `src/gl3d/places/table.ts` (planks, lamp, books, cup, backdrop) and `garden.ts` (plants, sky) | M | every game picks one |
-| 8 | Pictures: `createPictures({ count, width, height, paint(r, index) })`, painted once per theme and language with the 2D renderer into one texture with mipmaps; `r3.picture` on a face; `r3.sheet`, a card with thickness, round corners, two pictures and a bend | L | cards, digits on tiles, pinball |
+| 8 | Pictures: `createPictures({ count, width, height, paint(r, index) })`, painted once per language with the 2D renderer into one texture with mipmaps; `r3.picture` on a face; `r3.sheet`, a card with thickness, round corners, two pictures and a bend. Interface in [section 2.1 of the briefs](3D_GAMES.md#21-shared-kit-srcgl3dcards); built by the cards lane | L | cards, digits on tiles, pinball |
 | 9 | Sparks, halos, trails, lamps (item 8), `createSparks`, `createNudge`; events and playback of the board layer moved to `src/core/` | M | every game |
 
 [arm]: https://documentation-service.arm.com/static/6659a973876c8d213b7870b5
