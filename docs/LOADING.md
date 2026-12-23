@@ -174,7 +174,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 119.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 119.9 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
