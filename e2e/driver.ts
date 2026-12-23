@@ -26,6 +26,8 @@ const INPUT_LIMIT = 4000;
 const DEVTOOLS_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
+const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
+
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 interface Look {
@@ -33,8 +35,24 @@ interface Look {
   pixels: Pixels;
 }
 
+interface Input {
+  label: string;
+  /** A swipe or a tap on the phone, a key on the desktop. */
+  kind: 'tap' | 'swipe' | 'key';
+  run(): Promise<void>;
+}
+
+/** Evenly spread positions, always the same ones (Halton sequence). */
+function spread(index: number, base: number): number {
+  let result = 0;
+  for (let i = index, share = 1 / base; i > 0; i = Math.floor(i / base), share /= base) result += (i % base) * share;
+  return result;
+}
+
+const percent = (share: number) => `${Math.round(share * 100)} %`;
+
 /** Playwright sets no time limit on touches, keys and DevTools commands: a frozen page would hold them until the test times out. */
-async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
+export async function within<T>(milliseconds: number, work: Promise<T>, message: () => string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(message())), milliseconds);
@@ -49,6 +67,8 @@ async function within<T>(milliseconds: number, work: Promise<T>, message: () => 
 export class Driver {
   /** The longest time that expectInputHasEffect can take, in milliseconds. */
   readonly effectLimit: number;
+  /** What the player did, in order. The visual QA reads and empties it. */
+  readonly actions: string[] = [];
   readonly page: Page;
   readonly status: Locator;
   private readonly device: Device;
@@ -58,7 +78,7 @@ export class Driver {
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
   private readonly endPanel: Locator;
-  private readonly inputs: (() => Promise<void>)[];
+  private readonly inputs: Input[];
   private turn = 0;
 
   /** `view` is the label of the view to choose before the round, for a game that offers several. */
@@ -73,18 +93,31 @@ export class Driver {
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
     this.inputs = device === 'phone'
-      ? TAPS.flatMap(([x, y], i) => [() => this.probe(x, y), ...(i % 2 ? [() => this.swipe(SWIPES[(i - 1) / 2])] : [])])
-      : KEYS.map((key) => () => page.keyboard.press(key, { delay: 40 }));
+      ? TAPS.flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
+      : KEYS.map((key) => this.keyInput(key));
     this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
 
   /** Opens the catalogue, then the page of the game from its card. */
-  async openFromCatalogue() {
-    await this.page.goto('./');
-    const card = this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
-    await expect(card).toBeVisible();
+  async openFromCatalogue(address = './') {
+    await this.openCatalogue(address);
+    await this.openPage();
+  }
+
+  get card() {
+    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
+  }
+
+  async openCatalogue(address = './') {
+    await this.page.goto(address);
+    await expect(this.card).toBeVisible();
     await this.expectNoOverflow('catalogue');
-    await this.activate(card);
+  }
+
+  async openPage() {
+    // With hundreds of games, the Tab key alone would need seconds to reach a card, which is a plain link.
+    if (this.device === 'desktop') await this.card.focus();
+    await this.activate(this.card);
     await expect(this.button('Jouer')).toBeVisible();
     await this.expectNoOverflow('game page');
     if (this.view) await this.choose(this.view);
@@ -92,6 +125,7 @@ export class Driver {
 
   /** Selects a choice of the game by its label. */
   async choose(label: string) {
+    this.actions.push(`“${label}”`);
     const choice = this.page.getByRole('radio', { name: label, exact: true });
     await expect(choice).toBeVisible();
     if (this.device === 'phone') {
@@ -107,6 +141,7 @@ export class Driver {
   }
 
   async start() {
+    this.actions.push('“Jouer”');
     await this.activate(this.button('Jouer'));
     await this.expectReady();
   }
@@ -155,6 +190,7 @@ export class Driver {
     await expect(async () => {
       if (await this.pausePanel.isVisible()) return;
       await this.replayIfEnded();
+      this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
       if (this.device === 'phone') await this.pauseButton.tap({ timeout: 1000 });
       else await this.page.keyboard.press('Escape');
       await expect(this.pausePanel).toBeVisible({ timeout: 1000 });
@@ -174,18 +210,24 @@ export class Driver {
   }
 
   async resume() {
+    this.actions.push('“Reprendre”');
     await this.activate(this.button('Reprendre'));
     await expect(this.pausePanel).toBeHidden();
   }
 
-  /** Leaves the round from the pause panel, then goes back to the catalogue. */
-  async quit() {
+  /** Leaves the round from the pause panel, back to the page of the game. */
+  async leaveRound() {
     await this.pause();
     await this.activate(this.button('Quitter la partie'));
     await expect(this.canvas).toHaveCount(0);
+  }
+
+  /** Leaves the round, then goes back to the catalogue. */
+  async quit() {
+    await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
     await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
-    await expect(this.page.locator(`a.card[href="#/jeu/${this.id}"]`)).toBeVisible();
+    await expect(this.card).toBeVisible();
   }
 
   async useColourMode(mode: 'light' | 'dark') {
@@ -212,6 +254,7 @@ export class Driver {
   }
 
   async tap(x: number, y: number) {
+    this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
     const box = await this.canvasBox();
     await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
   }
@@ -224,6 +267,7 @@ export class Driver {
    * e2e/games.spec.ts checks that. The events carry their own times: a slow runner cannot turn the gesture into a longer one.
    */
   async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
+    this.actions.push(`swipe ${direction}`);
     const box = await this.canvasBox();
     const [dx, dy] = VECTORS[direction];
     const reach = Math.min(box.width, box.height) * 0.25;
@@ -250,6 +294,7 @@ export class Driver {
 
   /** A generic tap. The round can end between the measure of the canvas and the tap: see END_BUTTONS. */
   private async probe(x: number, y: number) {
+    this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
     const box = await this.canvasBox();
     const lowest = this.page.viewportSize()!.height - END_BUTTONS;
     await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
@@ -270,17 +315,57 @@ export class Driver {
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
   }
 
-  private async nextInput() {
-    await this.replayIfEnded();
-    await this.inputs[this.turn++ % this.inputs.length]();
+  async hasEnded() {
+    return this.endPanel.isVisible();
   }
 
-  private async replayIfEnded() {
+  async nextInput() {
+    await this.replayIfEnded();
+    await this.inputs[this.turn++ % this.inputs.length].run();
+  }
+
+  /** The generic inputs whose effect can be timed: a tap or a key, not a swipe. */
+  get singleInputs(): readonly Input[] {
+    return this.inputs.filter(({ kind }) => kind !== 'swipe');
+  }
+
+  /** Input number `index` of a long and varied sequence that covers the whole canvas, to bring a round to its end. */
+  async sweep(index: number) {
+    if (this.device === 'phone') {
+      if (index % 4 === 3) await this.swipe(SWIPES[Math.floor(spread(index, 5) * 4)]);
+      else await this.probe(0.04 + 0.92 * spread(index + 1, 2), 0.04 + 0.92 * spread(index + 1, 3));
+      return;
+    }
+    const key = index % 3 === 2 ? (index % 2 ? 'Enter' : 'Space') : SWEEP_KEYS[Math.floor(spread(index + 1, 2) * 4)];
+    await this.keyInput(key).run();
+  }
+
+  async replayIfEnded() {
     if (!(await this.endPanel.isVisible())) return;
+    this.actions.push('“Rejouer”');
     await this.expectNoOverflow('end of the round');
     await this.activate(this.button('Rejouer'));
     await expect(this.endPanel).toBeHidden();
     await this.expectReady();
+  }
+
+  private tapInput(x: number, y: number): Input {
+    return { label: `tap ${percent(x)}, ${percent(y)}`, kind: 'tap', run: () => this.probe(x, y) };
+  }
+
+  private swipeInput(direction: Direction): Input {
+    return { label: `swipe ${direction}`, kind: 'swipe', run: () => this.swipe(direction) };
+  }
+
+  private keyInput(key: string): Input {
+    return {
+      label: key,
+      kind: 'key',
+      run: async () => {
+        this.actions.push(key);
+        await this.page.keyboard.press(key, { delay: 40 });
+      },
+    };
   }
 
   /** The canvas takes the focus when a round starts, so the keyboard works at once. */

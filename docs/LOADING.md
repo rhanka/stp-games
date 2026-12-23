@@ -29,6 +29,9 @@ Each game has its own script. The bundler puts what the page and the games share
 leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
 code of another one, or if the page loads the code of a game. `src/pwa/build.test.ts` checks it on a real build.
 
+The ergonomics debugger ([ERGONOMICS.md](ERGONOMICS.md)) is a file apart: it is loaded only when the address asks for it, is never stored, and
+counts in no limit.
+
 The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
 
 ## Several tabs, several versions

@@ -39,6 +39,11 @@ it('gives each game all the files it reaches, those it needs first, except those
     'assets/b-aaaaaaaa.css', 'assets/model-aaaaaaaa.bin', 'assets/b-aaaaaaaa.js',
   ]);
   expect(findLater(bundle, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+  // The ergonomics debugger is asked for by the address, never by the page itself: it counts nowhere.
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const debugged = { ...bundle, 'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/ergo-aaaaaaaa.js'] }, 'assets/ergo-aaaaaaaa.js': chunk() };
+  expect(findCore(debugged)).toEqual(findCore(bundle));
+  expect(findLater(debugged, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
 });
 
 it('stops the build when a file holds two games, when a game needs the code of another, or when the page holds one', () => {

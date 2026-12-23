@@ -8,10 +8,10 @@
  *   (src/pwa/library.ts) and marks it as kept.
  *
  * Life of a version
- * - Install: every file of the version goes into its cache, then the changed files of the kept games into theirs. Each one is
- *   checked against its SHA-256. A file that an older version already has is copied, not downloaded. One missing or
- *   mismatched file (a deployment still in progress, for instance) fails the whole install: the previous version stays in
- *   use, and the browser tries again at a later visit.
+ * - Install: every file of the version, except the ergonomics debugger, goes into its cache, then the changed files of the
+ *   kept games into theirs. Each one is checked against its SHA-256. A file that an older version already has is copied, not
+ *   downloaded. One missing or mismatched file (a deployment still in progress, for instance) fails the whole install: the
+ *   previous version stays in use, and the browser tries again at a later visit.
  * - Wait: the new version never takes over by itself. It applies when a page asks for it: on the catalogue with
  *   nothing in use (src/shell/autoUpdate.ts), or when the player accepts the notice. Otherwise, at the next start.
  * - Activate: nothing is deleted. Another tab may still show an older version, and load one of its games: this worker answers it

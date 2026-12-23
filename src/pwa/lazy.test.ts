@@ -12,7 +12,7 @@ it('loads files from four places only, and from no game, no renderer and no sess
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
-    '../main.tsx', // gives `fetch` to the library
+    '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/games.ts', // imports the code of a game
   ].sort());
@@ -36,5 +36,13 @@ it('shows the catalogue without the code of any game, nor what only the build us
     // The rounds of the pictures are played by the build.
     if (path !== '../shell/catalogue/cover.ts') expect(imports.filter((from) => /\/(cover|existingGames)$/.test(from)), path).toEqual([]);
   }
-  expect(sources['../main.tsx']).not.toMatch(/await/);
+});
+
+// The ergonomics debugger is asked for by the address alone, and awaited before the first page is shown: nobody else waits.
+it('waits for nothing before the first display, except for the debugger when the address asks for it', () => {
+  const [before, after] = sources['../main.tsx'].split('render(<App ');
+  expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')"]);
+  expect(before.match(/\bawait\b/g)).toHaveLength(1);
+  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data'\) \{\s+try \{\s+\(await import\('\.\/ergo\/ergo'\)\)/);
+  expect(after).not.toMatch(/\bimport\(|\bawait\b/);
 });

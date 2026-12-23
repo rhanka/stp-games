@@ -1,7 +1,7 @@
 import type { Logger, Plugin } from 'vite';
 import { readMovedTo } from './moved.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, findLater, findPacks, type GameWeight, packsMeta, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, type GameWeight, packsMeta, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -18,6 +18,9 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 
 /** Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
+
+/** The ergonomics debugger is published but not stored: storing it would make every player download it. */
+const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });
@@ -54,7 +57,7 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
   const small = new Set(packs.flatMap(({ large, files }) => (large ? [] : files.map(([path]) => path))));
   const large = packs.filter((pack) => pack.large).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
-  const paths = (await listFiles(fs, directory)).filter((path) => isPublished(path) && !apart.has(`./${encodeURI(path)}`));
+  const paths = (await listFiles(fs, directory)).filter((path) => isStored(path) && !apart.has(`./${encodeURI(path)}`));
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
   const files = await Promise.all(paths.map(async (path) => {
     return [path === 'index.html' ? './' : `./${encodeURI(path)}`, await integrityOf(await fs.readFile(`${directory}/${path}`))];

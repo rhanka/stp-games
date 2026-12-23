@@ -2,7 +2,7 @@
 import { build, type Rolldown } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, type GameWeight, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, type GameWeight, transferSize } from './packs';
 
 const games: GameWeight[] = Object.keys(import.meta.glob('../games/*/index.ts')).map((path) => ({ id: path.split('/')[2] }));
 
@@ -25,6 +25,10 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const { id } of games) expect([...owners.values()].filter((ids) => ids.length === 1 && ids[0] === id), id).not.toEqual([]);
   const core = findCore(plan(files));
   expect([...owners.keys()].filter((path) => core.has(path))).toEqual([]);
+
+  // The ergonomics debugger is one file, in no list and no size.
+  expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
+  expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // Opening one game asks for the code of no other one, although some of its files are in several lists.
   const page = 'https://games.example/stp/';

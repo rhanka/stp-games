@@ -13,7 +13,7 @@ One version is one GitHub release, built by [`release.yml`](../.github/workflows
 1. In a pull request, run `npm version 0.2.0 --no-git-tag-version`. Merge it into `main`.
 2. In Actions, run **Release** on `main`: it creates the tag. Pushing the tag `v0.2.0` on that commit does the same.
 
-The checks of CI run first, and the browser check plays the content of the archive itself. An existing release is never changed.
+The checks of CI run first, and the browser check plays every game from the archive itself, in parallel jobs: one that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
 There is no secret to manage: GitHub issues short-lived tokens to each job.
 In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop
 a person with write access from editing a release by hand or from tagging another commit.

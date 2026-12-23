@@ -21,12 +21,15 @@ npm run dev
 ```
 
 `npm run check` runs the type check, the unit tests and the production build. CI runs the same command.
-CI also plays every game in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.
+`npm run ergonomics` looks for hidden, cramped or pale texts in the same games: see [the ergonomics checker](docs/ERGONOMICS.md).
+`npm run visual` films them for a [visual review](docs/VISUAL_QA.md), whose contact sheet also shows what that checker found.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
 ## Installation and offline play
 
-- The build writes `dist/sw.js`, a service worker that stores the page and the small games. `npm run dev` does not use it.
+- The build writes `dist/sw.js`, a service worker that stores the page and the small games, never the ergonomics debugger.
+  `npm run dev` does not use it.
 - An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round,
   a rating being written or that can be undone, the settings, the screens of the minutes or the question for adults.
 - [`src/pwa/sw.js`](src/pwa/sw.js) explains the life of a version and how to recover from a bad deployment.

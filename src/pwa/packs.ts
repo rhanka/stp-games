@@ -75,11 +75,14 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
   }));
 }
 
+/** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
+export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
+
 /** The files that the page asks for by itself once it is displayed: the pictures of the games. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
   const ofGames = new Set([...packs.values()].flat());
-  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name));
+  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name) && !DEBUGGER.test(name));
   return [...reach(bundle, starts, true, core)];
 }
 
