@@ -26,7 +26,8 @@ export function PartChoice({ id, option, value, onChange, level, chosen }: PartC
   const row = useRef<HTMLFieldSetElement>(null);
   const opened = useRef(false);
   useLayoutEffect(() => {
-    const [box, card] = [row.current, row.current?.querySelector(':checked')?.parentElement];
+    const box = row.current;
+    const card = box?.querySelectorAll('label')[option.choices.findIndex((choice) => choice.value === value)];
     if (!box || !card) return;
     const [all, one] = [box.getBoundingClientRect(), card.getBoundingClientRect()];
     box.scrollBy({ left: one.left + one.width / 2 - all.left - all.width / 2, behavior: opened.current ? 'auto' : 'instant' });

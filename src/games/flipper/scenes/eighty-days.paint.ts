@@ -23,7 +23,7 @@ export const onMap = (lon: number, lat: number): Place => {
   const [a, d] = [(lon * TURN) / 360, (WIDE * (90 - lat)) / 127];
   return [MAP[0] + Math.sin(a) * d, MAP[1] + Math.cos(a) * d];
 };
-/** Longitude and latitude: Suez, Bombay, Calcutta, Singapore, Hong Kong, Yokohama, San Francisco, New York. */
+/** Longitude and latitude: London, the canal of Egypt, Bombay, Calcutta, Singapore, Hong Kong, Yokohama, San Francisco, New York. */
 const CITIES: readonly Place[] = [[0, 51.5], [32, 30], [73, 19], [88, 22], [104, 2], [114, 22], [140, 35], [238, 38], [264, 41], [286, 41], [340, 50], [360, 51.5]];
 export const onRoute = (lon: number): Place => {
   const i = Math.max(0, CITIES.findIndex(([to], k) => k > 0 && to >= lon) - 1);
