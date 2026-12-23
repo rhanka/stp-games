@@ -29,6 +29,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       # The whole history and the tags, for the checks of the next step.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,14 +75,27 @@ jobs:
           path: release
           if-no-files-found: error
           retention-days: 7
+      # Without BASE or GAMES: every game, shared between the jobs below.
+      - id: plan
+        run: node e2e/plan.ts
+        env:
+          STEPS: check
 
-  # The browser check of CI, on the content of the archive itself.
+  # The browser check of CI, on the content of the archive itself. `attest` needs the success of every part.
   browser:
+    name: browser (${{ matrix.shard }}, ${{ matrix.games }})
     needs: build
     runs-on: ubuntu-latest
+    # Installation, game check and upload: see MINUTES in e2e/cost.ts.
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.shards) }}
+    env:
+      E2E_GAMES: ${{ matrix.games }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,7 +122,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-check
+          name: browser-check-${{ matrix.shard }}
           path: e2e-output
           if-no-files-found: warn
           retention-days: 14

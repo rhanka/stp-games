@@ -129,20 +129,7 @@
   gap: var(--st-foundation-spacing-2) var(--st-foundation-spacing-3);
 }
 
-/*
- * End of a round. The line sits above the buttons of the panel, so that these never move. It keeps its place but takes no
- * touch at first: a finger still playing must not answer it.
- */
-.rating-invitation {
-  animation: rating-invitation 700ms step-end;
-}
-
-@keyframes rating-invitation {
-  from {
-    visibility: hidden;
-  }
-}
-
+/* End of a round. The line sits above the buttons of the panel, so that these never move. */
 .rating-invitation:focus {
   outline: none;
 }

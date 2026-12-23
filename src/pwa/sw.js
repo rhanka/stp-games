@@ -3,9 +3,9 @@
  * next to index.html. Every path is relative to it, so it works in a sub-directory and at a domain root.
  *
  * Life of a version
- * - Install: every built file goes into a cache of its own, checked against its SHA-256. One missing or mismatched
- *   file (a deployment still in progress, for instance) fails the whole install: the previous version stays in use,
- *   and the browser tries again at a later visit.
+ * - Install: every built file, except the ergonomics debugger, goes into a cache of its own, checked against its
+ *   SHA-256. One missing or mismatched file (a deployment still in progress, for instance) fails the whole install:
+ *   the previous version stays in use, and the browser tries again at a later visit.
  * - Wait: the new version never takes over by itself. It applies when a page asks for it: on the catalogue with
  *   nothing in use (src/shell/autoUpdate.ts), or when the player accepts the notice. Otherwise, at the next start.
  * - Activate: the caches of the older versions are deleted.

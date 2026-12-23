@@ -44,6 +44,8 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  energy?: Energy;                  // src/core/energy.ts; by category when missing
+  endless?: boolean;                // losing is the only end; the game then says when it is at rest
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -67,7 +69,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string }[];
+  choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
 }
@@ -96,6 +98,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
+  atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   view?: GameView;                          // only for a view that changes inside the round
@@ -134,7 +137,8 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
-  The policies of the site are in `src/shell/roundPolicy.ts`; one of them is the [educational mode](LEARNING_MODE.md).
+  The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
+- A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
 
 ## Help

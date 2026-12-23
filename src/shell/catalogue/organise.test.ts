@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
 import { existingGames } from './existingGames';
-import { arrange, categoryLabels, isEducational, matches, normalise, suggestEducational } from './organise';
+import { arrange, categoryLabels, energyOf, isEducational, matches, normalise, suggest } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -87,8 +87,18 @@ it('keeps only the educational games when asked, and finds them by their tag', (
 
 it('suggests three educational games, the least recently played first', () => {
   const some = ['d', 'c', 'b', 'a', 'e'].map((id) => game(id, id.toUpperCase(), { educational: id !== 'a' }));
-  expect(suggestEducational(some, { b: 9, d: 5 }).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
-  expect(suggestEducational(some.slice(3, 4), {})).toEqual([]);
+  expect(suggest(some, { b: 9, d: 5 }, isEducational).map(({ meta }) => meta.id)).toEqual(['c', 'e', 'd']);
+  expect(suggest(some.slice(3, 4), {}, isEducational)).toEqual([]);
+});
+
+it('gives a level of energy to every game, and the more careful one to a game that says nothing', () => {
+  const energy = (part: Partial<GameMeta>, id = 'new') => energyOf(game(id, 'Nouveau', part).meta);
+  expect(energy({ categories: ['calcul', 'reflexion'] })).toBe('calm');
+  expect(energy({ categories: ['reflexion', 'adresse'] })).toBe('lively');
+  expect(energy({})).toBe('lively');
+  expect(energy({ categories: ['adresse'], energy: 'calm' })).toBe('calm');
+  expect(energy({}, 'serpent')).toBe('lively');
+  expect(energy({ energy: 'calm' }, 'serpent')).toBe('calm');
 });
 
 it('describes only games that exist in the shared file', () => {

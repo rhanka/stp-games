@@ -11,7 +11,8 @@ const KEYS: Readonly<Record<string, Action>> = {
 };
 
 /** Without Shift. With it, the four directions turn the view. */
-const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
+/** Only for a game whose view turns. */
+export const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
 
 type Direction = Extract<InputEvent, { type: 'swipe' }>['direction'];
 

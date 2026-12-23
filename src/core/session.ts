@@ -26,6 +26,9 @@ export interface RoundEnd {
 
 export type RoundEvent = RoundStart | RoundEnd;
 
+/** Why a round stops, in French: at once, or with `atRest` at the next moment of rest of the game. */
+export type Stop = string | { readonly message: string; readonly atRest: true };
+
 /**
  * Decides whether a round may start, and go on. Round count and time limits plug in here. The answers are immediate: a policy
  * that depends on a server answers from what it already knows.
@@ -36,20 +39,23 @@ export interface SessionPolicy {
   record(event: RoundEvent): void;
   /**
    * Told about the time played: about once per active second, and what is left just before `round-end`. Never during a pause.
-   * Null to go on, or a French message that explains why the round stops here. Without effect on a round that has just ended.
+   * Null to go on, or why the round stops. Without effect on a round that has just ended.
    */
-  spend?(gameId: string, seconds: number, now: number): string | null;
+  spend?(gameId: string, seconds: number, now: number): Stop | null;
 }
 
 export const allowAll: SessionPolicy = { refusal: () => null, record: () => {} };
 
-/** Every policy is told everything. The first one that refuses gives the message. */
+/** Every policy is told everything. The first one that refuses gives the message; a stop at once comes before one that waits. */
 export function combinePolicies(...policies: readonly SessionPolicy[]): SessionPolicy {
   const first = (answers: readonly (string | null | undefined)[]) => answers.find((answer) => typeof answer === 'string') ?? null;
   return {
     refusal: (gameId, now) => first(policies.map((policy) => policy.refusal(gameId, now))),
     record: (event) => policies.forEach((policy) => policy.record(event)),
-    spend: (gameId, seconds, now) => first(policies.map((policy) => policy.spend?.(gameId, seconds, now))),
+    spend(gameId, seconds, now) {
+      const answers = policies.map((policy) => policy.spend?.(gameId, seconds, now) ?? null);
+      return first(answers.filter((answer) => typeof answer === 'string')) ?? answers.find((answer) => answer !== null) ?? null;
+    },
   };
 }
 
@@ -125,8 +131,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let lastActed = -1; // latest active second with an input
   let open = false; // a round-start waits for its round-end
   let interrupt = () => {};
+  let restMessage: string | null = null; // the round stops at the next moment of rest
 
-  const spend = (): string | null => {
+  const spend = (): Stop | null => {
     const seconds = unspent;
     unspent = 0;
     return seconds > 0 ? policy.spend?.(module.meta.id, seconds, now()) ?? null : null;
@@ -172,18 +179,19 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     if (!current || state.peek().phase !== 'playing') return;
     current.update(STEP);
     settle();
+    if (restMessage !== null && current.atRest?.()) cut(restMessage, true);
   });
 
   /**
    * Stops the round for the policy. A game sets its outcome after its last animation, so a round already over may not say so yet:
-   * the next seconds run unseen, and an outcome among them counts, whatever it is.
+   * the next seconds run unseen, and an outcome among them counts, whatever it is. A game at rest has nothing to finish.
    */
-  const cut = (message: string) => {
+  const cut = (message: string, atRest = false) => {
     interrupt();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
-    for (let left = LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    for (let left = atRest ? 0 : LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
     if (game.outcome.peek()) {
       settle();
       return;
@@ -217,6 +225,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     unspent = 0;
     actedSeconds = 0;
     lastActed = -1;
+    restMessage = null;
     steps.reset();
     guard(() => {
       roundSeed = seed();
@@ -291,8 +300,9 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       guard(() => {
         steps.advance(elapsed);
         if (state.peek().phase !== 'playing' || unspent < SPEND_EVERY) return;
-        const message = spend();
-        if (message !== null) cut(message);
+        const stop = spend();
+        if (typeof stop === 'string') cut(stop);
+        else restMessage = stop && stop.message;
       });
     },
     render(renderer) {

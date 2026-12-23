@@ -188,7 +188,8 @@ input(event) {
   in it moves for nothing.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
 - A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
-  and puts its scene in `view3d.ts`. The browser check plays both. When 3D cannot start, the shell creates the game again in 2D.
+  and puts its scene in `view3d.ts`: every browser check then plays both, and the visual QA films both.
+  When 3D cannot start, the shell creates the game again in 2D.
   With a `view` in the instance, the player changes inside the round, and a failure of 3D keeps the round: see "Turning around a board".
 
 ```ts
@@ -266,12 +267,22 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 
 ## Browser check
 
-On each pull request, `e2e/games.spec.ts` plays every game of the built site in Chromium, by touch at 360 x 640 and by keyboard
-on desktop: generic inputs, pause, resume, exit, light and dark. A game needs nothing for that. CI keeps the screenshots, and
-the longest main-thread task of each test is in the summary of the run. A game with an option `vue` is played in its default view,
-then in the other one.
+On each pull request, `e2e/games.spec.ts` plays the changed games and a small fixed set in Chromium, by touch at 360 x 640 and by keyboard
+on desktop: generic inputs, pause, resume, exit, light and dark. A change of shared files adds a sample of the other games. Every game is played once a day
+and before a release. A game needs nothing for that. CI keeps the screenshots, and the longest main-thread task of each test is in the summary of the run.
+A game with an option `vue` is played in its default view, then in the other one.
+
+The same job reports texts that are hidden, cramped, too small, too pale or already shown by the shell. To see them over your game, add
+`?debug=ergo` to the address, before the `#`: see [ERGONOMICS.md](ERGONOMICS.md).
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
-rounds; `E2E_SEED=<number>` tries others. The script still reads the status or picks moves that work for any seed. Time is real:
+rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most. The script still reads the status or picks moves that work for any seed.
+To repeat moves until the end, use `untilEnd`. `tap` and `swipe` only ever touch the canvas: they throw when the round has ended or when something else is there. Time is real:
 a slow runner gives fewer inputs to a moving game.
+
+The same run films a round of each game and measures how it plays: see [VISUAL_QA.md](VISUAL_QA.md). Export `byKeyboard` from `play.e2e.ts`, next to the
+default export, to show that a round can also be finished with the keyboard.
+
+No script presses the buttons of the view of a board: a touch that would fall on one is stopped, and the generic keys leave out `VIEW_KEYS`. Only `pressView`
+of the driver does it, in `e2e/view.spec.ts`, which turns the board of chess, brings it back, then goes to 2D and back to 3D inside one round.

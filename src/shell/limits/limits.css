@@ -1,0 +1,61 @@
+/* Time limits by game, in the settings of the parents. Loaded after learning.css. */
+
+.limits-amounts > div {
+  flex-wrap: wrap;
+}
+
+.limits-amounts label {
+  flex: 1 1 10rem;
+}
+
+.amounts.limits-amounts select {
+  width: 13rem;
+  max-width: 100%;
+}
+
+.limits-amounts select:disabled {
+  opacity: 0.6;
+}
+
+.limits-games {
+  display: grid;
+  gap: var(--st-foundation-spacing-4);
+  max-width: 40rem;
+  margin: var(--st-foundation-spacing-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.limits-games li {
+  padding-top: var(--st-foundation-spacing-3);
+  border-top: 1px solid var(--st-semantic-border-strong);
+}
+
+.long-play {
+  margin-top: var(--st-foundation-spacing-2);
+}
+
+.limits-games h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.limits-week {
+  width: 100%;
+  max-width: 40rem;
+  margin: var(--st-foundation-spacing-4) 0;
+  border-collapse: collapse;
+}
+
+.limits-week th,
+.limits-week td {
+  padding: var(--st-foundation-spacing-2) var(--st-foundation-spacing-2) var(--st-foundation-spacing-2) 0;
+  border-bottom: 1px solid var(--st-semantic-border-strong);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.limits-week thead th {
+  font-weight: 600;
+}

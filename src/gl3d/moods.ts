@@ -147,7 +147,8 @@ export function backdropOf(look: SceneLook | undefined, theme: Theme): Behind {
   /** Towards black below 0, towards white above. */
   const towards = (amount: number): Light =>
     amount < 0 ? [r * (1 + amount), g * (1 + amount), b * (1 + amount)] : [r + (1 - r) * amount, g + (1 - g) * amount, b + (1 - b) * amount];
-  return { top: towards(-0.07), middle: towards(0.05), bottom: towards(-0.06), horizon: 0.4, light: false };
+  // Small steps: a text of the theme must stay as easy to read all over it, also on a background of a middle tone.
+  return { top: towards(-0.05), middle: towards(0.03), bottom: towards(-0.05), horizon: 0.4, light: false };
 }
 
 // The formula of the shader ----------------------------------------------------------------------------------------

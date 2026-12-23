@@ -4,13 +4,23 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Every game, once a day.
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Ids of the games to play, separated by commas. Empty for every game.
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
+# A push must not cancel the daily run on the same branch.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   check:
@@ -27,11 +37,47 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  # Plays every game in headless Chromium, which draws WebGL2 in software on the runner.
-  browser:
+  # Chooses the games to play: all of them once a day and on demand, otherwise the changed ones and a small fixed set.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      games: ${{ steps.plan.outputs.games }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history: a push can hold several commits.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: plan
+        run: node e2e/plan.ts
+        env:
+          # On a pull request, HEAD is its merge with the target branch, which is the first parent.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          GAMES: ${{ inputs.games }}
+          # Draws the sample of a shared change. On a pull request, the commit that its author sees.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
+  play:
+    name: play (${{ matrix.shard }}, ${{ matrix.games }})
+    needs: plan
+    runs-on: ubuntu-latest
+    # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      E2E_GAMES: ${{ matrix.games }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -42,12 +88,79 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
+      - run: echo "PLAY_START=$(date +%s)" >> "$GITHUB_ENV"
       - run: npm run e2e
-      # Screenshots of every game, plus the trace of each failed test.
+      # Report only: see BLOCKING in e2e/ergonomics.spec.ts. The table is in the summary of each job.
+      - if: success() || failure()
+        run: npm run ergonomics
+      # Report only, see docs/VISUAL_QA.md: a slow or cut film says what it does not cover, and never fails the job.
+      - if: success() || failure()
+        run: npm run visual
+      - if: always() && env.PLAY_START
+        run: >-
+          mkdir -p e2e-output && printf '{"shard":%d,"games":%d,"planned":%d,"setup":%d,"total":%d}\n'
+          "$SHARD" "$COUNT" "$PLANNED" "$((PLAY_START - JOB_START))" "$(($(date +%s) - JOB_START))" > e2e-output/timing.json
+        env:
+          SHARD: ${{ matrix.shard }}
+          COUNT: ${{ matrix.count }}
+          PLANNED: ${{ matrix.seconds }}
+      # Screenshots and records of the games, plus the trace of each failed test.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-check
+          name: browser-check-${{ matrix.shard }}
           path: e2e-output
           if-no-files-found: warn
+          compression-level: 1
+          retention-days: 7
+
+  # One page with the pictures and the measures of every game played.
+  contact-sheet:
+    needs: [plan, play]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: browser-check-*
+          path: results
+      - run: node e2e/visual/make-sheet.ts results sheet
+        env:
+          EXPECTED: ${{ needs.plan.outputs.games }}
+      # The full list of the ergonomics checker, for the games of every job.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ergonomics
+          path: sheet/ergonomics.json
+          if-no-files-found: warn
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-qa
+          path: sheet
+          compression-level: 1
+          retention-days: 14
+
+  # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
+  browser:
+    needs: [plan, play, contact-sheet]
+    # Always: a job that is skipped counts as a success for the protection of a branch.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # One result per job above; that of `play` is a success only when each of its parallel jobs succeeded.
+      - run: |
+          echo "$RESULTS"
+          jq --exit-status 'length == 3 and all(. == "success")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}

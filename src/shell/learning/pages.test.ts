@@ -54,7 +54,7 @@ afterEach(async () => {
 });
 
 it('opens the settings with the calculation only, and turns the mode on', async () => {
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).toContain(fr.settings.limits);
   expect(text()).not.toContain(fr.settings.on);
   await answer(solve());
@@ -77,7 +77,7 @@ it('opens the settings with the calculation only, and turns the mode on', async 
 });
 
 it('asks another calculation after an error, waits, then accepts the answer', async () => {
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   const first = one('p', 'Multipliez').textContent;
   await answer('1');
   expect(text()).toContain(fr.adult.wait(5));
@@ -100,7 +100,7 @@ it('asks another calculation after an error, waits, then accepts the answer', as
 });
 
 it('says that the answer is missing', async () => {
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   await act(() => { submit(); });
   expect(text()).toContain(fr.adult.empty);
   expect(page.focused).toBe(field(fr.adult.answer));
@@ -110,7 +110,7 @@ it('says that the answer is missing', async () => {
 });
 
 it('ends the wait when the clock goes back while the page is open', async () => {
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   await answer('1');
   vi.setSystemTime(NOON - 3_600_000); // during the wait
   for (let i = 0; i < 7; i++) await wait(1); // the page is drawn each second
@@ -125,26 +125,26 @@ it('ends the wait when the clock goes back while the page is open', async () => 
 });
 
 it('asks again each time the settings are left, however they were opened', async () => {
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   await answer(solve());
   expect(text()).toContain(fr.settings.on);
   await show(null);
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).not.toContain(fr.settings.on);
 
   await act(() => { openSettings(); });
   await show(null);
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).toContain(fr.settings.on);
   await show(null);
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).not.toContain(fr.settings.on);
   expect(text()).toContain('Multipliez');
 });
 
 it('states every condition of a round that counts, and what is not checked', async () => {
   await act(() => { openSettings(); });
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).toContain(fr.settings.earning(REAL_ROUND.active, REAL_ROUND.acted));
   for (const { settings } of [texts.fr, texts.en]) {
     const said = settings.earning(31, 7);
@@ -160,9 +160,9 @@ it('tells a parent what to do about a forgotten code, without another way in', a
     await show(what);
     return text().includes(fr.settings.forgotten);
   };
-  expect(await forgotten(h(ParentsPage, {}))).toBe(false);
+  expect(await forgotten(h(ParentsPage, { games }))).toBe(false);
   learning.set({ on: true, code: '2468' });
-  expect(await forgotten(h(ParentsPage, {}))).toBe(true);
+  expect(await forgotten(h(ParentsPage, { games }))).toBe(true);
   // One button, which wants the code, and no calculation.
   expect(all('button').map((button) => button.textContent)).toEqual([fr.adult.submit]);
   expect(text()).not.toContain('Multipliez');
@@ -173,7 +173,7 @@ it('tells a parent what to do about a forgotten code, without another way in', a
 it('replaces the calculation with a code, then goes back', async () => {
   await act(() => { openSettings(); });
   expect(location.hash).toBe('#/parents');
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   const change = async (code: string) => {
     await act(() => { type(fr.settings.newCode, code); });
     await act(() => { submit(); });
@@ -185,7 +185,7 @@ it('replaces the calculation with a code, then goes back', async () => {
 
   // The page asks again at the next opening.
   await show(null);
-  await show(h(ParentsPage, {}));
+  await show(h(ParentsPage, { games }));
   expect(text()).not.toContain('Multipliez');
   expect(field(fr.adult.code).getAttribute('type')).toBe('password');
   await act(() => { type(fr.adult.code, '2468'); });

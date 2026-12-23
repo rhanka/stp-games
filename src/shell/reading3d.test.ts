@@ -14,7 +14,9 @@ const solid = Object.values(modules).filter(({ meta, create }) =>
   create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
 
 it('finds the 3D games', () => {
-  expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining(['briques', 'course', 'echecs', 'mahjong', 'mot-mystere', 'petit-saut']));
+  expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining([
+    'briques', 'bulles', 'course', 'dames', 'echecs', 'envahisseurs', 'labyrinthe', 'mahjong', 'mot-mystere', 'petit-saut', 'verger',
+  ]));
 });
 
 /** A game with a mood of its own has things of its own colours, in a room: it is measured below. */

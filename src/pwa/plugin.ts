@@ -12,8 +12,14 @@ async function sha256(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(data)));
 }
 
-/** Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install. */
-const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
+/** The chunk of src/ergo/ergo.ts. The browser test of the debugger looks for the same name. */
+const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
+
+/**
+ * Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install.
+ * The ergonomics debugger too: storing it would make every player download it.
+ */
+const isStored = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path) && !DEBUGGER.test(path);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });
@@ -29,7 +35,7 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
  * holds the files copied from `public/`. The version is a hash of the worker and of every file: same build, same version.
  */
 export async function writeServiceWorker(fs: FileSystem, template: string, directory: string): Promise<void> {
-  const paths = (await listFiles(fs, directory)).filter(isPublished);
+  const paths = (await listFiles(fs, directory)).filter(isStored);
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
   const files = await Promise.all(paths.map(async (path) => {
     const digest = await sha256(await fs.readFile(`${directory}/${path}`));
