@@ -1,6 +1,7 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
+import { RoundEnded } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
@@ -114,8 +115,11 @@ function png({ width, height, channels, data }: Picture): Buffer {
 
 /** Milliseconds of each command of the browser, and of a frame of the game. */
 export interface Rhythm { query: number; picture: number; touch: number; frame: number }
-/** What can go wrong around the game: only the first touch arrives, one touch in four is lost, or the end is never shown. */
-export type Broken = 'turns' | 'touches' | 'ends';
+/**
+ * What can go wrong around the game: only the first touch arrives, every touch falls where the first one did, one touch in four
+ * is lost, the end is never shown, its panel tells another score, or the fifth touch is so slow that the round ends before it.
+ */
+export type Broken = 'turns' | 'stuck' | 'touches' | 'ends' | 'score' | 'late';
 
 /** Plays one round with `play`. The script reads the time with `Date.now`: `setTime` has to set what it returns. */
 export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: number, setTime: (ms: number) => void, broken?: Broken) {
@@ -123,6 +127,7 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
   setTime(time);
   let game: GameInstance | null = null;
   let touches = 0;
+  let first: { x: number; y: number } | null = null;
   let owed = 0;
   const steps = createFixedStep(() => {
     if (!game?.outcome.value) game?.update(STEP);
@@ -139,6 +144,11 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       isVisible: async () => {
         pass(rhythm.query);
         return selector === '.end' && ended();
+      },
+      textContent: async () => {
+        const { score = 0, message = '' } = game!.outcome.value ?? {};
+        if (selector === '.score') return `Score : ${game!.score!.value}`;
+        return `${message} Score : ${broken === 'score' ? score + 1 : score}.`;
       },
       screenshot: async () => {
         pass(rhythm.picture / 2);
@@ -163,14 +173,21 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       pass(300);
     },
     tap: async (x, y) => {
-      pass(rhythm.touch);
+      // The page takes a touch in the middle of the command: what comes before finds the canvas, what comes after checks the shield.
+      pass(rhythm.touch / 2);
       touches++;
+      if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
+      // As the driver does.
+      if (ended()) throw new RoundEnded();
       if (broken === 'turns' && touches > 1) return;
       if (broken === 'touches' && touches % 4 === 0) return;
       if (game!.outcome.value) return;
       const at = { x: x * VIEW.width, y: y * VIEW.height };
-      game!.input({ type: 'pointer', phase: 'down', ...at });
-      game!.input({ type: 'pointer', phase: 'up', ...at });
+      first ??= at;
+      const place = broken === 'stuck' ? first : at;
+      game!.input({ type: 'pointer', phase: 'down', ...place });
+      game!.input({ type: 'pointer', phase: 'up', ...place });
+      pass(rhythm.touch / 2);
     },
   };
   let error = '';
@@ -179,5 +196,6 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
   } catch (thrown) {
     error = (thrown as Error).message;
   }
-  return { error, seconds: time / 1000, touches, result: (game as GameInstance | null)?.outcome.value?.result };
+  const outcome = (game as GameInstance | null)?.outcome.value;
+  return { error, seconds: time / 1000, touches, result: outcome?.result, message: outcome?.message ?? '' };
 }
