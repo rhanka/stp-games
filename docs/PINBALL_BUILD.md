@@ -233,6 +233,13 @@ things to `draw`.
 **Tests.** The deck is under the ball during the whole crossing, less than 0.05 away. The gangplank touches the floor whenever a ball can reach its mouth. The four
 stakes stand exactly where the targets are. 86,000 still triangles at most, 12,000 moving.
 
+**As built.** 30 to 36 calls and 94,000 triangles in the busiest pictures, still and moving together. What differs from the picture, on purpose:
+
+- the wire stops above the lane instead of going to its end, for the reason given in lot D;
+- the arrows that ask for nothing are quiet, and a lamp that is earned carries a tick;
+- the cross is a mound, then a hole once somebody has dug;
+- a goat, rocks and legs of the gangplank a little smaller or beside their place: they stood in the way of the ball.
+
 **Done when** a person who sees the two pictures for two seconds cannot say which one is the reference, and nobody asks where to shoot.
 
 ## F. Twenty Thousand Leagues
