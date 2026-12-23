@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { checkedOut, type Commit, decide, gitHub, type GitHub, type Job, type Pull, type Run, siteOf, type Wanted } from './proof';
+import { checkedOut, type Commit, decide, ghArguments, gitHub, type GitHub, type Job, type Pull, type Run, siteOf, type Wanted } from './proof';
 import type { Change } from './selection';
 
 const sha = (letter: string) => letter.repeat(40);
@@ -155,6 +155,35 @@ test('a line written later in the log changes nothing to the commit; two builds 
   expect(checkedOut(log(commit).replace('refs/remotes/pull/7/merge', 'refs/remotes/origin/main'))).toBeNull();
   expect(siteOf(log(merge))).toBe(site);
   expect(siteOf(log(merge) + log(merge, '2'.repeat(64)))).toBeNull();
+});
+
+/** Lines of the job 158841142485, run 51406961855, as GitHub gives them, with their colours. */
+const REAL = [
+  '2026-12-23T18:29:11.5371365Z \u001B[36;1mecho "JOB_START=$(date +%s)" >> "$GITHUB_ENV"\u001B[0m',
+  '2026-12-23T18:29:12.2513119Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/90/merge',
+  '2026-12-23T18:29:12.3572587Z [command]/usr/bin/git log -1 --format=%H',
+  '2026-12-23T18:29:12.3599484Z f008ac83571a4607d46cd133257ff7357effe7cd',
+  '2026-12-23T18:29:15.9005653Z \u001B[36mvite v8.4.5 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m',
+  '2026-12-23T18:29:20.7257066Z \u001B[32m✓ built in 4.82s\u001B[39m',
+  '2026-12-23T18:29:20.7895040Z \u001B[36;1mnode scripts/site.mjs\u001B[0m',
+  '2026-12-23T18:29:20.8415936Z Site c09e01d791cc224f1e167a9888bc3e573e6b9ef795720034b63308e4996649d9',
+].join('\r\n');
+
+test('a real log is read, and the colours that a tool can add change nothing', () => {
+  const read = { commit: 'f008ac83571a4607d46cd133257ff7357effe7cd', pull: 90 };
+  const built = 'c09e01d791cc224f1e167a9888bc3e573e6b9ef795720034b63308e4996649d9';
+  const painted = REAL.replace('Site ', '\u001B[1mSite \u001B[22m\u001B[36m').replace(/$/, '\u001B[39m').replace('[command]/usr/bin/git log', '\u001B]0;title\u0007[command]/usr/bin/git log');
+  for (const text of [REAL, painted]) {
+    expect(checkedOut(text)).toEqual(read);
+    expect(siteOf(text)).toBe(built);
+  }
+});
+
+test('gh is told that a log holds colours, and only a log; one that does not know this word gives no proof', () => {
+  expect(ghArguments(repository, 'actions/jobs/5/logs')).toEqual(['api', '--allow-escape-sequences', `repos/${repository}/actions/jobs/5/logs`]);
+  expect(ghArguments(repository, 'actions/runs/5/jobs?per_page=100')).toEqual(['api', `repos/${repository}/actions/runs/5/jobs?per_page=100`]);
+  const old = () => { throw new Error('Command failed: gh api\nunknown flag: --allow-escape-sequences'); };
+  expect(decide(wanted, gitHub((path) => (path.endsWith('/logs') ? old() : answers.find(([part]) => path.includes(part))![1](path))))).toContain('no proof could be read');
 });
 
 /** The answers of the API, by address: a function can throw. */

@@ -83,8 +83,16 @@ export function siteOf(log: string): string | null {
   return found.length === 1 ? found[0] : null;
 }
 
-/** Without the time that GitHub writes before each line. */
-const linesOf = (log: string) => log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\S+Z /, ''));
+/** The colours that the tools write in a log, and any other sequence of a terminal: ESC [ … letter, ESC ] … BEL. */
+const CODES = /\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\))/g;
+/** Without the time that GitHub writes before each line, nor the colours. */
+const linesOf = (log: string) => log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\S+Z /, '').replace(CODES, ''));
+
+/**
+ * What `gh` is asked for one address. A recent one, such as 2.107 on the runners, refuses to write an answer that holds the sequences of a terminal, as every log does, unless it is told to.
+ * An older one does not know this word and fails: then there is no proof, and the release checks everything itself.
+ */
+export const ghArguments = (repository: string, path: string) => ['api', ...(path.endsWith('/logs') ? ['--allow-escape-sequences'] : []), `repos/${repository}/${path}`];
 
 /** Reads the API of GitHub. `read` gives the text of one address; it throws when there is none. */
 export function gitHub(read: (path: string) => string): GitHub {
@@ -187,7 +195,7 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
 
 if (process.argv[1] === import.meta.filename) {
   const { COMMIT: commit = '', GAMES, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
-  const github = gitHub((path) => execFileSync('gh', ['api', `repos/${repository}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
+  const github = gitHub((path) => execFileSync('gh', ghArguments(repository, path), { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
   let tree = 'unknown';
   let proof: Proof | string;
   const games = requested(GAMES, ids) ?? ids;
