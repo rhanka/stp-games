@@ -18,6 +18,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
+| `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
+| `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
+| `createTableCamera`, `settingOf`, `layOn`, `drawTable`, `drawFlatPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
 | `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
@@ -307,6 +311,20 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.
 - **Tests**: check `pickSquare` against the drawn shapes at several angles, as `src/games/dames/view3d.test.ts` does.
+
+## Toys on a table
+
+`src/gl3d/toys/` gives the look of a game made of wooden and lacquered toys. `src/games/bond-par-bond/` is an example.
+
+- A toy is data: `createToy(ball('red', 0, 0.2, 0, 0.4), rod('brass', 0, 0.6, 0, 0.05, 0.8))`. `drawToy` gives it volumes, `drawFlatToy` draws the same
+  one from the front in the 2D view. Move, turn or squash the group around it.
+- `createTableCamera` puts the origin of the table at a place of the screen, with so many logical units for one metre there.
+- Lay the touch areas out in logical units, once for both views. `layOn(camera, rect, height)` tells where such a rectangle lies on the
+  table: a thing drawn there is under the finger. Call it when the game is created.
+- `settingOf(camera, width, top, back)` says where the table is: give it to `createRoomOf`, for the light of the house (`room.look`), and to `drawTable`, which
+  goes on to the sides and to the foot of any screen, with the lamp, the books and the cup behind the toys. The lacquers stay the same in the evening: the light changes.
+- `drawToy` gives each part its material (`MATTER`). `drawButton` is a piece of ivory, or of brass with `tone: 'main'`, in the colours of the page; `dim` lays it flat.
+- `room.ink` on `room.paper` keeps 7:1 in both themes. The front of a thing is away from the light: write on a white one that glows a little (`r3.glow(0.35)`), or on `drawPaper`. `drawHand` shows a gesture to a child who cannot read.
 
 ## Browser check
 

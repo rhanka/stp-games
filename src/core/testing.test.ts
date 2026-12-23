@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMeta } from './contract';
 import { shuffled } from './random';
-import { createRecordingRenderer, createTestContext, testTheme } from './testing';
+import { createRecordingRenderer, createTestContext, frenchFaults, freshObjects, testTheme } from './testing';
 
 const meta: GameMeta = {
   id: 'x', title: 'X', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 200 },
@@ -49,4 +49,23 @@ describe('recording renderer', () => {
     expect(() => r.rect(0, 0, -1, 1, testTheme.text)).toThrow('negative');
     expect(() => r.poly([0, 0, 1, 1], testTheme.text)).toThrow('three');
   });
+});
+
+it('keeps the options of each call, and finds the objects made at each frame', () => {
+  const r = createRecordingRenderer();
+  const options = { radius: 1 };
+  r.rect(0, 0, 1, 1, testTheme.text, options);
+  options.radius = 2;
+  r.rect(0, 0, 1, 1, testTheme.text, options);
+  expect(r.calls.map(({ args }) => args[5])).toEqual([{ radius: 1 }, { radius: 2 }]);
+
+  expect(freshObjects(r, (one) => one.rect(0, 0, 1, 1, testTheme.text, options))).toEqual([]);
+  expect(freshObjects(r, (one) => one.circle(0, 0, 1, testTheme.text, { stroke: 3 }))).toEqual(['circle: {"stroke":3}']);
+});
+
+it('finds the French that a player must not read', () => {
+  const wrong = ['Tirez\u00a0!', 'Il est à vous', 'Ne lui dites pas', 'Bravo !', 'Dis «\u00a0oui »', '« oui\u00a0»', 'Appuie sur Entrée', 'La flèche gauche tourne'];
+  const right = ['Chez la grand-mère', 'Encore un\u00a0! Tu as «\u00a0lu\u00a0»\u00a0: assez\u00a0?', 'Touche le caillou 5.'];
+  expect(frenchFaults([wrong, { deep: right }])).toEqual(wrong);
+  expect(frenchFaults('Au clavier\u00a0: flèches, puis Entrée.', true)).toEqual([]);
 });

@@ -20,6 +20,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   cascade: 'coin-du-feu',
   // Running water, for the games of skill.
   'petit-saut': 'ruisseau',
+  'bond-par-bond': 'ruisseau', // numbers, but on the stones of a pond
   asteroides: 'ruisseau',
   briques: 'ruisseau',
   bulles: 'ruisseau',

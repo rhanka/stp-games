@@ -44,7 +44,7 @@ small tune, so that a long rally is not one note repeated.
 | Aligne 4, Reversi | Jardin d’hiver | Not yet |
 | Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
 | Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
-| Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
+| Bond par bond, Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
 | Course | La fanfare des lampions | Not yet |
 
 ## The worlds
@@ -156,4 +156,5 @@ Measured in the pinball, in Chromium, with the flippers pressed from the start a
 The longest effect takes 13 ms at 4 times and 11 ms at 6 times, and all of them are ready 0.4 s and 0.6 s after the start of a round in 2D. The longest notes can still delay a
 frame or two during these first seconds. The load on a real phone is not measured yet.
 
-`e2e/sound.spec.ts` listens to a round in a browser: level of the music, silence of the pause, change of view, no connection.
+`e2e/sound.spec.ts` listens to rounds in a browser: level of the music, silence of the pause, of a hidden page and of a call, change of view, no connection, a context whose
+promise never answers. `src/shell/sound/page.test.ts` hides, freezes, leaves and cuts a round of every game.
