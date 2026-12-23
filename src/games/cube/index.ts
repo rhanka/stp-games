@@ -16,7 +16,7 @@ import {
   SOLVED, turned, turnedBy, TURNS, undoing, type Vec, WHOLE,
 } from './rules';
 import { type Place, store } from './store';
-import { texts, turnWords } from './texts';
+import { en as english, texts, turnWords } from './texts';
 import { drawFlat, drawOver, type Eye, flatEye, type Shown } from './view';
 import { createView3D } from './view3d';
 import { type Message, spokenOf, voice } from './voice';
@@ -65,8 +65,6 @@ const meta: GameMeta = {
   educational: true,
   // Nothing moves by itself: the clock counts, and never ends a round.
   energy: 'calm',
-  // The box is not painted yet, and the shelf asks for one: the game opens by its address.
-  draft: true,
   options: [
     { id: 'mode', label: names.mode, choices: [{ value: 'jouer', label: names.play }, { value: 'apprendre', label: names.learn }, { value: 'defis', label: names.tasks }], default: 'jouer' },
     {
@@ -247,7 +245,7 @@ function create(ctx: GameContext): GameInstance {
     const { step, right } = progressOf(s.cube);
     return step === 'done' ? t.solved : t.where(coach.idea?.step ?? step, right);
   };
-  const frozen = (make: Message): Message => { const [fr, en] = [spokenOf(make).fr, spokenOf(make).en]; return (t) => (t === texts ? fr : en); };
+  const frozen = (make: Message): Message => { const [fr, en] = [spokenOf(make).fr, spokenOf(make).en]; return (t) => (t === english ? en : fr); };
 
   // Lessons, part by part.
   const lessonDone = () => {

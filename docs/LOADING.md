@@ -95,7 +95,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 342 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 347 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -159,11 +159,11 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Page, with its scripts, styles and two fonts | 118.1 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
-| Painted pictures in the evening, with the same boxes and parts | 236.5 |
-| All of them once, with their addresses | 341.7 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 502.1 |
+| Painted pictures by day, with the 27 boxes and the two parts | 233.4 |
+| Painted pictures in the evening, with the same boxes and parts | 241.5 |
+| All of them once, with their addresses | 346.6 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 29.2 |
+| All the games, with these scripts and the 3D part once | 524.7 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -180,6 +180,7 @@ The games below are without the 3D part.
 | bulles | 22.0 | 21.1 |
 | cascade | 9.2 | 6.3 |
 | course | 20.3 | 17.6 |
+| cube | 28.0 | 22.4 |
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.3 |
