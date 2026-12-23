@@ -1,10 +1,11 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createHands, waits } from './hands';
 import type { TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
+import { createSounds } from './sounds';
 import { READY } from './tables/ready';
 import { COMMON_FR as TEXTS } from './texts';
 import { createView2D, VIEW } from './view2d';
@@ -40,6 +41,7 @@ function create(ctx: GameContext): GameInstance {
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
+  const listen = createSounds(ctx.sound, round, (id) => world.byId[id]?.kind);
   // Both follow the round, so that each one is right as soon as it is shown.
   const flat = createView2D(round, picture());
   const solid = createView3D(round, scenery);
@@ -128,6 +130,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score, hint, chapter, outcome,
+    tension: computed(() => chapter.value && round.step / table.story.length),
     input(event) {
       if (outcome.peek()) return;
       if (event.type === 'action') hands.key(event.action, event.phase);
@@ -151,6 +154,7 @@ function create(ctx: GameContext): GameInstance {
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
       frozen = false;
       round.update();
+      listen();
       flat.see();
       solid.see();
       flat.update(dt);
