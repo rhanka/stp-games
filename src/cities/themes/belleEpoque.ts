@@ -1,5 +1,5 @@
 /** Paris around 1900, at the end of a day: inspired by the time, not a record of it. */
-import { cabs, flags, folk, kiosks, lantern, rails } from '../day';
+import { cabs, flags, folk, kiosks, lantern, rails } from './bricksDay';
 import { hex, paints } from '../mason';
 import type { Theme } from '../theme';
 

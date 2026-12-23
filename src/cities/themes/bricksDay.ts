@@ -1,6 +1,6 @@
 /** Bricks of a town by day: cast iron, wood, cloth, trees. */
-import { chance, dim, hex, type Mason, mix, type Paint, pick, type V } from './mason';
-import { type Barrier, every, type Extra, type Lamp, type Person, type Site } from './street';
+import { chance, dim, hex, type Mason, mix, type Paint, pick, type V } from '../mason';
+import { type Barrier, every, type Extra, type Lamp, type Person, type Site } from '../street';
 
 const [WHITE, SKINS, HAIR] = [hex(0xf4f2ec), [hex(0xf0c8a0), hex(0xd8a078), hex(0xa06a48), hex(0x6e4630)], [hex(0x2a211c), hex(0x4a3222), hex(0x7a5a3a), hex(0xb8a080)]];
 const turnOf = ([x, , z]: V) => Math.atan2(-x, -z);

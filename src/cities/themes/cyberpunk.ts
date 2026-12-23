@@ -1,6 +1,6 @@
 /** Midnight, neon, a wet road. */
 import { hex, paints } from '../mason';
-import { cables, coats, drones, lightRail, mast } from '../neon';
+import { cables, coats, drones, lightRail, mast } from './bricksNight';
 import type { Theme } from '../theme';
 
 export const CYBERPUNK: Theme = {

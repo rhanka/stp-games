@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { createPerspectiveCamera } from '../gl3d/camera';
 import type { Level } from '../gl3d/quality';
@@ -83,7 +83,10 @@ describe('Paris', () => {
 
 describe('a city', () => {
   it.each(THEMES.flatMap((theme) => (['high', 'medium', 'low'] as const).map((level) => ({ id: theme.id, theme, level }))))('holds its share of a frame on the lap: $id, $level', ({ theme, level }) => {
+    // As in a page: the models are made while one drives.
+    vi.stubGlobal('requestAnimationFrame', () => 0);
     const city = createCity(PARIS, theme, path);
+    vi.unstubAllGlobals();
     for (const { triangles, drawCalls } of drive(city, level, 48)) {
       expect(triangles).toBeLessThanOrEqual(SHARE[level]);
       expect(drawCalls).toBeLessThanOrEqual(25);
