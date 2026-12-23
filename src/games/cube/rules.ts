@@ -108,6 +108,25 @@ export function nameOf(move: Move): string {
 /** In turns of a face: a middle layer is the two others, turned the other way. The whole cube costs nothing. */
 export const costOf = ({ layers }: Move): number => (layers === WHOLE ? 0 : layers === 2 ? 2 : 1);
 
+/** What a row of turns costs: the same layer turned several times in a row is one turn, or none when it is back. */
+export function costOfAll(moves: readonly Move[]): number {
+  const kept: Move[] = [];
+  for (const move of moves) {
+    if (isWhole(move)) {
+      kept.push(move); // costs nothing, and gives other places to the layers
+      continue;
+    }
+    const last = kept[kept.length - 1];
+    if (!last || last.axis !== move.axis || last.layers !== move.layers) kept.push(move);
+    else {
+      kept.pop();
+      const quarters = (last.quarters + move.quarters) % 4;
+      if (quarters > 0) kept.push({ ...move, quarters });
+    }
+  }
+  return kept.reduce((sum, move) => sum + costOf(move), 0);
+}
+
 /** Of the last turns, `limit` or fewer that solve it, or null. Quick up to four: about fifty thousand positions. */
 export function shortest(cube: Cube, limit: number, last = -1): Move[] | null {
   if (isSolved(cube)) return [];

@@ -261,5 +261,3 @@ export function solutionOf(cube: Cube, stop: (cube: Cube) => boolean = isSolved)
   return { ideas, cube: now };
 }
 
-/** The colours that a player sees on a piece, ivory first and the others as they come. */
-export const piecesOfColors = (cube: Cube, at: Vec): number[] => colorsAt(cube, at).sort((a, b) => Number(b === BASE) - Number(a === BASE));
