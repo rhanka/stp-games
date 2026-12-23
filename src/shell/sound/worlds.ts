@@ -35,6 +35,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   flipper: 'fanfare',
   // The race: electric, then one for each landscape.
   course: 'neons',
+  degringolade: 'neons',
   'course/plage': 'rivage',
   'course/montagne': 'canyon',
 };

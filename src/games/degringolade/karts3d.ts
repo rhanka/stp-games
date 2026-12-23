@@ -1,11 +1,12 @@
 /** The machines and those who drive them. Bodies are cut like folded metal: flat faces, sharp edges. Forward is -z, the ground is y = 0. */
 import { bake } from '../../gl3d/bake';
 import { lathe } from '../../gl3d/shapes';
+import type { Color } from '../../gl/types';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import type { KartId, PilotId } from './state';
 import { hex, type Paint, paint, Solid } from './solid';
 
-const METAL = { dark: paint(0x20222e, 'enamel'), frame: paint(0x3a3e50, 'steel'), pipe: paint(0xb9c0d4, 'steel'), glass: paint(0x0c0f18, 'glass'), light: paint(0xf4f8ff, 'matte', 2.2), black: paint(0x101119, 'rubber') };
+const METAL = { dark: paint(0x20222e, 'enamel'), frame: paint(0x3a3e50, 'steel'), pipe: paint(0xb9c0d4, 'steel'), glass: paint(0x0c0f18, 'glass'), light: paint(0xf4f8ff, 'matte', 2.2), black: paint(0x14161f, 'rubber'), white: paint(0xf4f4ff, 'satin', 0.15) };
 
 /** Body, its second colour, and the line of light at the tail, which says who it is. */
 export const LOOKS: Readonly<Record<PilotId, { body: number; trim: number; tail: number; skin: number; suit: number }>> = {
@@ -81,12 +82,13 @@ function buildBody(kart: KartId, pilot: PilotId): Solid {
   return solid;
 }
 
-/** The trunk, the arms on the wheel, and a head that one knows from behind. */
-function drawPilot(r3: Renderer3D, id: PilotId): void {
+/** The trunk and the arms on the wheel; and a head that one knows from behind, with a face for who stands in front. */
+function drawPilot(r3: Renderer3D, id: PilotId, part: 'all' | 'trunk' | 'head'): void {
   const look = LOOKS[id];
   const [suit, skin, tail, trim] = [paint(look.suit, 'cloth'), paint(look.skin, id === 'croc' ? 'skin' : 'fur'), paint(look.tail, 'matte', 1.1), paint(look.trim, 'enamel')];
   const solid = new Solid();
   const big = id === 'bison' ? 1.28 : id === 'suie' ? 0.88 : 1;
+  if (part !== 'head') {
   solid.loft(suit, [0.42, 0.72, 0.98].map((y, i): Vec3[] => {
     const [w, d] = [[0.17, 0.13], [0.24, 0.15], [0.17, 0.1]][i];
     return [[-w * big, y, 0.06 - d], [w * big, y, 0.06 - d], [w * big, y, 0.06 + d], [-w * big, y, 0.06 + d]];
@@ -99,6 +101,11 @@ function drawPilot(r3: Renderer3D, id: PilotId): void {
   }
   // A stripe on the back, in the colour of the tail.
   solid.box(tail, [-0.025, 0.5, 0.2], [0.025, 0.94, 0.215]);
+  }
+  if (part === 'trunk') {
+    solid.draw(r3);
+    return;
+  }
   const y = 1.2 + (big - 1) * 0.2;
   const spike = (paint: Paint, foot: Vec3, tip: Vec3, r: number, thin = r) => solid.loft(paint, [[[foot[0] - r, foot[1], foot[2] - thin], [foot[0] + r, foot[1], foot[2] - thin], [foot[0] + r, foot[1], foot[2] + thin], [foot[0] - r, foot[1], foot[2] + thin]],
     [[tip[0] - 0.012, tip[1], tip[2] - 0.012], [tip[0] + 0.012, tip[1], tip[2] - 0.012], [tip[0] + 0.012, tip[1], tip[2] + 0.012], [tip[0] - 0.012, tip[1], tip[2] + 0.012]]]);
@@ -114,6 +121,14 @@ function drawPilot(r3: Renderer3D, id: PilotId): void {
     const at = (z: number, w: number, h: number, up = 0): Vec3[] => [[-w, y - h * 0.8 + up, z], [w, y - h * 0.8 + up, z], [w * 1.05, y + up, z], [w * 0.6, y + h + up, z], [-w * 0.6, y + h + up, z], [-w * 1.05, y + up, z]];
     solid.loft(skin, [at(-r - snout, r * 0.34, r * 0.34, -0.06), at(-r * 0.8, r * 0.6, r * 0.6, -0.03), at(-r * 0.4, r, r * 0.95), at(r * 0.5, r, r), at(r, r * 0.6, r * 0.65)]);
   };
+  /** Two eyes, half closed: nobody here is impressed. */
+  const eyes = (z: number, up: number, apart: number, light: Paint, size = 1) => {
+    for (const side of [-1, 1]) {
+      solid.box(METAL.white, [side * apart - 0.06 * size, y + up - 0.035 * size, z - 0.012], [side * apart + 0.06 * size, y + up + 0.04 * size, z + 0.05]);
+      solid.box(light, [side * apart - 0.026 * size, y + up - 0.035 * size, z - 0.022], [side * apart + 0.026 * size, y + up + 0.026 * size, z + 0.04]);
+      solid.box(skin, [side * apart - 0.075 * size, y + up + 0.012 * size, z - 0.034], [side * apart + 0.075 * size, y + up + 0.06 * size, z + 0.05]);
+    }
+  };
   if (id === 'nox') {
     helmet(paint(look.body, 'enamel'), 0.235);
     for (const side of [-1, 1]) {
@@ -122,10 +137,11 @@ function drawPilot(r3: Renderer3D, id: PilotId): void {
     }
   } else if (id === 'vesper') {
     helmet(paint(0x1b1c26, 'enamel'), 0.235);
-    for (let i = 0; i < 5; i++) solid.box(paint(0xff2f7d, 'cloth'), [-0.06 + i * 0.006, y - 0.24 - i * 0.12, 0.22 + i * 0.035], [0.06 - i * 0.006, y - 0.13 - i * 0.12, 0.33 + i * 0.03]);
   } else if (id === 'bison') {
     head(0.27, 0.16);
-    solid.box(METAL.black, [-0.3, y + 0.0, -0.2], [0.3, y + 0.08, 0.02]);
+    eyes(-0.27, 0.03, 0.13, METAL.black, 0.9);
+    for (const side of [-1, 1]) solid.box(METAL.black, [side * 0.05 - 0.022, y - 0.15, -0.46], [side * 0.05 + 0.022, y - 0.1, -0.42]);
+    solid.box(METAL.pipe, [-0.06, y - 0.24, -0.47], [0.06, y - 0.2, -0.43]); // a ring in the nose
     for (const side of [-1, 1]) {
       const horn = [[0.24, 0.1, 0.075], [0.42, 0.13, 0.06], [0.5, 0.36, 0.015]] as const;
       solid.loft(paint(0xe9dcc0, 'satin'), horn.map(([x, up, r]): Vec3[] => [[side * x - r, y + up - r, -r], [side * x + r, y + up + r, -r], [side * x + r, y + up + r, r], [side * x - r, y + up - r, r]]));
@@ -135,19 +151,24 @@ function drawPilot(r3: Renderer3D, id: PilotId): void {
     solid.box(paint(0x23242c, 'fur'), [-0.255, y - 0.07, -0.26], [0.255, y + 0.06, -0.02]);
     solid.box(paint(0x7a4a22, 'cloth'), [-0.265, y + 0.05, -0.2], [0.265, y + 0.12, 0.25]);
     for (const side of [-1, 1]) spike(skin, [side * 0.16, y + 0.15, 0.03], [side * 0.22, y + 0.34, 0.03], 0.07, 0.04);
-    for (let i = 0; i < 5; i++) solid.box(i % 2 ? METAL.black : skin, [0.42 - 0.08, 0.62 + i * 0.13, 0.42 + i * 0.05], [0.42 + 0.08, 0.75 + i * 0.13, 0.56 + i * 0.05]);
+    eyes(-0.27, 0, 0.1, METAL.black);
+    solid.box(METAL.black, [-0.04, y - 0.12, -0.41], [0.04, y - 0.05, -0.35]);
   } else if (id === 'suie') {
     head(0.2, 0.05);
+    eyes(-0.215, 0.06, 0.1, METAL.black, 1.1);
     solid.loft(paint(0xd9a21c, 'satin'), [[[-0.07, y - 0.08, -0.22], [0.07, y - 0.08, -0.22], [0.05, y + 0.04, -0.22], [-0.05, y + 0.04, -0.22]], [[-0.01, y - 0.09, -0.5], [0.01, y - 0.09, -0.5], [0.01, y - 0.07, -0.5], [-0.01, y - 0.07, -0.5]]]);
     for (let i = 0; i < 4; i++) spike(i % 2 ? tail : skin, [0, y + 0.13 - i * 0.03, -0.08 + i * 0.09], [0, y + 0.46 - i * 0.07, 0.12 + i * 0.13], 0.05, 0.04);
   } else if (id === 'remi') {
     head(0.215, 0.01);
+    eyes(-0.2, 0.0, 0.085, METAL.black, 0.8);
+    solid.box(paint(0x7a3f30, 'skin'), [-0.05, y - 0.12, -0.235], [0.07, y - 0.105, -0.2]);
     solid.loft(paint(0x22262f, 'cloth'), [[0.05, 0.24], [0.17, 0.225], [0.25, 0.12]].map(([up, r]): Vec3[] => [[-r, y + up, -r], [r, y + up, -r], [r, y + up, r], [-r, y + up, r]]));
     solid.box(paint(0x22262f, 'cloth'), [-0.16, y + 0.05, 0.2], [0.16, y + 0.085, 0.42]); // worn backwards
     for (const side of [-1, 1]) solid.box(trim, [side > 0 ? 0.21 : -0.31, y - 0.13, -0.08], [side > 0 ? 0.31 : -0.21, y + 0.11, 0.12]);
     solid.box(tail, [-0.27, y + 0.24, -0.02], [0.27, y + 0.285, 0.05]);
   } else {
     head(0.235, 0.34);
+    eyes(-0.2, 0.17, 0.12, METAL.black, 1.1);
     for (let i = 0; i < 4; i++) spike(paint(0xd9c23a, 'satin'), [0, y + 0.17 - i * 0.1, 0.0 + i * 0.08], [0, y + 0.38 - i * 0.12, 0.14 + i * 0.12], 0.05, 0.07);
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) spike(METAL.light, [side * 0.09, y - 0.17, -0.34 - i * 0.07], [side * 0.09, y - 0.24, -0.34 - i * 0.07], 0.018);
   }
@@ -158,16 +179,43 @@ function drawPilot(r3: Renderer3D, id: PilotId): void {
 export function drawMachine(r3: Renderer3D, kart: KartId, pilot: PilotId): void {
   r3.still(`${kart}-${pilot}`, bake, (into) => {
     buildBody(kart, pilot).draw(into);
-    drawPilot(into, pilot);
+    drawPilot(into, pilot, 'all');
   }, 0);
 }
+/** The same, with a head that turns by itself: `turn` is in radians, to the right. */
+export function drawMachineAlive(r3: Renderer3D, kart: KartId, pilot: PilotId, turn: number, tilt: number): void {
+  r3.still(`${kart}-${pilot}-open`, bake, (into) => {
+    buildBody(kart, pilot).draw(into);
+    drawPilot(into, pilot, 'trunk');
+  }, 0);
+  r3.push();
+  r3.translate(0, 1, 0);
+  r3.rotateY(-turn);
+  r3.rotateZ(-tilt);
+  r3.translate(0, -1, 0);
+  r3.still(`head-${pilot}`, bake, (into) => drawPilot(into, pilot, 'head'), 0);
+  r3.pop();
+}
+
+/** What floats behind each one: a scarf, a braid, a tail. Links of a chain: how many, how large, their colours, and where the first one holds. */
+export const CHAINS: Readonly<Record<PilotId, { count: number; wide: number; tall: number; long: number; colors: readonly Color[]; y: number; z: number; drop: number }>> = {
+  nox: { count: 5, wide: 0.17, tall: 0.03, long: 0.2, colors: [hex(0x37e0ff), hex(0x1fa9cf)], y: 0.99, z: 0.2, drop: 0.05 },
+  vesper: { count: 6, wide: 0.13, tall: 0.11, long: 0.15, colors: [hex(0xff2f7d), hex(0xc91d5e)], y: 1.06, z: 0.24, drop: 0.16 },
+  bison: { count: 3, wide: 0.24, tall: 0.04, long: 0.18, colors: [hex(0xb3202a), hex(0xe9dcc0)], y: 1.0, z: 0.24, drop: 0.1 },
+  moka: { count: 6, wide: 0.2, tall: 0.18, long: 0.16, colors: [hex(0x8d9099), hex(0x23242c)], y: 0.66, z: 0.42, drop: -0.24 },
+  suie: { count: 4, wide: 0.2, tall: 0.03, long: 0.22, colors: [hex(0xa06bff), hex(0x6a3fd0)], y: 1.0, z: 0.18, drop: 0.02 },
+  remi: { count: 5, wide: 0.18, tall: 0.03, long: 0.17, colors: [hex(0xf4f4ff), hex(0x16171f)], y: 0.98, z: 0.2, drop: 0.06 },
+  croc: { count: 6, wide: 0.24, tall: 0.18, long: 0.18, colors: [hex(0x5a8f2c), hex(0x4a7a22)], y: 0.62, z: 0.42, drop: -0.12 },
+};
 
 /** A tyre of radius 1 and width 1, along x. */
 export function drawWheel(r3: Renderer3D): void {
   r3.still('wheel', bake, (into) => {
     into.rotateZ(Math.PI / 2);
     into.material('rubber');
-    into.mesh(lathe([[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], 18), 0, 0, 0, hex(0x15161d));
+    into.mesh(lathe([[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], 18), 0, 0, 0, hex(0x262a38));
+    // A pale line on the side of the tyre: the wheel reads on a dark road.
+    for (const side of [-1, 1]) into.mesh(lathe([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], 18), 0, side * 0.505, 0, hex(0xc9d2ea));
     into.material('steel');
     into.mesh(lathe([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], 9), 0, 0, 0, hex(0x8a93ab));
     // Five spokes: one sees that it turns.

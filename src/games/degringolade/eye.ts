@@ -5,7 +5,7 @@ import type { Camera, EyeView } from '../../gl3d/types';
 import { clamp } from './maths';
 import type { Kart, RaceEvent } from './state';
 import { type Place, placeAt, roadAt, type Track } from './track';
-import type { Sight } from './ville3d';
+import type { Sight } from './road3d';
 
 const DEGREES = Math.PI / 180;
 /** Metres behind and above, then the point that it looks at. On a tall screen the eye stands further, since it sees less at the sides. */
@@ -73,8 +73,8 @@ export interface EyeCamera extends Camera {
   fit(size: { width: number; height: number }): void;
   /** How far down the horizon is on a level road, from 0 to 1. */
   horizon(aspect: number): number;
-  /** `aspect` is that of what the screen shows, `calm` is for reduced motion: no opening, no lean, no shake. */
-  look(eye: Eye, track: Track, aspect: number, calm: boolean): void;
+  /** `aspect` is that of what the screen shows, `calm` is for reduced motion: no opening, no lean, no shake. `around`, in radians, goes to the front of the machine, near and low, or `far` times further. */
+  look(eye: Eye, track: Track, aspect: number, calm: boolean, around?: number, far?: number): void;
 }
 
 export function createEyeCamera(size: { width: number; height: number }): EyeCamera {
@@ -99,19 +99,21 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       const field = FIELD.wide + (FIELD.tall - FIELD.wide) * tall;
       return 0.5 - (high - EYE.aim) / (near + EYE.ahead) / Math.tan(field / 2) / 2 - 0.15 * tall;
     },
-    look(eye, track, aspect, calm) {
+    look(eye, track, aspect, calm, around = 0, far = 1) {
       const tall = tallness(aspect);
       const mix = (wide: number, high: number) => wide + (high - wide) * tall;
       const rush = calm ? 0 : eye.rush;
-      const { heading, dip } = eye;
-      const back = mix(EYE.wide.back, EYE.tall.back) + (calm ? 0 : eye.lag * 0.35) - rush * 0.9;
-      const up = mix(EYE.wide.up, EYE.tall.up) - rush * 0.75;
+      const front = (1 - Math.cos(around)) / 2;
+      const heading = eye.heading + around;
+      const dip = eye.dip + (0.09 - (far - 1) * mix(0.09, 0.2) - eye.dip) * front;
+      const back = (mix(EYE.wide.back, EYE.tall.back) + (calm ? 0 : eye.lag * 0.35) - rush * 0.9) * (1 - front) + mix(3.7, 4.6 + (far - 1) * 0.9) * far * front;
+      const up = (mix(EYE.wide.up, EYE.tall.up) - rush * 0.75) * (1 - front) + (0.35 + 0.9 * far) * front;
       const shake = calm ? 0 : eye.shake * eye.shake * 0.3 + rush * 0.022;
       placeAt(place, track, eye.s, eye.d);
       const [right, away] = [Math.cos(heading), Math.sin(heading)];
       const jolt = shake * Math.sin(eye.clock * 61);
       const [x, z] = [place.x - away * back + right * jolt, place.z + right * back + away * jolt];
-      const y = Math.max(roadAt(track, eye.s - back), place.y - back * 0.75) + up + eye.rise + shake * Math.sin(eye.clock * 47);
+      const y = Math.max(roadAt(track, eye.s - back * Math.cos(around)), place.y - back * 0.75) + up + eye.rise + shake * Math.sin(eye.clock * 47);
       orbit(straight, x, y, z, -heading, dip - rush * 0.035, 0);
       const angle = calm ? 0 : eye.lean;
       lean[0] = lean[5] = Math.cos(angle);

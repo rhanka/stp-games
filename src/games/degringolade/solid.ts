@@ -63,7 +63,8 @@ export class Solid {
     this.loft(paint, [z0, z1].map((z): Vec3[] => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]));
   }
 
-  draw(r3: Renderer3D): void {
+  /** `alpha`: how much of it hides what is behind. */
+  draw(r3: Renderer3D, alpha = 1): void {
     for (const [{ color, material, glow }, layer] of this.layers) {
       const { mesh } = (layer.mesh ??= soup(layer.points, layer.normals, layer.indices), layer);
       if (!mesh) continue;
@@ -71,7 +72,7 @@ export class Solid {
       r3.push();
       r3.material(material);
       r3.glow(glow);
-      r3.mesh(mesh, 0, 0, 0, color);
+      r3.mesh(mesh, 0, 0, 0, alpha < 1 ? [color[0], color[1], color[2], alpha] : color);
       r3.pop();
     }
   }

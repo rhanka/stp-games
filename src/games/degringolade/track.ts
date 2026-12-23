@@ -12,6 +12,8 @@ export interface Circuit {
   readonly knots: readonly Knot[];
   /** Metres between the first knot and the finish line. */
   readonly line: number;
+  /** Metres on each side over which the line is made round: more for the corners of streets. */
+  readonly ease?: number;
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
   /** The catapult: where it takes the karts, and where it leaves them. */
@@ -56,7 +58,7 @@ export const VERGE = 0.6;
 export const PAD = { long: 7, half: 2 };
 export const NUTS_IN_ROW = 5;
 
-const EASE = 7;
+const EASE = 5;
 
 /** Mean of the values around each one, on a ring. */
 function soften(values: Float64Array, reach: number): Float64Array {
@@ -72,7 +74,7 @@ function soften(values: Float64Array, reach: number): Float64Array {
 }
 
 export function buildTrack(circuit: Circuit): Track {
-  const { knots } = circuit;
+  const { knots, ease = EASE } = circuit;
   const count = knots.length;
   // A curve through the knots, in small steps, then cut in whole metres.
   const fine: number[][] = [];
@@ -102,7 +104,7 @@ export function buildTrack(circuit: Circuit): Track {
     const [p, q] = [fine[at], fine[(at + 1) % fine.length]];
     [x, y, z, half].forEach((out, axis) => (out[i] = p[axis] + (q[axis] - p[axis]) * share));
   }
-  const [softX, softZ, high] = [soften(x, EASE), soften(z, EASE), soften(y, 10)];
+  const [softX, softZ, high] = [soften(soften(x, ease), ease), soften(soften(z, ease), ease), soften(y, 10)];
   const [wayX, wayZ, bend] = [new Float64Array(length), new Float64Array(length), new Float64Array(length)];
   const next = (i: number) => (i + 1) % length;
   const last = (i: number) => (i + length - 1) % length;

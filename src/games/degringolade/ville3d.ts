@@ -1,56 +1,42 @@
 /**
- * The upper town, at midnight. The road is dark and empty, its edges are light; the town is large and simple, and stands away from it. A circuit is
- * cut in pieces of some tens of metres, each one a model that is drawn once and shown by one call, when the eye can see it.
+ * The upper town, at midnight: large, simple blocks, away from the road. A place for the time being: a real district comes behind the same interface.
  */
-import { bake } from '../../gl3d/bake';
+import { type Paint, paint, Solid } from './solid';
+import type { Scenery } from './scenery';
 import type { Mood } from '../../gl3d/moods';
-import type { Renderer3D, Vec3 } from '../../gl3d/types';
+import type { Vec3 } from '../../gl3d/types';
 import { clamp, createDice, roll } from './maths';
-import { hex, paint, Solid } from './solid';
-import { between, PAD, type Place, placeAt, read, roadAt, sideAt, type Track, wrap } from './track';
+import { between, type Place, placeAt, read, sideAt, type Track, wrap } from './track';
 
-export const NIGHT: Mood = {
-  key: { direction: [-0.5, 0.75, 0.42], color: [0.62, 0.78, 1.5], soft: 0.12 },
+const NIGHT: Mood = {
+  key: { direction: [-0.5, 0.75, 0.42], color: [0.75, 0.95, 1.5], soft: 0.12 },
   shadow: 0.85,
-  sky: [0.3, 0.33, 0.62],
-  bounce: [0.24, 0.12, 0.3],
-  rim: { direction: [0.4, 0.45, -0.8], color: [1.3, 0.5, 0.75] },
+  sky: [0.24, 0.36, 0.6],
+  bounce: [0.26, 0.16, 0.24],
+  rim: { direction: [0.4, 0.45, -0.8], color: [0.75, 0.62, 1.05] },
   window: { direction: [0.1, 0.55, -0.83], outer: 0.9, inner: 0.99, color: [1.5, 1.4, 2.6] },
   occlusion: { radius: 0.5, strength: 0.7 },
-  haze: { color: [0.085, 0.06, 0.2], density: 0.0042, start: 40, most: 0.9, sun: [0.02, 0.02, 0.05] },
+  haze: { color: [0.055, 0.075, 0.2], density: 0.0042, start: 40, most: 0.9, sun: [0.02, 0.02, 0.05] },
   exposure: 1.1,
   saturation: 1.12,
   vignette: 0.3,
   shine: 0,
-  backdrop: { top: [0.006, 0.008, 0.035], middle: [0.05, 0.035, 0.14], bottom: [0.1, 0.05, 0.17], horizon: 0.5 },
+  backdrop: { top: [0.004, 0.008, 0.035], middle: [0.03, 0.045, 0.15], bottom: [0.12, 0.055, 0.16], horizon: 0.5 },
 };
 
 const INK = {
-  road: paint(0x23233a, 'satin'), rough: paint(0x3a3358), line: paint(0xdce8ff, 'matte', 1.1), dash: paint(0x8f9ad0, 'matte', 0.7), wall: paint(0x2b2a4c),
-  edge: paint(0x9fc3ff, 'matte', 1.2), under: paint(0x1b1a36, 'stone'), pole: paint(0x15152b, 'steel'), lamp: paint(0xe8f1ff, 'matte', 2.2), sea: paint(0x0b1638, 'water'),
-  accent: paint(0xff4f45, 'matte', 1.5), board: paint(0x14132a), white: paint(0xcfd6ff, 'matte', 0.55), black: paint(0x14142a), roof: paint(0x3b3a6e),
+  wall: paint(0x2b2a4c),
+  edge: paint(0x9fc3ff, 'matte', 1.2), pole: paint(0x15152b, 'steel'), lamp: paint(0xe8f1ff, 'matte', 2.2), sea: paint(0x0b1638, 'water'),
+  accent: paint(0xff4f45, 'matte', 1.5), roof: paint(0x3b3a6e),
   houses: [paint(0x24245a), paint(0x1c2150), paint(0x2d2560), paint(0x191b42)],
   windows: [paint(0xffd9a0, 'matte', 1), paint(0x9fc3ff, 'matte', 0.85), paint(0x5d6cc4, 'matte', 0.6)],
   far: paint(0x14153a), moon: paint(0xfff1dc, 'matte', 9), star: paint(0xdfe6ff, 'matte', 6),
 };
-export const ACCENT = hex(0xff4f45);
-/** Metres of a piece, and of a step of its road. */
-const PIECE = 72;
-const STEP = 3;
 const LAMP = 24;
 const ARCH = 120;
 
 type Point = (s: number, d: number, y: number) => Vec3;
 const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 };
-
-export interface Course {
-  readonly track: Track;
-  /** The piece that was made ready last. */
-  warmed: number;
-  readonly pieces: readonly { readonly from: number; readonly to: number; readonly name: string; readonly x: number; readonly y: number; readonly z: number }[];
-  /** Heads of the lamps, for their light on the road. */
-  readonly lamps: readonly { readonly s: number; readonly at: Vec3; readonly ground: Vec3 }[];
-}
 
 const point = (track: Track): Point => (s, d, y) => {
   placeAt(place, track, s, d, y);
@@ -66,22 +52,6 @@ const covered = (track: Track, s: number) => {
 };
 const lampSide = (s: number): -1 | 1 => (Math.round(s / LAMP) % 2 ? 1 : -1);
 
-export function createCourse(track: Track): Course {
-  const at = point(track);
-  const pieces = Array.from({ length: Math.round(track.length / PIECE) }, (_, i, all = Math.round(track.length / PIECE)) => {
-    const [from, to] = [Math.round((i * track.length) / all), Math.round(((i + 1) * track.length) / all)];
-    const [x, y, z] = at((from + to) / 2, 0, 0);
-    return { from, to, name: `${track.circuit.id}-${i}`, x, y, z };
-  });
-  const lamps = [];
-  for (let s = 0; s < track.length - LAMP / 2; s += LAMP) {
-    if (flies(track, s) || covered(track, s)) continue;
-    const side = lampSide(s);
-    lamps.push({ s, at: at(s, side * (sideAt(track, s, side) - 1.4), 6.6), ground: at(s, side * (read(track.half, s) - 2), 0.05) });
-  }
-  return { track, pieces, lamps, warmed: 0 };
-}
-
 /** Whether a tower with this foot leaves every other stretch of the road free. Returns how high it may go. */
 function roomAt(track: Track, s: number, x: number, z: number, reach: number): number {
   let top = 1e9;
@@ -96,67 +66,9 @@ function roomAt(track: Track, s: number, x: number, z: number, reach: number): n
   return top;
 }
 
-function road(solid: Solid, track: Track, at: Point, from: number, to: number): void {
-  const under = (s: number): Vec3 => at(s, 0, -500);
-  for (let s = from; s < to; s += STEP) {
-    if (flies(track, s) && flies(track, s + STEP)) continue;
-    // A ramp ends on a step: the face before it stops just under it.
-    let end = Math.min(s + STEP, to);
-    if (roadAt(track, end - 0.01) - roadAt(track, end) > 0.9) end -= 0.01;
-    const [halfA, halfB] = [read(track.half, s), read(track.half, end)];
-    const steep = track.slope[Math.floor(wrap(track, (s + end) / 2))] > 0.1 || track.circuit.ramps.some(({ at: share, long }) => between(wrap(track, s), Math.round(share * track.length) - 2, Math.round(share * track.length) + long));
-    const strip = (color: typeof INK.road, a: number, b: number, c = a, d = b) =>
-      solid.face(color, under(s), at(s, a, 0), at(s, b, 0), at(end, d, 0), at(end, c, 0));
-    if (track.pads.length && s < STEP) for (let i = 0; i < 12; i++) { // the finish line
-      const w = halfA / 6;
-      strip(i % 2 ? INK.white : INK.black, -halfA + i * w, -halfA + (i + 1) * w);
-    } else if (steep && !flies(track, s)) {
-      strip(Math.floor(s / STEP) % 2 ? INK.accent : INK.black, -halfA, halfA, -halfB, halfB);
-    } else {
-      const dash = Math.floor(s / STEP) % 3 === 0;
-      strip(INK.road, -halfA + 0.55, -0.12, -halfB + 0.55, -0.12);
-      strip(dash ? INK.dash : INK.road, -0.12, 0.12);
-      strip(INK.road, 0.12, halfA - 0.55, 0.12, halfB - 0.55);
-      for (const side of [-1, 1]) {
-        strip(INK.line, side * (halfA - 0.55), side * (halfA - 0.3), side * (halfB - 0.55), side * (halfB - 0.3));
-        strip(INK.road, side * (halfA - 0.3), side * halfA, side * (halfB - 0.3), side * halfB);
-      }
-    }
-    const bend = read(track.bend, s);
-    for (const side of [-1, 1]) {
-      const [edgeA, edgeB] = [sideAt(track, s, side) + 0.95, sideAt(track, end, side) + 0.95].map((edge) => edge * side);
-      strip(edgeA * side > halfA + 3 ? INK.rough : INK.road, side * halfA, edgeA, side * halfB, edgeB);
-      const wide = side * 0.35;
-      const inside = at(s, edgeA + wide * 0.5, 0.1);
-      const wall = (color: typeof INK.road, low: number, high: number, out: number) =>
-        solid.face(color, out ? at(s, 0, 0.2) : inside, at(s, edgeA + out, low), at(end, edgeB + out, low), at(end, edgeB + out, high), at(s, edgeA + out, high));
-      wall(INK.wall, 0, 0.5, 0);
-      wall(INK.edge, 0.5, 0.68, 0);
-      solid.face(INK.wall, under(s), at(s, edgeA, 0.68), at(end, edgeB, 0.68), at(end, edgeB + wide, 0.68), at(s, edgeA + wide, 0.68));
-      wall(INK.under, -34, 0.68, wide);
-      // Arrows of light on the outside of a bend: they say where it goes, and how hard.
-      if (Math.abs(bend) > 1 / 75 && bend * side < 0 && Math.floor(s / STEP) % 2 === 0) {
-        const foot = edgeA + wide * 0.4;
-        const corner = (along: number, high: number) => at(s + along, foot, high);
-        solid.face(INK.board, at(s, foot * 2, 1), corner(0.1, 0.9), corner(4.6, 0.9), corner(4.6, 2.5), corner(0.1, 2.5));
-        solid.face(INK.board, at(s, 0, 1), corner(0.1, 0.9), corner(4.6, 0.9), corner(4.6, 2.5), corner(0.1, 2.5));
-        const front = (along: number, high: number) => at(s + along, foot - side * 0.06, high);
-        for (const tilt of [0, 1]) {
-          const [a, b] = [tilt ? 2.35 : 1.05, 1.7];
-          solid.face(INK.accent, at(s, foot * 2, 1), front(1.2, a), front(2.2, a), front(3.5, b), front(2.5, b));
-        }
-      }
-    }
-    // The end of a ramp: its face, for who looks back.
-    if (track.high[Math.floor(wrap(track, end))] - track.high[(Math.floor(wrap(track, end)) + 1) % track.length] > 0.9) {
-      solid.face(INK.board, at(s, 0, 0), at(end, -halfB, 0), at(end, halfB, 0), at(end, halfB, -3.5), at(end, -halfB, -3.5));
-    }
-  }
-}
-
 function lampsAndArches(solid: Solid, track: Track, at: Point, from: number, to: number): void {
   /** A beam along the road frame, between two places. */
-  const beam = (color: typeof INK.road, s: number, long: number, [d0, y0]: readonly [number, number], [d1, y1]: readonly [number, number], thick: number) => {
+  const beam = (color: Paint, s: number, long: number, [d0, y0]: readonly [number, number], [d1, y1]: readonly [number, number], thick: number) => {
     const across = Math.abs(d1 - d0) > Math.abs(y1 - y0) ? [0, thick] : [thick, 0];
     solid.loft(color, [[d0, y0], [d1, y1]].map(([d, y]) => [at(s, d - across[0], y - across[1]), at(s, d + across[0], y + across[1]), at(s + long, d + across[0], y + across[1]), at(s + long, d - across[0], y - across[1])]));
   };
@@ -171,20 +83,13 @@ function lampsAndArches(solid: Solid, track: Track, at: Point, from: number, to:
   for (let s = Math.ceil(from / ARCH) * ARCH; s < to; s += ARCH) {
     if (flies(track, s) || covered(track, s)) continue;
     const [left, right] = [-sideAt(track, s, -1) - 1.7, sideAt(track, s, 1) + 1.7];
-    const start = s === 0;
-    const high = start ? 8.4 : 7.6;
+    if (s === 0) continue; // there is the gantry of the start
+    const high = 7.6;
     for (const foot of [left, right]) beam(INK.wall, s, 0.9, [foot, -1], [foot * 0.96, high], 0.45);
-    beam(INK.wall, s, 0.9, [left * 0.96, high], [right * 0.96, high], start ? 0.8 : 0.4);
-    const light = start ? INK.lamp : INK.accent;
-    beam(light, s - 0.08, 0.05, [left * 0.9, high], [right * 0.9, high], start ? 0.14 : 0.1);
+    beam(INK.wall, s, 0.9, [left * 0.96, high], [right * 0.96, high], 0.4);
+    const light = INK.accent;
+    beam(light, s - 0.08, 0.05, [left * 0.9, high], [right * 0.9, high], 0.1);
     for (const foot of [left, right]) beam(light, s - 0.08, 0.05, [foot * 0.985, 1], [foot * 0.955, high], 0.07);
-  }
-  for (const pad of track.pads) {
-    if (pad.s < from || pad.s >= to) continue;
-    for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
-      const s = pad.s + i * 2.2;
-      solid.face(INK.accent, at(s, 0, -50), at(s, pad.d + side * PAD.half, 0.05), at(s + 1.1, pad.d + side * PAD.half, 0.05), at(s + 2.6, pad.d, 0.05), at(s + 1.5, pad.d, 0.05));
-    }
   }
 }
 
@@ -279,16 +184,6 @@ function town(solid: Solid, track: Track, at: Point, from: number, to: number, s
   }
 }
 
-function buildPiece(track: Track, from: number, to: number, seed: number): Solid {
-  const solid = new Solid();
-  const at = point(track);
-  road(solid, track, at, from, to);
-  lampsAndArches(solid, track, at, from, to);
-  tunnel(solid, track, at, from, to);
-  town(solid, track, at, from, to, seed);
-  return solid;
-}
-
 /** The harbour, the towers of the other shore, and the rings of light that the thrown karts go through. */
 function buildFar(track: Track): Solid {
   const solid = new Solid();
@@ -334,28 +229,52 @@ function buildFar(track: Track): Solid {
   return solid;
 }
 
-export interface Sight { readonly x: number; readonly z: number; /** Unit vector of the look, on the ground, and the tangent of half of its width. */ readonly lookX: number; readonly lookZ: number; readonly wide: number }
 
-/** What the eye can see of the course. With `warm`, one more piece is made ready in each frame: before the start, when nobody waits for it. */
-export function drawCourse(r3: Renderer3D, course: Course, sight: Sight, s: number, warm: boolean): void {
-  const { track, pieces, lamps } = course;
-  const show = (name: string, make: () => Solid) => r3.still(name, bake, (into) => make().draw(into), 0);
-  show(`${track.circuit.id}-far`, () => buildFar(track));
-  if (warm) course.warmed = (course.warmed + 1) % pieces.length;
-  for (let i = 0; i < pieces.length; i++) {
-    const { from, to, name, x, z } = pieces[i];
-    const [dx, dz] = [x - sight.x, z - sight.z];
-    const deep = dx * sight.lookX + dz * sight.lookZ;
-    const aside = Math.abs(dx * sight.lookZ - dz * sight.lookX);
-    const seen = deep > -70 && deep < 520 && aside < Math.max(0, deep) * sight.wide + 85;
-    if (seen || (warm && i === course.warmed)) show(name, () => buildPiece(track, from, to, i + 1));
+interface Lamp { readonly s: number; readonly at: Vec3; readonly ground: Vec3 }
+/** Heads of the lamps of a track, for their light on the road. */
+function lampsOf(track: Track): Lamp[] {
+  const at = point(track);
+  const lamps: Lamp[] = [];
+  for (let s = 0; s < track.length - LAMP / 2; s += LAMP) {
+    if (flies(track, s) || covered(track, s)) continue;
+    const side = lampSide(s);
+    lamps.push({ s, at: at(s, side * (sideAt(track, s, side) - 1.4), 6.6), ground: at(s, side * (read(track.half, s) - 2), 0.05) });
   }
-  const { color } = INK.lamp;
-  for (const lamp of lamps) {
-    const far = wrap(track, lamp.s - s + 20);
-    if (far > 190) continue;
-    const near = clamp((190 - far) / 60, 0, 1);
-    r3.halo(lamp.at[0], lamp.at[1], lamp.at[2], 3.4, [color[0], color[1], color[2], 0.5 * near]);
-    r3.halo(lamp.ground[0], lamp.ground[1], lamp.ground[2], 11, [0.55, 0.68, 1, 0.17 * near], true);
-  }
+  return lamps;
 }
+const lit = new WeakMap<Track, Lamp[]>();
+
+export const VILLE: Scenery = {
+  id: 'ville',
+  mood: NIGHT,
+  wet: 0,
+  foot: 34,
+  road: {
+    road: paint(0x1b2130, 'satin'), rough: paint(0x4a4038, 'earth'), line: paint(0xdce8ff, 'matte', 1.1), dash: paint(0x8f9ad0, 'matte', 0.7),
+    kerbs: [paint(0xe23a30, 'satin', 0.4), paint(0xe8edff, 'satin', 0.35)], wall: paint(0x2b2a4c), rail: INK.edge, under: paint(0x1b1a36, 'stone'), accent: INK.accent, board: paint(0x14132a),
+  },
+  build(track, from, to) {
+    const solid = new Solid();
+    const at = point(track);
+    lampsAndArches(solid, track, at, from, to);
+    tunnel(solid, track, at, from, to);
+    town(solid, track, at, from, to, from + 1);
+    return (into) => solid.draw(into);
+  },
+  horizon(track) {
+    const solid = buildFar(track);
+    return (into) => solid.draw(into);
+  },
+  live(r3, track, s) {
+    let lamps = lit.get(track);
+    if (!lamps) lit.set(track, (lamps = lampsOf(track)));
+    const { color } = INK.lamp;
+    for (const lamp of lamps) {
+      const far = wrap(track, lamp.s - s + 20);
+      if (far > 190) continue;
+      const near = clamp((190 - far) / 60, 0, 1);
+      r3.halo(lamp.at[0], lamp.at[1], lamp.at[2], 3.4, [color[0], color[1], color[2], 0.5 * near]);
+      r3.halo(lamp.ground[0], lamp.ground[1], lamp.ground[2], 11, [0.55, 0.68, 1, 0.17 * near], true);
+    }
+  },
+};

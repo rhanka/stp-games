@@ -6,13 +6,14 @@ import type { Area, SceneLook } from '../../gl3d/types';
 import { trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { drawBanner, drawButtons, drawCount, drawRace, drawThumb, placeButtons } from './hud';
+import { drawBanner, drawButtons, drawCount, drawEnd, drawRace, drawThumb, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
-import { createShow, drawShow, stepShow, tellShow } from './show';
+import { createShow, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { type KartId, type Level, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
-import { createCourse, drawCourse, NIGHT } from './ville3d';
+import { createCourse, drawCourse } from './road3d';
+import { VILLE } from './ville3d';
 
 const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
   { kart: 'comete', pilot: 'suie' }, { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
@@ -39,11 +40,19 @@ const meta: GameMeta = {
 };
 
 /** Seconds after the finish before the round ends: the kart rolls on, and one sees who follows. */
-const AFTER = 2.6;
+const AFTER = 2.2;
+/** Seconds on the podium, and those after which a touch ends it. Where it stands, in metres after the line. */
+const PODIUM = { time: 6, least: 1.2, s: 12 };
+/** Before the start one sees who drives, from the front; then the eye goes round. */
+const GREET = { from: -3.6, to: -2.4 };
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
   slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', nut: 'pop', hit: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+};
+const smooth = (share: number): number => {
+  const x = Math.max(0, Math.min(1, share));
+  return x * x * (3 - 2 * x);
 };
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
@@ -61,7 +70,7 @@ function create(ctx: GameContext): GameInstance {
   const show = createShow(race);
   let course: ReturnType<typeof createCourse> | null = null;
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
-  const look: SceneLook = { mood: NIGHT, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  const look: SceneLook = { mood: VILLE.mood, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
@@ -70,10 +79,18 @@ function create(ctx: GameContext): GameInstance {
   let bannered = 0;
   const learnt = { slide: false, boost: false, used: false };
 
+  /** Seconds on the podium; below 0, the race. */
+  let honour = -1;
+  let order: number[] = [];
+  const tension = signal(0);
   const status = signal(texts.ready);
   const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
   followKart(eye, track, mine, [], seat, 0);
+
+  function conclude(): void {
+    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed) };
+  }
 
   function advise(): Words {
     const { hints } = texts;
@@ -109,6 +126,8 @@ function create(ctx: GameContext): GameInstance {
     score: signal(null),
     outcome,
     hint,
+    tension,
+    place: race.circuit,
     fit(next) {
       shape = next;
       camera.fit(next);
@@ -121,10 +140,18 @@ function create(ctx: GameContext): GameInstance {
       return [0, top, width, top, width, height, 0, height];
     },
     input(event: InputEvent) {
-      if (!outcome.value) wheel.input(event);
+      if (outcome.value) return;
+      wheel.input(event);
+      if (honour > PODIUM.least && 'phase' in event && event.phase === 'down') conclude();
     },
     update(dt) {
       if (outcome.value) return;
+      if (honour >= 0) {
+        honour += dt;
+        stepPodium(show, race, track, PODIUM.s, dt);
+        if (honour > PODIUM.time) conclude();
+        return;
+      }
       const command = wheel.step(mine.slide);
       commands[seat] = command;
       step(race, commands);
@@ -134,27 +161,39 @@ function create(ctx: GameContext): GameInstance {
       followKart(eye, track, mine, race.events, seat, dt);
       bannered -= dt;
       hint.value = worded(advise());
+      const lap = lapOf(race, mine);
+      tension.value = race.time < 0 ? 0 : lap === race.laps ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
       if (race.time >= 0) status.value = texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
-        const rank = texts.rank(mine.rank + 1);
-        outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(rank, texts.seconds(mine.finish), mine.passed) };
+        honour = 0;
+        order = race.karts.map((_, i) => i).sort((a, b) => race.karts[a].rank - race.karts[b].rank).slice(0, 3);
+        for (const one of show.sparks) one.life = 0;
+        Object.assign(eye, createEye());
+        followKart(eye, track, { ...mine, s: PODIUM.s, d: 0, y: 0, vs: 0, vd: 0, slide: 0, boost: 0, air: false }, [], seat, 0);
+        hint.value = '';
       }
     },
     render(r) {
+      if (honour >= 0) {
+        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.rank === 0);
+        return;
+      }
       placeButtons(free, wheel.buttons);
       drawThumb(r, wheel, mine);
-      // The page has its own pieces in the corners of a wide box: the place is beside them, in the sky.
-      corner.x = shape.wide ? shape.width * 0.29 : free.x + 12;
-      corner.y = free.y + (shape.wide ? 8 : 10);
+      // The page has its own pieces in the corner of a wide box: the place is under them.
+      corner.x = free.x + 14;
+      corner.y = free.y + (shape.wide ? shape.over.left + 4 : 10);
       drawRace(r, texts, corner, mine, lapOf(race, mine), race.laps, race.karts.length);
       if (mine.finish === null) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     render3d(r3) {
-      course ??= createCourse(track);
+      course ??= createCourse(track, VILLE);
       if (!shape.wide) free = r3.free;
-      camera.look(eye, track, free.width / free.height, r3.reducedMotion);
+      const turn = honour >= 0 ? Math.PI + (r3.reducedMotion ? 0 : 0.42 * Math.sin(honour * 0.7 - 0.6))
+        : r3.reducedMotion || race.time > GREET.to ? 0 : Math.PI * (1 - smooth((race.time - GREET.from) / (GREET.to - GREET.from))) - 0.35 * (1 - smooth((race.time - GREET.from + 1.4) / 1.8));
+      camera.look(eye, track, free.width / free.height, r3.reducedMotion, turn, honour >= 0 ? 2.1 : 1);
       const { x, z, lookX, lookZ } = camera.sight;
       // The part of the world with real shadows goes with the eye, by steps: each one draws the shadows of the town again.
       const [cx, cz] = [Math.round((x + lookX * 26) / 16) * 16, Math.round((z + lookZ * 26) / 16) * 16];
@@ -166,8 +205,9 @@ function create(ctx: GameContext): GameInstance {
       }
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       r3.begin(camera, look);
-      drawCourse(r3, course, camera.sight, mine.s, race.time < 0);
-      drawShow(r3, show, race, track, seat, camera.sight);
+      drawCourse(r3, course, camera.sight, honour >= 0 ? PODIUM.s : mine.s, show.clock, race.time < 0);
+      if (honour >= 0) drawPodium(r3, show, race, track, PODIUM.s, order, seat);
+      else drawShow(r3, show, race, track, seat, camera.sight);
     },
     dispose() {},
   };

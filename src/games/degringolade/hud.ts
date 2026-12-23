@@ -106,6 +106,13 @@ export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): 
   } else if (time >= 0 && time < 0.9) say(r, texts.go, x, y, 54, hex(0xb8ff2e));
 }
 
+/** Over the podium: the place, large, and the time. */
+export function drawEnd(r: Renderer, free: Area, rank: string, time: string, first: boolean): void {
+  const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.17];
+  say(r, rank, x, y, 74, first ? hex(0xffe14a) : WHITE);
+  say(r, time, x, y + 52, 22, WHITE);
+}
+
 export function drawBanner(r: Renderer, free: Area, text: string): void {
   say(r, text, free.x + free.width / 2, free.y + free.height * 0.24, 30, WHITE);
 }

@@ -86,8 +86,8 @@ export function createWheel(): Wheel {
     },
     step(slideOf) {
       const arrow = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : 0;
+      if (arrow !== 0 && keys * arrow < 0) keys = 0; // the other side starts from the middle
       keys += clamp(arrow - keys, -KEYS_RAMP / 60, KEYS_RAMP / 60);
-      if (arrow !== 0 && keys * arrow < 0) keys = 0;
       let pull = keys;
       if (thumb >= 0) {
         const way = x - anchor;

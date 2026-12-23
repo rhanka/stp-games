@@ -45,7 +45,7 @@ export const BOOSTS: Readonly<Record<BoostId, { time: number; top: number; kick:
 };
 export const LAPS = 3;
 /** Seconds before the start, and how long before it a thumb must come down for the boost. */
-export const COUNT = 3.4;
+export const COUNT = 5;
 export const REV = { from: 0.12, to: 0.75 };
 export const MOST_NUTS = 10;
 export const NUT = 0.007;
