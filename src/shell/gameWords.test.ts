@@ -31,7 +31,7 @@ describe('the button that takes a move back', () => {
   const games = modules.filter((module) => drawn(module).texts().includes('Annuler'));
 
   it('is in these games', () => {
-    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bond-par-bond', 'dames', 'echecs', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku']);
+    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'jardin-des-nombres', 'mahjong', 'solitaire', 'sudoku']);
   });
 
   it.each(games.map((module) => [module.meta.id, module] as const))('is the same piece of ivory with the same arrow in %s', (_, module) => {

@@ -146,6 +146,69 @@ export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => (
       paint: (m, x, y, z, nx, ny) => { if (m < 13) { const i = m - 10, [sx, sz] = S3[i], base = mixC(lin('#efe6d2'), lin('#d3c6ab'), noise(x * 7, y * 7, z * 7)); if (ny > 0.8) decal(g[i], (x - sx) / 0.6 + 0.5, (z - sz) / 0.58 + 0.5, base, 0.2); else setC(base, 0.2); return; } setC(m === 20 ? lin('#4f9f52') : m === 21 ? lin('#d6304a') : m === 22 ? lin('#3f8f4f') : m === 30 ? lin('#6cc04a') : m === 31 ? lin('#e9f2b8') : m === 32 ? [1, 1, 1] : m === 33 ? INK : m === 34 ? lin('#f2a13c') : lin('#f2a08c'), m === 30 ? 0.42 : m === 33 ? 0.6 : 0.25); if (m >= 30) C.wrap = 0.35; },
     };
   } },
+  // a bear who asked for thirteen marbles: a box of ten, and three
+  'dix-par-boite': { bg: ['#3a9488', '#23706a'], cam: [0.25, 2.55, 5.0, 0.02, 0.62, 0.15, 33], build: () => ({
+    put: (x, y, z, put) => {
+      const u = x + 0.02, w = z + 0.5;
+      put(smin(ell(u, y - 0.46, w, 0.56, 0.54, 0.5), ell(u, y - 0.12, w, 0.5, 0.2, 0.46), 0.1), 1); put(sdBox2(len2(u, w) - 0.27, y - 0.93, 0.07, 0.05, 0.04), 2);
+      put(ell(u, y - 1.27, w, 0.52, 0.47, 0.47), 3);
+      for (const s of [-1, 1]) {
+        put(ell(u - s * 0.4, y - 1.66, w + 0.02, 0.2, 0.2, 0.13), 3); put(ell(u - s * 0.4, y - 1.66, w - 0.1, 0.12, 0.12, 0.06), 4);
+        put(sdCap(u, y, w, s * 0.5, 0.62, 0.1, s * 0.62, 0.5, 0.62, 0.13), 1); put(len3(u - s * 0.62, y - 0.5, w - 0.74) - 0.155, 3);
+        put(len3(u - s * 0.19, y - 1.36, w - 0.4) - 0.085, 5); put(len3(u - s * 0.19, y - 1.365, w - 0.44) - 0.06, 6); put(len3(u - s * 0.2 + 0.03, y - 1.395, w - 0.492) - 0.018, 5);
+        put(len3(u - s * 0.36, y - 1.17, w - 0.32) - 0.065, 7);
+      }
+      put(ell(u, y - 1.15, w - 0.4, 0.2, 0.145, 0.13), 4); put(ell(u, y - 1.225, w - 0.52, 0.065, 0.048, 0.045), 6);
+      put(max(len2(len2(u, y - 1.19) - 0.1, w - 0.52) - 0.014, y - 1.135), 6);
+      const bx = x, bz = z - 0.68; put(max(sdBox(bx, y - 0.2, bz, 0.96, 0.2, 0.45, 0.06), -sdBox(bx, y - 0.36, bz, 0.87, 0.24, 0.36, 0.03)), 8); put(sdBox(bx, y - 0.22, bz - 0.46, 0.2, 0.07, 0.025, 0.02), 2);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) put(len3(bx - (i - 2) * 0.342, y - 0.32, bz - (j - 0.5) * 0.345) - 0.166, j ? 10 : 9);
+      for (const [a, b] of [[0.62, 1.52], [0.98, 1.36], [0.25, 1.62]]) put(len3(x - a, y - 0.166, z - b) - 0.166, 9);
+    },
+    paint: (m, x, y, z) => { setC(m === 1 ? lin('#2f72b8') : m === 2 ? BRASS : m === 3 ? lin('#d79f5e') : m === 4 ? lin('#f8ead0') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#f0892b') : m === 9 ? lin('#d8333f') : lin('#2f63b8'), m >= 9 ? 0.75 : 0.4, m === 2 ? 0.25 : 0); if (m === 3 || m === 4) C.wrap = 0.35; },
+  }) },
+  // the snail crawls over the word that two wooden pieces have just made
+  'ecris-et-hop': { bg: ['#5a9fd0', '#3274ab'], cam: [0.3, 1.75, 5.5, 0.03, 1.02, 0, 33], build: async () => {
+    // The letters of the pieces of the game: a child reads them before the ones of a title.
+    const letters = (t) => texture(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><text x="100" y="131" font-family="Noto Sans, sans-serif" font-weight="700" font-size="86" text-anchor="middle" fill="#2b1d14">${t}</text></svg>`, 160, 160);
+    const g = [await letters('ba'), await letters('teau')], B = [[-0.68, 0.41], [0.45, 0.68]];
+    return {
+      put: (x, y, z, put) => {
+        for (let i = 0; i < 2; i++) { put(sdBox(x - B[i][0], y - 0.36, z - 0.1, B[i][1], 0.32, 0.5, 0.08), 10 + i); put(sdBox(x - B[i][0], y - 0.05, z - 0.1, B[i][1] - 0.02, 0.05, 0.48, 0.04), 1); }
+        const w = z - 0.1;
+        put(smin(smin(ell(x + 0.12, y - 0.79, w, 0.98, 0.13, 0.27), sdCap(x, y, w, 0.5, 0.85, 0, 0.7, 1.36, 0.06, 0.14), 0.16), ell(x - 0.74, y - 1.47, w - 0.08, 0.25, 0.23, 0.22), 0.08), 2);
+        const r = len2(x + 0.32, y - 1.36); put(sdBox2(r, w, 0.58, 0.27, 0.12), r < 0.13 || (r > 0.26 && r < 0.4) ? 4 : 3);
+        for (const s of [-1, 1]) {
+          const ex = 0.74 + s * 0.17; put(sdCap(x, y, w, 0.74 + s * 0.1, 1.62, 0.06, ex, 1.96, 0.1, 0.045), 2); put(len3(x - ex, y - 2.03, w - 0.12) - 0.135, 5); put(len3(x - ex - 0.012, y - 2.035, w - 0.2) - 0.078, 6); put(len3(x - ex + 0.02, y - 2.07, w - 0.268) - 0.022, 5);
+          put(len3(x - 0.74 - s * 0.17, y - 1.42, w - 0.235) - 0.045, 7);
+        }
+        put(max(len2(len2(x - 0.74, y - 1.47) - 0.1, w - 0.29) - 0.016, y - 1.43), 6);
+      },
+      paint: (m, x, y, z, nx, ny, nz) => {
+        if (m >= 10) { const i = m - 10, base = lin('#fbefd6'); if (nz > 0.7) decal(g[i], (x - B[i][0]) / 1.12 + 0.5, 0.5 - (y - 0.4) / 1.12, base, 0.34); else setC(base, 0.34); return; }
+        setC(m === 1 ? lin('#d8333f') : m === 2 ? lin('#f5b930') : m === 3 ? lin('#d8333f') : m === 4 ? lin('#fbefd6') : m === 5 ? [1, 1, 1] : m === 6 ? INK : lin('#ef7f8f'), m === 3 || m === 4 ? 0.6 : 0.4); if (m === 2) C.wrap = 0.3;
+      },
+    };
+  } },
+  // a cat under the table, a present on it
+  'a-sa-place': { bg: ['#7a72c8', '#554d9e'], cam: [0.3, 1.8, 5.5, 0.03, 1.06, 0, 33], build: () => ({
+    put: (x, y, z, put) => {
+      put(sdBox(x, y - 1.36, z, 1.12, 0.09, 0.72, 0.05), 1); put(sdBox(x, y - 1.2, z - 0.6, 0.94, 0.07, 0.03, 0.02), 2);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) put(sdBox(x - s * 0.95, y - 0.64, z - t * 0.56, 0.095, 0.64, 0.095, 0.03), 2);
+      const u = x + 0.16, w = z - 0.36;
+      put(smin(ell(u, y - 0.32, w, 0.4, 0.36, 0.34), ell(u, y - 0.74, w - 0.06, 0.38, 0.3, 0.3), 0.06), 3); put(ell(u, y - 0.3, w - 0.2, 0.23, 0.25, 0.17), 4);
+      for (const s of [-1, 1]) {
+        { const [a, b] = rot(u - s * 0.25, y - 1.0, s * 0.3); put(max(ell(a, b, w - 0.04, 0.125, 0.2, 0.07), -b - 0.12), 3); put(ell(a, b - 0.01, w - 0.095, 0.065, 0.12, 0.035), 7); }
+        put(len3(u - s * 0.15, y - 0.8, w - 0.315) - 0.088, 5); put(len3(u - s * 0.145, y - 0.8, w - 0.352) - 0.062, 6); put(len3(u - s * 0.15 + 0.025, y - 0.828, w - 0.405) - 0.018, 5);
+        put(ell(u - s * 0.18, y - 0.07, w - 0.3, 0.14, 0.085, 0.18), 3); put(ell(u - s * 0.07, y - 0.645, w - 0.33, 0.095, 0.07, 0.07), 4);
+      }
+      put(ell(u, y - 0.695, w - 0.395, 0.045, 0.032, 0.03), 7); for (const s of [-1, 0, 1]) put(sdBox(u - s * 0.1, y - 0.98 + abs(s) * 0.025, w - 0.18, 0.024, 0.075, 0.09, 0.02), 10);
+      put(smin(sdCap(u, y, w, 0.3, 0.14, -0.05, 0.62, 0.22, 0.05, 0.075), sdCap(u, y, w, 0.62, 0.22, 0.05, 0.72, 0.56, 0.08, 0.07), 0.08), 3); put(len3(u - 0.725, y - 0.62, w - 0.08) - 0.085, 4);
+      const p = x - 0.42, q = z - 0.02; put(sdBox(p, y - 1.76, q, 0.38, 0.32, 0.36, 0.04), 8); put(sdBox(p, y - 2.05, q, 0.43, 0.08, 0.41, 0.03), 8);
+      put(min(sdBox(p, y - 1.79, q, 0.085, 0.355, 0.42, 0.01), sdBox(p, y - 1.79, q, 0.44, 0.355, 0.085, 0.01)), 9);
+      for (const s of [-1, 1]) { const [a, b] = rot(p - s * 0.17, y - 2.24, s * -0.5); put(max(ell(a, b, q, 0.2, 0.115, 0.11), -ell(a, b, q, 0.11, 0.05, 0.2)), 9); } put(len3(p, y - 2.2, q) - 0.085, 9);
+    },
+    paint: (m) => { setC(m === 1 ? lin('#f6bf3c') : m === 2 ? lin('#d99a55') : m === 3 ? lin('#f0892b') : m === 4 ? lin('#fff3df') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#d8333f') : m === 9 ? lin('#fbefd6') : lin('#7a3d17'), m === 3 || m === 4 ? 0.3 : 0.5); if (m === 3 || m === 4) C.wrap = 0.35; },
+  }) },
   // a little tug, its crystals, and a comet
   asteroides: { bg: ['#43357a', '#1c1740'], cam: [0.1, 1.6, 6.5, 0.1, 1.14, 0, 33], night: true, floor: ['#2b2359', '#2b2359'], stars: true, build: () => ({
     put: (X, Y, Z, put) => {

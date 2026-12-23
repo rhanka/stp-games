@@ -117,6 +117,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       said.style.height = `${message.height}px`;
       said.style.width = message.width === undefined ? '' : `${message.width}px`;
       said.classList.toggle('stage-low', message.height < TOAST);
+      said.classList.toggle('stage-aside', !hands && message.width !== undefined);
       return placed;
     };
 

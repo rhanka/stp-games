@@ -7,7 +7,7 @@ import type { Color } from '../../gl/types';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { CELL, ROW_DEPTH } from './layout';
-import { COLUMNS, createWorld, depthOf, ensureRows, itemX, type World } from './rules';
+import { COLUMNS, createWorld, depthOf, ensureRows, headingOf, itemX, type World } from './rules';
 import { BEAM, createStage, LAMP, RIM, type Stage } from './stage';
 import { fr } from './texts';
 import { createTones } from './tones';
@@ -25,7 +25,7 @@ const wanted = (world: World, index: number): Lamp[] => {
   const row = world.rows[index];
   if (row.kind === 'meadow') return [];
   return row.items.flatMap((item) => [-row.loop, 0, row.loop].map((further) => ({
-    x: itemX(row, item, world.time) + further + (row.velocity < 0 ? -1 : 1) * (item.size / 2 + LAMP.ahead), radius: LAMP.radius * (1 - depthOf(item, world.time)), way: (row.velocity < 0 ? -1 : 1),
+    x: itemX(row, item, world.time) + further + headingOf(row, world.time) * (item.size / 2 + LAMP.ahead), radius: LAMP.radius * (1 - depthOf(item, world.time)), way: headingOf(row, world.time),
   })));
 };
 

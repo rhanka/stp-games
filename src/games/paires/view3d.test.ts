@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { showsScene } from '../../core/contract';
 import { createRandom, randomInt } from '../../core/random';
-import { STEP, advance, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
+import { STEP, advance, createEar, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { shade } from '../../gl3d/moods';
 import { project } from '../../gl3d/picking';
@@ -9,6 +9,7 @@ import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { BACK_COLORS, FACE_THEME, PAPER, WON } from './cards3d';
 import module, { type PairesGame, createGame } from './index';
+import { HIDES_AT, SHOWS_AT } from './view3d';
 import { FACES, MISMATCH_VISIBLE_SECONDS, createDeck, getFace, gridForCards, layoutBoard } from './rules';
 
 const { meta } = module;
@@ -247,7 +248,104 @@ describe('the movements', () => {
   });
 });
 
+describe('the sounds', () => {
+  const seed = 3;
+  const deck = deckOf(seed, 12);
+  const [twin, other] = [twinOf(deck, 0), otherThan(deck, 0)];
+
+  it('are those of the 2D view, once for each action, however often the scene is drawn, touched or turned', () => {
+    const heard = ['2d', '3d'].map((vue) => {
+      const ear = createEar();
+      const game = createGame(createTestContext({ seed, meta, options: { vue }, sound: ear.sound }));
+      const r3 = new Notes(meta.view);
+      const r = createRecordingRenderer(meta.view);
+      /** Four frames for each step, as on a fast screen, and a finger that looks for a card. */
+      const play = (seconds: number) => {
+        for (let time = 0; time < seconds; time += STEP) {
+          game.update(STEP);
+          for (let i = 0; i < 4; i++) {
+            if (vue === '3d') r3.record(game);
+            game.render(r);
+          }
+          game.input({ type: 'pointer', phase: 'move', ...game.centre(5) });
+        }
+      };
+      const act = (index: number, seconds: number) => ear.of(() => {
+        tapCard(game, index);
+        play(seconds);
+      });
+      const all = [
+        ear.of(() => play(1.5)), act(0, 0.6), act(0, 0.1), act(other, 1), act(twin, 0.1),
+        ear.of(() => play(MISMATCH_VISIBLE_SECONDS)), act(0, 0.1), act(twin, 2),
+        ear.of(() => { turnBy(game, 40); game.view!.show(vue === '3d' ? '2d' : '3d'); play(1); }),
+      ];
+      return all;
+    });
+    expect(heard[1]).toEqual(heard[0]);
+    expect(heard[1]).toEqual([[], ['card'], [], ['card'], [], ['card'], ['card'], ['pickup'], []]);
+  });
+
+  it('come when the other side of the card is seen, and at once where nothing turns', () => {
+    /** Seconds after the call at which each sound is heard, for a card, the two that turn back, and a pair. */
+    const times = (vue: string, reducedMotion: boolean) => {
+      const after: number[] = [];
+      const game = createGame(createTestContext({ seed, meta, options: { vue }, sound: (_, seconds = 0) => { after.push(seconds); } }));
+      const look = () => scene(game, { reducedMotion });
+      const go = (seconds: number) => {
+        look();
+        advance(game, seconds);
+      };
+      go(1.5);
+      tapCard(game, 0);
+      if (vue === '3d' && !reducedMotion) {
+        const upright = () => Math.min(...look().shapes('mesh').filter(({ color }) => PAPER.every((value, i) => Math.abs(value - color[i]) < 1e-5)).map(({ up }) => up[1]));
+        advance(game, after[0] - 0.03);
+        expect(upright()).toBeLessThan(0);
+        advance(game, 0.06);
+        expect(upright()).toBeGreaterThan(0);
+      }
+      go(0.6);
+      tapCard(game, other);
+      go(MISMATCH_VISIBLE_SECONDS + 1);
+      tapCard(game, 0);
+      go(0.6);
+      tapCard(game, twin);
+      return after;
+    };
+    expect(times('3d', false)).toEqual([SHOWS_AT, SHOWS_AT, HIDES_AT, SHOWS_AT, SHOWS_AT]);
+    expect(times('3d', true)).toEqual(Array(5).fill(0));
+    expect(times('2d', false)).toEqual(Array(5).fill(0));
+  });
+});
+
 describe('touch and keys', () => {
+  it.each(GRIDS)('answers for no card that is not on its place yet: %s cards', (grid) => {
+    const count = Number(grid);
+    const deck = deckOf(1, count);
+    const places = Array.from({ length: count }, (_, i) => start({ grid }).centre(i));
+    const early = create({ grid });
+    const said = early.status.value;
+    for (const { x, y } of places) tap(early, x, y);
+    expect(early.status.value).toBe(said);
+    expect(names(early)).toEqual(Array(count).fill('hidden'));
+    // The first one is there while the last one still leaves the pile.
+    advance(early, 0.5);
+    tap(early, places[count - 1].x, places[count - 1].y);
+    expect(early.status.value).toBe(said);
+    tap(early, places[0].x, places[0].y);
+    expect(early.status.value).toMatch(new RegExp(`^${getFace(deck[0]).name}`, 'i'));
+    // A finger on the empty tray turns the view, as on the table.
+    const other = create({ grid });
+    const before = other.view!.moved.value;
+    drag(other, places[count - 1], 60);
+    expect([before, other.view!.moved.value, other.status.value]).toEqual([false, true, said]);
+    // With nothing to show, every card is there at once.
+    const calm = create({ grid });
+    scene(calm, { reducedMotion: true });
+    tap(calm, places[count - 1].x, places[count - 1].y);
+    expect(calm.status.value).toMatch(new RegExp(`^${getFace(deck[count - 1]).name}`, 'i'));
+  });
+
   it.each(GRIDS)('opens the card that is seen under the finger, from every side: %s cards', (grid) => {
     const count = Number(grid);
     for (let yaw = 0; yaw < 360; yaw += 60) {

@@ -1,8 +1,9 @@
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D, SoundEffect } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { drawMarkBox, drawPlate, drawTable, drawTile, type Tone, woodsOf } from '../../gl/wood';
+import { isSettled } from '../../gl3d/board/seat';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { drawFace } from './art';
 import {
@@ -21,7 +22,7 @@ import {
   type FaceDef,
   type MemoryState,
 } from './rules';
-import { createView3D } from './view3d';
+import { HIDES_AT, SHOWS_AT, createView3D } from './view3d';
 
 /** As wide as a phone, and no higher than what leaves its line to the message, over the buttons of the view, at 360 x 640. */
 const VIEW = { width: 360, height: 484 } as const;
@@ -291,6 +292,8 @@ export function createGame(ctx: GameContext): PairesGame {
   let resolvingTimer = 0;
   let finishTimer = 0;
   let pendingOutcome: Outcome | null = null;
+  /** Seconds since all the cards are home: only the camera can still move. */
+  let waited = 0;
   let clock = 0;
   let disposed = false;
   const revealAt: number[] = state.cards.map(() => -1000);
@@ -308,6 +311,8 @@ export function createGame(ctx: GameContext): PairesGame {
   }, layout, VIEW);
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const inFlat = () => solid.camera.shown.peek() === '2d';
+  /** One sound for one action. In 3D, a card that turns is heard when its other side is seen, `after` seconds: a pair is never told before its face. */
+  const hear = (effect: SoundEffect, after: number) => ctx.sound?.(effect, inFlat() || reducedMotion ? 0 : after);
 
   const status = signal<string>(
     playerCount === 2 ? 'Joueur 1, retourne une carte.' : 'Retourne une carte pour commencer.',
@@ -329,6 +334,7 @@ export function createGame(ctx: GameContext): PairesGame {
     state = next;
     revealAt[index] = clock;
     const face = getFace(state.cards[index].faceId);
+    hear(state.cards[index].phase === 'matched' ? 'pickup' : 'card', SHOWS_AT);
 
     if (state.phase === 'resolving' && state.firstIndex !== null) {
       resolvingTimer = MISMATCH_VISIBLE_SECONDS;
@@ -426,11 +432,14 @@ export function createGame(ctx: GameContext): PairesGame {
       solid.update(dt, reducedMotion);
       if (pendingOutcome) {
         finishTimer -= dt;
-        // In 3D, the last pair goes home first: nothing moves any more after the outcome.
+        // In 3D, the last pair goes home first, and the camera comes to its end: nothing moves any more after the outcome.
         if (finishTimer <= 1e-9 && (reducedMotion || !solid.busy)) {
-          solid.camera.endChange();
-          outcome.value = pendingOutcome;
-          pendingOutcome = null;
+          // In 2D nobody sees the camera: it keeps nobody waiting.
+          if (isSettled(solid.camera, inFlat() ? Infinity : waited)) {
+            outcome.value = pendingOutcome;
+            pendingOutcome = null;
+          }
+          waited += dt;
         }
         return;
       }
@@ -439,6 +448,7 @@ export function createGame(ctx: GameContext): PairesGame {
       if (resolvingTimer > 0) return;
       resolvingTimer = 0;
       state = resolveMismatch(state);
+      hear('card', HIDES_AT); // both turn back, as one: the way is free again
       status.value = turnStatus(state);
       syncScore();
     },

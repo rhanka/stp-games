@@ -3,6 +3,7 @@ import type { GameInstance } from '../../core/contract';
 import type { Theme } from '../../gl/types';
 import {
   advance,
+  createEar,
   createRecordingRenderer,
   createTestContext,
   press,
@@ -724,4 +725,37 @@ describe('recorded layout', () => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(toCard(gameModule).meta)).toBe('calm');
+});
+
+it('gives one sound to each tile, to a path taken back, to a mistake and to a flower', () => {
+  const ear = createEar();
+  const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta, sound: ear.sound }));
+  const { board, target } = readBoardAndTarget(game);
+  const path = findPath(board, target, 'add10')!;
+  const touch = ({ x, y }: { x: number; y: number }) => ear.of(() => tap(game, x, y));
+  const button = ({ x, y, width, height }: typeof BUTTON_UNDO) => touch({ x: x + width / 2, y: y + height / 2 });
+  expect(button(BUTTON_CLEAR), 'nothing to clear').toEqual([]);
+  expect(button(BUTTON_HINT)).toEqual([]);
+  expect(touch(tileCenter(path[0]))).toEqual(['move']);
+  const far = { row: path[0].row < 2 ? 4 : 0, col: path[0].col };
+  expect(touch(tileCenter(far)), 'not a neighbour').toEqual(['tap']);
+  button(BUTTON_CLEAR);
+  expect(ear.of(() => {
+    game.input({ type: 'pointer', phase: 'down', ...tileCenter(path[0]) });
+    for (let i = 0; i < 5; i++) game.input({ type: 'pointer', phase: 'move', ...tileCenter(far) });
+    game.input({ type: 'pointer', phase: 'up', ...tileCenter(far) });
+  }), 'a finger that slides over it').toEqual(['move']);
+  button(BUTTON_CLEAR);
+  touch(tileCenter(path[0]));
+  expect(button(BUTTON_UNDO)).toEqual(['card']);
+  path.forEach((tile, i) => expect(touch(tileCenter(tile))).toEqual([i === path.length - 1 ? 'pickup' : 'move']));
+  expect(ear.of(() => { advance(game, 3); }), 'the new tiles').toEqual([]);
+
+  const next = readBoardAndTarget(game);
+  const at = ({ row, col }: Coord) => next.board[row * 5 + col];
+  const [first, second] = next.board.map((_, index) => coordOf(index))
+    .flatMap((one) => neighbours(one).map((other) => [one, other] as const))
+    .find(([one, other]) => at(one) < next.target && at(one) + at(other) > next.target)!;
+  expect(touch(tileCenter(first))).toEqual(['move']);
+  expect(touch(tileCenter(second)), 'too much').toEqual(['tap']);
 });

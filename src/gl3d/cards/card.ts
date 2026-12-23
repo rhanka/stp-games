@@ -47,7 +47,8 @@ export function rounded(width: number, height: number, radius: number, steps = C
   }));
 }
 
-const bodies = new Map<CardShape, Mesh>();
+/** Kept as long as the shape is: a round makes its own, and takes it away with it. */
+const bodies = new WeakMap<CardShape, Mesh>();
 function bodyOf(shape: CardShape): Mesh {
   const { width, length, thickness, radius } = shape;
   let body = bodies.get(shape);

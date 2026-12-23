@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
 import { BRASS } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import { createRandom } from '../../core/random';
@@ -558,4 +558,31 @@ it('takes little time for each step, even when it looks for a new plan', () => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(module.meta)).toBe('calm');
+});
+
+it('gives one sound to each touch, and none to a table that nobody touches', () => {
+  const ear = createEar();
+  const later: number[] = [];
+  const options = { vue: '2d' };
+  const game = module.create(createTestContext({ seed: 3, meta, options, sound: (effect, after = 0) => { ear.sound(effect); later.push(after); } }));
+  const { board, frame } = twin(options);
+  const touch = (tile: number) => ear.of(() => {
+    const { x, y } = pointOn(board, frame, tile);
+    tap(game, x, y);
+  });
+  const push = (button: (typeof BUTTONS)[number]) => ear.of(() => tap(game, ...middleOf(button)));
+  expect(ear.of(() => { advance(game, 3); })).toEqual([]);
+  expect(push('undo')).toEqual(['error']);
+  expect(push('hint')).toEqual([]);
+  const [first, second] = board.plan![0];
+  expect(touch(first), 'picked').toEqual(['tap']);
+  expect(touch(first), 'let go').toEqual(['tap']);
+  expect(ear.of(() => tap(game, 2, 2)), 'beside the tiles').toEqual([]);
+  expect(touch(remaining(board).find((tile) => !isFree(board, tile) && pointOn(board, frame, tile))!), 'blocked').toEqual(['error']);
+  touch(first);
+  expect(touch(second), 'a pair').toEqual(['pickup']);
+  expect(later.at(-1), 'when the twins meet').toBeCloseTo(0.34, 2);
+  expect(push('undo'), 'the pair comes back').toEqual(['move']);
+  expect(push('shuffle')).toEqual(['card']);
+  expect(ear.of(() => { advance(game, 3); })).toEqual([]);
 });

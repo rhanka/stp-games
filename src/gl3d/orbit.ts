@@ -67,8 +67,8 @@ export interface OrbitInit {
   pitch: number;
   converge: number;
   depth: number;
-  /** Place of the 2D drawing, for a target in its middle. Without it, there is no 2D view to go to. */
-  flat?: { scale: number; x: number; y: number };
+  /** Place of the 2D drawing, for a target in its middle. Without it, there is no 2D view to go to. `pitch`: 0 for a thing that stands. */
+  flat?: { scale: number; x: number; y: number; pitch?: number };
   /** The player sits at the back. */
   back?: boolean;
   /** Starts from high above, then sits down. */
@@ -182,7 +182,7 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
       // At the end, exactly the 2D drawing.
       const way = smooth(change / CHANGE);
       pose.yaw = way === 1 ? home : yaw + (nearest(home, yaw) - yaw) * way;
-      pose.pitch += (Math.PI / 2 - pose.pitch) * way;
+      pose.pitch += ((flat.pitch ?? Math.PI / 2) - pose.pitch) * way;
       pose.lens = lens * (1 - way);
       pose.scale *= (flat.scale / pose.scale) ** way;
       pose.x += (flat.x - pose.x) * way;

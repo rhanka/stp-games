@@ -1,0 +1,10 @@
+{
+  "round": {
+    "seconds": 60,
+    "from": "estimate: e2e/plays.unit.ts plays the script in 43 s at most; the opening of the page and a slower runner are added"
+  },
+  "known": {
+    "canvas-target": "a piece on the rail is drawn 40 high over its edge; the whole rail, 50 high, answers, and at least 44 wide. The word under a thing is not to be touched",
+    "contrast": "letters over the wooden pieces of the 3D view in the evening, which the checker does not see: 12.5:1 or more on the pictures"
+  }
+}
