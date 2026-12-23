@@ -1,9 +1,9 @@
 import themeCss from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
+import { createRecordingRenderer, darkTestTheme, testTheme, type DrawCall } from '../../core/testing';
 import { type ButtonLook, drawButton } from '../../gl/ivory';
-import type { Color, Theme } from '../../gl/types';
+import type { Theme } from '../../gl/types';
 import roundCss from '../../shell/theme/round.css?raw';
 import { createSudoku, type SudokuGame } from './game';
 import { drawPuzzle, levelsOf } from './grids';
@@ -39,56 +39,7 @@ function stage() {
 
 const scale = Math.min(stage().width / VIEW.width, stage().height / VIEW.height);
 
-/** sRGB of an oklch() colour. */
-function oklch(lightness: number, chroma: number, hue: number): Color {
-  const a = chroma * Math.cos((hue * Math.PI) / 180);
-  const b = chroma * Math.sin((hue * Math.PI) / 180);
-  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const encode = (c: number) => {
-    const value = Math.min(1, Math.max(0, c));
-    return value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
-  };
-  return [
-    encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-    1,
-  ];
-}
-
-/** The real dark theme, read from the style sheet that the app loads. */
-function darkTheme(): Theme {
-  const block = themeCss.slice(themeCss.indexOf(':root[data-color-mode="dark"]'));
-  const color = (name: string): Color => {
-    const found = new RegExp(`--st-semantic-${name}: oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+)\\)`).exec(block);
-    if (!found) throw new Error(`No dark ${name}`);
-    return oklch(Number(found[1]) / 100, Number(found[2]), Number(found[3]));
-  };
-  return {
-    ...testTheme,
-    dark: true,
-    background: color('surface-default'),
-    surface: color('surface-subtle'),
-    raised: color('surface-raised'),
-    inverse: color('surface-inverse'),
-    text: color('text-primary'),
-    textSecondary: color('text-secondary'),
-    textMuted: color('text-muted'),
-    textInverse: color('text-inverse'),
-    border: color('border-subtle'),
-    borderStrong: color('border-strong'),
-    accent: color('action-primary'),
-    accentText: color('action-primaryText'),
-    success: color('feedback-success'),
-    warning: color('feedback-warning'),
-    error: color('feedback-error'),
-    info: color('feedback-info'),
-  };
-}
-
-const themes = { light: testTheme, dark: darkTheme() };
+const themes = { light: testTheme, dark: darkTestTheme };
 
 function draw(game: SudokuGame, theme: Theme): DrawCall[] {
   const r = { ...createRecordingRenderer(VIEW), theme };

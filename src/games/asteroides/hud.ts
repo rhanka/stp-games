@@ -1,5 +1,6 @@
 /** What is written and touched over both views: the crystals to bring, the shield, the hull and the button of the line. */
 import { withAlpha } from '../../gl/color';
+import { drawButton as drawIvory, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Controls } from './controls';
 import type { Effects } from './effects';
@@ -17,7 +18,6 @@ const ROUND = { radius: 14 };
 const PANEL = { radius: 13 };
 const PLATE = { radius: 4 };
 const PLATE_FACE = { radius: 2.5 };
-const OUTLINE = { radius: 14, stroke: 1.5 };
 const SLIDE = { radius: 12 };
 const KNOB = { stroke: 3 };
 const BANNER = { radius: 18 };
@@ -56,7 +56,7 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
   function drawDiamond(r: Renderer, x: number, y: number, state: 'brought' | 'towed' | 'missing') {
     const { theme } = r;
     drawShape(r, DIAMOND, diamond, x, y, 1, state === 'missing' ? theme.borderStrong : theme.text);
-    drawShape(r, DIAMOND, diamond, x, y, 0.74, state === 'brought' ? theme.pieces[5] : theme.raised);
+    drawShape(r, DIAMOND, diamond, x, y, 0.74, state === 'brought' ? theme.vivid[5] : theme.raised);
     if (state === 'towed') drawShape(r, DIAMOND, diamond, x, y, 0.42, theme.accent);
   }
 
@@ -105,23 +105,18 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
       const px = left + i * (plate + 4);
       const whole = i < ship.hull;
       r.rect(px, y + 27, plate, 16, whole ? theme.text : theme.borderStrong, PLATE);
-      r.rect(px + 2, y + 29, plate - 4, 12, whole ? theme.pieces[2] : theme.raised, PLATE_FACE);
+      r.rect(px + 2, y + 29, plate - 4, 12, whole ? theme.vivid[2] : theme.raised, PLATE_FACE);
       if (!whole) r.line(px + 6, y + 39, px + plate - 6, y + 31, 2, theme.borderStrong);
     }
   }
 
   function drawButton(r: Renderer, pressed: boolean) {
     const { theme } = r;
-    const { x, y, width, height } = BUTTON;
+    const { x } = BUTTON;
     const use = lineUse(game);
-    const ready = use !== 'none';
-    const top = pressed ? y + 3 : y;
-    const face = pressed ? theme.inverse : ready ? theme.accent : theme.raised;
-    const ink = pressed ? theme.textInverse : ready ? theme.accentText : theme.textSecondary;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, ROUND);
-    r.rect(x, top, width, height - 3, face, ROUND);
-    if (!ready && !pressed) r.rect(x, top, width, height - 3, theme.borderStrong, OUTLINE);
-    const middle = top + (height - 3) / 2;
+    const look = use !== 'none' ? 'strong' : 'ready';
+    const ink = inkOf(theme, look);
+    const middle = drawIvory(r, BUTTON, look, pressed, false, 14);
     const left = x + 32;
     if (use === 'throw') {
       // A ball that leaves

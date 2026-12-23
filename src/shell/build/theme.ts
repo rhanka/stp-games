@@ -1,7 +1,26 @@
 // Reads the colours of the theme from its style sheet, without a browser. At run time, src/gl/theme.ts asks the browser.
 import type { Color, Theme } from '../../gl/types';
+import { vividOf } from '../../gl/vivid';
 
-const DARK = ':root[data-color-mode="dark"] {';
+/** The design system writes the first one, the theme the second. */
+const LIGHT = ['[data-st-theme="sent-tech"]', ':root'];
+const DARK = ':root[data-color-mode="dark"]';
+
+/** The variables of the page in one light. A sheet can have several blocks for it: the last value wins, as in a browser. */
+function variablesOf(css: string, dark: boolean): Map<string, string> {
+  const values = new Map<string, string>();
+  let found = false;
+  for (const [, selectors, block] of css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const names = selectors.split(',').map((selector) => selector.trim());
+    const isDark = names.includes(DARK);
+    if (!isDark && !names.some((name) => LIGHT.includes(name))) continue;
+    if (isDark && !dark) continue;
+    found ||= isDark;
+    for (const [, name, value] of block.matchAll(/(--st-[\w-]+): ([^;]+);/g)) values.set(name, value);
+  }
+  if (dark && !found) throw new Error(`No block ${DARK} in the theme`);
+  return values;
+}
 
 function parseColor(value: string): Color {
   const hex = /^#([0-9a-f]{6})$/i.exec(value);
@@ -27,12 +46,11 @@ function parseColor(value: string): Color {
   return [channel(linear[0]), channel(linear[1]), channel(linear[2]), 1];
 }
 
-/** `css` is the style sheet that the page uses. A name or a colour that cannot be read stops the build. */
+/** `css` is all that the page uses for its values: the sheet of the design system, then that of the theme. A name or a colour that cannot be read stops the build. */
 export function themeFromCss(css: string, dark: boolean): Theme {
-  const start = dark ? css.indexOf(DARK) : 0;
-  if (start < 0) throw new Error(`No block ${DARK} in the theme`);
+  const values = variablesOf(css, dark);
   const color = (name: string): Color => {
-    const value = new RegExp(`--st-semantic-${name}: ([^;]+);`).exec(css.slice(start))?.[1];
+    const value = values.get(`--st-semantic-${name}`);
     if (value === undefined) throw new Error(`No colour ${name} in the theme`);
     return parseColor(value);
   };
@@ -55,9 +73,10 @@ export function themeFromCss(css: string, dark: boolean): Theme {
     error: color('feedback-error'),
     info: color('feedback-info'),
     pieces: [
-      color('data-category1'), color('data-category2'), color('data-category3'), color('data-category4'),
-      color('data-category5'), color('data-category6'), color('data-category7'), color('data-category8'),
+      color('data-category1'), color('data-category8'), color('data-category2'), color('data-category7'),
+      color('data-category3'), color('data-category4'), color('data-category5'), color('data-category6'),
     ],
+    vivid: vividOf(dark),
     fontFamily: 'sans-serif',
   };
 }

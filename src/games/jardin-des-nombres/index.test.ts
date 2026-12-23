@@ -580,7 +580,7 @@ describe('recorded layout', () => {
         call.args[1] === y - 3 &&
         call.args[2] === TILE_SIZE + 6 &&
         call.args[3] === TILE_SIZE + 6 &&
-        call.args[5]?.stroke === 3.5,
+        call.args[5]?.stroke === 5,
     );
     const badgeIndex = r.calls.findIndex(
       (call) =>

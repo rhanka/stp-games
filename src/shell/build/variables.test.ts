@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import css from '@sentropic/design-system-themes/css/sent-tech.css?raw';
+import values from '../theme/games.css?raw';
 import { keepUsed, readSources } from './variables';
 import { themeFromCss } from './theme';
 
@@ -22,7 +23,10 @@ it('keeps every variable that a script or a sheet names, with the same value in 
 });
 
 it('keeps the colours of the games, whose names are built by a script', () => {
-  for (const dark of [false, true]) expect(themeFromCss(short, dark)).toEqual(themeFromCss(css, dark));
+  for (const dark of [false, true]) {
+    expect(themeFromCss(short, dark)).toEqual(themeFromCss(css, dark));
+    expect(themeFromCss(`${short}\n${values}`, dark)).toEqual(themeFromCss(`${css}\n${values}`, dark));
+  }
 });
 
 it('stops when it cannot tell what a script reads, or when the theme is written in another way', () => {

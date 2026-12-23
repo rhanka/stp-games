@@ -7,6 +7,7 @@ import type { Renderer } from '../../core/contract';
 import { mix } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color } from '../../gl/types';
+import { woodsOf } from '../../gl/wood';
 import type { State } from './game';
 import { BOARD, PANEL, PANEL_KEYS, PLAY_KEYS, cellBox, type Key } from './layout';
 import { geometryOf, valuesOf, type Size } from './rules';
@@ -204,7 +205,11 @@ export function drawGame(r: Renderer, state: State, texts: Texts): void {
   const { theme } = r;
   const { hint, mode, size } = state;
   const labels = texts.keys;
-  r.clear();
+  // The table shows only between the keys: too little for its planks. The board is a slab on it: its edge below, and its shade.
+  const { planks, shades } = woodsOf(theme);
+  r.clear(planks[0]);
+  r.rect(BOARD.x - 1, BOARD.y + BOARD.size, BOARD.size + 2, 4.5, shades[2], { radius: 2 });
+  r.rect(BOARD.x - 1, BOARD.y + BOARD.size, BOARD.size + 2, 3, theme.borderStrong, { radius: 1 });
   drawBoard(r, state);
   if (!hint) {
     for (const key of PLAY_KEYS[size]) {

@@ -3,6 +3,7 @@
  * that exists in 3D is therefore already drawn here. It also holds the texts and the buttons that lie over both views.
  */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton as drawIvory, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
 import { isHat, wearing } from './art/hats';
@@ -154,8 +155,6 @@ export const BOLD = { weight: 'bold' } as const;
 export const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
 const LABEL = { radius: 6.5 };
 const LABEL_EDGE = { radius: 6.5, stroke: 1.5 };
-const BUTTON = { radius: 12 };
-const BUTTON_EDGE = { radius: 12, stroke: 1.5 };
 const PILL = { radius: 17 };
 const PILL_EDGE = { radius: 17, stroke: 1.5 };
 const CAP = { radius: 1.5 };
@@ -184,13 +183,7 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number)
 }
 
 export function drawButton(r: Renderer, box: { x: number; y: number; width: number; height: number }, main: boolean, down: boolean): number {
-  const { theme } = r;
-  const { x, y, width, height } = box;
-  const top = down ? y + 3 : y;
-  r.rect(x, y + 3, width, height - 3, theme.borderStrong, BUTTON);
-  r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, BUTTON);
-  if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, BUTTON_EDGE);
-  return top + (height - 3) / 2;
+  return drawIvory(r, box, main ? 'strong' : 'ready', down, false, 16);
 }
 
 /** The last tip of each arrow: a button stays where it is. */
@@ -210,13 +203,12 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
 
 /** `ground` goes on under the buttons, down to the foot of the screen. */
 export function drawPad(r: Renderer, pressed: Direction | null, ground: Color): void {
-  const { theme } = r;
   r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction);
     const main = direction === 'up';
     const y = drawButton(r, box, main, direction === pressed);
-    drawArrow(r, box.x + box.width / 2, y, direction, main ? theme.accentText : theme.text);
+    drawArrow(r, box.x + box.width / 2, y, direction, inkOf(r.theme, 'ready'));
   }
 }
 
@@ -352,7 +344,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     r.rect(VIEW.width - 5, y - 34, 4, 44, tones.bank);
     r.rect(0, y - 32, VIEW.width, 1.5, tones.bank);
     for (let i = 0; i < COLUMNS * 2; i++) {
-      const color = i % 3 === 0 ? r.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r.theme.pieces[3];
+      const color = i % 3 === 0 ? r.theme.vivid[2] : i % 3 === 1 ? tones.specks.star : r.theme.vivid[3];
       r.rect((i + 0.25) * (CELL / 2), y - 31, CELL / 4, 6, color);
       r.rect((i + 0.375) * (CELL / 2), y - 25, CELL / 8, 4, color);
     }

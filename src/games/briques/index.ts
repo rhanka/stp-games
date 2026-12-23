@@ -6,6 +6,7 @@
  */
 import { signal } from '@preact/signals';
 import type { GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { drawButton, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -83,7 +84,7 @@ const SOLID: TextLayout = { levelSize: 16, messageTop: 336, messageSize: 16 };
 
 function drawBrick(r: Renderer, state: GameState, brick: GameState['bricks'][number]): void {
   const theme = r.theme;
-  const base = theme.pieces[brick.tone];
+  const base = theme.vivid[brick.tone];
   const flash = brick.id === state.flashBrickId && state.flashTimer > 0;
   const fill: Color =
     brick.hits >= 2 ? base : mix(base, theme.background, 0.38);
@@ -114,17 +115,17 @@ function drawFlower(r: Renderer, cx: number, cy: number, petal: Color, centre: C
 
 function drawDecor(r: Renderer): void {
   const theme = r.theme;
-  const grass = withAlpha(mix(theme.pieces[4], theme.surface, 0.35), 0.75);
+  const grass = withAlpha(mix(theme.vivid[4], theme.surface, 0.35), 0.75);
   const groundY = HEIGHT - 8;
   r.rect(PLAY_LEFT + 2, groundY - 5, PLAY_RIGHT - PLAY_LEFT - 4, 5, grass);
   for (let x = PLAY_LEFT + 12; x < PLAY_RIGHT - 8; x += 18) {
     r.line(x, groundY - 4, x + 3, groundY - 15, 2, grass);
     r.line(x + 9, groundY - 4, x + 7, groundY - 12, 2, grass);
   }
-  drawFlower(r, PLAY_LEFT + 22, HEIGHT - 32, theme.pieces[7], theme.pieces[5]);
-  drawFlower(r, PLAY_RIGHT - 22, HEIGHT - 32, theme.pieces[1], theme.pieces[5]);
-  drawFlower(r, PLAY_LEFT + 44, HEIGHT - 20, theme.pieces[6], theme.pieces[5]);
-  drawFlower(r, PLAY_RIGHT - 44, HEIGHT - 20, theme.pieces[0], theme.pieces[5]);
+  drawFlower(r, PLAY_LEFT + 22, HEIGHT - 32, theme.vivid[7], theme.vivid[5]);
+  drawFlower(r, PLAY_RIGHT - 22, HEIGHT - 32, theme.vivid[1], theme.vivid[5]);
+  drawFlower(r, PLAY_LEFT + 44, HEIGHT - 20, theme.vivid[6], theme.vivid[5]);
+  drawFlower(r, PLAY_RIGHT - 44, HEIGHT - 20, theme.vivid[0], theme.vivid[5]);
 }
 
 function drawHud(r: Renderer, state: GameState, { levelSize }: TextLayout): void {
@@ -181,14 +182,12 @@ function drawBall(r: Renderer, state: GameState, reducedMotion: boolean): void {
 }
 
 function drawLaunchButton(r: Renderer): void {
-  const theme = r.theme;
   const b = LAUNCH_BUTTON;
-  r.rect(b.x, b.y, b.w, b.h, theme.accent, { radius: 12 });
-  r.rect(b.x, b.y, b.w, b.h, theme.borderStrong, { radius: 12, stroke: 1.5 });
-  const triX = b.x + 26;
-  const midY = b.y + b.h / 2;
-  r.poly([triX - 7, midY - 9, triX + 10, midY, triX - 7, midY + 9], theme.accentText);
-  r.text('Lancer la balle', b.x + b.w / 2 + 12, midY + 1, 18, theme.accentText, { weight: 'bold' });
+  const ink = inkOf(r.theme, 'strong');
+  const triX = b.x + 30;
+  const midY = drawButton(r, { x: b.x, y: b.y, width: b.w, height: b.h }, 'strong');
+  r.poly([triX - 7, midY - 9, triX + 10, midY, triX - 7, midY + 9], ink);
+  r.text('Lancer la balle', b.x + b.w / 2 + 14, midY, 18, ink, { weight: 'bold' });
 }
 
 function drawOverlay(r: Renderer, title: string, subtitle: string, { messageTop: y, messageSize }: TextLayout): void {
@@ -241,7 +240,7 @@ function renderGame(r: Renderer, state: GameState): void {
   if (!r.reducedMotion) {
     for (const particle of state.particles) {
       const ratio = Math.max(0, particle.life / particle.maxLife);
-      r.circle(particle.x, particle.y, 3 * ratio + 0.5, withAlpha(theme.pieces[particle.tone], ratio));
+      r.circle(particle.x, particle.y, 3 * ratio + 0.5, withAlpha(theme.vivid[particle.tone], ratio));
     }
   }
 

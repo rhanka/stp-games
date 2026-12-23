@@ -7,6 +7,8 @@ import { type Defect, inspect, MESSAGE_ROOM, phoneScale, type ShellTexts } from 
 import { placeBoard, ROOM } from '../shell/placeBoard';
 
 /** 300 x 440 logical units: one unit is 1.12 CSS px at 360 x 640. */
+/** An orange that a small text cannot have on the paper of the page: 3.2:1. */
+const AMBER = [0.78, 0.45, 0.06, 1] as const;
 const view = { width: 300, height: 440 };
 
 function check(draw: (r: Renderer) => void, shell?: ShellTexts, colours = theme): Defect[] {
@@ -72,7 +74,7 @@ describe('the defects found by eye', () => {
       r.circle(56, 125, 9, theme.accent);
     });
     expect(defects).toMatchObject([{ kind: 'covered', text: 'Annuler' }]);
-    expect(defects[0].detail).toContain('circle #0067a5');
+    expect(defects[0].detail).toContain('circle #8a4b0c');
   });
 
   it('finds a label drawn over the icon of its button', () => {
@@ -124,7 +126,7 @@ describe('the other rules', () => {
   it('asks 4.5:1 of a text and 3:1 of a large one, on the ground that is really under it', () => {
     const draw = (size: number, ground = theme.background) => check((r) => {
       r.rect(20, 40, 260, 60, ground);
-      r.text('Bravo', 150, 70, size, theme.warning, { weight: 'bold' });
+      r.text('Bravo', 150, 70, size, AMBER, { weight: 'bold' });
     });
     expect(draw(14)).toMatchObject([{ kind: 'contrast', detail: expect.stringMatching(/^3\.\d\d:1, minimum 4\.5:1$/) }]);
     expect(draw(24)).toEqual([]);
@@ -147,7 +149,7 @@ describe('the other rules', () => {
   });
 
   it('lists a pale piece for review, unless an outline or a sign makes it readable', () => {
-    const yellow = theme.pieces[5];
+    const yellow = theme.vivid[5];
     expect(check((r) => r.circle(60, 60, 20, yellow))).toMatchObject([{ kind: 'shape-contrast', text: 'circle #edc948' }]);
     expect(check((r) => {
       r.circle(60, 60, 20, yellow);

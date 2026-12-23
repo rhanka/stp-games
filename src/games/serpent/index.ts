@@ -2,7 +2,9 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
+import { drawButton, inkOf } from '../../gl/ivory';
+import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawFrame, drawInset, drawPlate, drawTable, woodsOf } from '../../gl/wood';
 import {
   COLS,
   DELTAS,
@@ -70,6 +72,24 @@ export const PAD_CENTERS: Readonly<Record<Direction, { readonly x: number; reado
 };
 const PAD_SIZE = 56;
 const PAD_CENTER = { x: 180, y: 546 };
+const PAD_BOXES = (['up', 'down', 'left', 'right'] as const).map((direction) => {
+  const { x, y } = PAD_CENTERS[direction];
+  return { direction, x: x - PAD_SIZE / 2, y: y - PAD_SIZE / 2, width: PAD_SIZE, height: PAD_SIZE };
+});
+
+/** The lawn: two greens of the light, near the paper, so that the snake and the fruit stand out. */
+const lawns = new WeakMap<Theme, readonly [Color, Color]>();
+export function lawnOf(theme: Theme): readonly [Color, Color] {
+  let lawn = lawns.get(theme);
+  if (!lawn) {
+    const base = mix(theme.surface, theme.vivid[4], theme.dark ? 0.26 : 0.36);
+    lawns.set(theme, (lawn = [base, mix(base, theme.vivid[4], theme.dark ? 0.1 : 0.12)]));
+  }
+  return lawn;
+}
+/** On the ivory of the header, the same in both lights. */
+const FRUIT: Color = [0.75, 0.2, 0.14, 1];
+const LEAF: Color = [0.18, 0.48, 0.27, 1];
 const SWIPE_MIN = 24;
 const END_PAUSE_LOST = 0.9;
 const END_PAUSE_WON = 1.2;
@@ -309,6 +329,7 @@ class SerpentGame implements GameInstance {
     const cy = BOARD_Y + (at.y + 0.5) * CELL;
     const pulse = r.reducedMotion ? 0 : Math.sin(this.clock * 2.6) * 1.1;
     const radius = CELL * 0.34 + pulse;
+    r.circle(cx + 1, cy + 3, radius, woodsOf(theme).shades[1]);
     // Leaf above the round fruit: the shape, not only the colour, marks it.
     r.poly([cx + 1, cy - radius + 1, cx + 7, cy - radius - 3, cx + 7, cy - radius + 5], theme.pieces[4]);
     r.line(cx, cy - radius + 1, cx + 3, cy - radius - 2, 2, theme.pieces[4]);
@@ -338,6 +359,12 @@ class SerpentGame implements GameInstance {
       }
       r.circle(at.x, at.y, radius, i === 0 ? headColour : body);
     }
+    // The light on its back: small scales, one to a square.
+    const light = mix(body, theme.raised, 0.32);
+    for (let i = n - 1; i > 0; i--) {
+      const at = centres[i];
+      r.circle(at.x - 1.5, at.y - 1.8, CELL * 0.36 * (1 - 0.35 * (i / (n - 1))) * 0.42, light);
+    }
     const head = centres[0];
     if (!head) return;
     const fwd = DELTAS[this.state.direction];
@@ -357,67 +384,60 @@ class SerpentGame implements GameInstance {
 
   private drawPad(r: Renderer): void {
     const theme = r.theme;
-    for (const direction of ['up', 'down', 'left', 'right'] as Direction[]) {
-      const c = PAD_CENTERS[direction];
-      const isPressed = this.pressed === direction;
-      // Filled button, then its outline; the arrow shape backs up the colour.
-      r.rect(c.x - PAD_SIZE / 2, c.y - PAD_SIZE / 2, PAD_SIZE, PAD_SIZE, theme.raised, { radius: 14 });
-      r.rect(
-        c.x - PAD_SIZE / 2,
-        c.y - PAD_SIZE / 2,
-        PAD_SIZE,
-        PAD_SIZE,
-        isPressed ? theme.accent : theme.borderStrong,
-        { radius: 14, stroke: isPressed ? 3 : 1.5 },
-      );
-      if (isPressed) {
-        r.rect(c.x - PAD_SIZE / 2, c.y - PAD_SIZE / 2, PAD_SIZE, PAD_SIZE, withAlpha(theme.accent, 0.18), { radius: 14 });
-      }
+    for (const box of PAD_BOXES) {
+      const { direction, x } = box;
+      const cy = drawButton(r, box, 'ready', this.pressed === direction, false, 16);
+      const cx = x + PAD_SIZE / 2;
       const fwd = DELTAS[direction];
       const perp = { x: -fwd.y, y: fwd.x };
-      const tip = { x: c.x + fwd.x * 13, y: c.y + fwd.y * 13 };
-      const base = { x: c.x - fwd.x * 7, y: c.y - fwd.y * 7 };
+      const tip = { x: cx + fwd.x * 13, y: cy + fwd.y * 13 };
+      const base = { x: cx - fwd.x * 7, y: cy - fwd.y * 7 };
       r.poly(
         [tip.x, tip.y, base.x + perp.x * 11, base.y + perp.y * 11, base.x - perp.x * 11, base.y - perp.y * 11],
-        isPressed ? theme.accent : theme.text,
+        inkOf(theme, 'ready'),
       );
     }
     // Centre disc shows the current heading; it is not a button.
-    r.circle(PAD_CENTER.x, PAD_CENTER.y, 17, theme.surface);
-    r.circle(PAD_CENTER.x, PAD_CENTER.y, 17, theme.borderStrong, { stroke: 2 });
+    const { frame, hole, ink } = woodsOf(theme);
+    r.circle(PAD_CENTER.x, PAD_CENTER.y + 1, 18, frame.light);
+    r.circle(PAD_CENTER.x, PAD_CENTER.y, 17.5, hole);
     const fwd = DELTAS[this.state.direction];
     const perp = { x: -fwd.y, y: fwd.x };
     const tip = { x: PAD_CENTER.x + fwd.x * 8, y: PAD_CENTER.y + fwd.y * 8 };
     const base = { x: PAD_CENTER.x - fwd.x * 4, y: PAD_CENTER.y - fwd.y * 4 };
     r.poly(
       [tip.x, tip.y, base.x + perp.x * 6.5, base.y + perp.y * 6.5, base.x - perp.x * 6.5, base.y - perp.y * 6.5],
-      withAlpha(theme.textSecondary, 0.6),
+      ink,
     );
   }
 
   render(r: Renderer): void {
     const theme = r.theme;
-    r.clear(theme.background);
+    drawTable(r);
 
     // Header: fruit icon (round, with leaf) and a snake square back up the words.
-    r.circle(38, 24, 7, theme.pieces[2]);
-    r.poly([39, 18, 46, 14, 46, 21], theme.pieces[4]);
-    r.text(`Fruits : ${this.state.score}`, 52, 24, 15, theme.text, { align: 'left', weight: 'bold' });
+    drawPlate(r, BOARD_X - 8, 6, BOARD_W + 16, 33, 12);
+    const ink = woodsOf(theme).ivory.mark;
+    r.circle(38, 23, 7, FRUIT);
+    r.poly([39, 17, 46, 13, 46, 20], LEAF);
+    r.text(`Fruits : ${this.state.score}`, 52, 22, 15, ink, { align: 'left', weight: 'bold' });
     const lengthLabel = `Longueur : ${this.state.snake.length}`;
     const lengthW = r.measureText(lengthLabel, 15, { weight: 'bold' });
-    r.rect(330 - lengthW - 20, 18, 12, 12, theme.pieces[4], { radius: 4 });
-    r.text(lengthLabel, 330, 24, 15, theme.text, { align: 'right', weight: 'bold' });
+    r.rect(326 - lengthW - 20, 16, 12, 12, LEAF, { radius: 4 });
+    r.text(lengthLabel, 326, 22, 15, ink, { align: 'right', weight: 'bold' });
 
-    // Board ground: quiet checker and faint grid lines.
-    r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, theme.surface, { radius: 12 });
+    // Board ground: a lawn in a frame of wood, quiet checker and faint grid lines.
+    const [lawn, other] = lawnOf(theme);
+    drawFrame(r, BOARD_X, BOARD_Y, BOARD_W, BOARD_H, woodsOf(theme).frame);
+    r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, lawn);
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         if ((x + y) % 2 === 0) {
-          r.rect(BOARD_X + x * CELL, BOARD_Y + y * CELL, CELL, CELL, withAlpha(theme.text, 0.035));
+          r.rect(BOARD_X + x * CELL, BOARD_Y + y * CELL, CELL, CELL, other);
         }
       }
     }
-    const gridColour = withAlpha(theme.borderStrong, 0.35);
+    const gridColour = withAlpha(theme.text, 0.06);
     for (let i = 1; i < COLS; i++) {
       const gx = BOARD_X + i * CELL;
       r.line(gx, BOARD_Y + 2, gx, BOARD_Y + BOARD_H - 2, 1, gridColour);
@@ -426,6 +446,7 @@ class SerpentGame implements GameInstance {
       const gy = BOARD_Y + i * CELL;
       r.line(BOARD_X + 2, gy, BOARD_X + BOARD_W - 2, gy, 1, gridColour);
     }
+    drawInset(r, BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
     if (this.state.walls === 'wrap') {
       // Faint rounded frame, accent dashes on the straight sides, arrows at mid-sides.
       r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, withAlpha(theme.borderStrong, 0.45), { radius: 12, stroke: 2 });
@@ -456,8 +477,8 @@ class SerpentGame implements GameInstance {
       mid(BOARD_X + 12, BOARD_Y + BOARD_H / 2, DELTAS.right);
       mid(BOARD_X + BOARD_W - 12, BOARD_Y + BOARD_H / 2, DELTAS.left);
     } else {
-      // Closed walls: one solid frame.
-      r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, theme.borderStrong, { radius: 12, stroke: 3 });
+      // Closed walls: one solid line.
+      r.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, theme.borderStrong, { radius: 2, stroke: 3 });
     }
 
     const alpha = !this.started || this.ended || r.reducedMotion ? 1 : Math.min(1, Math.max(0, this.accumulator / this.interval));

@@ -10,13 +10,13 @@
   }
 }
 
-/* The room is there from the first frame: no white page while the catalogue starts. The pages that keep the former look ask for theirs. */
+/* The room is there from the first frame: no white page while the catalogue starts. The pages for the adults hang on its wall. */
 body {
   background: var(--st-semantic-game-room-shade);
 }
 
 body:has(.page) {
-  background: var(--st-semantic-surface-default);
+  background: linear-gradient(var(--st-semantic-game-room-wall), var(--st-semantic-game-room-shade)) fixed var(--st-semantic-game-room-shade);
 }
 
 .g-theme {

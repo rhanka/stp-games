@@ -1,7 +1,8 @@
 /** Draws the table: slots, cards at rest, moving cards, the dragged run and the buttons. */
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
+import { drawInset, woodsOf } from '../../gl/wood';
 import { drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
 import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
 import { type Card, cardOf, type State, SUITS, suitOf, type Target } from './rules';
@@ -50,7 +51,7 @@ export interface Scene {
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 function targetFrame(r: Renderer, aimed: boolean): Frame {
-  return { color: r.theme.accent, width: aimed ? 4 : 2.5 };
+  return { color: woodsOf(r.theme).mark, width: aimed ? 4 : 2.5 };
 }
 
 function sameTarget(a: Target | null, b: Target): boolean {
@@ -67,25 +68,26 @@ function arc(r: Renderer, cx: number, cy: number, radius: number, from: number, 
 }
 
 function drawSlots(r: Renderer, { state, cursor }: Scene): void {
-  const { theme } = r;
+  const { shades, ink } = woodsOf(r.theme);
   const slot = (x: number, y: number) => {
     const chosen = cursor?.place?.x === x && cursor.place.y === y;
-    r.rect(x, y, CARD.width, CARD.height, mix(theme.surface, theme.border, 0.6), { radius: RADIUS });
-    r.rect(x, y, CARD.width, CARD.height, chosen ? theme.text : theme.borderStrong, { radius: RADIUS, stroke: chosen ? 3 : 1.2 });
+    r.rect(x, y, CARD.width, CARD.height, shades[1], { radius: RADIUS });
+    drawInset(r, x, y, CARD.width, CARD.height, RADIUS);
+    if (chosen) r.rect(x, y, CARD.width, CARD.height, ink, { radius: RADIUS, stroke: 3 });
   };
   slot(STOCK.x, STOCK.y);
   if (state.stock.length === 0 && state.waste.length > 0) {
     // The next tap turns the waste over.
     const cx = STOCK.x + CARD.width / 2;
     const cy = STOCK.y + CARD.height / 2;
-    arc(r, cx, cy, 11, -0.3, 4.4, 3, theme.textSecondary);
-    r.poly([cx + 5, cy - 11, cx - 5, cy - 17, cx - 5, cy - 5], theme.textSecondary);
+    arc(r, cx, cy, 11, -0.3, 4.4, 3, ink);
+    r.poly([cx + 5, cy - 11, cx - 5, cy - 17, cx - 5, cy - 5], ink);
   }
   if (state.waste.length === 0) slot(WASTE.x, WASTE.y);
   for (const suit of SUITS) {
     const x = foundationX(suit);
     slot(x, TOP_Y);
-    drawSuit(r, suit, x + CARD.width / 2, TOP_Y + CARD.height / 2, 28, theme.textMuted);
+    drawSuit(r, suit, x + CARD.width / 2, TOP_Y + CARD.height / 2, 28, shades[2]);
   }
   state.columns.forEach(({ down, up }, index) => {
     if (down.length + up.length === 0) slot(columnX(index), TABLEAU_Y);
@@ -94,14 +96,14 @@ function drawSlots(r: Renderer, { state, cursor }: Scene): void {
 
 function drawStock(r: Renderer, { state, cursor, stockAimed }: Scene): void {
   if (state.stock.length === 0) return;
-  const { theme } = r;
+  const { ivory, brass } = woodsOf(r.theme);
   const chosen = cursor?.place?.x === STOCK.x && cursor.place.y === STOCK.y;
-  drawBack(r, STOCK.x, STOCK.y, chosen ? { color: theme.text, width: 4 } : null);
+  drawBack(r, STOCK.x, STOCK.y, chosen ? { color: brass, width: 4 } : null);
   const cx = STOCK.x + CARD.width / 2;
   const cy = STOCK.y + CARD.height / 2;
-  r.circle(cx, cy, 16, theme.raised);
-  if (stockAimed) r.rect(STOCK.x + 4, STOCK.y + 4, CARD.width - 8, CARD.height - 8, theme.accentText, { radius: 4, stroke: 3 });
-  r.text(String(state.stock.length), cx, cy, 15, theme.text, { weight: 'bold' });
+  r.circle(cx, cy, 16, ivory.face);
+  if (stockAimed) r.rect(STOCK.x + 4, STOCK.y + 4, CARD.width - 8, CARD.height - 8, ivory.light, { radius: 4, stroke: 3 });
+  r.text(String(state.stock.length), cx, cy, 15, ivory.mark, { weight: 'bold' });
 }
 
 /** Marks the empty places that can take the cards, and the whole pile under consideration: a dragged card hides part of it. */
@@ -113,7 +115,7 @@ function drawLandings(r: Renderer, { state, picked, targets, aimed }: Scene): vo
     const frame = targetFrame(r, sameTarget(aimed, target));
     if (sameTarget(aimed, target)) {
       const top = target.pile === 'foundation' ? TOP_Y : TABLEAU_Y;
-      r.rect(x - 1.5, top - 4, PITCH, y - top + CARD.height + 8, withAlpha(r.theme.accent, 0.22), { radius: RADIUS + 1 });
+      r.rect(x - 1.5, top - 4, PITCH, y - top + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
     }
     if (empty) r.rect(x, y, CARD.width, CARD.height, frame.color, { radius: RADIUS, stroke: frame.width });
   }
@@ -131,8 +133,8 @@ function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene)
       if (card !== undefined) frames.set(card, targetFrame(r, sameTarget(aimed, target)));
     }
   }
-  for (const card of cursor?.cards ?? []) frames.set(card, { color: r.theme.text, width: 3 });
-  for (const card of picked) frames.set(card, { color: r.theme.accent, width: 3 });
+  for (const card of cursor?.cards ?? []) frames.set(card, { color: woodsOf(r.theme).ivory.mark, width: 3 });
+  for (const card of picked) frames.set(card, { color: woodsOf(r.theme).mark, width: 3 });
   return frames;
 }
 
@@ -179,7 +181,7 @@ export function drawScene(r: Renderer, scene: Scene): void {
   const frames = framesOf(r, scene);
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
-  r.clear(theme.surface);
+  r.clear(woodsOf(theme).feltDark);
   drawSlots(r, scene);
   drawStock(r, scene);
   drawLandings(r, scene);

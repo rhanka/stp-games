@@ -14,7 +14,7 @@ import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
@@ -52,6 +52,8 @@ const BESIDE = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 
 interface Colors extends Palette, SeatColors {
   /** A square whose piece must capture. */
+  light: Color;
+  dark: Color;
   due: Color;
   last: Color;
   white: DiscColors;
@@ -205,7 +207,6 @@ export function createView3D(table: Table): View3D {
   };
 
   const drawMarks = (r3: Renderer3D) => {
-    const { error } = r3.theme;
     const { lastMove, mustCapture, selected, targets, trail, cursor, mark } = scene;
     if (lastMove) for (const square of [lastMove.from, lastMove.to]) drawFrame(r3, xOf(square), zOf(square), 0.045, 0.02, colors.last);
     for (const square of mustCapture) drawCorners(r3, xOf(square), zOf(square), colors.paper);
@@ -216,7 +217,7 @@ export function createView3D(table: Table): View3D {
     for (const { square, victim } of targets) {
       if (victim !== null) {
         drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.08, 0.04, colors.paper);
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, error);
+        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, ALARM);
       }
       spots.at(cellOf(square), point);
       if (victim !== null) drawRing(r3, point[0], point[2], 0.27, 0.05, 0.03, colors.paper);

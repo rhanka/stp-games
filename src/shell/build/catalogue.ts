@@ -25,7 +25,7 @@ export const behindBox = (pictures: CatalogueData['pictures'], painted: Readonly
 export const withoutBox = (pictures: CatalogueData['pictures'], painted: ReadonlySet<string> = boxes) =>
   Object.fromEntries(Object.entries(pictures).filter(([id]) => !painted.has(id)));
 
-/** `themeCss` is the style sheet of the theme that the page uses. */
+/** `themeCss` has the values of the theme that the page uses. */
 export function describeGames(themeCss: string): CatalogueData {
   const [light, dark] = [false, true].map((isDark) => themeFromCss(themeCss, isDark));
   const games = Object.entries(modules).map(([path, module]) => {

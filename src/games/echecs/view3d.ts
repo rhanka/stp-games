@@ -15,7 +15,7 @@ import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
@@ -60,7 +60,7 @@ function createColors(theme: Theme, camera: BoardCamera): Colors {
     ...seatColors(theme, camera, SIZE, VIEW.width),
     plain: [lightSquare, darkSquare],
     last: pair(LAST, 0.42),
-    check: pair(theme.error, 0.45),
+    check: pair(ALARM, 0.45),
     chosen: pair(SIGNAL, 0.4),
     corner: mix(LAST, dark, 0.3),
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
@@ -206,7 +206,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       drawCorners(r3, xOf(moveTo(last.move)), zOf(moveTo(last.move)), colors.corner);
     }
     const checked = checkedSquare();
-    if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, r3.theme.error);
+    if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, ALARM);
     if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);

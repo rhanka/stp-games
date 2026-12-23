@@ -2,6 +2,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawSquare, drawTable, woodsOf } from '../../gl/wood';
 import { drawGround } from '../../gl3d/board/seat';
 import {
   BOARD, BOARD_BOTTOM, BOARD_TOP, PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON,
@@ -49,14 +50,14 @@ export interface Palette {
 
 export function palette(theme: Theme): Palette {
   const { light, dark } = tones(theme);
-  const base = theme.dark ? mix(light, dark, 0.22) : light;
-  return { light, dark, lightSquare: mix(base, theme.accent, 0.1), darkSquare: mix(base, theme.accent, 0.42) };
+  const { maple, walnut } = woodsOf(theme);
+  return { light, dark, lightSquare: maple, darkSquare: walnut };
 }
 
 /** The 2D board and all that is on it. */
 export function drawFlat(r: Renderer, scene: Scene): void {
   const colors = palette(r.theme);
-  r.clear();
+  drawTable(r);
   drawBoard(r, scene, colors);
   drawPieces(r, scene);
   drawFocus(r, scene, colors);
@@ -77,19 +78,23 @@ export function drawOver(r: Renderer, scene: Scene, room = 0): void {
 function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
   const { match, bottom } = scene;
   const { theme } = r;
-  r.rect(0, BOARD_TOP, BOARD, BOARD, colors.lightSquare);
+  const { frame, brass, mark, markRim, ink } = woodsOf(theme);
+  r.rect(0, BOARD_TOP - 6, BOARD, 6, frame.face);
+  r.rect(0, BOARD_TOP - 6, BOARD, 1.5, frame.light);
+  r.rect(0, BOARD_BOTTOM, BOARD, 6, frame.face);
+  r.rect(0, BOARD_BOTTOM + 4.5, BOARD, 1.5, frame.edge);
   for (let square = 0; square < 64; square++) {
-    if (!(((square >> 3) + square) & 1)) continue;
     const { x, y } = squarePosition(square, bottom);
-    r.rect(x, y, SQUARE, SQUARE, colors.darkSquare);
+    drawSquare(r, x, y, SQUARE, (((square >> 3) + square) & 1) === 1, square);
   }
+  drawInset(r, 0, BOARD_TOP, BOARD, BOARD, 2);
 
   // Last move: tint and corner marks on both squares.
   if (match.last) {
     for (const square of [moveFrom(match.last.move), moveTo(match.last.move)]) {
       const { x, y } = squarePosition(square, bottom);
-      r.rect(x, y, SQUARE, SQUARE, withAlpha(theme.warning, 0.3));
-      drawCorners(r, x, y, mix(theme.warning, colors.dark, 0.35));
+      r.rect(x, y, SQUARE, SQUARE, withAlpha(brass, 0.5));
+      drawCorners(r, x, y, colors.dark);
     }
   }
   if (match.check && !scene.animation) {
@@ -98,16 +103,16 @@ function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
   }
   if (scene.selected >= 0) {
     const { x, y } = squarePosition(scene.selected, bottom);
-    r.rect(x, y, SQUARE, SQUARE, withAlpha(theme.accent, 0.35));
-    r.rect(x, y, SQUARE, SQUARE, theme.accent, { stroke: 3 });
+    r.rect(x, y, SQUARE, SQUARE, withAlpha(mark, 0.6));
+    r.rect(x, y, SQUARE, SQUARE, markRim, { stroke: 2.5 });
   }
 
   for (let i = 0; i < 8; i++) {
     const row = bottom === 1 ? String(8 - i) : String(i + 1);
     const col = bottom === 1 ? 'abcdefgh'[i] : 'hgfedcba'[i];
-    const color = mix(colors.dark, theme.accent, 0.35);
-    r.text(row, 2.5, BOARD_TOP + i * SQUARE + 2, 9, color, { align: 'left', baseline: 'top', weight: 'bold' });
-    r.text(col, (i + 1) * SQUARE - 2.5, BOARD_BOTTOM - 1.5, 9, color, { align: 'right', baseline: 'bottom', weight: 'bold' });
+    // The first square of a row and the last one of a column are dark when they are on a dark diagonal: ivory on them, brown on the others.
+    r.text(row, 2.5, BOARD_TOP + i * SQUARE + 2, 9, i % 2 === 1 ? ink : colors.dark, { align: 'left', baseline: 'top', weight: 'bold' });
+    r.text(col, (i + 1) * SQUARE - 2.5, BOARD_BOTTOM - 1.5, 9, i % 2 === 0 ? ink : colors.dark, { align: 'right', baseline: 'bottom', weight: 'bold' });
   }
 }
 
@@ -158,21 +163,18 @@ function drawPieces(r: Renderer, scene: Scene): void {
 }
 
 const drawHover = (r: Renderer, x: number, y: number) =>
-  r.rect(x + 1, y + 1, SQUARE - 2, SQUARE - 2, r.theme.accent, { stroke: 3, radius: 6 });
+  drawMarkBox(r, x + 2, y + 2, SQUARE - 4, SQUARE - 4, 5);
 
 /** A dot for a plain move, a ring for a capture, including en passant where the square is empty. */
 function drawTarget(r: Renderer, scene: Scene, square: number, captures: boolean): void {
   const { x, y } = squarePosition(square, scene.bottom);
   const cx = x + SQUARE / 2;
   const cy = y + SQUARE / 2;
-  const { light } = tones(r.theme);
   if (scene.hover === square) drawHover(r, x, y);
   if (captures) {
-    r.circle(cx, cy, 20.5, light, { stroke: 4.5 });
-    r.circle(cx, cy, 19.8, r.theme.accent, { stroke: 3 });
+    drawMarkRing(r, cx, cy, 19);
   } else {
-    r.circle(cx, cy, 7.5, light);
-    r.circle(cx, cy, 6, r.theme.accent);
+    drawMarkDot(r, cx, cy, 6.5);
   }
 }
 
@@ -261,7 +263,7 @@ function drawTaken(r: Renderer, scene: Scene, side: Side, y: number, room: numbe
   drawGround(r, 0, y - 11, Math.min(width, 16 + taken.length * step + (lead > 0 ? 24 : 0)), 22, room);
   taken.forEach((piece, i) => drawPiece(r, piece, 13 + i * step, y, 20));
   if (lead > 0) {
-    r.text(`+${lead}`, 13 + taken.length * step + 2, y, 12, theme.textSecondary, { align: 'left', weight: 'bold' });
+    r.text(`+${lead}`, 13 + taken.length * step + 2, y, 12, room > 0.5 ? theme.textSecondary : woodsOf(theme).ink, { align: 'left', weight: 'bold' });
   }
 }
 
@@ -279,7 +281,7 @@ function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette
   PROMOTIONS.forEach((kind, i) => {
     const tile = promotionTile(i);
     const cx = tile.x + tile.width / 2;
-    r.rect(tile.x, tile.y, tile.width, tile.height, colors.darkSquare, { radius: 8 });
+    r.rect(tile.x, tile.y, tile.width, tile.height, colors.lightSquare, { radius: 8 });
     drawPiece(r, kind * scene.match.turn, cx, tile.y + 38, 62);
     r.text(promotionNames[i], cx, tile.y + 81, 13, colors.dark, { weight: 'bold' });
     if (i === index) drawFocusBox(r, tile, colors);

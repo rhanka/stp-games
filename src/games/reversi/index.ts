@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, InputEvent, Outcome } from '../../core/contract';
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
+import { drawDisc as drawRound, drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawPlate, drawSign, drawTable, woodsOf } from '../../gl/wood';
 import { planMove } from './ai';
 import type { AiLevel } from './ai';
 import {
@@ -85,26 +86,9 @@ const meta = {
   ],
 };
 
-/** Relative luminance of a straight RGBA colour, for picking a symbol colour that reads on it. */
-function luminance(color: Color): number {
-  const linear = (channel: number): number => {
-    const c = Math.min(1, Math.max(0, channel));
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2]);
-}
-
-/** The theme ink (of the inverse pair) with the stronger contrast on a disc. */
-function symbolColour(r: Renderer, piece: Color): Color {
-  const theme = r.theme;
-  const pieceLuminance = luminance(piece);
-  const contrast = (color: Color): number => {
-    const other = luminance(color);
-    const [hi, lo] = pieceLuminance >= other ? [pieceLuminance, other] : [other, pieceLuminance];
-    return (hi + 0.05) / (lo + 0.05);
-  };
-  return contrast(theme.textInverse) >= contrast(theme.inverse) ? theme.textInverse : theme.inverse;
-}
+/** Around the plate of who plays and of who wins, on ivory in both lights. */
+const BRASS_EDGE: Color = [0.64, 0.4, 0.1, 1];
+const WINS: Color = [0.17, 0.42, 0.2, 1];
 
 function ellipsePoints(cx: number, cy: number, rx: number, ry: number): number[] {
   const points: number[] = [];
@@ -117,9 +101,8 @@ function ellipsePoints(cx: number, cy: number, rx: number, ry: number): number[]
 }
 
 /**
- * A disc, distinguished by a drawn symbol as well as its colour:
- * player 0 carries a centre point, player 1 a centre diamond.
- * `scaleX` squashes the disc edge-on for the flip animation.
+ * A disc, distinguished by a drawn symbol as well as its colour: player 0 is black and carries a centre point,
+ * player 1 is of ivory with a centre diamond. `scaleX` squashes the disc edge-on for the flip animation.
  */
 function drawDisc(
   r: Renderer,
@@ -128,28 +111,20 @@ function drawDisc(
   radius: number,
   player: Player,
   scaleX = 1,
-  alpha = 1,
 ): void {
-  const piece = r.theme.pieces[player];
-  const fill = withAlpha(piece, alpha);
+  const { ebony, ivory } = woodsOf(r.theme);
+  const tone = player === 0 ? ebony : ivory;
   if (scaleX > 0.98) {
-    r.circle(cx, cy, radius, fill);
-  } else {
-    r.poly(ellipsePoints(cx, cy, Math.max(0.8, radius * scaleX), radius), fill);
+    drawRound(r, cx, cy, radius, tone);
+    drawSign(r, cx, cy, radius, player === 0 ? 'point' : 'diamond', tone);
+    return;
   }
+  r.poly(ellipsePoints(cx, cy + 2, Math.max(2.4, radius * scaleX), radius), tone.edge);
+  r.poly(ellipsePoints(cx, cy, Math.max(1.6, radius * scaleX), radius), tone.face);
   if (scaleX <= 0.35) return;
-  const symbol = withAlpha(symbolColour(r, piece), alpha);
-  if (player === 0) {
-    const inner = radius * 0.34;
-    if (scaleX > 0.98) r.circle(cx, cy, inner, symbol);
-    else r.poly(ellipsePoints(cx, cy, Math.max(0.6, inner * scaleX), inner), symbol);
-  } else {
-    const reach = radius * 0.44;
-    r.poly(
-      [cx, cy - reach, cx + reach * scaleX, cy, cx, cy + reach, cx - reach * scaleX, cy],
-      symbol,
-    );
-  }
+  const reach = radius * (player === 0 ? 0.32 : 0.44);
+  if (player === 0) r.poly(ellipsePoints(cx, cy, Math.max(0.6, reach * scaleX), reach), tone.mark);
+  else r.poly([cx, cy - reach, cx + reach * scaleX, cy, cx, cy + reach, cx - reach * scaleX, cy], tone.mark);
 }
 
 class ReversiGame implements GameInstance {
@@ -520,7 +495,8 @@ class ReversiGame implements GameInstance {
           : 1
       : null;
 
-    r.clear(theme.background);
+    const woods = woodsOf(theme);
+    drawTable(r);
 
     // The shell already shows the title and the status line above the canvas:
     // drawing them here again would only shrink the board.
@@ -534,31 +510,26 @@ class ReversiGame implements GameInstance {
       const x = cardXs[player];
       const isWinner = winner === player;
       const isActive = !ended && this.current === player;
-      const border = isWinner ? theme.success : isActive ? theme.accent : theme.border;
-      r.rect(x, cardY, cardWidth, cardHeight, theme.raised, { radius: 12 });
-      r.rect(x, cardY, cardWidth, cardHeight, border, {
-        radius: 12,
-        stroke: isWinner || isActive ? 3 : 1,
-      });
+      drawPlate(r, x + 2, cardY, cardWidth - 4, cardHeight, 12);
+      if (isWinner || isActive) r.rect(x + 2, cardY, cardWidth - 4, cardHeight - 2.5, isWinner ? WINS : BRASS_EDGE, { radius: 12, stroke: 3 });
       drawDisc(r, x + 27, cardY + cardHeight / 2, 16, player);
-      r.text(this.playerLabel(player), x + 50, cardY + 21, 14, theme.text, {
+      r.text(this.playerLabel(player), x + 50, cardY + 20, 14, woods.ivory.mark, {
         align: 'left',
         weight: 'bold',
       });
-      r.text(`Disque ${this.discLabel(player).toLowerCase()}`, x + 50, cardY + 41, 12, theme.textMuted, {
+      r.text(`Disque ${this.discLabel(player).toLowerCase()}`, x + 50, cardY + 39, 12, woods.ivory.mark, {
         align: 'left',
       });
-      r.text(String(counts[player]), x + cardWidth - 16, cardY + 29, 22, theme.text, {
+      r.text(String(counts[player]), x + cardWidth - 16, cardY + 28, 22, woods.ivory.mark, {
         align: 'right',
         weight: 'bold',
       });
     });
 
-    // Board squares in two tones far enough apart to read in the light theme, then the grid.
-    const quiet = mix(theme.borderStrong, theme.raised, 0.45);
+    // Squares of two greens, far enough apart to read in both lights, with a groove between them.
     for (let row = 0; row < 8; row++) {
       for (let column = 0; column < 8; column++) {
-        const fill = (row + column) % 2 === 0 ? theme.raised : quiet;
+        const fill = (row + column) % 2 === 0 ? woods.felt : woods.feltDark;
         r.rect(
           BOARD_LEFT + column * CELL_SIZE,
           BOARD_TOP + row * CELL_SIZE,
@@ -570,10 +541,14 @@ class ReversiGame implements GameInstance {
     }
     for (let i = 1; i < 8; i++) {
       const along = i * CELL_SIZE;
-      r.line(BOARD_LEFT + along, BOARD_TOP, BOARD_LEFT + along, BOARD_TOP + BOARD_SIZE, 1.5, theme.borderStrong);
-      r.line(BOARD_LEFT, BOARD_TOP + along, BOARD_LEFT + BOARD_SIZE, BOARD_TOP + along, 1.5, theme.borderStrong);
+      r.line(BOARD_LEFT + along, BOARD_TOP, BOARD_LEFT + along, BOARD_TOP + BOARD_SIZE, 1.5, woods.feltLine);
+      r.line(BOARD_LEFT, BOARD_TOP + along, BOARD_LEFT + BOARD_SIZE, BOARD_TOP + along, 1.5, woods.feltLine);
     }
-    r.rect(BOARD_LEFT, BOARD_TOP, BOARD_SIZE, BOARD_SIZE, theme.borderStrong, { stroke: 2 });
+    drawInset(r, BOARD_LEFT, BOARD_TOP, BOARD_SIZE, BOARD_SIZE);
+    r.rect(BOARD_LEFT, BOARD_TOP - 7, BOARD_SIZE, 7, woods.frame.face);
+    r.rect(BOARD_LEFT, BOARD_TOP - 7, BOARD_SIZE, 1.5, woods.frame.light);
+    r.rect(BOARD_LEFT, BOARD_TOP + BOARD_SIZE, BOARD_SIZE, 8, woods.frame.face);
+    r.rect(BOARD_LEFT, BOARD_TOP + BOARD_SIZE + 6, BOARD_SIZE, 2, woods.frame.edge);
 
     // Legal-move hints on a human turn: a dot, and a ghost disc under the cursor.
     const humanTurn = this.isHumanTurn;
@@ -585,10 +560,10 @@ class ReversiGame implements GameInstance {
     for (const index of legal.keys()) {
       const centre = cellCenter(index);
       if (index === this.cursor) {
-        drawDisc(r, centre.x, centre.y, 18, this.current, 1, 0.4);
-        r.circle(centre.x, centre.y, 21, withAlpha(theme.accent, 0.9), { stroke: 2 });
+        r.circle(centre.x, centre.y, 17, withAlpha((this.current === 0 ? woods.ebony : woods.ivory).face, 0.45));
+        drawMarkDot(r, centre.x, centre.y, 6);
       } else {
-        r.circle(centre.x, centre.y, pulse, theme.accent);
+        drawMarkDot(r, centre.x, centre.y, pulse);
       }
     }
 
@@ -622,21 +597,18 @@ class ReversiGame implements GameInstance {
     // The square just played, and the keyboard/touch cursor on a human turn.
     if (this.lastMove !== null && this.board[this.lastMove] !== null) {
       const centre = cellCenter(this.lastMove);
-      r.circle(centre.x, centre.y, 21, withAlpha(theme.accent, 0.75), { stroke: 2 });
+      drawMarkRing(r, centre.x, centre.y, 20);
     }
     if (humanTurn) {
       const centre = cellCenter(this.cursor);
-      r.rect(centre.x - CELL_SIZE / 2 + 3, centre.y - CELL_SIZE / 2 + 3, CELL_SIZE - 6, CELL_SIZE - 6, theme.accent, {
-        radius: 8,
-        stroke: 3,
-      });
+      drawMarkBox(r, centre.x - CELL_SIZE / 2 + 2, centre.y - CELL_SIZE / 2 + 2, CELL_SIZE - 4, CELL_SIZE - 4);
     }
 
     const hintsY = BOARD_TOP + BOARD_SIZE + 20;
-    r.text('Touche une case marquée pour jouer.', VIEW_WIDTH / 2, hintsY, 13, theme.textMuted, {
+    r.text('Touche une case marquée pour jouer.', VIEW_WIDTH / 2, hintsY, 13, woods.ink, {
       align: 'center',
     });
-    r.text('Flèches + Entrée · X : coup légal suivant.', VIEW_WIDTH / 2, hintsY + 21, 13, theme.textMuted, {
+    r.text('Flèches + Entrée · X : coup légal suivant.', VIEW_WIDTH / 2, hintsY + 21, 13, woods.ink, {
       align: 'center',
     });
   }

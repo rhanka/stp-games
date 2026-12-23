@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { optionApplies } from '../../core/options';
+import { woodsOf } from '../../gl/wood';
 import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
 import gameModule, {
   AI_SLICES_PER_UPDATE,
@@ -27,7 +28,7 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
   for (const call of r.calls) {
     if (call.method !== 'rect') continue;
     const [x, y, width, height, , options] = call.args;
-    if (width === CELL_SIZE - 6 && height === CELL_SIZE - 6 && options?.stroke === 3) {
+    if (width === CELL_SIZE - 4 && height === CELL_SIZE - 4 && options?.stroke === 3) {
       return { x: x + width / 2, y: y + height / 2 };
     }
   }
@@ -41,6 +42,9 @@ function awaitHumanTurn(game: ReturnType<typeof gameModule.create>): void {
   }
   expect(game.status.value).toBe('À toi de jouer.');
 }
+
+/** The light edge of the disc of each player: black, then ivory. */
+const rims = [woodsOf(testTheme).ebony.light, woodsOf(testTheme).ivory.light];
 
 /** The settled board as drawn: one character per square, read back from the rendered discs. */
 function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
@@ -56,7 +60,7 @@ function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
           call.args[0] === centre.x &&
           call.args[1] === centre.y &&
           call.args[2] === 18 &&
-          call.args[3].join(',') === testTheme.pieces[player].join(','),
+          call.args[3].join(',') === rims[player].join(','),
       ),
     );
     signature += owner === undefined ? '.' : String(owner);
@@ -130,7 +134,7 @@ describe('render', () => {
           call.args[0] === centre.x &&
           call.args[1] === centre.y &&
           call.args[2] === 18 &&
-          call.args[3].join(',') === testTheme.pieces[0].join(','),
+          call.args[3].join(',') === rims[0].join(','),
       );
       expect(drawn).toBe(true);
     }
@@ -151,7 +155,7 @@ describe('render', () => {
     expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(1.4);
     const lines = r.calls.filter((call) => call.method === 'line');
     expect(lines.length).toBe(14);
-    expect(lines.every((call) => call.method === 'line' && call.args[5].join(',') === testTheme.borderStrong.join(','))).toBe(true);
+    expect(lines.every((call) => call.method === 'line' && call.args[5].join(',') === woodsOf(testTheme).feltLine.join(','))).toBe(true);
   });
 });
 
