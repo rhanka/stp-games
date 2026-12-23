@@ -217,10 +217,12 @@ export function checkBudgets(
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
   const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), line('sound', sum(sound), LIMITS.sound), line('pictures', sum(later))];
   const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
+  // The boxes that the games have made, with what draws them, count with the painted pictures that they replace.
+  const drawn = sum(later.filter((path) => /^assets\/(_virtual_(pictures|shelf)|solidPainter)-/.test(path)));
   if (images.length > 0) {
     // A device shows one light at a time, but keeps both.
     const without = (light: string) => images.filter((path) => !new RegExp(`-${light}-[\\w-]{8}\\.\\w+$`).test(path));
-    table.push(line('  painted, by day', sum(without('dark')), PAINTED.all), line('  painted, in the evening', sum(without('light')), PAINTED.all));
+    table.push(line('  painted, by day', sum(without('dark')) + drawn, PAINTED.all), line('  painted, in the evening', sum(without('light')) + drawn, PAINTED.all));
   }
   for (const path of images) {
     const kind = /^assets\/([a-z]+)-/.exec(path)?.[1] ?? '';

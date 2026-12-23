@@ -66,8 +66,8 @@ One sheet per game shows five sizes in two views, so that a person judges ten ga
 ### Box
 
 The boxes of today are paintings, 8 kB at most for each light, and all of them together may weigh 280 kB for one light. With 26 boxes the evening ones weigh 245 kB: **four more fit at the largest size, about
-seven at the usual one**. So the next games have no painting. Their box is drawn by the game: `cover` in the contract gives the picture of the card today, and the same drawing goes on the front of the box.
-To write in the shell: this picture on the box in 3D, and the drawings split by shelf, so that a page only loads those it shows. Until then a new id goes in `NOT_PAINTED`.
+seven at the usual one**. So the next games have no painting. Their box is drawn by the game: `cover.box` in the contract, a few solid things in
+the light of the painted boxes, under 1 kB ([GAME_CONTRACT.md](GAME_CONTRACT.md), "The box of a game"). The drawings are split by shelf, and `npm run boxes` shows them beside painted ones. Nothing has to be listed anywhere.
 
 ## What exists, what must be written
 
@@ -75,7 +75,7 @@ To write in the shell: this picture on the box in 3D, and the drawings split by 
 | --- | --- | --- |
 | `src/core` | Contract, loop, input, seeds, sounds, test context, tutorial that is checked, limits of time | Four seats (two at most today); the shared search |
 | `src/gl3d` | Renderer, cameras, shadows, cards (`cards/`), board with seat, marks and replay (`board/`), toys and table for the learning games (`toys/`) | A kit of tiles, walls and small figures; solid bodies that rest on each other |
-| `src/shell` | Catalogue, page of a game, pause, results, help, both languages, choice of 2D or 3D | Box from the scene; a shelf that takes 200 games: search, filters, what is new |
+| `src/shell` | Catalogue, page of a game, pause, results, help, both languages, choice of 2D or 3D | A shelf that takes 200 games: search, filters, what is new |
 | `src/ergo`, `e2e/visual` | Measures of touch, text and overlap; films at three sizes; duration of a round | Two sizes; the sheet per game; the table of measures |
 | Design system | Colours and tokens of its themes are used | A theme for games is only a proposal: nothing to wait for |
 | cluster-mesh | Contracts, with a runtime for one instance | Nothing here can be used by a game played alone. Rooms for playing far away need a broker and a route |
@@ -151,7 +151,7 @@ there. Weights are what one game loads, compressed. All of this is an **estimate
 Chosen for good games per hour and for variety: one to sit down with, one to touch, one to think. All three have a goal that a solver can prove, need one seat, no dictionary, no voice and no
 painting. The boards against the computer and the ski are with other builders; the next one after these three is *Learning: numbers*, whose toys exist.
 
-They can be built side by side: they share no file but `NOT_PAINTED` and `sameTitles.ts`.
+They can be built side by side: they share no file but `sameTitles.ts`.
 
 ### Brief: card patiences
 

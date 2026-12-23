@@ -49,12 +49,28 @@ alphabet follows the titles of the language. A painted box with letters on it ha
 ## Pictures
 
 `Cover.tsx` shows the painted box of the game, `src/shell/theme/pictures/box-<id>.webp`, 264 x 330 pixels and 8 kB at most. [The studio](design/PICTURES.md)
-makes them. A game without one keeps the drawing described below, and nothing else changes: add its id to `NOT_PAINTED` in `theme/places.test.ts`,
-which says which games still wait for a painter. The games of today all have a box.
+makes them. The first 27 games have one, and no other is painted: a new game draws its box itself.
 
-Without a painted box, a game draws its own picture, when the site is built: `cover.ts` creates a seeded round and plays a few inputs, then
-`src/shell/build/pictures.ts` records the drawing calls of that state in the light theme and in the dark one. The catalogue replays these
-calls with the shared renderer (`picture.ts`, `painter.ts`), so it needs no code of any game.
+### A box drawn by its game
+
+`cover.box(kit)` puts a few solid things on a ground ([GAME_CONTRACT.md](GAME_CONTRACT.md), "The box of a game"). It runs when the site is built:
+`src/shell/build/solids.ts` records shapes, places, colours and prints. The page draws the record in WebGL2 with the light, the soft shadow, the shine and the film of the painted boxes
+(`solid.ts`, `solidShaders.ts`, `solidPainter.ts`), so that a shelf shows one class of boxes. Like a painted box, it is the same by day and in the evening. Without `cover.box`, the 2D view of the
+game lies on a table as a board: a new game always has a box.
+
+```
+SHARP_FROM=<folder with sharp in its node_modules> npm run boxes -- /tmp/sheet.png my-game =cube =serpent
+```
+
+draws it without a browser, beside painted ones (`=`), and gives its weight. `softBox.ts` holds the same light as the shaders: change both together. The letters of a print may differ a little there.
+
+The records are kept by shelf, the first of `meta.categories`: `virtual:shelf-<shelf>`, and `virtual:shelf-<shelf>-fr` or `-en` for the boxes that have words. A box near the screen asks for
+the file of its shelf, and the first one for the painter, 5 kB. A box of twenty things weighs 0.3 to 0.6 kB compressed, a board with many marks up to 4 kB. All of them count in the 280 kB of the painted pictures.
+
+### The 2D view
+
+`cover.ts` creates a seeded round and plays a few inputs, then `src/shell/build/pictures.ts` records the drawing calls of that state in the light theme and in the dark one. It is `kit.view` for
+a drawn box, and what a painted box leaves behind when it cannot be loaded. The catalogue replays these calls with the shared renderer (`picture.ts`, `painter.ts`), so it needs no code of any game.
 
 ```ts
 const module: GameModule = {
@@ -79,8 +95,7 @@ Advice: show the board rather than the score or the buttons, choose an area that
 of game time. Avoid options where the computer thinks. `src/shell/games.test.ts` checks that the picture is always the same.
 A game with both views is always shown in 2D, whatever its default: `cover.ts` sets the option `vue` to `2d`.
 
-The drawings of the games without a painted box are one file, 1.5 kB compressed for each game, empty today. It is requested at the start, and the catalogue does not wait for it.
-Those of the other games are a second file, 43 kB, requested only when a painted box cannot be loaded; the service worker does not store it. A
+The views of the games with a painted box are one file for each language, 67 kB, requested only when a painted box cannot be loaded; the service worker does not store it. A
 painted character that cannot be loaded leaves its place to the pawn of `icons.svg`.
 One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
 other picture once 8 ms are spent. It is drawn again when the theme changes, except on a box: a box keeps the deep colours of the evening, tinted with its own. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.

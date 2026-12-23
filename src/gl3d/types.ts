@@ -15,6 +15,8 @@ export type MutableVec3 = [x: number, y: number, z: number];
 
 /** 4 x 4 matrix in column-major order, as in WebGL and WebXR. */
 export type Mat4 = Float32Array;
+/** Numbers of a vertex: position then normal. */
+export const VERTEX_FLOATS = 6;
 
 /** Part of the view, in logical units with the origin at the top left, as for the 2D renderer. */
 export interface Area {

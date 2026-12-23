@@ -18,6 +18,7 @@
     "sheet": "node e2e/visual/make-sheet.ts e2e-output e2e-output/sheet",
     "build": "vite build",
     "icons": "node scripts/icons.mjs",
+    "boxes": "node scripts/boxes.mjs",
     "check": "npm run types && npm run test && npm run build"
   },
   "dependencies": {
