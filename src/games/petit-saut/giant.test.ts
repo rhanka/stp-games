@@ -298,6 +298,8 @@ describe('the minute of a giant', () => {
           const { drawCalls, triangles } = r3.record(game).stats();
           expect(triangles, `${id} ${i}`).toBeLessThan(aspect === 'doux' ? 49_500 : 40_000);
           expect(drawCalls).toBeLessThan(200);
+          // No cut, no round edge in the big pixels.
+          if (aspect === 'pixels') expect(r3.batches.filter(({ shape, count }) => count > 0 && ['bevelBox', 'roundedBox', 'sphere', 'cone'].includes(shape))).toEqual([]);
         }
       }
     }
