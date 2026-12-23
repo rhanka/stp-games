@@ -3,8 +3,8 @@ import { spoken } from '../../core/i18n';
 import type { Idea } from './chapters';
 import type { HeroId } from './heroes';
 import type { HatId, Reward, RewardType, ThingId, TrailId } from './path';
-import { WORLDS } from './worlds';
-import type { WorldId } from './worlds/ids';
+import { WORLD_IDS, type WorldId } from './worlds/ids';
+import { NAMES } from './worlds/names';
 import type { Words } from '../../core/words';
 
 export interface HeroTexts {
@@ -23,6 +23,10 @@ export interface Texts {
   looks: { doux: string; pixels: string };
   paces: { calme: string; vif: string };
   worlds: Record<WorldId, string>;
+  /** "Record au jardin". */
+  places: Record<WorldId, string>;
+  /** The obstacle in front of the hero: it acts or is about to, or its gate is open. 38 characters at most. */
+  trapNow: { busy: string; open: string };
   /** Label of a world that the path opens, then the help of a round when it is still closed. */
   worldAt: (name: string, step: number) => string;
   closedWorld: (step: number) => string;
@@ -98,8 +102,8 @@ export function nameOf(texts: Texts, { type, id }: Reward): string {
   return type === 'hat' ? texts.hats[id] : type === 'trail' ? texts.trails[id] : type === 'thing' ? texts.things[id] : texts.worlds[id];
 }
 
-const names = (language: 'fr' | 'en') => Object.fromEntries(WORLDS.map(({ id, texts }) => [id, texts[language].name])) as Record<WorldId, string>;
-const places = (language: 'fr' | 'en', id: WorldId) => WORLDS.find((world) => world.id === id)?.texts[language].record ?? '';
+const all = (language: 'fr' | 'en', key: 'name' | 'record') => Object.fromEntries(WORLD_IDS.map((id) => [id, NAMES[id][language][key]])) as Record<WorldId, string>;
+const twists = (language: 'fr' | 'en') => WORLD_IDS.map((id) => NAMES[id][language].twist);
 
 export const fr: Texts = {
   title: 'Petit Saut',
@@ -115,7 +119,7 @@ export const fr: Texts = {
     'Un rebond te lance par-dessus la rangée suivante.',
     'Rarement, une graine te rend géant : tout ce que tu touches est un jouet, qui vole et se repose en douceur.',
     'Parfois, un cerf-volant t’emporte : va à gauche et à droite pour suivre les lanternes, puis il te pose sur une case sûre.',
-    ...WORLDS.map(({ texts }) => texts.fr.twist),
+    ...twists('fr'),
     'Chaque monde a aussi deux obstacles à lui. Chacun prévient toujours avant de bouger.',
     'Le score est la rangée la plus lointaine atteinte.',
     'Rangées, lanternes et petites missions te font avancer sur le chemin : héros, chapeaux, traînées et objets pour ta maison.',
@@ -124,7 +128,9 @@ export const fr: Texts = {
   options: { world: 'Monde', game: 'Jeu', look: 'Aspect', pace: 'Rythme', view: 'Vue' },
   looks: { doux: 'Doux', pixels: 'Gros pixels' },
   paces: { calme: 'Calme', vif: 'Vif' },
-  worlds: names('fr'),
+  worlds: all('fr', 'name'),
+  places: all('fr', 'record'),
+  trapNow: { busy: 'Attends : ça bouge devant toi.', open: 'Le portillon devant toi est ouvert.' },
   worldAt: (name, step) => `${name} (étape ${step})`,
   closedWorld: (step) => `Ce monde s’ouvre à l’étape ${step} du chemin. Voici le jardin.`,
   blocked: 'Passage fermé : essaie un autre côté.',
@@ -163,7 +169,7 @@ export const fr: Texts = {
   choose: 'Camp',
   take: 'Jouer',
   locked: 'Pas encore',
-  byRow: (goal, world, step) => `Rangée ${goal}${world ? ` ${places('fr', world)}` : ''}, ou étape ${step}`,
+  byRow: (goal, world, step) => `Rangée ${goal}${world ? ` ${NAMES[world].fr.record}` : ''}, ou étape ${step}`,
   byLanterns: (goal, step) => `${goal} lanternes, ou étape ${step}`,
   byStep: (step) => `Étape ${step} du chemin`,
   pages: { hero: 'Héros', hat: 'Chapeau', trail: 'Traînée', path: 'Chemin', house: 'Maison' },
@@ -228,7 +234,7 @@ export const en: Texts = {
     'A spring throws you over the next row.',
     'Rarely, a seed makes you a giant: all that you touch is a toy, which flies and lands softly.',
     'Now and then a kite takes you away: go left and right to follow the lanterns, then it puts you down on a safe cell.',
-    ...WORLDS.map(({ texts }) => texts.en.twist),
+    ...twists('en'),
     'Each world also has two obstacles of its own. Each always gives a warning before it moves.',
     'The score is the furthest row reached.',
     'Rows, lanterns and small missions take you along the path: heroes, hats, trails and things for your house.',
@@ -237,7 +243,9 @@ export const en: Texts = {
   options: { world: 'World', game: 'Game', look: 'Look', pace: 'Pace', view: 'View' },
   looks: { doux: 'Soft', pixels: 'Big pixels' },
   paces: { calme: 'Calm', vif: 'Lively' },
-  worlds: names('en'),
+  worlds: all('en', 'name'),
+  places: all('en', 'record'),
+  trapNow: { busy: 'Wait: it moves in front of you.', open: 'The gate in front of you is open.' },
   worldAt: (name, step) => `${name} (step ${step})`,
   closedWorld: (step) => `This world opens at step ${step}. Here is the garden.`,
   blocked: 'Closed: try another side.',
@@ -275,7 +283,7 @@ export const en: Texts = {
   take: 'Play',
   locked: 'Not yet',
   wearing: (name, open) => (open ? `${name}: it is on.` : `${name}: not yet.`),
-  byRow: (goal, world, step) => `Row ${goal}${world ? ` ${places('en', world)}` : ''}, or step ${step}`,
+  byRow: (goal, world, step) => `Row ${goal}${world ? ` ${NAMES[world].en.record}` : ''}, or step ${step}`,
   byLanterns: (goal, step) => `${goal} lanterns, or step ${step}`,
   byStep: (step) => `Step ${step} of the path`,
   pages: { hero: 'Hero', hat: 'Hat', trail: 'Trail', path: 'Path', house: 'House' },

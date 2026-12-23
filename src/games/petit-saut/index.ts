@@ -11,13 +11,16 @@ import { CELL, FIELD_HEIGHT, inside, layoutFor, padAt, UPRIGHT, VIEW, within } f
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld, trapAhead } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
-import { worldOf, WORLDS } from './worlds';
+import { WORLD_IDS } from './worlds/ids';
+import { jardin } from './worlds/jardin';
+import { addWorlds, knownWorlds } from './worlds/known';
+import type { WorldData } from './worlds/world';
 
 const meta: GameMeta = {
   id: 'petit-saut',
@@ -31,8 +34,10 @@ const meta: GameMeta = {
   // Carts and logs move, always more of them, and one bump ends the round.
   energy: 'very-lively',
   endless: true,
+  // The garden is in the game. The others come one by one, or all together a little later: later.ts.
+  parts: { option: 'monde', only: WORLD_IDS.slice(1) },
   options: [
-    { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: stepOf('world', id) < 0 ? texts.worlds[id] : texts.worldAt(texts.worlds[id], stepOf('world', id) + 1) })), default: 'jardin' },
+    { id: 'monde', label: texts.options.world, choices: WORLD_IDS.map((id) => ({ value: id, label: stepOf('world', id) < 0 ? texts.worlds[id] : texts.worldAt(texts.worlds[id], stepOf('world', id) + 1) })), default: 'jardin' },
     {
       id: 'jeu',
       label: texts.options.game,
@@ -71,10 +76,10 @@ const NOTICE_TIME = 2.5;
 const NEWS_TIME = 4;
 
 function create(ctx: GameContext): GameInstance {
-  const wanted = worldOf(ctx.options.monde);
+  const wanted = (ctx.part as WorldData | undefined) ?? jardin;
   // A world of the path that is still closed: the round takes place in the garden, and says so.
   const closed = !isWorldOpen(progress.current, wanted.id);
-  const data = closed ? WORLDS[0] : wanted;
+  const data = closed ? jardin : wanted;
   const words = spoken(data.texts);
   const giants = ctx.options.jeu === 'geant';
   const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
@@ -92,6 +97,7 @@ function create(ctx: GameContext): GameInstance {
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
   const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits, layout: () => layout });
+  if (knownWorlds().length === 1) ctx.later?.().then((others) => addWorlds(others as WorldData[]), () => { /* The next round asks again. */ });
   const openChooser = () => createChooser({ data, look, texts, store: progress, portraits, layout });
   // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
   let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
@@ -109,7 +115,10 @@ function create(ctx: GameContext): GameInstance {
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
-    if (ahead.kind !== 'meadow' && ahead.trap) return words.traps[ahead.trap.kind]!;
+    if (ahead.kind !== 'meadow' && ahead.trap) {
+      const now = trapAhead(world);
+      return now ? texts.trapNow[now] : words.traps[ahead.trap.kind]!;
+    }
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 
@@ -195,7 +204,7 @@ function create(ctx: GameContext): GameInstance {
         splash: world.end?.cause === 'water',
         moved: world.best > 0,
         lanterns: world.tally.lanterns,
-        record: record > 0 && world.best > record ? words.record : null,
+        record: record > 0 && world.best > record ? texts.places[data.id] : null,
         opened,
         next: nextStep(),
       }),
@@ -225,7 +234,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   /** The column drawn there on the row of the hero. */
-  const columnAt = (x: number) => (solid && layout.wide ? solid.columnAt(x) : within(layout.flat, x, 0).x / CELL - 0.5);
+  const columnAt = (x: number) => (solid ? solid.columnAt(x) : within(layout.flat, x, 0).x / CELL - 0.5);
 
   function hop(direction: Direction): void {
     if (chooser) {
@@ -271,8 +280,8 @@ function create(ctx: GameContext): GameInstance {
       gesture = null;
       swipeHandled = true;
       if (pad) return;
-      const dx = event.x - x;
-      const dy = event.y - y;
+      const straight = [event.x - x, event.y - y] as const;
+      const [dx, dy] = solid && !chooser ? solid.unslant(...straight) : straight;
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
         else if (canChoose() && inside(layout.choose, x, y)) choose(true);
