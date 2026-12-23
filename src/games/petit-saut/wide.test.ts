@@ -9,23 +9,23 @@ import module from './index';
 import { FIELD_HEIGHT, layoutFor, PAD, padAt, padButton, UPRIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS } from './rules';
-import { BANK, halfWidth, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
+import { BANK, FOV, halfWidth, LONG_FOV, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
 import { WORLDS } from './worlds';
 
 /** The stage of a tablet of 1280 x 800, 1280 x 720 and 1024 x 768, then of a phone, held flat. */
 const STAGES = [[1256, 776], [1256, 696], [1000, 744], [616, 336]] as const;
 const TABLETS = STAGES.slice(0, 3);
 const shapeOf = ([width, height]: readonly [number, number]) => placeWide({ width, height }, module.meta.wide!.height).shape;
-const UP = uprightSight(VIEW.width, FIELD_HEIGHT);
 
 function open(options: Record<string, string> = {}, seed = 3) {
   progress.introduced = true;
   return module.create(createTestContext({ meta: module.meta, options, seed }));
 }
 
-it.each(STAGES)('shows as many rows ahead as a phone held upright, and no sooner what comes from the sides: %i x %i', (...stage) => {
-  const { width, height } = shapeOf(stage);
-  const sight = wideSight(width, height, rowsIn(UP).ahead, 106);
+it.each(STAGES.flatMap((stage) => [FOV, LONG_FOV].map((fov) => [...stage, fov] as const)))('shows as many rows ahead as a phone held upright, and no sooner what comes from the sides: %i x %i, %f', (across, down, fov) => {
+  const { width, height } = shapeOf([across, down]);
+  const UP = uprightSight(VIEW.width, FIELD_HEIGHT, fov);
+  const sight = wideSight(width, height, rowsIn(UP).ahead, 106, fov);
   const upright = rowsIn(UP);
   const wide = rowsIn(sight);
   expect(wide.ahead).toBeCloseTo(upright.ahead, 6);

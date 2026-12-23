@@ -64,12 +64,12 @@ export function poseHero(pose: Pose, hero: HeroId, moment: Moment): void {
   }
   const { spring } = STYLES[hero];
   if (air >= 0) {
-    pose.tall = 1 + spring * wave(air);
+    pose.tall = 1 + spring * 1.3 * wave(air);
     pose.wide = 1 / Math.sqrt(pose.tall);
     fly(pose, hero, air);
   } else if (landed < SQUASH) {
     const t = landed / SQUASH;
-    pose.tall = 1 - spring * 1.3 * Math.cos(t * Math.PI * 1.5) * (1 - t);
+    pose.tall = 1 - Math.min(0.46, spring * 1.9) * Math.cos(t * Math.PI * 1.5) * (1 - t);
     pose.wide = 1 / Math.sqrt(pose.tall);
   } else if (waited > PATIENCE) {
     const t = ((waited - PATIENCE) % EVERY) / GESTURE;
