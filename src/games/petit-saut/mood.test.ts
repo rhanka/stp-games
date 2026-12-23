@@ -17,7 +17,7 @@ function setUp() {
     let mood = 0;
     for (let i = 0; i < Math.round(seconds / STEP); i++) {
       world.time += STEP;
-      mood = step(STEP);
+      mood = step();
     }
     return mood;
   };
@@ -61,7 +61,7 @@ it('comes down for the breath after an effort, but not for the first rows', () =
   expect(go(20, 3)).toBeCloseTo(-0.2);
 });
 
-it('goes on as it was under a kite, and leaves a giant alone', () => {
+it('goes on as it was under a kite, and gives its drums to a giant until it is small again', () => {
   const { world, go, stay } = setUp();
   const before = go(20, 3);
   world.flight = {} as Flight;
@@ -69,5 +69,7 @@ it('goes on as it was under a kite, and leaves a giant alone', () => {
   world.flight = null;
   expect(go(36)).toBe(before); // the rows of the flight are no series
   world.giant = {} as Giant;
+  expect(stay(1)).toBeCloseTo(0.35);
+  world.giant = { leaving: true } as Giant;
   expect(stay(1)).toBe(0);
 });

@@ -68,7 +68,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const sound = findSound(plan(files));
   expect(sound).toHaveLength(1);
   const music = findMusic(plan(files));
-  expect(music.size).toBe(WORLD_IDS.length);
+  expect(music.size).toBe(WORLD_IDS.filter((id) => !id.endsWith('-calme')).length); // a calm version is in the file of the lively one
   const heard = [...sound, ...[...music.values()].flat()];
   expect(new Set(heard).size).toBe(heard.length);
   expect(heard.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);

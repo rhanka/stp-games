@@ -69,8 +69,6 @@ const STRAIGHT = 1.5;
 const NOTICE_TIME = 2.5;
 /** Seconds during which the help tells what has just been won. */
 const NEWS_TIME = 4;
-/** What a giant adds to the tension of the music. */
-const GIANT_TENSION = 0.35;
 
 function create(ctx: GameContext): GameInstance {
   const wanted = worldOf(ctx.options.monde);
@@ -137,10 +135,8 @@ function create(ctx: GameContext): GameInstance {
   const onCard = () => chooser !== null && chooser.page !== 'house';
   const written = signal(onCard());
   const best = signal(0);
-  /** A giant has the drums with it: the music rises with it, and comes down when it is small again. */
-  const drums = signal(giants);
-  /** What a series, a danger or a breath adds to it. */
-  const mood = signal(0);
+  /** What the moment adds to the tension of the music. */
+  const mood = signal(feel());
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
   let camera = 0;
@@ -324,8 +320,7 @@ function create(ctx: GameContext): GameInstance {
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
-    drums.value = world.giant !== null && !world.giant.leaving;
-    mood.value = feel(dt);
+    mood.value = feel();
     if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
     if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
@@ -340,7 +335,7 @@ function create(ctx: GameContext): GameInstance {
     written,
     // A calm round has a calmer version of the music of its world.
     place: world.pace === 'calme' ? `${data.id} calme` : data.id,
-    tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value + (drums.value ? GIANT_TENSION : 0)))),
+    tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value))),
     fit(shape) {
       layout = layoutFor(shape);
       solid?.fit(layout);
