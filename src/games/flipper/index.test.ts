@@ -93,7 +93,7 @@ describe('the options', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
     expect(labels('table')).toBeUndefined(); // one story is no choice
-    expect(meta).toMatchObject({ draft: true, fingers: 2 });
+    expect(meta).toMatchObject({ fingers: 2 });
     expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
     expect(meta.rules.at(-1)).toMatch(/touche V/);
   });

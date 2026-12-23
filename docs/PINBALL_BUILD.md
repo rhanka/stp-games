@@ -292,4 +292,4 @@ thing one talks about? Is the ball never lost from sight? Would the picture be h
 3. Two people who have never seen the game play it: a child and an adult who does not play. Change `LEVELS` only in the reference, with a new run of `check.mjs` and
    a new `trace.json`.
 4. Remove `draft`, add the picture for the catalogue, and open with Treasure Island alone if the others are not there: the option `table` hides itself while there is
-   only one choice.
+   only one choice. *Done with lot E; points 1 to 3 are still to do.*
