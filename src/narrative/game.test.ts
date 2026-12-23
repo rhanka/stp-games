@@ -334,3 +334,57 @@ it('finds under a finger the same thing in a wide box as in its own', async () =
   expect(touchedAt({ width: 433, height: 240, wide: true }, 230 * 1.203, 120 + (95 - 120) * 1.203)).toBe(true);
   expect(touchedAt({ width: 433, height: 240, wide: true }, 60, 200)).toBe(false);
 });
+
+it.each(['mur', 'porte', 'ecouter'])('tells a gesture in words, with a way on, when no file of the title has it: %s', async (id) => {
+  const wall = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
+  const moves = { mur: { kind: 'move', ...wall, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] }, porte: { kind: 'set', text: wall.text, right: { turns: 2 } }, ecouter: { kind: 'listen', text: wall.text, notes: ['long'] } };
+  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, gestures: {}, pictures: {}, scenario: changed({ bois: moves[id as keyof typeof moves] }) });
+  const { game } = await open({}, undefined, made);
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  await press(name('bois'));
+  expect(shown()).toContain('Vas-y.');
+  if (id === 'mur') expect(shown()).toContain('Un mur.');
+  expect(table.play.value.log).not.toContain('bois');
+  await press('Continuer');
+  expect(table.play.value.log).toContain('bois');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+});
+
+it('goes on without the gestures that a title promised and did not bring, and shows those that come under an open sheet', async () => {
+  let isThere = false;
+  const { turn, ...others } = gestures;
+  const bois = { kind: 'set', text: { fr: 'Vas-y.', en: 'Go.' }, right: { turns: 2 } };
+  const make = (id: string) => ({ ...narrativeGame({ meta: { id, learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: changed({ bois }) }), later: async () => {
+    if (!isThere) throw new Error('offline');
+    return {};
+  } });
+  const { game } = await open({}, undefined, make('avec'));
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  await press(name('bois'));
+  expect(shown()).toContain('Continuer');
+  isThere = true;
+  tell('avec/gestures', { turn });
+  table.bring();
+  await settle();
+  expect(shown()).toContain('Tourner');
+  render(null, root);
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { game: without } = await open({}, undefined, make('sans'));
+  await settle();
+  expect((without as typeof without & { table: Table }).table.lacks.value).toBe(false);
+  expect(quiet).toHaveBeenCalledOnce();
+  quiet.mockRestore();
+});
+
+it('tells what the taps leave with the plain control too', async () => {
+  const code = { kind: 'code', control: 'taps', weighs: { full: 9, of: { 'nb-lunes': 4, 'nb-coups': 3 } } };
+  const { game } = await open({}, undefined, narrativeGame({ meta: { id: 'essai', learning: '' }, gestures: {}, pictures: {}, scenario: changed({ code }) }));
+  const { table } = game as typeof game & { table: Table };
+  const step = SAMPLE.scenes.flatMap(({ steps = [] }) => steps).find((one) => one.id === 'code')!;
+  table.play.value = { ...table.play.value, log: [...table.play.value.log, 'cour', 'mur', 'cave', 'ecouter'], at: 'cave' };
+  table.sheet.value = { kind: 'ask', step };
+  await settle();
+  expect(shown()).toContain('9 t');
+});

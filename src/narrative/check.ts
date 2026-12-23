@@ -390,6 +390,7 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (step.ask) checkQuestion(step.id, step.ask, seen, errors);
   }
   for (const step of list(scenario.bag)) if (list(step.uses).length < 2) errors.push(`${step.id}: a step of the bag puts two things together`);
+  for (const step of list(scenario.bag)) if (gestureOf(scenario, step)) errors.push(`${step.id}: a step of the bag has no gesture, it is done as soon as the things are together`);
   checkStaging(scenario, steps, seen, errors);
   return steps;
 }

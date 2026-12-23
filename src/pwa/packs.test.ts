@@ -128,6 +128,8 @@ it('counts apart what a game shows later, which the page asks for by itself', ()
   expect(() => check(LIMITS.part + 1)).toThrow('b, later: 15001 bytes');
   const withGestures = { ...withLater, 'assets/hands-aaaaaaaa.js': chunk({ facadeModuleId: path.replace('later', 'laterGestures'), moduleIds: [path.replace('later', 'laterGestures')], imports: ['assets/index-aaaaaaaa.js'] }) };
   expect(findLaters(withGestures, ['b']).get('b, gestures later')).toEqual(['assets/hands-aaaaaaaa.js']);
+  const { 'assets/after-aaaaaaaa.js': _, ...alone } = withGestures;
+  expect(() => findLaters(alone, ['b'])).toThrow('laterGestures.ts without later.ts');
   const carried = { ...withLater, 'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: ['assets/after-aaaaaaaa.js'] } };
   expect(() => findLaters(carried, ['b'])).toThrow('What b shows later is loaded from the start');
   const merged = { ...withLater, 'assets/after-aaaaaaaa.js': { ...file, facadeModuleId: null } };

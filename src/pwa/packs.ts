@@ -201,6 +201,7 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
     const texts = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}&rest`));
     if (texts.length) found.set(`${id}, texts later`, texts);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
+    if (startOf(bundle, `${id}/laterGestures`) && !startOf(bundle, `${id}/later`)) throw new Error(`The game ${id} has laterGestures.ts without later.ts: the page would never ask for it`);
     for (const [file, name] of [['later', 'later'], ['laterGestures', 'gestures later']]) {
       const start = startOf(bundle, `${id}/${file}`);
       if (!start) {

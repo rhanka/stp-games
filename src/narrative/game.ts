@@ -57,6 +57,8 @@ export interface Table {
   readonly pictures: Title['pictures'];
   readonly icons: NonNullable<Title['icons']>;
   readonly gestures: Gestures;
+  /** One more each time that `gestures` has received some. */
+  readonly arrived: ReadonlySignal<number>;
   readonly play: Signal<Play>;
   readonly said: Signal<Said>;
   readonly sheet: Signal<Sheet | null>;
@@ -126,19 +128,28 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const pause = signal(play.peek().pause);
   const pictures = { ...title.pictures };
   const gestures = { ...title.gestures };
+  const arrived = signal(0);
   const later = signal<false | 'coming' | 'failed'>(false);
   const bring = async () => {
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
       if (cut) fill(scenario, toldOf(`${title.meta.id}/rest`));
-      if (title.hasMoreGestures) Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
-      const open = sheet.peek();
-      if (open?.kind === 'gesture') prepare(open.gesture);
       later.value = false;
     } catch {
       later.value = 'failed';
+      return;
     }
+    if (!title.hasMoreGestures) return;
+    try {
+      Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
+    } catch (error) {
+      console.error(error); // the story goes on: the plain controls, and the words of the others
+      return;
+    }
+    const open = sheet.peek();
+    if (open?.kind === 'gesture') prepare(open.gesture);
+    arrived.value++;
   };
   const cut = scenario.play?.cut;
   const waits = computed(() => (later.value !== false && cut?.some((id) => truths(play.value).has(id)) ? later.value : false));
@@ -218,7 +229,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
+    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
