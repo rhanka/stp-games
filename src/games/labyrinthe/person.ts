@@ -6,7 +6,7 @@
  * the one that follows in a single movement: two presses at most per decision. It keeps flowers for when a moth is near.
  */
 import { createRandom } from '../../core/random';
-import { lookAt } from './bot';
+import { lookAt, type Look } from './bot';
 import {
   ask, bfsDistances, cellIndex, createWorld, DELTA, DIRS, isOpen, LATE_TURN, OPPOSITE, queueDirection, stepWorld, walk,
   type Dir, type LevelId, type Maze, type MothKind, type Walker, type World,
@@ -38,7 +38,11 @@ const KEEP_FLOWER = 6;
 const NEED_FLOWER = 5;
 
 export interface Round { result: World['result']; seconds: number; wave: number; caught: MothKind[] }
-interface Plan { way: Dir; wait: number }
+export interface Plan { way: Dir; wait: number }
+/** Seconds from the look to the first press, and the least time between two presses. */
+type Hand = Pick<typeof PERSON, 'lag' | 'between'>;
+/** Someone slow, or a phone that is: one decision per second, and nearly half a second from the look to the press. */
+export const SLOW_PERSON: typeof PERSON = { ...PERSON, soonest: 0.9, latest: 1, lag: 0.45 };
 
 /** Where a walker stands between two centres: the one behind it, the one it goes to, and how far past the first it is. */
 function between(maze: Maze, { x: px, y: py, heading }: Walker): { behind: number; ahead: number; past: number } {
@@ -77,16 +81,20 @@ function pressAlong(maze: Maze, p: Walker, cells: readonly number[]): { way: Dir
 
 /**
  * The next presses, none when the way asked for is still the right one. `aim` is the light chosen last time, and `coming` the
- * press that the finger is already making. `caution` goes from 1, careful, to 0, heedless of the moths.
+ * press that the finger is already making. `caution` goes from 1, careful, to 0, heedless of the moths. `wait` of a press counts
+ * from the moment the finger can arrive. The browser script uses it too, with the pace of its machine and without the flowers.
  */
-function plan(world: World, aim: number, coming: Plan | null, caution: number): { presses: Plan[]; aim: number } {
-  const { maze, firefly: p, speed, moths, lights } = lookAt(world);
+export function plan(
+  look: Look, bonuses: readonly boolean[], aim: number, coming: Plan | null, caution: number, { lag, between: rest }: Hand = PERSON,
+): { presses: Plan[]; aim: number } {
+  const { maze, speed, moths, lights } = look;
+  const p = { ...look.firefly };
   const { cols } = maze;
   // Where it will be when the finger arrives.
-  walk(maze, p, speed * (coming?.wait ?? PERSON.lag));
+  walk(maze, p, speed * (coming?.wait ?? lag));
   if (coming) {
     ask(maze, p, coming.way);
-    walk(maze, p, speed * (PERSON.lag - coming.wait));
+    walk(maze, p, speed * (lag - coming.wait));
   }
   const step = (cell: number, dir: Dir) => cell + DELTA[dir].x + DELTA[dir].y * cols;
   const open = (cell: number, dir: Dir) => isOpen(maze, cell % cols, Math.floor(cell / cols), dir);
@@ -97,7 +105,7 @@ function plan(world: World, aim: number, coming: Plan | null, caution: number): 
   for (const moth of moths) {
     const cell = cellIndex(cols, Math.round(moth.x), Math.round(moth.y));
     if (here[cell] > PERSON.sight) continue;
-    const wait = Math.max(0, moth.wait - PERSON.lag);
+    const wait = Math.max(0, moth.wait - lag);
     if (wait === 0) threat ||= here[cell] <= 5;
     const dist = bfsDistances(maze, cell);
     for (let at = 0; at < taken.length; at++) taken[at] = Math.min(taken[at], wait + Math.max(0, dist[at] - 0.7) / moth.speed);
@@ -134,7 +142,7 @@ function plan(world: World, aim: number, coming: Plan | null, caution: number): 
       const left = DIRS.filter((dir) => open(cell, dir) && lights[step(cell, dir)]).length;
       // A light left alone costs a long way back: take it on the way.
       const worth = cost - (left === 0 ? 2 : 0) - (cell === aim ? 1.5 : 0)
-        + (world.bonuses[cell] ? (threat ? -NEED_FLOWER : KEEP_FLOWER) : 0);
+        + (bonuses[cell] ? (threat ? -NEED_FLOWER : KEEP_FLOWER) : 0);
       if (worth < value) [value, best] = [worth, cell];
     }
     for (const dir of DIRS) {
@@ -160,13 +168,13 @@ function plan(world: World, aim: number, coming: Plan | null, caution: number): 
     presses.push({ way: press.way, wait });
     walk(maze, p, press.cells);
     ask(maze, p, press.way);
-    walk(maze, p, PERSON.between * speed);
-    wait += PERSON.between;
+    walk(maze, p, rest * speed);
+    wait += rest;
   }
   return { presses, aim: goal };
 }
 
-export function playRound(seed: number, level: LevelId, most = 420): Round {
+export function playRound(seed: number, level: LevelId, most = 420, person = PERSON): Round {
   const world = createWorld(createRandom(seed), level);
   const hand = createRandom(seed * 77 + 5);
   const caught: MothKind[] = [];
@@ -179,16 +187,16 @@ export function playRound(seed: number, level: LevelId, most = 420): Round {
   for (; world.phase !== 'over' && seconds < most; seconds += STEP) {
     while (presses.length > 0 && presses[0].at <= seconds) queueDirection(world, presses.shift()!.way);
     if (seconds >= next && (world.phase === 'playing' || world.phase === 'ready')) {
-      next = seconds + PERSON.soonest + (PERSON.latest - PERSON.soonest) * hand();
+      next = seconds + person.soonest + (person.latest - person.soonest) * hand();
       // A press on its way cannot be taken back; a later one is thought over again.
-      presses = presses.filter(({ at }) => at < seconds + PERSON.lag);
+      presses = presses.filter(({ at }) => at < seconds + person.lag);
       const coming = presses.at(-1);
-      const thought = plan(world, aim, coming ? { way: coming.way, wait: coming.at - seconds } : null, Math.max(0.2, Math.min(1, 1.5 - (seconds - since) / (2 * PERSON.patience))));
+      const thought = plan(lookAt(world), world.bonuses, aim, coming ? { way: coming.way, wait: coming.at - seconds } : null, Math.max(0.2, Math.min(1, 1.5 - (seconds - since) / (2 * PERSON.patience))), person);
       aim = thought.aim;
       const wrong = hand() < PERSON.mistakes;
       const slip = DIRS[Math.floor(hand() * DIRS.length)];
       const stray = PERSON.stray * 2 * (hand() - 0.5);
-      const at = seconds + PERSON.lag;
+      const at = seconds + person.lag;
       if (wrong) {
         if (hand() < 0.5) presses.push({ at, way: slip });
       } else if (thought.presses.length > 0) for (const { way, wait } of thought.presses) presses.push({ at: at + Math.max(0, wait + stray), way });

@@ -3,7 +3,7 @@
  *
  * `decide` searches the shortest row of wishes, one per look, that leads to a light, with the real walk of the rules and
  * around the moths. It holds nothing between two looks, so a late look or a lost touch costs a detour, never the round.
- * It serves the unit tests, the win rates and the browser script.
+ * It serves the unit tests; the browser script and the win rates use the robot of `person.ts`.
  */
 import {
   ask, bfsDistances, cellIndex, DELTA, DIRS, isOpen, mothSpeed, OPPOSITE, playerSpeed, walk, type Dir, type Maze, type Walker, type World,
