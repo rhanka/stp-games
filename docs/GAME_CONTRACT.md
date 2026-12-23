@@ -49,7 +49,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
-  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts; see LOADING.md
+  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -81,6 +81,8 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
+  rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
 export interface GameContext {

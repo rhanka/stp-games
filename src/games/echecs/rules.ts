@@ -382,7 +382,7 @@ export interface PlayedMove {
 
 /** A game in progress: the position, its history, and the end of game rules that depend on it. */
 export class Match {
-  readonly position: Position;
+  position: Position;
   readonly history: PlayedMove[] = [];
   legal: Move[] = [];
   ending: Ending | null = null;
@@ -392,6 +392,14 @@ export class Match {
   constructor(fen: string = START) {
     this.position = Position.fromFen(fen);
     this.keys.push(this.position.key());
+    this.refresh();
+  }
+
+  /** Another position, as a new game from there. */
+  restart(fen: string): void {
+    this.position = Position.fromFen(fen);
+    this.history.length = 0;
+    this.keys.splice(0, Infinity, this.position.key());
     this.refresh();
   }
 

@@ -18,7 +18,7 @@ const camp = (side: Side): string => (side === WHITE ? 'Blancs' : 'Noirs');
 
 export const fr = {
   title: 'Échecs',
-  summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur.',
+  summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur, ou apprends en cinq leçons.',
   learning: 'Anticiper, comparer plusieurs coups avant de choisir et tenir compte des intentions de l’autre.',
   rules: [
     'Touche une pièce, puis une case marquée : un point pour avancer, un anneau pour prendre. Tu peux aussi faire glisser la pièce.',
@@ -31,10 +31,14 @@ export const fr = {
     'Prise en passant : un pion qui vient d’avancer de deux cases peut être pris comme s’il n’avait avancé que d’une.',
     'Un pion arrivé au bout devient une dame, une tour, un fou ou un cavalier, au choix.',
     'Partie nulle : pat, position répétée trois fois, cinquante coups sans prise ni coup de pion, ou trop peu de pièces pour faire mat.',
+    'Dans Apprendre, chaque leçon montre une idée, puis te la fait trouver sur d’autres positions. Elle reprend là où tu l’as laissée.',
     'Le bouton Annuler enlève le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
   ] as Words[],
-  opponent: { label: 'Adversaire', computer: 'L’ordinateur', two: 'Deux joueurs' },
-  level: { label: 'Niveau de l’ordinateur', easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
+  opponent: { label: 'Adversaire', computer: 'Ordinateur', two: 'Deux joueurs' },
+  level: { label: 'Échelon : 1 pour débuter' },
+  learn: { mode: 'Apprendre', lesson: 'Leçon', next: 'Continuer' },
+  /** In the order of the path. The rest of what the school says is loaded with it: stories/school.ts. */
+  lessons: { tour: 'La tour', parer: 'Parer l’échec', couloir: 'Le couloir', echelle: 'Deux tours', fourchette: 'La fourchette' },
   side: { label: 'Tes pièces', white: 'Blancs (commencent)', black: 'Noirs', chance: 'Au hasard' },
   board: { label: 'Plateau', still: 'Fixe', turns: 'Tourne à chaque coup' },
   view: 'Vue',
@@ -98,7 +102,7 @@ const colour = (side: Side): string => (side === WHITE ? 'White' : 'Black');
 
 export const en: typeof fr = {
   title: 'Chess',
-  summary: 'Checkmate the other king, against a friend or against the computer.',
+  summary: 'Checkmate the other king, against a friend or the computer, or learn in five lessons.',
   learning: 'Thinking ahead, comparing several moves before choosing, and working out what the other player is planning.',
   rules: [
     'Tap a piece, then a marked square: a dot to move there, a ring to capture. You can also drag the piece.',
@@ -111,10 +115,13 @@ export const en: typeof fr = {
     'En passant: a pawn that has just moved two squares can be captured as if it had moved only one.',
     'A pawn that reaches the far end becomes a queen, a rook, a bishop or a knight. You choose.',
     'Draw: stalemate, the same position three times, fifty moves with no capture and no pawn move, or too few pieces left for a checkmate.',
+    'In Learn, each lesson shows an idea, then lets you find it in other positions. It starts again where you left it.',
     'The Undo button takes back the last move. Against the computer, it takes back your last move and the reply.',
   ],
-  opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players' },
-  level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  opponent: { label: 'Opponent', computer: 'Computer', two: 'Two players' },
+  level: { label: 'Rung: 1 for beginners' },
+  learn: { mode: 'Learn', lesson: 'Lesson', next: 'Continue' },
+  lessons: { tour: 'The rook', parer: 'Stop the check', couloir: 'The back rank', echelle: 'Two rooks', fourchette: 'The fork' },
   side: { label: 'Your pieces', white: 'White (plays first)', black: 'Black', chance: 'Surprise me' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
   view: 'View',
@@ -171,6 +178,7 @@ export const en: typeof fr = {
 };
 
 export const texts = spoken({ fr, en });
+export const lessonNames = texts.lessons;
 
 export const pieceName = (piece: number): string => texts.pieces[kindOf(piece)];
 /** Labels of the promotion choices. */
