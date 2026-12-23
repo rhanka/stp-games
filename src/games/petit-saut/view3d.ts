@@ -18,7 +18,7 @@ import { drawSpeck, isTrail, weighShock } from './effects';
 import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, type Layout, SIDES, UPRIGHT, VIEW } from './layout';
-import { BANK, fogIn, FOV, halfWidth, LONG_FOV, MIDDLE, rowsIn, type Sight, uprightSight, wideSight } from './sight';
+import { BANK, fogIn, halfWidth, LONG_FOV, MIDDLE, rowsIn, type Sight, uprightSight, wideSight } from './sight';
 import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';

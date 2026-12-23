@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { luminance, vivify } from './color';
+import { luminance } from './color';
+import { vivify } from './vivify';
 
 it('puts more colour in a colour, and none in a grey', () => {
   const [red, green, blue, alpha] = vivify([0.6, 0.4, 0.4, 0.5], 0.5);

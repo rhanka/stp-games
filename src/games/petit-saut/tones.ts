@@ -2,8 +2,9 @@
  * The colours of a world for one theme, mixed once. A world has its own light, so its colours are its own: the theme gives
  * the texts and the buttons, and the dark theme lowers the light of the ground and of the sky.
  */
-import { mix, vivify, withAlpha } from '../../gl/color';
+import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
+import { vivify } from '../../gl/vivify';
 import { type Paint, readPaint } from './art/model';
 import type { SpeckColors } from './effects';
 import { COMMON_PAINT } from './worlds/shared';
