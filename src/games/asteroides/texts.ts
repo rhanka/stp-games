@@ -1,4 +1,5 @@
 /** Every text of the game. The statuses fit on one line at 360 px: 38 characters at most. Helps have 60 at most. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Way } from './controls';
 import type { Surprise } from './rules';
@@ -205,3 +206,5 @@ export const en: Texts = {
   lost: (sector, crystals) => `You reached sector ${sector}, with ${crystalsOf(crystals)} at the lighthouse. Taisson mends the hull.`,
   finished: (sector, crystals) => `A ride to sector ${sector}, with ${crystalsOf(crystals)} at the lighthouse.`,
 };
+
+export const texts = spoken({ fr, en });

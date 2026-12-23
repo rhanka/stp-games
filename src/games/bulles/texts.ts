@@ -1,4 +1,5 @@
 /** Every text of the game, twice, with the same keys. French is in use. A status has 45 characters at most and a tip 55, for the shell. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Difficulty, Failure, Mode } from './rules';
 
@@ -239,3 +240,5 @@ export const en: Texts = {
     { text: 'Shoot at the crabs: then the tide rises.', keys: 'Press Enter: then the tide rises.' },
   ],
 };
+
+export const texts = spoken({ fr, en });

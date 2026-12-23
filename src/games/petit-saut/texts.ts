@@ -1,4 +1,5 @@
 /** Every text of the game, except those of a world, which are in its own file. A status has 38 characters at most: one line at 360 px. */
+import { spoken } from '../../core/i18n';
 import type { Idea } from './chapters';
 import type { HeroId } from './heroes';
 import type { HatId, Reward, RewardType, ThingId, TrailId } from './path';
@@ -319,3 +320,5 @@ export const en: Texts = {
     next && `${next}.`,
   ].filter(Boolean).join(' '),
 };
+
+export const texts = spoken({ fr, en });

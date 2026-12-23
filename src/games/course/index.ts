@@ -8,7 +8,7 @@ import { createHud, isDriving } from './hud';
 import { VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, PILOTS, type PilotId, type Race, type RaceEvent, stepRace } from './rules';
 import { createSounds } from './sounds';
-import { fr as texts } from './texts';
+import { texts } from './texts';
 import { TRACK_IDS, type TrackId } from './tracks';
 import { createView } from './view';
 import { createView3D } from './view3d';
