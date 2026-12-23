@@ -228,7 +228,8 @@ The owner decided it on 23 December 2026: an escape game lasts from 15 to 90 min
   written before the player pays it, and the minutes are shown when they are added. Once a step has reached `most`, no price is written any more.
 - **The same mistake counts once.** A touch that tries nothing, a locked step, a part of the right things and an answer while a clue is missing cost nothing.
 - **To try everything is never the short way.** With the clock, a new wrong answer that costs no minute makes the player wait 20 seconds before the next one: past `most`, or from
-  the fourth one while a clue is missing. The button says how long, and the clock runs. The 216 ways to set a padlock would take more than an hour.
+  the fourth one while a clue is missing. The button says how long, and the clock runs. The wait and the
+  answers already tried are in the saved position. The 216 ways to set a padlock would take more than an hour.
 - At the end: time, penalties, hints and a rank. Comet: within 60 % of the length, without a paid hint. Compass: within the length. Lantern: within one and a half
   times. Anchor: everybody else who finished. A scenario with `clock.end` says its own sentence instead. The best result stays on the device.
 - Without the clock, the game is the same and nothing costs anything.
