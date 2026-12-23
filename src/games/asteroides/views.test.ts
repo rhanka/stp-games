@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createRecordingRenderer, STEP, testTheme } from '../../core/testing';
+import { createRecordingRenderer, createTestContext, STEP, testTheme } from '../../core/testing';
+import type { Renderer } from '../../gl/types';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import type { MutableVec3 } from '../../gl3d/types';
+import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { createRandom } from '../../core/random';
 import { createEffects, type Effects } from './effects';
 import { createEye, sceneX, sceneZ } from './eye';
 import { BUTTON, FLAT, GAUGE, VIEW } from './layout';
-import { eachCopy, eachPassage, NOTICE, type Passage } from './passage';
-import { playRobot } from './robot';
+import { copyX, copyY, createPassages, findCopies, findPassages, NOTICE, type Passage } from './passage';
+import module from './index';
+import { playByFinger, playRobot } from './robot';
 import { createGame, createHelm, DEPTH, type Game, type Side, WIDTH } from './rules';
 import type { Level, Trip } from './sectors';
 import { createView, type View } from './view';
@@ -116,6 +118,49 @@ describe('2D view', () => {
   });
 });
 
+describe.each(['2d', '3d'])('a frame in %s', (vue) => {
+  it('gives no new object to the renderers: colours, styles and points are used again', () => {
+    const known = new Set<object>();
+    let fresh = 0;
+    let calls = 0;
+    const look = (...args: unknown[]) => {
+      calls++;
+      for (const arg of args) {
+        if (typeof arg !== 'object' || arg === null || known.has(arg)) continue;
+        known.add(arg);
+        fresh++;
+      }
+    };
+    const names = ['clear', 'rect', 'circle', 'line', 'poly', 'text', 'begin', 'push', 'pop', 'translate', 'rotateX', 'rotateY', 'rotateZ', 'scale', 'box', 'cylinder', 'cone', 'sphere', 'shadow'];
+    const r = { theme: testTheme, ...VIEW, reducedMotion: false, ...Object.fromEntries(names.map((name) => [name, look])), measureText: (...args: unknown[]) => (look(...args), 40) } as unknown as Renderer & Renderer3D;
+    /** The whole trip, with every kind of comet, the smuggler and throws. */
+    const play = (seed: number) => {
+      const game = module.create(createTestContext({ meta: module.meta, seed, options: { vue, niveau: 'facile', voyage: 'large', pilotage: 'doigt' } }));
+      let step = 0;
+      playByFinger({
+        seed, level: 'facile', trip: 'large', vue: vue as '2d' | '3d',
+        real: {
+          input: (event) => game.input(event),
+          tick() {
+            if (!game.outcome.value) game.update(STEP);
+            if (step++ % 20 !== 0) return;
+            game.render3d?.(r);
+            game.render(r);
+          },
+        },
+      });
+      expect(game.outcome.value?.result).toBe('won');
+    };
+    play(1);
+    const [first, drawn] = [fresh, calls];
+    play(2);
+    expect(calls).toBeGreaterThan(drawn * 1.3);
+    // A round has its own palette and overlay. Nothing depends on the number of frames, thousands of them here.
+    expect(fresh - first).toBeLessThan(90);
+    expect(known.size).toBe(fresh);
+  }, 60_000);
+});
+
 it('tells the points of a whole row in one label', () => {
   const game = createGame({ random: createRandom(1), level: 'facile', trip: 'proche' });
   const fx = createEffects(game);
@@ -128,9 +173,9 @@ it('tells the points of a whole row in one label', () => {
 
 describe('passage', () => {
   const tellAll = (game: Game) => {
-    const told: Passage[] = [];
-    eachPassage(game, (passage) => told.push({ ...passage }));
-    return told;
+    const found = createPassages();
+    findPassages(game, found);
+    return found.items.slice(0, found.count);
   };
   const cases: [Side, Side, number, number, number, number][] = [
     ['left', 'right', 0.5, 8, -2, 0], ['right', 'left', WIDTH - 0.5, 8, 2, 0], ['top', 'bottom', 5, 0.5, 0, -2], ['bottom', 'top', 5, DEPTH - 0.5, 0, 2],
@@ -173,9 +218,8 @@ describe('passage', () => {
 
   it('shows both halves of what crosses an edge, and four of them in a corner', () => {
     const at = (x: number, y: number) => {
-      const copies: number[][] = [];
-      eachCopy(x, y, 1, (cx, cy) => copies.push([cx, cy]));
-      return copies;
+      const count = findCopies(x, y, 1);
+      return Array.from({ length: count }, (_, i) => [copyX[i], copyY[i]]);
     };
     expect(at(5, 8)).toEqual([[5, 8]]);
     expect(at(0.5, 8)).toEqual([[0.5, 8], [10.5, 8]]);

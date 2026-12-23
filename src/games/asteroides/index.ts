@@ -16,11 +16,17 @@ import { createView3D } from './view3d';
 const choices = <T extends string>(labels: Record<T, string>) => (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
 const point: MutableVec3 = [0, 0, 0];
-const shown3D = (camera: Camera, x: number, y: number): Point => {
+const shown3D = (camera: Camera, x: number, y: number, to: Point = { x: 0, y: 0 }): Point => {
   project(camera, sceneX(x), 0, sceneZ(y), point);
-  return { x: point[0], y: point[1] };
+  to.x = point[0];
+  to.y = point[1];
+  return to;
 };
-const shown2D = (x: number, y: number): Point => ({ x: flatX(x), y: flatY(y) });
+const shown2D = (x: number, y: number, to: Point = { x: 0, y: 0 }): Point => {
+  to.x = flatX(x);
+  to.y = flatY(y);
+  return to;
+};
 
 /** What each step points at, in metres of the field. */
 const AIMS: Record<LessonId, Point | null> = {
@@ -105,15 +111,19 @@ function create(ctx: GameContext): GameInstance {
     locate: (x, y) => (solid ? locate3D(solid.camera, x, y) : locate2D(x, y)),
     onButton: (x, y) => inside(BUTTON, x, y),
   });
-  const show = (x: number, y: number) => (solid ? shown3D(solid.camera, x, y) : shown2D(x, y));
+  const place: Point = { x: 0, y: 0 };
+  const show = (x: number, y: number) => (solid ? shown3D(solid.camera, x, y, place) : shown2D(x, y, place));
 
   const status = signal('');
   const hint = signal('');
   const score = signal(0);
   const outcome = signal<Outcome | null>(null);
   let notice = 0;
+  /** What the sector says, written again only when a crystal arrives or when another sector opens. */
+  const told = { index: -1, brought: -1, name: '', lesson: '', progress: '' };
 
   const listen = () => {
+    if (game.events.length === 0) return;
     for (const event of game.events) {
       fx.hear(event);
       ctx.did?.(event.type);
@@ -128,11 +138,14 @@ function create(ctx: GameContext): GameInstance {
     listen();
     score.value = game.score;
     const { phase, sector } = game;
-    const [name, lesson] = texts.sectors[sector.id];
+    if (told.index !== game.index || told.brought !== game.brought) {
+      const [name, lesson] = texts.sectors[sector.id];
+      Object.assign(told, { index: game.index, brought: game.brought, lesson, name: texts.sector(name, game.index + 1), progress: texts.progress(game.brought, sector.goal) });
+    }
     if (phase === 'ready') notice = 0;
     // Each sector says its lesson before it starts, then leaves the player alone.
-    hint.value = phase === 'ready' ? lesson : '';
-    if (notice === 0) status.value = phase === 'ready' ? texts.sector(name, game.index + 1) : texts.progress(game.brought, sector.goal);
+    hint.value = phase === 'ready' ? told.lesson : '';
+    if (notice === 0) status.value = phase === 'ready' ? told.name : told.progress;
     if (isOver(game)) outcome.value = conclude(game);
   };
   sync();

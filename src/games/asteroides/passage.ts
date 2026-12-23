@@ -13,34 +13,69 @@ export interface Passage {
   what: 'ship' | 'comet' | 'arrival';
 }
 
-function leaves(body: Pick<Body, 'x' | 'y' | 'vx' | 'vy'>, radius: number, what: Passage['what'], tell: (passage: Passage) => void) {
-  const look = (gap: number, speed: number, side: Side, at: number) => {
-    // Its front edge counts: a large comet comes out before its middle does.
-    if (speed > 0.15 && gap < NOTICE + radius) tell({ side, at, strength: Math.min(1, 1 - (gap - radius) / NOTICE), what });
-  };
-  look(body.x, -body.vx, 'right', body.y);
-  look(WIDTH - body.x, body.vx, 'left', body.y);
-  look(body.y, -body.vy, 'bottom', body.x);
-  look(DEPTH - body.y, body.vy, 'top', body.x);
+/** Filled again on each frame, with the same objects: only the first `count` are of this frame. */
+export interface Passages { count: number; readonly items: Passage[] }
+export const createPassages = (): Passages => ({ count: 0, items: [] });
+
+function add(found: Passages, side: Side, at: number, strength: number, what: Passage['what']) {
+  if (found.count === found.items.length) found.items.push({ side, at, strength, what });
+  const passage = found.items[found.count++];
+  passage.side = side;
+  passage.at = at;
+  passage.strength = strength;
+  passage.what = what;
 }
 
-/** Calls `tell` for each place where something is about to come in. */
-export function eachPassage(game: Game, tell: (passage: Passage) => void): void {
+function look(found: Passages, gap: number, speed: number, radius: number, side: Side, at: number, what: Passage['what']) {
+  // Its front edge counts: a large comet comes out before its middle does.
+  if (speed > 0.15 && gap < NOTICE + radius) add(found, side, at, Math.min(1, 1 - (gap - radius) / NOTICE), what);
+}
+
+function leaves(found: Passages, body: Pick<Body, 'x' | 'y' | 'vx' | 'vy'>, radius: number, what: Passage['what']) {
+  look(found, body.x, -body.vx, radius, 'right', body.y, what);
+  look(found, WIDTH - body.x, body.vx, radius, 'left', body.y, what);
+  look(found, body.y, -body.vy, radius, 'bottom', body.x, what);
+  look(found, DEPTH - body.y, body.vy, radius, 'top', body.x, what);
+}
+
+/** Finds each place where something is about to come in. */
+export function findPassages(game: Game, found: Passages): void {
+  found.count = 0;
   if (game.phase !== 'play') return;
-  leaves(game.ship, SHIP_RADIUS, 'ship', tell);
-  for (const comet of game.comets) if (!comet.entering) leaves(comet, radiusOf(comet), 'comet', tell);
-  for (const { side, at, time } of game.arrivals) if (time < ANNOUNCE) tell({ side, at, strength: 1 - Math.max(0, time) / ANNOUNCE, what: 'arrival' });
+  const { ship, comets, arrivals } = game;
+  leaves(found, ship, SHIP_RADIUS, 'ship');
+  for (let i = 0; i < comets.length; i++) if (!comets[i].entering) leaves(found, comets[i], radiusOf(comets[i]), 'comet');
+  for (let i = 0; i < arrivals.length; i++) {
+    const { side, at, time } = arrivals[i];
+    if (time < ANNOUNCE) add(found, side, at, 1 - Math.max(0, time) / ANNOUNCE, 'arrival');
+  }
 }
 
-/** Calls `draw` where a body of this radius is seen: itself, and its other halves over the edges that it crosses. */
-export function eachCopy(x: number, y: number, radius: number, draw: (x: number, y: number) => void, direct = false): void {
-  draw(x, y);
-  if (direct) return;
+/** Places written by `findCopies`. */
+export const copyX = [0.5, 0.5, 0.5, 0.5];
+export const copyY = [0.5, 0.5, 0.5, 0.5];
+
+/** Finds where a body of this radius is seen: itself, and its other halves over the edges that it crosses. Returns their number. */
+export function findCopies(x: number, y: number, radius: number, direct = false): number {
+  copyX[0] = x;
+  copyY[0] = y;
+  if (direct) return 1;
   const dx = x < radius ? WIDTH : x > WIDTH - radius ? -WIDTH : 0;
   const dy = y < radius ? DEPTH : y > DEPTH - radius ? -DEPTH : 0;
-  if (dx) draw(x + dx, y);
-  if (dy) draw(x, y + dy);
-  if (dx && dy) draw(x + dx, y + dy);
+  let count = 1;
+  if (dx) {
+    copyX[count] = x + dx;
+    copyY[count++] = y;
+  }
+  if (dy) {
+    copyX[count] = x;
+    copyY[count++] = y + dy;
+  }
+  if (dx && dy) {
+    copyX[count] = x + dx;
+    copyY[count++] = y + dy;
+  }
+  return count;
 }
 
 /** True when a comet is about to touch the tug: its ring then changes, before the shock. */

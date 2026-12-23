@@ -11,9 +11,9 @@ import { type Effects, waveRadius } from './effects';
 import { createEye, POSE, sceneX, sceneZ } from './eye';
 import { VIEW } from './layout';
 import { type CometColors, createPaletteCache, own, type Palette } from './palette';
-import { eachCopy, eachPassage, type Passage, threatens } from './passage';
+import { copyX, copyY, createPassages, findCopies, findPassages, type Passage, type Passages, threatens } from './passage';
 import {
-  type Comet, DEPTH, type Game, type Helm, LIGHTHOUSE_REACH, type Point, RADII, radiusOf, type Side, WIDTH,
+  type Comet, DEPTH, type Game, gateX, gateY, type Helm, isCrystal, LIGHTHOUSE_REACH, type Point, RADII, radiusOf, type Side, WIDTH,
 } from './rules';
 import type { CometKind, Size } from './sectors';
 
@@ -64,6 +64,8 @@ export function createView3D(game: Game, fx: Effects): View3D {
   /** Light of each buoy, side by side, from 0 to 1. Written again on each frame. */
   const lights = SIDES.map((side) => new Float32Array(lengthOf(side) + 1));
 
+  const passages = createPassages();
+
   const place = () => camera.moveTo(sway + fx.nudge.x, 0, POSE.z + fx.nudge.y);
   return {
     camera,
@@ -85,25 +87,26 @@ export function createView3D(game: Game, fx: Effects): View3D {
       r3.begin(camera, look);
       drawSky(r3, p, scenery, time);
       drawRings(r3, p, scenery, time);
-      drawEdges(r3, p, game, fx, lights, still);
+      drawEdges(r3, p, game, fx, passages, lights, still);
       drawLighthouse(r3, p, game, time);
       for (let i = 0; i < game.comets.length; i++) drawComet(r3, p, game, game.comets[i], time);
       for (let i = 0; i < game.crystals.length; i++) {
         const { id, x, y, life, wait } = game.crystals[i];
         // The last seconds before it melts: it shrinks.
         const size = Math.min(1, 0.35 + life / 5) * (wait > 0.2 ? 0.7 : 1);
-        eachCopy(x, y, 0.4, (cx, cy) => drawCrystal(r3, p, cx, cy, id, size, time));
+        for (let k = findCopies(x, y, 0.4) - 1; k >= 0; k--) drawCrystal(r3, p, copyX[k], copyY[k], id, size, time);
       }
       drawLine(r3, p, game, time);
-      for (const { id, what, kind, x, y } of game.thrown) {
+      for (let i = 0; i < game.thrown.length; i++) {
+        const { id, what, kind, x, y } = game.thrown[i];
         if (what === 'crystal') drawCrystal(r3, p, x, y, id, 1, time * 3);
         else drawRock(r3, p.comets[kind], p, kind, 1, 1, x, 0, y, id, time * 4);
       }
-      for (const { x, y, angle } of game.shots) drawShot(r3, p, x, y, angle);
+      for (let i = 0; i < game.shots.length; i++) drawShot(r3, p, game.shots[i].x, game.shots[i].y, game.shots[i].angle);
       if (game.smuggler) drawSmuggler(r3, p, game, time);
       if (game.phase === 'ready') drawAim(r3, p, game.ship, game.ship.angle, time);
       if (helm.goal && game.phase === 'play') drawGoal(r3, p, game.ship, helm.goal, time);
-      eachCopy(game.ship.x, game.ship.y, 0.7, (x, y) => drawTug(r3, p, game, fx, x, y, still));
+      for (let k = findCopies(game.ship.x, game.ship.y, 0.7) - 1; k >= 0; k--) drawTug(r3, p, game, fx, copyX[k], copyY[k], still);
       if (!still) drawEffects(r3, p, fx);
     },
   };
@@ -228,22 +231,21 @@ function drawCircle(r3: Renderer3D, radius: number, count: number, share: number
   }
 }
 
-/** Distance along a side, from its first buoy, to a place of the scene. */
-const onSide = (side: Side, at: number): Point =>
-  (side === 'top' ? { x: at, y: 0 } : side === 'bottom' ? { x: at, y: DEPTH } : { x: side === 'left' ? 0 : WIDTH, y: at });
 const INWARD: Record<Side, number> = { top: Math.PI, right: Math.PI / 2, bottom: 0, left: -Math.PI / 2 };
 
-function drawEdges(r3: Renderer3D, p: Palette, game: Game, fx: Effects, lights: readonly Float32Array[], still: boolean): void {
-  for (const light of lights) light.fill(0);
-  const shine = (side: Side, at: number, strength: number, width: number) => {
-    const light = lights[SIDES.indexOf(side)];
-    for (let i = 0; i < light.length; i++) light[i] = Math.max(light[i], strength * Math.max(0, 1 - Math.abs(i - at) / width));
-  };
-  eachPassage(game, (passage) => {
-    shine(passage.side, passage.at, passage.strength, passage.what === 'ship' ? 2.4 : 1.8);
+function shine(light: Float32Array, at: number, strength: number, width: number) {
+  for (let i = 0; i < light.length; i++) light[i] = Math.max(light[i], strength * Math.max(0, 1 - Math.abs(i - at) / width));
+}
+
+function drawEdges(r3: Renderer3D, p: Palette, game: Game, fx: Effects, passages: Passages, lights: readonly Float32Array[], still: boolean): void {
+  for (let i = 0; i < lights.length; i++) lights[i].fill(0);
+  findPassages(game, passages);
+  for (let i = 0; i < passages.count; i++) {
+    const passage = passages.items[i];
+    shine(lights[SIDES.indexOf(passage.side)], passage.at, passage.strength, passage.what === 'ship' ? 2.4 : 1.8);
     if (passage.what !== 'comet') drawGate(r3, p, passage, still ? 0 : fx.clock);
-  });
-  if (fx.edge && !still) shine(fx.edge.side, fx.edge.at, fx.edge.left, 3.5);
+  }
+  if (fx.edge && !still) shine(lights[SIDES.indexOf(fx.edge.side)], fx.edge.at, fx.edge.left, 3.5);
 
   for (let s = 0; s < SIDES.length; s++) {
     const side = SIDES[s];
@@ -251,27 +253,25 @@ function drawEdges(r3: Renderer3D, p: Palette, game: Game, fx: Effects, lights: 
     const across = side === 'top' || side === 'bottom';
     for (let i = 0; i < light.length; i++) {
       if (!across && (i === 0 || i === light.length - 1)) continue; // the corners belong to the other sides
-      const { x, y } = onSide(side, i);
       const lit = light[i];
       const size = 0.11 + lit * 0.12;
       r3.push();
-      r3.translate(sceneX(x), 0, sceneZ(y));
+      r3.translate(sceneX(gateX(side, i)), 0, sceneZ(gateY(side, i)));
       r3.rotateY(Math.PI / 4);
       r3.box(0, lit * 0.15, 0, size, size + lit * 0.5, size, lit > 0.15 ? p.lit : p.buoy);
       r3.pop();
     }
-    const { x, y } = onSide(side, lengthOf(side) / 2);
-    r3.box(sceneX(x), 0, sceneZ(y), across ? WIDTH : 0.035, 0.02, across ? 0.035 : DEPTH, p.buoy);
+    const middle = lengthOf(side) / 2;
+    r3.box(sceneX(gateX(side, middle)), 0, sceneZ(gateY(side, middle)), across ? WIDTH : 0.035, 0.02, across ? 0.035 : DEPTH, p.buoy);
   }
 }
 
 /** Two chevrons that point into the field: for the tug, or for a comet that comes for the first time. */
 function drawGate(r3: Renderer3D, p: Palette, { side, at, strength, what }: Passage, time: number): void {
-  const { x, y } = onSide(side, at);
   const color = what === 'ship' ? p.aim : p.warn;
   const beat = what === 'arrival' ? 0.12 * Math.sin(time * 7) : 0;
   r3.push();
-  r3.translate(sceneX(x), 0.05, sceneZ(y));
+  r3.translate(sceneX(gateX(side, at)), 0.05, sceneZ(gateY(side, at)));
   r3.rotateY(INWARD[side]);
   for (let i = 0; i < 2; i++) {
     for (let hand = -1; hand <= 1; hand += 2) {
@@ -289,7 +289,7 @@ function drawLighthouse(r3: Renderer3D, p: Palette, game: Game, time: number): v
   const { lighthouse, phase, line } = game;
   const x = sceneX(lighthouse.x);
   const z = sceneZ(lighthouse.y);
-  const waited = line.some(({ what }) => what === 'crystal');
+  const waited = line.some(isCrystal);
   const party = phase === 'clear' || phase === 'winning';
   r3.push();
   r3.translate(x, 0, z);
@@ -339,7 +339,9 @@ function drawComet(r3: Renderer3D, p: Palette, game: Game, comet: Comet, time: n
   const colors = p.comets[kind];
   const warned = game.phase === 'play' && threatens(game, comet);
   const speed = Math.hypot(vx, vy);
-  eachCopy(x, y, radius + 0.35, (cx, cy) => {
+  for (let k = findCopies(x, y, radius + 0.35, entering) - 1; k >= 0; k--) {
+    const cx = copyX[k];
+    const cy = copyY[k];
     const sx = sceneX(cx);
     const sz = sceneZ(cy);
     r3.shadow(sx + SHADOW_X, FLOOR + 0.02, sz + SHADOW_Z, radius * 2.3, radius * 2.3);
@@ -358,7 +360,7 @@ function drawComet(r3: Renderer3D, p: Palette, game: Game, comet: Comet, time: n
     }
     r3.pop();
     drawRock(r3, colors, p, kind, size, hits, cx, 0, cy, id, time, calm > 0 ? 0.9 : 1);
-  }, entering);
+  }
 }
 
 /** One comet by itself: ice has facets, clay is made of lumps, a hollow one shows its opening and the light inside. */
@@ -465,9 +467,11 @@ function drawLine(r3: Renderer3D, p: Palette, game: Game, time: number): void {
       r3.pop();
     }
     if (link.what === 'crystal') {
-      eachCopy(link.x, link.y, 0.4, (cx, cy) => drawCrystal(r3, p, cx, cy, link.id, 0.95, time));
+      for (let k = findCopies(link.x, link.y, 0.4) - 1; k >= 0; k--) drawCrystal(r3, p, copyX[k], copyY[k], link.id, 0.95, time);
     } else {
-      eachCopy(link.x, link.y, 0.6, (cx, cy) => {
+      for (let copy = findCopies(link.x, link.y, 0.6) - 1; copy >= 0; copy--) {
+        const cx = copyX[copy];
+        const cy = copyY[copy];
         r3.shadow(sceneX(cx) + SHADOW_X, FLOOR + 0.02, sceneZ(cy) + SHADOW_Z, 1.1, 1.1);
         drawRock(r3, p.comets[link.kind], p, link.kind, 1, 1, cx, 0, cy, link.id, time * 1.5);
         r3.push();
@@ -475,7 +479,7 @@ function drawLine(r3: Renderer3D, p: Palette, game: Game, time: number): void {
         // Held by a net: one band for each blow that it can still give.
         for (let k = 0; k < link.hits; k++) r3.cylinder(0, (k - (link.hits - 1) / 2) * 0.2, 0, 0.45, 0.06, p.rope);
         r3.pop();
-      });
+      }
     }
     x = link.x;
     y = link.y;
@@ -683,7 +687,8 @@ function drawSmuggler(r3: Renderer3D, p: Palette, game: Game, time: number): voi
 }
 
 function drawEffects(r3: Renderer3D, p: Palette, fx: Effects): void {
-  for (const { x, y, h, size, life, span, tone } of fx.sparks) {
+  for (let i = 0; i < fx.sparks.length; i++) {
+    const { x, y, h, size, life, span, tone } = fx.sparks[i];
     const side = size * (0.3 + (0.7 * life) / span) * 1.3;
     r3.push();
     r3.translate(sceneX(x), 0.1 + h, sceneZ(y));
@@ -692,7 +697,8 @@ function drawEffects(r3: Renderer3D, p: Palette, fx: Effects): void {
     r3.box(0, 0, 0, side, side, side, p.sparks[tone]);
     r3.pop();
   }
-  for (const wave of fx.waves) {
+  for (let i = 0; i < fx.waves.length; i++) {
+    const wave = fx.waves[i];
     r3.push();
     r3.translate(sceneX(wave.x), 0.03, sceneZ(wave.y));
     drawCircle(r3, waveRadius(wave), 18, 0.9, 0.03 + 0.12 * (wave.life / wave.span), p.sparks[wave.tone]);

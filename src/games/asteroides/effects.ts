@@ -43,12 +43,22 @@ export interface Effects {
   update(dt: number): void;
 }
 
+/** Lets the time go by, and removes what is over. */
+function grow(things: { life: number }[], dt: number) {
+  for (let i = things.length - 1; i >= 0; i--) {
+    things[i].life -= dt;
+    if (things[i].life <= 0) things.splice(i, 1);
+  }
+}
+
 export function createEffects(game: Game): Effects {
   /** Its own generator: the one of the round belongs to the rules. */
   const random = createRandom(7);
   const sparks: Spark[] = [];
-  let waves: Wave[] = [];
-  let labels: Label[] = [];
+  /** Sparks that are over: the next ones are written over them. */
+  const spare: Spark[] = [];
+  const waves: Wave[] = [];
+  const labels: Label[] = [];
   /** Points of the row being delivered. */
   let gain = 0;
   const nudge = { x: 0, y: 0 };
@@ -58,8 +68,17 @@ export function createEffects(game: Game): Effects {
   let angle = game.ship.angle;
 
   const spark = (x: number, y: number, way: number, speed: number, rise: number, size: number, span: number, tone: Tone, h = 0) => {
-    if (sparks.length === MAX_SPARKS) sparks.shift();
-    sparks.push({ x, y, h, vx: Math.sin(way) * speed, vy: -Math.cos(way) * speed, vh: rise, size, life: span, span, tone });
+    const one = (sparks.length === MAX_SPARKS ? sparks.shift() : spare.pop()) ?? { x, y, h, vx: 0, vy: 0, vh: rise, size, life: span, span, tone };
+    one.x = x;
+    one.y = y;
+    one.h = h;
+    one.vx = Math.sin(way) * speed;
+    one.vy = -Math.cos(way) * speed;
+    one.vh = rise;
+    one.size = size;
+    one.life = one.span = span;
+    one.tone = tone;
+    sparks.push(one);
   };
   /** All around, or in a fan of `spread` radians around `way`. */
   const burst = (count: number, x: number, y: number, speed: number, size: number, tone: Tone, way = 0, spread = 2 * Math.PI) => {
@@ -78,8 +97,8 @@ export function createEffects(game: Game): Effects {
   const effects = {
     sparks,
     nudge,
-    get waves() { return waves; },
-    get labels() { return labels; },
+    waves,
+    labels,
     get clock() { return clock; },
     get roll() { return roll; },
     get pitch() { return pitch; },
@@ -126,7 +145,7 @@ export function createEffects(game: Game): Effects {
           burst(7, event.x, event.y, 2.4, 0.11, 'gold');
           // One label only, which grows with the row: two of them would lie over each other.
           gain = (event.row === 1 ? 0 : gain) + event.points;
-          labels = [{ x: game.lighthouse.x, y: game.lighthouse.y - 1, text: `+${gain}`, life: LABEL_TIME }];
+          labels[0] = { x: game.lighthouse.x, y: game.lighthouse.y - 1, text: `+${gain}`, life: LABEL_TIME };
           break;
         case 'hit':
           squash = 1;
@@ -156,8 +175,8 @@ export function createEffects(game: Game): Effects {
           break;
         }
         case 'ready':
-          sparks.length = 0;
-          [waves, labels, edge] = [[], [], null];
+          sparks.length = waves.length = labels.length = 0;
+          edge = null;
           [roll, pitch, squash, angle] = [0, 0, 0, game.ship.angle];
           break;
         default:
@@ -195,7 +214,10 @@ export function createEffects(game: Game): Effects {
         const one = sparks[i];
         one.life -= dt;
         if (one.life <= 0) {
-          sparks.splice(i, 1);
+          // The order between sparks does not show: the last one takes the place.
+          const last = sparks.pop()!;
+          if (last !== one) sparks[i] = last;
+          spare.push(one);
           continue;
         }
         one.x += one.vx * dt;
@@ -206,10 +228,8 @@ export function createEffects(game: Game): Effects {
         one.vy *= slow;
         one.vh -= 5 * dt;
       }
-      for (const one of waves) one.life -= dt;
-      for (const one of labels) one.life -= dt;
-      if (waves.some(({ life }) => life <= 0)) waves = waves.filter(({ life }) => life > 0);
-      if (labels.some(({ life }) => life <= 0)) labels = labels.filter(({ life }) => life > 0);
+      grow(waves, dt);
+      grow(labels, dt);
     },
   };
   return effects;
