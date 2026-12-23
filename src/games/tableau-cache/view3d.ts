@@ -12,10 +12,11 @@ import { keptFor } from '../../grids/zones';
 import { SIGNAL } from '../../gl3d/places/table';
 import { OUT, type Picture, TILE } from './rules';
 import { bowlsOf, FLYING, FLYING_TONES, flyingAt, glazeOf, shineOf, shownPicture, toneOf, TONES, turnOf } from './tones';
-import { blockOf, GOLD, INK, JOINT, MORTAR, numbersOf, PLATE, roomFor } from './view';
+import { blockOf, GOLD, HOOK, INK, JOINT, MORTAR, numbersOf, PLATE, roomFor } from './view';
 
 const BENCH = -0.55;
 const TILE_TALL = 0.2;
+const HOOK_SIZE = 0.34;
 const CROSS: Color = [0.42, 0.33, 0.2, 1];
 const CLAY: Color = [0.74, 0.42, 0.28, 1];
 const LEAF: Color = [0.3, 0.52, 0.24, 1];
@@ -70,7 +71,23 @@ function drawTray(r3: Renderer3D, sheet: Sheet<Picture>): void {
       solidFrame(r3, x, done ? 0.05 : 0.1, z, row ? room : 0.92, row ? 0.92 : room, 0.09, marked, 0.04);
     }
     r3.pop();
+    if (done) drawHook(r3, row ? -w - 0.02 : x, row ? z : -d - 0.02);
   }
+}
+
+/** On the wood of the tray, at the end of the plate. */
+function drawHook(r3: Renderer3D, x: number, z: number): void {
+  r3.push();
+  r3.translate(x, 0.18, z);
+  r3.material('matte');
+  for (const [x1, z1, x2, z2] of HOOK) {
+    r3.push();
+    r3.translate(((x1 + x2) / 2) * HOOK_SIZE, 0, ((z1 + z2) / 2) * HOOK_SIZE);
+    r3.rotateY(-Math.atan2(z2 - z1, x2 - x1));
+    r3.box(0, 0, 0, (Math.hypot(x2 - x1, z2 - z1) + 0.2) * HOOK_SIZE, 0.03, 0.25 * HOOK_SIZE, PLATE, 0);
+    r3.pop();
+  }
+  r3.pop();
 }
 
 function drawCells(r3: Renderer3D, sheet: Sheet<Picture>): void {

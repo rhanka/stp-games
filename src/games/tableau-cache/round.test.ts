@@ -189,6 +189,32 @@ describe('what stays on the device', () => {
     expect(JSON.parse(kept.get('stp-games.tableau-cache')!)).toMatchObject({ version: 1, path: { facile: '111111' } });
   });
 
+  /** Taps a stone of the path, or of the days. */
+  const choose = (round: GameInstance, index: number) => {
+    tap(round, ...middleOf(UPRIGHT.buttons[2]));
+    tap(round, ...middleOf(stoneRect(index)));
+  };
+
+  it('has three small pictures from the stone that is chosen on the way', () => {
+    const round = open();
+    followHints(round);
+    expect(round.chapter!.value.count).toBe(`2/${PATH.facile.length}`);
+    choose(round, 2);
+    for (const grid of [3, 4, 5]) {
+      expect(round.outcome.value).toBeNull();
+      expect(round.chapter!.value.count).toBe(`${grid}/${PATH.facile.length}`);
+      followHints(round);
+    }
+    expect(round.outcome.value?.result).toBe('won');
+  });
+
+  it('ends with the picture of another day, when one is chosen', () => {
+    const round = open({ partie: 'jour' });
+    choose(round, 1);
+    followHints(round);
+    expect(round.outcome.value?.result).toBe('won');
+  });
+
   it('has one large picture, or that of the day, in a round', () => {
     for (const [option, value] of [['niveau', 'moyen'], ['partie', 'jour']]) {
       const round = open({ [option]: value });
