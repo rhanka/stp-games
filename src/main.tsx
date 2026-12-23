@@ -1,5 +1,6 @@
 import '@sentropic/design-system-themes/css/sent-tech.css';
 import './shell/shell.css';
+import './shell/theme/games.css';
 import { render } from 'preact';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
@@ -12,10 +13,12 @@ import { followColorMode } from './shell/colorMode';
 import { games } from './shell/games';
 import { library } from './shell/library';
 import { followHash } from './shell/router';
+import { placeIcons } from './shell/theme/Icon';
 
 const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
 followColorMode();
+placeIcons();
 followHash();
 // Before anything is awaited: the browser offers the installation only once.
 followInstall();
