@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { chapterAt, createOutline, EFFORTS, hasteAt, levelAt, nextChapter, type Outline } from './chapters';
+import { chapterAt, climbAt, createOutline, EFFORTS, hasteAt, levelAt, nextChapter, type Outline } from './chapters';
 import { createWorld, ensureRows, type Lane, type Meadow, type Pace, type Row } from './rules';
 
 const PACES: Pace[] = ['calme', 'vif'];
 const outlineOf = (seed: number, twist = true, rows = 600): Outline => {
-  const outline = createOutline(twist);
+  const outline = createOutline(twist, 'calme');
   const random = createRandom(seed);
   for (let row = 2; row < rows; row += 2) nextChapter(outline, random, row);
   return outline;
@@ -48,7 +48,7 @@ describe('outline of a round', () => {
       chapters.forEach(({ also, idea, from, first }, i) => {
         if (!also) return;
         mixed++;
-        expect(from).toBeGreaterThanOrEqual(120);
+        expect(from).toBeGreaterThanOrEqual(50);
         expect(first).toBe(false);
         for (const one of [also, idea]) expect(chapters.slice(0, i).some((other) => other.idea === one || other.also === one)).toBe(true);
       });
@@ -97,8 +97,8 @@ describe('growth', () => {
   });
 
   it('gets denser all the way: fewer places to rest, more things in the way', () => {
-    expect(levelAt(400)).toBeGreaterThan(levelAt(200) + 0.1);
     for (const pace of PACES) {
+      expect(levelAt(400, pace)).toBeGreaterThan(levelAt(200, pace) + 0.05);
       const all = Array.from({ length: 40 }, (_, seed) => far(seed + 1, pace).rows);
       const share = (from: number) => {
         const rows = all.flatMap((round) => round.slice(from, from + 100));
@@ -106,11 +106,30 @@ describe('growth', () => {
         const blocks = meadows.reduce((sum, { blocks: list }) => sum + list.filter(Boolean).length, 0) / meadows.length;
         return { lanes: rows.filter(isLane).length / rows.length, blocks };
       };
-      const steps = [2, 150, 400].map(share);
+      const steps = [2, 100, 400].map(share);
       for (let i = 1; i < steps.length; i++) {
         expect(steps[i].lanes).toBeGreaterThan(steps[i - 1].lanes);
         expect(steps[i].blocks).toBeGreaterThan(steps[i - 1].blocks);
       }
+    }
+  });
+
+  it('climbs around row 50, and is gentle before', () => {
+    for (const pace of PACES) {
+      const all = Array.from({ length: 40 }, (_, seed) => far(seed + 1, pace).rows);
+      /** Carts for a path, lanes in a group, between two rows. */
+      const share = (from: number, to: number) => {
+        const lanes = all.flatMap((rows) => rows.slice(from, to).filter(isLane));
+        const paths = lanes.filter(({ kind }) => kind === 'path');
+        const groups = all.flatMap((rows) => rows.slice(from, to).filter((row, i) => isLane(row) && !isLane(rows[from + i - 1])));
+        return { carts: paths.reduce((sum, { items }) => sum + items.length, 0) / paths.length, group: lanes.length / groups.length };
+      };
+      const [start, after] = [share(2, 28), share(60, 120)];
+      expect(climbAt(28, pace)).toBe(0);
+      expect(climbAt(60, pace)).toBe(1);
+      expect(start.group).toBeLessThan(1.35);
+      expect(after.group).toBeGreaterThan(start.group + 0.5);
+      expect(after.carts).toBeGreaterThan(start.carts + 0.5);
     }
   });
 

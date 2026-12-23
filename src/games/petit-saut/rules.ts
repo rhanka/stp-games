@@ -12,7 +12,7 @@
  * further on: all its periods are divided by the same `haste`, so its cycle is shorter and the proof still holds.
  */
 import { randomInt } from '../../core/random';
-import { type Chapter, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
+import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -430,13 +430,15 @@ interface LaneInit {
   direction: 1 | -1;
   /** From 0 to 1. */
   level: number;
+  /** From 0 to 1: how much of the slope after the first rows is behind. */
+  climb: number;
   /** One slow lane with much room: a new idea is first met like this. */
   gentle: boolean;
   /** As many carts as the lane can hold. */
   crowded: boolean;
 }
 
-function makeLane(random: () => number, course: Course, { kind, pace, haste, direction, level, gentle, crowded }: LaneInit): Lane {
+function makeLane(random: () => number, course: Course, { kind, pace, haste, direction, level, climb, gentle, crowded }: LaneInit): Lane {
   const path = kind === 'path';
   const loop = pick(random, crowded ? [16, 18] : [14, 16, 18]);
   const belt = path && random() < (course.belts ?? 0);
@@ -444,8 +446,10 @@ function makeLane(random: () => number, course: Course, { kind, pace, haste, dir
   // A belt goes at the speed of a stream, because the hero has to leave it in time.
   const periods: readonly number[] = PERIODS[pace][belt ? 'stream' : kind];
   const period = gentle ? periods[0] : pick(random, periods);
-  const more = !belt && loop > 14 && (crowded || random() < level);
-  const count = path ? (more && !gentle ? (crowded && loop > 16 ? 4 : 3) : 2) : loop > 16 ? 4 : 3;
+  const more = !belt && (climb > 0 || loop > 14) && (crowded || random() < level);
+  const most = loop > 16 && (crowded || random() < climb) ? 4 : 3;
+  // Further on, some streams carry one log less.
+  const count = path ? (more && !gentle ? most : 2) : (loop > 16 ? 4 : 3) - (random() < climb * 0.6 ? 1 : 0);
   const gap = path ? 2.8 : 1.2;
   const sizes = Array.from({ length: count }, () =>
     path ? pick(random, CART_SIZES.filter((size) => size <= loop / count - gap)) : pick(random, LOG_SIZES.filter((size) => size <= loop / count - gap)));
@@ -483,16 +487,19 @@ const blocksIn = (random: () => number, chapter: Chapter, level: number) =>
 function makeSection(random: () => number, { pace, course, rows }: World, chapter: Chapter, springs: number): Row[] {
   const index = rows.length;
   const before = rows[index - 1] as Meadow;
-  const level = levelAt(index);
+  const level = levelAt(index, pace);
+  const climb = climbAt(index, pace);
   const haste = hasteAt(index, pace);
   const gentle = chapter.first && index - chapter.from < 2;
   const crowded = isAbout(chapter, 'crowd');
   const local = courseIn(course, chapter);
   const paths = PATHS[chapter.idea];
-  const { idea } = chapter;
-  // The lively pace goes one lane further.
-  const longest = gentle ? 0 : idea === 'river' || idea === 'road' ? 1 + Math.round(level * (LONGEST[idea] - (pace === 'vif' ? 0 : 1))) : Math.round(level * LONGEST[idea]);
-  const shortest = level < 0.2 || gentle || (idea !== 'river' && idea !== 'road') ? 1 : 2;
+  const wide = chapter.idea === 'river' || chapter.idea === 'road';
+  // The lively pace goes one lane further, and one more after the climb.
+  const lively = pace === 'vif' ? 1 : 0;
+  const most = LONGEST[chapter.idea] && LONGEST[chapter.idea] + climb * (1 + lively);
+  const longest = gentle ? 0 : wide ? 1 + Math.round(level * (most - 1 + lively)) : Math.round(level * most);
+  const shortest = level < 0.2 || gentle || !wide ? 1 : 2;
   // A spring flies over one lane and lands on the meadow behind it.
   const spring = before.spring;
   const starts = parts(before);
@@ -502,7 +509,7 @@ function makeSection(random: () => number, { pace, course, rows }: World, chapte
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
-      lanes.push(makeLane(random, local, { kind, pace, haste, direction, level, gentle, crowded }));
+      lanes.push(makeLane(random, local, { kind, pace, haste, direction, level, climb, gentle, crowded }));
       if (random() < 0.4) kind = random() < paths ? 'path' : 'stream';
       if (random() < 0.75) direction = direction === 1 ? -1 : 1;
     }
@@ -532,10 +539,10 @@ const extraIn = (random: () => number, chapter: Chapter, level: number) =>
 
 /** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
-  const { rows, random, course, outline } = world;
+  const { rows, random, course, outline, pace } = world;
   while (rows.length < count) {
     const chapter = nextChapter(outline, random, rows.length);
-    const level = levelAt(rows.length);
+    const level = levelAt(rows.length, pace);
     const extra = extraIn(random, chapter, level);
     const springs = springsIn(course, chapter);
     const gentle = chapter.first && rows.length - chapter.from < 2;
@@ -558,7 +565,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
   const world: World = {
     random, pace, course,
     rows: [makeMeadow(random, start), makeMeadow(random, start)],
-    outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0)),
+    outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0), pace),
     time: 0,
     hog: { row: 0, x: START_COLUMN, facing: 'up', hop: null, bump: null, next: null },
     best: 0,

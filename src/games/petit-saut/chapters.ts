@@ -3,12 +3,13 @@
  * come out of a shuffled bag, so that no two rounds have the same order and nothing comes back before the rest has been seen.
  */
 import { shuffled } from '../../core/random';
+import type { Pace } from './rules';
 
 /** `twist` is the small rule of the world, `veil` its dusk, snowstorm or mist. */
 export type Idea = 'calm' | 'river' | 'road' | 'springs' | 'twist' | 'veil' | 'narrow' | 'crowd';
 export const EFFORTS: readonly Idea[] = ['river', 'road', 'springs', 'twist', 'veil', 'narrow', 'crowd'];
 /** What can be added to another effort, once far enough. */
-const EXTRAS: readonly Idea[] = ['veil', 'narrow', 'crowd'];
+const EXTRAS: readonly Idea[] = ['twist', 'veil', 'narrow', 'crowd'];
 
 export interface Chapter {
   readonly idea: Idea;
@@ -26,20 +27,32 @@ export interface Outline {
   readonly efforts: readonly Idea[];
   readonly chapters: Chapter[];
   readonly bag: Idea[];
+  readonly pace: Pace;
 }
 
-export const createOutline = (twist: boolean): Outline => ({ efforts: EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
+export const createOutline = (twist: boolean, pace: Pace): Outline => ({ pace, efforts: EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
 
 export const isAbout = (chapter: Chapter, idea: Idea): boolean => chapter.idea === idea || chapter.also === idea;
 
-/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows: 0.27 at 50, 0.46 at 100, 0.71 at 200. */
-export const levelAt = (row: number): number => 1 - Math.exp(-row / 160);
+/**
+ * Rows between which the slope is the steepest: gentle before, for a child, and never flat after. More lanes in a group, more carts,
+ * fewer logs and two ideas at a time make the difference. The speed does not: it stays on the line of `hasteAt`.
+ */
+const CLIMB: Readonly<Record<Pace, readonly [from: number, to: number]>> = { calme: [40, 56], vif: [28, 50] };
+/** From 0 on the gentle rows to 1 once the slope has been climbed. */
+export const climbAt = (row: number, pace: Pace): number => {
+  const [from, to] = CLIMB[pace];
+  const t = Math.min(1, Math.max(0, (row - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.73 at 60, 0.79 at 100, 0.89 at 200. */
+export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.6 * climbAt(row, pace));
 
 /** Rows for one more percent of speed. */
 const ROWS_PER_PERCENT = 25;
-const MOST = { calme: 1.1, vif: 1.2 } as const;
+const MOST: Readonly<Record<Pace, number>> = { calme: 1.1, vif: 1.2 };
 /** How much faster the traffic goes than at the start: 1 % every 25 rows, up to a ceiling. */
-export const hasteAt = (row: number, pace: keyof typeof MOST): number => Math.min(MOST[pace], 1 + row / ROWS_PER_PERCENT / 100);
+export const hasteAt = (row: number, pace: Pace): number => Math.min(MOST[pace], 1 + row / ROWS_PER_PERCENT / 100);
 
 /** Never the first effort of a round: the busiest ones. */
 const LATER: readonly Idea[] = ['road', 'crowd'];
@@ -47,7 +60,7 @@ const LATER: readonly Idea[] = ['road', 'crowd'];
 const OPENING = 9;
 const BREATH = 4;
 /** From this row on, two ideas can come together. */
-const TOGETHER = 120;
+const TOGETHER = 50;
 
 function drawEffort({ efforts, bag, chapters }: Outline, random: () => number): Idea {
   if (bag.length === 0) {
@@ -68,7 +81,7 @@ export function nextChapter(outline: Outline, random: () => number, row: number)
   if (!last) chapter = { idea: 'calm', also: null, from: 0, length: OPENING, first: true };
   else if (last.idea !== 'calm') chapter = { idea: 'calm', also: null, from: row, length: BREATH + Math.floor(random() * 3), first: false };
   else {
-    const level = levelAt(row);
+    const level = levelAt(row, outline.pace);
     const idea = drawEffort(outline, random);
     const met = (one: Idea) => chapters.some((other) => isAbout(other, one));
     // Two ideas together are never new ones.
