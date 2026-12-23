@@ -10,7 +10,8 @@ import { DOT } from './shared';
 import { bird, start } from './start';
 import type { Book } from '../book';
 
-const kit = { add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel };
+/** In a list, for its names would weigh more than all else here: every file reads it in this order. */
+const kit = [add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel] as const;
 export type Kit = typeof kit;
 /** The default export of the part. */
 export type MakeBook = (kit: Kit) => Book;

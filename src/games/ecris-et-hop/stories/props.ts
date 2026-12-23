@@ -2,7 +2,7 @@
 import type { Paint } from '../../../gl3d/toys/paints';
 import type { Kit } from './kit';
 
-export const makeProps = ({ add, ball, bar, cone, createToy, DOT, HALF, range, rod, scene, smile }: Kit) => {
+export const makeProps = ([add,, ball, bar,,,, cone, createToy,, DOT,,,,, HALF,,,,, range,, rod, scene, smile]: Kit) => {
   /** Grows and shrinks at the nose of whoever sleeps. */
   function snore(x: number, z: number, lift: number): void {
     add(DOT.water, x, z, lift, 0.2 + 0.15 * (scene.still ? 1 : (scene.time * 0.5) % 1));

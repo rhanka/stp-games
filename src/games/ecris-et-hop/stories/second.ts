@@ -4,7 +4,7 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const second = ({ add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, part, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel }: Kit, { BOOT, SEA, SUN }: Props): Book => {
+export const second = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part,, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, tyres, wheel]: Kit, { BOOT, SEA, SUN }: Props): Book => {
   const lemon = (paint: 'yellow' | 'green') => createToy(ball(paint, 0, 0.5, 0, 1.2, 0.9, 0.9), ball(paint, -0.6, 0.5, 0, 0.3, 0.25, 0.25), ball(paint, 0.6, 0.5, 0, 0.3, 0.25, 0.25), ball('leaf', 0.5, 0.9, 0, 0.45, 0.2, 0.15, 0.5), ball('white', -0.3, 0.7, 0.35, 0.25, 0.15, 0.1, 0.4));
   /** Salt or pepper: what falls out of it is of the colour of its top. */
   const shaker = (top: 'grey' | 'red', letter: readonly ReturnType<typeof block>[]) => createToy(rod('white', 0, 0.5, 0, 0.7, 0.9), ball(top, 0, 1, 0, 0.8, 0.55, 0.8), range(3, (i) => ball('ink', -0.2 + i * 0.2, 1.2 - (i % 2) * -0.04, 0.1, 0.08)), rod(top, 0, 0.08, 0, 0.8, 0.15), letter);

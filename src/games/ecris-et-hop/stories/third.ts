@@ -5,7 +5,7 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, wheel }: Kit, { BALLOONS, BOOT, SEA, shoe, snore }: Props): Book => {
+export const third = ([add, arc, ball, bar,, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part,, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, { BALLOONS, BOOT, SEA, shoe, snore }: Props): Book => {
   const both = (make: (side: -1 | 1) => readonly Part[]): readonly Part[] => [...make(-1), ...make(1)];
   /** For a hand: one bag, or fingers. */
   const mitten = (paint: Paint, fingers: number) => createToy(

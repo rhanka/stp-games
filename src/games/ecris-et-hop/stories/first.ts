@@ -4,7 +4,7 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns, wheel }: Kit, { BALLOONS, snore, SUN }: Props): Book => {
+export const first = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, { BALLOONS, snore, SUN }: Props): Book => {
   const toys: Record<string, Toy> = {
     clock: createToy(
       bar('ink', -0.3, 0.15, -0.4, 0.02, 0, 0.1), bar('ink', 0.3, 0.15, 0.4, 0.02, 0, 0.1), wheel('red', 0, 0.6, 0, 1.1, 0.4), wheel('white', 0, 0.6, 0.04, 0.85, 0.4), bar('ink', 0, 0.6, 0, 0.9, 0.25, 0.07), bar('ink', 0, 0.6, 0.2, 0.5, 0.25, 0.07),
