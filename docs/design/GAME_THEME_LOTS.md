@@ -6,7 +6,7 @@ Each lot goes online alone, in this order. Read `GAME_THEME.md` first; values an
 
 ## Lot 1. Catalogue and start screen
 
-Expected core: 74.3 + 29.3 (fonts) + 4.8 (sheet) + 2.7 (icons) + about 4 (code) = about 115 kB. Three pull requests are possible: a, b, c.
+Expected core: 74.3 + 29.3 (fonts) + 5.7 (sheet) + 3.2 (icons) + about 4 (code) = about 117 kB, with what lot 5 needs. Three pull requests are possible: a, b, c.
 
 **a. Base.**
 - Copy `theme/games.css` to `src/shell/theme/games.css`, and `fonts/*.woff2` with the two licences to `src/shell/fonts/`. Import the sheet in `src/main.tsx`, after `shell.css`. The old screens do not change: they have no `g-` class.
@@ -17,7 +17,7 @@ Expected core: 74.3 + 29.3 (fonts) + 4.8 (sheet) + 2.7 (icons) + about 4 (code) 
 **b. Catalogue** (`App.tsx`, `catalogue/*`).
 - `<main class="g-theme">` instead of `page`. Hero, notes, shelves, search view, end, as in `GAME_THEME.md`.
 - Shelves always use `arrange()` with the sort `category`, whatever sort is stored. The stored sort orders the search view.
-- A box: `<a class="card g-box" href="#/jeu/<id>">`, `Cover`, `h3`, badges; the summary and the tags stay in `aria-describedby`, visually hidden. `card`, `cards` and `tools` stay as names for the tests, but their rules leave `catalogue.css`: it is loaded after the theme and would win. Colour of the band: `echecs #1c4a40`, `dames #6b2029`, `reversi #17493a`, `aligne-4 #74450b`, `demineur #2f5526`, `sudoku #363a6b`, `briques #1c4a6b`, `petit-saut #255a30`, `serpent #7d3018`, `cascade #144d4b`, `solitaire #173f2c`, `paires #6d2a41`, `jardin-des-nombres #7d400f`, `course #7a2323`, `mahjong #1f4b52`, `mot-mystere #53306a`, any other `#63432a` (white text: 7.7 or more).
+- A box: `<a class="card g-box" href="#/jeu/<id>">`, `Cover`, `h3`, badges; the summary and the tags stay in `aria-describedby`, visually hidden. `card`, `cards` and `tools` stay as names for the tests, but their rules leave `catalogue.css`: it is loaded after the theme and would win. Colour of the band: `echecs #1c4a40`, `dames #6b2029`, `reversi #17493a`, `aligne-4 #74450b`, `demineur #2f5526`, `sudoku #363a6b`, `briques #1c4a6b`, `petit-saut #255a30`, `serpent #7d3018`, `cascade #144d4b`, `solitaire #173f2c`, `paires #6d2a41`, `jardin-des-nombres #7d400f`, `course #7a2323`, `mahjong #1f4b52`, `mot-mystere #53306a`, `bulles #155058`, `envahisseurs #23235e`, `labyrinthe #1d4b24`, `verger #3f4f16`, `bond-par-bond #1c5160`, `asteroides #33285f` (white text: 7.7 or more). Another game always gets the same one of these.
 - Without files, `--g-picture` and `--g-board` stay at `none`: shade and wall alone. The picture of a box is the one that the game records today. Lot 6 brings the painted ones.
 - The pin stays on the box: `PinButton`, with the class `g-pin`, is in the `li` after the link, never inside it. The code that keeps the focus on it and says the news does not change. A second one, a `g-round`, is in the bar of the start screen.
 - The search field is in the hero, in sight at once. The find view opens when the field has the focus, a word, or the educational filter; the field stays the same element, so that the focus and the keyboard stay.
@@ -48,7 +48,29 @@ The values of `.g-theme` move to `:root`, with `data-category1` to `8`. A script
 
 ## Lot 5. The other screens
 
-Tutorial, rating, minutes and parents, install, a game that is not on the device: see `game-theme.html`. One pull request for each.
+One pull request for each, in this order; they do not depend on each other. Each one is in `game-theme.html` with its states, by day and in the evening. The texts are those of the app: only the shorter ones named here are new. The classes
+are in section 8 of `theme/games.css`, and eleven icons came with them (`i-offline`, `i-large`, `i-less`, `i-more`, `i-move`, `i-drink`, `i-outside`, `i-rest`, `i-draw`, `i-seat`, `i-above`; "Lire" is `i-rules`): bring both files again. A panel over a scene is a `g-sheet` on a `g-veil`; it takes the focus, Escape closes it.
+
+**a. A game that is not on the device** (`GamePage.tsx`, `loading/`). The start screen of the game stays, with its place, its name and its characters, so nothing jumps when the game is there. A slab at y 484 takes the place of the choices and the
+dock has one button. Loading: "Le jeu se charge…" and `g-gauge`; Play is there, not available. Offline: the icon `offline`, "Pas de connexion, et ce jeu n'est pas encore ici.", Play becomes "Réessayer". A large game: its size on the button, "Télécharger (6 Mo)",
+never by itself; then "2,4 Mo sur 6 Mo", the gauge, and "Arrêter". Under the scene, a shelf "Déjà sur cet appareil".
+
+**b. Tutorial** (`HowToPlay.tsx`). `g-bar`: close at x 12, then `g-path` at 106: done, a brass disc of 28 with a tick; now, 40 with its number; to come, a hollow ring. It says "Étape 2 sur 4" to a screen reader. The scene is full
+screen; the place to touch (`Target`) has a line of 2 in `brass-light` and a light of 34 %; the piece to play bobs three times, then rests. At y 480, a slab of 78 with a pawn and the sentence of the step; after the right move, the pawn laughs: "C'est bien ça !". Dock:
+"Refaire" (56) and "Suivant", ivory (`g-quiet`) while the step is not done and brass after it: always available, as today. More than six steps: the path keeps the ones around the current one. Rules without a tutorial: a `g-panel` with numbers.
+
+**c. Minutes used up, and the break, the evening, the night** (`learning/TimeUp.tsx`). `nap-*.webp`, 420 high; back; the title (`g-result`, at y 64, two lines); a panel at 414: the lines of `textsOf`, without the idea, which becomes three pictures (`g-ideas`), "Bouger",
+"Boire", "Sortir" (the evening: "Lire", "Dessiner", "Se reposer"); then the open games as boxes, and a chip with a padlock, "Je suis un adulte". No clock, no gauge, no sad face, no red. The question for adults opens in place, in a card; the gifts are four
+chips. Minutes left, on the other screens: a line of text, never a counter.
+
+**d. Rating** (`ratings/RatingEditor.tsx`, `Stars.tsx`). A `g-sheet` at y 118. Five radio buttons (`g-mark`, 56) under `star-empty` and `star-full`; the count in words under them; a pawn on the edge of the panel whose face follows the count: one, unsure; two, calm; three and four, smiling;
+five, laughing. Never sad: a low rating is fine. Then the comment (92 high, 16 px, so that iOS does not zoom), the note on privacy, "Annuler" and Play "Enregistrer". The invitation at the end of a round is two chips, "Noter ce jeu" and "Non merci", once per visit and game, as today.
+
+**e. Install** (`Install` in `App.tsx`). A view of its own, opened only by touching "Installer". Four boxes on the shelf and the icon of the app; two chips, "iPhone, iPad" and "Android, ordi", the right one chosen from the start; three numbered slabs with the icon that the
+player must look for (`needsManualInstall`), or the one button that the browser offers (`canInstall`). Then: "Ensuite, ça marche sans connexion." When the app is installed, the page and its invitation do not exist.
+
+**f. Parents** (`learning/ParentsPage.tsx`, `limits/`). For adults: `g-panel` on the whole page, no scene. `g-switch`, with a tick and its state in words; each amount is a `g-stepper`, two `g-round` of 44 around the number, on the list of values of today; both in a
+`g-card`; the gauge of the day beside its sentence. The same pieces make the page of the time limits: its three ready choices are `g-chip`, the hours are steppers. Needs lot 4 for the fields.
 
 ## Lot 6. Painted pictures
 
