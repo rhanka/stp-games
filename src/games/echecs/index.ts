@@ -38,7 +38,7 @@ const module: GameModule = {
       },
       {
         id: 'niveau',
-        label: 'Échelon : 1 débute, 10 est le plus fort',
+        label: 'Échelon : 1 pour débuter',
         choices: Array.from({ length: RUNGS }, (_, index) => ({ value: `${index + 1}`, label: `${index + 1}` })),
         default: '1',
         rungs: true,
