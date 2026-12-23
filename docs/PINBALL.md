@@ -295,7 +295,7 @@ stopped; median scores from 448 to 826.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
 | Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
-| Eighty Days, as built, 300 rounds | 100 %, 123 s | 100 %, 97 s | 69 %, 162 s | 95 %, 136 s | 34 %, 186 s | 77 %, 175 s | 150, 67 ms |
+| Eighty Days, as built, 300 rounds | 100 %, 121 s | 100 %, 93 s | 67 %, 172 s | 95 %, 134 s | 33 %, 189 s | 77 %, 165 s | 150, 67 ms |
 | The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
@@ -739,7 +739,8 @@ temple, a palm. The station has a large clock over the leaves of the calendar: 1
 
 The wagon comes down to the station for its ball, stays under it for the whole ride, leaves the engine at the end of the rails to take it down to the floor, and leans there to let it out. The
 far part of the quay ramp is a bridge that stands up while the train passes under it, but never under a ball. A story that ends inside the last turn of the planet makes it five times faster:
-planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The gong
+planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The quay has boards under its low part only, on the walls that stop the ball,
+and no posts further up: the ball rolls under it there. The gong
 is asked once, once and three times, the steamer once, twice, twice, the elephant and the sledge twice at the hard level only. A short wall at (-3, 2.35) gives a round end to the arc of the
 elephant: the physics has none for an arc, and the ball went through its tip.
 
