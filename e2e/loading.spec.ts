@@ -6,7 +6,6 @@ import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
-const sceneOf = async (page: Page) => readScene(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const earlyOf = async (page: Page) => readEarly(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const ownOf = async (page: Page) => readOwn(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
@@ -42,14 +41,16 @@ test.describe('without a worker', () => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => (arrive = resolve));
     const asked: string[] = [];
-    await page.route(/\/assets\/renderer-/, async (route) => {
+    // The name of the bundler is that of the 2D renderer too, which draws the boxes of the shelves.
+    const html = await (await page.request.get('./')).text();
+    const scene = readScene(/<meta name="packs" content='([^']*)'/.exec(html)![1]).map(([path]) => new URL(path, test.info().project.use.baseURL).href);
+    expect(scene).toHaveLength(1);
+    await page.route(scene[0], async (route) => {
       asked.push(route.request().url());
       await arrived;
       await route.continue();
     });
     await page.goto('./');
-    const scene = await sceneOf(page);
-    expect(scene).toHaveLength(1);
     await expect.poll(() => asked).toEqual(scene); // nobody has opened a game
     const driver = new Driver(page, 'phone', 'sudoku');
     await page.goto('./#/jeu/sudoku'); // the same page: only its hash changes
