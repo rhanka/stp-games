@@ -1,0 +1,122 @@
+// Does the game answer to a gesture? A picture before and one after say little: many games move by themselves, and a status can change on a canvas that is
+// frozen. Here the same round is played twice, from the same seed and with the same frames, once without a gesture and once with some: only the gestures
+// can make the two pictures differ. Used by short.spec.ts.
+import type { Page } from '@playwright/test';
+import { changedPixels, drawnShare, type Pixels } from './pixels';
+
+declare global {
+  interface Window {
+    stpTime?: { pass(frames: number, pace: number): Promise<void>; rounds(): number };
+  }
+}
+
+/** Milliseconds of the game in one frame: the most that it counts, see MAX_BACKLOG in src/core/loop.ts. */
+const FRAME = 100;
+/** Milliseconds of the clock for such a frame during a gesture, which takes some time itself. */
+const PACE = 80;
+/** Frames before the first gesture, for each gesture, then after the last one: the answer can be a movement. */
+const FRAMES = { before: 5, gesture: 3, after: 5 };
+/** Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. */
+const TURNS = [4, 8];
+/** Fewer changed pixels than this is noise. */
+const NOISE = 50;
+/** A share of the pixels: a few small shapes. */
+const DRAWN = 0.005;
+
+/**
+ * Runs in the page, before its own scripts. From the moment when a round draws its seed, its time stops: the frames still come and are still drawn, but they
+ * all tell the same time, until `pass` lets some of them go on. The first round of the page finds no trace of another one, and the quality of its
+ * picture does not depend on the speed of the runner.
+ */
+function holdTime({ frame, image }: { frame: number; image: string }) {
+  try {
+    localStorage.clear();
+    localStorage.setItem(image, 'fluide');
+  } catch {
+    return; // an empty page
+  }
+  const ask = window.requestAnimationFrame.bind(window);
+  const draw = crypto.getRandomValues.bind(crypto);
+  let time: number | null = null;
+  let rounds = 0;
+  let left = 0;
+  let pace = 0;
+  let last = 0;
+  window.requestAnimationFrame = (run) => ask((now) => run(time ?? now));
+  const tick = (now: number) => {
+    if (left > 0 && now - last >= pace) {
+      time! += frame;
+      left--;
+      last = now;
+    }
+    ask(tick);
+  };
+  crypto.getRandomValues = (array) => {
+    // The shell draws the seed of each round as one number: see src/core/session.ts.
+    if (array instanceof Uint32Array && array.length === 1) {
+      rounds++;
+      if (time === null) {
+        time = performance.now();
+        ask(tick);
+      }
+    }
+    return draw(array);
+  };
+  window.stpTime = {
+    rounds: () => rounds,
+    async pass(frames, slowly) {
+      pace = slowly;
+      left += frames;
+      // Then a few more, for the last picture to be drawn and shown.
+      for (let still = 0; still < 4; still = left > 0 ? 0 : still + 1) await new Promise((resolve) => ask(resolve));
+    },
+  };
+}
+/** To call before the page is opened. `image`: where the page keeps the choice of the picture of this game. */
+export const holdRounds = (page: Page, image: string) => page.addInitScript(holdTime, { frame: FRAME, image });
+export const pass = (page: Page, frames: number, pace: number) => page.evaluate(([count, slowly]) => window.stpTime!.pass(count, slowly), [frames, pace] as const);
+/** The rounds that the page has begun since it was opened. */
+export const roundsOf = (page: Page) => page.evaluate(() => window.stpTime!.rounds());
+
+export interface Twin {
+  /** Opens the game again and starts the round of the same seed. */
+  start(): Promise<void>;
+  /** Lets some frames of the game go by, each one at least `pace` milliseconds after the other. */
+  pass(frames: number, pace: number): Promise<void>;
+  /** The next one of the generic gestures, or nothing when the round is over: it never begins another one. */
+  gesture(): Promise<void>;
+  look(): Promise<Pixels>;
+  /** The rounds begun since `start`, that one included. */
+  rounds(): Promise<number>;
+}
+
+/** Leaves the second round open, after its gestures. */
+export async function expectAnswer({ start, pass, gesture, look: picture, rounds }: Twin): Promise<void> {
+  // Another round has another seed: its picture differs without any answer.
+  const look = async () => {
+    const seen = await picture();
+    if (await rounds() !== 1) throw new Error('Another round began during the comparison: its picture says nothing of the gestures');
+    return seen;
+  };
+  await start();
+  await pass(FRAMES.before, 0);
+  const alone = [await look()];
+  for (const turn of TURNS) {
+    await pass(turn * FRAMES.gesture + FRAMES.after, 0);
+    alone.push(await look());
+  }
+
+  await start();
+  await pass(FRAMES.before, 0);
+  const [before] = alone;
+  if (changedPixels(before, await look()) > NOISE) throw new Error('Two rounds of the same seed are not the same before any gesture: chance or the clock changes the picture');
+  let given = 0;
+  for (const [i, turn] of TURNS.entries()) {
+    for (const end = given + turn; given < end; given++) await Promise.all([gesture(), pass(FRAMES.gesture, PACE)]);
+    await pass(FRAMES.after, 0);
+    const after = await look();
+    if (drawnShare(after) <= DRAWN) throw new Error(`The canvas is blank after ${given} gestures`);
+    if (changedPixels(alone[i + 1], after) > NOISE) return;
+  }
+  throw new Error(`The canvas shows the same after ${given} different gestures as without any`);
+}
