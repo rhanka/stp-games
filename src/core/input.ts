@@ -10,8 +10,7 @@ const KEYS: Readonly<Record<string, Action>> = {
   Backspace: 'secondary', KeyX: 'secondary',
 };
 
-/** Without Shift. With it, the four directions turn the view. */
-/** Only for a game whose view turns. */
+/** Only for a game whose view changes. With Shift, the four directions turn it, except when two fingers play: Shift is then nothing. */
 export const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
 
 type Direction = Extract<InputEvent, { type: 'swipe' }>['direction'];
@@ -124,7 +123,7 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
   window.addEventListener('keydown', (event) => {
     const action = KEYS[event.code];
     const direction = action !== 'primary' && action !== 'secondary' ? action : undefined;
-    const key = hasView() ? (event.shiftKey ? direction : VIEW_KEYS[event.code]) : undefined;
+    const key = hasView() ? (event.shiftKey && fingers === 1 ? direction : VIEW_KEYS[event.code]) : undefined;
     if (!(key ?? action) || !isActive() || event.ctrlKey || event.metaKey || event.altKey) return;
     // A focused control of the page keeps its own keys.
     const control = event.target instanceof Element && event.target.closest('button, a, input, select, textarea');

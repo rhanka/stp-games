@@ -65,7 +65,7 @@ export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: Pl
         <GameCanvas
           meta={meta}
           session={session}
-          controls={game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
+          controls={game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
         >
           <ViewNews paused={phase === 'paused'} />
         </GameCanvas>

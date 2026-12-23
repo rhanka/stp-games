@@ -62,7 +62,7 @@ let shared: Geometry | null = null;
 export const sharedGeometry = (): Geometry => (shared ??= buildGeometry());
 
 const createBatch = (shape: Batch['shape'], translucent: boolean, more?: Pick<Batch, 'mesh' | 'model' | 'state'>): Batch =>
-  ({ ...more, shape, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 });
+  ({ ...more, shape, translucent, data: new Float32Array((more ? 1 : FIRST_CAPACITY) * INSTANCE_FLOATS), count: 0 });
 
 /** The triangles of a batch: a part of `indices`. */
 export function trianglesOf({ shape, mesh, model }: Batch): Model & Range {

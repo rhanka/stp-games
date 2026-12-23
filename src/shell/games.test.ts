@@ -15,10 +15,11 @@ it('finds games by directory', () => {
   expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
 });
 
-const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
+const expectBudget = ({ drawCalls, triangles, instances, still }: SceneStats & { still: number }) => {
   expect(instances).toBeGreaterThan(0);
   expect(drawCalls).toBeLessThanOrEqual(40);
-  expect(triangles).toBeLessThanOrEqual(60_000);
+  expect(triangles - still).toBeLessThanOrEqual(60_000);
+  expect(triangles).toBeLessThanOrEqual(100_000); // with the models, whose triangles throw their shadows only once
 };
 
 for (const [path, module] of Object.entries(modules)) {

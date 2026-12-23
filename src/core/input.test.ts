@@ -173,6 +173,14 @@ describe('attached to a round', () => {
       expect(received).toEqual([left('down'), { type: 'action', action: 'primary', phase: 'down' }]);
     });
 
+    it('leaves Shift out of a game played with two fingers', () => {
+      const { received, turned, key } = setup({ turns: { active: true }, fingers: 2 });
+      key('keydown', 'ArrowLeft', false, true);
+      key('keydown', 'KeyV');
+      expect(received).toMatchObject([left('down')]);
+      expect(turned).toEqual([{ key: 'switch', phase: 'down' }]);
+    });
+
     it('changes nothing for a game without one', () => {
       for (const turns of [undefined, { active: false }]) {
         const { received, turned, key, pointer } = setup({ turns });

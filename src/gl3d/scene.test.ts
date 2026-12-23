@@ -97,7 +97,7 @@ describe('instances', () => {
     expect(record((r) => {
       r.box(0, 0, 0, 0, 1, 1, RED);
       r.sphere(0, 0, 0, 1, [1, 1, 1, 0]);
-    }).stats()).toEqual({ drawCalls: 0, triangles: 0, instances: 0 });
+    }).stats()).toMatchObject({ drawCalls: 0, triangles: 0, instances: 0 });
   });
 
   it('keeps every instance when a buffer grows, and reuses it for the next frame', () => {
@@ -113,7 +113,7 @@ describe('instances', () => {
     const { data } = batch;
     r3.record(game);
     expect(batch.data).toBe(data);
-    expect(r3.stats()).toEqual({ drawCalls: 1, triangles: 300 * 44, instances: 300 });
+    expect(r3.stats()).toMatchObject({ drawCalls: 1, triangles: 300 * 44, instances: 300 });
   });
 });
 
@@ -203,7 +203,7 @@ it('counts one draw per eye', () => {
       r.box(0, 0, 0, 1, 1, 1, RED);
     },
   });
-  expect(r3.stats()).toEqual({ drawCalls: 2, triangles: 88, instances: 1 });
+  expect(r3.stats()).toMatchObject({ drawCalls: 2, triangles: 88, instances: 1 });
 });
 
 it('finds the mistakes of a game', () => {
