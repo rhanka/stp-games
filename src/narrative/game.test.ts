@@ -1,6 +1,6 @@
 // A whole round through the panel, as a player presses its buttons. The look is checked in a browser: src/games/bac-endormi/play.e2e.ts.
 import { h, render } from 'preact';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { tell } from '../core/i18n';
 import { createSession, type Session } from '../core/session';
@@ -11,7 +11,7 @@ import { SAMPLE } from './testing';
 
 installPage();
 const { narrativeGame } = await import('./game');
-const { BESIDE, frameIn, SAFE, VIEW } = await import('./picture');
+const { BESIDE, fieldIn, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
 const root = page.root as unknown as Element;
 afterEach(() => render(null, root));
 
@@ -169,6 +169,31 @@ it('keeps the picture of a search whole beside its sheet on a screen held flat',
   expect(table.found.value).toEqual([0]);
   await settle();
   await press('Continuer');
+});
+
+it('stands beside the texts of the place on a small phone on its side, and nowhere else', async () => {
+  const { game } = await open();
+  const shape = { width: 493, height: 240 };
+  const beside = frameIn({ ...shape, width: shape.width * (1 - BESIDE) });
+  const fit = () => {
+    game.fit!({ ...shape, wide: true, over: { left: 0, right: 0 } });
+    return game.field!();
+  };
+  expect(fit()).toEqual(fieldIn(frameIn(shape)));
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === LITTLE }));
+  try {
+    expect(fit()).toEqual(fieldIn(beside));
+  } finally {
+    vi.stubGlobal('matchMedia', undefined);
+  }
+});
+
+it('shows a new text from its first line', async () => {
+  await open();
+  const body = () => root.querySelector('.n-body')!;
+  body().scrollTop = 80;
+  await press(name('sortir'));
+  expect(body().scrollTop).toBe(0);
 });
 
 it.each(['reach', 'throw'] as const)('goes on in words when the picture of a gesture cannot come: %s', async (how) => {

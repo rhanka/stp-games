@@ -49,6 +49,15 @@ function Panel({ table, act }: Props) {
     opener.current = null;
     if (id) [...(root.current?.querySelectorAll<HTMLElement>('button') ?? [])].find((button) => button.dataset?.id === id)?.focus();
   }, [opened]);
+  // A new text is read from its first line, whatever button was pressed under it.
+  const read = useRef(-1);
+  const { turn } = table.said.value;
+  useLayoutEffect(() => {
+    if (opened || read.current === turn) return;
+    read.current = turn;
+    const body = root.current?.querySelector('.n-body');
+    if (body) body.scrollTop = 0;
+  });
   // The button that was pressed can leave with its place: the keyboard stays in the panel.
   const inside = useRef(false);
   useLayoutEffect(() => {

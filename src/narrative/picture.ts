@@ -23,6 +23,8 @@ export function frameIn({ width, height }: { width: number; height: number }): F
 
 /** Of the width of a wide screen, what the sheet of a search takes at the right: narrative.css has the same. The picture is whole beside it. */
 export const BESIDE = 0.36;
+/** A small phone on its side: the texts of the place are beside the picture too. The same words as in narrative.css. */
+export const LITTLE = '(max-height: 27em) and (min-aspect-ratio: 6/5)';
 
 /** The outline of what is touched, in the same box. */
 export function fieldIn({ zoom, left, top }: Frame): readonly number[] {
