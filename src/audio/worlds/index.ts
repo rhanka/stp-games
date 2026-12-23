@@ -7,6 +7,9 @@ const SCORES = {
   jardin: async () => (await import('./garden')).garden,
   horloge: async () => (await import('./clock')).clock,
   'coin-du-feu': async () => (await import('./hearth')).hearth,
+  neons: async () => (await import('./neon')).neon,
+  rivage: async () => (await import('./shore')).shore,
+  canyon: async () => (await import('./canyon')).canyon,
 } as const satisfies Record<string, () => Promise<World>>;
 
 export type WorldId = keyof typeof SCORES;

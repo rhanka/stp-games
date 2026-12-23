@@ -66,7 +66,7 @@ small tune, so that a long rally is not one note repeated.
 | Envahisseurs | Saute-ruisseau | A ship that goes home, a power caught, a danger near, a lantern lost, a firework, a giant or a wave finished |
 | Serpent | Saute-ruisseau | A fruit, a half turn that is refused, the snake that stops |
 | Verger | Saute-ruisseau | A fruit chosen, fruits gathered, one chain or power for each swap, a swap refused, fruits mixed |
-| Course | La fanfare des lampions | The countdown, a touch of another kart or of the edge, a lantern, a bonus or a dash, a trick or an empty hand, a lap |
+| Course | Les néons; Sable et lianes on the beach, Poussière rouge in the mountains | The countdown, a touch of another kart or of the edge, a lantern, a bonus or a dash, a trick or an empty hand, a lap |
 
 What each effect says. A game takes two to five of them, for what the player does or has to notice, never for each step of a long movement: an automatic
 finish or an opened meadow is one sound. In the games that teach (`meta.educational`, and all those of letters and numbers), a mistake is a
@@ -94,7 +94,7 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 ## The worlds
 
 All five are original compositions, written for this project directly in the score format. No existing work, theme or recording was
-transcribed or imitated.
+transcribed or imitated. The second table has the lively ones, each written for one game or one kind of games.
 
 | World | Id | Character | Source |
 | --- | --- | --- | --- |
@@ -103,6 +103,12 @@ transcribed or imitated.
 | Jardin d’hiver | `jardin` | Slow piano over a pad, D major, 66 | Original, stp-games |
 | La petite horloge | `horloge` | Two regular voices that answer each other, C major, in three, 92 | Original, stp-games |
 | Au coin du feu | `coin-du-feu` | Slow waltz, piano and harp, B flat major, 80 | Original, stp-games |
+
+| World | Id | Character | Source |
+| --- | --- | --- | --- |
+| Les néons | `neons` | Electro funk at night: saw lead, slap bass, four on the floor, E minor, 150 | Original, stp-games |
+| Sable et lianes | `rivage` | Surf guitar, brass, steel drum and hand drums, D major, 156 | Original, stp-games |
+| Poussière rouge | `canyon` | Rock shuffle: hot guitar, organ, walking bass, A blues, 142 | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
@@ -153,7 +159,7 @@ a modern edition or a recording, and give its title, composer and dates in the t
 
 ## Add a world
 
-1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `fanfare.ts` for a lively one.
+1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
 2. Add its line to `src/audio/worlds/index.ts`, then name it in `src/shell/sound/worlds.ts` for the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.
