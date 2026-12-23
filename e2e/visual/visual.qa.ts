@@ -4,13 +4,12 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
-import { ids, scriptOf, type View, viewsOf } from '../catalogue';
+import { played, scriptOf, type View } from '../catalogue';
 import { FILM } from '../cost';
 import { Driver, type Device, within } from '../driver';
 import { test } from '../fixtures';
 import { drafts, phone as smallest, roundOf } from '../games';
 import type { PlayFullRound } from '../play';
-import { requested } from '../selection';
 import { installObserver } from './observer';
 import { type GameRecord, type Mode, type Reactions, type Screen, type State, WAIT_MS } from './record';
 
@@ -210,12 +209,10 @@ class Film {
   }
 }
 
-const played = requested(process.env.E2E_GAMES, ids) ?? ids;
-
 for (const screen of Object.keys(screens) as Screen[]) {
   test.describe(screen, () => {
     test.use({ ...screens[screen].use, colorScheme: 'light' });
-    for (const { id, view } of played.flatMap((game) => viewsOf(game).map((own) => ({ id: game, view: own })))) {
+    for (const { id, view } of played.films) {
       // The 2D view keeps the name, so the seed, of a game with a single view.
       test(view === '3D' ? `${id} in 3D` : id, async ({ page }) => {
         const started = Date.now();

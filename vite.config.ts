@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
@@ -22,6 +22,8 @@ function gitVersion() {
 }
 
 const catalogue = gameCatalogue();
+/** Games whose unit tests run, beside all the shared ones; none named for every game (e2e/units.ts). */
+const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
 export default defineConfig({
   base: './',
@@ -38,5 +40,8 @@ export default defineConfig({
   },
   preview: { headers: securityHeaders },
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
-  test: { testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true },
+  test: {
+    testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true,
+    exclude: [...configDefaults.exclude, ...(tested.length > 0 ? [`src/games/!(${tested.join('|')})/**`] : [])],
+  },
 });
