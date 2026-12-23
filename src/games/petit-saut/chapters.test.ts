@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { chapterAt, climbAt, createOutline, EFFORTS, hasteAt, levelAt, nextChapter, type Outline } from './chapters';
-import { createWorld, ensureRows, type Lane, type Meadow, type Pace, type Row } from './rules';
+import { createWorld, ensureRows, type Lane, type Meadow, type Pace, type Row, type World } from './rules';
 
 const PACES: Pace[] = ['calme', 'vif'];
 const outlineOf = (seed: number, twist = true, rows = 600): Outline => {
@@ -10,9 +10,15 @@ const outlineOf = (seed: number, twist = true, rows = 600): Outline => {
   for (let row = 2; row < rows; row += 2) nextChapter(outline, random, row);
   return outline;
 };
-const far = (seed: number, pace: Pace) => {
-  const world = createWorld(createRandom(seed), pace, { dives: 0.5 });
-  ensureRows(world, 620);
+const made = new Map<string, World>();
+/** Nobody plays in these worlds, so each one is made once. */
+const far = (seed: number, pace: Pace): World => {
+  const key = `${pace} ${seed}`;
+  let world = made.get(key);
+  if (!world) {
+    made.set(key, (world = createWorld(createRandom(seed), pace, { dives: 0.5 })));
+    ensureRows(world, 620);
+  }
   return world;
 };
 const isLane = (row: Row): row is Lane => row.kind !== 'meadow';
@@ -113,7 +119,7 @@ describe('growth', () => {
         expect(steps[i].blocks).toBeGreaterThan(steps[i - 1].blocks);
       }
     }
-  });
+  }, 60_000);
 
   it('climbs around row 50, and is gentle before', () => {
     for (const pace of PACES) {

@@ -281,7 +281,8 @@ function create(ctx: GameContext): GameInstance {
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
-    atRest: () => !fresh && !gesture && !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
+    // Under a kite, the row below the hero can be one.
+    atRest: () => !fresh && !gesture && !world.end && !world.flight && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (chooser) {

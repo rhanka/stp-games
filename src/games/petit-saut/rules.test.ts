@@ -291,8 +291,18 @@ const acts = (game: GameInstance, mirror: World) => ({
   },
 });
 
-/** Steps to a column, slides included, along the shortest way that keeps off the springs. */
-function walkTo(game: GameInstance, mirror: World, column: number): void {
+/** Waits for the end of a flight. False when the hero stands on the ground. */
+function glide(game: GameInstance, mirror: World): boolean {
+  if (!mirror.flight) return false;
+  while (mirror.flight) acts(game, mirror).wait(PLAN_STEP);
+  return true;
+}
+
+/**
+ * Steps to a column, slides included, along the shortest way that keeps off the springs. Returns false when a kite lay on that way:
+ * the hero then stands further on.
+ */
+function walkTo(game: GameInstance, mirror: World, column: number): boolean {
   const { act, wait } = acts(game, mirror);
   const row = mirror.rows[mirror.hog.row] as Meadow;
   const ways = new Map<number, Direction[]>([[mirror.hog.x, []]]);
@@ -305,8 +315,10 @@ function walkTo(game: GameInstance, mirror: World, column: number): void {
   for (const side of ways.get(column)!) {
     act(side);
     wait(PLAN_STEP);
+    if (glide(game, mirror)) return false;
   }
   expect(mirror.hog.x).toBe(column);
+  return true;
 }
 
 /** Seconds before the traffic is as the plan wants it. */
@@ -324,12 +336,12 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
     const lanes = mirror.rows.slice(from + 1, end) as Lane[];
     const after = mirror.rows[end] as Meadow;
     if (lanes.length === 0) {
-      walk(openColumns(before).find((column) => entryColumns(after).includes(column))!);
+      if (!walk(openColumns(before).find((column) => entryColumns(after).includes(column))!)) continue;
       act('up');
       wait(PLAN_STEP);
     } else {
       const plan = findCrossing(before, lanes, after)!;
-      walk(plan.column);
+      if (!walk(plan.column)) continue;
       wait(untilStart(plan, lanes, mirror));
       for (const move of plan.moves) {
         if (move !== 'stay') act(move);
@@ -337,6 +349,7 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
       }
     }
     expect(mirror.end).toBeNull();
+    if (glide(game, mirror)) continue;
     expect(mirror.hog.row).toBe(end);
   }
 }
@@ -355,12 +368,16 @@ describe('game instance', () => {
       expect(game.score.value).toBe(mirror.best);
       expect(game.outcome.value).toBeNull();
       // Then stand on the next lane: sooner or later a cart arrives or the log goes away.
-      while (mirror.rows[mirror.hog.row + 1].kind === 'meadow') playTo(game, mirror, mirror.hog.row + 1);
-      const row = mirror.hog.row;
-      const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
-      const lanes = mirror.rows.slice(row + 1, next) as Lane[];
-      const plan = findCrossing(mirror.rows[row] as Meadow, lanes, mirror.rows[next] as Meadow)!;
-      walkTo(game, mirror, plan.column);
+      let row: number;
+      let lanes: Lane[];
+      let plan: Crossing;
+      do {
+        while (mirror.rows[mirror.hog.row + 1].kind === 'meadow') playTo(game, mirror, mirror.hog.row + 1);
+        row = mirror.hog.row;
+        const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
+        lanes = mirror.rows.slice(row + 1, next) as Lane[];
+        plan = findCrossing(mirror.rows[row] as Meadow, lanes, mirror.rows[next] as Meadow)!;
+      } while (!walkTo(game, mirror, plan.column));
       advance(game, untilStart(plan, lanes, mirror));
       press(game, 'up');
       advance(game, CYCLE * 2);
