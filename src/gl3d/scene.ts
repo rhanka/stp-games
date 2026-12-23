@@ -1,6 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import { buildGeometry, type Geometry, type Range, type Shape, SHAPES } from './geometry';
 import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
+import type { Level } from './quality';
 import type { Mesh } from './shapes';
 import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
@@ -40,6 +41,8 @@ export interface Batch {
   readonly model?: Model;
   readonly state?: unknown;
   readonly translucent: boolean;
+  /** A model shown outside any group: the scenery, whose shadows are kept while those of the others are drawn again. */
+  fixed?: boolean;
   data: Float32Array;
   count: number;
 }
@@ -48,6 +51,8 @@ export interface SceneInit {
   view: { width: number; height: number };
   theme: Theme;
   reducedMotion: boolean;
+  /** Default: `high`. */
+  level?: Level;
 }
 
 /** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
@@ -87,13 +92,14 @@ export class Scene implements Renderer3D {
   free: Area;
   theme: Theme;
   reducedMotion: boolean;
+  level: Level;
 
   /** Null until `begin`. */
   camera: Camera | null = null;
   look: SceneLook | undefined;
   /** In drawing order: opaque shapes, shadows, translucent shapes. A mesh gets its own the first time it is drawn. */
   readonly batches: Batch[];
-  /** Models that a new state has replaced: the renderer frees them. */
+  /** Models that a new state has replaced, and everything of another `look.set`: the renderer frees them. */
   readonly dropped: Batch[] = [];
   /** Open groups. */
   depth = 0;
@@ -103,16 +109,18 @@ export class Scene implements Renderer3D {
   private readonly shadows = createBatches(['shadow'], true).shadow;
   private readonly meshes = [new Map<Mesh, Batch>(), new Map<Mesh, Batch>()] as const;
   private readonly stills = new Map<string, Batch>();
+  private set: string | undefined;
   private readonly shadowColor: [number, number, number, number] = [0, 0, 0, 0];
   private readonly stack = new Float64Array((MAX_DEPTH + 1) * ROWS);
   private readonly own = new Float64Array((MAX_DEPTH + 1) * OWN);
 
-  constructor({ view, theme, reducedMotion }: SceneInit) {
+  constructor({ view, theme, reducedMotion, level = 'high' }: SceneInit) {
     this.width = view.width;
     this.height = view.height;
     this.free = { x: 0, y: 0, width: view.width, height: view.height };
     this.theme = theme;
     this.reducedMotion = reducedMotion;
+    this.level = level;
     this.batches = [...Object.values(this.solids), this.shadows, ...Object.values(this.glass)];
     this.reset();
   }
@@ -133,10 +141,21 @@ export class Scene implements Renderer3D {
     this.reset();
     this.camera = camera;
     this.look = look;
+    if (this.set !== look?.set) this.forget(look?.set);
     const { theme, shadowColor } = this;
     const color = look?.shadow ?? (theme.dark ? theme.background : theme.inverse);
     for (let i = 0; i < 4; i++) shadowColor[i] = color[i];
     if (!look?.shadow) shadowColor[3] = SHADOW_STRENGTH;
+  }
+
+  /** Nothing that was made for another set stays. */
+  private forget(set: string | undefined) {
+    const { batches, dropped, meshes, stills } = this;
+    this.set = set;
+    for (const known of [...meshes, stills]) {
+      for (const batch of known.values()) dropped.push(...batches.splice(batches.indexOf(batch), 1));
+      known.clear();
+    }
   }
 
   push() {
@@ -238,7 +257,7 @@ export class Scene implements Renderer3D {
     if (!camera) throw new Error('Call begin before drawing');
     let batch = stills.get(name);
     if (!batch || batch.state !== state) {
-      const scene = new Scene({ view: this, theme, reducedMotion: this.reducedMotion });
+      const scene = new Scene({ view: this, theme, reducedMotion: this.reducedMotion, level: this.level });
       scene.begin(camera, look);
       draw(scene);
       if (scene.batches.some(({ translucent, count }) => translucent && count > 0)) throw new Error(`still: ${name} has a translucent shape`);
@@ -247,6 +266,7 @@ export class Scene implements Renderer3D {
       stills.set(name, batch);
       batches.splice(batches.indexOf(this.shadows), 0, batch);
     }
+    batch.fixed = this.depth === 0 && batch.count === 0;
     this.write(batch, 0, 0, 0, 1, 1, 1, 0, OPAQUE);
   }
 

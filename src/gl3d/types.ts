@@ -1,6 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import type { Material } from './materials';
 import type { Backdrop, Mood } from './moods';
+import type { Level } from './quality';
 import type { Bake } from './scene';
 import type { Mesh } from './shapes';
 
@@ -66,6 +67,11 @@ export interface SceneLook {
    * end of a move, never during one.
    */
   shadows?: number;
+  /**
+   * What the names of `still` belong to: a table, a level. Another word here forgets every model and every mesh of before and frees their
+   * place on the graphics card, so that two rounds never share a name by chance. The same word keeps them, for a new round of the same table.
+   */
+  set?: string;
   /** The lights turn with the eye: the room stays around the player, and it is the thing in the middle that turns. */
   follows?: boolean;
   /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
@@ -110,6 +116,11 @@ export interface Renderer3D {
   readonly free: Area;
   /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
   readonly reducedMotion: boolean;
+  /**
+   * What the device can afford: at `low` and `plain`, a scene of many triangles draws fewer of them. It never goes up while the view is
+   * open, and goes down in the very frame where the lights and the size of the picture do.
+   */
+  readonly level: Level;
 
   /** First call of a frame: chooses the camera and the look. Forgets everything drawn before. */
   begin(camera: Camera, look?: SceneLook): void;
@@ -165,8 +176,9 @@ export interface Renderer3D {
    * the game brings it, so that the others do not pay for it.
    *
    * As soon as a frame has one of them, they are the only things that throw shadows, and the shadows are drawn once: they stay where they
-   * were until a model, `look.stage` or `look.shadows` changes. Give a `stage`: the one found by itself follows what moves. So a scenery of 100,000 triangles costs one call. What moves then needs `shadow`,
-   * which also draws where the real shadows are.
+   * were until a model, `look.stage` or `look.shadows` changes. Give a `stage`: the one found by itself follows what moves. So a scenery of
+   * 100,000 triangles costs one call. What moves then needs `shadow`, which also draws where the real shadows are. The scenery is what is shown
+   * outside any group: its own shadows are kept apart, and only those of the other models are drawn again.
    */
   still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown): void;
 }

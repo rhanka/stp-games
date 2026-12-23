@@ -259,9 +259,50 @@ describe('a scene with models', () => {
     expect(frame()).toEqual([...MODELS, ...MODELS, ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
     expect(frame(1)).toEqual([...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
     look.shadows = 1;
-    expect(frame(1)).toHaveLength(4 + 4);
+    // The cart throws its shadow from another place; the shadows of the scenery are copied from their own maps.
+    expect(frame(1)).toEqual([MODELS[1], MODELS[1], ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
     expect(frame(2)).toHaveLength(4);
     expect(scenery).toHaveBeenCalledOnce();
+  });
+
+  it('draws the shadows of the scenery again when it is another one, and keeps them for the next moves', () => {
+    const { frame, named } = start();
+    frame();
+    expect(named('blitFramebuffer').map(({ args }) => [args[2], args[8]])).toEqual([[1024, 2], [256, 1]]);
+    // Into the maps of the scenery, then into those that the scene reads.
+    expect(named('clear').map(({ args }) => args)).toEqual([[2], [1], [3]]);
+    expect(frame(0, 1).slice(0, 4)).toEqual([...MODELS, ...MODELS]);
+    look.shadows = 1;
+    expect(frame(3, 1).slice(0, 3)).toEqual([MODELS[1], MODELS[1], OTHERS[0]]);
+    expect(named('blitFramebuffer')).toHaveLength(2);
+    expect(named('createFramebuffer')).toEqual([]);
+  });
+
+  it('forgets the models and the meshes of another set, and none in ten rounds of the same one', () => {
+    const { named, renderer, calls } = setup(true);
+    const cone = lathe([[1, 0], [0, 1]], 5);
+    const drawn = vi.fn((r: Renderer3D) => r.box(0, 0, 0, 1, 1, 1, testTheme.accent));
+    const looks = Object.fromEntries(['island', 'moon'].map((set) => [set, { ...look, set }]));
+    /** Each round brings new functions, as a game that begins again. */
+    const round = (set: string, at: number) => renderer.frame(flat, (r3: Renderer3D) => {
+      r3.begin(camera, looks[set]);
+      r3.still('scenery', bake, (r) => drawn(r));
+      r3.mesh(cone, at, 0, 0, testTheme.accent);
+      r3.mesh(cone, at, 0, 0, [1, 1, 1, 0.5]);
+    });
+    const left = (kind: string) => named(`create${kind}`).length - named(`delete${kind}`).length;
+    round('island', 0);
+    const [buffers, arrays] = [left('Buffer'), left('VertexArray')];
+    for (let i = 1; i < 10; i++) round('island', i);
+    expect([left('Buffer'), left('VertexArray')]).toEqual([buffers, arrays]);
+    expect(drawn).toHaveBeenCalledOnce();
+    round('moon', 0);
+    expect(drawn).toHaveBeenCalledTimes(2);
+    expect([left('Buffer'), left('VertexArray')]).toEqual([buffers, arrays]);
+    calls.length = 0;
+    round('moon', 0);
+    expect(named('drawElementsInstanced')).toEqual([]);
+    renderer.dispose();
   });
 
   it('makes a model again for another state only, and frees the old one', () => {

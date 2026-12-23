@@ -7,7 +7,7 @@ import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
 import { pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
-import { createFit, emptyBox, findStage, Maps } from './shadows';
+import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_LIGHTS, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
@@ -150,6 +150,9 @@ export class SceneRenderer {
   /** The models that threw the shadows of the maps, and `look.shadows` at that time. */
   private cast: Batch[] = [];
   private moment = 0;
+  /** The scenery has moved since the maps were drawn; there is a scenery, and something else that throws shadows. */
+  private stale = false;
+  private layered = false;
   /** Directions of the lights of the mood, as the eye sees them now. */
   private lights: Record<'key' | 'rim' | 'window', Vec3> = { key: [0, 1, 0], rim: [0, 1, 0], window: [0, 1, 0] };
   private heading = 0;
@@ -315,9 +318,11 @@ export class SceneRenderer {
     gl.deleteVertexArray(vertexArray);
     gl.deleteBuffer(instances);
     buffers.delete(batch);
-    if (!batch.model) return;
-    this.freeMould(moulds.get(batch.model)!);
-    moulds.delete(batch.model);
+    const own = batch.mesh ?? batch.model;
+    const mould = own && moulds.get(own);
+    if (!mould) return;
+    this.freeMould(mould);
+    moulds.delete(own);
   }
 
   private freeMould({ vertices, elements }: Mould) {
@@ -361,11 +366,16 @@ export class SceneRenderer {
     const { scene } = this;
     scene.theme = theme;
     scene.reducedMotion = reducedMotion;
+    scene.level = this.failure === undefined ? this.meter.level : 'plain';
     scene.reset();
     draw(scene);
 
     const { batches, look, camera } = scene;
-    for (const batch of scene.dropped.splice(0)) if (this.buffers.has(batch)) this.free(batch);
+    for (const batch of scene.dropped.splice(0)) {
+      if (this.buffers.has(batch)) this.free(batch);
+      this.solids = [];
+      this.shown = null;
+    }
     const eyesMoved = this.eyesMoved(camera?.views ?? []);
     let changed = this.airChanged(look, scene.theme) || eyesMoved;
     for (let i = 0; i < batches.length; i++) {
@@ -426,16 +436,20 @@ export class SceneRenderer {
     const { gl, scene } = this;
     const { batches, camera, look, theme } = scene;
     let moved = false;
-    for (let i = 0; i < batches.length; i++) if (this.send(batches[i], this.sentOf(batches[i])) && isSolid(batches[i])) moved = true;
+    for (let i = 0; i < batches.length; i++) {
+      if (!this.send(batches[i], this.sentOf(batches[i])) || !isSolid(batches[i])) continue;
+      moved = true;
+      this.stale ||= !!batches[i].fixed;
+    }
     if (this.solids.length === 0 || moved) this.solids = batches.filter(isSolid);
     this.shown = { look, theme, camera: camera !== null };
     this.lastDrawn = now;
     if (camera) {
       this.chooseMood(look, theme, look?.follows ? headingOf(camera.views[0]) : 0);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
-      moved = this.chooseCasters(moved, look?.shadows ?? 0);
+      const change = this.chooseCasters(moved, look?.shadows ?? 0);
       if (this.maps && (look?.stage || findStage(this.stage, this.casters, camera))) {
-        this.maps.update(look?.stage ?? this.stage, this.lights.key, moved, this.drawCasters);
+        this.maps.update(look?.stage ?? this.stage, this.lights.key, change, this.layered, this.drawCasters);
       }
       this.setLook(look, theme, width, height, place);
     }
@@ -472,31 +486,38 @@ export class SceneRenderer {
     return true;
   }
 
-  /** What throws shadows: the models alone, as soon as there is one. Says whether their shadows are to be drawn again. */
-  private chooseCasters(moved: boolean, moment: number): boolean {
+  /** What throws shadows: the models alone, as soon as there is one. Says which of their shadows are to be drawn again. */
+  private chooseCasters(moved: boolean, moment: number): number {
     const { cast, solids } = this;
     let count = 0;
-    let same = this.moment === moment;
+    let fixed = 0;
+    let change = this.moment === moment ? NOTHING : MOVERS;
     for (let i = 0; i < solids.length; i++) {
       const batch = solids[i];
       if (!batch.model || batch.count === 0) continue;
-      if (cast[count] !== batch) same = false;
+      if (batch.fixed) fixed++;
+      if (cast[count] !== batch) change = Math.max(change, batch.fixed || cast[count]?.fixed ? ALL : MOVERS);
       cast[count++] = batch;
     }
+    for (let i = count; i < cast.length; i++) change = Math.max(change, cast[i].fixed ? ALL : MOVERS);
     this.moment = moment;
-    if (cast.length !== count) same = false;
     cast.length = count;
-    return count === 0 ? moved : !same;
+    if (count === 0) change = moved ? ALL : NOTHING;
+    const layered = fixed > 0 && fixed < count;
+    if (change && (this.stale || layered !== this.layered)) change = ALL;
+    if (change === ALL) this.stale = false;
+    this.layered = layered;
+    return change;
   }
 
   private get casters() {
     return this.cast.length > 0 ? this.cast : this.solids;
   }
 
-  /** Every opaque instance that throws a shadow, with the current program. */
-  private readonly drawCasters = () => {
+  /** The opaque instances that throw a shadow, with the current program. */
+  private readonly drawCasters = (part: Part) => {
     const { casters } = this;
-    for (let i = 0; i < casters.length; i++) this.drawBatch(casters[i]);
+    for (let i = 0; i < casters.length; i++) if (part === 'all' || (part === 'fixed') === !!casters[i].fixed) this.drawBatch(casters[i]);
   };
 
   private drawBatch(batch: Batch) {
