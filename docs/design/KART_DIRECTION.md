@@ -225,7 +225,8 @@ valve on one spring each; shakes a fist (a fin, a hat, a mirror, a ladle) at the
 ## 8. The picture
 
 **Camera.** 9 m behind, 4.4 m up, 58° upright (41° across): the car takes 23 % of the width, the whole road is in the picture from 4.6 m ahead of the bumper. It looks down the street, so the slope opens
-the horizon by itself: the harbour, the sea and the boat, that is, the goal, are at the top of the picture in every straight. It turns at most 1.6 rad/s, leans by 3° in a slide, opens to 64° in a golden kick,
+the horizon by itself. **The rule of the balcony:** no house stands on the outside of a bend that ends a straight. The harbour, the sea and the boat, that is, the goal, are then at the top of the picture in every
+straight; the first pictures without this rule showed a wall of houses. It turns at most 1.6 rad/s, leans by 3° in a slide, opens to 64° in a golden kick,
 never steps aside, and goes up to 6.5 m in *Le Déménagement*. With reduced motion: no lean, no opening, no shake.
 
 **Colours.** They are those of the game, not of the page; the light and dark themes of the site change the frame, not the town.
@@ -249,15 +250,24 @@ never steps aside, and goes up to 6.5 m in *Le Déménagement*. With reduced mot
 | Rivals | 3 | |
 | Loose things | 6 drawn in full, beyond that small | on the road |
 | Sparks, bubbles, splinters | 40 | never above the middle of the picture |
-| Place in the race | one figure, 40 px | top left |
+| Place in the race, or things on the roof | one figure, 54 px | top left |
 | Way to the boat | a thin line with four heads, 6 px | left edge |
 | Chain counter, or one word (*Plouf !*, *Lâche !*) | one of the two, 28 px, one second | top right; top middle at the start and the end only |
-| Thumb ring | 128 px, 25 % visible | under the thumb |
+| Clock of the boat, only in *Le Déménagement*, once the first one is in | 52 px, a ring that empties | top right |
+| Thumb ring | 128 px, half transparent | under the thumb |
 | Big button | 76 px | bottom right |
 
 No text, number or arrow between 25 and 75 % of the height while the cars move. No minimap, no timer, no speed.
 
-**Budget.** 40,000 triangles, 60,000 as the wall; 25 draw calls. The three pictures in [kart](kart) are drawn with the shapes and counts of the engine and say what they cost.
+**Budget.** 40,000 triangles, 60,000 as the wall; 25 draw calls. The three pictures below are drawn with shapes that have the triangles of the engine, at places
+of the real street of the model.
+
+| The start, 23,600 triangles | A race, the mitt, 35,300 | Le Déménagement, 16,700 |
+| --- | --- | --- |
+| ![Four backs with eyes, one elastic, the street and the boat](kart/start.jpg) | ![Flaque pushes the armchair with the mitt: three mice fly; his eyes have seen the cheese on the left](kart/race.jpg) | ![Brindille and her tower on the quay: the lamp falls, somebody has lost a pink chair](kart/removal.jpg) |
+
+What they do not show: they come from a renderer of our own that imitates the lights of `premium-render`, not from the engine; the boat and the flying mice are drawn larger than they are, as they will be in the
+game; and a picture says nothing about the frame rate.
 
 ## 9. The sounds
 

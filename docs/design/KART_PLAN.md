@@ -15,7 +15,7 @@ Counted on: `premium-render` merged, with its lights, soft shadows, materials, f
 | --- | --- | --- | --- | --- |
 | **A surface that bends**: the street with its height, the hay, awnings, the sea | `sheet(rows: readonly (readonly Vec3[])[], options?: { closed?: boolean }): Mesh`: a grid of points becomes a mesh with smooth normals and the 50° crease of `lathe`; one colour per mesh, `parts` empty | `src/gl3d/shapes.ts`, 40 lines (e) | a flat grid gives normals (0, 1, 0); the triangles are counterclockwise from above; a ring of points gives a closed tube | 700 thin boxes, visible steps in every bend: no |
 | **A second finger that plays** | `GameMeta.fingers?: 2`; then a pointer event carries `finger: 0 \| 1`. Without the field nothing changes. Not to be used with a view that two fingers turn | `src/core/contract.ts`, `src/core/input.ts`, 30 lines (e) | two pointers down: two series of events, each with its own number; `release()` ends both | the thumb must leave the slide to throw: playable, but the first fault of both leads |
-| **A mood for noon in colours** | `FETE`: high warm key, sky blue in the shade, pink bounce, backdrop turquoise to pale lemon, haze from 45 m; the values are in `kart/pictures` | `src/gl3d/moods.ts`, 20 lines (e) | the tests of the other moods: a level face keeps its colour, text contrast | `DAY`: playable, paler |
+| **A mood for noon in colours** | `FETE`: high warm key, sky blue in the shade, pink bounce, backdrop turquoise to pale lemon, haze from 45 m; the values are in [kart/pictures/scenes.mjs](kart/pictures/scenes.mjs) | `src/gl3d/moods.ts`, 20 lines (e) | the tests of the other moods: a level face keeps its colour, text contrast | `DAY`: playable, paler |
 
 Later, each with the version that needs it: warm sparks that add light, in one draw call (version 2); a view for half a screen (version 3); sound effects `stretch`, `slide`, `kick`, `roll`, `crash`,
 `bounce`, `horn`, `splash` in `src/audio/effects.ts`, asked of the sound lane now, played when they exist.
@@ -84,7 +84,7 @@ ahead is drawn.
 
 **6. The four drivers, their cars and their eyes.** Backs first. The eyes look at the nearest thing that comes from behind, by its side, and grow with its speed. Springs for water, coat, hair and valve.
 Faces only at the start, at the finish and on the podium.
-*Tests:* a thing 12 m behind on the left turns the eyes to the left; without danger they rest; nothing of this writes in `Race`; each driver with his car under 2,600 triangles.
+*Tests:* a thing 12 m behind on the left turns the eyes to the left; without danger they rest; nothing of this writes in `Race`; each driver with his car under 3,000 triangles (2,100 to 3,000 in the pictures).
 *Budget:* 38,000 triangles. *Stop:* at 40 px high the four are told apart without their colour.
 
 **7. Le Déménagement.** Pile of six, camera at 6.5 m, things that stay on the road, boat that whistles and leaves after 12 s.
@@ -109,6 +109,9 @@ picture.
 | Things: 12 near, the others with half of the sides | 6,000 | 5 |
 | Sparks, bubbles, foam, splinters: 40 | 1,500 | 1 |
 | **Together** | **35,400; wall at 40,000** | **25** |
+
+Counted in the key pictures, on the real street, with every house within 110 m: the start 23,600, the race with the mitt 35,300, the removal at the pier 16,700. Draw calls were not counted there. The shapes are in
+[kart/pictures/kit.mjs](kart/pictures/kit.mjs): step 5, 6 and 7 port them, they do not draw them again.
 
 Aim: 60 pictures per second on the owner's phone at the *medium* quality of the engine, 30 at the worst with the piano and four cars. `unknown` until step 2 is on it: its measure is part of that step.
 
@@ -136,4 +139,4 @@ Not planned: parts to combine, cups and chapters, a shop, points to collect, cha
 | Eyes in the back seen but not obeyed | step 6 | the thing that comes throws its long shadow ahead of us |
 | Four cars, a piano and soft shadows are too much | step 5 | near shadows only; half the houses; never the frame rate of the thumb |
 | The street is learnt by heart in a week | after version 1 | the seed moves stalls and crates (the rules allow it from the first day), then the second place |
-| The two seconds of a hit annoy the child | step 4 | *Tranquille*: the rack always takes the hit |
+| Being hit annoys the child | step 4 | *Tranquille*: the rack always takes the hit |
