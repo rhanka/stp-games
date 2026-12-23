@@ -8,7 +8,7 @@ import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
   type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
-  drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
+  drawAlarm, drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
@@ -209,7 +209,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       drawCorners(r3, xOf(moveTo(last.move)), zOf(moveTo(last.move)), colors.corner);
     }
     const checked = checkedSquare();
-    if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, ALARM);
+    if (checked >= 0) drawAlarm(r3, xOf(checked), zOf(checked), 0.42);
     if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);

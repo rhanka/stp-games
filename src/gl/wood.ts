@@ -44,6 +44,8 @@ export interface Woods {
   readonly mark: Color;
   readonly markRim: Color;
   readonly brass: Color;
+  /** A king in check, a piece that is taken. No red shows on both woods: it is always between lines of `ivory.face`. The same as in 3D. */
+  readonly alarm: Color;
   /** Shades, from the lightest. */
   readonly shades: readonly [Color, Color, Color];
   readonly shine: Color;
@@ -76,12 +78,13 @@ function createWoods(dark: boolean): Woods {
     mark: hex(0x45b8f0),
     markRim: hex(0x12303f),
     brass: hex(0xf1b043),
+    alarm: hex(0xa5110a),
     shades: [withAlpha(BLACK, 0.1), withAlpha(BLACK, 0.2), withAlpha(BLACK, 0.38)],
     shine: withAlpha(WHITE, 0.45),
   };
 }
 const WOODS = [createWoods(false), createWoods(true)] as const;
-export const woodsOf = (theme: Theme): Woods => WOODS[theme.dark ? 1 : 0];
+export const woodsOf = (theme: Pick<Theme, 'dark'>): Woods => WOODS[theme.dark ? 1 : 0];
 
 const PLANK = 88;
 /** The table, on the whole canvas. */
@@ -200,6 +203,12 @@ export function drawMarkBox(r: Renderer, x: number, y: number, width: number, he
   const { mark, markRim } = woodsOf(r.theme);
   r.rect(x - 1, y - 1, width + 2, height + 2, markRim, roundOf(radius + 1, 5));
   r.rect(x, y, width, height, mark, roundOf(radius, 3));
+}
+/** A whole square, whose king is in check: its red shows on maple, its edge of ivory on walnut. */
+export function drawAlarmSquare(r: Renderer, x: number, y: number, size: number): void {
+  const { alarm, ivory } = woodsOf(r.theme);
+  r.rect(x, y, size, size, ivory.face);
+  r.rect(x + 1.4, y + 1.4, size - 2.8, size - 2.8, alarm);
 }
 export function drawMarkDot(r: Renderer, x: number, y: number, radius: number): void {
   const { mark, markRim } = woodsOf(r.theme);

@@ -139,7 +139,7 @@ function drawPiece(r: Renderer, cell: number, x: number, y: number, radius = PIE
 }
 
 export function drawCross(r: Renderer, palette: Palette, x: number, y: number): void {
-  for (const [width, color] of [[6, palette.paper], [3, r.theme.error]] as const) {
+  for (const [width, color] of [[6, palette.paper], [3, woodsOf(r.theme).alarm]] as const) {
     r.line(x - 6, y - 6, x + 6, y + 6, width, color);
     r.line(x - 6, y + 6, x + 6, y - 6, width, color);
   }
@@ -242,7 +242,7 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     if (victim !== null) {
       const jumped = at(victim);
       r.circle(jumped.x, jumped.y, PIECE_RADIUS + 3, palette.paper, { stroke: 3.5 });
-      r.circle(jumped.x, jumped.y, PIECE_RADIUS + 2.4, theme.error, { stroke: 2.2 });
+      r.circle(jumped.x, jumped.y, PIECE_RADIUS + 2.4, woods.alarm, { stroke: 2.2 });
       r.circle(x, y, 11.5, palette.paper, { stroke: 2 });
     }
     drawMarkDot(r, x, y, 6);

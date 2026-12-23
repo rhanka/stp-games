@@ -293,7 +293,8 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
   with the table, the lamp and the window of `places/table.ts`. Take the colours of the things from its `WOODS`, and `SIGNAL` for a square where
   something can be done. The light stays on the left of the eye; `pushPiece` throws the shadow of a piece away from it on a device without the lights.
 - **Drawing**: `drawTable(r3, camera, size)` lays the table and its things under a seated board, and a bare one under the high camera. `drawBoard` takes the `rim` of the camera, and asks for the
-  colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are the marks: choose one shape per meaning, never a colour alone. `pushPiece` opens the group of a pose and draws its shadow;
+  colour of each square, tints included. `drawDot`, `drawRing`, `drawFrame` and `drawCorners` are the marks: choose one shape per meaning, never a colour alone. `drawAlarm`
+  is the red ring of a piece in danger: no red shows on both woods, so it lies between two lines of ivory; in 2D, `drawAlarmSquare` of `src/gl/wood.ts` has the same red and an edge of ivory. `pushPiece` opens the group of a pose and draws its shadow;
   draw the piece with its foot on the origin, inside a radius of 0.32, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
   while the board turns. For the coordinates, keep the result of `firstSides`, let `followSides` change it, and write at `projectLabel`.
@@ -310,9 +311,9 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
   `depth` goes from 1 to 0: give `1 - depth` and `home` to `pushPiece`, and tall pieces lie down; a disc needs neither. `ink` is the opacity of the 2D drawing over the scene.
   The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. Call `endChange` before
   the `outcome`, because `update` stops there.
-- **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
 - **Arrow keys**: `seenStep(size, yaw, across, down)` gives the step on the board for an arrow of the screen, with the yaw of the camera as it is shown now:
   the nearest of the four sides decides. On one row, left and right change sides behind the board, and exactly from the side they are those of the front.
+- **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
 - **Marks**: `createOpenSpots` gives `findOpenSpot` for each square and lets a mark glide while the board turns.
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.

@@ -10,6 +10,7 @@ import { pickCell, project } from '../../gl3d/picking';
 import { INSTANCE_FLOATS, Scene as Scene3D, trianglesOf } from '../../gl3d/scene';
 import { solidWork } from '../../gl3d/solid';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { ALARM } from '../../gl3d/places/table';
 import type { Orbit } from '../../gl3d/orbit';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -997,7 +998,6 @@ describe('camera', () => {
   });
 });
 
-describe('two players around a board that turns', () => {
 describe('the arrows on a board that the player has turned', () => {
   const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
   const at = (game: ChessGame, name: string) => { game.focus = { square: squareFrom(name), onButton: false }; };
@@ -1049,6 +1049,7 @@ describe('the arrows on a board that the player has turned', () => {
   });
 });
 
+describe('two players around a board that turns', () => {
   const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
   /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
   const openings = [['e2e4', 'e7', 'e5', undefined], ['a1a8', 'g8', 'g7', '6k1/8/8/8/8/8/8/R5K1 w - - 0 1']] as const;
@@ -1186,7 +1187,7 @@ describe('scene', () => {
     expect(count()).toBe(idle + 16 + 4);
     expect(overlay(game).texts()).toContain('?');
     const check = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
-    const red = scene(check).shapes('box').filter(({ color }) => color[0] > 0.8 && color[1] < 0.2);
+    const red = scene(check).shapes('box').filter(({ color }) => ALARM.slice(0, 3).every((part, i) => Math.abs(part - color[i]) < 0.01));
     expect(red).toHaveLength(16);
     const badge = (call: { method: string }) => call.method === 'circle';
     expect(overlay(check).calls.filter(badge).length).toBeGreaterThan(overlay(start({}, '4k3/8/8/8/8/8/4b3/N3K3 w - - 0 1')).calls.filter(badge).length);

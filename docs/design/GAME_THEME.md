@@ -97,6 +97,7 @@ What a 2D view is made of is in `src/gl/wood.ts`: the same table, woods and piec
 | `drawSquare`, `felt`, `feltDark` | maple and walnut for chess and draughts, cloth for Reversi and Solitaire |
 | `drawDisc`, `drawSign`, `drawTile`, `drawPlate` | ivory, ebony, red and yellow pieces; a sign on each side (ring, cross, point, diamond), so that colour never speaks alone; tiles, plates for a text |
 | `drawMarkBox`, `drawMarkDot`, `drawMarkRing` | where one can play: the blue of `mark-fill` in its dark rim, as in 3D |
+| `drawAlarmSquare` | a king in check: a red square with an edge of ivory, because no red shows on both maple and walnut |
 | `drawButton` of `src/gl/ivory.ts` | the buttons in a canvas: ivory, or brass for what is chosen or the one action |
 | `Theme.vivid`, `skyOf` of `src/gl/vivid.ts` | bricks, flowers, cars: lighter than `data-category*`, which are made for ivory; the air above a garden, blue in both lights |
 

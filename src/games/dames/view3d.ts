@@ -6,7 +6,7 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
+  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawAlarm, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
   pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
@@ -15,7 +15,7 @@ import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
+import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
@@ -219,8 +219,7 @@ export function createView3D(table: Table): View3D {
     if (targets.length) spots.refresh();
     for (const { square, victim } of targets) {
       if (victim !== null) {
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.08, 0.04, colors.paper);
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, ALARM);
+        drawAlarm(r3, xOf(victim), zOf(victim), 0.455);
       }
       spots.at(cellOf(square), point);
       if (victim !== null) drawRing(r3, point[0], point[2], 0.27, 0.05, 0.03, colors.paper);
@@ -274,8 +273,8 @@ export function createView3D(table: Table): View3D {
 
   return {
     camera,
-    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     get busy() { return !isFlat() && playback.busy; },
+    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     squareAt(x, y, isUseful, dragging) {
       scene = table.scene();
       const pieces = dragging ? undefined : standing;

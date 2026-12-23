@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Renderer, Theme } from './types';
 import { contrast } from './color';
 import { type Tone, drawDisc, drawFrame, drawHole, drawSquare, drawTable, drawTile, woodsOf } from './wood';
+import { ALARM } from '../gl3d/places/table';
 import css from '../shell/theme/games.css?raw';
 
 const LIGHTS = [['by day', false], ['in the evening', true]] as const;
@@ -10,7 +11,7 @@ const woods = (dark: boolean) => woodsOf({ dark } as Theme);
 const seen = (tone: Tone, ground: Tone['face']) => Math.max(contrast(tone.face, ground), contrast(tone.edge, ground));
 
 describe.each(LIGHTS)('the flat boards %s', (_name, dark) => {
-  const { planks, ink, walnut, hole, felt, feltDark, frame, pale, ivory, ebony, red, yellow, brass, mark, markRim } = woods(dark);
+  const { planks, ink, walnut, hole, felt, feltDark, maple, frame, pale, ivory, ebony, red, yellow, brass, mark, markRim, alarm } = woods(dark);
 
   it('writes in a readable colour on the table, on the frames and on the pieces', () => {
     for (const plank of planks) expect(contrast(ink, plank)).toBeGreaterThanOrEqual(4.5);
@@ -27,6 +28,13 @@ describe.each(LIGHTS)('the flat boards %s', (_name, dark) => {
   it('tells the two sides apart, and shows the marks inside their dark rim on any ground', () => {
     expect(contrast(ivory.face, ebony.face)).toBeGreaterThanOrEqual(7);
     for (const color of [mark, brass]) expect(contrast(color, markRim)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('shows the alarm by its red on ivory, which stands out on walnut, or by the red itself on maple', () => {
+    expect(contrast(alarm, ivory.face)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ivory.face, walnut)).toBeGreaterThanOrEqual(3);
+    expect(contrast(alarm, maple)).toBeGreaterThanOrEqual(3);
+    expect(alarm).toEqual(ALARM);
   });
 
   it('gives the frames of the page the wood of the drawings', () => {

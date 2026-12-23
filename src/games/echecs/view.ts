@@ -1,8 +1,8 @@
 /** Draws a game of chess. Reads the scene, never changes it. */
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
 import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawSquare, drawTable, woodsOf } from '../../gl/wood';
+import { drawAlarmSquare, drawInset, drawMarkBox, drawMarkDot, drawMarkRing, drawSquare, drawTable, woodsOf } from '../../gl/wood';
 import { drawGround } from '../../gl3d/board/seat';
 import {
   BOARD, BOARD_BOTTOM, BOARD_TOP, PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON,
@@ -97,9 +97,10 @@ function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
       drawCorners(r, x, y, colors.dark);
     }
   }
-  if (match.check && !scene.animation) {
-    const { x, y } = squarePosition(match.position.kingSquare(match.turn), bottom);
-    r.rect(x, y, SQUARE, SQUARE, withAlpha(theme.error, 0.45));
+  const checked = match.check && !scene.animation ? match.position.kingSquare(match.turn) : -1;
+  if (checked >= 0) {
+    const { x, y } = squarePosition(checked, bottom);
+    drawAlarmSquare(r, x, y, SQUARE);
   }
   if (scene.selected >= 0) {
     const { x, y } = squarePosition(scene.selected, bottom);
@@ -107,12 +108,14 @@ function drawBoard(r: Renderer, scene: Scene, colors: Palette): void {
     r.rect(x, y, SQUARE, SQUARE, markRim, { stroke: 2.5 });
   }
 
+  /** Whether the square at this place of the picture is dark, or red. */
+  const isDeep = (shown: number) => (((shown >> 3) + shown) & 1) === 1 || (bottom === 1 ? shown : 63 - shown) === checked;
   for (let i = 0; i < 8; i++) {
     const row = bottom === 1 ? String(8 - i) : String(i + 1);
     const col = bottom === 1 ? 'abcdefgh'[i] : 'hgfedcba'[i];
-    // The first square of a row and the last one of a column are dark when they are on a dark diagonal: ivory on them, brown on the others.
-    r.text(row, 2.5, BOARD_TOP + i * SQUARE + 2, 9, i % 2 === 1 ? ink : colors.dark, { align: 'left', baseline: 'top', weight: 'bold' });
-    r.text(col, (i + 1) * SQUARE - 2.5, BOARD_BOTTOM - 1.5, 9, i % 2 === 0 ? ink : colors.dark, { align: 'right', baseline: 'bottom', weight: 'bold' });
+    // Ivory on a dark square, brown on the others.
+    r.text(row, 2.5, BOARD_TOP + i * SQUARE + 2, 9, isDeep(8 * i) ? ink : colors.dark, { align: 'left', baseline: 'top', weight: 'bold' });
+    r.text(col, (i + 1) * SQUARE - 2.5, BOARD_BOTTOM - 1.5, 9, isDeep(56 + i) ? ink : colors.dark, { align: 'right', baseline: 'bottom', weight: 'bold' });
   }
 }
 
@@ -211,7 +214,7 @@ function drawCheckBadge(r: Renderer, scene: Scene): void {
 export function drawExclamation(r: Renderer, cx: number, cy: number): void {
   const { light } = tones(r.theme);
   r.circle(cx, cy, 8.5, light);
-  r.circle(cx, cy, 7, mix(r.theme.error, tones(r.theme).dark, 0.2));
+  r.circle(cx, cy, 7, woodsOf(r.theme).alarm);
   // An exclamation mark.
   r.line(cx, cy - 3.6, cx, cy + 0.4, 2.2, light);
   r.circle(cx, cy + 3.6, 1.3, light);
