@@ -1,6 +1,6 @@
 /** Meshes that a game makes once, from an outline, and draws with `Renderer3D.mesh`. Build them on first use, never in a frame. */
 import { boundsOf, type Faces, latheFaces, plateFaces, type Point2 } from './faces';
-import { VERTEX_FLOATS, type Vec3 } from './types';
+import type { Vec3 } from './types';
 
 export type { Point2 } from './faces';
 
@@ -22,13 +22,12 @@ export interface Mesh {
 /** Fits faces given in metres in the unit cube. */
 function fit({ points, indices }: Faces, rounds: Mesh['rounds'], parts: Mesh['parts']): Mesh {
   const [size, centre] = boundsOf(points);
-  const vertices = new Float32Array(points.length * VERTEX_FLOATS);
-  points.forEach((point, i) => {
+  const vertices = new Float32Array(points.flatMap((point) => {
     // The shader divides the normal by the size, as it must for a shape that is stretched.
-    const normal = [0, 1, 2].map((axis) => point[axis + 3] * size[axis]);
+    const normal = size.map((side, axis) => point[axis + 3] * side);
     const length = Math.hypot(...normal);
-    vertices.set([...[0, 1, 2].map((axis) => (point[axis] - centre[axis]) / size[axis]), ...normal.map((value) => value / length)], i * VERTEX_FLOATS);
-  });
+    return [...size.map((side, axis) => (point[axis] - centre[axis]) / side), ...normal.map((value) => value / length)];
+  }));
   return { vertices, indices: new Uint16Array(indices), size, centre, rounds, parts };
 }
 
@@ -62,6 +61,6 @@ export function plate(points: readonly Point2[], depth: number, bevel: number): 
 
 /** Whether `d` is not in front of the triangle a, b, c. */
 function isBehind(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
-  const [u, v, w] = [b, c, d].map((point) => [point[0] - a[0], point[1] - a[1], point[2] - a[2]]);
+  const [u, v, w] = [b, c, d].map((point) => point.map((value, axis) => value - a[axis]));
   return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] <= 1e-12;
 }
