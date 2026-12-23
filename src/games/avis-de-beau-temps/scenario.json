@@ -354,8 +354,8 @@
         "en": "The flowers after the rain"
       },
       "text": {
-        "fr": "Mouillées, elles s’ouvrent toutes : quatre bleues, deux jaunes, cinq rouges.",
-        "en": "Once wet, they all open: four blue, two yellow, five red."
+        "fr": "Mouillées, elles s’ouvrent toutes. Des bleues, des jaunes et des rouges, mais pas autant de chaque.",
+        "en": "Once wet, they all open. Blue ones, yellow ones and red ones, but not as many of each."
       }
     },
     "vieille-carte": {
@@ -815,8 +815,8 @@
         },
         {
           "air": "brume",
-          "fr": "On ne voit plus l’étagère. On l’entend ronfler.",
-          "en": "You cannot see the shelf any more. You can hear it snore."
+          "fr": "On ne voit presque plus l’étagère. On l’entend ronfler.",
+          "en": "You can hardly see the shelf any more. You can hear it snore."
         },
         {
           "air": "soleil",
@@ -1388,8 +1388,8 @@
           "unless": [
             "comprendre"
           ],
-          "fr": "Barnabé boude au plafond, devant la porte du toit. Il pleut dessous, et la flaque grandit.",
-          "en": "Barnabé is sulking under the ceiling, in front of the door to the roof. It rains below him, and the puddle grows."
+          "fr": "Barnabé boude au plafond, devant la porte du toit. Il pleut dessous, et l’eau coule jusqu’à la grande flaque.",
+          "en": "Barnabé is sulking under the ceiling, in front of the door to the roof. It rains below him, and the water runs to the big puddle."
         },
         {
           "when": [
@@ -1466,8 +1466,8 @@
         {
           "id": "voir-vitre",
           "label": {
-            "fr": "La vitre embuée",
-            "en": "The misty pane"
+            "fr": "La grande vitre",
+            "en": "The big pane"
           },
           "air": "brume",
           "gives": [
@@ -1512,8 +1512,8 @@
         {
           "id": "compter-fleurs",
           "label": {
-            "fr": "Les fleurs ouvertes",
-            "en": "The open flowers"
+            "fr": "Le bac à fleurs",
+            "en": "The flower box"
           },
           "air": "averse",
           "gives": [
@@ -1537,7 +1537,10 @@
           "still": {
             "fr": "Pas un bruit là-haut. Les girouettes dorment.",
             "en": "Not a sound up there. The weathercocks are asleep."
-          }
+          },
+          "needs": [
+            "vent"
+          ]
         },
         {
           "id": "porte-toit",
@@ -1548,10 +1551,6 @@
           "needs": [
             "comprendre"
           ],
-          "locked": {
-            "fr": "Barnabé bouche toute la porte. On pousse, on s’enfonce, on ressort mouillé.",
-            "en": "Barnabé fills the whole door. You push, you sink in, you come out wet."
-          },
           "ask": {
             "look": "beats",
             "text": {

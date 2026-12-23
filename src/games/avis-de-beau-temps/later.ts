@@ -115,9 +115,9 @@ const NEST = { x: 180, y: 56, width: 84, height: 58 };
 
 const verriere: Picture = {
   spots: {
-    'monter-sur-la-glace': { x: 16, y: 56, width: 48, height: 58 }, 'voir-vitre': { x: 68, y: 56, width: 52, height: 58 }, 'voir-bottes': { x: 124, y: 56, width: 52, height: 58 },
+    'monter-sur-la-glace': { x: 14, y: 36, width: 52, height: 78 }, 'voir-vitre': { x: 68, y: 56, width: 52, height: 58 }, 'voir-bottes': { x: 124, y: 56, width: 52, height: 58 },
     'parler-barnabe': NEST, 'sortir-orage': NEST, 'porte-toit': { x: 268, y: 56, width: 76, height: 124 },
-    'compter-fleurs': { x: 16, y: 120, width: 104, height: 60 }, 'ecouter-girouettes': { x: 124, y: 120, width: 52, height: 60 }, 'voir-porte-toit': { x: 180, y: 120, width: 84, height: 60 },
+    'compter-fleurs': { x: 16, y: 120, width: 104, height: 60 }, 'ecouter-girouettes': { x: 124, y: 120, width: 52, height: 60 }, 'voir-porte-toit': { x: 268, y: 56, width: 76, height: 124 },
   },
   draw(r, see) {
     const { air, time } = see;
@@ -149,9 +149,16 @@ const verriere: Picture = {
     r.rect(13, 72, 54, 6, ink('#c98350'), { radius: 1 });
     for (const x of [37, 43]) r.circle(x, 112, 1.6, SHINE);
     if (!see.has('monter-sur-la-glace')) {
-      r.poly([18, 69, 56, 58, 58, 71], ink('#d8402f'));
-      for (let i = 0; i < 3; i++) oval(r, 34 + i * 8, 68 - i * 1.6, 3, 1.2, PAPER, -0.25);
-      strand(r, [[58, 65], [66, 63], [67, 67]], 1.8, ink('#5d3a22'));
+      // Open, as somebody has left it: five panels, then the stick and its hook.
+      strand(r, [[41, 42], [41, 66], [44, 70], [48, 67]], 1.8, ink('#5d3a22'));
+      const rim = (i: number): [number, number] => [21 + i * 8, 62 - 3 * Math.sin((i / 5) * Math.PI)];
+      for (let i = 0; i < 5; i++) {
+        const [[a, b], [c, d]] = [rim(i), rim(i + 1)];
+        const side = bend([a, b], [a + (41 - a) * 0.1, 45], [41, 41], 6);
+        const other = bend([41, 41], [c + (41 - c) * 0.1, 45], [c, d], 6);
+        r.poly([...side, ...other, ...bend([c, d], [(a + c) / 2, d - 4.5], [a, b], 4)].flat(), ink(i % 2 ? '#f1e6cc' : '#d8402f'));
+      }
+      r.line(41, 37, 41, 42, 1.6, ink('#5d3a22'));
     }
     // The puddle, or the rink.
     oval(r, 76, 190, 86, 14, ink(air === 'gel' ? '#d5f0fb' : '#4f8fb5'));
@@ -160,14 +167,20 @@ const verriere: Picture = {
     FLOWERS.forEach((which, i) => flower(r, 22 + i * 9.4, 162 - (i % 2) * 5, 0.95, which, air === 'averse', time));
     r.rect(14, 160, 108, 16, ink('#b5653d'), { radius: 2 });
     r.rect(12, 157, 112, 5, ink('#d98a57'), { radius: 1 });
-    // The pipe that brings the sounds of the roof.
-    r.rect(147, 128, 6, 44, BRASS);
-    r.rect(149, 128, 1.4, 44, SHINE);
-    oval(r, 150, 142, 17, 13, BRASS);
-    oval(r, 150, 142, 12.5, 9.4, ink('#4a2b1c'));
+    // The pipe that brings the sounds of the roof, and its horn, to listen to them.
+    const pipe = [[172, 22], [172, 138], ...bend([172, 138], [172, 152], [160, 152], 5)] as const;
+    strand(r, pipe, 6, blend(BRASS, NIGHT, 0.25));
+    strand(r, pipe, 2, SHINE);
+    for (const y of [40, 92]) r.rect(167, y, 10, 4, BRASS, { radius: 1 });
+    const upper = bend([163, 149], [142, 148], [130, 132], 7);
+    const lower = bend([130, 172], [142, 156], [163, 155], 7);
+    r.poly([...upper, ...lower].flat(), BRASS);
+    strand(r, bend([161, 150.5], [143, 149.5], [133, 138], 7), 1.6, SHINE);
+    oval(r, 130, 152, 5, 20.5, SHINE);
+    oval(r, 129.5, 152, 3.4, 17.5, ink('#4a2b1c'));
     if (air === 'vent') for (let i = 0; i < 3; i++) {
       const far = (time * 9 + i * 7) % 21;
-      r.circle(150, 142, 13 + far, faded(SHINE, 0.45 - far * 0.02), { stroke: 1.2 });
+      strand(r, bend([126 - far, 140 - far * 0.6], [118 - far * 1.2, 152], [126 - far, 164 + far * 0.6], 6), 1.4, faded(SHINE, 0.7 - far * 0.03));
     }
     // The door of the roof, up its two steps, and three tubes beside the lock.
     r.rect(272, 50, 68, 118, ink('#3a2a26'), { radius: 3 });
@@ -193,7 +206,7 @@ const verriere: Picture = {
         const fall = (time * 0.9 + grain(i, 3)) % 1;
         r.line(x - 44 + i * 5.6, y + 30 + fall * 58, x - 44.6 + i * 5.6, y + 35 + fall * 58, 1.1, ink('#a9daf2', 0.75));
       }
-      oval(r, x, 184, 48, 6, ink('#5a9dc0', 0.75));
+      strand(r, bend([x + 30, 184], [x - 40, 178], [140, 190], 8), 9, ink('#4f8fb5'), 14);
       cloud(r, x, y, isPushed ? 1.06 : 1.22, see, true);
       if (isPushed && Math.sin(time * 1.7) > 0.4) strand(r, [[x + 6, y + 26], [x - 2, y + 38], [x + 6, y + 38], [x - 1, y + 52]], 2.6, ink('#ffd84a'), 0.8);
     }
@@ -281,13 +294,13 @@ const bottes: Picture = {
       const [x, y] = [WORLD.left + grain(i, 3) * WIDE, 10 + grain(i, 4) * 190];
       strand(r, bend([x, y], [x + 1, y - 7], [x + 5, y - 14], 4), 1.4, blend(ink('#5fa370'), NIGHT, 0.5 * grain(i, 5)), 0.4);
     }
-    // The heel is far, the toe is near.
+    // Somebody came up to the pane, larger at each step, and stood there: the heels are far, the toes are near.
     const [mud, ridge] = [ink('#2a1c14'), ink('#5b4028')];
-    for (const x of [142, 218]) {
-      oval(r, x, 56, 15, 13, mud);
-      oval(r, x, 116, 21, 35, mud);
-      for (let i = 0; i < 6; i++) r.line(x - 14, 92 + i * 9.4, x + 14, 92 + i * 9.4, 3, ridge);
-      for (let i = 0; i < 2; i++) r.line(x - 9, 52 + i * 8, x + 9, 52 + i * 8, 3, ridge);
+    for (const [x, y, s] of [[262, 14, 0.26], [222, 27, 0.36], [240, 48, 0.5], [146, 128, 0.95], [212, 128, 0.95]] as const) {
+      r.rect(x - 11 * s, y - 45 * s, 22 * s, 21 * s, mud, { radius: 8 * s });
+      r.poly([...bend([x - 10 * s, y - 20 * s], [x - 31 * s, y + 40 * s], [x, y + 40 * s], 8), ...bend([x, y + 40 * s], [x + 31 * s, y + 40 * s], [x + 10 * s, y - 20 * s], 8)].flat(), mud);
+      for (let i = 0; i < 5; i++) r.line(x - (9 + i) * s, y + (-10 + i * 9) * s, x + (9 + i) * s, y + (-10 + i * 9) * s, 3 * s, ridge);
+      for (let i = 0; i < 2; i++) r.line(x - 7 * s, y + (-39 + i * 8) * s, x + 7 * s, y + (-39 + i * 8) * s, 3 * s, ridge);
     }
     r.rect(WORLD.left, 172, WIDE, 9, ink('#d3e2d6'));
     for (const x of [40, 300]) r.line(x, 130, x + 44, 40, 5, [1, 1, 1, 0.14]);
