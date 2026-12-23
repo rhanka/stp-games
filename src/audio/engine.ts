@@ -75,6 +75,7 @@ export function createEngine(context: BaseAudioContext): Engine {
   return {
     open(id) {
       leave();
+      mixer.hush(0.4); // the last phrase of the round before
       const world = WORLDS[id];
       const mine = (opening = {});
       const wanted = () => opening === mine;

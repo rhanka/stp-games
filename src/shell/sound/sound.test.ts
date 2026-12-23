@@ -1,0 +1,220 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Engine } from '../../audio/engine';
+import { createSettings } from './settings';
+import { createSound, LEVELS } from './sound';
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+class FakeContext extends EventTarget {
+  state = 'suspended';
+  /** A call, or a browser that has seen no gesture. */
+  refuses = false;
+  move(state: string) {
+    if (this.state === state) return;
+    this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+  resume = vi.fn(async () => {
+    if (this.refuses) throw new DOMException('Not now', 'InvalidStateError');
+    await null; // never at once
+    this.move('running');
+  });
+  suspend = vi.fn(async () => { this.move('suspended'); });
+}
+
+function setup({ muted = false, load: loads = async () => {} } = {}) {
+  const settings = createSettings(() => { throw new Error('No storage'); });
+  if (muted) settings.toggleAll();
+  const log: string[] = [];
+  const note = (name: string) => (...values: unknown[]) => { log.push([name, ...values.filter((value) => value !== undefined)].join(' ')); };
+  const engine: Engine = {
+    open: note('open'), setTension: () => {}, go: note('go'), rest: (cut) => note('rest')(cut ? 'cut' : 'fade'), finish: note('finish'), close: note('close'),
+    effect: note('effect'), setVolumes: note('volumes'), voices: 0,
+  };
+  const context = new FakeContext();
+  let cut = () => {};
+  const createContext = vi.fn((lose: () => void) => {
+    cut = lose;
+    return context as unknown as AudioContext;
+  });
+  const load = vi.fn(async () => {
+    await loads();
+    return () => engine;
+  });
+  const sound = createSound({ settings, createContext, load });
+  const onCut = vi.fn();
+  /** What the engine is told by `run`, and by all that follows at once. */
+  const told = async (run: () => void) => {
+    log.length = 0;
+    run();
+    await vi.advanceTimersByTimeAsync(0);
+    return [...log];
+  };
+  const start = () => told(() => {
+    sound.open('jardin', onCut);
+    sound.go();
+  });
+  return { settings, sound, context, createContext, load, onCut, told, start, log, systemCut: () => cut() };
+}
+const VOLUMES = `volumes ${LEVELS.music} ${LEVELS.effects}`;
+
+it('creates nothing, loads nothing and plays nothing before a round goes', async () => {
+  const { sound, createContext, load, told, start } = setup();
+  expect(await told(() => {
+    sound.touch();
+    sound.effect('tap');
+    sound.open('jardin', () => {});
+    sound.touch();
+    sound.setTension(1);
+    sound.rest();
+    sound.close();
+  })).toEqual([]);
+  expect([createContext.mock.calls.length, load.mock.calls.length]).toEqual([0, 0]);
+  expect(await start()).toEqual([VOLUMES, 'open jardin', 'go']);
+  expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
+});
+
+it('creates nothing while the sound is off, and stops when another tab turns it off', async () => {
+  const quiet = setup({ muted: true });
+  expect(await quiet.start()).toEqual([]);
+  expect([quiet.createContext.mock.calls.length, quiet.load.mock.calls.length]).toEqual([0, 0]);
+
+  const { settings, sound, context, told, start } = setup();
+  await start();
+  expect(await told(() => settings.receive('{"version":1,"muted":true}'))).toEqual(['rest fade']);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(context.state).toBe('suspended');
+  expect(await told(() => {
+    settings.receive('{"version":1,"muted":false}');
+    sound.touch();
+    sound.effect('tap');
+  })).toEqual([]);
+});
+
+it('is silent in a pause, lets the hardware rest, and goes on with the player', async () => {
+  const { sound, context, told, start } = setup();
+  await start();
+  expect(await told(() => sound.rest())).toEqual(['rest fade']);
+  expect(context.state).toBe('running'); // the time of the fade
+  await vi.advanceTimersByTimeAsync(500);
+  expect(context.state).toBe('suspended');
+  expect(vi.getTimerCount()).toBe(0);
+  expect(await told(() => {
+    sound.effect('tap');
+    sound.touch();
+  })).toEqual([]);
+  expect(await told(() => sound.go())).toEqual(['go']); // the music was open already
+  // Back before the end of the fade: the hardware does not stop later.
+  await told(() => sound.rest());
+  expect(await told(() => sound.go())).toEqual(['go']);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(context.state).toBe('running');
+});
+
+it('changes the music and the effects apart, during a pause', async () => {
+  const { settings, sound, told, start } = setup();
+  await start();
+  await told(() => sound.rest());
+  await told(() => settings.toggle('music'));
+  expect(await told(() => sound.go())).toEqual(['close', 'go']);
+  expect(await told(() => sound.effect('tap'))).toEqual(['effect tap']);
+  await told(() => sound.rest());
+  await told(() => {
+    settings.toggle('music');
+    settings.toggle('effects');
+  });
+  expect(await told(() => sound.go())).toEqual(['open jardin', 'go']);
+  expect(await told(() => sound.effect('tap'))).toEqual([]);
+});
+
+it.each(['interrupted', 'suspended'])('stops for a call (%s), pauses the round, and comes back only with the player', async (state) => {
+  const { sound, context, onCut, told, start } = setup();
+  onCut.mockImplementation(() => sound.rest()); // the round is paused
+  await start();
+  context.refuses = true;
+  expect(await told(() => context.move(state))).toEqual(['rest cut']);
+  expect(onCut).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1000);
+  // The player goes on during the call: refused, then tried again at the next gesture.
+  expect(await told(() => sound.go())).toEqual([]);
+  expect(await told(() => sound.touch())).toEqual([]);
+  await told(() => sound.rest());
+  // The call is over and the system starts the context again: still silence.
+  context.refuses = false;
+  expect(await told(() => context.move('running'))).toEqual([]);
+  expect(context.state).toBe('suspended');
+  expect(await told(() => sound.go())).toEqual(['go']);
+  expect(onCut).toHaveBeenCalledOnce();
+});
+
+it('believes a system that says by itself that it takes the sound', async () => {
+  const { onCut, told, start, systemCut } = setup();
+  expect(await told(() => systemCut())).toEqual([]);
+  await start();
+  expect(await told(() => systemCut())).toEqual(['rest cut']);
+  expect(onCut).toHaveBeenCalledOnce();
+});
+
+it('stops as soon as the page is hidden, whatever is heard, and waits for the player', async () => {
+  const { sound, context, onCut, told, start } = setup();
+  await start();
+  expect(await told(() => {
+    sound.hide();
+    sound.rest(); // the round is paused by the page
+  })).toEqual(['rest cut']);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(context.state).toBe('suspended');
+  await told(() => sound.go());
+  expect(await told(() => sound.finish('won'))).toEqual(['finish won']);
+  expect(await told(() => sound.hide())).toEqual(['rest cut']);
+  expect(onCut).not.toHaveBeenCalled();
+});
+
+it('does not start late when the round was paused or left during the loading', async () => {
+  for (const stop of ['rest', 'close'] as const) {
+    let arrive = () => {};
+    const { sound, told, start } = setup({ load: () => new Promise<void>((resolve) => { arrive = resolve; }) });
+    expect(await start()).toEqual([]);
+    sound[stop]();
+    expect(await told(arrive)).toEqual([VOLUMES]);
+  }
+});
+
+it('lets the last phrase be heard, then the hardware rest', async () => {
+  const { sound, context, told, start } = setup();
+  await start();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await told(() => sound.finish('lost'))).toEqual(['finish lost']);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(context.state).toBe('running');
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(context.state).toBe('suspended');
+  // The next round has its own music.
+  expect(await start()).toEqual(['open jardin', 'go']);
+  expect(await told(() => sound.close())).toEqual(['close']);
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(context.state).toBe('suspended');
+});
+
+it('lets the games go on without Web Audio or without the engine, and tries again later', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let offline = true;
+  const { sound, load, told, start } = setup({ load: async () => { if (offline) throw new Error('offline'); } });
+  expect(await start()).toEqual([]);
+  expect(warn).toHaveBeenCalledOnce();
+  offline = false;
+  await told(() => sound.rest());
+  expect(await told(() => sound.go())).toEqual([VOLUMES, 'open jardin', 'go']);
+  expect(load).toHaveBeenCalledTimes(2);
+
+  const none = createSound({ settings: createSettings(() => { throw new Error(); }), createContext: () => null, load });
+  none.open('jardin', () => {});
+  none.go();
+  none.effect('tap');
+  none.finish('won');
+  expect(load).toHaveBeenCalledTimes(2);
+});
