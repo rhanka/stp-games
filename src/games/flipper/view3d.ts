@@ -23,6 +23,15 @@ import { ORIGIN, UNIT, VIEW } from './view2d';
 const [LOW, STEEP] = [52, 62];
 /** On a large screen, where nothing lies over the table, it goes up to the edge, with the scenery beyond it: he looks from higher still. */
 const STEEPEST = 66;
+/** The far edge of the frame as a share of the near one. */
+const FAR_END = 0.66;
+/**
+ * A large screen wider than high: he sits low behind the flippers. The far edge is small and the near one wide, so that the table takes the height and
+ * the width too: the angle goes down until the near edge has this share of the width, and never under `LYING`.
+ */
+const [LYING, WIDE_FAR_END, WIDTH] = [34, 0.46, 0.74];
+/** Seen from so low, what stands on the floor hides a ball that is further behind it. */
+const HIDES = 5;
 /** What stays free over the scenery on a phone, in logical units: the message of the moment is there. */
 const OVER = 60;
 /** The middle of the table lies at the origin of the camera. */
@@ -164,6 +173,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   /** On a large screen: the frame, and every place where a ball goes. */
   const played: Vec3[] = [...SHOWN.slice(0, 2), ...EDGE, ...world.rails.flatMap(({ pts }) => pts.map(([x, y, z]): Vec3 => [x, y + ROUND_BALL, z - MIDDLE]))];
   let camera: ReturnType<typeof createStageCamera> | null = null;
+  /** The eye is behind the flippers. */
+  let low = false;
+  const lookFrom = (degrees: number, farEnd: number, points: readonly Vec3[]) => {
+    pose.pitch = degrees * RAD;
+    pose.lens = lensFor(farEnd, 22, pose.pitch);
+    fitPose(pose, points, fitted, 1);
+  };
   let look: SceneLook & { shadows: number } | null = null;
   let lookFor: Theme | null = null;
   let { mood } = scene;
@@ -179,10 +195,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     const { x, y, width, height, clear } = r.free;
     if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height || clear !== fitted.clear) {
       Object.assign(fitted, { x, y, width, height, clear });
-      for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
-        pose.pitch = degrees * RAD;
-        pose.lens = lensFor(0.66, 22, pose.pitch);
-        fitPose(pose, clear ? played : SHOWN, fitted, 1);
+      low = clear === true && width > height;
+      if (low) for (let degrees = STEEPEST; degrees >= LYING; degrees--) {
+        lookFrom(degrees, WIDE_FAR_END, played);
+        const near = pose.scale / (1 - pose.lens * ((NEAR_END - MIDDLE) * Math.cos(pose.pitch) + HIGH * Math.sin(pose.pitch)));
+        if (2 * SIDE * near >= WIDTH * width) break;
+      } else for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
+        lookFrom(degrees, FAR_END, clear ? played : SHOWN);
         if (highest(pose, clear ? played : SHOWN.slice(2)) <= y + (clear ? 1 : OVER)) break; // the table takes the height too
       }
       Object.assign(shown, pose);
@@ -245,7 +264,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       r.shadow(x, 0.04, z, 1.9, 1.9);
       halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
-    if (q.rail || (q.z < (scene.covered ?? 7) && !q.hole)) {
+    if (q.rail || (q.z < (scene.covered ?? 7) + (low ? HIDES : 0) && !q.hole)) {
       halo(r, x, y, z, 2, SHEEN, 0.55);
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;

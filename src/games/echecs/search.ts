@@ -11,9 +11,10 @@ import {
   type Match, type Move, type Position, type Side,
 } from './rules';
 
-export type Level = 'facile' | 'moyen' | 'difficile';
+/** The rung of the computer: 1 to `RUNGS`. */
+export type Level = number;
 
-interface Strength {
+export interface Strength {
   depth: number;
   /** Follow captures past the last level, so that an exchange is counted to its end. */
   quiescence: boolean;
@@ -23,11 +24,19 @@ interface Strength {
   slips: number;
 }
 
-const STRENGTHS: Record<Level, Strength> = {
-  facile: { depth: 2, quiescence: false, noise: 70, slips: 0.3 },
-  moyen: { depth: 2, quiescence: true, noise: 24, slips: 0 },
-  difficile: { depth: 12, quiescence: true, noise: 6, slips: 0 },
-};
+const strength = (depth: number, noise: number, quiescence = true, slips = 0): Strength => ({ depth, quiescence, noise, slips });
+/**
+ * From the weakest to the strongest. Each one was measured against the one before (ladder.test.ts, docs/CHESS_LADDER.md): change none without a
+ * new measure. A lower rung sees one move ahead and judges badly what it sees; a higher one sees further and judges better.
+ * Rungs 1, 7 and 10 are the levels "Facile", "Moyen" and "Difficile" of the earlier releases, unchanged.
+ */
+export const STRENGTHS: readonly Strength[] = [
+  strength(2, 70, false, 0.3), strength(1, 700), strength(1, 390), strength(1, 170), strength(2, 300),
+  strength(2, 140), strength(2, 24), strength(12, 180), strength(12, 45), strength(12, 6),
+];
+export const RUNGS = STRENGTHS.length;
+/** The three levels of the earlier releases: these rungs play as they did. */
+export const EARLIER_LEVELS = { facile: '1', moyen: '7', difficile: '10' };
 
 const INFINITY = 1_000_000;
 const MATE = 100_000;
@@ -132,8 +141,8 @@ export class Search {
   private rootIndex = 0;
   private bestTotal = -INFINITY;
 
-  constructor(match: Match, level: Level, random: () => number) {
-    this.strength = STRENGTHS[level];
+  constructor(match: Match, level: Level | Strength, random: () => number) {
+    this.strength = typeof level === 'number' ? STRENGTHS[level - 1] : level;
     this.maxDepth = random() < this.strength.slips ? 1 : this.strength.depth;
     this.position = match.position.clone();
     const seen = new Set(match.seen);

@@ -23,6 +23,6 @@ export async function loadPart(id: string, value: string): Promise<void> {
  * categories, the tag and the energy of the older games.
  */
 export async function loadGame({ meta }: GameCard): Promise<GameModule> {
-  const [module] = await Promise.all([insist(loaders[`../games/${meta.id}/index.ts`]), meta.parts && loadPart(meta.id, meta.parts.first)]);
+  const [module] = await Promise.all([insist(loaders[`../games/${meta.id}/index.ts`]), meta.parts?.first !== undefined && loadPart(meta.id, meta.parts.first)]);
   return withParts({ ...module, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }
