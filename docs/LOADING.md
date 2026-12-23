@@ -172,7 +172,7 @@ The games below are without the 3D part.
 | demineur | 7.2 | 7.1 |
 | echecs | 30.3 | 16.8 |
 | envahisseurs | 23.0 | 21.6 |
-| flipper | 30.1; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.4 | 28.0 |
+| flipper | 30.1; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.5 | 28.0 |
 | jardin-des-nombres | 4.5 | 4.4 |
 | labyrinthe | 13.9 | 12.5 |
 | mahjong | 14.8 | 14.1 |

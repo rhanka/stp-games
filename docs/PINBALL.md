@@ -600,7 +600,7 @@ rises; behind, the hum of the engines, then nothing but bubbles.
 turquoise of the shallows to the dark blue around the whirlpool. The plates are a round dome of iron at (-0.25, 4.6), knocked from every side: the ball stayed behind the flat piece of
 hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
 depth, in 3D and in 2D: the lagoon, the wonders, the deep. With reduced motion the dive has no middle: the light changes once. 91,000 to 101,700 triangles in the bench at the highest
-level, and less than the limit in every picture of the tests. 14.4 kB of the 15 of a table.
+level, and less than the limit in every picture of the tests. 14.5 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,
