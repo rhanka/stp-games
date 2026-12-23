@@ -243,14 +243,14 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean): void {
+function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light = false): void {
   WHEELS.forEach(({ x, z, r, wide }, wheel) => {
     r3.push();
     r3.translate(x, r + (calm ? 0 : pose.bounce[wheel]), z);
     if (z < 0) r3.rotateY(-pose.steer);
     r3.rotateX(-pose.spin);
     r3.scale(wide, r, r);
-    drawWheel(r3);
+    drawWheel(r3, light);
     r3.pop();
   });
   r3.push();
@@ -399,7 +399,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, i === seat);
+    drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!wet || r3.level === 'medium' || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 20)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);

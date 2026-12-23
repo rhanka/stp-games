@@ -218,21 +218,22 @@ export const CHAINS: Readonly<Record<PilotId, { count: number; wide: number; tal
   croc: { count: 6, wide: 0.24, tall: 0.18, long: 0.18, colors: [hex(0x5a8f2c), hex(0x4a7a22)], y: 0.62, z: 0.42, drop: -0.12 },
 };
 
-/** A tyre of radius 1 and width 1, along x. */
-export function drawWheel(r3: Renderer3D): void {
-  r3.still('wheel', bake, (into) => {
+/** A tyre of radius 1 and width 1, along x. `light`: a quarter of the triangles, for a machine that is far away and for a slow device. */
+export function drawWheel(r3: Renderer3D, light = false): void {
+  const sides = light ? 9 : 18;
+  r3.still(light ? 'wheel-light' : 'wheel', bake, (into) => {
     into.rotateZ(Math.PI / 2);
     into.material('rubber');
-    into.mesh(lathe([[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], 18), 0, 0, 0, hex(0x262a38));
+    into.mesh(lathe(light ? [[0.62, -0.5], [1, -0.42], [1, 0.42], [0.62, 0.5]] : [[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], sides), 0, 0, 0, hex(0x262a38));
     // A pale line on the side of the tyre: the wheel reads on a dark road.
-    for (const side of [-1, 1]) into.mesh(lathe([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], 18), 0, side * 0.505, 0, hex(0xc9d2ea));
+    if (!light) for (const side of [-1, 1]) into.mesh(lathe([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], sides), 0, side * 0.505, 0, hex(0xc9d2ea));
     into.material('steel');
-    into.mesh(lathe([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], 9), 0, 0, 0, hex(0x8a93ab));
+    into.mesh(lathe([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], light ? 5 : 9), 0, 0, 0, hex(0x8a93ab));
     // Five spokes: one sees that it turns.
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (light ? 3 : 5); i++) {
       into.push();
-      into.rotateY((i / 5) * Math.PI * 2);
-      into.box(0.32, 0, 0, 0.5, 0.94, 0.13, hex(0x2a2e3b), 0);
+      into.rotateY((i / (light ? 3 : 5)) * Math.PI * 2);
+      into.box(0.32, 0, 0, 0.5, 0.94, light ? 0.2 : 0.13, hex(0x2a2e3b), 0);
       into.pop();
     }
   }, 0);
