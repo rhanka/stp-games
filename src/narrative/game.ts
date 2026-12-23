@@ -383,7 +383,7 @@ export function narrativeGame(title: Title): GameModule {
       players: 1,
       view: VIEW,
       wide: { height: VIEW.height },
-      categories: ['reflexion'],
+      categories: [scenario.kind === 'escape' ? 'escape' : 'reflexion'],
       energy: 'calm',
       options: timed ? [{
         id: 'chrono',

@@ -129,6 +129,26 @@ describe.each([['fr', fr], ['en', en]] as const)('%s', (_, t) => {
   });
 });
 
+/** The sizes of the sentences of a lesson, with titles that are `wider` than the labels by this much, as in the font of the page. */
+const sizesOf = (t: Texts, screen: readonly [number, number], wider: number): number[] =>
+  layoutsOf(screen).flatMap(({ shape, flat, layout }) => sayings(t).map((lines) => {
+    const r = createRecordingRenderer(shape);
+    const { measureText } = r;
+    r.measureText = (text, size, options) => measureText(text, size, options) * (options?.weight === 'title' ? wider : 1);
+    const told = { name: '', part: 4, lines, series: [], wrong: false };
+    drawOver(r, { cube: SOLVED, spin: null, strong: false, lit: null, arrow: null, chosen: null, focus: null, pressed: null, joy: -1, time: 0, buttons: [], told, clock: null }, { ...layout, net: null }, eyeOf(flat, layout.cube, shape), ['', '', '', '', 'A']);
+    const first = lines[0].replaceAll('\u00a0', ' ').split(' ')[0];
+    return r.calls.flatMap((call) => (call.method === 'text' && call.args[0].replaceAll('\u00a0', ' ').startsWith(first) ? [call.args[3]] : []))[0];
+  }));
+
+it.each([['fr', fr], ['en', en]] as const)('writes a sentence as large as its own letters allow, whatever the width of those of a title: %s', (_, t) => {
+  for (const screen of SCREENS) {
+    const sizes = sizesOf(t, screen, 1);
+    expect(sizes.every((size) => size > 0)).toBe(true);
+    expect(sizesOf(t, screen, 1.12), screen.join(' x ')).toEqual(sizes);
+  }
+});
+
 it('is the same round whatever the shape of the screen, and says itself what the page says upright', () => {
   for (const vue of ['2d', '3d']) for (const more of [{ melange: 'difficile' }, { mode: 'defis' }, { mode: 'apprendre', lecon: 'cross' }] as Record<string, string>[]) {
     const [flat, upright] = [open({ vue, ...more }, 7), open({ vue, ...more }, 7)];

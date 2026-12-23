@@ -10,7 +10,7 @@ import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
 import { PLATE, TOYS } from './art';
 import { wordCell, wordPaper } from './garden';
 import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
-import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
+import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, skyFor, type Tile } from './stage';
 import { texts } from './texts';
 
 /** Where the bubble is, open or closed: null while the snail goes past, and in the garden. */
@@ -36,10 +36,10 @@ export function createSkies({ paints }: Pick<Room, 'paints'>): Skies {
   };
 }
 export const skyOf = (skies: Skies, { obstacle }: Shown, glow: number): Color => {
-  const sky = obstacle ? SKIES[obstacle] : 'blue';
+  const sky = skyFor(obstacle);
   return sky === 'ink' ? skies.night[Math.round(glow * NIGHTS)] : sky === 'grey' ? skies.rain : skies.day;
 };
-export const grassOf = ({ grass, nightGrass }: Skies, { obstacle }: Shown, glow: number): Color => (obstacle === 'nuit' ? nightGrass[Math.round(glow * NIGHTS)] : grass);
+export const grassOf = ({ grass, nightGrass }: Skies, { obstacle }: Shown, glow: number): Color => (skyFor(obstacle) === 'ink' ? nightGrass[Math.round(glow * NIGHTS)] : grass);
 /** Seconds for each piece, when a word is read again. */
 export const READING = 0.42;
 /** Index on the rail of the piece being read, or -1. */
@@ -56,6 +56,7 @@ export function litTile(shown: Shown): number {
 const roomOf = createRoomOf();
 const skies = createSkies({ paints: PAINTED });
 
+const LABEL = { weight: 'bold' } as const;
 const tip = [0, 0, 0, 0, 0, 0];
 function drawArrow(r: Renderer, color: Color, from: number, to: number, y: number): void {
   if (to - from < 12) return;
@@ -67,7 +68,7 @@ function drawArrow(r: Renderer, color: Color, from: number, to: number, y: numbe
 function drawLetters(r: Renderer, room: Room, { pieces }: Shown, tiles: readonly Tile[], raise: number): void {
   for (let i = 0; i < pieces.length; i++) {
     const { x, y, set } = tiles[i];
-    r.text(pieces[i], x, y - raise, 22 + 4 * set, room.ink, { weight: 'bold' });
+    r.text(pieces[i], x, y - raise, 22 + 4 * set, room.ink, LABEL);
   }
 }
 
@@ -115,7 +116,6 @@ function drawTail(r: Renderer, { paper, paperEdge }: Room): void {
   }
 }
 
-const LABEL = { weight: 'bold' } as const;
 /** The question mark of the closed bubble: its size, and how far it sways to each side. */
 export const ASKS = { size: 46, sway: 3 };
 /** The closed bubble: a button with a large question mark, that sways slowly. */
@@ -148,7 +148,7 @@ function drawThought(r: Renderer, room: Room, { thought }: Shown, bubble: Rect):
   for (let i = 0; i < 8; i++) drawFlatToy(r, toy, room.paints, footX + EDGE * Math.cos((i * Math.PI) / 4), footY + EDGE * Math.sin((i * Math.PI) / 4), thing);
   thing.one = undefined;
   drawFlatToy(r, toy, room.paints, footX, footY, thing);
-  if (thought.written) r.text(word, x, bottom - margin - line / 2 + 1, SAID, room.ink, { weight: 'bold' });
+  if (thought.written) r.text(word, x, bottom - margin - line / 2 + 1, SAID, room.ink, LABEL);
   if (thought.others) drawAgain(r, room, bubble);
 }
 
@@ -163,10 +163,10 @@ function drawLabel(r: Renderer, room: Room, shown: Shown): void {
   drawPaper(r, room, x - width / 2, y - 15, width, 33, 10);
   // The accent that was missing falls on its letter.
   const falls = mark >= 0 && age < 0.7 && !r.reducedMotion;
-  r.text(falls ? plain : word, x, y, SAID, room.ink, { weight: 'bold' });
+  r.text(falls ? plain : word, x, y, SAID, room.ink, LABEL);
   if (mark < 0) return;
   const letter = x - textWidth(plain, SAID) / 2 + mark;
-  if (falls) r.text(accent, letter, y - (1 - age / 0.7) ** 2 * 40, SAID, room.paints.red.face, { weight: 'bold' });
+  if (falls) r.text(accent, letter, y - (1 - age / 0.7) ** 2 * 40, SAID, room.paints.red.face, LABEL);
   r.circle(letter, y - 1, 12, room.paints.red.face, { stroke: 2.5 });
 }
 
@@ -176,7 +176,7 @@ function drawWords(r: Renderer, room: Room, { state: { written } }: Shown): void
   drawPaper(r, room, paper.x, paper.y, paper.width, paper.height, 14);
   for (let i = 0; i < written.length; i++) {
     const { x, y, size } = wordCell(i, written.length);
-    r.text(written[i].word, x, y, size, room.ink, { weight: 'bold' });
+    r.text(written[i].word, x, y, size, room.ink, LABEL);
   }
 }
 
@@ -268,13 +268,13 @@ function drawTiles(r: Renderer, room: Room, shown: Shown): void {
 export function render2d(r: Renderer, shown: Shown): void {
   const room = roomOf(r.theme);
   const { paints } = room;
-  const { actors, count, glow } = compose(shown, r.reducedMotion);
+  const { actors, count, glow, glowAt } = compose(shown, r.reducedMotion);
   const { obstacle, entering } = shown;
   drawTable(r);
   const horizon = HORIZON;
   const front = screenY(BOARD.front, 0);
   r.rect(0, 0, VIEW.width, horizon + 2, skyOf(skies, shown, glow));
-  if (obstacle !== 'nuit') for (let i = 0; i < HILLS.length; i++) r.poly(HILLS[i], skies.hill);
+  if (skyFor(obstacle) !== 'ink') for (let i = 0; i < HILLS.length; i++) r.poly(HILLS[i], skies.hill);
   r.rect(0, front, VIEW.width, SCENE - front, paints.wood.shade);
   r.rect(0, front, VIEW.width, 3, paints.brass.face);
   r.rect(0, horizon, VIEW.width, front - horizon, grassOf(skies, shown, glow));
@@ -288,7 +288,7 @@ export function render2d(r: Renderer, shown: Shown): void {
     r.rect(0, screenY(ROAD.back, 0), VIEW.width, screenY(ROAD.front, 0) - screenY(ROAD.back, 0), skies.road);
     for (let i = 0; i < 7; i++) r.rect(i * 52 + 6, screenY(0.06, 0) - 1.5, 26, 3, paints.white.face);
   }
-  if (glow > 0) r.circle(screenX(-0.4), screenY(-0.5, 0), 44 * glow, mix(skies.nightGrass[NIGHTS], paints.yellow.face, 0.5));
+  if (glow > 0) r.circle(screenX(glowAt), screenY(-0.5, 0), 44 * glow, mix(skies.nightGrass[NIGHTS], paints.yellow.face, 0.5));
   // From the back to the front, as they stand.
   for (let z = -3; z < 1.5; z += 0.25) {
     for (let i = 0; i < count; i++) {
@@ -305,8 +305,5 @@ export function render2d(r: Renderer, shown: Shown): void {
 const pose = { scale: 1, wide: 1, tall: 1 };
 function drawTurned(r: Renderer, room: Room, toy: Toy, x: number, y: number, scale: number, wide: number, tall: number): void {
   if (scale <= 0) return;
-  pose.scale = scale;
-  pose.wide = wide;
-  pose.tall = tall;
-  drawFlatToy(r, toy, room.paints, x, y, pose);
+  drawFlatToy(r, toy, room.paints, x, y, Object.assign(pose, { scale, wide, tall }));
 }

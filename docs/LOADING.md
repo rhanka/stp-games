@@ -53,6 +53,7 @@ settings loads the page again.
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
 `src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has two: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
+Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -221,7 +222,7 @@ The games below are without the 3D part.
 | demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.1 | 13.5 |
 | echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
-| ecris-et-hop | 36.0 | 23.1 |
+| ecris-et-hop | 39.9; its part: `histoires` 14.8 | 28.5 |
 | envahisseurs | 26.2 | 23.4 |
 | flipper | 38.8; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 15.0 | 32.4 |
 | jardin-des-nombres | 8.4 | 5.3 |

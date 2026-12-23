@@ -8,14 +8,17 @@
  */
 export type Lang = 'fr' | 'en';
 export const OBSTACLES = ['riviere', 'mur', 'nuit', 'pluie', 'ours', 'route'] as const;
-export type ObstacleId = (typeof OBSTACLES)[number];
+/** The six that come with the game. Those of the book, in parts/histoires.ts, have a name of their own: see book.ts. */
+export type FirstId = (typeof OBSTACLES)[number];
+export type ObstacleId = string;
 
 export const TOY_NAMES = [
   'boat', 'raft', 'canoe', 'gift', 'hat', 'castle', 'rake', 'ladder', 'rope', 'fir', 'rabbit', 'salad', 'lamp', 'moon', 'star', 'umbrella', 'house',
   'apple', 'pear', 'grapes', 'bike', 'moto', 'truck', 'car', 'bridge', 'coat', 'goat', 'ramp', 'stair', 'chair', 'light', 'jar', 'loon', 'tent', 'cat', 'mouse',
   'cake', 'fish', 'pie', 'lake', 'van', 'train', 'trike',
 ] as const;
-export type ToyName = (typeof TOY_NAMES)[number];
+export type FirstToy = (typeof TOY_NAMES)[number];
+export type ToyName = string;
 
 export interface Thing {
   readonly word: string;
@@ -39,13 +42,13 @@ export interface Tray {
   readonly more: readonly string[];
 }
 
-const things = (article: string, list: string): Thing[] =>
+export const things = (article: string, list: string): Thing[] =>
   list.split(' ').map((pair) => {
     const [word, toy] = pair.split(':');
-    return { word, article, toy: (toy ?? word) as ToyName };
+    return { word, article, toy: toy ?? word };
   });
 /** Pieces are told apart by a dash: "ba-teau". A star is for a rare word. */
-const tray = (obstacle: ObstacleId, pieces: string, helps: string, appears: string, real: string, extra: string, more = ''): Tray => {
+export const tray = (obstacle: ObstacleId, pieces: string, helps: string, appears: string, real: string, extra: string, more = ''): Tray => {
   const list = (text: string) => (text ? text.split(' ') : []);
   const [ordinary, added] = [list(real), list(more)];
   const isRare = (word: string) => word.startsWith('*');
@@ -55,7 +58,8 @@ const tray = (obstacle: ObstacleId, pieces: string, helps: string, appears: stri
   };
 };
 
-export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
+/** What can be written, in the whole game: the stories of the book add theirs. */
+export const THINGS: Readonly<Record<Lang, Thing[]>> = {
   fr: [
     ...things('Un', 'bateau:boat radeau:raft canot:canoe cadeau:gift chapeau:hat château:castle râteau:rake sapin:fir lapin:rabbit parapluie:umbrella chaton:cat vélo:bike camion:truck'),
     ...things('Une', 'échelle:ladder corde:rope salade:salad lampe:lamp lune:moon étoile:star maison:house pomme:apple poire:pear moto:moto auto:car'),
@@ -64,7 +68,7 @@ export const THINGS: Readonly<Record<Lang, readonly Thing[]>> = {
   en: things('A', 'boat raft bridge coat goat rope ramp stair chair lamp moon star light jar loon hat house tent cat mouse cake pear fish pie lake bike van car train trike'),
 };
 
-export const TRAYS: Readonly<Record<Lang, readonly Tray[]>> = {
+export const TRAYS: Readonly<Record<Lang, Tray[]>> = {
   fr: [
     tray('riviere', 'ba teau ra deau ca not cha peau', 'ba-teau ra-deau ca-not', 'ca-deau cha-peau cha-teau ra-teau', 'peau *cacha *bâcha *rabâcha', 'mai', 'mai *ramai'),
     tray('mur', 'é chel le cor de sa pin la', 'é-chel-le cor-de', 'sa-pin la-pin sa-la-de', 'le sale cor décor décoré de delà sa la pin *corsa *cordela *cordelé *sala *lésa *désa *lapiné', 'mo', 'mode modèle démo *môle *modela'),

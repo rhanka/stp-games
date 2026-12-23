@@ -140,8 +140,9 @@ export interface ShelfRow extends Group {
 
 /** Beyond this, a row is too long to look through with the thumb: the rest is one touch away, in the search. */
 export const ROW_LIMIT = 24;
-/** A category with fewer games shares its row. */
+/** A category with fewer games shares its row, unless it stands alone. */
 const ROW_LEAST = 3;
+const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) => labels[id]);
 
 /**
  * The rows of the first page: the pinned games, then the categories, in the order chosen by the player inside each one. A pinned game
@@ -155,7 +156,7 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
     const members = sorted.filter(({ meta }) => inCategory(meta, label));
     return { id: `category-${normalise(label)}`, title: label, games: members, total: members.length, more: null };
   });
-  const small = rows.filter(({ total }) => total < ROW_LEAST);
+  const small = rows.filter(({ title, total }) => total < ROW_LEAST && !ALONE.includes(title));
   if (small.length > 1) {
     const together = sorted.filter((game) => small.some((row) => row.games.includes(game)));
     const [first, ...others] = small.map(({ title }) => title);
