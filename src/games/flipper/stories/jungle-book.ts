@@ -3,12 +3,12 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Le Livre de la jungle', from: 'D’après Rudyard Kipling, 1894',
   steps: {
-    council: { name: 'Le Rocher du Conseil', goal: 'Présentez-vous aux trois loups.', done: 'La meute vous adopte. Qui rit, là-haut ?' },
-    monkeys: { name: 'La cité des singes', goal: 'Les singes vous lancent : Kaa vous ramènera.', done: 'Il vous faut la fleur rouge des hommes.' },
-    flower: { name: 'La fleur rouge', goal: ['Prenez une braise dans le pot.', 'Allumez la première torche.', 'Allumez la deuxième.', 'Et la troisième.'], done: 'Deux yeux brillent. C’est Shere Khan.' },
-    tiger: { name: 'Shere Khan', goal: 'Il craint le feu : faites-le reculer.' },
+    council: { name: 'Le Rocher du Conseil', goal: 'Présente-toi aux trois loups.', done: 'La meute t’adopte. Qui rit, là-haut ?' },
+    monkeys: { name: 'La cité des singes', goal: 'Les singes te lancent : Kaa te ramènera.', done: 'Il te faut la fleur rouge des hommes.' },
+    flower: { name: 'La fleur rouge', goal: ['Prends une braise dans le pot.', 'Allume la première torche.', 'Allume la deuxième.', 'Et la troisième.'], done: 'Deux yeux brillent. C’est Shere Khan.' },
+    tiger: { name: 'Shere Khan', goal: 'Il craint le feu : fais-le reculer.' },
   },
-  told: 'La jungle connaît votre nom, maintenant.',
+  told: 'La jungle connaît ton nom, maintenant.',
 };
 
 export const EN: Story = {

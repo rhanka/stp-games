@@ -1,6 +1,7 @@
 /**
  * Every text that all the stories share, in French and in English. Those of one story are in `stories/`. Port of `docs/design/pinball/texts.mjs`, where the sentences with a number are
- * examples. A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
+ * examples and the French still says "vous": here it says "tu", with a no-break space before ":", "!", "?" and ";".
+ * A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
  */
 export type Lang = 'fr' | 'en';
 
@@ -38,33 +39,33 @@ export const COMMON_FR: Common = {
   summary: 'Une histoire à raconter avec deux flippers et une balle.',
   learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
   rules: [
-    'Tirez le lanceur vers le bas, puis lâchez.',
-    'Touchez la moitié gauche ou la moitié droite : le flipper de ce côté se lève.',
+    'Tire le lanceur vers le bas, puis lâche.',
+    'Touche la moitié gauche ou la moitié droite : le flipper de ce côté se lève.',
     'La flèche ambre montre le but du moment.',
     'Une balle ne se perd qu’entre les deux flippers.',
     'Quatre étapes, et l’histoire est racontée.',
-    'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
-    'La touche V passe de la 3D à la 2D, sans arrêter la partie.',
+    'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
+    'Au clavier, la touche V passe de la 3D à la 2D, sans arrêter la partie.',
   ],
   options: {
     table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
     doigts: 'Flippers', cotes: 'Un flipper par côté', ensemble: 'Les deux flippers ensemble', vue: 'Vue',
   },
   tutorial: [
-    { text: 'Tirez vers le bas, puis lâchez.', keys: 'Maintenez la flèche du bas, puis lâchez.' },
-    { text: 'Touchez à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
-    { text: 'Touchez à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
-    { text: 'Touchez l’écran : la balle part vers la flèche ambre.', keys: 'Appuyez sur Espace : elle part vers la flèche ambre.' },
-    { text: 'Glissez vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
+    { text: 'Tire vers le bas, puis lâche.', keys: 'Garde la flèche du bas appuyée, puis lâche.' },
+    { text: 'Touche à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
+    { text: 'Touche à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
+    { text: 'Touche l’écran : la balle part vers la flèche ambre.', keys: 'Appuie sur Espace : elle part vers la flèche ambre.' },
+    { text: 'Glisse vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
   ],
   status: {
-    ready: (ball, balls) => `Balle ${ball} sur ${balls}. Tirez, puis lâchez !`,
-    step: (name, done, of) => `${name} : ${done} sur ${of}`,
-    saved: 'La balle revient !',
+    ready: (ball, balls) => `Balle ${ball} sur ${balls}. Tire, puis lâche !`,
+    step: (name, done, of) => `${name} : ${done} sur ${of}`,
+    saved: 'La balle revient !',
     lost: (left) => (left > 1 ? `Il reste ${left} balles.` : 'Dernière balle.'),
   },
-  won: 'L’histoire est racontée !',
-  ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
+  won: 'L’histoire est racontée !',
+  ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
 };
 export const COMMON_EN: Common = {
   title: 'Storybook Pinball',

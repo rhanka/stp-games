@@ -83,7 +83,7 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
 - The last goal tells the story: the flippers still answer, the ball can no longer be lost, the finale lasts 1.6 s, then `outcome` is `won`.
 - When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
 
-`status` is `Balle 2 sur 3. Tirez, puis lâchez !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
+`status` is `Balle 2 sur 3. Tire, puis lâche !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
 
 ### 2.4 Points
 
@@ -492,10 +492,10 @@ the right flipper. Then she sails back empty in 4 s.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `chest` | **Le coffre du marin.** Ouvrez les trois serrures du vieux coffre. *Une carte ! Elle montre une île et une croix rouge.* | **The seaman’s chest.** Open the three locks of the old chest. *A map! It shows an island and a red cross.* |
-| 2 `ship` | **Le départ.** Montez par la passerelle : le navire attend. *Terre ! Mais l’équipage prépare un mauvais coup.* | **Setting sail.** Go up the gangplank: the ship is waiting. *Land! But the crew is up to no good.* |
-| 3 `fort` | **Le fortin.** Couchez les quatre pieux qui barrent la colline. *La voie est libre. Où est la croix ?* | **The stockade.** Lay down the four stakes that bar the hill. *The way is clear. Where is the cross?* |
-| 4 `cross` | **La croix rouge.** Creusez sous la croix rouge. / Le trou est vide ! Cherchez dans la grotte. *Ben Gunn avait mis le trésor à l’abri. Il est à vous !* | **The red cross.** Dig under the red cross. / The hole is empty! Look in the cave. *Ben Gunn had moved the treasure to safety. It is yours!* |
+| 1 `chest` | **Le coffre du marin.** Ouvre les trois serrures du vieux coffre. *Une carte ! Elle montre une île et une croix rouge.* | **The seaman’s chest.** Open the three locks of the old chest. *A map! It shows an island and a red cross.* |
+| 2 `ship` | **Le départ.** Monte par la passerelle : le navire attend. *Terre ! Mais l’équipage prépare un mauvais coup.* | **Setting sail.** Go up the gangplank: the ship is waiting. *Land! But the crew is up to no good.* |
+| 3 `fort` | **Le fortin.** Couche les quatre pieux qui barrent la colline. *La voie est libre. Où est la croix ?* | **The stockade.** Lay down the four stakes that bar the hill. *The way is clear. Where is the cross?* |
+| 4 `cross` | **La croix rouge.** Creuse sous la croix rouge. / Le trou est vide ! Cherche dans la grotte. *Ben Gunn avait mis le trésor à l’abri. Il est à toi !* | **The red cross.** Dig under the red cross. / The hole is empty! Look in the cave. *Ben Gunn had moved the treasure to safety. It is yours!* |
 
 | When | What moves |
 | --- | --- |
@@ -552,10 +552,10 @@ salon, seen through the large window, with a warm light that follows it. During 
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `monster` | **Le monstre des mers.** Frappez ses écailles : est-ce un animal ? / C’est du fer ! Entrez par l’écoutille. *Le Nautilus plonge. Regardez par la vitre !* | **The sea monster.** Knock on its scales: is it an animal? / It is iron! Go in through the hatch. *The Nautilus dives. Look through the window!* |
-| 2 `wonders` | **Le jardin sous la mer.** Voyez le corail, l’Atlantide et la perle. *Une ombre passe devant la lanterne…* | **The garden under the sea.** See the coral, Atlantis and the pearl. *A shadow passes in front of the lantern…* |
-| 3 `squid` | **Les bras du poulpe.** Repoussez les quatre bras. *Il lâche prise. Mais la mer se met à tourner.* | **The arms of the squid.** Push back the four arms. *It lets go. But the sea begins to turn.* |
-| 4 `maelstrom` | **Le Maelstrom.** Laissez-vous prendre par le tourbillon. *Revenu à l’air libre, vous seul pouvez tout raconter.* | **The Maelstrom.** Let the whirlpool take you. *Back in the open air, only you can tell it all.* |
+| 1 `monster` | **Le monstre des mers.** Frappe ses écailles : est-ce un animal ? / C’est du fer ! Entre par l’écoutille. *Le Nautilus plonge. Regarde par la vitre !* | **The sea monster.** Knock on its scales: is it an animal? / It is iron! Go in through the hatch. *The Nautilus dives. Look through the window!* |
+| 2 `wonders` | **Le jardin sous la mer.** Va voir le corail, l’Atlantide et la perle. *Une ombre passe devant la lanterne…* | **The garden under the sea.** See the coral, Atlantis and the pearl. *A shadow passes in front of the lantern…* |
+| 3 `squid` | **Les bras du poulpe.** Repousse les quatre bras. *Il lâche prise. Mais la mer se met à tourner.* | **The arms of the squid.** Push back the four arms. *It lets go. But the sea begins to turn.* |
+| 4 `maelstrom` | **Le Maelstrom.** Laisse-toi prendre par le tourbillon. *Te revoilà à l’air libre : à toi de tout raconter !* | **The Maelstrom.** Let the whirlpool take you. *Back in the open air, only you can tell it all.* |
 
 | When | What moves |
 | --- | --- |
@@ -614,10 +614,10 @@ with the clock: nobody is ever late. At the very end it turns back by one flap: 
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `wager` | **Le pari.** Trois tampons sur le passeport, et en route ! *Quatre-vingts jours, pas un de plus.* | **The wager.** Three stamps on the passport, and off we go! *Eighty days, and not one more.* |
-| 2 `india` | **L’Inde.** Prenez le train, sonnez le gong, suivez l’éléphant. *La voie ferrée s’arrête là : voici la mer.* | **India.** Take the train, ring the gong, follow the elephant. *The railway stops here: this is the sea.* |
-| 3 `ocean` | **L’océan et la neige.** Embarquez sur le vapeur, puis prenez le traîneau. *Un jour de retard ? Recomptez bien…* | **The ocean and the snow.** Board the steamer, then take the sledge. *One day late? Count again…* |
-| 4 `london` | **Londres.** Vite, à la gare ! On vous attend au club. *En allant vers l’est, ils avaient gagné un jour.* | **London.** Quick, to the station! They wait at the club. *By going east, they had gained a day.* |
+| 1 `wager` | **Le pari.** Trois tampons sur le passeport, et en route ! *Quatre-vingts jours, pas un de plus.* | **The wager.** Three stamps on the passport, and off we go! *Eighty days, and not one more.* |
+| 2 `india` | **L’Inde.** Prends le train, sonne le gong, suis l’éléphant. *La voie ferrée s’arrête là : voici la mer.* | **India.** Take the train, ring the gong, follow the elephant. *The railway stops here: this is the sea.* |
+| 3 `ocean` | **L’océan et la neige.** Embarque sur le vapeur, puis prends le traîneau. *Un jour de retard ? Recompte bien…* | **The ocean and the snow.** Board the steamer, then take the sledge. *One day late? Count again…* |
+| 4 `london` | **Londres.** Vite, à la gare ! On t’attend au club. *En allant vers l’est, ils avaient gagné un jour.* | **London.** Quick, to the station! They wait at the club. *By going east, they had gained a day.* |
 
 | When | What moves |
 | --- | --- |
@@ -664,9 +664,9 @@ enough to miss, never enough to lose.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `winds` | **Le sac des vents.** Ouvrez le sac où dorment les vents. *Les vents sont lâchés ! Ils poussent la balle.* | **The bag of winds.** Open the bag where the winds sleep. *The winds are loose! They push the ball.* |
-| 2 `cyclops` | **La grotte du Cyclope.** Poussez le rocher, puis entrez et ressortez vite. *Libre ! Ne lui dites pas votre nom.* | **The Cyclops’ cave.** Push the rock away, go in, and out again fast. *Free! Do not tell him your name.* |
-| 3 `strait` | **Le détroit.** Prenez le radeau, puis passez entre les rochers. *Voici Ithaque. Personne ne vous reconnaît…* | **The strait.** Take the raft, then pass between the rocks. *Here is Ithaca. Nobody knows you…* |
+| 1 `winds` | **Le sac des vents.** Ouvre le sac où dorment les vents. *Les vents sont lâchés ! Ils poussent la balle.* | **The bag of winds.** Open the bag where the winds sleep. *The winds are loose! They push the ball.* |
+| 2 `cyclops` | **La grotte du Cyclope.** Pousse le rocher, puis entre et ressors vite. *Libre ! Ne lui dis pas ton nom.* | **The Cyclops’ cave.** Push the rock away, go in, and out again fast. *Free! Do not tell him your name.* |
+| 3 `strait` | **Le détroit.** Prends le radeau, puis passe entre les rochers. *Voici Ithaque. Personne ne te reconnaît…* | **The strait.** Take the raft, then pass between the rocks. *Here is Ithaca. Nobody knows you…* |
 | 4 `axes` | **Les douze haches.** Une flèche, à travers les douze haches. *Ulysse est chez lui, et son chien l’a reconnu.* | **The twelve axes.** One arrow, through the twelve axes. *Odysseus is home, and his dog knew him.* |
 
 | When | What moves |
@@ -710,10 +710,10 @@ touches nothing still arrives somewhere good.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `sesame` | **Les trois signes.** D’abord la lune. / Puis l’étoile. / Enfin le soleil. *Le rocher a frémi. Dites-lui le mot !* | **The three signs.** First the moon. / Then the star. / At last the sun. *The rock has stirred. Say the word!* |
-| 2 `cave` | **Sésame, ouvre-toi.** Frappez le rocher, entrez, puis prenez la lampe. *Frottez la lampe : un tapis se déroule.* | **Open, sesame.** Knock on the rock, go in, then take the lamp. *Rub the lamp: a carpet unrolls.* |
-| 3 `carpet` | **Le tapis volant.** Montez à la terrasse : à gauche, à droite, il obéit. *Quelle est cette grande coupole blanche ?* | **The flying carpet.** Go up to the terrace: left or right, it obeys. *What is this great white dome?* |
-| 4 `roc` | **L’œuf de l’oiseau Roc.** Frappez doucement l’œuf : on répond, dedans. *La suite ? À la mille et deuxième nuit.* | **The egg of the Roc.** Knock gently on the egg: something answers. *The rest? On night one thousand and two.* |
+| 1 `sesame` | **Les trois signes.** D’abord la lune. / Puis l’étoile. / Enfin le soleil. *Le rocher a frémi. Dis-lui le mot !* | **The three signs.** First the moon. / Then the star. / At last the sun. *The rock has stirred. Say the word!* |
+| 2 `cave` | **Sésame, ouvre-toi.** Frappe le rocher, entre, puis prends la lampe. *Frotte la lampe : un tapis se déroule.* | **Open, sesame.** Knock on the rock, go in, then take the lamp. *Rub the lamp: a carpet unrolls.* |
+| 3 `carpet` | **Le tapis volant.** Monte à la terrasse : à gauche, à droite, il obéit. *Quelle est cette grande coupole blanche ?* | **The flying carpet.** Go up to the terrace: left or right, it obeys. *What is this great white dome?* |
+| 4 `roc` | **L’œuf de l’oiseau Roc.** Frappe doucement l’œuf : on répond, dedans. *La suite ? À la mille et deuxième nuit.* | **The egg of the Roc.** Knock gently on the egg: something answers. *The rest? On night one thousand and two.* |
 
 | When | What moves |
 | --- | --- |
@@ -759,10 +759,10 @@ cottage with a lit window.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `pebbles` | **Les cailloux blancs.** Suivez les cinq cailloux du Petit Poucet. *Le chemin mène à une maison. On tourne la page…* | **The white pebbles.** Follow the five pebbles of Little Thumb. *The path leads to a house. Turn the page…* |
-| 2 `wolf` | **Chez la grand-mère.** Tirez la chevillette, puis chassez le loup du lit. *Il court encore. On tourne la page…* | **At grandmother’s.** Lift the latch, then chase the wolf from the bed. *He is still running. Turn the page…* |
-| 3 `ball` | **Le bal.** Frappez la citrouille, puis montez au palais. *Minuit ! On tourne la page…* | **The ball.** Strike the pumpkin, then go up to the palace. *Midnight! Turn the page…* |
-| 4 `band` | **Les musiciens de Brême.** Réveillez l’âne, le chien, le chat et le coq. *Ils chantèrent si fort que le livre se referma.* | **The Bremen musicians.** Wake the donkey, the dog, the cat and the rooster. *They sang so loud that the book closed itself.* |
+| 1 `pebbles` | **Les cailloux blancs.** Suis les cinq cailloux du Petit Poucet. *Le chemin mène à une maison. On tourne la page…* | **The white pebbles.** Follow the five pebbles of Little Thumb. *The path leads to a house. Turn the page…* |
+| 2 `wolf` | **Chez la grand-mère.** Tire la chevillette, puis chasse le loup du lit. *Il court encore. On tourne la page…* | **At grandmother’s.** Lift the latch, then chase the wolf from the bed. *He is still running. Turn the page…* |
+| 3 `ball` | **Le bal.** Frappe la citrouille, puis monte au palais. *Minuit ! On tourne la page…* | **The ball.** Strike the pumpkin, then go up to the palace. *Midnight! Turn the page…* |
+| 4 `band` | **Les musiciens de Brême.** Réveille l’âne, le chien, le chat et le coq. *Ils chantèrent si fort que le livre se referma.* | **The Bremen musicians.** Wake the donkey, the dog, the cat and the rooster. *They sang so loud that the book closed itself.* |
 
 | When | What moves |
 | --- | --- |
@@ -807,10 +807,10 @@ for 120 ms.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
-| 2 `rainbow` | **Le pont arc-en-ciel.** Passez le pont, puis suivez Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge, then follow eight-legged Sleipnir. *The sea heaves: something turns over in it…* |
-| 3 `serpent` | **Le serpent du monde.** Repoussez ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
-| 4 `ash` | **Le puits sous le frêne.** Semez le loup, puis buvez au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
+| 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
+| 2 `rainbow` | **Le pont arc-en-ciel.** Passe le pont et suis Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge, then follow eight-legged Sleipnir. *The sea heaves: something turns over in it…* |
+| 3 `serpent` | **Le serpent du monde.** Repousse ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
+| 4 `ash` | **Le puits sous le frêne.** Sème le loup, puis bois au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
 
 | When | What moves |
 | --- | --- |
@@ -858,10 +858,10 @@ off the lower edge, a wire brings it back to Earth and the Moon goes up again in
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `club` | **Les quatre fourneaux.** Coulez le canon : ouvrez les quatre fourneaux. *Le canon refroidit. Il est long comme une rue.* | **The four furnaces.** Cast the great gun: open the four furnaces. *The gun cools down. It is as long as a street.* |
-| 2 `gun` | **Feu !.** Réglez la lunette sur la Lune. / Entrez dans le canon ! *Partis ! Tout devient léger.* | **Fire!.** Point the telescope at the Moon. / Go into the gun! *Off they go! Everything turns light.* |
-| 3 `moon` | **Autour de la Lune.** Touchez les trois cratères : là-haut, tout flotte. *La Terre vous rappelle.* | **Around the Moon.** Touch the three craters: up there, all floats. *The Earth calls you back.* |
-| 4 `return` | **Le retour.** Suivez la comète, puis la grande tour. *Tombés dans la mer, ils jouaient aux dominos.* | **The return.** Follow the comet, then the great tower. *Fallen into the sea, they were playing dominoes.* |
+| 1 `club` | **Les quatre fourneaux.** Coule le canon : ouvre les quatre fourneaux. *Le canon refroidit. Il est long comme une rue.* | **The four furnaces.** Cast the great gun: open the four furnaces. *The gun cools down. It is as long as a street.* |
+| 2 `gun` | **Feu !.** Règle la lunette sur la Lune. / Entre dans le canon ! *Partis ! Tout devient léger.* | **Fire!.** Point the telescope at the Moon. / Go into the gun! *Off they go! Everything turns light.* |
+| 3 `moon` | **Autour de la Lune.** Touche les trois cratères : là-haut, tout flotte. *La Terre te rappelle.* | **Around the Moon.** Touch the three craters: up there, all floats. *The Earth calls you back.* |
+| 4 `return` | **Le retour.** Suis la comète, puis la grande tour. *Tombés dans la mer, ils jouaient aux dominos.* | **The return.** Follow the comet, then the great tower. *Fallen into the sea, they were playing dominoes.* |
 
 | When | What moves |
 | --- | --- |
@@ -907,10 +907,10 @@ and its shadow changes with it.
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `burrow` | **Le lapin pressé.** Suivez le lapin, puis tombez dans le terrier. *En bas, une porte bien trop petite.* | **The hurried rabbit.** Follow the rabbit, then fall down its hole. *Below, a door that is much too small.* |
-| 2 `door` | **La petite porte.** Buvez : vous rapetissez. / Passez la petite porte. / Mangez : vous grandissez. *Vous voilà dans le jardin de la Reine.* | **The little door.** Drink: you shrink. / Go through the little door. / Eat: you grow. *Here you are, in the Queen’s garden.* |
-| 3 `croquet` | **Le croquet.** Passez sous les trois arceaux. Ils bougent un peu. *La Reine crie. Les cartes arrivent !* | **Croquet.** Go under the three hoops. They move a little. *The Queen shouts. The cards are coming!* |
-| 4 `cards` | **Un jeu de cartes.** Vous êtes si grand : renversez les quatre cartes. *Ce n’étaient que des cartes, et un long rêve d’été.* | **A pack of cards.** You are so big now: knock the four cards over. *They were only cards, and one long summer dream.* |
+| 1 `burrow` | **Le lapin pressé.** Suis le lapin, puis tombe dans le terrier. *En bas, une porte bien trop petite.* | **The hurried rabbit.** Follow the rabbit, then fall down its hole. *Below, a door that is much too small.* |
+| 2 `door` | **La petite porte.** Bois : tu rapetisses. / Passe la petite porte. / Mange : tu grandis. *Te voilà dans le jardin de la Reine.* | **The little door.** Drink: you shrink. / Go through the little door. / Eat: you grow. *Here you are, in the Queen’s garden.* |
+| 3 `croquet` | **Le croquet.** Passe sous les trois arceaux. Ils bougent un peu. *La Reine crie. Les cartes arrivent !* | **Croquet.** Go under the three hoops. They move a little. *The Queen shouts. The cards are coming!* |
+| 4 `cards` | **Un jeu de cartes.** Tu es immense : renverse les quatre cartes. *Ce n’étaient que des cartes, et un long rêve d’été.* | **A pack of cards.** You are so big now: knock the four cards over. *They were only cards, and one long summer dream.* |
 
 | When | What moves |
 | --- | --- |
@@ -956,10 +956,10 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `council` | **Le Rocher du Conseil.** Présentez-vous aux trois loups. *La meute vous adopte. Qui rit, là-haut ?* | **The Council Rock.** Show yourself to the three wolves. *The pack takes you in. Who laughs up there?* |
-| 2 `monkeys` | **La cité des singes.** Les singes vous lancent : Kaa vous ramènera. *Il vous faut la fleur rouge des hommes.* | **The city of the monkeys.** The monkeys toss you: Kaa will bring you back. *You need the red flower of men.* |
-| 3 `flower` | **La fleur rouge.** Prenez une braise dans le pot. / Allumez la première torche. / Allumez la deuxième. / Et la troisième. *Deux yeux brillent. C’est Shere Khan.* | **The red flower.** Take an ember from the pot. / Light the first torch. / Light the second one. / And the third. *Two eyes shine. It is Shere Khan.* |
-| 4 `tiger` | **Shere Khan.** Il craint le feu : faites-le reculer. *La jungle connaît votre nom, maintenant.* | **Shere Khan.** He fears fire: make him step back. *The jungle knows your name now.* |
+| 1 `council` | **Le Rocher du Conseil.** Présente-toi aux trois loups. *La meute t’adopte. Qui rit, là-haut ?* | **The Council Rock.** Show yourself to the three wolves. *The pack takes you in. Who laughs up there?* |
+| 2 `monkeys` | **La cité des singes.** Les singes te lancent : Kaa te ramènera. *Il te faut la fleur rouge des hommes.* | **The city of the monkeys.** The monkeys toss you: Kaa will bring you back. *You need the red flower of men.* |
+| 3 `flower` | **La fleur rouge.** Prends une braise dans le pot. / Allume la première torche. / Allume la deuxième. / Et la troisième. *Deux yeux brillent. C’est Shere Khan.* | **The red flower.** Take an ember from the pot. / Light the first torch. / Light the second one. / And the third. *Two eyes shine. It is Shere Khan.* |
+| 4 `tiger` | **Shere Khan.** Il craint le feu : fais-le reculer. *La jungle connaît ton nom, maintenant.* | **Shere Khan.** He fears fire: make him step back. *The jungle knows your name now.* |
 
 | When | What moves |
 | --- | --- |

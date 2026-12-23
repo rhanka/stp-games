@@ -3,10 +3,10 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'De la Terre à la Lune', from: 'D’après Jules Verne, 1865 et 1870',
   steps: {
-    club: { name: 'Les quatre fourneaux', goal: 'Coulez le canon : ouvrez les quatre fourneaux.', done: 'Le canon refroidit. Il est long comme une rue.' },
-    gun: { name: 'Feu !', goal: ['Réglez la lunette sur la Lune.', 'Entrez dans le canon !'], done: 'Partis ! Tout devient léger.' },
-    moon: { name: 'Autour de la Lune', goal: 'Touchez les trois cratères : là-haut, tout flotte.', done: 'La Terre vous rappelle.' },
-    return: { name: 'Le retour', goal: 'Suivez la comète, puis la grande tour.' },
+    club: { name: 'Les quatre fourneaux', goal: 'Coule le canon : ouvre les quatre fourneaux.', done: 'Le canon refroidit. Il est long comme une rue.' },
+    gun: { name: 'Feu !', goal: ['Règle la lunette sur la Lune.', 'Entre dans le canon !'], done: 'Partis ! Tout devient léger.' },
+    moon: { name: 'Autour de la Lune', goal: 'Touche les trois cratères : là-haut, tout flotte.', done: 'La Terre te rappelle.' },
+    return: { name: 'Le retour', goal: 'Suis la comète, puis la grande tour.' },
   },
   told: 'Tombés dans la mer, ils jouaient aux dominos.',
 };

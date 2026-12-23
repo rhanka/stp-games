@@ -38,14 +38,14 @@ const byKey = (game: Game, turn: number) => press(game, (['left', 'primary', 'ri
 
 it('says what to do, from the launcher to the first step', () => {
   const game = open();
-  expect(game.status.value).toBe('Balle 1 sur 3. Tirez, puis lâchez !');
-  expect(game.hint!.value).toBe('Ouvrez les trois serrures du vieux coffre.');
+  expect(game.status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
+  expect(game.hint!.value).toBe('Ouvre les trois serrures du vieux coffre.');
   finger(game, 'down', 100, 300);
   finger(game, 'move', 100, 420);
   advance(game, 0.2);
   finger(game, 'up', 100, 420);
   advance(game, 0.2);
-  expect(game.status.value).toBe('Le coffre du marin : 0 sur 3');
+  expect(game.status.value).toBe('Le coffre du marin : 0 sur 3');
 });
 
 it.each([['one finger', byFinger], ['the keyboard', byKey]] as const)('goes from the launch to the end with %s alone', (_, touch) => {
@@ -69,15 +69,15 @@ it('gives the same round twice for the same seed and the same gestures', () => {
 it('tells the whole story at the easy level, and says it once', () => {
   // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
   const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
-  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à vous !' });
+  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
   expect(game.hint!.value).toBe('');
-  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
+  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
   expect(game.chapter!.value).toEqual({ name: 'La croix rouge', count: '2/2' });
   const text = seen.join('\n');
   // The total of a step stays the same while its goals are reached, and what is said when it is done comes before the next goal.
   for (const sentence of [
-    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Montez par la passerelle',
-    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherchez dans la grotte.',
+    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
+    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
   ]) expect(text).toContain(sentence);
 });
 
@@ -86,8 +86,8 @@ it('says how many balls are left, then where the story stopped', () => {
     if (!round.status.value.startsWith('Il reste')) byFinger(round, turn); // else the next ball leaves before its number is read
   });
   const statuses = seen.map((line) => line.split(' | ')[0]);
-  expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tirez, puis lâchez !']));
-  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
+  expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tire, puis lâche !']));
+  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
 });
 
 describe('the options', () => {
@@ -96,12 +96,12 @@ describe('the options', () => {
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
     expect(labels('table')).toBeUndefined(); // one story is no choice
     expect(meta).toMatchObject({ fingers: 2 });
-    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
-    expect(meta.rules.at(-1)).toMatch(/touche V/);
+    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(meta.rules.at(-1)).toMatch(/^Au clavier, la touche V/);
   });
   it('gives five balls at the easy level', () => {
-    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tirez, puis lâchez !');
-    expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tirez, puis lâchez !');
+    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tire, puis lâche !');
+    expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
   });
 });
 

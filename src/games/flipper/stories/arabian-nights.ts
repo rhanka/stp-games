@@ -3,12 +3,12 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Les Mille et Une Nuits', from: 'D’après Antoine Galland, 1704',
   steps: {
-    sesame: { name: 'Les trois signes', goal: ['D’abord la lune.', 'Puis l’étoile.', 'Enfin le soleil.'], done: 'Le rocher a frémi. Dites-lui le mot !' },
-    cave: { name: 'Sésame, ouvre-toi', goal: 'Frappez le rocher, entrez, puis prenez la lampe.', done: 'Frottez la lampe : un tapis se déroule.' },
-    carpet: { name: 'Le tapis volant', goal: 'Montez à la terrasse : à gauche, à droite, il obéit.', done: 'Quelle est cette grande coupole blanche ?' },
-    roc: { name: 'L’œuf de l’oiseau Roc', goal: 'Frappez doucement l’œuf : on répond, dedans.' },
+    sesame: { name: 'Les trois signes', goal: ['D’abord la lune.', 'Puis l’étoile.', 'Enfin le soleil.'], done: 'Le rocher a frémi. Dis-lui le mot !' },
+    cave: { name: 'Sésame, ouvre-toi', goal: 'Frappe le rocher, entre, puis prends la lampe.', done: 'Frotte la lampe : un tapis se déroule.' },
+    carpet: { name: 'Le tapis volant', goal: 'Monte à la terrasse : à gauche, à droite, il obéit.', done: 'Quelle est cette grande coupole blanche ?' },
+    roc: { name: 'L’œuf de l’oiseau Roc', goal: 'Frappe doucement l’œuf : on répond, dedans.' },
   },
-  told: 'La suite ? À la mille et deuxième nuit.',
+  told: 'La suite ? À la mille et deuxième nuit.',
 };
 
 export const EN: Story = {

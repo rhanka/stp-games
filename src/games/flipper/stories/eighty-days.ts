@@ -3,10 +3,10 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Le Tour du monde en 80 jours', from: 'D’après Jules Verne, 1872',
   steps: {
-    wager: { name: 'Le pari', goal: 'Trois tampons sur le passeport, et en route !', done: 'Quatre-vingts jours, pas un de plus.' },
-    india: { name: 'L’Inde', goal: 'Prenez le train, sonnez le gong, suivez l’éléphant.', done: 'La voie ferrée s’arrête là : voici la mer.' },
-    ocean: { name: 'L’océan et la neige', goal: 'Embarquez sur le vapeur, puis prenez le traîneau.', done: 'Un jour de retard ? Recomptez bien…' },
-    london: { name: 'Londres', goal: 'Vite, à la gare ! On vous attend au club.' },
+    wager: { name: 'Le pari', goal: 'Trois tampons sur le passeport, et en route !', done: 'Quatre-vingts jours, pas un de plus.' },
+    india: { name: 'L’Inde', goal: 'Prends le train, sonne le gong, suis l’éléphant.', done: 'La voie ferrée s’arrête là : voici la mer.' },
+    ocean: { name: 'L’océan et la neige', goal: 'Embarque sur le vapeur, puis prends le traîneau.', done: 'Un jour de retard ? Recompte bien…' },
+    london: { name: 'Londres', goal: 'Vite, à la gare ! On t’attend au club.' },
   },
   told: 'En allant vers l’est, ils avaient gagné un jour.',
 };

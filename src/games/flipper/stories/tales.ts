@@ -3,10 +3,10 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Le Livre des contes', from: 'D’après Charles Perrault et les frères Grimm',
   steps: {
-    pebbles: { name: 'Les cailloux blancs', goal: 'Suivez les cinq cailloux du Petit Poucet.', done: 'Le chemin mène à une maison. On tourne la page…' },
-    wolf: { name: 'Chez la grand-mère', goal: 'Tirez la chevillette, puis chassez le loup du lit.', done: 'Il court encore. On tourne la page…' },
-    ball: { name: 'Le bal', goal: 'Frappez la citrouille, puis montez au palais.', done: 'Minuit ! On tourne la page…' },
-    band: { name: 'Les musiciens de Brême', goal: 'Réveillez l’âne, le chien, le chat et le coq.' },
+    pebbles: { name: 'Les cailloux blancs', goal: 'Suis les cinq cailloux du Petit Poucet.', done: 'Le chemin mène à une maison. On tourne la page…' },
+    wolf: { name: 'Chez la grand-mère', goal: 'Tire la chevillette, puis chasse le loup du lit.', done: 'Il court encore. On tourne la page…' },
+    ball: { name: 'Le bal', goal: 'Frappe la citrouille, puis monte au palais.', done: 'Minuit ! On tourne la page…' },
+    band: { name: 'Les musiciens de Brême', goal: 'Réveille l’âne, le chien, le chat et le coq.' },
   },
   told: 'Ils chantèrent si fort que le livre se referma.',
 };
