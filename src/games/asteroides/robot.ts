@@ -2,14 +2,22 @@
  * A player made of rules, to measure the levels and to compare the two ways of steering. It sees the field as it was `reaction` seconds
  * ago, as a child does, watches a few comets only, moves its finger at a limited speed and points beside its aim. Used by the tests only.
  */
+import type { InputEvent } from '../../core/contract';
 import { STEP } from '../../core/loop';
 import { createRandom } from '../../core/random';
-import { steerBar } from './controls';
+import { project } from '../../gl3d/picking';
+import type { MutableVec3 } from '../../gl3d/types';
+import { createControls, steerBar } from './controls';
+import { createEffects } from './effects';
+import { locate2D, locate3D, sceneX, sceneZ } from './eye';
+import { BUTTON, FLAT, inside, VIEW } from './layout';
 import {
   across, aimAt, angleOf, clamp, createGame, createHelm, DEPTH, type Game, isOver, launch, type Point, radiusOf, SHIP_RADIUS, stepGame,
   TOP_SPEED, turnTo, useLine, WIDTH,
 } from './rules';
 import type { Level, Trip } from './sectors';
+import { flatX, flatY } from './view';
+import { createView3D } from './view3d';
 
 export type Way = 'doigt' | 'barre';
 export interface RobotInit {
@@ -171,11 +179,100 @@ export function playRobot({
     each?.(game);
     game.events.length = 0;
   }
+  return reportOf(game, steps, hits);
+}
+
+function reportOf(game: Game, steps: number, hits: number): Report {
   const won = game.phase === 'won';
   return {
     won, score: game.score, sectors: game.index + (won ? 1 : 0), brought: game.total, seconds: steps * STEP, hits,
     lostAt: game.phase === 'lost' ? game.index + 1 : null,
   };
+}
+
+export interface FingerInit extends Pick<RobotInit, 'seed' | 'level' | 'trip' | 'reaction' | 'error' | 'speed' | 'attention' | 'limit'> {
+  vue: '2d' | '3d';
+  /** The real game, on the same seed: it receives the same finger and the same time. */
+  real: { input(event: InputEvent): void; tick(): void };
+}
+
+/**
+ * The same child, with a finger on the screen: it never writes the helm. Its touches go through the camera, the picking and the
+ * controls. It sees the field in a copy of the round, made of the same parts as `index.ts`; the real game is played beside it.
+ */
+export function playByFinger({ seed, level, trip, vue, real, reaction = 0.4, error = 0.6, speed = 10, attention = 3, limit = 400 }: FingerInit): Report {
+  const game = createGame({ random: createRandom(seed), level, trip });
+  const fx = createEffects(game);
+  const solid = vue === '3d' ? createView3D(game, fx) : null;
+  const controls = createControls({
+    game, way: 'doigt', locate: (x, y) => (solid ? locate3D(solid.camera, x, y) : locate2D(x, y)), onButton: (x, y) => inside(BUTTON, x, y),
+  });
+  const hand = createRandom(seed ^ 0x2f6e2b1);
+  const delay = Math.round(reaction / STEP);
+  let memory: { at: number; seen: Seen }[] = [];
+  let hits = 0;
+  let crossed = false;
+  /** The finger, in logical units, and where it goes. */
+  let finger: Point | null = null;
+  let target: Point = { x: 0, y: 0 };
+
+  const seenAt: MutableVec3 = [0, 0, 0];
+  /** On the screen, clear of its sides. */
+  const screen = ({ x, y }: Point): Point => {
+    if (solid) project(solid.camera, sceneX(x), 0, sceneZ(y), seenAt);
+    else [seenAt[0], seenAt[1]] = [flatX(x), flatY(y)];
+    return { x: clamp(seenAt[0], 6, VIEW.width - 6), y: clamp(seenAt[1], 6, VIEW.height - 6) };
+  };
+  const listen = () => {
+    for (const event of game.events) {
+      fx.hear(event);
+      if (event.type === 'hit') hits++;
+      if (event.type === 'crossed') crossed = true;
+    }
+    game.events.length = 0;
+  };
+  const touch = (phase: 'down' | 'move' | 'up', { x, y }: Point) => {
+    const event: InputEvent = { type: 'pointer', phase, x, y };
+    controls.input(event);
+    listen();
+    real.input(event);
+    finger = phase === 'up' ? null : { x, y };
+  };
+
+  let steps = 0;
+  for (; !isOver(game) && steps * STEP < limit; steps++) {
+    if (game.phase === 'ready' && game.phaseTime > 1) {
+      const { x, y } = wishOf(game);
+      const far = Math.hypot(x, y) || 1;
+      touch('down', screen({ x: game.ship.x + (x / far) * 3, y: game.ship.y + (y / far) * 3 }));
+      touch('up', finger!);
+      memory = [];
+    } else if (game.phase === 'play') {
+      if ((steps + delay) % DECIDE === 0) memory.push({ at: steps + delay, seen: look(game, attention) });
+      // The tug has come out on the other side: the finger has to leave, and to come down again near it.
+      if (crossed && finger) touch('up', finger);
+      crossed = false;
+      while (memory.length > 0 && memory[0].at < steps) memory.shift();
+      if (memory[0]?.at === steps) {
+        const { x, y } = choose(memory.shift()!.seen, reaction);
+        target = screen({ x: game.ship.x + x + (hand() * 2 - 1) * error, y: game.ship.y + y + (hand() * 2 - 1) * error });
+        // It comes down beside the button, and can slide over it: the lower edge of the 2D view is just above.
+        if (!finger) touch('down', inside(BUTTON, target.x, target.y) ? { x: target.x, y: BUTTON.y - 2 } : target);
+      }
+      if (finger) {
+        const { x, y }: Point = finger;
+        const far = Math.hypot(target.x - x, target.y - y);
+        const share = Math.min(1, (speed * FLAT.unit * STEP) / (far || 1));
+        if (far > 0) touch('move', { x: x + (target.x - x) * share, y: y + (target.y - y) * share });
+      }
+    } else if (finger) touch('up', finger);
+    stepGame(game, controls.helm, STEP);
+    listen();
+    fx.update(STEP);
+    solid?.update(STEP);
+    real.tick();
+  }
+  return reportOf(game, steps, hits);
 }
 
 /** The trips that can be won. */

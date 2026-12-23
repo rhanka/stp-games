@@ -1,6 +1,9 @@
 /** Compares the two ways to steer, and checks what the levels promise besides their rates: see levels.test.ts. */
 import { expect, it } from 'vitest';
-import { percent, playRobot, rate, ROUTES, type RobotInit } from './robot';
+import { STEP } from '../../core/loop';
+import { createSession } from '../../core/session';
+import module from './index';
+import { percent, playByFinger, playRobot, rate, ROUTES, type RobotInit } from './robot';
 
 const mean = (init: Omit<RobotInit, 'seed' | 'trip'> & { rounds: number }) =>
   ROUTES.reduce((sum, trip) => sum + rate({ ...init, trip }), 0) / ROUTES.length;
@@ -15,6 +18,20 @@ it('pointing at a place is played better than holding a bar: it is the default',
 
 it('Facile stays open to a slower child', () => {
   expect(mean({ level: 'facile', reaction: 0.6, rounds: 20 })).toBeGreaterThanOrEqual(0.95);
+}, 60_000);
+
+it.each(['3d', '2d'] as const)('a finger on the screen wins every trip of the real game at Facile, in %s', (vue) => {
+  for (const trip of ROUTES) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const session = createSession(module, { seed: () => seed });
+      session.start({ voyage: trip, niveau: 'facile', pilotage: 'doigt', vue });
+      const { won, score } = playByFinger({ seed, level: 'facile', trip, vue, real: { input: session.input, tick: () => session.tick(STEP) } });
+      const state = session.state.value;
+      expect(state.phase, `${trip}, seed ${seed}`).toBe('ended');
+      expect(state.phase === 'ended' && state.outcome, `${trip}, seed ${seed}`).toMatchObject({ result: 'won', score });
+      expect(won).toBe(true);
+    }
+  }
 }, 60_000);
 
 it('the endless trip ends, and goes further than a few sectors', () => {
