@@ -152,7 +152,7 @@ export interface Brick {
   hits: number;
   maxHits: number;
   alive: boolean;
-  /** Index into theme.pieces; colour always backs up the hit pattern. */
+  /** Index into theme.vivid; colour always backs up the hit pattern. */
   tone: number;
 }
 

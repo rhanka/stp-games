@@ -38,19 +38,24 @@ const extent = (part: Part): number =>
 
 /** Corners rounded by less than this are not seen far away, and they cost nine times the box. */
 const FAR_CORNERS = 0.13;
+/** Seen from the sky, both limits are higher. */
+const HIGH_SMALL = 0.5;
+const HIGH_CORNERS = 0.19;
 /** Nor is the roundness of a rod thinner than this. */
 const FAR_ROD = 0.11;
-const square = (part: Part): Part => {
-  if (part[0] === 'box' && (part[8] ?? 0) < FAR_CORNERS) return [part[0], part[1], part[2], part[3], part[4], part[5], part[6], part[7]];
+const square = (part: Part, corners: number): Part => {
+  if (part[0] === 'box' && (part[8] ?? 0) < corners) return [part[0], part[1], part[2], part[3], part[4], part[5], part[6], part[7]];
   if (part[0] !== 'can' || part[5] > FAR_ROD) return part;
   const [, color, x, y, z, radius, length, axis = 'y'] = part;
   const wide = radius * 1.8;
   return ['box', color, x, y, z, axis === 'x' ? length : wide, axis === 'y' ? length : wide, axis === 'z' ? length : wide];
 };
 
-/** The same thing for the far rows, with the same outline and fewer triangles. The cubes are cheap enough as they are. */
-export const buildFar = (twin: Twin, look: Look, near: Model): Model =>
-  look === 'doux' ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => square(thrifty(part, FAR_SMALL)))) : near;
+/** The same thing for the far rows, or for the ground under a flight, with the same outline and fewer triangles. The cubes are cheap enough as they are. */
+export const buildFar = (twin: Twin, look: Look, near: Model, high = false): Model =>
+  look === 'doux'
+    ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => square(thrifty(part, high ? HIGH_SMALL : FAR_SMALL), high ? HIGH_CORNERS : FAR_CORNERS)))
+    : near;
 
 type Pivot = readonly [x: number, y: number, z: number];
 

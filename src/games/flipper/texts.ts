@@ -1,6 +1,6 @@
 /**
  * Every text that all the stories share, in French and in English. Those of one story are in `stories/`. Port of `docs/design/pinball/texts.mjs`, where the sentences with a number are
- * examples and the French still says "vous": here it says "tu".
+ * examples and the French is the formal one: here it says "tu".
  * A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
  */
 import type { Words } from '../../core/words';

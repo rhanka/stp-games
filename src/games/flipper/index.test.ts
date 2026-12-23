@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { InputEvent } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
 import { createTutorial } from '../../core/tutorial';
 import { rulesFor } from '../../core/words';
+import { luminance } from '../../gl/color';
+import type { Color } from '../../gl/types';
 import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Vec3 } from '../../gl3d/types';
@@ -108,6 +110,8 @@ describe('the options', () => {
   });
 });
 
+const isColor = (arg: unknown) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part >= 0 && part <= 1);
+
 describe('the flat view', () => {
   it('draws what the ball can hit, on every table, inside the view and without a text', () => {
     for (const name of TABLE_NAMES) {
@@ -134,6 +138,23 @@ describe('the flat view', () => {
           expect(discs.some(([x, y]) => near(x, 180 + 26 * s.cx) && near(y, 18 + 26 * s.cz)), `${name}: a disc at ${s.cx}, ${s.cz}`).toBe(true);
         }
       }
+    }
+  });
+
+  it('is less lit in the evening, but its lamps are not', () => {
+    for (const name of TABLE_NAMES) {
+      const calls = [false, true].map((dark) => {
+        const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+        flatView(createRound(compile(TABLES[name]), 2)).render(r, null);
+        return r.calls;
+      });
+      const [day, evening] = calls.map((some) => some.map((call) => [JSON.stringify([call.method, ...call.args.filter((arg) => !isColor(arg))]), call.args.find(isColor)] as const));
+      expect(evening.map(([shape]) => shape), name).toEqual(day.map(([shape]) => shape));
+      const same = day.filter(([, color], i) => JSON.stringify(color) === JSON.stringify(evening[i][1])).length;
+      expect(same, name).toBeGreaterThan(0);
+      expect(same / day.length, name).toBeLessThan(0.5);
+      const light = (some: typeof day) => some.reduce((sum, [, color]) => sum + luminance(color as unknown as Color), 0);
+      expect(light(evening), name).toBeLessThan(0.9 * light(day));
     }
   });
 

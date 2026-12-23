@@ -3,11 +3,6 @@
  * GameCanvas.tsx gives their places to the box of the game, to the message and to the buttons of the view.
  */
 
-/* The ground of a flat board is that of the canvas, which reads the colours of the page, not those of the theme. */
-body {
-  --g-paper: var(--st-semantic-surface-default);
-}
-
 .play {
   position: relative;
   height: 100vh;
@@ -160,10 +155,16 @@ button.g-capsule {
   pointer-events: none;
 }
 
-/* A flat board is a card on the table: its paper goes on a little around it, then an edge of wood. */
+/* A flat board is a tray of wood on the table: its bottom is lower than the edge, which has the light above it and throws its shade inside. */
 .stage-flat .board {
-  border-radius: .5rem;
-  box-shadow: 0 0 0 6px var(--g-paper), 0 0 0 8px var(--st-semantic-game-ivory-ring), 0 4px 0 8px var(--st-semantic-game-ivory-edge), 0 14px 20px 4px var(--st-semantic-game-drop);
+  border-radius: .375rem;
+  box-shadow:
+    inset 0 3px 5px var(--st-semantic-game-frame-shade),
+    0 0 0 1.5px var(--st-semantic-game-frame-edge),
+    0 1.5px 0 7px var(--st-semantic-game-frame-face),
+    0 0 0 8.5px var(--st-semantic-game-frame-light),
+    0 4px 0 8.5px var(--st-semantic-game-frame-edge),
+    0 14px 20px 4px var(--st-semantic-game-drop);
 }
 
 /* A scene is drawn on the whole screen, behind the bar. The box of the game stays where it was. */
@@ -216,6 +217,7 @@ button.g-capsule {
 
 /* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
 .stage-hands .stage-message {
+  --g-fall: -.5rem; /* the bar is right above it: a longer way would pass over the capsule */
   align-content: start;
 }
 
@@ -257,11 +259,6 @@ button.g-capsule {
 .g-toast .g-more {
   color: var(--st-semantic-game-ivory-textSoft);
   font: 400 .9375rem/1.125rem var(--st-font-sans);
-}
-
-/* The sentence, then its help, in one run of text: it takes no third line. */
-.g-toast > p:not(:only-child) {
-  display: inline;
 }
 
 /* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
@@ -643,6 +640,11 @@ button.g-capsule {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The box is right under the message: coming from below, it would pass over what the game draws at its top. */
+  .stage-message .g-toast {
+    animation-name: message-come;
+  }
+
   .g-sheet {
     animation: g-come .45s var(--st-semantic-game-motion-easing) backwards;
   }
@@ -657,6 +659,13 @@ button.g-capsule {
 
   .view-controls .view-base {
     transition: opacity 160ms, visibility 160ms;
+  }
+}
+
+@keyframes message-come {
+  from {
+    opacity: 0;
+    translate: 0 var(--g-fall, -1.625rem);
   }
 }
 

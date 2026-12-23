@@ -6,6 +6,8 @@ const CARDS = 'virtual:cards';
 const PICTURES = 'virtual:pictures';
 const SPARE = 'virtual:spare-pictures';
 const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
+/** Its values come after, and win. */
+const GAMES = 'src/shell/theme/games.css';
 
 export interface CataloguePlugin extends Plugin {
   /** The cards of all the games, for the list of their files. */
@@ -22,8 +24,9 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string) {
     const { module, dependencies } = await runnerImport<typeof import('./catalogue.ts')>(`${root}/src/shell/build/catalogue.ts`, { root, logLevel: 'warn' });
-    const data = module.describeGames(await readFile(themeFile, 'utf8'));
-    return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, themeFile] };
+    const sheets = [themeFile, `${root}/${GAMES}`];
+    const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
+    return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets] };
   }
 
   return {

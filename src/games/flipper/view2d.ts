@@ -26,6 +26,10 @@ const SAVED = hex('ff9a4a');
 const DARK = hex('20160e');
 const WHITE = hex('ffffff');
 const STEEL = hex('dfe6ee');
+/** In the evening the lamp of the room is weaker than the window of the day, as for the flat boards of src/gl/wood.ts. What is around the table is out of its light. */
+const NIGHT = hex('140700');
+const DUSK = 0.2;
+const AROUND = 0.5;
 
 /** Seconds of each motion: section 7.4. */
 const HIT = 0.16;
@@ -100,17 +104,25 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   let r: Renderer;
   let ox: number = ORIGIN.x;
   let oy: number = ORIGIN.y;
+  /** How much of the light of the day is missing: nothing for a lamp. */
+  let shade = 0;
+  const seen = (color: Color, missing = shade): Color => {
+    if (missing === 0) return color;
+    const ink = mix(color, NIGHT, missing) as [number, number, number, number];
+    ink[3] = color[3];
+    return ink;
+  };
   const scratch: number[] = [];
   /** Corners of a shape that moves, before the brush places them. */
   const corners: number[] = [];
   const turned: [number, number] = [0, 0];
   const b: Brush = {
-    disc: (x, z, radius, color, stroke) => r.circle(ox + UNIT * x, oy + UNIT * z, UNIT * radius, color, stroke ? { stroke: UNIT * stroke } : undefined),
-    line: (x1, z1, x2, z2, width, color) => r.line(ox + UNIT * x1, oy + UNIT * z1, ox + UNIT * x2, oy + UNIT * z2, UNIT * width, color),
+    disc: (x, z, radius, color, stroke) => r.circle(ox + UNIT * x, oy + UNIT * z, UNIT * radius, seen(color), stroke ? { stroke: UNIT * stroke } : undefined),
+    line: (x1, z1, x2, z2, width, color) => r.line(ox + UNIT * x1, oy + UNIT * z1, ox + UNIT * x2, oy + UNIT * z2, UNIT * width, seen(color)),
     poly(points, color) {
       scratch.length = points.length;
       for (let i = 0; i < points.length; i++) scratch[i] = (i % 2 ? oy : ox) + UNIT * points[i];
-      r.poly(scratch, color);
+      r.poly(scratch, seen(color));
     },
   };
 
@@ -149,9 +161,12 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const lit = (color: Color, share = 1) => mix(mix(DARK, color, 0.25), color, share * lamps());
 
   function floorAndFrame() {
-    r.clear(look.around);
-    r.rect(0, 0, r.width, ORIGIN.y + UNIT * 5, look.far);
+    const evening = shade;
+    if (evening > 0) shade = AROUND;
+    r.clear(seen(look.around));
+    r.rect(0, 0, r.width, ORIGIN.y + UNIT * 5, seen(look.far));
     look.behind?.(b, view);
+    shade = evening;
     for (const { radius, sides, color } of FRAME) {
       b.disc(0, 5, radius, color);
       b.poly(sides, color);
@@ -391,8 +406,12 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       const push = still ? 0 : 4 * wave(1 - shake.left / PUSH);
       ox = ORIGIN.x + (shake.left > 0 ? push * shake.dx : 0);
       oy = ORIGIN.y + (shake.left > 0 ? push * shake.dz : 0);
+      shade = r.theme.dark ? DUSK : 0;
       floorAndFrame();
+      const evening = shade;
+      shade = 0;
       lights(still);
+      shade = evening;
       lane(pull ?? 0);
       partsOf(0);
       look.things?.(b, view);

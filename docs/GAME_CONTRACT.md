@@ -103,6 +103,7 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
@@ -144,7 +145,7 @@ export interface GameModule {
 ## Renderer (`src/gl/`)
 
 Batched 2D in logical units, origin top left: `clear`, `rect` (optional corner radius, rotation), `circle`, `line`, `poly` (convex),
-`text` (glyph atlas built from system fonts), plus `r.theme`, the colours read from the design system CSS variables.
+`text` (glyph atlas built from system fonts, or from the two fonts of the games theme with the weights `title` and `label`), plus `r.theme`, the colours read from the design system CSS variables.
 `opacity` applies to the calls that follow, until the end of the frame.
 It handles device pixel ratio, resize and WebGL context loss.
 Games take colours from `r.theme`; a colour must never be the only way to tell two pieces apart.

@@ -102,6 +102,8 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
+  written?: ReadonlySignal<boolean>;
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60

@@ -1,5 +1,6 @@
 /** The 2D view of La cueillette: board, fruit silhouettes, crates, ripe marks, HUD and buttons. */
 import { mix, withAlpha } from '../../gl/color';
+import { drawButton, inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { BAR_Y, buttonRects, centreX, centreY, fracX, fracY, HUD_HEIGHT, VIEW } from './layout';
 import type { BoardGeom } from './layout';
@@ -31,20 +32,20 @@ export function createPalette(theme: Theme): Palette {
   const bright = theme.dark ? theme.inverse : theme.background;
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
-  const fruits = PIECE_OF_FRUIT.map((i) => theme.pieces[i]);
+  const fruits = PIECE_OF_FRUIT.map((i) => theme.vivid[i]);
   return {
     fruits,
     fruitsLight: fruits.map((c) => light(c, 0.45)),
     dark,
     light: bright,
-    leaf: shade(theme.pieces[4], 0.25),
-    leafDark: shade(theme.pieces[4], 0.5),
-    wood: shade(theme.pieces[1], 0.35),
-    woodDark: shade(theme.pieces[1], 0.6),
-    mossLight: light(theme.pieces[4], 0.25),
-    gold: light(theme.pieces[5], 0.15),
+    leaf: shade(theme.vivid[4], 0.25),
+    leafDark: shade(theme.vivid[4], 0.5),
+    wood: shade(theme.vivid[1], 0.35),
+    woodDark: shade(theme.vivid[1], 0.6),
+    mossLight: light(theme.vivid[4], 0.25),
+    gold: light(theme.vivid[5], 0.15),
     shadow: withAlpha(dark, 0.18),
-    lawn: mix(mix(theme.pieces[4], shade(theme.pieces[4], 0.25), 0.45), dark, theme.dark ? 0.4 : 0),
+    lawn: mix(mix(theme.vivid[4], shade(theme.vivid[4], 0.25), 0.45), dark, theme.dark ? 0.4 : 0),
   };
 }
 
@@ -335,27 +336,15 @@ export function drawButtons(
     const rect = rects[id];
     if (rect.width <= 0) return;
     const active = pressed === id;
-    r.rect(rect.x, rect.y, rect.width, rect.height, active ? theme.accent : theme.raised, { radius: 10 });
-    r.rect(rect.x, rect.y, rect.width, rect.height, withAlpha(theme.background, 0), {
-      radius: 10,
-      stroke: 1.5,
-    });
-    if (focused === id) {
-      const ink = theme.accent;
-      const t = 3.5;
-      r.rect(rect.x - 3, rect.y - 3, rect.width + 6, t, ink);
-      r.rect(rect.x - 3, rect.y + rect.height - 0.5, rect.width + 6, t, ink);
-      r.rect(rect.x - 3, rect.y - 3, t, rect.height + 6, ink);
-      r.rect(rect.x + rect.width - 0.5, rect.y - 3, t, rect.height + 6, ink);
-    }
     const cx = rect.x + rect.width / 2;
-    const cy = rect.y + rect.height / 2;
+    const cy = drawButton(r, rect, 'ready', active, focused === id);
+    const ink = inkOf(theme, 'ready');
     if (label === null) {
       const dir = id === 'prev' ? -1 : 1;
-      r.line(cx - dir * 8, cy - 11, cx + dir * 8, cy, 4, active ? theme.accentText : theme.text);
-      r.line(cx + dir * 8, cy, cx - dir * 8, cy + 11, 4, active ? theme.accentText : theme.text);
+      r.line(cx - dir * 8, cy - 11, cx + dir * 8, cy, 4, ink);
+      r.line(cx + dir * 8, cy, cx - dir * 8, cy + 11, 4, ink);
     } else {
-      r.text(label, cx, cy, 16, active ? theme.accentText : theme.text, { weight: 'bold' });
+      r.text(label, cx, cy, 16, ink, { weight: 'bold' });
     }
   };
   draw('prev', null);

@@ -21,6 +21,10 @@
   --st-semantic-game-brass-dark: #f1b043;
   --st-semantic-game-brass-edge: #a4661a;
   --st-semantic-game-brass-text: #2c1a0f;
+  --st-semantic-game-frame-light: #a8744c;
+  --st-semantic-game-frame-face: #6b3f27;
+  --st-semantic-game-frame-edge: #331a0d;
+  --st-semantic-game-frame-shade: rgb(20 7 0 / .5);
   --st-semantic-game-mark-fill: #45b8f0;
   --st-semantic-game-mark-rim: #12303f;
   --st-semantic-game-focus-line: #fffdf8;
@@ -53,12 +57,19 @@
   --st-semantic-game-brass-light: #ffd781;
   --st-semantic-game-brass-dark: #e8a23a;
   --st-semantic-game-brass-edge: #865010;
+  --st-semantic-game-frame-light: #6f4a33;
+  --st-semantic-game-frame-face: #3f2417;
+  --st-semantic-game-frame-edge: #140a05;
+  --st-semantic-game-frame-shade: rgb(0 0 0 / .6);
   --st-semantic-game-drop: rgb(0 0 0 / .55);
 }
 
-/* The present components of the shell take the theme inside a screen that has this class. The canvases read :root and do not change. */
+/*
+ * The roles of the design system take the values of the theme, for the pages and for the canvases, which read them too: src/gl/theme.ts, and
+ * src/shell/build/theme.ts when the site is built.
+ */
 
-.g-theme {
+:root {
   --st-semantic-surface-default: #fbf3e3;
   --st-semantic-surface-subtle: #f1e4ca;
   --st-semantic-surface-raised: #fffaf0;
@@ -73,12 +84,64 @@
   --st-semantic-action-primary: #8a4b0c;
   --st-semantic-action-primaryText: #fffaf0;
   --st-semantic-feedback-warning: #8a4b0c;
+  --st-semantic-data-category1: #1f66a3;
+  --st-semantic-data-category2: #b23a22;
+  --st-semantic-data-category3: #2f7a45;
+  --st-semantic-data-category4: #9a6206;
+  --st-semantic-data-category5: #6d4a9e;
+  --st-semantic-data-category6: #b13468;
+  --st-semantic-data-category7: #1c7577;
+  --st-semantic-data-category8: #7c4526;
+  --st-semantic-text-inverse: #fffaf0;
+  --st-semantic-feedback-success: #2c6b34;
+  --st-semantic-feedback-error: #a5281b;
+  --st-semantic-feedback-info: #1d5c86;
   --st-component-link-text: #7a3e08;
   --st-component-input-background: #fffaf0;
   --st-component-card-background: #fffaf0;
   --st-component-card-border: #dcc79c;
   --st-component-tag-neutralBackground: #f1e4ca;
   --st-component-tag-neutralText: #63432a;
+}
+
+:root[data-color-mode="dark"] {
+  --st-semantic-surface-default: #22150d;
+  --st-semantic-surface-subtle: #2b1c12;
+  --st-semantic-surface-raised: #34241a;
+  --st-semantic-surface-inverse: #f8eedc;
+  --st-semantic-surface-overlay: rgb(10 4 1 / .72);
+  --st-semantic-text-primary: #f8eedc;
+  --st-semantic-text-secondary: #d3bfa1;
+  --st-semantic-text-muted: #b59d7d;
+  --st-semantic-border-subtle: #4a3423;
+  --st-semantic-border-strong: #9b7a4f;
+  --st-semantic-border-interactive: #f1b043;
+  --st-semantic-action-primary: #f1b043;
+  --st-semantic-action-primaryText: #2c1a0f;
+  --st-semantic-feedback-warning: #f1b043;
+  --st-semantic-data-category1: #6db3ea;
+  --st-semantic-data-category2: #f08a72;
+  --st-semantic-data-category3: #7dc48a;
+  --st-semantic-data-category4: #f0bd52;
+  --st-semantic-data-category5: #b79be6;
+  --st-semantic-data-category6: #f08db4;
+  --st-semantic-data-category7: #5fc4c4;
+  --st-semantic-data-category8: #d1996f;
+  --st-semantic-text-inverse: #2c1a0f;
+  --st-semantic-feedback-success: #7fc487;
+  --st-semantic-feedback-error: #f2917f;
+  --st-semantic-feedback-info: #8cc6ec;
+  --st-component-link-text: #f5c46b;
+  --st-component-input-background: #34241a;
+  --st-component-card-background: #34241a;
+  --st-component-card-border: #4a3423;
+  --st-component-tag-neutralBackground: #2b1c12;
+  --st-component-tag-neutralText: #d3bfa1;
+}
+
+/* The same in both lights. The second selector is as strong as that of the design system for the evening. */
+:root,
+:root[data-color-mode] {
   --st-component-button-primaryBackground: linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
   --st-component-button-primaryText: var(--st-semantic-game-brass-text);
   --st-component-button-anatomy-states-hover-bg: linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-light));
@@ -92,6 +155,9 @@
   --st-radius-md: .75rem;
   --st-radius-lg: 1rem;
   --st-font-display: var(--st-semantic-game-font-display);
+}
+
+.g-theme {
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--st-semantic-surface-default);
@@ -118,29 +184,6 @@
 .g-pawn-m {
   --c: #ffcf45;
   --s: #dfa422;
-}
-
-:root[data-color-mode="dark"] .g-theme {
-  --st-semantic-surface-default: #22150d;
-  --st-semantic-surface-subtle: #2b1c12;
-  --st-semantic-surface-raised: #34241a;
-  --st-semantic-surface-inverse: #f8eedc;
-  --st-semantic-surface-overlay: rgb(10 4 1 / .72);
-  --st-semantic-text-primary: #f8eedc;
-  --st-semantic-text-secondary: #d3bfa1;
-  --st-semantic-text-muted: #b59d7d;
-  --st-semantic-border-subtle: #4a3423;
-  --st-semantic-border-strong: #9b7a4f;
-  --st-semantic-border-interactive: #f1b043;
-  --st-semantic-action-primary: #f1b043;
-  --st-semantic-action-primaryText: #2c1a0f;
-  --st-semantic-feedback-warning: #f1b043;
-  --st-component-link-text: #f5c46b;
-  --st-component-input-background: #34241a;
-  --st-component-card-background: #34241a;
-  --st-component-card-border: #4a3423;
-  --st-component-tag-neutralBackground: #2b1c12;
-  --st-component-tag-neutralText: #d3bfa1;
 }
 
 /* 2. Type */

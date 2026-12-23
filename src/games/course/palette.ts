@@ -1,6 +1,7 @@
 /** Colours of both views, mixed once for each theme from those of the design system. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
+import { skyOf } from '../../gl/vivid';
 import type { PilotId } from './rules';
 import type { Scenery } from './tracks';
 
@@ -45,17 +46,18 @@ export interface Palette {
 export function createPalette(theme: Theme, scenery: Scenery): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
-  const [blue, orange, red, teal, green, yellow, purple, pink] = theme.pieces;
+  const [blue, orange, red, teal, green, yellow, purple, pink] = theme.vivid;
   const base = theme.background;
+  const air = skyOf(theme.dark);
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
   const grey = theme.borderStrong;
   const pair = (color: Color, amount: number) => [mix(color, base, amount), shade(mix(color, base, amount), 0.045)] as const;
   const sand = mix(yellow, orange, 0.3);
   const land = {
-    garden: { ground: pair(green, 0.42), road: mix(shade(sand, 0.12), base, 0.5), sky: mix(blue, base, 0.72) },
-    beach: { ground: pair(sand, 0.58), road: mix(shade(orange, 0.45), base, 0.42), sky: mix(teal, base, 0.62) },
-    mountain: { ground: pair(mix(blue, teal, 0.6), 0.76), road: mix(grey, base, 0.12), sky: mix(mix(blue, purple, 0.3), base, 0.66) },
+    garden: { ground: pair(green, 0.42), road: mix(shade(sand, 0.12), base, 0.5), sky: air },
+    beach: { ground: pair(sand, 0.58), road: mix(shade(orange, 0.45), base, 0.42), sky: mix(teal, air, 0.7) },
+    mountain: { ground: pair(mix(blue, teal, 0.6), 0.76), road: mix(grey, base, 0.12), sky: mix(purple, air, 0.82) },
   }[scenery];
   return {
     ...land,

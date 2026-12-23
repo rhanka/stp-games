@@ -9,7 +9,7 @@ const UP: Vec3 = [0, 1, 0];
 const FRONT: Vec3 = [0, 0, 1];
 const RIGHT: Vec3 = [1, 0, 0];
 const colors = Object.entries(testTheme).flatMap(([name, value]): [string, Color][] =>
-  name === 'pieces' ? testTheme.pieces.map((piece, i) => [`piece ${i}`, piece]) : Array.isArray(value) ? [[name, value as unknown as Color]] : []);
+  name === 'pieces' || name === 'vivid' ? testTheme[name].map((piece, i) => [`${name} ${i}`, piece]) : Array.isArray(value) ? [[name, value as unknown as Color]] : []);
 const levels = (a: Color, b: Color) => Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i]) * 255));
 
 it.each(colors)('keeps the colour of the theme on a level face in the neutral light: %s', (_, color) => {

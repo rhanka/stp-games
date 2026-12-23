@@ -58,7 +58,7 @@ export function start(source: FrameSource, visible: boolean): void {
     const { view, theme, calls } = last;
     if (!measure || theme.fontFamily !== family) {
       family = theme.fontFamily;
-      measure = createMeasure(family);
+      measure = createMeasure(theme);
     }
     const shell = {
       title: textOf('.play-bar h1'),

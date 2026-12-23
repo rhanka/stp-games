@@ -44,7 +44,7 @@ Done, in `PlayScreen.tsx`, `Capsule.tsx` and `src/shell/theme/round.css`. After 
 
 ## Lot 4. Colours of the canvases and of the other pages
 
-The values of `.g-theme` move to `:root`, with `data-category1` to `8`. Only the variables that the sources read go online: `src/shell/build/variables.ts`, made in lot 1, already does it. Done when the tests of the contrast of the pieces pass in both lights, and the parents pages were looked at.
+Done. The values of `.g-theme` are on `:root`, with `data-category1` to `8`. Only the variables that the sources read go online: `src/shell/build/variables.ts`, made in lot 1, already does it. The flat boards are of wood, cloth and ivory (`GAME_THEME.md`, "Flat boards"), the parents pages a sheet in a frame.
 
 ## Lot 5. The other screens
 

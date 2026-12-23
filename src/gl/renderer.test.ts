@@ -97,6 +97,28 @@ it.each([
   expect(drawScene).toHaveBeenCalledTimes(restored ? 1 : 0);
 });
 
+it('forgets the frames of a lost context: they never end, and would hold the picture back for ever', () => {
+  const EXPIRED = 1; // every constant of the fake context
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => (name === 'clientWaitSync' ? () => EXPIRED : Reflect.get(target, name)),
+  });
+  const { canvas, create } = setup(context);
+  const renderer = create(true);
+  let width = 0;
+  const send = () => renderer.frame((r) => r.rect(0, 0, ++width, 1, [1, 1, 1, 1]), () => {});
+  for (let i = 0; i < 3; i++) {
+    expect(renderer.ready()).toBe(true);
+    send();
+  }
+  expect(renderer.ready()).toBe(false);
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  expect(renderer.ready()).toBe(true);
+  // Those of the new context count again.
+  for (let i = 0; i < 3; i++) send();
+  expect(renderer.ready()).toBe(false);
+});
+
 it('draws another view with the same context, and says when it could not draw', () => {
   let lost = false;
   const context = new Proxy(fakeContext(), {
