@@ -75,8 +75,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
         id: 'lune',
         sky: 'ink',
         trays: {
-          fr: tray('lune', 'fi let fu sée cor de bal lon', 'fi-let fu-sée cor-de', 'bal-lon', 'cor décor défi bal ballet filon *fi *let *corsée', 'nours'),
-          en: tray('lune', 'n r cr l et ope ane', 'n-et r-ope cr-ane', '', 'nope ridge let lope lane open', 'idge'),
+          fr: tray('fi let fu sée cor de bal lon', 'fi-let fu-sée cor-de', 'bal-lon', 'cor décor défi bal ballet filon *fi *let *corsée', 'nours'),
+          en: tray('n r cr l et ope ane', 'n-et r-ope cr-ane', '', 'nope ridge let lope lane open', 'idge'),
         },
         told: { fr: ['La lune est tombée dans la mare !', 'Comment la sortir ?', 'Une grenouille est montée avec elle !'], en: ['The moon fell into the pond!', 'What can lift it out?', 'A frog went up with it!'] },
         play() {
@@ -99,8 +99,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
       {
         id: 'pieuvre',
         trays: {
-          fr: tray('pieuvre', 'bot te mou fle chaus son bal lon', 'bot-te mou-fle chaus-son', 'bal-lon', 'mou son bal *bot *balte', 'gie'),
-          en: tray('pieuvre', 's b gl m ock oot ove', 's-ock b-oot gl-ove', '', 'soot boots gloves move moves *smock *mock *mocks *moot *moots', 'ork'),
+          fr: tray('bot te mou fle chaus son bal lon', 'bot-te mou-fle chaus-son', 'bal-lon', 'mou son bal *bot *balte', 'gie'),
+          en: tray('s b gl m ock oot ove', 's-ock b-oot gl-ove', '', 'soot boots gloves move moves *smock *mock *mocks *moot *moots', 'ork'),
         },
         told: { fr: ['La pieuvre a froid aux pieds !', 'Que lui mettre ?', 'L’escargot s’en fait un chapeau !'], en: ['The octopus has cold feet!', 'What can it wear?', 'The snail wears one as a hat!'] },
         play() {
@@ -129,8 +129,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
       {
         id: 'roi',
         trays: {
-          fr: tray('roi', 'bal lon mas que gui ta re', 'bal-lon mas-que gui-ta-re', '', 'bal mas que gui ta talon *quêta *rétamas *ré', 'nours'),
-          en: tray('roi', 'b m fl t all ask ute', 'b-all m-ask fl-ute', '', 'mall mute flask tall task all ask *bask', 'orse'),
+          fr: tray('bal lon mas que gui ta re', 'bal-lon mas-que gui-ta-re', '', 'bal mas que gui ta talon *quêta *rétamas *ré', 'nours'),
+          en: tray('b m fl t all ask ute', 'b-all m-ask fl-ute', '', 'mall mute flask tall task all ask *bask', 'orse'),
         },
         told: { fr: ['Le roi ne rit jamais !', 'Que lui montrer ?', 'Ha ha ! Sa couronne tombe sur son nez !'], en: ['The king never laughs!', 'What can make him laugh?', 'Ha ha! His crown falls on his nose!'] },
         play() {
@@ -156,8 +156,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
       {
         id: 'barque',
         trays: {
-          fr: tray('barque', 'plan che bou chon ru ban nou nours', 'ru-ban bou-chon plan-che', 'nou-nours', 'plan *ru *ban', 'gla'),
-          en: tray('barque', 'pl c t b ank ork ape', 'c-ork t-ape pl-ank', '', 'cape tank bank ape', 'idge'),
+          fr: tray('plan che bou chon ru ban nou nours', 'ru-ban bou-chon plan-che', 'nou-nours', 'plan *ru *ban', 'gla'),
+          en: tray('pl c t b ank ork ape', 'c-ork t-ape pl-ank', '', 'cape tank bank ape', 'idge'),
         },
         told: { fr: ['La barque du canard a un trou !', 'Comment le boucher ?', 'Plop ! Le canard prend une douche !'], en: ['The duck’s boat has a hole!', 'What can stop the water?', 'Plop! The duck gets a shower!'] },
         play() {
@@ -182,8 +182,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
         id: 'nuitblanche',
         sky: 'ink',
         trays: {
-          fr: tray('nuitblanche', 'li vre mou ton o reil ler', 'li-vre mou-ton o-reil-ler', '', 'mou ton mouler *li', 'chel'),
-          en: tray('nuitblanche', 'b sh h l ook eep ed', 'b-ed b-ook sh-eep', '', 'bled booked beep beeped shook shed hook hooked look looked led *bleep *ed', 'idge'),
+          fr: tray('li vre mou ton o reil ler', 'li-vre mou-ton o-reil-ler', '', 'mou ton mouler *li', 'chel'),
+          en: tray('b sh h l ook eep ed', 'b-ed b-ook sh-eep', '', 'bled booked beep beeped shook shed hook hooked look looked led *bleep *ed', 'idge'),
         },
         told: { fr: ['Le crocodile n’arrive pas à dormir !', 'Que lui faut-il ?', 'Il ronfle : plus personne ne dort !'], en: ['The crocodile cannot sleep!', 'What does it need?', 'It snores: nobody sleeps any more!'] },
         play() {
@@ -212,8 +212,8 @@ export const third = ({ add, arc, ball, bar, block, bounce, cone, createToy, don
       {
         id: 'herisson',
         trays: {
-          fr: tray('herisson', 'man teau é pon ge lai ne', 'lai-ne man-teau é-pon-ge', '', 'man manne *pongé *gelai', 'chel'),
-          en: tray('herisson', 'c w b f oat ool ork', 'c-oat w-ool c-ork', 'b-oat', 'cool work fool fork oat', 'idge'),
+          fr: tray('man teau é pon ge lai ne', 'lai-ne man-teau é-pon-ge', '', 'man manne *pongé *gelai', 'chel'),
+          en: tray('c w b f oat ool ork', 'c-oat w-ool c-ork', 'b-oat', 'cool work fool fork oat', 'idge'),
         },
         told: { fr: ['Un hérisson à la fête des ballons !', 'Que mettre dessus ?', 'Paf ! Il restait un piquant !'], en: ['A hedgehog among the balloons!', 'What can cover its spines?', 'Pop! One spine was left!'] },
         play() {

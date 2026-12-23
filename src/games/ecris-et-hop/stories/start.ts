@@ -77,8 +77,8 @@ export const start: Book = {
     {
       id: 'girafe',
       trays: {
-        fr: tray('girafe', 'é char pe sou ti sa ne', 'sou-pe é-char-pe ti-sa-ne', '', 'ne sa sou char sape *pesa *pêne *écharné *soupesa *tisa *satî *satine', 'gie'),
-        en: tray('girafe', 'sc s t m arf oup ea ouse', 't-ea s-oup sc-arf', 'm-ouse', 'sea seat seam team meat teas east eat eats scarfs *mouses *souse', 'ird'),
+        fr: tray('é char pe sou ti sa ne', 'sou-pe é-char-pe ti-sa-ne', '', 'ne sa sou char sape *pesa *pêne *écharné *soupesa *tisa *satî *satine', 'gie'),
+        en: tray('sc s t m arf oup ea ouse', 't-ea s-oup sc-arf', 'm-ouse', 'sea seat seam team meat teas east eat eats scarfs *mouses *souse', 'ird'),
       },
       told: { fr: ['La girafe a un rhume !', 'Que lui donner ?', 'Atchoum ! L’escargot s’envole !'], en: ['The giraffe has a cold!', 'What can help her?', 'Achoo! The snail flies away!'] },
       play() {
@@ -107,8 +107,8 @@ export const start: Book = {
     {
       id: 'oisillon',
       trays: {
-        fr: tray('oisillon', 'é chel le bal lon pa nier', 'bal-lon pa-nier é-chel-le', '', 'le bal balle pale nier *pa *épale *palonnier', 'gla'),
-        en: tray('oisillon', 'st k cr ch air ite ane', 'k-ite cr-ane st-air', 'ch-air', 'air', 'orse'),
+        fr: tray('é chel le bal lon pa nier', 'bal-lon pa-nier é-chel-le', '', 'le bal balle pale nier *pa *épale *palonnier', 'gla'),
+        en: tray('st k cr ch air ite ane', 'k-ite cr-ane st-air', 'ch-air', 'air', 'orse'),
       },
       told: { fr: ['Un oisillon est tombé du nid !', 'Comment remonter ?', 'La maman couve… l’escargot !'], en: ['A chick fell from its nest!', 'How can it go up?', 'Its mum sits on… the snail!'] },
       play() {
@@ -136,8 +136,8 @@ export const start: Book = {
       id: 'fantome',
       sky: 'ink',
       trays: {
-        fr: tray('fantome', 'bou gie nou nours lan ter ne', 'bou-gie nou-nours lan-ter-ne', '', 'ne terne *ter *bouter', 'chel'),
-        en: tray('fantome', 'l b st c amp ear ar', 'l-amp st-ar b-ear', 'c-ar', 'bar camp clear ear arc stamp clamp *amp *earl', 'idge'),
+        fr: tray('bou gie nou nours lan ter ne', 'bou-gie nou-nours lan-ter-ne', '', 'ne terne *ter *bouter', 'chel'),
+        en: tray('l b st c amp ear ar', 'l-amp st-ar b-ear', 'c-ar', 'bar camp clear ear arc stamp clamp *amp *earl', 'idge'),
       },
       told: { fr: ['Un fantôme a peur du noir !', 'Que lui apporter ?', 'Bouh ! Il se fait peur tout seul !'], en: ['A ghost is afraid of the dark!', 'What can help it?', 'Boo! It scares itself!'] },
       play() {
