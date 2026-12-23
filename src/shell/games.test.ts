@@ -6,8 +6,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, HEL
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
-import { existingGames } from './catalogue/existingGames';
-import { categoriesOf } from './catalogue/organise';
+import { toCard } from './build/card';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
@@ -45,11 +44,11 @@ for (const [path, module] of Object.entries(modules)) {
 
     // The level itself is in the tests of the game: this file names no game, so a new one never edits it.
     it('says how lively it is, itself or in the shared file: it is never guessed', () => {
-      expect(meta.energy ?? existingGames[meta.id]?.energy).toBeDefined();
+      expect(toCard(module).meta.energy).toBeDefined();
     });
 
     it('has known categories, each one once', () => {
-      const own = categoriesOf(meta);
+      const own = toCard(module).meta.categories!;
       expect(CATEGORIES.map(({ id }) => id)).toEqual(expect.arrayContaining([...own]));
       expect(new Set(own).size).toBe(own.length);
     });

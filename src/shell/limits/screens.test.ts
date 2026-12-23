@@ -21,6 +21,8 @@ const { learning } = await import('../learning/store');
 const { ParentsPage, openSettings } = await import('../learning/ParentsPage');
 const { GamePage } = await import('../GamePage');
 const { QuietNow } = await import('./TimeText');
+const { Shelf } = await import('../catalogue/Shelf');
+const { Hero } = await import('../catalogue/Hero');
 const { play } = await import('./limits');
 const { fr } = (await import('./texts')).texts;
 const { fr: other } = (await import('../learning/texts')).texts;
@@ -284,4 +286,37 @@ it('tells the catalogue about a break and the evening, and nothing otherwise', a
   expect(text()).toBe(fr.now.evening(420));
   await act(() => { turnOn({ calmToo: true }); });
   expect(text()).toBe(fr.now.night(420));
+});
+
+it('says on the box of a closed game when it opens again, and nothing on an open one', async () => {
+  const box = (id: string) => all('li').find((spot) => spot.textContent.includes(`Jeu ${id}`))!.textContent;
+  const shelf = () => h(Shelf, { games });
+  turnOn({ bed: null });
+  await show(shelf());
+  for (const { meta } of games) expect(box(meta.id)).not.toContain(fr.wait.closed);
+  await act(() => { played(kart, 20); });
+  expect(box('kart')).toContain(`${fr.wait.closed} Dès 12 h 10`);
+  expect(box('snake')).toContain(`${fr.wait.closed} Dès 12 h 10`);
+  expect(box('cards')).not.toContain(fr.wait.closed);
+  // A screen reader says it on the link too, before the summary.
+  const described = (id: string) => all('a').find((link) => link.textContent.includes(`Jeu ${id}`))!.getAttribute('aria-describedby')!.split(' ')
+    .map((part) => all('span').find((element) => element.getAttribute('id') === part)!.textContent);
+  expect(described('kart')).toEqual([`${fr.wait.closed} Dès 12 h 10`, expect.stringContaining('Un résumé.')]);
+  expect(described('cards')).toEqual([expect.stringContaining('Un résumé.')]);
+  // It opens by itself, without a click.
+  await act(() => { vi.advanceTimersByTime(10 * 60_000 + 30_000); });
+  expect(box('kart')).not.toContain(fr.wait.closed);
+
+  await act(() => { played(kart, 10); });
+  expect(box('kart')).toContain(`${fr.wait.closed} ${fr.wait.tomorrow}`);
+  await act(() => { learning.erase(); learning.set({ on: true }); });
+  expect(box('cards')).toContain(`${fr.wait.closed} ${fr.wait.minutes}`);
+  expect(box('chess')).not.toContain(fr.wait.closed);
+});
+
+it('offers an open game first on the catalogue', async () => {
+  vi.setSystemTime(at(20));
+  turnOn();
+  await show(h(Hero, { games: [kart, snake, chess] }));
+  expect(one('header').textContent).toContain('Jeu chess');
 });

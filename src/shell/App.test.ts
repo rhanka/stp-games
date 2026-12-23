@@ -1,6 +1,9 @@
 import { type ComponentChildren, type FunctionComponent, isValidElement, type VNode } from 'preact';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { GameModule } from '../core/contract';
+import type { GameCard } from './catalogue/card';
+
+// The real one needs the cards of all the games.
+vi.mock('./games', () => ({ loadGame: vi.fn() }));
 
 beforeEach(() => {
   vi.resetModules();
@@ -31,8 +34,8 @@ async function open() {
   vi.stubGlobal('navigator', { standalone: false });
   const { App } = await import('./App');
   const { route } = await import('./router');
-  const { GamePage } = await import('./GamePage');
-  return { App, GamePage, route };
+  const { GameEntry } = await import('./loading/GameEntry');
+  return { App, GameEntry, route };
 }
 
 it('offers the installation, and ends with the version', async () => {
@@ -45,10 +48,10 @@ it('offers the installation, and ends with the version', async () => {
 });
 
 it('shows the page of a game alone', async () => {
-  const { App, GamePage, route } = await open();
-  const module = { meta: { id: 'a-game' } } as GameModule;
+  const { App, GameEntry, route } = await open();
+  const card = { meta: { id: 'a-game' } } as GameCard;
   route.value = { page: 'game', id: 'a-game' };
-  const page = App({ games: [module] });
-  expect(page.type).toBe(GamePage);
-  expect(page.props).toEqual({ module, games: [module] });
+  const page = App({ games: [card] });
+  expect(page.type).toBe(GameEntry);
+  expect(page.props).toEqual({ card, games: [card] });
 });

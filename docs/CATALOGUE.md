@@ -1,12 +1,55 @@
 # Catalogue
 
-The code is in `src/shell/catalogue/`. `Shelf.tsx` is the list on the first page, `GameIntro.tsx` the picture and the pin button
-on the page of a game.
+The code is in `src/shell/catalogue/`, the look in `src/shell/theme/` (values and pieces in `games.css`, what surrounds them in `scenery.css`, the
+painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [its pictures](design/PICTURES.md).
+
+| Screen | Code | What it shows |
+| --- | --- | --- |
+| First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The search, the game of the week, the last game played, the shelves |
+| Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
+| Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
+| Start of a game, `#/jeu/<id>` | `StartScene.tsx`, `startPlan.ts` | The place of the game, the level, one more choice, "Jouer"; below, the settings, the rules, what the game teaches and my stars |
+
+## Shelves
+
+- The pinned games, then one shelf for each category. Categories with fewer than three games share one.
+- A shelf shows 24 games at most, then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
+- The order chosen in the search is also the one inside each shelf.
+- A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
+  the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.
+- Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
+- A game closed by the [time limits](TIME_LIMITS.md) or by the [educational mode](LEARNING_MODE.md) says so on its box, with the time when it
+  opens again. Its page gives the reason, and other games to play.
+- The game of the week is the number of the week modulo the number of games that have a large picture (`FEATURED` in `theme/places.ts`): no server is
+  asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
+- The colour of a box is in `bands.ts`. A game that is not there gets one of the same colours, always the same.
+
+## Start of a game
+
+Nothing to declare: `startPlan.ts` reads `meta.options`.
+
+- The level is the option with the values `facile`, `moyen`, `difficile` (or `easy`, `medium`, `hard`), else the first one with three choices, else
+  the first one. Three labels of 11 letters at most have a character each. Longer ones, or another number, are slabs,
+  on two columns above four.
+- `theme/places.ts` says which games are in the garden. Every other one is at the table of the living room.
+- The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away.
+- When two people play (the levels wait for the value `ordinateur`), the level keeps its place and says "Chacun son tour". A size of grid that has
+  one level only shows none: there is nothing to choose.
+- While a game loads, the same scene is on screen, with the progress in place of the choices.
+- The place hangs from the foot of the level, whatever else is on the screen: the characters always meet their shadows.
+- Every choice is a native radio button. They all stay above "Jouer" from 536 CSS px of height: the characters get smaller below 640. On a lower
+  screen, the page scrolls.
+- The texts of this screen are in `startTexts.ts`, in French and in English.
 
 ## Pictures
 
-Each game draws its own picture: `cover.ts` creates a seeded round, plays a few inputs, then `painter.ts` renders that state with the
-shared renderer and copies a square of it into the page.
+`Cover.tsx` shows the painted box of the game, `src/shell/theme/pictures/box-<id>.webp`, 264 x 330 pixels and 8 kB at most. [The studio](design/PICTURES.md)
+makes them. A game without one keeps the drawing described below, and nothing else changes: add its id to `NOT_PAINTED` in `theme/places.test.ts`,
+which says which games still wait for a painter. The 21 games of today all have a box.
+
+Without a painted box, a game draws its own picture, when the site is built: `cover.ts` creates a seeded round and plays a few inputs, then
+`src/shell/build/pictures.ts` records the drawing calls of that state in the light theme and in the dark one. The catalogue replays these
+calls with the shared renderer (`picture.ts`, `painter.ts`), so it needs no code of any game.
 
 ```ts
 const module: GameModule = {
@@ -31,21 +74,23 @@ Advice: show the board rather than the score or the buttons, choose an area that
 of game time. Avoid options where the computer thinks. `src/shell/games.test.ts` checks that the picture is always the same.
 A game with both views is always shown in 2D, whatever its default: `cover.ts` sets the option `vue` to `2d`.
 
+The drawings of the games without a painted box are one file, 1.5 kB compressed for each game, empty today. It is requested at the start, and the catalogue does not wait for it.
+Those of the other games are a second file, 43 kB, requested only when a painted box cannot be loaded; the service worker does not store it. A
+painted character that cannot be loaded leaves its place to the pawn of `icons.svg`.
 One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
-other picture once 8 ms are spent. It is drawn again when the theme changes. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
+other picture once 8 ms are spent. It is drawn again when the theme changes, except on a box: a box keeps the deep colours of the evening, tinted with its own. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
 
-### Why not pictures produced in CI
+### True to the game
 
-| | Drawn by the game (chosen) | Produced in CI |
-| --- | --- | --- |
-| Theme, light and dark | Follows the device | Two files per game, wrong after a theme update until the next run |
-| After a change of the game | Always right | Stale until regenerated, and a commit or a build step to maintain |
-| Download | Nothing: the game code is already loaded | Two images per game, about a hundred files for fifty games |
-| Sharpness | Drawn for the screen | One size, or several files |
-| Cost on the device | Playing takes 1 to 5 ms per game on a workstation; drawing on a phone is not measured yet | Image decoding only |
-| Without WebGL2 | Placeholder, and the games do not work either | Still shown |
+- A drawing is not a file of the repository. Each build runs the games again, so a picture cannot be older than its game.
+- `src/shell/build/catalogue.test.ts` compares, for each game and both themes, what the picture draws with what the game draws: also for a game
+  that has a painted box, so that the box can be taken away at any time.
+- The colours are those of the theme file, read by `src/shell/build/theme.ts`: a picture follows light and dark. An unknown notation
+  stops the build.
+- One known difference: `measureText` gives estimated widths during the build, so a game that fits a text to a width can choose a slightly
+  different size in its picture. The text itself is drawn with the font of the device.
 
-CI pictures would become the better choice if games were loaded only when opened: the catalogue would then no longer have their code.
+The recorded calls need no painter, are smaller than an image, and are sharp on every screen.
 
 ## Categories
 
@@ -59,7 +104,7 @@ game declares wins over that file. After a change of the layout of one of these 
 ## Educational games
 
 A game that teaches while playing declares `meta.educational: true`, with one sentence of reason in a comment. A game without the tag
-is not educational. The tag is shown with an icon and a word on the card and on the page of the game, "Jeux éducatifs" keeps only
+is not educational. The tag is shown with an icon and a word on the card and on the page of the game, "Jeux éducatifs", on the first page and in the search, keeps only
 these games, and the search finds them by the word. What the tag changes for the player is in [LEARNING_MODE.md](LEARNING_MODE.md).
 
 ## Energy
@@ -69,12 +114,12 @@ one sentence of reason in a comment.
 
 ## Offline
 
-Nothing to add for the catalogue: pictures are drawn by the code of the games, and the service worker stores every file of the build,
-including the script of each game and the styles.
+Nothing to add for the catalogue: the cards are in its script, the drawings and the painted pictures in their files, and the service worker stores all of them, for both lights. Which games are kept, and
+how a large one is removed, is in [LOADING.md](LOADING.md).
 
 ## Pins, sort and search
 
-- Pinned games come first, whatever the sort, and are not repeated below. Their order changes with two buttons per game, in a list opened
+- In the search, pinned games come first, whatever the sort, and are not repeated below. Their order changes with two buttons per game, in a list opened
   by "Changer l’ordre": the same gesture by touch, mouse, keyboard and screen reader. There is no drag and drop.
 - The search ignores accents, case and punctuation. Every word must be found in the title, summary, learning or categories.
   The search and the filter are never stored.

@@ -18,6 +18,7 @@ import {
   getFace,
   layoutBoard,
 } from './rules';
+import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
 const faceNames = new Set(FACES.map((face) => face.name));
@@ -363,5 +364,5 @@ describe('Paires instance', () => {
 });
 
 it('is calm for the time limits', () => {
-  expect(energyOf(gameModule.meta)).toBe('calm');
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
 });

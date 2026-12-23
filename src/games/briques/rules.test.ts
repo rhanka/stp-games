@@ -37,6 +37,7 @@ import {
   type BrickEvent,
   type GameState,
 } from './rules';
+import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
 const EPS = 1e-6;
@@ -553,5 +554,5 @@ describe('game instance, 2D view', () => {
 });
 
 it('is lively for the time limits', () => {
-  expect(energyOf(gameModule.meta)).toBe('lively');
+  expect(energyOf(toCard(gameModule).meta)).toBe('lively');
 });

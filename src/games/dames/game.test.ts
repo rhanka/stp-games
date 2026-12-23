@@ -7,6 +7,7 @@ import { DamesGame } from './game';
 import module from './index';
 import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
+import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
 const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
@@ -468,5 +469,5 @@ describe('render', () => {
 });
 
 it('is calm for the time limits', () => {
-  expect(energyOf(module.meta)).toBe('calm');
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });

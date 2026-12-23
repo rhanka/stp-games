@@ -6,7 +6,8 @@ Small games for the whole family, in one web page. Free and open source. The int
 - **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.
 - **Optional [educational mode](docs/LEARNING_MODE.md).** An adult can ask for some learning before the other games. Off by default.
 - **Optional [time limits](docs/TIME_LIMITS.md).** An adult can limit the lively games: time in one go, a day, in the evening. Off by default.
-- **Installable, and playable offline.** Every game works without a connection from the second visit.
+- **Installable, and playable offline.** One visit with a connection keeps the small games on the device. A large game shows its size,
+  is downloaded when the player asks, and can be removed. [How games are loaded](docs/LOADING.md).
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
 Play at <https://games.sent-tech.ca>.
@@ -28,7 +29,7 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 
 ## Installation and offline play
 
-- The build writes `dist/sw.js`, a service worker that stores every published file except the ergonomics debugger.
+- The build writes `dist/sw.js`, a service worker that stores the page and the small games, never the ergonomics debugger.
   `npm run dev` does not use it.
 - An update applies by itself on the catalogue when nothing is in use there, with one reload. It never interrupts a round,
   a rating being written or that can be undone, the settings, the screens of the minutes or the question for adults.

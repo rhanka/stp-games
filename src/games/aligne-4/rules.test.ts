@@ -3,6 +3,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP, tap }
 import { createThinker, SLICES, type Level } from './computer';
 import module from './index';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
+import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
 /** Reads rows from top to bottom; missing rows above are empty. */
@@ -247,5 +248,5 @@ describe('game', () => {
 });
 
 it('is calm for the time limits', () => {
-  expect(energyOf(module.meta)).toBe('calm');
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });

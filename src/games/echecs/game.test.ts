@@ -8,6 +8,7 @@ import module from './index';
 import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
 import { MAX_STATUS, describeEnding, describeHint } from './texts';
+import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
@@ -574,5 +575,5 @@ describe('module', () => {
 });
 
 it('is calm for the time limits', () => {
-  expect(energyOf(module.meta)).toBe('calm');
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });

@@ -1,7 +1,7 @@
 # Visual QA
 
 Films one round of every game, measures how it plays, and gives a grid to the person or the vision model that looks at the pictures.
-It reports and never judges by itself. Only a page wider than its screen, a console error or a request to another origin fails the job. A film that is slow,
+It reports and never judges by itself. Only a page wider than its screen, a console error, a request to another origin or a page that loads itself again fails the job. A film that is slow,
 cut or impossible to start never does: the sheet counts such films first, and says for each one what is not covered. A round that cannot be
 opened fails the game check, which plays the same games before, in the same job.
 
@@ -129,7 +129,7 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 2 | 305 s | 488 s | 6.9 min |
+| Pull request, one game | 2 | 2 | 320 s | 512 s | 7.2 min |
 | Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |

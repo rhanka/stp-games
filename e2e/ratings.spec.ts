@@ -41,8 +41,10 @@ test.describe('ratings on a phone', () => {
     await page.reload();
     await expect(shown).toBeVisible();
     await page.goto('./');
-    await expect(page.locator('a.card[href="#/jeu/serpent"]')).toContainText('Ma note : 3 étoiles sur 5');
-    await page.getByLabel('Trier par').selectOption({ label: 'Mes notes' });
+    await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('Ma note : 3 étoiles sur 5');
+    await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await settled(page);
+    await page.getByRole('radio', { name: 'Mes notes', exact: true }).check();
     await expect(page.locator('a.card h3').first()).toHaveText('Serpent');
     await driver.expectNoOverflow('catalogue with a rating');
   });
@@ -154,6 +156,6 @@ test.describe('ratings on a desktop', () => {
     await button(page, 'Enregistrer').click();
     await expect(page.getByText('il sera perdu à la fermeture de la page')).toBeVisible();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).click();
-    await expect(page.locator('a.card[href="#/jeu/reversi"]')).toContainText('5 étoiles sur 5');
+    await expect(page.locator('a.card[href="#/jeu/reversi"]').first()).toContainText('5 étoiles sur 5');
   });
 });

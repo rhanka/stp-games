@@ -1,5 +1,6 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
 import { SETTLE_MS } from '../src/shell/settle';
@@ -117,7 +118,8 @@ export class Driver {
   }
 
   get card() {
-    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
+    // A game can be on several shelves.
+    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`).first();
   }
 
   async openCatalogue(address = './') {
@@ -288,7 +290,8 @@ export class Driver {
 
   /** Repeats a move until the round ends. */
   async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
-    await playUntilEnd(move, { ...times, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
+    const clock = await gameClock(this.page);
+    await playUntilEnd(move, { ...times, clock, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }
 
   /**
@@ -335,19 +338,56 @@ export class Driver {
       this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest))));
   }
 
+  /**
+   * Nothing passes the edge of the screen but what is in a shelf or in a line of the search, which scroll sideways: those must fit
+   * themselves. Nothing runs under its neighbour either, and every word is whole, inside its own piece.
+   */
   async expectNoOverflow(where: string) {
     const width = this.page.viewportSize()!.width;
-    const { content, outside } = await this.page.evaluate((limit) => ({
-      content: document.documentElement.scrollWidth,
-      outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas')]
-        .filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.width > 0 && (box.left < -1 || box.right > limit + 1);
-        })
-        .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
-    }), width);
+    const { content, outside, over, cut } = await this.page.evaluate((limit) => {
+      const strips = [...document.querySelectorAll('.g-row, .g-strip')].filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowX));
+      const name = (element: Element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`;
+      const shown = (element: Element) => element.getBoundingClientRect().width > 1 && !element.closest('.visually-hidden');
+      const pieces = '.g-choice, .g-spot, .g-chip, .g-round, .g-play, .g-brand, .g-heading, .button, .choice-item, .play-bar > *';
+      const over: string[] = [];
+      for (const parent of new Set([...document.querySelectorAll(pieces)].filter(shown).map((element) => element.parentElement!))) {
+        const near = [...parent.children].filter((element) => element.matches(pieces) && shown(element));
+        near.forEach((one, index) => {
+          const a = one.getBoundingClientRect();
+          for (const other of near.slice(index + 1)) {
+            const b = other.getBoundingClientRect();
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) over.push(`${name(one)} | ${name(other)}`);
+          }
+        });
+      }
+      const cut = [...document.querySelectorAll('h1, h2, h3, legend, .g-title, .g-chip, .g-plate, .g-play, .button, .choice-item')].filter(shown).filter((element) => {
+        const box = element.getBoundingClientRect();
+        const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          if (words.currentNode.parentElement!.closest('.visually-hidden')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(words.currentNode);
+          for (const line of range.getClientRects()) if (line.left < box.left - 1 || line.right > box.right + 1) return true;
+        }
+        return false;
+      });
+      return {
+        content: document.documentElement.scrollWidth,
+        outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas'), ...strips]
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 || (box.left >= -1 && box.right <= limit + 1)) return false;
+            return !strips.some((strip) => strip !== element && strip.contains(element));
+          })
+          .map(name),
+        over,
+        cut: cut.map(name),
+      };
+    }, width);
     expect.soft(content, `${where}: width of the content`).toBeLessThanOrEqual(width);
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
+    expect.soft(over, `${where}: elements over their neighbour`).toEqual([]);
+    expect.soft(cut, `${where}: words cut, or out of their piece`).toEqual([]);
   }
 
   async hasEnded() {
