@@ -59,6 +59,7 @@ const play: PlayFullRound = async ({ page, start }) => {
   };
 
   await start();
+  await panel.getByRole('button', { name: 'Courir au quai' }).tap({ timeout: ANSWER });
   for (const id of PATH) {
     if (id.includes('+')) {
       for (const thing of id.split('+')) await panel.locator('.n-thing', { hasText: nameOf(thing) }).tap({ timeout: ANSWER });

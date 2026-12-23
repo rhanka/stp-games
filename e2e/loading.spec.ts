@@ -98,10 +98,10 @@ test.describe('without a connection', () => {
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
     await page.goto('./');
+    // A box that a game has drawn is kept once it was near the screen: the player looks at the first shelf. The others wait for a game opened with a connection.
+    await expect(page.locator('.cover canvas.cover-drawn').first()).toBeAttached();
     await page.getByText('Jeux sur cet appareil').tap();
     await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
-    // A box that a game has drawn is kept once it was near the screen. The others wait for a game opened with a connection.
-    await expect(page.locator('.cover canvas.cover-drawn').first()).toBeAttached();
     await expect.poll(() => page.evaluate(async () => {
       const boxes = performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('_virtual_shelf-'));
       return boxes.length > 0 && (await Promise.all(boxes.map((name) => caches.match(name)))).every(Boolean);
