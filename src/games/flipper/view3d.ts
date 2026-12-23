@@ -32,16 +32,22 @@ const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 /** The trail: speed that asks for it, places kept. */
 const FAST = 22;
 const TRAIL = 8;
+/** Bubbles come at a lower speed than a trail of light. */
+const BUBBLES = 9;
 const SPARKS = 40;
 const STEEL = hex('c4cad4');
 const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
+/** The ball of a dark table. */
+const PEARL = hex('f6fafa');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
 /** Made once for every round. Rounder than the rest at the lowest levels: it is what the player follows. */
 const BALLS = ([0, 1, 2] as const).map((cut) => lathe(arcOf([0, 0], 1, -90, 90, [18, 12, 8][cut]).map(([x, z]) => [Math.max(0, x), -z] as const), fewer(28, cut, 16)));
 /** Units towards the eye: more than there is of leaves and planks over any ball. */
 const NEARER = 6;
+
+const SIDES = [-1, 1] as const;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
@@ -63,7 +69,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   const { world } = sim;
   const { table, parts, byId } = world;
   const scene = sceneOf(world);
-  const { mood, lamps: lights, trail: wake } = scene;
+  const { lamps: lights, trail: wake, bubbles } = scene;
   /** The sun is on it: darker than it looks. */
   const [red, green, blue] = dim(wake, 0.42);
 
@@ -100,6 +106,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   };
 
   // Places used again and again.
+  const fast = bubbles ? BUBBLES : FAST;
   const trail = Array.from({ length: TRAIL }, () => ({ x: 0, y: 0, z: 0 }));
   let trailed = 0;
   let trailEnd = 0;
@@ -129,6 +136,9 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   let camera: ReturnType<typeof createStageCamera> | null = null;
   let look: SceneLook & { shadows: number } | null = null;
   let lookFor: Theme | null = null;
+  let { mood } = scene;
+  /** Light that the ball gives by itself, on a dark table. */
+  let shine = 0;
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {
@@ -168,7 +178,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   // frame, and that is where the lighter drawing comes. It never changes at another time.
   const make = (cut: Cut) => {
     const machine = createMachine(world, sim.flippers, scene);
-    const lamps = createLamps(world, round, scene.colors.brass);
+    const lamps = createLamps(world, round, scene.colors);
     const still = (inner: Renderer3D) => {
       const w = new Pen(inner);
       machine.still(w);
@@ -178,7 +188,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   };
   let made: ReturnType<typeof make> | null = null;
 
-  const { key: { direction: [kx, ky, kz] } } = mood;
+  const { key: { direction: [kx, ky, kz] } } = scene.mood;
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
@@ -190,8 +200,9 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
-    r.material('steel');
-    r.mesh(made!.ball, 0, 0, 0, color);
+    r.material(shine ? 'ceramic' : 'steel');
+    r.glow(shine);
+    r.mesh(made!.ball, 0, 0, 0, shine && color === STEEL ? PEARL : color);
     r.pop();
   }
   function drawBall(r: Renderer3D, q: Ball) {
@@ -201,7 +212,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     // Its shadow says how high it is; on planks, another one says where it touches them.
     r.shadow(q.x - (kx / ky) * y, 0.045, q.z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
     r.shadow(q.x, q.rail ? q.y + 0.07 : 0.05, q.z, q.r * 1.9, q.r * 1.9);
-    if (q.rail || (q.z < 7 && !q.hole)) {
+    if (shine) {
+      r.shadow(q.x, 0.04, q.z, 1.9, 1.9);
+      halo(r, q.x, y, q.z, 2.4, SHEEN, 0.7 * shine);
+    }
+    if (q.rail || (q.z < (scene.covered ?? 7) && !q.hole)) {
       halo(r, q.x, y, q.z, 2, SHEEN, 0.55);
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;
@@ -278,7 +293,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
         s.z += s.vz * dt;
       }
       const [first] = sim.balls;
-      if (first && !first.rail && !first.hole && first.vx * first.vx + first.vz * first.vz > FAST * FAST) {
+      if (first && !first.rail && !first.hole && first.vx * first.vx + first.vz * first.vz > fast * fast) {
         const at = trail[trailEnd];
         trailEnd = (trailEnd + 1) % TRAIL;
         at.x = first.x;
@@ -292,8 +307,15 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       const cut = cutOf(r.level);
       const again = made?.cut !== cut;
       if (!made || again) made = make(cut);
-      if (!look || again || lookFor !== r.theme) {
+      view.time = calm ? 0 : time;
+      view.step = round.step;
+      view.since = calm ? ENDED : since;
+      view.told = calm && told >= 0 ? ENDED : told;
+      const now = scene.moodAt?.(view) ?? scene.mood;
+      shine = scene.shine?.(view) ?? 0;
+      if (!look || again || lookFor !== r.theme || mood !== now) {
         lookFor = r.theme;
+        mood = now;
         look = {
           // Every name of a model belongs to one table, one level of play and one cut.
           set: `${table.id} ${world.levelName} ${cut}`,
@@ -301,10 +323,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
           lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
         };
       }
-      view.time = calm ? 0 : time;
-      view.step = round.step;
-      view.since = calm ? ENDED : since;
-      view.told = calm && told >= 0 ? ENDED : told;
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
       r.still('table', bake, made.still);
@@ -319,6 +337,10 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {
         const at = trail[(trailEnd + TRAIL - i) % TRAIL];
+        if (bubbles) {
+          for (const s of SIDES) halo(r, at.x + s * (0.1 + 0.025 * i), at.y + 0.09 * i * (1.4 + s * 0.4), at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
+          continue;
+        }
         glint[0] = red;
         glint[1] = green;
         glint[2] = blue;

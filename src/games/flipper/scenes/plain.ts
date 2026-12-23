@@ -6,9 +6,10 @@ import type { World } from '../physics';
 import type { Scenery } from './types';
 
 const colors = {
+  body: 'varnish', quiet: hex('a07a55'),
   wood: hex('4a2b1e'), brass: hex('dba94e'), shoulder: hex('6b3f28'), wall: hex('7a4b2a'), sling: hex('1f5560'), rope: hex('e6d3a4'),
   flipper: hex('b52f24'), band: hex('f3e6cc'), apron: hex('6b3f28'),
-};
+} as const;
 
 export const plain = (world: World): Scenery => ({
   mood: NEUTRAL, lamps: [], trail: hex('ff8a2a'), colors, parts: [],
