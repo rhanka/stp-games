@@ -11,6 +11,8 @@ interface Effect {
   readonly tuned?: true | 'glide';
   /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
   readonly steps?: readonly number[];
+  /** What is left of the music for a moment, under an effect that has something to say. */
+  readonly duck?: number;
   make(): Float32Array;
 }
 
@@ -59,6 +61,7 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   hop: { level: 0.3, make: sound(0.18, (out) => addGlide(out, 300, 620, 0.05, 1, 0.2)) },
   pickup: {
     level: 0.32,
+    duck: 0.6,
     tuned: true,
     make: sound(0.5, (out) => {
       chime(out, 79, 0.8, 0.3);
@@ -67,6 +70,7 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   },
   error: {
     level: 0.32,
+    duck: 0.6,
     tuned: true,
     // Low and round, never a buzzer: it says "not there", not "wrong".
     make: sound(0.32, (out) => {
@@ -103,6 +107,7 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   // Twice the same note, in the middle: "look", without haste.
   warn: {
     level: 0.3,
+    duck: 0.6,
     tuned: true,
     make: sound(0.4, (out) => {
       chime(out, 67, 1, 0.16);
@@ -111,6 +116,7 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   },
   step: {
     level: 0.34,
+    duck: 0.6,
     tuned: true,
     make: sound(1, (out) => {
       [67, 72, 76].forEach((pitch, i) => chime(out, pitch, 0.8 + i * 0.1, 0.35 + i * 0.15, i * 0.12));
