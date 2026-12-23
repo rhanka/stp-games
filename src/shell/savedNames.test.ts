@@ -14,9 +14,10 @@ function entriesOf(files: Sources): Entry[] {
   return Object.entries(files).flatMap(([path, code]) => [...code.matchAll(/stp-games\.([^'"`\s]*)/g)].flatMap(([, name]): Entry[] => {
     if (!name) throw new Error(`${path}: this test cannot tell a name of stp-games that is put together`);
     if (!name.includes('$')) return [{ name, path, game: gameOf(path) }];
-    // The journey of a game of grids is under the name of that game.
-    if (path.endsWith('/grids/progress.ts') && name === '${id}') {
-      return games.filter((game) => Object.entries(files).some(([file, text]) => gameOf(file) === game && /from ['"][./]+\/grids\//.test(text))).map((game) => ({ name: game, path, game }));
+    // The journey of a game of grids or of tiles is under the name of that game.
+    const engine = /\/(grids|tiles)\/\w+\.ts$/.exec(path)?.[1];
+    if (engine && name === '${id}') {
+      return games.filter((game) => Object.entries(files).some(([file, text]) => gameOf(file) === game && new RegExp(`from ['"][./]+/${engine}/`).test(text))).map((game) => ({ name: game, path, game }));
     }
     const before = /^([\w-]+\.)\$\{\w+\}$/.exec(name)?.[1];
     if (!before || gameOf(path)) throw new Error(`${path}: this test cannot tell the names of stp-games.${name}`);
@@ -41,7 +42,7 @@ function faultsOf(files: Sources): string[] {
 
 it('gives each saved entry a name of its own over the whole site', () => {
   expect(entriesOf(sources).length).toBeGreaterThan(gamesOf(sources).length + 10);
-  expect(entriesOf(sources).map(({ name }) => name)).toEqual(expect.arrayContaining(['ratings', 'image.serpent', 'petit-saut.2', 'un-chat-par-jardin']));
+  expect(entriesOf(sources).map(({ name }) => name)).toEqual(expect.arrayContaining(['ratings', 'image.serpent', 'petit-saut.2', 'un-chat-par-jardin', 'dernier-pion']));
   expect(faultsOf(sources)).toEqual([]);
 });
 
@@ -56,6 +57,9 @@ it('refuses a name used twice, a game named as an entry of the shell, and an ent
   // The engine of the grids already keeps the journey under this name.
   expect(faults({ '../games/a/store.ts': "import { x } from '../../grids/game';\nconst KEY = 'stp-games.a';" })).toHaveLength(1);
   expect(faults({ '../games/a/store.ts': 'import { x } from "../../grids/game";\nconst KEY = "stp-games.a";' })).toHaveLength(1);
+  // So does that of the tiles, for its own games only.
+  expect(faults({ '../tiles/store.ts': '`stp-games.${id}`', '../games/a/store.ts': "import { x } from '../../tiles/game';" })).toHaveLength(0);
+  expect(faults({ '../tiles/store.ts': '`stp-games.${id}`', '../games/a/store.ts': "import { x } from '../../tiles/game';\nconst KEY = 'stp-games.a';" })).toHaveLength(1);
   expect(() => faults({ './other.ts': '`stp-games.${a}${b}`' })).toThrow('./other.ts: this test cannot tell');
   expect(() => faults({ './other.ts': "'stp-games.' + name" })).toThrow('./other.ts: this test cannot tell');
 });

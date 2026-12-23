@@ -183,8 +183,8 @@ describe('what stays on the device', () => {
   });
 
   it('has one large picture, or that of the day, in a round', () => {
-    for (const options of [{ niveau: 'moyen' }, { partie: 'jour' }]) {
-      const round = open(options);
+    for (const [option, value] of [['niveau', 'moyen'], ['partie', 'jour']]) {
+      const round = open({ [option]: value });
       followHints(round);
       expect(round.outcome.value?.result).toBe('won');
       round.dispose();

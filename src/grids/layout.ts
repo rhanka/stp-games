@@ -66,6 +66,8 @@ export interface PathPage {
   /** Height of the letters, and the middle of their line: the title, then the sentence under it. */
   readonly title: readonly [size: number, y: number];
   readonly line: readonly [size: number, y: number];
+  /** A sheet of its own for that sentence, in lines, when the stones need all the height. */
+  readonly note?: Rect;
 }
 export const stoneOf = ({ columns, pitch, x, y }: PathPage, index: number): Rect => ({ x: x + (index % columns) * pitch, y: y + Math.floor(index / columns) * pitch, width: pitch, height: pitch });
 export const CLOSE: Rect = { x: 90, y: 402, width: 180, height: 50 };
@@ -120,7 +122,7 @@ const TALL = 52;
 const LOW = { round: { key: 70, letter: 19, most: 220 }, lesson: { key: 87, letter: 24, most: 280 } } as const;
 /** Two words fit beside each other in it. */
 const LOW_SIDE = 190;
-const LOW_PAGE = { columns: 7, pitch: 70, margin: 82 };
+const LOW_PAGE = { columns: 6, pitch: 70, margin: 82, note: 96 };
 
 function lowLayout(shape: GameShape, size: number, { key, letter, most }: (typeof LOW)[keyof typeof LOW]): Layout {
   const { width, height, over } = shape;
@@ -146,7 +148,10 @@ function lowLayout(shape: GameShape, size: number, { key, letter, most }: (typeo
     panelButtons: [2, 1].map((up) => ({ x: right, y: rowY(up), width: side, height: key })),
     hintSize: letter,
     // Beside the pieces of the page, with its button under the left thumb.
-    path: { left: 0, sheet, columns: LOW_PAGE.columns, pitch: LOW_PAGE.pitch, x: sheet.x + 4, y: 80, close: { x: EDGE, y: rowY(1), width: side, height: key }, title: [24, 26], line: [19, 56] },
+    path: {
+      left: 0, sheet, columns: LOW_PAGE.columns, pitch: LOW_PAGE.pitch, x: sheet.x + 4, y: 38,
+      close: { x: EDGE, y: rowY(1), width: side, height: key }, note: { x: EDGE, y: rowY(1) - GAP - LOW_PAGE.note, width: side, height: LOW_PAGE.note }, title: [22, 20], line: [19, 0],
+    },
   };
 }
 

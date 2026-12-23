@@ -7,6 +7,7 @@ import type { GridGame } from './game';
 import { boardOf, cellRect, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { LEVELS, type Puzzle } from './logic';
 import { hintWidth, linesOfText } from './panel';
+import { texts } from './texts';
 import { choicesOf, followHints, measure, middleOf, openGrid } from './testing';
 
 /** A letter of a sentence, in shares of its size: a little more than the fonts of the page. */
@@ -76,6 +77,8 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
         for (const { y } of [...buttons, ...panelButtons]) expect(y * px).toBeGreaterThan(right);
         for (const { x, y, width, height } of [...buttons, ...stones, ...brushes]) expect(x >= 0 && x + width <= layout.width && y + height <= layout.height).toBe(true);
         const measured = { measureText: (value: string, size: number) => [...value].length * size * LETTER };
+        for (const text of [texts.gift(1), texts.gift(4), texts.allGifts]) expect(linesOfText(measured, text, path.line[0], path.note!.width - 16).length * path.line[0] * 1.27 + 12).toBeLessThan(path.note!.height);
+        if (left) expect(path.note!.y * px).toBeGreaterThan(left);
         for (const text of hints) expect(linesOfText(measured, text, layout.hintSize, hintWidth(layout)).length * layout.hintSize * 1.27 + 12, text).toBeLessThan(panel.height);
       }
     });

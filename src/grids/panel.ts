@@ -101,12 +101,16 @@ export const drawShade = (r: Renderer): void => r.rect(0, 0, r.width, r.height, 
 
 /** `picture` draws what a finished grid has shown, in the middle of its stone. */
 export function drawPath(r: Renderer, title: string, line: string, stones: readonly Stone[], focus: number, pressed: number, page: PathPage, picture?: (index: number, x: number, y: number, size: number) => void): void {
-  const { sheet, close, title: [titleSize, titleY], line: [lineSize, lineY] } = page;
+  const { sheet, note, close, title: [titleSize, titleY], line: [lineSize, lineY] } = page;
   const scale = page.pitch / 55;
   drawSheet(r, sheet);
   const ink = faceOf(r.theme, 'ready').ink;
   r.text(title, sheet.x + sheet.width / 2, titleY, titleSize, ink, BOLD);
-  r.text(line, sheet.x + sheet.width / 2, lineY, lineSize, ink);
+  if (note) {
+    drawSheet(r, note);
+    const lines = linesOfText(r, line, lineSize, note.width - 16);
+    for (let i = 0; i < lines.length; i++) r.text(lines[i], note.x + note.width / 2, note.y + note.height / 2 + (i - (lines.length - 1) / 2) * lineSize * 1.27, lineSize, ink);
+  } else r.text(line, sheet.x + sheet.width / 2, lineY, lineSize, ink);
   stones.forEach(({ name, mark, open, here }, i) => {
     const { x, y, width } = stoneOf(page, i);
     const box = { x: x + 3, y: y + 2, width: width - 6, height: width - 5 };
