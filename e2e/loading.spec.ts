@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { readPacks } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
-import { Driver } from './driver';
+import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
@@ -46,6 +46,7 @@ test.describe('without a worker', () => {
     await expect(button(page, 'Jouer')).toHaveCount(0);
     await driver.expectNoOverflow('large game to download');
     await page.screenshot({ path: 'e2e-output/screenshots/loading-large-phone.png', fullPage: true });
+    await settled(page);
     await button(page, /^Télécharger \(\d/).tap();
     await expect(button(page, 'Jouer')).toBeFocused();
     await driver.start();

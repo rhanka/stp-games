@@ -6,6 +6,7 @@ import { GameTags } from '../catalogue/GameTags';
 import { Button } from '../components';
 import { GamePage } from '../GamePage';
 import { library } from '../library';
+import { useSettle } from '../settle';
 import { StartScene } from '../StartScene';
 import { texts as startTexts } from '../startTexts';
 import { openings } from './opening';
@@ -33,6 +34,9 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
       window.removeEventListener('offline', follow);
     };
   }, [card]);
+
+  // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
+  useSettle(opening.phase === 'open' ? null : opening.phase);
 
   if (opening.phase === 'open') return <GamePage module={opening.module} games={games} takeFocus={asked.current} />;
   const ask = () => {

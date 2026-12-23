@@ -64,8 +64,8 @@ export function LevelChoice({ plan, ...props }: Omit<ChoiceProps, 'option'> & { 
   if (!option) return null;
   if (!pawns) return <Slabs option={option} {...props} />;
   return (
-    <fieldset class="g-level" disabled={waiting !== null}>
-      <legend>{waiting ? texts[waiting] : option.label}</legend>
+    <fieldset class="g-level" disabled={waiting}>
+      <legend>{waiting ? texts.eachInTurn : option.label}</legend>
       {option.choices.map(({ value, label }, index) => (
         <label key={value} class="g-choice">
           <Radio option={option} choice={value} {...props} />

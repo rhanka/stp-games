@@ -35,7 +35,8 @@ async function playable(driver: Driver) {
 // catalogue of the built site: a game missing from it, or one without a test, fails here.
 test('the catalogue lists every game', async ({ page }) => {
   test.skip(!runsOnce(played), 'Needed once: another job runs it.');
-  await page.goto('./');
+  // The shelves of the first page can show a game several times, and only the first ones of a large category. The search shows each one once.
+  await page.goto('./#/recherche');
   const cards = page.locator('a.card');
   await expect(cards.first()).toBeVisible();
   const links = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));

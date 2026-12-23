@@ -8,8 +8,8 @@ export interface StartPlan {
   ranked: boolean;
   /** Three short choices stand on the table as pawns. Any other list is made of slabs. */
   pawns: boolean;
-  /** Two people play, or this size of grid has one level only: the levels keep their place, and wait. Says which. */
-  waiting: 'eachInTurn' | 'oneLevel' | null;
+  /** Two people play: the levels keep their place, and wait. */
+  waiting: boolean;
   /** Two or three choices side by side, under the level. */
   row: GameOption | null;
   settings: GameOption[];
@@ -31,9 +31,10 @@ export function planStart({ options = [] }: Pick<GameMeta, 'options'>, values: R
   const own = options.filter((option) => option.id !== VIEW);
   const applying = own.filter((option) => optionApplies(option, values));
   const scale = applying.find(isScale);
-  // Another scale can apply instead, for another size of grid. Without any, the first one keeps its place, and waits.
-  const waitingScale = scale ? undefined : own.find((option) => isScale(option) && !applying.includes(option));
-  const level = scale ?? waitingScale ?? applying.find(({ choices }) => choices.length === 3) ?? applying[0] ?? null;
+  const absent = scale ? undefined : own.find((option) => isScale(option) && !applying.includes(option));
+  const waiting = absent?.when?.value === COMPUTER;
+  // The levels of the computer keep their place, and wait. A size of grid with one level only has none to show, and nothing takes their place.
+  const level = scale ?? (absent ? (waiting ? absent : null) : applying.find(({ choices }) => choices.length === 3) ?? applying[0] ?? null);
   const others = applying.filter((option) => option !== level);
   const row = others.find(({ choices }) => choices.length === 2 || choices.length === 3) ?? null;
   const view = options.filter((option) => option.id === VIEW && optionApplies(option, values));
@@ -41,7 +42,7 @@ export function planStart({ options = [] }: Pick<GameMeta, 'options'>, values: R
     level,
     ranked: level !== null && isScale(level),
     pawns: level?.choices.length === 3 && level.choices.every(({ label }) => label.length <= PLATE),
-    waiting: !level || level !== waitingScale ? null : level.when?.value === COMPUTER ? 'eachInTurn' : 'oneLevel',
+    waiting,
     row,
     settings: [...view, ...others.filter((option) => option !== row)],
   };

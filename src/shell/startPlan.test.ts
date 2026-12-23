@@ -13,12 +13,12 @@ function plan(options: GameOption[], values: Record<string, string> = {}) {
 }
 
 it('has nothing to choose for a game without options', () => {
-  expect(plan([])).toEqual({ level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: null });
+  expect(plan([])).toEqual({ level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('puts easy, medium and hard on the table with their rank, whatever their place, and the rest under it', () => {
   const options = [option('mode', ['a', 'b']), option('niveau', SCALE), option('vue', ['2d', '3d']), option('regles', ['x', 'y'])];
-  expect(plan(options)).toEqual({ level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: null });
+  expect(plan(options)).toEqual({ level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: false });
   expect(plan([option('level', ['easy', 'medium', 'hard'])]).ranked).toBe(true);
 });
 
@@ -38,14 +38,14 @@ it('keeps a list of more than three out of the line under the pawns', () => {
 
 it('leaves the levels in their place when two people play', () => {
   const options = [option('mode', ['ordinateur', 'duo']), option('niveau', SCALE, { option: 'mode', value: 'ordinateur' }), option('tourner', ['oui', 'non'], { option: 'mode', value: 'duo' })];
-  expect(plan(options, { mode: 'ordinateur' })).toMatchObject({ level: 'niveau', row: 'mode', settings: [], waiting: null });
-  expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', row: 'mode', settings: ['tourner'], waiting: 'eachInTurn' });
+  expect(plan(options, { mode: 'ordinateur' })).toMatchObject({ level: 'niveau', row: 'mode', settings: [], waiting: false });
+  expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', row: 'mode', settings: ['tourner'], waiting: true });
 });
 
-it('uses the levels of the size of grid, and says when a size has one level only', () => {
+it('uses the levels of the size of grid, and shows none for a size that has one only', () => {
   const options = [option('size', ['4', '6', '9']), option('level6', ['easy', 'medium', 'hard'], { option: 'size', value: '6' }), option('level9', ['easy', 'medium', 'hard'], { option: 'size', value: '9' })];
-  expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: null });
-  expect(plan(options, { size: '4' })).toMatchObject({ level: 'level6', row: 'size', waiting: 'oneLevel' });
+  expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: false });
+  expect(plan(options, { size: '4' })).toEqual({ level: undefined, row: 'size', settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('never loses an option that applies, and never shows the view on the table', () => {
