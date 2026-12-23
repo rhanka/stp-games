@@ -127,7 +127,7 @@ it('uploads only the instances of the frame', () => {
   const { calls, named, renderer } = setup(true);
   calls.length = 0;
   renderer.frame(flat, solid);
-  expect(named('bufferData').map(({ args }) => args.at(-1))).toEqual([40, 20, 20]);
+  expect(named('bufferData').map(({ args }) => args.at(-1))).toEqual([48, 24, 24]);
 });
 
 it('draws the maps again only when something opaque, the light or the frame of the maps has changed', () => {
@@ -170,7 +170,7 @@ it('builds its programs and buffers again after a lost context', () => {
   renderer.frame(flat, solid);
   // Everything is sent and drawn again: the maps, then the scene.
   expect(named('drawElementsInstanced')).toHaveLength(2 + 3);
-  expect(named('generateMipmap')).toHaveLength(1);
+  expect(named('generateMipmap')).toHaveLength(2); // the grain and the heights
 });
 
 it('sets every uniform that its shaders declare, with the right type, whatever the look', () => {
@@ -182,13 +182,13 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
       const drawn = new Set(named('useProgram').map(({ args }) => args[0]));
       expect(drawn.size).toBe(broken ? 3 : 6); // with the one of the 2D renderer
       for (const program of drawn) {
-        const declared = [...sources.get(program)!.matchAll(/^uniform (\w+) (\w+);/gm)].map(([, type, name]) => `${type.replace(/^sampler.*/, 'sampler')} ${name}`);
+        const declared = [...sources.get(program)!.matchAll(/^uniform (\w+) (\w+)(?:\[\d+\])?;/gm)].map(([, type, name]) => `${type.replace(/^sampler.*/, 'sampler')} ${name}`);
         const set = calls.flatMap(({ name, args }) => {
           const at = args[0] as { program?: unknown; uniform?: string } | undefined;
           if (!name.startsWith('uniform') || !at || at.program !== program) return [];
           expect(args.slice(1).flat().every((value) => typeof value !== 'number' || Number.isFinite(value))).toBe(true);
           const type = {
-            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4',
+            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4', uniform4fv: 'vec4',
           }[name];
           return [`${type} ${at.uniform}`];
         });

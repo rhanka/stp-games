@@ -34,8 +34,8 @@ describe.each(solid.map((module): [string, GameModule] => [module.meta.id, modul
       const mood = moodOf(r3.look);
       const seen = list.map((color) => shade(mood, [0, 1, 0], color));
       list.forEach((a, i) => list.slice(0, i).forEach((b, j) => {
-        // The curve brings white down to f1f1f1: a pair with white loses up to 15 %, whatever the other colour.
-        expect(contrast(seen[i], seen[j])).toBeGreaterThan(contrast(a, b) * 0.85 - 0.01);
+        // The curve brings white down to f1f1f1: a pair with white loses up to 16 %, whatever the other colour.
+        expect(contrast(seen[i], seen[j])).toBeGreaterThan(contrast(a, b) * 0.84);
       }));
     });
 

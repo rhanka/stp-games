@@ -1,4 +1,5 @@
 import type { Color, Theme } from '../gl/types';
+import type { Material } from './materials';
 import type { Backdrop, Mood } from './moods';
 
 /**
@@ -94,7 +95,18 @@ export interface Renderer3D {
   /** Positive factors only. One argument scales every axis. */
   scale(x: number, y?: number, z?: number): void;
 
-  /** `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge. */
+  /**
+   * What the shapes that follow in this group are made of, down to its groups. The default is a plain satin that keeps the colours.
+   * `seed` shifts the grain, so that two planks differ: make it from the place of the thing.
+   */
+  material(material: Material, seed?: number): void;
+  /** Light given by the shapes that follow in this group, as a share of their colour: 0.3 for a short time on a thing that was hit. */
+  glow(amount: number): void;
+
+  /**
+   * `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge, and 0 keeps them sharp. By default
+   * they are cut by 3 centimetres or less, except on very thin boxes and on the ground.
+   */
   box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number): void;
   /** Axis along y. */
   cylinder(x: number, y: number, z: number, radius: number, height: number, color: Color): void;

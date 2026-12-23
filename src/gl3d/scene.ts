@@ -1,16 +1,25 @@
 import type { Color, Theme } from '../gl/types';
 import { buildGeometry, type Geometry, type Shape, SHAPES, triangles } from './geometry';
+import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
 import type { Camera, Renderer3D, SceneLook } from './types';
 
 /**
- * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour.
+ * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour, then its material, the seed
+ * of its grain, its glow and one spare.
  * The matrix places the shape without its size, so that the shader can keep corners round and normals right.
  */
-export const INSTANCE_FLOATS = 20;
+export const INSTANCE_FLOATS = 24;
 const FIRST_CAPACITY = 64;
 const MAX_DEPTH = 16;
 const SHADOW_STRENGTH = 0.26;
 const ROWS = 12; // floats of a 3 x 4 matrix, row by row
+const OWN = 3; // material, seed and glow of a group
+
+/** Cut on the edges of a box, in metres. A box thinner than `SHARP` is a detail: the cut would not be seen. */
+const BEVEL = 0.03;
+const SHARP = 0.1;
+/** From this width and depth on, a box is a piece of ground: a cut would draw a line between two of them. */
+const GROUND = 9;
 
 /** Instances of one shape, drawn by one call for each eye. */
 export interface Batch {
@@ -26,7 +35,7 @@ export interface SceneInit {
   reducedMotion: boolean;
 }
 
-/** What one frame costs. The budget is 200 draw calls and 50,000 triangles. */
+/** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
 export interface SceneStats {
   drawCalls: number;
   triangles: number;
@@ -64,6 +73,7 @@ export class Scene implements Renderer3D {
   private readonly shadows = createBatches(['shadow'], true).shadow;
   private readonly shadowColor: [number, number, number, number] = [0, 0, 0, 0];
   private readonly stack = new Float64Array((MAX_DEPTH + 1) * ROWS);
+  private readonly own = new Float64Array((MAX_DEPTH + 1) * OWN);
 
   constructor({ view, theme, reducedMotion }: SceneInit) {
     this.width = view.width;
@@ -81,6 +91,8 @@ export class Scene implements Renderer3D {
     this.depth = 0;
     this.stack.fill(0, 0, ROWS);
     this.stack[0] = this.stack[5] = this.stack[10] = 1;
+    this.own[0] = materialIndex(DEFAULT_MATERIAL);
+    this.own[1] = this.own[2] = 0;
     for (let i = 0; i < this.batches.length; i++) this.batches[i].count = 0;
   }
 
@@ -96,8 +108,10 @@ export class Scene implements Renderer3D {
 
   push() {
     if (this.depth === MAX_DEPTH) throw new Error('push: too many groups inside each other');
-    const from = this.depth++ * ROWS;
+    const from = this.depth * ROWS;
     this.stack.copyWithin(from + ROWS, from, from + ROWS);
+    const own = this.depth++ * OWN;
+    this.own.copyWithin(own + OWN, own, own + OWN);
   }
 
   pop() {
@@ -133,8 +147,20 @@ export class Scene implements Renderer3D {
     }
   }
 
-  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius = 0) {
-    if (radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
+  material(material: Material, seed = 0) {
+    this.own[this.depth * OWN] = materialIndex(material);
+    this.own[this.depth * OWN + 1] = seed;
+  }
+
+  glow(amount: number) {
+    this.own[this.depth * OWN + 2] = amount;
+  }
+
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number) {
+    const least = Math.min(width, height, depth);
+    if (radius === undefined && least >= SHARP && Math.min(width, depth) < GROUND) {
+      this.add('bevelBox', x, y, z, width, height, depth, Math.min(BEVEL, least * 0.08), color);
+    } else if (radius !== undefined && radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
     else this.add('box', x, y, z, width, height, depth, 0, color);
   }
 
@@ -211,7 +237,12 @@ export class Scene implements Renderer3D {
     data[to++] = color[0];
     data[to++] = color[1];
     data[to++] = color[2];
-    data[to] = color[3];
+    data[to++] = color[3];
+    const own = this.depth * OWN;
+    data[to++] = this.own[own];
+    data[to++] = this.own[own + 1];
+    data[to++] = this.own[own + 2];
+    data[to] = 0;
     batch.count++;
   }
 }

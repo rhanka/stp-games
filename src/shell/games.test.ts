@@ -16,8 +16,8 @@ it('finds games by directory', () => {
 
 const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
   expect(instances).toBeGreaterThan(0);
-  expect(drawCalls).toBeLessThan(200);
-  expect(triangles).toBeLessThanOrEqual(50_000);
+  expect(drawCalls).toBeLessThanOrEqual(40);
+  expect(triangles).toBeLessThanOrEqual(60_000);
 };
 
 for (const [path, module] of Object.entries(modules)) {

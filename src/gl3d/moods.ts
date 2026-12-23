@@ -3,6 +3,7 @@
  * `shade` is the formula of the fragment shader, for the tests that measure what a player reads.
  */
 import type { Color, Theme } from '../gl/types';
+import { DEFAULT_MATERIAL, type Material, SURFACES } from './materials';
 import type { SceneLook, Vec3 } from './types';
 
 /** Linear red, green and blue. They can be above 1. */
@@ -150,6 +151,10 @@ export function backdropOf(look: SceneLook | undefined, theme: Theme): Behind {
 export const toLinear = (value: number): number => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 const toScreen = (value: number): number => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 
+const smoothstep = (from: number, to: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export function unit(v: Vec3): Vec3 {
   const length = Math.hypot(v[0], v[1], v[2]);
@@ -190,20 +195,38 @@ export interface Place {
   lit?: number;
   /** Share of the light around: less in a corner. */
   air?: number;
+  /** Its grain and the light through leaves are left out. */
+  material?: Material;
 }
 
-/** Colour on the screen of a matt face, as the fragment shader computes it. `color` is a colour of the theme. */
-export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, lit = 1, air = 1 }: Place = {}): Color {
+/** Colour on the screen of a face, as the fragment shader computes it. `color` is a colour of the theme. */
+export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, lit = 1, air = 1, material = DEFAULT_MATERIAL }: Place = {}): Color {
+  const { gloss, sharpness, metal = 0, sheen = 0 } = SURFACES[material];
   const n = unit(normal);
-  const facing = Math.max(0, dot(n, unit(mood.key.direction)));
-  const edge = 1 - Math.min(1, Math.max(0, dot(n, unit(view))));
+  const v = unit(view);
+  const towards = unit(mood.key.direction);
+  const facing = Math.max(0, dot(n, towards));
+  const edge = 1 - Math.min(1, Math.max(0, dot(n, v)));
+  const direct = 1 - mood.shadow * (1 - lit);
   const behind = Math.max(0, dot(n, unit(mood.rim.direction))) * (0.25 + 0.75 * edge * edge) * air;
   const up = n[1] * 0.5 + 0.5;
   const shine = mood.shine * takenAway(toLinear(Math.min(color[0], color[1], color[2])));
+  const half = Math.max(0, dot(n, unit([towards[0] + v[0], towards[1] + v[1], towards[2] + v[2]])));
+  const spot = facing > 0 ? half ** sharpness * (sharpness + 8) * 0.04 * direct * gloss : 0;
+  const seen = dot(n, v);
+  const mirrored: Vec3 = [2 * seen * n[0] - v[0], 2 * seen * n[1] - v[1], 2 * seen * n[2] - v[2]];
+  const inWindow = smoothstep(mood.window.outer, mood.window.inner, dot(mirrored, unit(mood.window.direction)));
+  const high = Math.min(1, Math.max(0, mirrored[1] * 0.8 + 0.35));
   const light = [0, 1, 2].map((i) => {
     const base = toLinear(color[i]);
+    const f0 = 0.045 + (base - 0.045) * metal;
+    const room = (mood.bounce[i] * 0.8 * (1 - high) + mood.sky[i] * 1.3 * high) * smoothstep(0.3, 0.5, gloss) + mood.window.color[i] * inWindow;
+    const mirror = f0 + (Math.max(gloss, f0) - f0) * edge ** 5 * 0.9;
+    const coat = gloss > 0
+      ? f0 * mood.key.color[i] * spot + mirror * room * (0.35 + 0.65 * air) * (0.35 + 0.65 * gloss) * (1 + 0.35 * metal) : 0;
+    const cloth = (base + 0.06) * sheen * edge ** 3 * air * (mood.sky[i] + mood.key.color[i] * direct * 0.5);
     const around = (mood.bounce[i] + (mood.sky[i] - mood.bounce[i]) * up) * air;
-    return (base + shine) * (mood.key.color[i] * facing * (1 - mood.shadow * (1 - lit)) + around) + (base * 0.7 + 0.12) * mood.rim.color[i] * behind;
+    return (base + shine) * (1 - metal) * (mood.key.color[i] * facing * direct + around) + (base * 0.7 + 0.12) * mood.rim.color[i] * behind + coat + cloth;
   });
   return develop(mood, light as unknown as Light);
 }

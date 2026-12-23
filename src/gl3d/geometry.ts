@@ -1,7 +1,7 @@
 /** Unit meshes: each one fits a cube of side 1 centred on the origin, and an instance gives it its size. */
 
-export type Shape = 'box' | 'roundedBox' | 'cylinder' | 'cone' | 'sphere' | 'shadow';
-export const SHAPES: readonly Shape[] = ['box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'shadow'];
+export type Shape = 'box' | 'bevelBox' | 'roundedBox' | 'cylinder' | 'cone' | 'sphere' | 'shadow';
+export const SHAPES: readonly Shape[] = ['box', 'bevelBox', 'roundedBox', 'cylinder', 'cone', 'sphere', 'shadow'];
 
 /** Position then normal. */
 export const VERTEX_FLOATS = 6;
@@ -64,6 +64,53 @@ export function buildGeometry(): Geometry {
     }
   });
 
+  // A box with cut edges: three vertices at each corner, one for each face, with the normal of that face. The light therefore
+  // turns smoothly across the cut. As above, the shader gives the radius.
+  const bevelBox = () => {
+    const points = new Map<string, { index: number; at: [number, number, number] }>();
+    const corner = (signs: readonly number[], axis: number) => {
+      const key = `${signs} ${axis}`;
+      let point = points.get(key);
+      if (!point) {
+        const normal = [0, 1, 2].map((i) => (i === axis ? signs[i] : 0));
+        const at = signs.map((sign, i) => sign + normal[i]) as [number, number, number];
+        point = { index: vertex(signs[0] / 2, signs[1] / 2, signs[2] / 2, normal[0], normal[1], normal[2]), at };
+        points.set(key, point);
+      }
+      return point;
+    };
+    /** Adds a flat face given in either order, facing out. */
+    const face = (...around: ReturnType<typeof corner>[]) => {
+      const [a, b, c] = around.map(({ at }) => at);
+      const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const out = (uy * vz - uz * vy) * a[0] + (uz * vx - ux * vz) * a[1] + (ux * vy - uy * vx) * a[2];
+      if (out < 0) around.reverse();
+      for (let i = 2; i < around.length; i++) indices.push(around[0].index, around[i - 1].index, around[i].index);
+    };
+    for (let axis = 0; axis < 3; axis++) {
+      const signs = (along: number, u: number, v: number) => {
+        const all = [0, 0, 0];
+        all[axis] = along;
+        all[(axis + 1) % 3] = u;
+        all[(axis + 2) % 3] = v;
+        return all;
+      };
+      for (const side of [1, -1]) {
+        face(...[[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([u, v]) => corner(signs(side, u, v), axis)));
+        // The edge along this axis, between the two other faces.
+        for (const other of [1, -1]) {
+          const [near, far] = [signs(1, side, other), signs(-1, side, other)];
+          const [first, second] = [(axis + 1) % 3, (axis + 2) % 3];
+          face(corner(near, first), corner(far, first), corner(far, second), corner(near, second));
+        }
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const signs = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1];
+      face(corner(signs, 0), corner(signs, 1), corner(signs, 2));
+    }
+  };
+
   const circle = (i: number, sides: number): [number, number] => {
     const angle = (i * 2 * Math.PI) / sides;
     return [Math.sin(angle), Math.cos(angle)];
@@ -121,7 +168,7 @@ export function buildGeometry(): Geometry {
     vertex(-0.5, 0, 0.5, 0, 1, 0), vertex(0.5, 0, 0.5, 0, 1, 0), vertex(0.5, 0, -0.5, 0, 1, 0), vertex(-0.5, 0, -0.5, 0, 1, 0),
   );
 
-  const builders: Record<Shape, () => unknown> = { box, roundedBox, cylinder, cone, sphere, shadow };
+  const builders: Record<Shape, () => unknown> = { box, bevelBox, roundedBox, cylinder, cone, sphere, shadow };
   const ranges = {} as Record<Shape, Range>;
   for (const shape of SHAPES) {
     const first = indices.length;

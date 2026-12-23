@@ -87,7 +87,7 @@ describe('3D view', () => {
         });
       }
     }
-    expect(most).toBeLessThan(40_000);
+    expect(most).toBeLessThan(60_000);
     expect(most).toBeGreaterThan(5_000);
   });
 

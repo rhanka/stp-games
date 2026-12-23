@@ -1,6 +1,7 @@
 import { link } from '../gl/program';
 import type { Theme } from '../gl/types';
 import { VERTEX_FLOATS } from './geometry';
+import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
 import { type Batch, INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry } from './scene';
@@ -14,8 +15,10 @@ const DEFAULT_LIGHT: Vec3 = [-0.45, 0.8, 0.4];
 const DEFAULT_AMBIENT = 0.55;
 const NONE: Vec3 = [0, 0, 0];
 const NO_FIT = createFit();
-const INSTANCE_LAYOUT = [4, 4, 4, 4, 4];
+const INSTANCE_LAYOUT = [4, 4, 4, 4, 4, 4];
+const GRAIN_UNIT = 3;
 
+let noise: Uint8Array | null = null;
 /** No limit in a uniform. */
 const FAR_AWAY = 1e6;
 
@@ -59,6 +62,7 @@ export class SceneRenderer {
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
   private maps: Maps | null = null;
+  private readonly surfaces = surfaceTable();
   private readonly stage = emptyBox();
   private readonly solids: Batch[];
   /** In the order of `scene.batches`. `data` is what the graphics card holds. */
@@ -132,11 +136,24 @@ export class SceneRenderer {
     try {
       this.backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
       this.maps = new Maps(this.gl);
+      this.createGrain();
     } catch (error) {
       this.gl.deleteProgram(this.solid.program);
       if (this.backdrop) this.gl.deleteProgram(this.backdrop.program);
       throw error;
     }
+  }
+
+  /** Stays bound to its own texture unit. */
+  private createGrain() {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + GRAIN_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texStorage2D(gl.TEXTURE_2D, Math.log2(NOISE_SIZE) + 1, gl.RGB8, NOISE_SIZE, NOISE_SIZE);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NOISE_SIZE, NOISE_SIZE, gl.RGB, gl.UNSIGNED_BYTE, (noise ??= buildNoise()));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   /** Clears the canvas and draws what `draw` asks for. `width` and `height` are the size of the drawing buffer. */
@@ -322,7 +339,7 @@ export class SceneRenderer {
 
   /** The lit program is the current one. */
   private setMood() {
-    const { gl, mood: { key, pool, sky, bounce, rim, haze, shine }, solid: { at } } = this;
+    const { gl, mood: { key, pool, sky, bounce, rim, window, haze, shine }, solid: { at } } = this;
     const set = (name: string, [x, y, z]: Vec3) => gl.uniform3f(at[name], x, y, z);
     set('keyDir', unit(key.direction));
     set('keyColor', key.color);
@@ -330,6 +347,11 @@ export class SceneRenderer {
     set('bounce', bounce);
     set('rimDir', unit(rim.direction));
     set('rimColor', rim.color);
+    set('windowDir', unit(window.direction));
+    set('windowColor', window.color);
+    gl.uniform2f(at.windowEdge, window.outer, window.inner);
+    gl.uniform4fv(at.materials, this.surfaces);
+    gl.uniform1i(at.grain, GRAIN_UNIT);
     gl.uniform3f(at.pool, pool?.full ?? FAR_AWAY, pool ? 1 / (pool.end - pool.full) : 1, pool?.rest ?? 1);
     const [r, g, b] = haze?.color ?? NONE;
     gl.uniform4f(at.haze, r, g, b, haze?.density ?? 0);
@@ -358,7 +380,7 @@ export class SceneRenderer {
   private link(vertex: string, fragment: string): Program {
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
-    for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+);/gm)) at[name] = this.gl.getUniformLocation(program, name);
+    for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);
     return { program, at };
   }
 }

@@ -13,6 +13,7 @@ layout(location = 3) in vec4 row1;
 layout(location = 4) in vec4 row2;
 layout(location = 5) in vec4 size; // width, height, depth, corner radius
 layout(location = 6) in vec4 color;
+layout(location = 7) in vec4 own;      // material, seed of the grain, glow, spare
 vec3 place(vec3 local) {
   vec4 point = vec4(local, 1.0);
   return vec3(dot(row0, point), dot(row1, point), dot(row2, point));
@@ -77,22 +78,32 @@ export const LIT_VERTEX = `${INSTANCE}
 uniform mat4 view;
 uniform mat4 projection;
 uniform float shine;
+uniform vec4 materials[48];  // two for each material: gloss, sharpness, metal, sheen; leaf, kind of grain, amount, scale
 out vec3 vWorld;
 out vec3 vNormal;
+out vec3 vLocal;            // place in the shape, before its group turns it: the grain sticks to the thing
+out vec3 vShape;            // normal in the shape: chooses the side that carries the grain
+flat out vec4 vSurface;
+flat out vec4 vGrain;
 out float vDepth;           // metres along the axis of the camera
 flat out vec4 vColor;       // linear
-flat out float vShine;      // what the tone curve takes away from this colour
+flat out vec3 vOwn;         // what the tone curve takes away from this colour, seed of the grain, glow
 vec3 toLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 void main() {
-  vWorld = place(shapePoint());
-  vNormal = turn(shapeNormal());
+  vLocal = shapePoint();
+  vShape = shapeNormal();
+  vWorld = place(vLocal);
+  vNormal = turn(vShape);
+  int material = 2 * int(own.x + 0.5);
+  vSurface = materials[material];
+  vGrain = materials[material + 1];
   vec4 eyePoint = view * vec4(vWorld, 1.0);
   vDepth = -eyePoint.z;
   vColor = vec4(toLinear(color.rgb), color.a);
   float low = min(vColor.r, min(vColor.g, vColor.b));
-  vShine = shine * (low < 0.04 ? 0.4 * sqrt(low) - low : 0.04);
+  vOwn = vec3(shine * (low < 0.04 ? 0.4 * sqrt(low) - low : 0.04), own.y, own.z);
   gl_Position = projection * eyePoint;
 }`;
 
@@ -150,8 +161,12 @@ precision highp sampler2DShadow;
 in vec3 vWorld;
 in vec3 vNormal;
 in float vDepth;
+in vec3 vLocal;
+in vec3 vShape;
+flat in vec4 vSurface;
+flat in vec4 vGrain;
 flat in vec4 vColor;
-flat in float vShine;
+flat in vec3 vOwn;
 uniform vec4 eye;           // homogeneous: xyz / w is the eye, and w = 0 when the lines of the view are parallel
 uniform vec3 keyDir;
 uniform vec3 keyColor;
@@ -159,6 +174,9 @@ uniform vec3 sky;
 uniform vec3 bounce;
 uniform vec3 rimDir;
 uniform vec3 rimColor;
+uniform vec3 windowDir;     // what glossy things reflect
+uniform vec3 windowColor;
+uniform vec2 windowEdge;    // cosines of its outer and inner edge
 uniform vec3 pool;          // of a lamp: radius of the full light, 1 / metres to its end, share left there
 uniform vec4 haze;          // colour, then density per metre
 uniform vec4 hazeSun;       // colour added towards the sun, then the distance where the haze starts
@@ -170,6 +188,7 @@ uniform float shadowTexel;  // metres
 uniform float softness;     // radius of the edge of a shadow, metres
 uniform float shadowDepth;  // share of the main light that a shadow takes away
 uniform sampler2D heights;
+uniform sampler2D grain;    // repeats: broad spots, fine ones, large blotches
 uniform vec4 corner;        // of the dark corners: radius in metres, strength, level of the near look, level of the far look
 out vec4 result;
 ${LIGHT_PLACE}${HEIGHT_PLACE}${INSIDE}${SCREEN}
@@ -210,10 +229,66 @@ float openAt(vec3 n) {
   return (1.0 - corner.y * min(hidden, 1.0) * inside(near)) * (1.0 + 0.5 * min(n.y, 0.0));
 }
 
+const int WOOD = 1;
+const int TURNED = 2;
+const int FELT = 3;
+const int BLOTCH = 4;
+const int STONE = 5;
+const int FINE = 6;
+const int GRASS = 7;
+const int WATER = 8;
+
+/** Tone of the grain here, around 0. The gloss and the normal follow it on some materials. */
+float grainAt(int kind, float s, inout vec3 n, inout float gloss) {
+  vec3 side = abs(vShape);
+  vec2 at = side.y >= max(side.x, side.z) ? vLocal.xz : side.z >= side.x ? vLocal.xy : vLocal.zy;
+  float h = vOwn.y * 0.6180339;
+  if (kind == WOOD) {
+    float wave = texture(grain, vec2(at.x * 0.11 * s + h, at.y * 0.35 * s + h * 1.7)).b;
+    float broad = texture(grain, vec2(at.x * 0.10 * s + h * 3.1, at.y * 1.15 * s + wave * 0.35 + h)).r;
+    float fine = texture(grain, vec2(at.x * 0.45 * s + h, at.y * 7.5 * s)).g;
+    gloss *= 0.85 + 0.3 * broad;
+    return (broad - 0.5) * 1.35 + (fine - 0.5) * 0.42;
+  }
+  if (kind == TURNED) { // rings around the axis of the lathe
+    float broad = texture(grain, vec2(vLocal.y * 0.16 * s + h, (vLocal.x * 0.9 + vLocal.z * 0.55) * 1.3 * s + h * 2.3)).r;
+    float fine = texture(grain, vec2(vLocal.y * 0.6 * s + h, (vLocal.x + vLocal.z * 0.7) * 7.0 * s)).g;
+    return (broad - 0.5) * 1.3 + (fine - 0.5) * 0.35;
+  }
+  if (kind == FELT) {
+    return (texture(grain, vWorld.xz * 2.1 * s).g - 0.5) * 0.9 + (texture(grain, vWorld.xz * 5.3 * s).g - 0.5) * 0.7
+         + (texture(grain, vWorld.xz * 0.12).b - 0.5) * 0.7;
+  }
+  if (kind == BLOTCH) return (texture(grain, at * 0.9 * s + h).r - 0.5) * 1.4 + (texture(grain, at * 2.4 * s + h).g - 0.5) * 0.6;
+  if (kind == STONE) return (texture(grain, at * 0.5 * s + h).r - 0.5) * 1.1 + (texture(grain, at * 1.9 * s + h).g - 0.5) * 0.7;
+  if (kind == FINE) return texture(grain, at * 3.0 * s + h).g - 0.5;
+  if (kind == GRASS) {
+    return (texture(grain, vWorld.xz * vec2(0.045, 0.06) * s).b - 0.5) * 1.5 + (texture(grain, vWorld.xz * vec2(0.35, 0.5) * s).r - 0.5) * 0.7
+         + (texture(grain, vWorld.xz * vec2(2.6, 1.6) * s).g - 0.5) * 0.45;
+  }
+  if (kind == WATER) { // ripples, also in the normal
+    float a = texture(grain, vWorld.xz * vec2(0.16, 1.1)).r;
+    float b = texture(grain, vWorld.xz * vec2(0.30, 1.9) + vec2(0.6, 0.3)).r;
+    n = normalize(n + vec3((b - 0.5) * 0.16, 0.0, (a - 0.5) * 0.34));
+    return (a - 0.5) * 1.2;
+  }
+  // Straw.
+  return (texture(grain, vec2(at.x * 1.1 + h, at.y * 6.5)).g - 0.5) * 1.1 + (texture(grain, vec2(at.x * 0.9 + h, at.y * 4.0)).r - 0.5) * 0.8;
+}
+
 void main() {
   vec3 base = vColor.rgb;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(eye.xyz - vWorld * eye.w);
+  float gloss = vSurface.x;
+  float metal = vSurface.z;
+  float leaf = vGrain.x;
+  int kind = int(vGrain.y + 0.5);
+  if (kind > 0) { // dark veins are also warmer, or yellower on leaves: one tone, three exponents
+    float tone = max(1.0 + 2.0 * vGrain.z * grainAt(kind, vGrain.w, n, gloss), 0.05);
+    vec3 bend = kind <= TURNED ? vec3(0.85, 1.1, 1.35) : kind == GRASS || kind == BLOTCH ? vec3(1.35, 0.95, 0.8) : vec3(1.0);
+    base *= pow(vec3(tone), bend);
+  }
   float facing = dot(n, keyDir);
   // Never below 0: a power of a negative number is undefined.
   float edge = clamp(1.0 - dot(n, v), 0.0, 1.0);
@@ -222,8 +297,22 @@ void main() {
   vec3 key = keyColor * mix(1.0, pool.z, smoothstep(0.0, 1.0, (length(vWorld.xz) - pool.x) * pool.y));
   vec3 around = mix(bounce, sky, n.y * 0.5 + 0.5) * air;
 
-  vec3 rgb = (base + vShine) * (key * max(facing, 0.0) * lit + around);
+  vec3 rgb = (base + vOwn.x) * (1.0 - metal) * (key * max(mix(facing, 1.0, leaf * 0.35), 0.0) * lit + around);
+  // Through leaves, then on the edges of cloth and fur.
+  rgb += base * vec3(1.25, 1.1, 0.45) * key * leaf * max(0.35 - 0.75 * dot(v, keyDir), 0.0) * (0.35 + 0.65 * lit) * 0.5;
+  rgb += (base + 0.06) * vSurface.w * edge * edge * edge * air * (sky + key * lit * 0.5);
   rgb += (base * 0.7 + 0.12) * rimColor * max(dot(n, rimDir), 0.0) * (0.25 + 0.75 * edge * edge) * air;
+  if (gloss > 0.0) {
+    vec3 r = reflect(-v, n);
+    vec3 f0 = mix(vec3(0.045), base, metal);
+    float spot = facing > 0.0 ? pow(max(dot(n, normalize(keyDir + v)), 0.0), vSurface.y) * (vSurface.y + 8.0) * 0.04 * lit * gloss : 0.0;
+    // A coat reflects the room; below that, only the light and the window are seen, so that a colour stays what it is.
+    vec3 room = mix(bounce * 0.8, sky * 1.3, clamp(r.y * 0.8 + 0.35, 0.0, 1.0)) * smoothstep(0.3, 0.5, gloss)
+              + windowColor * smoothstep(windowEdge.x, windowEdge.y, dot(r, windowDir));
+    vec3 mirror = mix(f0, max(vec3(gloss), f0), pow(edge, 5.0) * 0.9);
+    rgb += f0 * key * spot + mirror * room * (0.35 + 0.65 * air) * (0.35 + 0.65 * gloss) * (1.0 + 0.35 * metal);
+  }
+  rgb += vColor.rgb * vOwn.z;
 
   if (haze.w > 0.0 && eye.w > 0.0) {
     float away = distance(eye.xyz / eye.w, vWorld);

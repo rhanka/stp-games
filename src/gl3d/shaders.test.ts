@@ -28,10 +28,10 @@ it.each(PAIRS)('%s: both shaders are well formed and agree', (_, vertex, fragmen
     for (const [open, close] of ['()', '{}', '[]']) expect(code.split(open).length).toBe(code.split(close).length);
     expect(RESERVED.filter((word) => new RegExp(`\\b${word}\\b`).test(code))).toEqual([]);
     // GLSL ES does not turn an integer into a float.
-    const integers = code.replace(/^#.*|location = \d+|gl_VertexID == \d+|\bint\b[^;]*;[^;]*;|\[\d+\]|== \d+|\(\d+ \* |\* \d+ \+ \d+/gm, '');
+    const integers = code.replace(/^#.*|location = \d+|gl_VertexID == \d+|\bint\b[^;]*;[^;]*;|\[\d+\]|\+ 1\]|kind > 0|== \d+|\(\d+ \* |\* \d+ \+ \d+/gm, '');
     expect(integers.match(/.*(?<![\w.])\d+(?![\w.]).*/g)).toBeNull();
     // A name used only where it is declared is a mistake.
-    for (const [, name] of code.matchAll(/^uniform (?:\w+ )?\w+ (\w+);/gm)) {
+    for (const [, name] of code.matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) {
       expect(code.match(new RegExp(`\\b${name}\\b`, 'g'))!.length, name).toBeGreaterThan(1);
     }
   }

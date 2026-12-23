@@ -140,7 +140,12 @@ input(event) {
   `x`, `y`, `z` is the centre of a shape. Cylinders and cones stand along y: turn a group to lay them down.
 - Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob.
   Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
-- Triangles per shape: box 12, rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
+- The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
+  boxes and pieces of ground stay sharp by themselves.
+- Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
+- Materials: `r3.material('wood', seed)` holds for the shapes that follow in the group, down to its groups. The names and what they are for are
+  in `../../gl3d/materials`. The default, `satin`, only adds a soft highlight. `seed` shifts the grain: make it from the place of the thing.
+  `r3.glow(0.3)` adds light to a thing, for instance for 150 ms when it is hit.
 - Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
   the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the three
   others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
@@ -157,7 +162,7 @@ input(event) {
 - Moving a camera: `follow(x, y, z, dt)` in `update` glides, `moveTo` jumps, `turnTo(yaw, pitch)` turns around the target.
   When `r3.reducedMotion` is true, call `moveTo` with the goal in `render3d`: a camera is part of the view, not of the rules.
 - `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
-- Budget: under 200 draw calls and 50,000 triangles. A scene uses at most 11 draw calls whatever its size, so count triangles
+- Budget: 40 draw calls and 60,000 triangles. A scene uses at most 13 draw calls whatever its size, so count triangles
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
 - A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
