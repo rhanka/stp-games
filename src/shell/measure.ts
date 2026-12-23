@@ -46,9 +46,9 @@ export function createMeasure(): Measure {
     text() {
       const span = pictures.length > 1 ? pictures[pictures.length - 1] - pictures[0] : 0;
       const rate = span > 0 ? `${whole(((pictures.length - 1) * 1000) / span)} images/s` : '– images/s';
-      if (delays.length === 0) return `${rate} · toucher : –`;
+      if (delays.length === 0) return `${rate} · toucher –`;
       const sorted = [...delays].sort((a, b) => a - b);
-      return `${rate} · toucher : ${whole(sorted[sorted.length >> 1])} ms, au pire ${whole(sorted[sorted.length - 1])} ms`;
+      return `${rate} · toucher ${whole(sorted[sorted.length >> 1])} ms (pire ${whole(sorted[sorted.length - 1])})`;
     },
   };
 }
@@ -74,7 +74,7 @@ export function showMeasure(canvas: HTMLElement, place: HTMLElement): { drawn():
         if (now - written < 500) return;
         written = now;
         const { width, height } = canvas as HTMLCanvasElement;
-        line.textContent = `${measure.text()} · ${width} × ${height}`;
+        line.textContent = `${measure.text()} · ${width}×${height}`;
       });
     },
     dispose() {

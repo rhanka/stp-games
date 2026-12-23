@@ -10,6 +10,8 @@ const RAMP = { length: 3.6, high: 0.6, falls: 9 };
 /** The pier goes on after the finish. */
 export const PIER = STREET.length + 6;
 const START = -30;
+/** Of the joints over the road, in metres: a face of the road twists by up to 1.5 centimetres. */
+const LIFT = 0.03;
 const DEPTH = 2.8;
 /** Height of the sea, in the world. */
 export const SEA = placeAt({ x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, STREET.length).y - DEPTH;
@@ -60,7 +62,7 @@ const point = (s: number, d: number, y: number): Vec3 => {
 };
 
 function buildHill(): Mesh {
-  const step = 36;
+  const step = 40;
   const margin = 170;
   const { x, y, z } = STREET.line;
   const [left, right] = [Math.min(...x) - margin, Math.max(...x) + margin];
@@ -87,27 +89,39 @@ function buildHill(): Mesh {
   return sheet(rows);
 }
 
-function buildBlocks(): Block[] {
+function buildBlocks(rows: readonly number[]): Block[] {
   const blocks: Block[] = [];
   const add = (far: number, s: number, d: number, y: number, [width, height, depth]: Vec3, color: Color, turn: Partial<Pick<Block, 'heading' | 'pitch' | 'roll'>> = {}) => {
     const { x, y: up, z, heading, pitch } = placeAt(place, s, d, y);
     blocks.push({ s, far, x, y: up, z, heading, pitch, roll: 0, width, height, depth, color, ...turn });
   };
+  /** Something flat: it lies on the faces of the road, which are straight from one row of points to the next. */
+  const lay = (far: number, s: number, d: number, size: Vec3, color: Color) => {
+    const next = Math.max(1, rows.findIndex((row) => row > s));
+    const [from, to] = [rows[next - 1], rows[next]];
+    const [a, b] = [point(from, d, 0), point(to, d, 0)];
+    const share = (s - from) / (to - from);
+    add(far, s, d, 0, size, color, { pitch: Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])) });
+    const block = blocks[blocks.length - 1];
+    block.x = a[0] + (b[0] - a[0]) * share;
+    block.y = a[1] + (b[1] - a[1]) * share + LIFT - size[1] / 2;
+    block.z = a[2] + (b[2] - a[2]) * share;
+  };
   /** Metres at `d` for each metre of the middle line. */
   const stretch = (s: number, d: number) => 1 - STREET.at(s).bend * d;
 
   // Cobbles: a joint across, then short ones that jump from one row to the next. They are what shows the speed.
-  for (let s = -12, row = 0; s < PIER; s += 3, row++) {
-    add(62, s, 0, -0.02, [HALF * 2, 0.08, 0.13], PAINT.seam);
-    for (let d = row % 2 ? -3.7 : -1.85; d < HALF; d += 3.7) add(38, s + 1.5, d, -0.02, [0.12, 0.08, 3 * stretch(s, d)], PAINT.seam);
+  for (let s = -12, row = 0; s < PIER; s += 2.4, row++) {
+    lay(55, s, 0, [HALF * 2, 0.08, 0.12], PAINT.seam);
+    for (let d = row % 2 ? -4.125 : -2.75; d < HALF; d += 2.75) lay(27, s + 1.2, d, [0.11, 0.08, 2.4 * stretch(s, d)], PAINT.seam);
   }
   for (const side of [-1, 1]) {
     for (let s = -11, i = 0; s < PIER; s += 2.6, i++) {
-      add(90, s, side * (HALF + 0.14), 0.04, [0.32, 0.22, 2.6 * stretch(s, side * HALF) + 0.04], i % 2 ? PAINT.cream : PAINT.tomato);
+      add(90, s, side * (HALF + 0.14), 0.04, [0.32, 0.22, 2.6 * stretch(s, side * HALF) + 0.04], i % 2 ? PAINT.cream : PAINT.red);
     }
     for (let s = -10, i = 0; s < STREET.length; s += 3, i++) {
       // Not two bales alike.
-      add(125, s, side * (HAY + 0.12 * (i % 3)), 0.42, [1.3, 0.95 + 0.14 * ((i * 2) % 3), 3 * stretch(s, side * HAY) - 0.16], PAINT.hay);
+      add(100, s, side * (HAY + 0.12 * (i % 3)), 0.42, [1.3, 0.95 + 0.14 * ((i * 2) % 3), 3 * stretch(s, side * HAY) - 0.16], PAINT.hay);
     }
   }
   // Boards on the outside of the bends: they say from afar to which side it turns.
@@ -121,7 +135,7 @@ function buildBlocks(): Block[] {
     const d = side * 9.2;
     add(150, s, d, 1.75, [2.5, 1.2, 0.1], PAINT.cream, turn);
     for (const half of [-1, 1]) {
-      add(150, s, d - side * 0.09, 1.75 + half * 0.24, [0.95, 0.26, 0.1], PAINT.tomato, { ...turn, roll: half * side * 0.62 });
+      add(150, s, d - side * 0.09, 1.75 + half * 0.24, [0.95, 0.26, 0.1], PAINT.red, { ...turn, roll: half * side * 0.62 });
     }
   }
   for (const { s } of STREET.ramps) {
@@ -138,7 +152,7 @@ function buildBlocks(): Block[] {
     add(110, STREET.length + (i % 2 ? 0.55 : -0.55), -HALF + 0.55 + Math.floor(i / 2) * 1.1, 0.01, [1.1, 0.06, 1.1], (i + Math.floor(i / 2)) % 2 ? PAINT.ink : PAINT.white);
   }
   for (const side of [-1, 1]) add(300, STREET.length, side * 6.3, 2.6, [0.4, 5.4, 0.4], PAINT.cream);
-  add(300, STREET.length, 0, 4.7, [13, 1.1, 0.3], PAINT.tomato);
+  add(300, STREET.length, 0, 4.7, [13, 1.1, 0.3], PAINT.red);
   for (let i = 0; i < 6; i++) add(300, STREET.length - 0.18, -5 + i * 2, 4.7, [1, 1.1, 0.1], PAINT.cream);
   return blocks.sort((a, b) => a.s - b.s);
 }
@@ -155,7 +169,7 @@ export function buildStreet() {
       return [point(s, -8.8 - foot, -24), point(s, -8.8, under), point(s, 8.8, under), point(s, 8.8 + foot, -24)];
     })),
     hill: buildHill(),
-    blocks: buildBlocks(),
+    blocks: buildBlocks(rows),
   };
 }
 

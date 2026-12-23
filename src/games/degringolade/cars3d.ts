@@ -21,7 +21,7 @@ const SPARKS: Readonly<Record<ChargeStage, Color>> = {
 const WHEELS: Readonly<Record<ChargeStage, Color>> = { none: PAINT.ink, low: PAINT.ink, small: PAINT.ink, gold: PAINT.gold, tired: PAINT.pale };
 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; color: Color }
-const MOST_BITS = 36;
+const MOST_BITS = 28;
 
 export interface Pose {
   lean: number;
@@ -91,7 +91,7 @@ export function stepPose(pose: Pose, car: Car, events: readonly RaceEvent[], pul
   // Two springs: the body leans out of the bend, and squashes.
   const goal = clamp(car.turning * car.vs * 0.0042, -0.14, 0.14) + car.slide * 0.05;
   pose.leaning += ((goal - pose.lean) * 210 - pose.leaning * 15) * dt;
-  pose.lean = clamp(pose.lean + pose.leaning * dt, -0.35, 0.35);
+  pose.lean = clamp(pose.lean + pose.leaning * dt, -0.26, 0.26);
   pose.growing += ((1 - pose.tall) * 330 - pose.growing * 17) * dt;
   pose.tall = clamp(pose.tall + pose.growing * dt, 0.62, 1.3);
 
@@ -131,9 +131,12 @@ export function drawCar(r3: Renderer3D, car: Car, pose: Pose): void {
     if (i < 2) r3.rotateY(-pose.steer);
     r3.rotateX(-pose.wheel);
     r3.rotateZ(Math.PI / 2);
-    if (stage === 'gold') r3.glow(0.55);
+    if (stage === 'gold') {
+      r3.glow(0.2);
+      r3.scale(1.2);
+    }
     r3.mesh(wheelMesh(), 0, 0, 0, wheel);
-    r3.box(0, 0, 0, 0.12, 0.28, 0.46, stage === 'gold' ? PAINT.white : PAINT.cream, 0); // a spoke shows that it turns
+    r3.box(0, 0, 0, 0.12, 0.28, 0.46, stage === 'gold' ? PAINT.red : PAINT.cream, 0); // a spoke shows that it turns
     r3.pop();
   });
 
@@ -156,13 +159,13 @@ export function drawCar(r3: Renderer3D, car: Car, pose: Pose): void {
   if (car.boost > 0 && !calm) {
     const gold = pose.strength === 1;
     const long = (gold ? 0.7 + 0.35 * car.flame : 0.55) * (0.75 + 0.25 * Math.sin(pose.clock * 70)) * Math.min(1, car.boost * 3);
-    r3.glow(0.7);
+    r3.glow(0.25);
     for (const side of [-0.42, 0.42]) {
       r3.push();
       r3.translate(side, 0.2, 1.18 + long / 2);
       r3.rotateZ(Math.PI / 4);
       r3.box(0, 0, 0, 0.26, 0.26, long, gold ? PAINT.gold : PAINT.cream, 0);
-      r3.box(0, 0, long * 0.35, 0.16, 0.16, long, gold ? PAINT.tomato : PAINT.sand, 0);
+      r3.box(0, 0, long * 0.35, 0.16, 0.16, long, gold ? PAINT.red : PAINT.sand, 0);
       r3.pop();
     }
   }
@@ -170,7 +173,7 @@ export function drawCar(r3: Renderer3D, car: Car, pose: Pose): void {
 
   if (calm) return;
   r3.push();
-  r3.glow(0.4);
+  r3.glow(0.2);
   for (const { x: bx, y: by, z: bz, size, life, color } of pose.bits) {
     const now = size * Math.min(1, life * 6);
     r3.box(bx, by, bz, now, now, now, color, 0);

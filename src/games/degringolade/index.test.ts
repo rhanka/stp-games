@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, darkTestTheme, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
-import { shade } from '../../gl3d/moods';
-import { FETE } from '../../gl3d/moods';
+import { transformPoint } from '../../gl3d/matrix';
+import { FETE, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
 import game, { DESCENTS } from './index';
 import { PAINT } from './kit';
 import { createRace, type Race, step } from './rules';
@@ -49,11 +50,11 @@ describe('five descents', () => {
       round.render(r);
       return r.calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : []));
     };
-    expect(written()).toEqual(['1 / 5', '0,0 s', fr.touch]);
+    expect(written()).toEqual(['1 / 5', '0,0\u00a0s', fr.touch]);
     for (let i = 1; i <= DESCENTS; i++) {
       expect(round.outcome.value).toBeNull();
       descend(round);
-      expect(round.status.value).toMatch(/^Arrivée en \d\d,\d s\.$/);
+      expect(round.status.value).toMatch(/^Arrivée en \d\d,\d\ss\.$/);
       round.input(point('up', 168));
       // The end of a gesture does not start the next one.
       round.input(point('down', 168));
@@ -65,11 +66,27 @@ describe('five descents', () => {
     }
     const { result, message } = round.outcome.value!;
     expect(result).toBe('finished');
-    const times = message.match(/\d+,\d(?= s)/g)!.map((time) => Number(time.replace(',', '.')));
+    const times = message.match(/\d+,\d(?=\ss)/g)!.map((time) => Number(time.replace(',', '.')));
     expect(times).toHaveLength(DESCENTS);
     // The hand of the model, through the real pointer: rounding a pull to one percent costs less than a second.
     for (const time of times) expect(Math.abs(time - expected)).toBeLessThan(1);
-    expect(written().filter((text) => / s$/.test(text))).toHaveLength(DESCENTS);
+    expect(written().filter((text) => /\ss$/.test(text))).toHaveLength(DESCENTS);
+  });
+
+  it('shows the car afloat under the table after the finish', () => {
+    const round = open();
+    descend(round);
+    advance(round, 2);
+    const r3 = new RecordingRenderer3D(meta.view).record(round);
+    const [{ projection, view }] = r3.camera!.views;
+    const tub = r3.shapes('roundedBox')[0].position;
+    const seen: MutableVec3 = [0, 0, 0];
+    transformPoint(seen, view, ...tub);
+    expect(transformPoint(seen, projection, ...seen)).toBeGreaterThan(0);
+    expect(Math.abs(seen[0])).toBeLessThan(0.9);
+    const down = 0.5 - seen[1] / 2;
+    expect(down).toBeGreaterThan(0.62);
+    expect(down).toBeLessThan(0.95);
   });
 
   it('is played to the end with the keys', () => {
@@ -149,8 +166,8 @@ describe('the picture', () => {
     for (const lit of [1, 0]) {
       const seen = (color: (typeof PAINT)['road']) => shade(FETE, [0, 1, 0], color, { lit, air: lit ? 1 : 0.8, material: 'matte' });
       expect(contrast(seen(PAINT.road), seen(PAINT.seam))).toBeGreaterThan(1.15);
-      expect(contrast(seen(PAINT.road), seen(PAINT.tomato))).toBeGreaterThan(1.4);
-      expect(contrast(seen(PAINT.cream), seen(PAINT.tomato))).toBeGreaterThan(1.9);
+      expect(contrast(seen(PAINT.road), seen(PAINT.red))).toBeGreaterThan(1.6);
+      expect(contrast(seen(PAINT.cream), seen(PAINT.red))).toBeGreaterThan(2);
       expect(contrast(seen(PAINT.road), seen(PAINT.ink))).toBeGreaterThan(4.5);
     }
   });

@@ -7,7 +7,8 @@ const paint = (code: number): Color => [(code >> 16) / 255, ((code >> 8) & 255) 
 export const PAINT = {
   ink: paint(0x2b1a4f), cream: paint(0xfff4dc), white: paint(0xffffff), tomato: paint(0xff4a3d), orange: paint(0xff8a1f),
   lemon: paint(0xffd12e), gold: paint(0xffc23d), pale: paint(0xd9d3e6), mint: paint(0x14c7b0), azure: paint(0x2e9bff),
-  road: paint(0xf8bb7a), seam: paint(0xe39a5a), sand: paint(0xffdca4), hay: paint(0xffc832), grass: paint(0x8fd45c), sea: paint(0x1fb0e6),
+  /** For large faces in full sun, which the light makes much paler. */
+  red: paint(0xd41f14), road: paint(0xf0ad68), seam: paint(0xcf7f42), sand: paint(0xffdca4), hay: paint(0xffc832), grass: paint(0x74bf4a), sea: paint(0x1fb0e6),
 } satisfies Record<string, Color>;
 
 let wheel: Mesh | null = null;

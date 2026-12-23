@@ -19,7 +19,9 @@ export function drawRing(r: Renderer, { x, y, pull }: NonNullable<Wheel['ring']>
   const { px } = THUMB;
   const gold = stage === 'gold';
   const color = RING[stage];
-  r.circle(x, y, px + 1.5, SHADE, { stroke: 7 });
+  // Gold and the road are as light as each other: the dark edge is what makes the golden moment jump out.
+  if (gold) r.circle(x, y, px + 10, PAINT.ink, { stroke: 24 });
+  else r.circle(x, y, px + 1.5, SHADE, { stroke: 7 });
   r.circle(x, y, px, withAlpha(color, stage === 'none' ? 0.6 : 0.5), { stroke: 4 });
   if (stage === 'none') {
     for (const side of [-1, 1]) r.line(x + side * THUMB.notch * px, y - 9, x + side * THUMB.notch * px, y + 9, 3, RING.none);
@@ -32,10 +34,10 @@ export function drawRing(r: Renderer, { x, y, pull }: NonNullable<Wheel['ring']>
     for (let i = 0; i < count; i++) {
       r.line(x + Math.cos(at(i)) * (px - 2), y + Math.sin(at(i)) * (px - 2), x + Math.cos(at(i + 1)) * (px - 2), y + Math.sin(at(i + 1)) * (px - 2), width, color);
     }
-    if (gold) r.circle(x, y, px + 9, PAINT.white, { stroke: 3 });
+    if (gold) r.circle(x, y, px + 8, PAINT.white, { stroke: 3 });
   }
   const knob = Math.max(-px, Math.min(px, pull));
-  r.circle(x + knob, y, 25, SHADE);
+  r.circle(x + knob, y, 26, gold ? PAINT.ink : SHADE);
   r.circle(x + knob, y, 23, gold ? PAINT.gold : withAlpha(PAINT.white, 0.85));
   r.circle(x + knob, y, 23, PAINT.ink, { stroke: 2.5 });
 }
@@ -53,22 +55,22 @@ const ROW = 30;
 export function drawTable(r: Renderer, texts: Texts, times: readonly number[], action: string | null): void {
   const { theme } = r;
   const width = 236;
-  const height = 58 + times.length * ROW + (action ? 58 : 14);
+  const height = 58 + times.length * ROW + (action ? 66 : 14);
   const left = (VIEW.width - width) / 2;
   const top = Math.max(50, VIEW.height * 0.4 - height / 2);
-  const best = Math.min(...times);
+  const best = times.indexOf(Math.min(...times));
   r.rect(left, top, width, height, theme.raised, { radius: 20 });
   r.rect(left, top, width, height, theme.borderStrong, { radius: 20, stroke: 1.5 });
   r.text(texts.times, VIEW.width / 2, top + 28, 20, theme.text, { weight: 'bold' });
   times.forEach((time, i) => {
     const y = top + 48 + (i + 0.5) * ROW;
-    const first = time === best && times.length > 1;
+    const first = i === best && times.length > 1;
     if (first) r.rect(left + 14, y - ROW / 2 + 1, width - 28, ROW - 2, theme.accent, { radius: 10 });
     const ink = first ? theme.accentText : theme.text;
     r.text(texts.descent(i + 1), left + 34, y, 18, ink, { align: 'left' });
     r.text(texts.seconds(time), left + width - 34, y, 21, ink, { align: 'right', weight: 'bold' });
   });
-  if (action) drawAction(r, action, top + height - 30);
+  if (action) drawAction(r, action, top + height - 36);
 }
 
 /** A touch anywhere does it: this only says so. */

@@ -33,7 +33,7 @@ const meta: GameMeta = {
 
 export const DESCENTS = 5;
 /** Seconds after the finish: a touch before the first one is the end of a gesture, and the round ends by itself after the last. */
-const PAUSE = { touch: 0.8, end: 2.6 };
+const PAUSE = { touch: 0.9, end: 2.6 };
 const LOOK: SceneLook = { mood: FETE, whole: true, shadow: [...PAINT.ink.slice(0, 3), 0.3] as unknown as SceneLook['shadow'] };
 
 /** A short knock in the hand, where the device can: it says the notch and the golden moment without a look at the ring. */
@@ -48,6 +48,7 @@ function flyOff(car: Car, dt: number): void {
   if (car.s < PIER) return;
   const floating = SEA - 0.25 - ground;
   car.vy -= 15 * dt;
+  car.vs *= 1 - 2.2 * dt; // it falls where the eye can see it
   car.y += car.vy * dt;
   if (car.y > floating) return;
   car.y = floating;
@@ -143,18 +144,19 @@ function create(ctx: GameContext): GameInstance {
           outcome.value = { result: 'finished', message: texts.outcome(seconds, times[0] - Math.min(...times)) };
         }
       }
-      // The eye stays on the pier.
-      followCar(eye, phase === 'arrived' ? { ...car, s: Math.min(car.s, STREET.length + 4), y: Math.max(0, car.y) } : car, phase === 'ready' ? 0 : dt);
+      // The eye goes to the end of the pier, over the car that floats.
+      followCar(eye, phase === 'arrived' ? { ...car, s: Math.min(car.s, STREET.length + 13), y: Math.max(0, car.y) } : car, phase === 'ready' ? 0 : dt);
     },
     render(r) {
       const ring = wheel.ring;
-      if (phase === 'arrived') {
-        drawTable(r, texts, times, times.length < DESCENTS && since > PAUSE.touch ? texts.touch : null);
+      if (phase === 'arrived' && since > PAUSE.touch) {
+        drawTable(r, texts, times, times.length < DESCENTS ? texts.touch : null);
         return;
       }
-      drawPlace(r, texts, times.length + 1, DESCENTS, race.time);
-      if (phase === 'ready') drawAction(r, texts.touch, VIEW.height * 0.72);
-      else if (ring) drawRing(r, ring, car);
+      // First the car leaves the pier, then the table comes.
+      drawPlace(r, texts, times.length + (phase === 'arrived' ? 0 : 1), DESCENTS, race.time);
+      if (phase === 'ready') drawAction(r, texts.touch, VIEW.height * 0.9);
+      else if (ring && phase === 'rolling') drawRing(r, ring, car);
     },
     render3d(r3) {
       camera.look(eye, r3.reducedMotion);

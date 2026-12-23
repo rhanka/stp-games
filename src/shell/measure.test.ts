@@ -7,7 +7,7 @@ it('is asked for in the address only', () => {
 
 it('counts from the first touch of a picture to the next picture of the browser, and the pictures of a second', () => {
   const measure = createMeasure();
-  expect(measure.text()).toBe('– images/s · toucher : –');
+  expect(measure.text()).toBe('– images/s · toucher –');
   for (let i = 0; i <= 60; i++) {
     const at = i * 20;
     measure.shown(at);
@@ -17,7 +17,7 @@ it('counts from the first touch of a picture to the next picture of the browser,
     }
     measure.drawn();
   }
-  expect(measure.text()).toBe('50 images/s · toucher : 29 ms, au pire 29 ms');
+  expect(measure.text()).toBe('50 images/s · toucher 29 ms (pire 29)');
   // After a pause it starts again.
   measure.shown(9000);
   measure.shown(9010);
@@ -31,5 +31,5 @@ it('gives the middle one and the worst one', () => {
     measure.drawn();
     measure.shown(i * 1000 + delay);
   });
-  expect(measure.text()).toMatch(/toucher : 20 ms, au pire 80 ms$/);
+  expect(measure.text()).toMatch(/toucher 20 ms \(pire 80\)$/);
 });
