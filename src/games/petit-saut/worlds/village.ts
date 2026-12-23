@@ -123,25 +123,17 @@ const sled = (size: number, kind: 1 | 2 | 3): Prop => {
   };
 };
 
-const floe = (size: number): Prop => ({
-  shade: [size, 0.76, 0.1],
-  soft: [
-    ['box', 'i', 0, 0.04, 0, size, 0.24, 0.84],
-    ['box', 'w', -0.02, 0.19, -0.01, size - 0.08, 0.12, 0.76, 0.06],
-    ['box', 'W', size * 0.24, 0.245, 0.12, size * 0.26, 0.02, 0.2], ['box', 'W', -size * 0.26, 0.245, -0.14, size * 0.2, 0.02, 0.16],
-  ],
-  cubes: [
-    long(0, 2, size, `
-      wwwwwwwwwwww
-      iiiiiiiiiiii`),
-    long(3, 3, size, `
-      .wwwwwwwwww.
-      .iiiiiiiiii.`),
-    long(1, 1, size, `
-      ..WW....WWW.
-      ............`),
-  ],
-});
+const floe = (size: number): Prop => cubed([size, 0.76, 0.1], [
+  long(0, 2, size, `
+    wwwwwwwwwwww
+    iiiiiiiiiiii`),
+  long(3, 3, size, `
+    .wwwwwwwwww.
+    .iiiiiiiiii.`),
+  long(1, 1, size, `
+    ..WW....WWW.
+    ............`),
+], 0);
 
 const fir: Prop = {
   shade: [0.84, 0.76, 0.9],
@@ -220,49 +212,41 @@ const woodpile = cubed([0.86, 0.66, 0.5], [
     .......`],
 ], 0);
 
-const well: Prop = {
-  shade: [0.8, 0.74, 0.8],
-  soft: [
-    ['can', 's', 0, 0.17, 0, 0.35, 0.34], ['can', 't', 0, 0.35, 0, 0.36, 0.06], ['can', 'n', 0, 0.375, 0, 0.26, 0.03],
-    ['box', 'd', -0.3, 0.55, 0, 0.07, 0.5, 0.07], ['box', 'd', 0.3, 0.55, 0, 0.07, 0.5, 0.07],
-    ['box', 'r', 0, 0.82, 0, 0.86, 0.12, 0.5, 0.05], ['box', 'w', 0, 0.9, -0.03, 0.8, 0.12, 0.4, 0.06],
-  ],
-  cubes: [
-    [0, 2, `
-      ttttttt
-      sssssss
-      sssssss`],
-    [3, 3, `
-      .ttttt.
-      .sstss.
-      .tssst.`],
-    [0, 1, `
-      ..nnn..
-      .......
-      .......`],
-    [0, 0, `
-      d.....d
-      d.....d
-      .......
-      .......
-      .......`],
-    [0, 2, `
-      rrrrrrr
-      .......
-      .......
-      .......
-      .......
-      .......`],
-    [0, 1, `
-      .wwwww.
-      wwwwwww
-      .......
-      .......
-      .......
-      .......
-      .......`],
-  ],
-};
+const well = cubed([0.8, 0.74, 0.8], [
+  [0, 2, `
+    ttttttt
+    sssssss
+    sssssss`],
+  [3, 3, `
+    .ttttt.
+    .sstss.
+    .tssst.`],
+  [0, 1, `
+    ..nnn..
+    .......
+    .......`],
+  [0, 0, `
+    d.....d
+    d.....d
+    .......
+    .......
+    .......`],
+  [0, 2, `
+    rrrrrrr
+    .......
+    .......
+    .......
+    .......
+    .......`],
+  [0, 1, `
+    .wwwww.
+    wwwwwww
+    .......
+    .......
+    .......
+    .......
+    .......`],
+], 0);
 
 const lamp: Prop = { ...cubed([0.34, 0.34, 1.1], [
   [0, 0, `
