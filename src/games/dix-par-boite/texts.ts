@@ -37,6 +37,7 @@ export interface Texts {
   hintOpen: string;
   /** What is on the counter, in tens and ones: short enough to be read with the sentence of the moment. Then the box to open, when marbles are missing. */
   counted: (n: number, opens: boolean) => string;
+  undo: string;
   one: string;
   five: string;
   pack: string;
@@ -79,7 +80,7 @@ export const fr: Texts = {
     'Mets sur le comptoir le nombre demandé, puis donne.',
     'Il manque des billes seules ? Ouvre une boîte. Le plateau est plein ? Range dix billes.',
     'Chaque commande vaut une étoile, tant que le jeu ne compte pas les billes pour toi.',
-    ['', 'Au clavier : flèches et Entrée pour choisir, Retour arrière pour reprendre.'],
+    ['', 'Au clavier : flèches et Entrée pour choisir, Retour arrière pour annuler.'],
   ],
   optionLevel: 'Nombres',
   levels: { 20: 'Jusqu’à 20', 50: 'Jusqu’à 50', 100: 'Jusqu’à 100' },
@@ -103,11 +104,12 @@ export const fr: Texts = {
   fewMarbles: 'Pas assez de billes seules ici.',
   trayFull: 'Plateau plein : range 10 billes.',
   counterFull: 'Le comptoir est plein de billes.',
-  takenBack: 'Repris. Et maintenant ?',
+  takenBack: 'Annulé. Et maintenant ?',
   delivery: (n) => `Livraison : ${n} billes de plus.`,
   waiting: 'La livraison attend : range 10 billes.',
   hintOpen: 'Pas assez de billes seules ? Une boîte peut s’ouvrir.',
   counted: (n, opens) => `Comptoir : ${both([frTens(Math.floor(n / 10)), frOnes(n % 10)], ', ')}.${opens ? ' Une boîte peut s’ouvrir.' : ''}`,
+  undo: 'Annuler',
   one: '1 bille',
   five: '5 billes',
   pack: 'Ranger 10',
@@ -138,7 +140,7 @@ export const en: Texts = {
     'Put the number asked for on the counter, then give.',
     'Not enough loose marbles? Open a box. The tray is full? Pack ten marbles.',
     'Each order is worth a star, as long as the game does not count the marbles for you.',
-    ['', 'Keyboard: arrows and Enter to choose, Backspace to take back.'],
+    ['', 'Keyboard: arrows and Enter to choose, Backspace to undo.'],
   ],
   optionLevel: 'Numbers',
   levels: { 20: 'Up to 20', 50: 'Up to 50', 100: 'Up to 100' },
@@ -162,11 +164,12 @@ export const en: Texts = {
   fewMarbles: 'Not enough loose marbles here.',
   trayFull: 'The tray is full: pack ten marbles.',
   counterFull: 'The counter is full of marbles.',
-  takenBack: 'Taken back. What now?',
+  takenBack: 'Undone. What now?',
   delivery: (n) => `Delivery: ${n} more marbles.`,
   waiting: 'The delivery waits: pack ten marbles.',
   hintOpen: 'Not enough loose marbles? A box can be opened.',
   counted: (n, opens) => `Counter: ${both([enTens(Math.floor(n / 10)), enOnes(n % 10)], ', ')}.${opens ? ' A box can be opened.' : ''}`,
+  undo: 'Undo',
   one: '1 marble',
   five: '5 marbles',
   pack: 'Pack 10',

@@ -5,7 +5,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, fre
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module, { STUCK } from './index';
-import { AREAS, BUBBLE, BUTTONS, type Target, VIEW } from './layout';
+import { AREAS, BUBBLE, BUTTONS, type Target, VIEW, WAYS } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
 import { en, fr } from './texts';
 
@@ -64,19 +64,20 @@ describe('a full day', () => {
   it.each(NAMES)('ends at level %s by keyboard alone', (level) => {
     const seed = 5;
     const game = create({ niveau: level }, seed);
-    const rows: Target[][] = [['boxes', 'loose'], ['pile', 'one', 'five'], ['pack', 'open', 'give']];
     press(game, 'left'); // shows the outline on the pile
-    let [row, column] = [1, 0];
+    let at: Target = 'pile';
     const go = (target: Target) => {
-      const to = rows.findIndex((names) => names.includes(target));
-      while (row !== to) {
-        press(game, to > row ? 'down' : 'up');
-        row += to > row ? 1 : -1;
+      const paths = [{ to: at, keys: [] as Parameters<typeof press>[1][] }];
+      for (const { to, keys } of paths) {
+        if (to === target) {
+          for (const key of keys) press(game, key);
+          // The shortest way to anything is short.
+          expect(keys.length).toBeLessThanOrEqual(3);
+          break;
+        }
+        for (const key of ['up', 'down', 'left', 'right'] as const) paths.push({ to: WAYS[to][key], keys: [...keys, key] });
       }
-      while (rows[row][column] !== target) {
-        press(game, 'right');
-        column = (column + 1) % rows[row].length;
-      }
+      at = target;
       press(game, 'primary');
     };
     let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
@@ -210,6 +211,54 @@ describe('mistakes', () => {
     touch(game, 'give');
     expect(game.status.value).toBe(fr.order);
   });
+
+  it('takes any move back with "Annuler", five marbles at once, a box packed or opened too, and is pale when nothing is left', () => {
+    const game = create({ niveau: '50', vue: '2d' }, 1, '28,14,0,0');
+    const things = () => {
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      // The words of a pale button are paler.
+      const undo = r.calls.find((call) => call.method === 'text' && call.args[0] === 'Annuler')!;
+      return JSON.stringify([r.calls.filter(({ method }) => method === 'circle'), undo.args[4]]);
+    };
+    const seen = [things()];
+    const moves: Target[] = ['open', 'five', 'pack', 'pile', 'one'];
+    for (const move of moves) {
+      touch(game, move);
+      advance(game, 2);
+      seen.push(things());
+    }
+    expect(new Set(seen).size).toBe(moves.length + 1);
+    for (let left = moves.length - 1; left >= 0; left--) {
+      if (left % 2) press(game, 'secondary');
+      else touch(game, 'undo');
+      expect(game.status.value).toBe(fr.takenBack);
+      advance(game, 2);
+      // The outline of the keyboard is made of lines, not of circles.
+      expect(things()).toBe(seen[left]);
+    }
+    touch(game, 'undo');
+    expect(game.status.value).toBe(fr.order);
+    expect(things()).toBe(seen[0]);
+  });
+
+  it('keeps "Annuler" right after marbles touched on the counter, and has nothing to take back once a customer is served', () => {
+    const game = create({ niveau: '50' }, 1, '28,14,0,0');
+    touch(game, 'five', 'loose', 'undo', 'undo', 'undo', 'undo', 'give');
+    expect(game.status.value).toBe(fr.order); // the counter is empty
+    touch(game, 'undo');
+    expect(game.status.value).toBe(fr.order);
+    // A box packed at nineteen, then a marble given before comes back: no room to open that box again.
+    const full = create({ niveau: '50' }, 1, '30,14,0,0');
+    touch(full, 'open', 'one', 'open', 'pack', 'loose', 'undo');
+    expect(full.status.value).toBe(fr.trayFull);
+    const served = create({ niveau: '50' }, 1, '35,14,0,0');
+    touch(served, 'pile', 'one', 'one', 'one', 'one', 'give');
+    advance(served, 5);
+    touch(served, 'undo');
+    expect(served.status.value).toBe(fr.order);
+    expect(said(served)).toContain('Annuler');
+  });
 });
 
 it('says what the arrows of the keyboard point at, never how many, and nothing of it to a finger', () => {
@@ -325,9 +374,9 @@ it('completes the tutorial by touch and by keyboard', () => {
   press(second, 'right');
   press(second, 'primary');
   const third = at(2);
-  for (const key of ['down', 'down', 'left', 'primary'] as const) press(third, key);
+  for (const key of ['down', 'down', 'down', 'left', 'primary'] as const) press(third, key);
   const fourth = at(3);
-  for (const key of ['down', 'down', 'right', 'primary'] as const) press(fourth, key);
+  for (const key of ['down', 'down', 'down', 'right', 'primary'] as const) press(fourth, key);
   expect(done).toEqual(['box', 'count', 'give', 'open']);
   const fives = at(1);
   touch(fives, 'five'); // 16 marbles are not the 12 asked for
@@ -390,7 +439,7 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const mixes = [...Array.from({ length: 100 }, (_, i) => stockOf(i + 1))];
     const statuses = [
-      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
+      t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.undo, t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
       t.reversed(62, 26), t.reversed(1, 10), t.reversed(2, 20), t.reversed(5, 50), t.other(109, 100), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
       t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 8, loose: 19 }, 99), t.otherWay({ boxes: 9, loose: 10 }, 100), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];

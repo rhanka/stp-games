@@ -183,6 +183,12 @@ export function open(state: State): State | null {
   return boxes === 0 || loose + BOX > TRAY ? null : { ...moved(state, { boxes: boxes - 1, loose: loose + BOX }), exchanges: state.exchanges + 1 };
 }
 
+/** The state before a box was packed or opened. Null when the tray has no room any more, or too few marbles. */
+export function undoExchange(state: State, what: 'pack' | 'open'): State | null {
+  const before = (what === 'pack' ? open : pack)(state);
+  return before && { ...before, exchanges: state.exchanges - 1 };
+}
+
 export function put(state: State, count: 10 | 5 | 1): State | null {
   const { stock: { boxes, loose }, counter } = state;
   if (orderOf(state) === null) return null;
