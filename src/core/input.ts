@@ -138,6 +138,8 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     const direction = action !== 'primary' && action !== 'secondary' ? action : undefined;
     const key = hasView() ? (event.shiftKey && fingers === 1 ? direction : VIEW_KEYS[event.code]) : undefined;
     if (!(key ?? action) || !isActive() || event.ctrlKey || event.metaKey || event.altKey) return;
+    // A panel moves its own focus.
+    if (event.target instanceof Element && event.target.closest('[data-own-keys]')) return;
     // A focused control of the page keeps its own keys.
     const control = event.target instanceof Element && event.target.closest('button, a, input, select, textarea');
     if (control && (action === 'primary' || !control.matches('button, a'))) return;

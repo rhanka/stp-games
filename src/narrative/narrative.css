@@ -1,0 +1,1138 @@
+/*
+ * The panel of a narrative game. The picture is the page: the texts lie on dark glass, the same by day and in the evening, so that every
+ * scene keeps its own light. Upright, the picture is at the top and the panel under it. Flat, the picture fills the screen.
+ */
+
+.play-told {
+  --n-ink: #f6ecda;
+  --n-soft: #cfc3ad;
+  --n-lamp: #f3bd62;
+  --n-glass: rgb(11 16 26 / .84);
+  --n-solid: rgb(17 24 38 / .996); /* A sheet that hides all makes some browsers leave out the wrong part of the picture. */
+  --n-raised: #1f2939;
+  --n-line: rgb(255 232 190 / .24);
+  background: #0b101a;
+  color: var(--n-ink);
+}
+
+.play-told .play-ground {
+  display: none;
+}
+
+.play-told .play-body {
+  isolation: isolate;
+  gap: 0;
+  padding: 0;
+  overflow: clip; /* the focus never scrolls the picture */
+}
+
+.play-told .play-bar {
+  position: absolute;
+  inset: max(.5rem, env(safe-area-inset-top)) max(.625rem, env(safe-area-inset-right)) auto max(.625rem, env(safe-area-inset-left));
+  z-index: 3;
+}
+
+.play-told .stage {
+  flex: none;
+  width: 100%;
+  height: min(66.67vw, 46dvh);
+}
+
+/* On a screen held flat, the place and the clock are at the side, under the pause: the middle belongs to the picture. */
+.play.play-told .play-body:not(.play-lesson):has(.stage-wide) .play-bar {
+  inset: max(.5rem, env(safe-area-inset-top)) max(.625rem, env(safe-area-inset-right)) auto max(.625rem, env(safe-area-inset-left));
+  padding: 0;
+}
+
+@media (min-height: 27.01em) {
+  .play.play-told .play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+    top: 3.75rem;
+  }
+}
+
+@media (max-height: 27em) {
+  .play.play-told .play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+    position: static;
+  }
+}
+
+/* The picture ends where the panel begins. */
+.play-told .stage.stage-solid canvas {
+  position: absolute;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.play-told .stage {
+  position: relative;
+}
+
+.play-told .board {
+  position: absolute;
+}
+
+.play-told .stage-message,
+.play-told .stage-controls {
+  display: none;
+}
+
+/* The panel */
+
+.n-panel {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  font: 400 1.125rem/1.5 var(--st-font-sans);
+}
+
+.n-panel :is(p, h2, h3, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+
+.n-panel :is(ul, ol) {
+  list-style: none;
+}
+
+.n-panel button {
+  min-height: 2.75rem;
+  border: 1px solid var(--n-line);
+  border-radius: .625rem;
+  background: var(--n-raised);
+  color: var(--n-ink);
+  font: 600 1rem/1.25 var(--st-font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.n-panel :focus-visible {
+  outline: 3px solid var(--n-lamp);
+  outline-offset: 2px;
+}
+
+.n-sheet:focus {
+  outline: none;
+}
+
+.n-icon {
+  flex: none;
+  width: 1.625rem;
+  height: 1.625rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.n-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .75rem;
+  min-height: 0;
+  padding: .75rem 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.n-told h2 {
+  display: none;
+}
+
+.n-words {
+  display: grid;
+  gap: .375rem;
+  max-width: 34rem;
+}
+
+.n-goal {
+  display: none;
+  color: var(--n-soft);
+  font-size: .9375rem;
+}
+
+.n-is-scene .n-goal {
+  display: block;
+  margin-top: .375rem;
+}
+
+.n-panel .n-gained {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  width: fit-content;
+  margin-top: .25rem;
+  padding: .375rem .875rem .375rem .625rem;
+  border-left: 3px solid var(--n-lamp);
+  background: rgb(243 189 98 / .14);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.n-gained small,
+.n-panel li > small,
+.n-order small,
+.n-pieces small {
+  display: block;
+  color: var(--n-soft);
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
+.n-cost {
+  color: var(--n-lamp);
+  font-weight: 700;
+}
+
+.n-spots,
+.n-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: .5rem;
+}
+
+.n-panel .n-step {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  height: 100%;
+  padding: .375rem .75rem;
+  text-align: start;
+}
+
+.n-dot {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--n-lamp);
+}
+
+.n-done .n-dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--n-soft);
+}
+
+.n-done .n-label,
+.n-locked .n-label {
+  color: var(--n-soft);
+}
+
+.n-locked .n-dot {
+  border-radius: 1px;
+  background: var(--n-soft);
+}
+
+.n-panel .n-waits {
+  border-color: var(--n-lamp);
+  box-shadow: 0 0 0 2px var(--n-lamp);
+}
+
+.n-foot {
+  display: grid;
+  flex: none;
+  gap: .375rem;
+  padding: .5rem .75rem max(.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--n-line);
+  background: var(--n-solid);
+}
+
+.n-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .375rem;
+}
+
+.n-panel .n-place {
+  flex: 1 0 auto;
+  padding: .25rem .625rem;
+  border-color: transparent;
+  background: none;
+  color: var(--n-soft);
+  font-size: .9375rem;
+  white-space: nowrap;
+}
+
+.n-panel .n-place[aria-current] {
+  border-radius: .25rem .25rem 0 0;
+  border-bottom: 3px solid var(--n-lamp);
+  color: var(--n-ink);
+}
+
+.n-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.n-bag {
+  position: static;
+  display: flex;
+  gap: .375rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.n-panel .n-empty {
+  color: var(--n-soft);
+  font-size: .9375rem;
+}
+
+.n-panel .n-thing {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  width: 5rem;
+  min-height: 3.5rem;
+  padding: .25rem;
+  font-size: .75rem;
+  line-height: 1.1;
+}
+
+.n-panel .n-thing[aria-pressed="true"] {
+  border-color: var(--n-lamp);
+  background: #4a3718;
+  box-shadow: 0 0 0 2px var(--n-lamp);
+}
+
+/* What is in the hand, over the foot. */
+/* On an upright screen, over the text of the place: the buttons that wait for the thing stay free. */
+.n-panel .n-hand {
+  position: fixed;
+  top: calc(min(66.67vw, 46dvh) + .5rem);
+  right: .75rem;
+  left: .75rem;
+  padding: .5rem .875rem;
+  border: 1px solid var(--n-lamp);
+  border-radius: .625rem;
+  background: var(--n-solid);
+  font-size: 1rem;
+  line-height: 1.35;
+  pointer-events: none; /* what is under it can still be touched */
+}
+
+.n-holding .n-told {
+  min-height: 8.5rem;
+}
+
+.n-foot {
+  position: relative;
+}
+
+.n-tools {
+  display: flex;
+  flex: none;
+  gap: .375rem;
+}
+
+.n-panel .n-tool {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: .25rem .5rem;
+  font-size: .8125rem;
+}
+
+.n-tool b {
+  color: var(--n-lamp);
+}
+
+.n-panel .n-penalty {
+  position: fixed;
+  top: 4.75rem;
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
+  padding: .375rem 1.25rem;
+  border: 2px solid var(--n-lamp);
+  border-radius: 2rem;
+  background: #2b1510;
+  color: #ffd9a0;
+  font: 800 1.5rem/1.5 var(--st-font-sans);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Sheets */
+
+.n-panel .n-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  min-height: 3rem;
+  padding: .5rem 1.25rem;
+}
+
+.n-panel .n-main {
+  border-color: var(--n-lamp);
+  background: var(--n-lamp);
+  color: #231704;
+}
+
+.n-panel button:disabled,
+.n-panel button[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
+
+.n-button em {
+  padding-left: .75rem;
+  border-left: 1px solid currentcolor;
+  font-style: normal;
+}
+
+.n-sheet {
+  position: fixed;
+  inset: max(0px, min(66.67vw, 46dvh, 100dvh - 35rem)) 0 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: .875rem;
+  padding: .75rem 1rem max(1rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--n-lamp);
+  background: var(--n-solid);
+  box-shadow: 0 -1rem 3rem rgb(0 0 0 / .6);
+}
+
+.n-sheet header,
+.n-sheet footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* What does not fit scrolls: nothing is squeezed. */
+.n-sheet > * {
+  flex-shrink: 0;
+}
+
+/* Its name and its cross stay in sight while the rest scrolls. */
+.n-sheet header {
+  position: sticky;
+  top: -.75rem;
+  z-index: 1;
+  margin: -.75rem -1rem 0;
+  padding: .75rem 1rem .25rem;
+  background: var(--n-solid);
+}
+
+.n-sheet h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+}
+
+.n-sheet h3 {
+  font-size: 1.125rem;
+}
+
+.n-panel .n-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  background: none;
+}
+
+.n-sheet footer {
+  position: sticky;
+  bottom: -1rem;
+  margin: auto -1rem 0;
+  padding: .5rem 1rem;
+  background: var(--n-solid);
+}
+
+.n-sheet footer p {
+  font-size: .9375rem;
+}
+
+.n-ready {
+  color: #a8dcae;
+}
+
+.n-missing {
+  color: var(--n-lamp);
+}
+
+.n-sheet footer small {
+  display: block;
+  color: var(--n-soft);
+}
+
+.n-reply {
+  min-height: 1.5rem;
+}
+
+.n-reply:empty {
+  min-height: 0;
+}
+
+.n-list,
+.n-rungs,
+.n-clues {
+  display: grid;
+  gap: .625rem;
+}
+
+.n-list .n-button {
+  justify-content: start;
+  width: 100%;
+}
+
+.n-rungs li,
+.n-clues > div {
+  padding-left: .75rem;
+  border-left: 2px solid var(--n-lamp);
+}
+
+.n-clues dt {
+  font-weight: 700;
+}
+
+.n-aim {
+  color: var(--n-lamp);
+  font-weight: 600;
+}
+
+.n-hand small {
+  color: var(--n-lamp);
+  font-size: inherit;
+}
+
+.n-over {
+  color: var(--n-soft);
+}
+
+/* Dials: a drum with its light in the middle */
+
+.n-dials {
+  display: flex;
+  justify-content: center;
+  gap: .625rem;
+}
+
+.n-dial {
+  display: grid;
+  flex: 0 1 7rem;
+  gap: .375rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.n-slot {
+  display: grid;
+  place-items: center;
+  align-content: end;
+  color: var(--n-soft);
+  font-size: .9375rem;
+  line-height: 1.2;
+}
+
+.n-wheel {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #000;
+  border-radius: .5rem;
+  background: linear-gradient(#1a1712, #8a7350 30%, #d9c294 50%, #8a7350 70%, #1a1712);
+  color: #1c1406;
+  line-height: 1.2;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.n-wheel strong {
+  font-size: 2.25rem;
+}
+
+.n-wheel span {
+  opacity: .55;
+}
+
+.n-order {
+  display: grid;
+  gap: .375rem;
+}
+
+.n-order li {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .25rem .25rem .25rem .75rem;
+  border: 1px solid var(--n-line);
+  border-radius: .625rem;
+  background: var(--n-raised);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.n-order li > span {
+  flex: 1;
+}
+
+.n-order button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+}
+
+.n-beats,
+.n-sheet-gesture:not(.n-look, .n-search) {
+  text-align: center;
+}
+
+.n-beats ol,
+.n-notes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .875rem;
+  height: 4.5rem;
+}
+
+.n-beats li,
+.n-notes li {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px dashed var(--n-soft);
+  border-radius: 50%;
+}
+
+.n-beats .n-beat-0,
+.n-beats .n-beat-1,
+.n-note-short {
+  border: 0;
+  background: var(--n-lamp);
+}
+
+.n-beats .n-beat-0,
+.n-notes .n-note-long {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 0;
+  background: var(--n-lamp);
+}
+
+.n-notes .n-note-rest {
+  border: 0;
+}
+
+.n-notes li {
+  opacity: .4;
+}
+
+.n-notes .n-now {
+  opacity: 1;
+}
+
+.n-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .625rem;
+}
+
+.n-panel .n-ring {
+  min-width: 7rem;
+  min-height: 4rem;
+  font-size: 1.25rem;
+}
+
+.n-panel .n-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 6rem;
+  min-height: 3.25rem;
+  padding: .5rem 1rem;
+}
+
+.n-panel [aria-pressed="true"]:is(.n-option, .n-piece) {
+  border-color: var(--n-lamp);
+  box-shadow: inset 0 0 0 1px var(--n-lamp);
+  background: #4a3718;
+}
+
+.n-panel .n-piece {
+  min-width: 4rem;
+  padding: .25rem .75rem;
+  border-style: dashed;
+}
+
+.n-panel .n-sentence {
+  line-height: 2.75;
+}
+
+.n-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem;
+}
+
+/* Gestures */
+
+.n-crank {
+  align-self: center;
+  width: min(60vw, 34dvh, 17rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.n-crank svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.n-rim {
+  fill: #0a0e16;
+  stroke: #3a4356;
+  stroke-width: 6;
+}
+
+.n-way {
+  fill: none;
+  stroke: var(--n-lamp);
+  stroke-width: 6;
+}
+
+.n-drum {
+  fill: #5c4730;
+  stroke: #2b2014;
+  stroke-width: 3;
+}
+
+.n-arm {
+  stroke: #aab4c4;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.n-square {
+  fill: #d6dde8;
+}
+
+.n-knob {
+  fill: #c58a4c;
+  stroke: #ffe1ac;
+  stroke-width: 1.5;
+}
+
+.n-count {
+  color: var(--n-lamp);
+  font-weight: 700;
+}
+
+.n-hint {
+  color: var(--n-soft);
+  font-size: 1rem;
+}
+
+.n-guide {
+  height: 3px;
+}
+
+/* What is looked at closer stays in sight: its sheet is low. */
+.n-look,
+.n-search {
+  inset: min(66.67vw, 46dvh) 0 0;
+  max-height: none;
+  box-shadow: none;
+}
+
+/* A flat screen: the picture everywhere, the texts at its foot */
+
+@media (min-aspect-ratio: 1/1) {
+  .play-told .stage {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+
+  .n-panel {
+    position: absolute;
+    inset: 0;
+    justify-content: end;
+    pointer-events: none;
+  }
+
+  .n-body {
+    flex: none;
+    max-height: 46%;
+    padding: 2.5rem min(22rem, 34vw) .25rem max(1.25rem, env(safe-area-inset-left));
+    background: linear-gradient(transparent, rgb(8 12 20 / .72) 2.5rem);
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .n-body > * {
+    pointer-events: auto;
+  }
+
+  .n-body > .n-button {
+    align-self: start;
+    text-shadow: none;
+  }
+
+  .n-foot {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    padding: .375rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    border: 0;
+    background: rgb(8 12 20 / .72);
+    pointer-events: auto;
+  }
+
+  .n-foot:not(:has(.n-places)) {
+    grid-template-columns: 1fr;
+  }
+
+  .n-row {
+    justify-content: end;
+  }
+
+  .n-panel .n-hand {
+    position: absolute;
+    top: auto;
+    left: auto;
+    max-width: 26rem;
+    bottom: calc(100% + .5rem);
+  }
+
+  /* Each button lies over what it names. */
+  .n-body > .n-spots {
+    position: absolute;
+    top: calc(var(--box-top) + var(--box-width) * var(--top, 0));
+    left: calc(var(--box-left) + var(--box-width) * var(--left, 0));
+    display: block;
+    width: calc(var(--box-width) * var(--wide, 1));
+    aspect-ratio: 3 / 2;
+    pointer-events: none;
+  }
+
+  .n-spots li {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: var(--w);
+    height: var(--h);
+    pointer-events: auto;
+  }
+
+  .n-panel .n-spots .n-step {
+    position: relative;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem;
+    background: none;
+    text-shadow: none;
+  }
+
+  .n-panel .n-spots .n-waits {
+    box-shadow: 0 0 0 3px var(--n-lamp), 0 0 2rem var(--n-lamp);
+  }
+
+  .n-spots .n-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: .75rem;
+    height: .75rem;
+    translate: -50% -50%;
+    box-shadow: 0 0 0 .3rem rgb(243 189 98 / .3), 0 0 0 1px rgb(20 12 0 / .6);
+  }
+
+  .n-spots .n-done .n-dot {
+    opacity: 0;
+  }
+
+  .n-spots .n-label {
+    position: absolute;
+    top: calc(100% - .5rem);
+    left: 50%;
+    width: max-content;
+    max-width: 11rem;
+    padding: .1875rem .625rem;
+    translate: -50% 0;
+    border-radius: .375rem;
+    background: var(--n-glass);
+    font-size: .9375rem;
+    text-align: center;
+  }
+
+  .n-sheet footer {
+    position: static;
+    margin: 0;
+    padding: 0;
+  }
+
+  .n-low .n-label {
+    top: 0;
+  }
+
+  /* Nothing is left there. */
+  .n-spots .n-past .n-label {
+    opacity: 0;
+  }
+
+  .n-holding .n-told {
+    min-height: 0;
+  }
+
+  .n-sheet {
+    inset: 50% auto auto 50%;
+    width: min(38rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: 1rem 1.5rem 1.5rem;
+    translate: -50% -50%;
+    border: 1px solid var(--n-line);
+    border-radius: 1rem;
+    pointer-events: auto;
+  }
+
+  .n-sheet header {
+    top: -1rem;
+    margin: -1rem -1.5rem 0;
+    padding: 1rem 1.5rem .25rem;
+  }
+
+  .n-covered:not(.n-closer)::before {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    background: rgb(5 8 14 / .6);
+    content: "";
+  }
+
+  /* On its side, with the picture beside it. */
+  .n-look,
+  .n-search {
+    inset: auto auto 1rem 50%;
+    width: min(44rem, calc(100vw - 2rem));
+    gap: .5rem;
+    max-height: 45dvh;
+    padding: .625rem 1.25rem .875rem;
+    translate: -50% 0;
+  }
+
+  :is(.n-look, .n-search) header {
+    top: -.625rem;
+    margin: -.625rem -1.25rem 0;
+    padding: .625rem 1.25rem 0;
+  }
+
+  .n-closer :is(.n-body, .n-foot) {
+    visibility: hidden;
+  }
+}
+
+.n-closer .n-spots {
+  visibility: hidden;
+}
+
+/* The end: the last picture stays in sight, above its text. */
+.play-told .end {
+  z-index: 6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .n-words > * {
+    animation: n-come .35s ease-out backwards;
+  }
+
+  .n-words > :nth-child(2) {
+    animation-delay: .12s;
+  }
+
+  .n-words > :nth-child(3) {
+    animation-delay: .24s;
+  }
+
+  .n-panel .n-penalty {
+    animation: n-cost 2.4s ease-out;
+  }
+
+  .n-panel .n-thing {
+    animation: n-come .5s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-panel .n-penalty {
+    animation: n-stay 2.4s steps(1);
+  }
+}
+
+@keyframes n-come {
+  from {
+    opacity: 0;
+    transform: translateY(.5rem);
+  }
+}
+
+@keyframes n-cost {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+    visibility: visible;
+  }
+
+  15%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    visibility: visible;
+  }
+}
+
+@keyframes n-stay {
+  0%,
+  100% {
+    visibility: visible;
+  }
+}
+
+/* Very large text on a narrow screen, or a page enlarged as much: nothing is held in place, all of it scrolls. In em, so that the choice of the
+   browser counts. */
+@media (max-width: 18em) and (max-aspect-ratio: 1/1) {
+  .play-told .stage {
+    height: min(66.67vw, 34dvh);
+  }
+
+  .play-told .play-bar {
+    gap: .25rem;
+  }
+
+  .play-told .play-bar > :not(.g-capsule) {
+    flex: none;
+    width: clamp(44px, 14vw, 3rem);
+    height: clamp(44px, 14vw, 3rem);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .play-told .play-bar .g-capsule {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: .125rem .5rem;
+  }
+
+  /* Under the bar, whose buttons would hide the cross; and under the picture when it is the picture that counts. */
+  .n-sheet {
+    inset: 3.75rem 0 0;
+  }
+
+  /* A long word stays whole. */
+  .n-sheet h2 {
+    font-size: 1.1rem;
+  }
+
+  .n-look,
+  .n-search {
+    top: max(3.75rem, min(66.67vw, 34dvh));
+  }
+
+  .n-panel {
+    display: block;
+    overflow: auto;
+  }
+
+  .n-body {
+    overflow: visible;
+  }
+
+  .n-panel .n-hand {
+    position: static;
+  }
+
+  .n-holding .n-told {
+    min-height: 0;
+  }
+
+  .n-row,
+  .n-sheet footer {
+    flex-wrap: wrap;
+  }
+
+  .n-panel .n-place {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .n-dials {
+    gap: .25rem;
+  }
+
+  .n-dial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .n-dials .n-slot {
+    font-size: max(.5rem, 4.4vw);
+  }
+
+  .n-panel .n-penalty {
+    font-size: 1.125rem;
+    white-space: nowrap;
+  }
+
+  .n-sheet footer {
+    position: static;
+  }
+
+  .n-order li {
+    flex-wrap: wrap;
+  }
+}
+
+/* The same on its side, and a small phone on its side: the names go up, away from the text, and the places take several lines. */
+@media (max-height: 27em) and (min-aspect-ratio: 1/1) {
+  .n-foot {
+    grid-template-columns: minmax(0, 1fr) fit-content(62%);
+  }
+
+  .n-spots .n-label {
+    top: 0;
+  }
+
+  /* Under the bar, whose buttons would hide the cross. */
+  .n-sheet:not(.n-look, .n-search) {
+    top: 4rem;
+    max-height: calc(100dvh - 4.5rem);
+    translate: -50% 0;
+  }
+
+  /* What is in the hand takes the place of the text. */
+  .n-holding .n-told {
+    display: none;
+  }
+
+  .n-panel .n-hand {
+    right: 34vw;
+    left: 1.25rem;
+    max-width: none;
+  }
+}

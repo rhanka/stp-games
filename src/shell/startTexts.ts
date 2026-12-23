@@ -15,6 +15,9 @@ export const fr = {
   eachInTurn: 'Chacun son tour',
   rules: 'Règles',
   learning: 'Ce que l’on apprend',
+  fromStart: 'Recommencer au début',
+  erase: 'Effacer ma progression',
+  eraseNow: 'Oui, effacer',
   failed: 'Ce jeu a rencontré un problème et la partie s’est arrêtée.',
 };
 
@@ -31,6 +34,9 @@ export const en: typeof fr = {
   eachInTurn: 'Take turns',
   rules: 'Rules',
   learning: 'What you learn',
+  fromStart: 'Start from the beginning',
+  erase: 'Erase my progress',
+  eraseNow: 'Yes, erase it',
   failed: 'This game had a problem and the round has stopped.',
 };
 

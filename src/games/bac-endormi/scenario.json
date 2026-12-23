@@ -1,0 +1,756 @@
+{
+  "format": 1,
+  "id": "bac-endormi",
+  "version": 1,
+  "kind": "escape",
+  "title": { "fr": "Le bac endormi", "en": "The Sleeping Ferry" },
+  "goal": { "fr": "Réveille le vieux bac pour faire traverser la fanfare.", "en": "Wake up the old ferry and take the band across." },
+  "age": 7,
+  "minutes": 25,
+  "players": "1-2",
+  "roles": [
+    {
+      "id": "cote-saule",
+      "name": { "fr": "Côté Saule", "en": "Willow side" },
+      "text": { "fr": "Tu t’occupes du ponton et du grand saule.", "en": "You look after the landing stage and the big willow." }
+    },
+    {
+      "id": "cote-four",
+      "name": { "fr": "Côté Four", "en": "Oven side" },
+      "text": { "fr": "Tu t’occupes de la cabane et du vieux four.", "en": "You look after the hut and the old oven." }
+    }
+  ],
+  "people": [
+    {
+      "id": "gus",
+      "name": { "fr": "Gus et son tambour", "en": "Gus and his drum" },
+      "text": { "fr": "Il tape du pied, même quand il ne joue pas.", "en": "His foot keeps tapping, even when he is not playing." }
+    },
+    {
+      "id": "rosa",
+      "name": { "fr": "Rosa et son tuba", "en": "Rosa and her tuba" },
+      "text": { "fr": "Elle est toute petite derrière son tuba.", "en": "She looks tiny behind her tuba." }
+    },
+    {
+      "id": "omar",
+      "name": { "fr": "Omar et son accordéon", "en": "Omar and his accordion" },
+      "text": { "fr": "Il sourit, et son accordéon aussi.", "en": "He smiles, and so does his accordion." }
+    },
+    {
+      "id": "lili",
+      "name": { "fr": "Lili et sa flûte", "en": "Lili and her flute" },
+      "text": { "fr": "Elle parle peu, mais elle siffle très bien.", "en": "She does not talk much, but she whistles very well." }
+    }
+  ],
+  "chapters": [
+    { "id": "soir", "title": { "fr": "Le soir des lampions", "en": "Lantern Night" } },
+    { "id": "rives", "title": { "fr": "Les deux rives", "en": "The Two Banks" }, "roam": true },
+    { "id": "a-bord", "title": { "fr": "Tout le monde à bord", "en": "All Aboard" }, "roam": true },
+    { "id": "arrivee", "title": { "fr": "La traversée", "en": "The Crossing" } }
+  ],
+  "start": "depart",
+  "facts": {
+    "manivelle": {
+      "type": "thing",
+      "name": { "fr": "La manivelle", "en": "The crank" },
+      "text": {
+        "fr": "Une manivelle en fer. Sa poignée a disparu : il reste un trou tout rond.",
+        "en": "An iron crank. Its handle is gone: only a round hole is left."
+      }
+    },
+    "cheville": {
+      "type": "thing",
+      "name": { "fr": "La cheville en bois", "en": "The wooden peg" },
+      "text": { "fr": "Un bout de bois, rond et lisse comme une grosse craie.", "en": "A piece of wood, round and smooth like a fat stick of chalk." }
+    },
+    "manivelle-solide": {
+      "type": "thing",
+      "name": { "fr": "La manivelle réparée", "en": "The mended crank" },
+      "text": { "fr": "Elle a de nouveau une poignée. Son autre bout est carré.", "en": "It has a handle again. Its other end is square." }
+    },
+    "vu-canards": {
+      "type": "clue",
+      "role": "cote-saule",
+      "name": { "fr": "Les canards", "en": "The ducks" },
+      "text": {
+        "fr": "Trois canards nagent près du ponton. Derrière les roseaux, une petite queue dépasse.",
+        "en": "Three ducks are swimming near the landing stage. A little tail sticks out behind the reeds."
+      }
+    },
+    "vu-marches": {
+      "type": "clue",
+      "role": "cote-saule",
+      "name": { "fr": "Les marches du ponton", "en": "The steps of the landing stage" },
+      "text": { "fr": "Deux marches sont au sec. Trois autres descendent sous l’eau.", "en": "Two steps are dry. Three more go down under the water." }
+    },
+    "vu-nenuphars": {
+      "type": "clue",
+      "role": "cote-four",
+      "name": { "fr": "Les nénuphars", "en": "The water lilies" },
+      "text": {
+        "fr": "Sous la fenêtre, deux nénuphars sont ouverts. Un autre dort encore, bien fermé.",
+        "en": "Below the window, two water lilies are open. Another one is still asleep, tightly closed."
+      }
+    },
+    "mots-du-saule": {
+      "type": "clue",
+      "role": "cote-saule",
+      "name": { "fr": "Les mots du saule", "en": "The words on the willow" },
+      "text": { "fr": "Quelqu’un a gravé : « L’oiseau vole juste sous le soleil. »", "en": "Someone has carved: “The bird flies just below the sun.”" }
+    },
+    "affiche-du-passeur": {
+      "type": "clue",
+      "role": "cote-four",
+      "name": { "fr": "L’affiche du passeur", "en": "The ferryman’s notice" },
+      "text": {
+        "fr": "« Pour partir : rien n’est plus haut que le soleil. La feuille flotte juste sur la vague. »",
+        "en": "“To set off: nothing is higher than the sun. The leaf floats just on top of the wave.”"
+      }
+    },
+    "poids-de-devant": {
+      "type": "clue",
+      "role": "cote-saule",
+      "name": { "fr": "Le poids de Gus et de Lili", "en": "The weight of Gus and Lili" },
+      "text": {
+        "fr": "Gus et son tambour pèsent autant que quatre sacs de sable. Lili et sa flûte, autant qu’un seul.",
+        "en": "Gus and his drum weigh as much as four sandbags. Lili and her flute weigh as much as one."
+      }
+    },
+    "poids-de-derriere": {
+      "type": "clue",
+      "role": "cote-four",
+      "name": { "fr": "Le poids de Rosa et d’Omar", "en": "The weight of Rosa and Omar" },
+      "text": {
+        "fr": "Rosa et son tuba pèsent autant que trois sacs de sable. Omar et son accordéon, autant que deux.",
+        "en": "Rosa and her tuba weigh as much as three sandbags. Omar and his accordion weigh as much as two."
+      }
+    },
+    "gouttes-peintes": {
+      "type": "clue",
+      "role": "cote-saule",
+      "name": { "fr": "Les gouttes peintes", "en": "The painted drops" },
+      "text": {
+        "fr": "Sous la cloche dessinée, quatre gouttes : une grosse, une petite, une petite, une grosse. À côté : « Grosse goutte, coup long. Petite goutte, coup court. »",
+        "en": "Under a painted bell there are four drops: a big one, a small one, a small one, a big one. Beside them: “Big drop, long stroke. Small drop, short stroke.”"
+      }
+    }
+  },
+  "bag": [
+    {
+      "id": "monter-manivelle",
+      "label": { "fr": "Réparer la manivelle", "en": "Mend the crank" },
+      "uses": [ "manivelle", "cheville" ],
+      "gives": [ "manivelle-solide" ],
+      "reply": [
+        {
+          "fr": "La cheville ronde entre dans le trou rond. Voilà une belle poignée ! La manivelle est réparée.",
+          "en": "The round peg goes into the round hole. What a fine handle! The crank is mended."
+        }
+      ],
+      "wrong": { "fr": "Ces deux-là ne vont pas ensemble. Compare leurs formes.", "en": "Those two do not go together. Compare their shapes." },
+      "hints": [
+        {
+          "fr": "Il faut une chose du ponton et une chose du vieux four.",
+          "en": "You need one thing from the landing stage and one from the old oven."
+        },
+        {
+          "fr": "La manivelle a perdu sa poignée. Qu’est-ce qui est rond comme le trou ?",
+          "en": "The crank has lost its handle. What is as round as the hole?"
+        },
+        {
+          "fr": "Mets la cheville en bois dans le trou de la manivelle : les deux sont ronds.",
+          "en": "Put the wooden peg into the hole of the crank: both are round."
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "depart",
+      "chapter": "soir",
+      "picture": "deux-rives",
+      "alt": {
+        "fr": "Une rivière. À gauche, un grand saule et une fanfare. À droite, une cabane, un four à pain et des lampions éteints.",
+        "en": "A river. On the left, a big willow and a band. On the right, a hut, a bread oven and unlit lanterns."
+      },
+      "text": [
+        {
+          "fr": "Ce soir, c’est la fête des lampions, sur la rive du Four. Mais la fanfare attend de l’autre côté, sur la rive du Saule.",
+          "en": "Tonight is lantern night, on the Oven bank. But the band is waiting on the other side, on the Willow bank."
+        },
+        {
+          "fr": "Le vieux bac dort depuis l’automne. Toi, tu sautes d’une rive à l’autre, de pierre en pierre. Réveille-le !",
+          "en": "The old ferry has been asleep since autumn. You can hop from bank to bank on the stones. Wake it up!"
+        }
+      ],
+      "steps": [ { "id": "partir", "label": { "fr": "Courir au ponton", "en": "Run to the landing stage" }, "to": "ponton" } ]
+    },
+    {
+      "id": "ponton",
+      "chapter": "rives",
+      "role": "cote-saule",
+      "name": { "fr": "Le ponton", "en": "The landing stage" },
+      "picture": "ponton",
+      "alt": {
+        "fr": "Un ponton, des marches, des roseaux et trois canards. Une petite queue dépasse des roseaux.",
+        "en": "A landing stage, some steps, reeds and three ducks. A little tail sticks out of the reeds."
+      },
+      "text": [
+        {
+          "unless": [ "bache" ],
+          "fr": "Une grande bâche verte cache quelque chose. Une corde en sort et traverse toute la rivière.",
+          "en": "A big green cover is hiding something. A rope comes out of it and runs right across the river."
+        },
+        {
+          "when": [ "bache" ],
+          "unless": [ "cadenas" ],
+          "fr": "Voilà le bac ! Un cadenas l’attache au ponton.",
+          "en": "Here is the ferry! A padlock ties it to the landing stage."
+        },
+        { "when": [ "cadenas" ], "fr": "Le bac est libre. Il se balance doucement.", "en": "The ferry is free. It is rocking gently." }
+      ],
+      "steps": [
+        {
+          "id": "bache",
+          "label": { "fr": "La bâche verte", "en": "The green cover" },
+          "gives": [ "manivelle" ],
+          "sign": "leaf",
+          "reply": [
+            {
+              "fr": "Tu tires. La bâche glisse et le bac apparaît, avec ses bancs et sa cloche. Au fond, il y a une manivelle !",
+              "en": "You pull. The cover slides off and there is the ferry, with its benches and its bell. There is a crank inside!"
+            }
+          ]
+        },
+        { "id": "canards", "label": { "fr": "Les canards", "en": "The ducks" }, "gives": [ "vu-canards" ] },
+        { "id": "marches", "label": { "fr": "Les marches", "en": "The steps" }, "gives": [ "vu-marches" ] },
+        {
+          "id": "cadenas",
+          "label": { "fr": "Le cadenas", "en": "The padlock" },
+          "needs": [ "bache" ],
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Le cadenas a trois molettes : un canard, un nénuphar, une marche. Combien y en a-t-il ?",
+              "en": "The padlock has three dials: a duck, a water lily, a step. How many of each are there?"
+            },
+            "slots": [
+              { "id": "nb-canards", "label": { "fr": "Canards", "en": "Ducks" } },
+              { "id": "nb-nenuphars", "label": { "fr": "Nénuphars", "en": "Water lilies" } },
+              { "id": "nb-marches", "label": { "fr": "Marches", "en": "Steps" } }
+            ],
+            "options": [ "1", "2", "3", "4", "5", "6" ],
+            "answer": { "nb-canards": "4", "nb-nenuphars": "3", "nb-marches": "5" },
+            "from": [ "vu-canards", "vu-nenuphars", "vu-marches" ],
+            "rules": [
+              {
+                "clues": [ "vu-canards" ],
+                "is": { "nb-canards": "4" },
+                "text": {
+                  "fr": "Le canard grince. Et celui qui se cache, l’as-tu compté ?",
+                  "en": "The duck dial creaks. Did you count the one that is hiding?"
+                }
+              },
+              {
+                "clues": [ "vu-nenuphars" ],
+                "is": { "nb-nenuphars": "3" },
+                "text": { "fr": "Le nénuphar grince. Une fleur fermée compte aussi.", "en": "The water lily dial creaks. A closed flower counts too." }
+              },
+              {
+                "clues": [ "vu-marches" ],
+                "is": { "nb-marches": "5" },
+                "text": {
+                  "fr": "La marche grince. Celles qui sont sous l’eau comptent aussi.",
+                  "en": "The step dial creaks. The ones under the water count too."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Clac ! Le cadenas s’ouvre et la chaîne tombe dans l’herbe. Le bac bouge pour la première fois depuis l’automne.",
+              "en": "Click! The padlock opens and the chain drops into the grass. The ferry moves for the first time since autumn."
+            }
+          ],
+          "wrong": { "fr": "Le cadenas ne s’ouvre pas. Compte encore, sur les deux rives.", "en": "The padlock stays shut. Count again, on both banks." },
+          "hints": [
+            {
+              "fr": "Il faut compter les canards, les nénuphars et les marches. Tout n’est pas sur la même rive.",
+              "en": "Count the ducks, the water lilies and the steps. They are not all on the same bank."
+            },
+            {
+              "fr": "Les nénuphars se voient de la fenêtre de la cabane. Et un canard se cache dans les roseaux.",
+              "en": "You can see the water lilies from the window of the hut. And one duck is hiding in the reeds."
+            },
+            {
+              "fr": "Mets 4, 3 et 5 : quatre canards avec celui des roseaux, trois nénuphars avec le fermé, cinq marches avec celles sous l’eau.",
+              "en": "Set 4, 3 and 5: four ducks with the hidden one, three water lilies with the closed one, five steps with those under water."
+            }
+          ]
+        },
+        {
+          "id": "embarquer",
+          "label": { "fr": "Faire monter la fanfare", "en": "Get the band on board" },
+          "needs": [ "cadenas", "treuil", "mat" ],
+          "locked": {
+            "fr": "Pas encore : il faut un bac libre, un treuil prêt et les drapeaux au mât.",
+            "en": "Not yet: the ferry must be free, the winch ready and the flags up."
+          },
+          "sign": "boat",
+          "to": "avant"
+        }
+      ]
+    },
+    {
+      "id": "saule",
+      "chapter": "rives",
+      "role": "cote-saule",
+      "name": { "fr": "Sous le saule", "en": "Under the willow" },
+      "picture": "saule",
+      "alt": {
+        "fr": "Un grand saule au tronc gravé. Quatre musiciens attendent dans l’herbe avec un tambour, un tuba, un accordéon et une flûte.",
+        "en": "A big willow with words carved on its trunk. Four musicians are waiting in the grass with a drum, a tuba, an accordion and a flute."
+      },
+      "text": [
+        {
+          "unless": [ "mat" ],
+          "fr": "La fanfare joue tout bas pour patienter. « Le tambour ne sait pas nager », soupire Gus.",
+          "en": "The band is playing very softly while it waits. “My drum cannot swim,” sighs Gus."
+        },
+        {
+          "when": [ "mat" ],
+          "fr": "La fanfare a vu les drapeaux. Tout le monde range ses partitions !",
+          "en": "The band has seen the flags. Everybody is packing up the music!"
+        }
+      ],
+      "steps": [ { "id": "tronc", "label": { "fr": "Le tronc gravé", "en": "The carved trunk" }, "gives": [ "mots-du-saule" ] } ]
+    },
+    {
+      "id": "cabane",
+      "chapter": "rives",
+      "role": "cote-four",
+      "name": { "fr": "La cabane du treuil", "en": "The winch hut" },
+      "picture": "cabane",
+      "alt": {
+        "fr": "Une cabane en bois. Au milieu, un gros rouleau de corde avec un trou carré. Au mur, une affiche. Une fenêtre donne sur l’eau.",
+        "en": "A wooden hut. In the middle, a big roll of rope with a square hole. A notice on the wall. A window over the water."
+      },
+      "text": [
+        {
+          "unless": [ "treuil" ],
+          "fr": "Ça sent la corde et l’huile. Le treuil tire le bac, mais il lui manque quelque chose.",
+          "en": "It smells of rope and oil. The winch pulls the ferry, but something is missing."
+        },
+        {
+          "when": [ "treuil" ],
+          "fr": "La corde est bien tendue. Le treuil est prêt à tirer.",
+          "en": "The rope is nice and tight. The winch is ready to pull."
+        }
+      ],
+      "steps": [
+        {
+          "id": "treuil",
+          "label": { "fr": "Le treuil", "en": "The winch" },
+          "uses": [ "manivelle-solide" ],
+          "sign": "star",
+          "reply": [
+            {
+              "fr": "Le bout carré entre dans le trou carré. Tu tournes, et la corde sort de l’eau en faisant une pluie de gouttes.",
+              "en": "The square end goes into the square hole. You turn it, and the rope rises out of the water in a shower of drops."
+            }
+          ],
+          "wrong": {
+            "fr": "Ça ne tourne pas. Le trou du treuil est carré, et il faut une poignée pour tourner.",
+            "en": "It does not turn. The hole in the winch is square, and you need a handle to turn it."
+          },
+          "hints": [
+            {
+              "fr": "Il faut une manivelle avec sa poignée. Une moitié est au ponton, l’autre près du four.",
+              "en": "You need a crank with its handle. One half is at the landing stage, the other near the oven."
+            },
+            {
+              "fr": "Regarde sous la bâche verte. Puis répare la manivelle dans ton sac.",
+              "en": "Look under the green cover. Then mend the crank in your bag."
+            },
+            {
+              "fr": "Dans ton sac, mets la cheville dans la manivelle. Puis pose la manivelle réparée sur le treuil.",
+              "en": "In your bag, put the peg into the crank. Then use the mended crank on the winch."
+            }
+          ]
+        },
+        { "id": "fenetre", "label": { "fr": "La fenêtre", "en": "The window" }, "gives": [ "vu-nenuphars" ] },
+        { "id": "affiche", "label": { "fr": "L’affiche", "en": "The notice" }, "gives": [ "affiche-du-passeur" ] }
+      ]
+    },
+    {
+      "id": "four",
+      "chapter": "rives",
+      "role": "cote-four",
+      "name": { "fr": "Le vieux four", "en": "The old oven" },
+      "picture": "four",
+      "alt": {
+        "fr": "Un four à pain, des gants pendus à une cheville en bois, un grand mât et quatre drapeaux pliés.",
+        "en": "A bread oven, some gloves hanging from a wooden peg, a tall mast and four folded flags."
+      },
+      "text": [
+        {
+          "unless": [ "mat" ],
+          "fr": "Le four est encore tiède et sent le pain. Devant, un grand mât attend ses drapeaux.",
+          "en": "The oven is still warm and smells of bread. In front of it, a tall mast is waiting for its flags."
+        },
+        {
+          "when": [ "mat" ],
+          "fr": "Les drapeaux claquent au vent. On les voit des deux rives.",
+          "en": "The flags are flapping in the wind. You can see them from both banks."
+        }
+      ],
+      "steps": [
+        {
+          "id": "gants",
+          "label": { "fr": "Les gants du boulanger", "en": "The baker’s gloves" },
+          "gives": [ "cheville" ],
+          "sign": "fish",
+          "reply": [
+            {
+              "fr": "Les gants pendent à une cheville en bois. « Prends-la, dit le boulanger, j’en ai plein d’autres. »",
+              "en": "The gloves are hanging from a wooden peg. “Take it,” says the baker, “I have plenty more.”"
+            }
+          ]
+        },
+        {
+          "id": "mat",
+          "label": { "fr": "Le mât", "en": "The mast" },
+          "ask": {
+            "look": "order",
+            "text": {
+              "fr": "Hisse les quatre drapeaux dans le bon ordre, du plus haut au plus bas.",
+              "en": "Raise the four flags in the right order, from the highest to the lowest."
+            },
+            "slots": [
+              { "id": "tout-en-haut", "label": { "fr": "Tout en haut", "en": "At the very top" } },
+              { "id": "deuxieme", "label": { "fr": "Deuxième", "en": "Second" } },
+              { "id": "troisieme", "label": { "fr": "Troisième", "en": "Third" } },
+              { "id": "tout-en-bas", "label": { "fr": "Tout en bas", "en": "At the very bottom" } }
+            ],
+            "options": [ "feuille", "soleil", "vague", "oiseau" ],
+            "words": {
+              "soleil": { "fr": "le soleil", "en": "the sun" },
+              "oiseau": { "fr": "l’oiseau", "en": "the bird" },
+              "feuille": { "fr": "la feuille", "en": "the leaf" },
+              "vague": { "fr": "la vague", "en": "the wave" }
+            },
+            "once": true,
+            "answer": { "tout-en-haut": "soleil", "deuxieme": "oiseau", "troisieme": "feuille", "tout-en-bas": "vague" },
+            "from": [ "mots-du-saule", "affiche-du-passeur" ],
+            "rules": [
+              {
+                "clues": [ "affiche-du-passeur" ],
+                "is": { "tout-en-haut": "soleil" },
+                "text": { "fr": "L’affiche dit que rien n’est plus haut que le soleil.", "en": "The notice says that nothing is higher than the sun." }
+              },
+              {
+                "clues": [ "affiche-du-passeur" ],
+                "next": [ "feuille", "vague" ],
+                "text": {
+                  "fr": "L’affiche dit que la feuille flotte juste sur la vague.",
+                  "en": "The notice says that the leaf floats just on top of the wave."
+                }
+              },
+              {
+                "clues": [ "mots-du-saule" ],
+                "next": [ "soleil", "oiseau" ],
+                "text": { "fr": "Le saule dit que l’oiseau vole juste sous le soleil.", "en": "The willow says that the bird flies just below the sun." }
+              }
+            ]
+          },
+          "sign": "moon",
+          "reply": [
+            {
+              "fr": "Soleil, oiseau, feuille, vague : c’est le signal du départ ! De l’autre côté, la fanfare applaudit.",
+              "en": "Sun, bird, leaf, wave: that is the signal to set off! On the other side, the band claps."
+            }
+          ],
+          "wrong": {
+            "fr": "Personne ne comprend ce signal. Les deux rives savent chacune un bout de la règle.",
+            "en": "Nobody understands that signal. Each bank knows one part of the rule."
+          },
+          "hints": [
+            {
+              "fr": "Il faut l’affiche de la cabane et les mots gravés sur le saule.",
+              "en": "You need the notice in the hut and the words carved on the willow."
+            },
+            {
+              "fr": "Commence par le soleil : l’affiche dit où il va. Qui vole juste dessous ?",
+              "en": "Start with the sun: the notice says where it goes. Who flies just below?"
+            },
+            {
+              "fr": "Du haut vers le bas : le soleil, l’oiseau juste dessous, puis la feuille posée sur la vague.",
+              "en": "From top to bottom: the sun, the bird just below, then the leaf on top of the wave."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "avant",
+      "chapter": "a-bord",
+      "role": "cote-saule",
+      "name": { "fr": "L’avant du bac", "en": "The front of the ferry" },
+      "picture": "avant",
+      "alt": {
+        "fr": "L’avant du bac, qui penche. Gus et son tambour à gauche, Lili et sa flûte debout. Une cloche et quatre gouttes sont peintes sur le bois.",
+        "en": "The front of the ferry, tilting. Gus and his drum on the left, Lili and her flute standing. A bell and four drops are painted on the wood."
+      },
+      "text": [
+        {
+          "unless": [ "places" ],
+          "fr": "Tout le monde est à bord, et le bac penche ! Il faut deux musiciens de chaque côté, et le même poids à gauche et à droite.",
+          "en": "Everybody is on board, and the ferry is tilting! It needs two players on each side, and the same weight left and right."
+        },
+        {
+          "when": [ "places" ],
+          "fr": "Le bac est bien droit. Une cloche peinte brille sur le bois.",
+          "en": "The ferry sits level. A painted bell shines on the wood."
+        }
+      ],
+      "steps": [
+        { "id": "peser-devant", "label": { "fr": "Gus et Lili", "en": "Gus and Lili" }, "gives": [ "poids-de-devant" ] },
+        {
+          "id": "places",
+          "label": { "fr": "Les bancs", "en": "The benches" },
+          "ask": {
+            "look": "pick",
+            "text": {
+              "fr": "Gus et son tambour sont assis à gauche. Qui vient à côté de lui ?",
+              "en": "Gus and his drum are sitting on the left. Who sits next to him?"
+            },
+            "slots": [ { "id": "voisin", "label": { "fr": "À côté de Gus", "en": "Next to Gus" } } ],
+            "options": [ "rosa", "omar", "lili" ],
+            "answer": { "voisin": "lili" },
+            "from": [ "poids-de-devant", "poids-de-derriere" ],
+            "rules": [
+              {
+                "clues": [ "poids-de-devant", "poids-de-derriere" ],
+                "not": { "voisin": [ "rosa" ] },
+                "text": {
+                  "fr": "Quatre et trois : sept sacs à gauche, et seulement trois à droite. Le bac penche !",
+                  "en": "Four and three: seven bags on the left, and only three on the right. The ferry tilts!"
+                }
+              },
+              {
+                "clues": [ "poids-de-devant", "poids-de-derriere" ],
+                "not": { "voisin": [ "omar" ] },
+                "text": {
+                  "fr": "Quatre et deux : six sacs à gauche, et quatre à droite. Le bac penche encore un peu.",
+                  "en": "Four and two: six bags on the left, and four on the right. The ferry still tilts a little."
+                }
+              }
+            ]
+          },
+          "sign": "bell",
+          "reply": [
+            {
+              "fr": "Cinq sacs à gauche, cinq sacs à droite : le bac se redresse. Plus personne ne glisse !",
+              "en": "Five bags on the left, five bags on the right: the ferry sits up straight. Nobody is sliding any more!"
+            }
+          ],
+          "wrong": { "fr": "Le bac penche toujours. Demande à chacun combien il pèse.", "en": "The ferry still tilts. Ask everybody how much they weigh." },
+          "hints": [
+            {
+              "fr": "Il faut le poids des quatre musiciens. Deux sont à l’avant, deux à l’arrière.",
+              "en": "You need the weight of all four players. Two are at the front, two at the back."
+            },
+            { "fr": "En tout, il y a dix sacs. Combien en faut-il de chaque côté ?", "en": "There are ten bags in all. How many go on each side?" },
+            {
+              "fr": "Lili s’assoit à côté de Gus : quatre et un font cinq. En face, trois et deux font cinq aussi.",
+              "en": "Lili sits next to Gus: four and one make five. On the other side, three and two make five as well."
+            }
+          ]
+        },
+        { "id": "gouttes", "label": { "fr": "La cloche peinte", "en": "The painted bell" }, "gives": [ "gouttes-peintes" ] }
+      ]
+    },
+    {
+      "id": "arriere",
+      "chapter": "a-bord",
+      "role": "cote-four",
+      "name": { "fr": "L’arrière du bac", "en": "The back of the ferry" },
+      "picture": "arriere",
+      "alt": {
+        "fr": "L’arrière du bac. Rosa et son tuba, Omar et son accordéon. Une vraie cloche pend au bout d’une corde.",
+        "en": "The back of the ferry. Rosa and her tuba, Omar and his accordion. A real bell hangs from a rope."
+      },
+      "text": [
+        {
+          "unless": [ "places" ],
+          "fr": "Rosa se tient à la cloche pour ne pas glisser. « On ne part pas de travers ! » dit Omar.",
+          "en": "Rosa is holding on to the bell so as not to slide. “We cannot leave at a slant!” says Omar."
+        },
+        {
+          "when": [ "places" ],
+          "fr": "Tout le monde est assis. Il ne reste qu’à sonner le départ.",
+          "en": "Everybody is sitting down. All that is left is to ring the bell."
+        }
+      ],
+      "steps": [
+        { "id": "peser-derriere", "label": { "fr": "Rosa et Omar", "en": "Rosa and Omar" }, "gives": [ "poids-de-derriere" ] },
+        {
+          "id": "cloche",
+          "label": { "fr": "La cloche", "en": "The bell" },
+          "needs": [ "places" ],
+          "locked": { "fr": "Pas tant que le bac penche.", "en": "Not while the ferry is tilting." },
+          "ask": {
+            "look": "beats",
+            "text": { "fr": "Sonne le départ : quatre coups, longs ou courts.", "en": "Ring to set off: four strokes, long or short." },
+            "slots": [
+              { "id": "coup-un", "label": { "fr": "1er coup", "en": "1st stroke" } },
+              { "id": "coup-deux", "label": { "fr": "2e coup", "en": "2nd stroke" } },
+              { "id": "coup-trois", "label": { "fr": "3e coup", "en": "3rd stroke" } },
+              { "id": "coup-quatre", "label": { "fr": "4e coup", "en": "4th stroke" } }
+            ],
+            "options": [ "long", "court" ],
+            "words": { "long": { "fr": "DOOONG", "en": "DOOONG" }, "court": { "fr": "ding", "en": "ding" } },
+            "answer": { "coup-un": "long", "coup-deux": "court", "coup-trois": "court", "coup-quatre": "long" },
+            "from": [ "gouttes-peintes" ],
+            "rules": [
+              {
+                "clues": [ "gouttes-peintes" ],
+                "is": { "coup-un": "long", "coup-deux": "court", "coup-trois": "court", "coup-quatre": "long" },
+                "text": {
+                  "fr": "La corde ne bouge pas. Pense aux gouttes : une grosse, une petite…",
+                  "en": "The rope does not move. Think of the drops: a big one, a small one…"
+                }
+              }
+            ]
+          },
+          "wrong": { "fr": "La corde ne bouge pas. Ce n’est pas la chanson du départ.", "en": "The rope does not move. That is not the setting-off song." },
+          "hints": [
+            {
+              "fr": "Il faut trouver la chanson de la cloche. Elle est peinte à l’avant.",
+              "en": "You need the song of the bell. It is painted at the front."
+            },
+            {
+              "fr": "Quatre gouttes, quatre coups. Une grosse goutte fait un grand bruit.",
+              "en": "Four drops, four strokes. A big drop makes a big noise."
+            },
+            {
+              "fr": "Long, court, court, long : comme la grosse goutte, les deux petites et la dernière grosse.",
+              "en": "Long, short, short, long: like the big drop, the two small ones and the last big one."
+            }
+          ],
+          "sign": "cloud",
+          "to": "fete"
+        }
+      ]
+    },
+    {
+      "id": "fete",
+      "chapter": "arrivee",
+      "name": { "fr": "Le bac est réveillé", "en": "The ferry is awake" },
+      "picture": "fete",
+      "alt": {
+        "fr": "La nuit. Le bac glisse au milieu de la rivière, la fanfare joue, et des dizaines de lampions se reflètent dans l’eau.",
+        "en": "Night. The ferry glides in the middle of the river, the band is playing, and dozens of lanterns shine in the water."
+      },
+      "text": [
+        {
+          "fr": "Dooong, ding, ding, dooong ! Le treuil répond, la corde chante, et le bac glisse sur l’eau.",
+          "en": "Dooong, ding, ding, dooong! The winch answers, the rope sings, and the ferry glides over the water."
+        },
+        {
+          "fr": "Au milieu de la rivière, la fanfare se met à jouer. Les lampions s’allument un par un, et chacun en allume un autre dans l’eau. Bravo !",
+          "en": "In the middle of the river, the band starts to play. One by one the lanterns light up, and each one lights another in the water. Well done!"
+        }
+      ],
+      "ending": "success"
+    }
+  ],
+  "play": {
+    "format": 1,
+    "clock": { "start": "countdown", "minutes": 25, "penalty": { "answer": 1, "object": 1, "pair": 1 }, "hint": [ 0, 1, 2 ], "most": 4 },
+    "moves": {
+      "canards": {
+        "kind": "look",
+        "gesture": "crouch by the water",
+        "parts": [ "3 ducks", "a tail" ],
+        "picture": "pres-canards",
+        "text": { "fr": "Tu t’accroupis au bord du ponton.", "en": "You crouch at the edge of the landing stage." },
+        "alt": {
+          "fr": "Trois canards sur l’eau. Une petite queue dépasse des roseaux.",
+          "en": "Three ducks on the water. A small tail sticks out of the reeds."
+        },
+        "sees": "three ducks swim; a fourth tail sticks out of the reeds",
+        "hears": "small splashes"
+      },
+      "marches": {
+        "kind": "look",
+        "gesture": "lean over the steps",
+        "parts": [ "5 steps" ],
+        "picture": "pres-marches",
+        "text": { "fr": "Tu te penches sur l’escalier.", "en": "You lean over the steps." },
+        "alt": { "fr": "Un escalier de bois : deux marches au sec, trois sous l’eau.", "en": "Wooden steps: two are dry, three are under the water." },
+        "sees": "two dry steps, three under the water",
+        "hears": "the water against the wood"
+      },
+      "tronc": {
+        "kind": "move",
+        "gesture": "move the lamp over the bark",
+        "parts": [ "lamp" ],
+        "picture": "pres-tronc",
+        "text": {
+          "fr": "Il fait sombre sous les branches. Promène ta lampe sur l’écorce.",
+          "en": "It is dark under the branches. Move your lamp over the bark."
+        },
+        "alt": { "fr": "Une écorce sombre, avec un soleil et un oiseau gravés.", "en": "Dark bark, with a sun and a bird carved in it." },
+        "finds": [
+          { "x": 31, "y": 42, "name": { "fr": "un soleil gravé", "en": "a carved sun" } },
+          { "x": 66, "y": 46, "name": { "fr": "un oiseau gravé", "en": "a carved bird" } }
+        ],
+        "sees": "a carved sun, then a carved bird, come out of the dark",
+        "hears": "a small note for each"
+      },
+      "fenetre": {
+        "kind": "look",
+        "gesture": "wipe the glass",
+        "parts": [ "3 flowers" ],
+        "picture": "pres-nenuphars",
+        "text": { "fr": "Tu essuies le carreau pour voir l’eau.", "en": "You wipe the glass to see the water." },
+        "alt": { "fr": "Trois nénuphars : deux fleurs ouvertes et une fleur fermée.", "en": "Three water lilies: two open flowers and a closed one." },
+        "sees": "two open flowers, one closed",
+        "hears": "glass"
+      },
+      "affiche": {
+        "kind": "look",
+        "gesture": "read closer",
+        "parts": [ "notice" ],
+        "picture": "pres-affiche",
+        "text": { "fr": "Le papier est vieux, mais on le lit encore.", "en": "The paper is old, but you can still read it." },
+        "alt": { "fr": "Une affiche : le soleil en haut, une feuille posée sur une vague.", "en": "A notice: the sun at the top, a leaf lying on a wave." },
+        "sees": "the sun at the top, the leaf on the wave",
+        "hears": "paper"
+      },
+      "gouttes": {
+        "kind": "look",
+        "gesture": "touch the painted wood",
+        "parts": [ "bell", "4 drops" ],
+        "picture": "pres-gouttes",
+        "text": { "fr": "Tu passes la main sur le bois peint.", "en": "You run your hand over the painted wood." },
+        "alt": {
+          "fr": "Une cloche peinte, puis quatre gouttes : grosse, petite, petite, grosse. Un long trait sous les grosses, un court sous les petites.",
+          "en": "A painted bell, then four drops: big, small, small, big. A long line under the big ones, a short one under the small ones."
+        },
+        "sees": "four drops: big, small, small, big",
+        "hears": "wood"
+      },
+      "treuil": {
+        "kind": "set",
+        "gesture": "turn the crank with a finger",
+        "parts": [ "crank" ],
+        "right": { "turns": 3 },
+        "text": { "fr": "La manivelle est en place. Tourne-la avec le doigt !", "en": "The crank is in place. Turn it with your finger!" },
+        "sees": "the drum turns and the rope tightens",
+        "hears": "a click at each turn"
+      }
+    }
+  }
+}

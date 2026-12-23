@@ -54,6 +54,7 @@ small tune, so that a long rally is not one note repeated.
 | Jardin des nombres | La petite horloge | A tile added, a path taken back, a total too high or a tile too far, a flower |
 | Le mot mystère | La petite horloge | A letter found, a petal that falls, a letter already tried; a tile placed or taken back |
 | Labyrinthe | La petite horloge | A flower of the evening, moths that stir, the firefly caught, a garden finished |
+| Quart de tour | La petite horloge | A row that takes the finger, then clicks into place; a face of each colour, a piece found or a lesson learnt; another piece than the one asked for |
 | Bond par bond | Saute-ruisseau | A card, one leap for the whole way, the right stone, another one, a crossing |
 | À sa place ! | Au coin du feu | A thing taken, put down, put back; a page understood; for a mistake, the same short touch as for any button |
 | Solitaire | Au coin du feu | A card that moves, one that joins its family, no place, everything visible |

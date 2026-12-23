@@ -24,7 +24,7 @@ An educational game can say aloud what is to be done, for a child who does not r
    game shows at that moment: in Écris, et hop !, "Écouter" names the thing once the bubble is open, if its word is in the language of the voice, and it is never said by itself. A device says "é" or "chel" badly: never
    make it read a piece of a word. Write numbers in letters. Say "choisis", not "touche": the player may have a keyboard.
 4. Look at the paper on a phone: it is at the top of the stage, whatever the place of the message. Where the box leaves 208 px or more at its left, as on a tablet held flat or a phone
-   held sideways, it is there, beside the game (`paperBeside` in `src/shell/placeBoard.ts`). On a screen held upright it covers up to 54 px of the top of the box, and up to about 110 px
+   held sideways, it is there, beside the game (`paperBeside` in `src/shell/placeBoard.ts`). A game with `meta.wide` has it in its left column, under its name. On a screen held upright it covers up to 54 px of the top of the box, and up to about 110 px
    in a game whose view has buttons: nothing to touch there. `src/shell/voice/paper.test.ts` computes the boxes for Écris, et hop ! from the real rules, and `e2e/voice.spec.ts` looks at
    them on a tablet. With a text at 200 % on a phone of 360 px, the paper is whole but covers the thought and the rail until it is touched.
 

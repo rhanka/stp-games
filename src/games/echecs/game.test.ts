@@ -82,7 +82,7 @@ describe('full rounds', () => {
   });
 
   it('loses against the computer when moving at random', () => {
-    const game = start({ niveau: 'difficile', camp: 'noirs' });
+    const game = start({ niveau: '10', camp: 'noirs' });
     const random = createRandom(4);
     for (let turn = 0; turn < 150 && !game.outcome.value; turn++) {
       const steps = advance(game, 0.3);
@@ -420,7 +420,7 @@ describe('options', () => {
     expect(shown('ordinateur')).toEqual(['mode', 'niveau', 'camp', 'vue', 'camera']);
     expect(shown('duo')).toEqual(['mode', 'plateau', 'vue', 'camera']);
     expect(optionApplies(meta.options!.find(({ id }) => id === 'camera')!, resolveOptions(meta, { vue: '2d' }))).toBe(false);
-    expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(['Facile', 'Moyen', 'Difficile']);
+    expect(meta.options!.find(({ id }) => id === 'niveau')!.choices.map(({ label }) => label)).toEqual(Array.from({ length: 10 }, (_, index) => `${index + 1}`));
   });
 
   it('ignores the values of hidden options', () => {
@@ -577,7 +577,7 @@ describe('render', () => {
   it('keeps every text inside the view, and the promotion labels inside their tile', () => {
     const promotion = start({ mode: 'duo' }, '8/P6k/8/8/8/8/8/K7 w - - 0 1');
     tapMove(promotion, 'a7a8');
-    for (const game of [start({ niveau: 'difficile' }), start({ niveau: 'difficile', camp: 'noirs' }), promotion]) {
+    for (const game of [start({ niveau: '10' }), start({ niveau: 'difficile', camp: 'noirs' }), promotion]) {
       const r = render(game);
       for (const call of r.calls) {
         if (call.method !== 'text') continue;
@@ -618,7 +618,7 @@ it('tells the shell who plays, and which one is the computer', () => {
 describe('a finger that was down before the turn has changed', () => {
   it.each([
     ['the board that turns round', { mode: 'duo', plateau: 'tourne' }],
-    ['the computer', { mode: 'ordinateur', niveau: 'facile' }],
+    ['the computer', { mode: 'ordinateur', niveau: '1' }],
   ])('chooses nothing after it, until it is down again: %s', (_, options) => {
     // A piece of the next player, an empty square, then the button.
     for (const at of [centre('d2'), centre('d5'), middle(TAKE_BACK_BUTTON)]) {
