@@ -146,10 +146,13 @@ export function createView3D(): View3D {
     draw(r3, s) {
       if (r3.theme !== theme) dress(r3.theme);
       r3.begin(camera!, look);
-      r3.push();
-      r3.material('matte');
-      r3.box(0, FLOOR - 0.1, 0, 60, 0.2, 60, floor, 0);
-      r3.pop();
+      // Without the lights, the edge of the table would be seen: the shadow alone says that there is one.
+      if (r3.level !== 'plain') {
+        r3.push();
+        r3.material('matte');
+        r3.box(0, FLOOR - 0.1, 0, 60, 0.2, 60, floor, 0);
+        r3.pop();
+      }
       r3.shadow(0, FLOOR + 0.01, 0, 4.6, 4.6);
       r3.push();
       if (s.joy >= 0 && !r3.reducedMotion) r3.translate(0, 0.35 * Math.sin(Math.PI * s.joy), 0);

@@ -189,20 +189,23 @@ function drawTold(r: Renderer, { panel, size, wide }: Layout, told: NonNullable<
     else r.circle(dotX + i * 13, dotY, 4.5, theme.borderStrong, { stroke: 1.5 });
   }
   if (told.part >= 0) r.text(names[told.part], dotX + 66, dotY, Math.max(13, size * 0.82), theme.textSecondary, { align: 'left', weight: 'label' });
-  if (wide) r.text(told.name, x + 12, panel.y + 6 + size * 0.7 + (top * 12) / 13, size, theme.text, { align: 'left', weight: 'title' });
+  const title = { weight: 'title' } as const;
+  if (wide) r.text(told.name, x + 12, panel.y + 6 + size * 0.7 + (top * 12) / 13, size * Math.min(1, inner / r.measureText(told.name, size, title)), theme.text, { align: 'left', weight: 'title' });
   lines.forEach(({ text, first }, i) => r.text(text, x + 12, panel.y + 10 + head + (i + 0.45) * step, size, first ? theme.text : theme.textSecondary, { align: 'left', weight: 'label' }));
   if (chips === 0) return;
-  // What is left of the series, the next turn in front.
+  // What is left of the series, the next turn in front: under the words, or beside the name of the part when they take three lines.
   const chip = size * 1.85;
-  const most = Math.floor(inner / (chip + 3));
-  const y = panel.y + height - size * 1.75 - 5;
+  const isBeside = !wide && lines.length > 2;
+  const from = isBeside ? 150 : 0;
+  const most = Math.floor((inner - from) / (chip + 3));
+  const y = isBeside ? panel.y + 3 : panel.y + height - size * 1.75 - 5;
   const row = told.series.length > most ? told.series.slice(0, most - 1) : told.series;
   row.forEach((name, i) => {
-    const left = x + 12 + i * (chip + 3);
+    const left = x + 12 + from + i * (chip + 3);
     r.rect(left, y, chip, size * 1.6, i === 0 ? theme.accent : theme.surface, { radius: 6 });
     r.text(name, left + chip / 2, y + size * 0.8, size * 0.88, i === 0 ? theme.accentText : theme.text, { weight: 'label' });
   });
-  if (row.length < told.series.length) r.text(`+${told.series.length - row.length}`, x + 12 + row.length * (chip + 3) + chip / 2, y + size * 0.8, size * 0.88, theme.textSecondary, { weight: 'label' });
+  if (row.length < told.series.length) r.text(`+${told.series.length - row.length}`, x + 12 + from + row.length * (chip + 3) + chip / 2, y + size * 0.8, size * 0.88, theme.textSecondary, { weight: 'label' });
 }
 
 function drawClock(r: Renderer, { panel, wide }: Layout, { time, turns, best }: NonNullable<Shown['clock']>) {
@@ -233,7 +236,7 @@ export function drawOver(r: Renderer, s: Shown, layout: Layout, eye: Eye, names:
     drawNet(r, layout.net, s, true);
   }
   for (const { id, label, look, box } of s.buttons) {
-    const size = layout.wide ? Math.min(20, box.height * 0.3) : 15;
+    const size = layout.wide ? Math.min(26, box.height * 0.3) : 15;
     r.text(label, box.x + box.width / 2, drawButton(r, box, look, s.pressed === id, s.focus === id, id.startsWith('turn:') ? 12 : 16), id.startsWith('turn:') ? size * 1.15 : size, inkOf(r.theme, look), { weight: 'label' });
   }
 }

@@ -32,23 +32,21 @@ const isLow = ({ width, height }: Box) => width > 2.1 * height;
 function wide(free: Box, padded: boolean, told: boolean): Layout {
   const key = isLow(free) ? 86 : 58;
   const height = free.height - 8;
+  const low = isLow(free);
   const middle = Math.min(height * 1.02, free.width * 0.52);
-  const side = Math.min(300, (free.width - middle) / 2 - 10);
+  const side = Math.min(low ? 380 : 300, (free.width - middle) / 2 - 10);
   const cube = { x: free.x + (free.width - middle) / 2, y: free.y + 4, width: middle, height };
   const left = cube.x - side - 4;
   const right = cube.x + middle + 4;
-  const low = isLow(free);
   const row = (x: number, y: number) => (_: unknown, i: number): Box => ({ x, y: y + i * (key + 2 * GAP), width: side, height: key });
   const stack = 3 * key + 4 * GAP;
   const foot = free.y + free.height - 8;
-  // Between the corner of the page, with its button, and the cube, there can be room for a panel that starts higher.
-  const isHigh = low && told && left > free.x + 100;
-  const panel = { x: left, y: free.y + (isHigh ? 8 : low ? 62 : 74), width: side, height: told ? (low ? (padded ? (isHigh ? 204 : 150) : 210) : 236) : 96 };
+  const panel = { x: left, y: free.y + (low ? (told ? 8 : 62) : 74), width: side, height: told ? (low ? (padded ? 204 : 262) : 236) : 96 };
   const under = panel.y + panel.height + 14;
   if (!padded) {
     const across = Math.min(side, ((foot - under) * 4) / 3);
     return {
-      wide: true, cube, panel, pad: [], size: low ? 21 : 17,
+      wide: true, cube, panel, pad: [], size: low ? 24 : 17,
       buttons: Array.from({ length: 3 }, row(right, foot - stack)),
       net: across > 120 ? { x: left + (side - across) / 2, y: foot - (across * 3) / 4, width: across, height: (across * 3) / 4 } : null,
     };
