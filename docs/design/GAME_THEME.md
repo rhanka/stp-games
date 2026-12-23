@@ -1,0 +1,117 @@
+# Game theme: "La table de jeu"
+
+Chosen by the owner on 22 December 2026. See it in `game-theme.html`. Every value and class named here is in `theme/games.css`, the icons are in `theme/icons.svg`, the fonts in `fonts/`. What to build, lot by lot: `GAME_THEME_LOTS.md`. Sizes are pixels on a 360 x 640 phone (the sheet uses rem, so the text size of the player works); "a / b" is day / evening.
+
+## 1. Principles
+
+1. **One house, two lights.** The living-room table for boards and cards, the garden for the rest: the same table and lamp as `docs/design/3d/`. Day and evening follow `data-color-mode`.
+2. **What can be touched is a piece.** Ivory; brass for the main action and for what is chosen. An edge of 3 to 5 px says "press", and the piece goes down by that edge. One brass Play per screen.
+3. **Picture, then one word, then text.** A child who cannot read chooses by the picture. Never a `select` or a bare list of radio buttons.
+4. **The scene has the whole screen.** Nothing is written twice. A text over a scene stands on a piece or on a veil.
+5. **Colour never speaks alone.** Chosen: brass, a tick, a raised picture. Turn: a ring and a sentence. Star not won: hollow.
+6. **No pressure.** No countdown, no streak, no lost points, no red at a loss.
+
+## 2. Colours
+
+New roles, `--st-semantic-game-*`, on `:root`. The design system has none like them.
+
+| Role | Day | Evening | Use |
+|---|---|---|---|
+| `room-wall` `room-shade` `room-text` | `#8a9f76` `#2b4132` `#fff8ea` | `#5c3418` `#170c07` `#fff1d6` | wall behind the shelves; shade under a board, and behind a picture that loads; writing over a scene |
+| `room-veil` `room-foot` | `rgb(18 36 26 / .84)` `rgb(40 20 8 / .94)` | `rgb(20 8 4 / .84)` `rgb(14 6 2 / .94)` | veils at the top and at the foot of a picture |
+| `ivory-light` `ivory-dark` | `#fffaf0` `#f0dcb6` | `#f9ebce` `#dfc493` | face of a piece, from top to bottom |
+| `ivory-ring` `ivory-edge` | `#a26f1f` `#b48748` | `#8d6220` `#7a5628` | its ring of 2 px, its edge |
+| `ivory-text` `ivory-textSoft` | `#2c1a0f` `#63432a` | `#2c1a0f` `#5a3c25` | writing on ivory |
+| `brass-light` `brass-dark` `brass-edge` `brass-text` | `#ffe08c` `#f1b043` `#a4661a` `#2c1a0f` | `#ffd781` `#e8a23a` `#865010` `#2c1a0f` | Play, chosen |
+| `mark-fill` `mark-rim` | `#45b8f0` `#12303f` | the same | places where a piece can go, in a scene |
+| `focus-line` `focus-halo` | `#fffdf8` `#12306b` | the same | focus: a white line, a blue halo |
+| `drop` | `rgb(38 20 6 / .42)` | `rgb(0 0 0 / .55)` | shadow of a piece |
+
+Existing roles, given a value inside `.g-theme`: the present components follow, and the canvases, which read `document.body`, do not change.
+
+| Role | Day | Evening |
+|---|---|---|
+| `surface-default` `-subtle` `-raised` | `#fbf3e3` `#f1e4ca` `#fffaf0` | `#22150d` `#2b1c12` `#34241a` |
+| `text-primary` `-secondary` `-muted`, link | `#2c1a0f` `#63432a` `#75553a` `#7a3e08` | `#f8eedc` `#d3bfa1` `#b59d7d` `#f5c46b` |
+| `border-subtle` `-strong` `-interactive` | `#dcc79c` `#93692f` `#8a4b0c` | `#4a3423` `#9b7a4f` `#f1b043` |
+| `action-primary` `-primaryText` | `#8a4b0c` `#fffaf0` | `#f1b043` `#2c1a0f` |
+| `feedback-success` `-warning` `-error` `-info` | `#2c6b34` `#8a4b0c` `#a5281b` `#1d5c86` | `#7fc487` `#f1b043` `#f2917f` `#8cc6ec` |
+| `data-category1` to `8`, from lot 4 | `#1f66a3` `#b23a22` `#2f7a45` `#9a6206` `#6d4a9e` `#b13468` `#1c7577` `#7c4526` | `#6db3ea` `#f08a72` `#7dc48a` `#f0bd52` `#b79be6` `#f08db4` `#5fc4c4` `#d1996f` |
+
+**Contrast** by the WCAG formula, at the worst end of a gradient. Text needs 4.5, shapes need 3.
+
+| Pair | Day / evening | Pair | Day / evening |
+|---|---|---|---|
+| ivory-text, textSoft on ivory | 12.4, 6.6 / 9.9, 5.9 | text-primary on default, subtle, raised | 15.1, 13.2, 16.0 / 15.5, 14.3, 12.9 |
+| brass-text on brass | 8.7 / 7.7 | text-secondary on the same | 8.0, 7.1, 8.5 / 9.9, 9.2, 8.3 |
+| room-text on shade | 10.4 / 17.2 | text-muted on default, subtle | 6.1, 5.4 / 6.8, 6.3 |
+| ivory-ring on ivory, on a panel | 4.2, 3.9 / 4.6, 3.3 | link; primaryText on primary | 7.6; 6.5 / 11.0; 8.7 |
+| ivory on shade | 10.6 / 16.3 | border-strong on default, raised | 4.4, 4.7 / 4.5, 3.7 |
+| mark on its rim | 6.2 / 6.2 | success, warning, error, info | 5.8, 6.2, 6.5, 6.5 / 8.6, 9.3, 7.7, 9.7 |
+| focus on any ground, the better of line and halo | 4.4 or more | categories on default | 4.6 or more / 7.2 or more |
+
+Ivory on the wall is only 2.8 by day: the icon in `ivory-text` carries the meaning. Never write directly on `room-wall`: the names of the shelves are on the shade.
+
+## 3. Type
+
+| Font | Size/line and class | Use |
+|---|---|---|
+| Caprasimo 400 | 47/56 `g-title`, 40/50 `g-result`, 25/32 `g-heading` and Play, 24/30 name in `g-slab`, 21/28 `g-brand`, 17/18 name on a box | names and results, never a sentence |
+| Gabarito 700 | 19/26 `legend`, 17/24 `g-label`, chips, plates, toasts, 15/24 badges | what is touched, scores and numbers (its digits have one width) |
+| the system font | 17/26 `g-panel`, 16/24 elsewhere, 15/22 `small` | what is read. Nothing under 15 |
+
+`--g-letters`, the number of letters of a title, makes a long name smaller: "Jardin des nombres" keeps to one line. Both fonts have the SIL Open Font License 1.1, without a reserved name; the licences are beside the files and the copyright is kept inside them. Subset: the 143 and 146 characters of French and English. Weight: Caprasimo **15.7 kB**, Gabarito **13.5 kB**. To make them again, with Node alone: `node subset.mjs in.woff out.woff2`, from `@fontsource/caprasimo` and `@fontsource/gabarito` 5.3.1.
+
+**Offline**: they are files of the build, with a hash in their name, kept by the service worker with the page; no other site is asked. Until they are there, `font-display: swap` shows Georgia and the system font. The content policy advised in `docs/RELEASE.md` blocks fonts today: **the host has to add `font-src 'self'`**, or the players will see Georgia.
+
+## 4. Pieces
+
+States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (down by its edge in 80 ms, 7 % darker); chosen; not available (no edge, 60 %, and a sentence says why). "DS" is the design system.
+
+| Class | Size | What it is | Nearest DS component, and what it lacks |
+|---|---|---|---|
+| `g-round` | 48, icon 24; `g-main` 56, icon 28 | back, pause, rules, pin, search, settings, home; always with a name for screen readers; `aria-pressed` for the pin | `IconButton`: an edge |
+| `g-play` | 56 high, 140 wide or more, edge 5 | the one action of the screen: an icon and a word | `Button` primary lg: an edge, a display font |
+| `g-chip`, `g-chips` | 44 high, edge 3; two or three side by side, gap 8 | second action, or a choice in a word or two | `Button` secondary, `SelectionChip` |
+| `g-choice`, `g-plate` | tile 120 x 326 with a plate of 108 x 44; in `g-slabs`, 312 x 56 | `<label class="g-choice"><input type="radio">` picture `<span class="g-plate">` word, `g-rank` (one to three stars of 12), `g-tick` `</span></label>`. The native button covers the tile: arrows, name and form as today | `TileGroup`: a picture, an edge, a tick |
+| `g-slab` | 320 x 56 or more; 92 with a picture of 61 x 76; radius 16 | one thing to open, or one message and its button | `Tile`: a picture, an edge |
+| `g-niche`, `g-row`, `g-box` | shelf 296 high; box 140 x 192, radius 8: picture 140 x 152, band 40 | a shelf that scrolls sideways and its boxes; colour of the band in `--g-band` | none, stays in stp-games |
+| `g-capsule` | 48 high, 84 wide or more | whose turn, or the score | none, stays in stp-games |
+| `g-toast` | 46 high or more, 336 wide at most | the message of the moment | `Toast`: a place over a scene, no title |
+| `g-stars`, `g-star` | 84, 104, 84; five targets of 48 to give a rating | stars of a round; my rating | `Rating`: its stars are under 44 |
+| `g-panel`, `g-field` | 640 wide at most, margins 20; field 48 high | what is read; the search | `Card`, `Modal`, `Search` |
+
+## 5. Screens
+
+**Catalogue**, from the top:
+- *Hero*, 400 high: the picture of the featured game, edge to edge. `g-bar` holds three pawns, "Jeux en famille" (the `h1`) and the search counter. At the foot: "À l'affiche", the name in 47, one line, and Play (140 x 56), which opens the start screen. The game changes each week among those that have such a picture: week number modulo their count, no network.
+- *Notes*: slabs, only when there is something to say, in this order: new version, new address, minutes left, install; then "Dernier jeu" with its picture and a brass counter.
+- *Shelves*, 296 each: pinned games, then one shelf for each category; categories with fewer than three games share one ("Mémoire, calcul, cartes"). Name on the shade; margins 20, gap 14: the third box is cut by the edge, which shows that the row goes on. On a box: the name on two lines at most, two pawns if two can play, badges for my stars, educational, to download.
+- *Search*: the counter opens a view with the field, four chips for the sort, one for "Jeux éducatifs", the count, and `g-grid`, two boxes in a row.
+- *End*: a panel with what is kept on the device, the parents page, the version.
+
+**Start of a game.** `g-scene`, as high as the screen: back at x 12, pin at 244, rules at 300, all at y 12; the name centred at y 60; the level; a row of chips at y 512; then `g-dock`, which stays at the bottom: settings counter if there are settings, and Play, 312 or 244 wide, at y 570. Below: the settings, the rules, what the game teaches, my rating.
+- *Level*: three tiles of 120. The chosen picture is in full light, 8 px up, 6 % larger, and its plate is brass with a tick; the others are dimmed to 60 %. A game whose choices are not levels ("Addition jusqu'à 10") shows slabs, one under the other. Without a painted picture, the tile shows the pawns of `icons.svg`: small pink, medium yellow, large blue with a crown.
+- *Two players*: the level is disabled, its legend becomes "Chacun son tour", the pieces stay in full light.
+
+**Play.** The scene fills the screen. Over it, at y 12: Pause, `g-capsule` in the middle, Rules. The name of the game is a hidden `h1`.
+- *Whose turn*: two tokens of 40 in the capsule. The one who plays has a dark disc and a brass ring, the other is at 55 %; a hidden status says "À toi de jouer, avec les blancs." A game without turns shows its score, in Gabarito 22.
+- *Message*: a toast above the bottom row. It leaves after 3.4 s (6 s above 40 letters) or at the next touch of the board; a touch of the capsule shows it again, so nothing is lost with time.
+- *Bottom row*, y 580: "2D / 3D" at x 12, "Vue de base" at 188 when the view has moved, turn left at 244, turn right at 300; or the actions of the game (Annuler, Indice) as chips. The scene keeps its important part between y 68 and 518.
+- *Pause*: the scene darkens; at the bottom, a panel: Play "Reprendre", then slabs "Recommencer", "Comment jouer", "Quitter la partie".
+
+**End of a round**, over the last picture of the game, which stays visible: three stars at y 8, the result (`g-result`) at y 118, one line at y 168 ("Gagné au niveau Moyen"), then home, settings and Play "Rejouer" at y 570. Stars are the rank of the level that was won, one to three: no new rule to learn. A game without levels, a draw or a loss shows none: the result, one kind line, and the same buttons. Minutes earned and the invitation to rate are slabs under the line.
+
+**Evening** changes colours and pictures, never a place or a size. **At 320**, tiles shrink and nothing is cut. **From 640**, pictures keep their height and melt into the shade.
+
+## 6. Motion and sound
+
+Press 80 ms. Release, choose, open: 420 ms on a spring (`game-motion-easing`). Toast 450 ms. Stars 850 ms, one after the other every 200 ms. Nothing in the interface moves by itself. With reduced motion there is no movement: changes are immediate, and a pressed piece only gets darker. Sounds to make later, off at first: `piece-down`, `choose`, `deal`, `star`, `win`, `not-this-time`.
+
+## 7. With the design system
+
+Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its look for the parents pages until lot 4. The theme departs on purpose from two of its rules: a spring on pieces, where it asks for no elastic easing, and shadows with an edge. To add there, proposed in `ds-proposal/`: the `game.*` roles, an edge and a pressed state, a picture in `TileGroup`, `Rating` at 44, `Toast` over a scene, and a way to ship only the variables that are read: the app reads about 61 of the 3,219 of `sent-tech.css`, which is 22.7 kB of the 74.3 kB of the core.
+
+## 8. Not verified
+
+The sheet was parsed and weighed (4.4 kB compressed), but not run in a browser: sizes come from the metrics of the fonts and from calculation. To look at first: the `fieldset` used as a grid with its `legend`, the dock over the scene, the icons through `use`, the fonts under the content policy.
