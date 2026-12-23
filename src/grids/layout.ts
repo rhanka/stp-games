@@ -137,7 +137,7 @@ function lowLayout({ width, height, wide, over }: GameShape, size: number, side:
     });
   };
   // Each brush has the room of its sign and of its word.
-  const rooms = words.map((word) => 4 + word.length * 0.58);
+  const rooms = words.map((word) => 3 + word.length * 0.58);
   const all = rooms.reduce((sum, room) => sum + room, 0);
   const middle = (EDGE + side + EDGE + width - strip) / 2;
   const across = width - strip - side - 2 * EDGE;
