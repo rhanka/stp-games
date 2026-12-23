@@ -38,6 +38,16 @@ body:has(.page, .play) {
   font-size: min(2.625rem, 27rem / var(--g-letters, 10));
 }
 
+/* The words stay readable on the white pieces of a chessboard. */
+.g-home .g-hero::after {
+  inset: 34% 0 0;
+  background: linear-gradient(transparent, var(--st-semantic-game-room-foot) 88%);
+}
+
+.g-hero > :is(.g-eyebrow, .g-title, .g-about) {
+  text-shadow: 0 0 .1875rem rgb(20 8 0 / .85), 0 .0625rem .625rem rgb(20 8 0 / .8);
+}
+
 .g-eyebrow,
 .g-about {
   margin: 0;
