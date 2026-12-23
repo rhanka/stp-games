@@ -2,9 +2,10 @@
 import { signal } from '@preact/signals';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, InputEvent, Outcome } from '../core/contract';
+import { speak as speakLanguage } from '../core/i18n';
 import { createSession } from '../core/session';
 import { spokenFaults } from './check';
-import { texts } from './texts';
+import { type Lang, texts } from './texts';
 import { createVoice, NO_LIST, pickVoice, ROUNDS, type Spoken, STORAGE_KEY, type Voice } from './voice';
 
 const START: Spoken = { fr: ['Regarde.', 'Touche.'], en: ['Look.', 'Touch.'] };
@@ -65,16 +66,17 @@ beforeEach(() => {
 afterEach(() => {
   opened.forEach((voice) => voice.dispose());
   opened = [];
+  speakLanguage('fr');
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-function open({ lang = 'fr', api = true, storage = true, task = true, tasks = TASK } = {}) {
+function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, tasks = TASK } = {}) {
   const localStorage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => void entries.set(key, value) };
   const window = Object.assign(new EventTarget(), { speechSynthesis: api ? speech : undefined });
   Object.defineProperty(window, 'localStorage', { get: () => { if (!storage) throw new Error('No storage'); return localStorage; } });
   vi.stubGlobal('window', window);
-  vi.stubGlobal('document', { documentElement: { lang } });
+  speakLanguage(lang);
   vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
   const outcome = signal<Outcome | null>(null);
   const module: GameModule = {
@@ -330,6 +332,12 @@ it('speaks the language of the page, with the accent of the player, then the usu
   const { start, voice } = open({ lang: 'en' });
   start();
   expect([speech.said, voice.paper.value, speech.queue[0].lang]).toEqual([['Look.'], START.en, 'en-US']);
+  // English words are never given to a French voice.
+  speech.voices = [voiceOf('fr-FR', { default: true })];
+  speech.said = [];
+  const other = open({ lang: 'en' });
+  other.start();
+  expect([speech.said, other.voice.paper.value, other.voice.why.value]).toEqual([[], START.en, 'This device has no English voice.']);
 
   const [france, canada, usual] = [voiceOf('fr-FR'), voiceOf('fr_CA'), voiceOf('fr-BE', { default: true })];
   const far = voiceOf('fr-CA', { localService: false });

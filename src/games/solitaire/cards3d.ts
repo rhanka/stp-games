@@ -6,12 +6,12 @@ import type { Color } from '../../gl/types';
 import { type CardShape, drawBody, pushSide } from '../../gl3d/cards/card';
 import { LAYER, type Printed, print, prints } from '../../gl3d/cards/print';
 import type { Renderer3D } from '../../gl3d/types';
-import { drawSuit } from './cards';
+import { drawAgain, drawEyes, drawHat, drawSuit } from './cards';
 import { LETTERS } from './letters';
 import { rankLabel } from './names';
 import { type Card, isRed, rankOf, type Suit, suitOf } from './rules';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
+export const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 
 /** In metres: a card of the 2D view is 48 units wide and 66 high. */
 export const SHAPE: CardShape = { width: 1, length: 66 / 48, thickness: 0.04, radius: 0.12, steps: 3 };
@@ -24,7 +24,6 @@ const EDGE = hex(0xe6d8bb);
 const LINE = hex(0x9a8258);
 const LACQUER = hex(0x7d1f1d);
 const BRASS = hex(0xecc57c);
-const GOLD = hex(0xc98a1c);
 /** Darker than in 2D, for the light of the table makes them lighter. */
 export const INKS = { red: hex(0x7a0c0e), black: hex(0x1f1410) } as const;
 export const BACK_COLORS = { lacquer: LACQUER, brass: BRASS } as const;
@@ -130,29 +129,8 @@ const rankPrint = kept((rank: number) => {
   });
   return { parts, squeeze: Math.min(1, RANK_WIDTH / wide) };
 });
-/** Eyes and a smile, on a suit 24 units high. */
-const facePrint = kept((heart: boolean) => prints(null, LETTERS, 48, 1, (pen) => {
-  const eyes = heart ? -3 : 0;
-  for (const side of [-1, 1]) {
-    pen.circle(side * 3.4, eyes, 1.6, PAPER);
-    pen.poly([side * 2.6, eyes + 3.6, 0, eyes + 4.8, 0, eyes + 6.2, side * 3, eyes + 4.8], PAPER);
-  }
-}));
-/** A feathered cap, a flower or a crown. Its foot at 0. */
-const hatPrint = kept((rank: number) => prints(null, LETTERS, 48, 1, (pen) => {
-  if (rank === 13) {
-    pen.poly([-9.5, 0, -9.5, -4, 9.5, -4, 9.5, 0], GOLD);
-    for (const x of [-6.2, 0, 6.2]) pen.poly([x - 3.6, -3, x + 3.6, -3, x, -11.5], GOLD);
-  } else if (rank === 12) {
-    for (let i = 0; i < 5; i++) {
-      const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-      pen.circle(Math.cos(angle) * 4.3, -5 + Math.sin(angle) * 4.3, 2.8, GOLD);
-    }
-  } else {
-    pen.poly([-9.5, 0, 9.5, 0, 5.5, -6, -5.5, -6], GOLD);
-    pen.line(5, -4, 11, -11, 2.6, GOLD);
-  }
-}));
+const facePrint = kept((suit: Suit) => prints(null, LETTERS, 48, 1, (pen) => drawEyes(pen, suit, 0, 0, PAPER)));
+const hatPrint = kept((rank: number) => prints(null, LETTERS, 48, 1, (pen) => drawHat(pen, rank, 0, 0, PAPER)));
 
 /** Lays a print on the face: `x`, `y` in units from the middle of the card. */
 function lay(r3: Renderer3D, parts: readonly Printed[], x: number, y: number, layer: number, color: Color | null, wide = 1, long = wide): void {
@@ -182,7 +160,7 @@ export function drawInk(r3: Renderer3D, card: Card, part: Part): void {
       if (rank < 11) suits(0, 13, rank === 1 ? 33 : 27);
       else {
         suits(0, 18, 25);
-        lay(r3, facePrint(suit === 1), 0, 18, 5, null);
+        lay(r3, facePrint(suit), 0, 18, 5, null);
         lay(r3, hatPrint(rank), 0, suit === 1 ? 10 : 7, 6, null);
       }
     }
@@ -194,12 +172,7 @@ export function drawInk(r3: Renderer3D, card: Card, part: Part): void {
 const ringPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 6, stroke: 2.6 })));
 export const drawRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(null), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
 
-/** The way round: the cards that are drawn become the stock again. */
-const arrowPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => {
-  const at = (i: number) => -0.3 + (4.7 * i) / 14;
-  for (let i = 0; i < 14; i++) pen.line(11 * Math.cos(at(i)), 11 * Math.sin(at(i)), 11 * Math.cos(at(i + 1)), 11 * Math.sin(at(i + 1)), 3.2, PAPER);
-  pen.poly([6, -11, -5, -17.5, -5, -4.5], PAPER);
-}));
+const arrowPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => drawAgain(pen, 0, 0, PAPER)));
 export const drawArrowPrint = (r3: Renderer3D, color: Color): void => lay(r3, arrowPrint(null), 0, 0, 2, color);
 
 /** A suit in relief on the shelf, for the family that starts there. The group lies on the slope. */

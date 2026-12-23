@@ -1,7 +1,10 @@
-/** Every text of the start screen, in French and in English. The shell uses `fr` for now. startPlan.test.ts compares both. */
+/** Every text of the start screen, in French and in English. startPlan.test.ts compares both. */
+import { spoken } from '../core/i18n';
+
 export const fr = {
   back: 'Tous les jeux',
   play: 'Jouer',
+  resume: 'Reprendre',
   help: 'Comment jouer',
   settings: 'Réglages',
   // Under the picture of a part: nothing done yet, or what was done
@@ -18,6 +21,7 @@ export const fr = {
 export const en: typeof fr = {
   back: 'All games',
   play: 'Play',
+  resume: 'Resume',
   help: 'How to play',
   settings: 'Settings',
   untold: 'To discover',
@@ -30,4 +34,4 @@ export const en: typeof fr = {
   failed: 'This game had a problem and the round has stopped.',
 };
 
-export const texts = fr;
+export const texts = spoken({ fr, en });

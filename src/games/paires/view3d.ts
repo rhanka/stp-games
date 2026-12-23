@@ -19,6 +19,7 @@ import { WOODS, drawThings } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { drawBox, drawHidden, drawOpen, drawWon, shapeOf } from './cards3d';
 import type { BoardLayout, CardPhase, CardRect, MemoryState } from './rules';
+import { texts } from './texts';
 
 /** Under the line of the score, with room for the arc and the help under the tray, over the message. The page can leave more room on both sides. */
 export const AREA = { x: 0, y: 66, width: 360, height: 375 };
@@ -139,7 +140,7 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
     fit: AREA, pitch: PITCH, converge: CONVERGE, tallest: 0.3, flat: { scale: flatScale, x: flatX, y: flatY }, arrives: true,
   });
   const arc = createArc(camera, size);
-  const help = createHelp('Glisse la table pour tourner autour.', HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   const spark: [number, number, number, number] = [...SPARK];
   const mark = createPose();

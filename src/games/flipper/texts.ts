@@ -3,6 +3,7 @@
  * examples and the French is the formal one: here it says "tu".
  * A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
  */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 
 export type Lang = 'fr' | 'en';
@@ -109,5 +110,4 @@ export const en: Common = {
   ended: (name) => `The last ball has gone, at the step “${name}”.`,
 };
 
-/** What the game says. What no player can read yet is not in the build. */
-export const texts: Common = fr;
+export const texts = spoken({ fr, en });

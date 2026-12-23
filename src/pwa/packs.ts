@@ -1,5 +1,6 @@
 // Runs when the site is built: which files belong to each game, and whether they stay within their budget.
 import { gzipSync } from 'node:zlib';
+import { LANGUAGES } from '../core/i18n.ts';
 import type { Pack, PackList } from './pack.ts';
 
 /** The part of an entry of the bundle used here. */
@@ -42,10 +43,17 @@ function reach(bundle: Bundle, starts: readonly string[], dynamic: boolean, load
   return found;
 }
 
-/** The files that the page itself loads. */
+/** The files whose first module has this name. */
+const startingWith = (bundle: Bundle, name: string) => Object.keys(bundle).filter((path) => bundle[path].facadeModuleId?.replaceAll('\\', '/').endsWith(name));
+
+/** The files that the page itself loads, without the texts of its language. The first script asks for the one of the page itself: src/start.ts. */
 export function findCore(bundle: Bundle): Set<string> {
-  return reach(bundle, Object.keys(bundle).filter((name) => bundle[name].isEntry), false);
+  return reach(bundle, [...Object.keys(bundle).filter((name) => bundle[name].isEntry), ...startingWith(bundle, '/src/main.tsx')], false);
 }
+
+/** The texts of the shell and the cards of the games, by language: the page loads one of these files. */
+export const findLanguages = (bundle: Bundle): Map<string, string> => new Map(LANGUAGES.flatMap((language) =>
+  startingWith(bundle, `virtual:language-${language}`).map((path) => [language, path] as const)));
 
 /** The games whose code is in this file. */
 const gamesIn = (file: BundleFile | undefined) =>
@@ -130,7 +138,7 @@ export function findScene(bundle: Bundle): string[] {
 export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
-export const SPARE = /^assets\/_virtual_spare-pictures-[^/]*\.js$/;
+export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
 /** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
@@ -144,7 +152,7 @@ export function findSound(bundle: Bundle): string[] {
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const others = new Set([...packs.values(), findSound(bundle)].flat());
+  const others = new Set([...packs.values(), findSound(bundle), [...findLanguages(bundle).values()]].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
 }
@@ -176,9 +184,13 @@ function sizeIn(sizes: ReadonlyMap<string, number>, path: string): number {
   return size;
 }
 
-/** The page itself, index.html, with the files that it loads. `sizes` are those of the published files: the list of the games is in the page. */
-export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>) =>
-  [...findCore(bundle).add('index.html')].reduce((total, path) => total + sizeIn(sizes, path), 0);
+/**
+ * The page itself, index.html, with the files that it loads and the texts of one language, the longest by default. `sizes` are those of the
+ * published files: the list of the games is in the page.
+ */
+export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, language?: string) =>
+  [...findCore(bundle).add('index.html')].reduce((total, path) => total + sizeIn(sizes, path), 0)
+  + Math.max(0, ...[...findLanguages(bundle)].filter(([one]) => language === undefined || one === language).map(([, path]) => sizeIn(sizes, path)));
 
 /**
  * The table of the sizes. A limit that is exceeded stops the build. The limit of a game applies to all that it needs beside the page and the

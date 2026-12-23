@@ -1,12 +1,13 @@
-/** Every text about loading and keeping games, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
+/** Every text about loading and keeping games, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
 
 const sizeIn = (locale: string, [kilo, mega]: readonly [string, string]) => {
   const round = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const tenth = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return (bytes: number) => (bytes < 999_500 ? `${round.format(Math.max(1, bytes / 1000))} ${kilo}` : `${tenth.format(bytes / 1_000_000)} ${mega}`);
 };
-const taille = sizeIn('fr-FR', ['ko', 'Mo']);
-const size = sizeIn('en-GB', ['kB', 'MB']);
+const taille = /* @__PURE__ */ sizeIn('fr-FR', ['ko', 'Mo']);
+const size = /* @__PURE__ */ sizeIn('en-GB', ['kB', 'MB']);
 
 export const fr = {
   size: taille,
@@ -80,5 +81,4 @@ export const en: Texts = {
   removed: (game) => `${game} is removed from this device. Your ratings and settings stay.`,
 };
 
-/** The language shown. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

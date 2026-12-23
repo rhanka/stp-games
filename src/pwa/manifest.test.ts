@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import page from '../../index.html?raw';
 import source from '../../public/manifest.webmanifest?raw';
+import english from '../../public/manifest.en.webmanifest?raw';
+import readme from '../../README.md?raw';
 import theme from '../shell/theme/games.css?raw';
 
 const images = import.meta.glob<string>('../../public/icons/*.png', { query: '?inline', import: 'default', eager: true });
@@ -22,8 +24,21 @@ describe('manifest', () => {
     for (const icon of manifest.icons) expect(new URL(icon.src, url).href.startsWith(`${base}icons/`)).toBe(true);
   });
 
-  it('has no id: browsers resolve it against the origin, which other sites share, and default to start_url', () => {
-    expect(manifest).not.toHaveProperty('id');
+  // Without an id, the identity was start_url. A browser resolves an id against the origin alone: docs/LOADING.md.
+  it('keeps the identity of the apps installed from the published site before it had an id', () => {
+    const site = /https:\/\/games\.[\w.-]+/.exec(readme)![0];
+    const before = new URL('./', `${site}/manifest.webmanifest`).href;
+    for (const { id, start_url } of [manifest, JSON.parse(english)]) {
+      expect(new URL(start_url, `${site}/manifest.webmanifest`).href).toBe(before);
+      expect(new URL(id, new URL(before).origin).href).toBe(before);
+    }
+  });
+
+  it('is the same app in English: only what is read changes', () => {
+    const { name, description, lang, ...same } = JSON.parse(english);
+    expect({ ...manifest, ...same }).toEqual(manifest);
+    expect(Object.keys(JSON.parse(english))).toEqual(Object.keys(manifest));
+    expect([name, description, lang]).toEqual(['Family games', expect.stringContaining('Free games'), 'en']);
   });
 
   it('declares PNG icons with their real size, maskable included', () => {

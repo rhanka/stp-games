@@ -1,4 +1,5 @@
-import { CHOICES, imageOf, texts } from './image';
+import { CHOICES, imageOf } from './image';
+import { texts } from './imageTexts';
 import { Chips } from './StartScene';
 
 const option = { id: 'image', label: texts.title, default: 'auto', choices: CHOICES.map((value) => ({ value, label: texts[value] })) };

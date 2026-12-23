@@ -2,7 +2,7 @@
 import type { TutorialStep } from '../../core/contract';
 import { BASKET } from './layout';
 import type { LevelPlan } from './levels';
-import { fr } from './texts';
+import { texts } from './texts';
 
 /** `prepared` is the index of one of these. */
 export const LESSONS: readonly LevelPlan[] = [
@@ -18,7 +18,7 @@ const PAIR = { x: 168, y: 52, width: 62, height: 50 };
 const LEFT_SIDE = { x: 34, y: 236, width: 44, height: 60 };
 
 const step = (index: number, action: string, target: TutorialStep['target']): TutorialStep => ({
-  ...fr.tutorial[index], start: { prepared: String(index) }, target, action,
+  ...texts.tutorial[index], start: { prepared: String(index) }, target, action,
 });
 
 export const tutorial: TutorialStep[] = [
