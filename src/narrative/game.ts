@@ -1,11 +1,12 @@
 /** Turns a scenario and its pictures into a game: all that a title calls. */
 import { computed, type ReadonlySignal, signal, type Signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer } from '../core/contract';
+import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, Renderer } from '../core/contract';
+import { Framed } from '../gl/framed';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import type { Answer, Paragraph, Scenario, Step } from './format';
 import { type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
-import { drawDark, type Picture, type Seen, VIEW } from './picture';
+import { drawDark, fieldIn, type Frame, frameIn, type Picture, type Seen, VIEW, WHOLE } from './picture';
 import { act, begin, faultOf, fromPosition, type Offer, offers, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
@@ -60,6 +61,8 @@ export interface Table {
   bring(): void;
   /** Seconds before the next try: see `PATIENCE`. */
   readonly pause: Signal<number>;
+  /** Where the picture lies on a screen held flat, in shares of the width of the box: left, top, width. Null elsewhere: it is the box. */
+  readonly frame: Signal<readonly [number, number, number] | null>;
   /** The step whose button has the focus. */
   readonly focus: Signal<string | null>;
   /** The keyboard comes from the scene: one more at each time. */
@@ -119,6 +122,9 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
   });
   const focus = signal<string | null>(null);
+  const shares: Table['frame'] = signal(null);
+  let frame: Frame = WHOLE;
+  const framed = new Framed();
   const called = signal(0);
   const ended = signal(sceneOf(play.peek()).ending !== undefined);
   const outcome = signal<Outcome | null>(null);
@@ -173,7 +179,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, bring: () => void bring(), pause, icons: title.icons ?? {}, play, said, sheet, hand, drafts: new Map(), light, found, focus, called, ended, sound,
+    scenario, pictures, lacks, bring: () => void bring(), pause, icons: title.icons ?? {}, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
@@ -295,15 +301,21 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     progress,
     tension: computed(() => (play.value.timed && !ended.value ? Math.min(1, Math.max(0, 1 - timeLeft(play.value) / (clockOf(scenario).minutes * 60))) : 0)),
     panel: panelOf(table),
+    fit(shape: GameShape) {
+      frame = shape.wide ? frameIn(shape) : WHOLE;
+      shares.value = shape.wide ? [frame.left / shape.width, frame.top / shape.width, (VIEW.width * frame.zoom) / shape.width] : null;
+    },
+    field: () => fieldIn(frame),
     input(event: InputEvent) {
       if (event.type === 'action' && event.phase === 'down') called.value++;
       if (event.type !== 'pointer') return;
+      const [x, y] = [(event.x - frame.left) / frame.zoom, (event.y - frame.top) / frame.zoom];
       const open = sheet.peek();
       if (open?.kind === 'gesture' && open.gesture.kind === 'search') {
-        if (event.phase === 'down' || event.phase === 'move') table.moveLight(event.x, event.y);
+        if (event.phase === 'down' || event.phase === 'move') table.moveLight(x, y);
       } else if (event.phase !== 'up') return;
       else if (open) table.close(); // a touch beside it
-      else touchScene(event.x, event.y);
+      else touchScene(x, y);
     },
     update(dt) {
       time += dt;
@@ -320,7 +332,8 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       play.value = next;
       save(next);
     },
-    render(r: Renderer) {
+    render(under: Renderer) {
+      const r = frame === WHOLE ? under : framed.on(under, { ...VIEW, ...frame });
       const seen = see(r.reducedMotion);
       const picture = table.picture();
       if (picture) picture.draw(r, seen);
@@ -367,6 +380,7 @@ export function narrativeGame(title: Title): GameModule {
       rules: [...texts.rules],
       players: 1,
       view: VIEW,
+      wide: { height: VIEW.height },
       categories: ['reflexion'],
       energy: 'calm',
       options: timed ? [{

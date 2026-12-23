@@ -15,7 +15,7 @@ import {
 } from './rules';
 import { texts } from './texts';
 import { type Button, drawButtons, drawScene, type Flight, type Scene } from './view';
-import { createView3D } from './view3d';
+import { createView3D, type View3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'solitaire',
@@ -94,12 +94,8 @@ const BUTTON_IDS: readonly ButtonId[] = ['undo', 'middle', 'hint'];
 
 const same = <T extends Source | Target>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
-/** With the place of a point of the layout as it is seen now, for the tests. */
-export interface SolitaireGame extends GameInstance {
-  seen(x: number, y: number): { x: number; y: number };
-}
-
-export function createGame(ctx: GameContext): SolitaireGame {
+/** With its 3D view, for the tests. */
+export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   let state = createDeal(ctx.random, ctx.options.donne === 'gagnable' ? 'gagnable' : 'hasard', ctx.options.tirage === 'trois' ? 3 : 1);
   const history: State[] = [];
   let placements: Placement[] = placementsOf(state);
@@ -682,7 +678,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
         solid.camera.show(view, true);
       },
     },
-    seen: (x, y) => (inFlat() ? { x, y } : solid.seen(x, y)),
+    solid,
     input,
     update,
     render,

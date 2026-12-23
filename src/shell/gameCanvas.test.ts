@@ -3,10 +3,11 @@ import { signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from '../core/contract';
+import type { GameModule, GameShape, InputEvent, Outcome } from '../core/contract';
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
 import { SceneRenderer } from '../gl3d/renderer';
+import { LARGE } from './placeBoard';
 import { FakeElement, installPage, one, page } from './testPage';
 
 const calls: { name: string; args: unknown[] }[] = [];
@@ -16,6 +17,7 @@ vi.mock('../gl/renderer', () => ({
   GLRenderer: class {
     constructor(_: unknown, init: GLRendererInit) { events = init; }
     resize(...args: unknown[]) { calls.push({ name: 'resize', args }); }
+    setView(view: object) { calls.push({ name: 'setView', args: [{ ...view }] }); }
     setFree(...args: unknown[]) { calls.push({ name: 'setFree', args }); }
     frame(...args: unknown[]) { calls.push({ name: 'frame', args }); }
     ready() { return true; }
@@ -60,21 +62,25 @@ const { GameCanvas } = await import('./GameCanvas');
 /** The canvas of the last `open`, closed and opened again in the same session. */
 let again: () => Promise<void>;
 
-async function open(vue: '2d' | '3d', controls?: string, fingers?: 2) {
+/** What a game with a wide box was told. */
+const shapes: GameShape[] = [];
+const inputs: InputEvent[] = [];
+
+async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide']) {
   const module: GameModule = {
     meta: {
-      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers,
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers, wide,
       options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
     },
     create: (ctx) => ({
-      status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), input() {}, update() {}, render() {}, dispose() {},
+      status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), input(event) { inputs.push(event); }, fit(shape) { shapes.push(shape); }, update() {}, render() {}, dispose() {},
       render3d: ctx.options.vue === '3d' ? () => {} : undefined,
     }),
     scene: SceneRenderer,
   };
   const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
   session.start({});
-  calls.length = 0;
+  calls.length = shapes.length = inputs.length = 0;
   const mount = () => act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
   await mount();
   again = async () => {
@@ -155,6 +161,37 @@ it('shows a flat board as a card on the table, and a scene without edge', async 
   expect(canvas.style.clipPath).toBe('inset(0)');
 });
 
+it('gives the stage to a game with a wide box, only on a screen held flat, and a touch falls on the right place', async () => {
+  const upright = { ...STAGE };
+  const flat = vi.spyOn(window, 'matchMedia').mockImplementation((query) => Object.assign(new EventTarget(), { matches: query === '(min-aspect-ratio: 6/5)' }) as MediaQueryList);
+  Object.assign(STAGE, { left: 10, top: 10, width: 800, height: 400 });
+  try {
+    for (const vue of ['2d', '3d'] as const) {
+      const { stage, board, message, canvas, session } = await open(vue, undefined, undefined, { height: 200 });
+      expect([...stage.classes]).toEqual(expect.arrayContaining(['stage-wide', 'stage-solid']));
+      expect(stage.classes.has('stage-flat')).toBe(false);
+      expect(canvas.style.clipPath).toBeFalsy();
+      expect(shapes.at(-1)).toMatchObject({ wide: true, width: 400, height: 200 });
+      expect(last('setView')).toEqual([{ width: 400, height: 200 }]);
+      expect(board.style).toMatchObject({ left: '0px', top: '0px', width: '800px', height: '400px' });
+      expect(message.style).toMatchObject({ top: '116px', width: '240px' });
+      canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 610, clientY: 110 }));
+      expect(inputs.at(-1)).toEqual({ type: 'pointer', phase: 'down', x: 300, y: 50 });
+      // The game of the next round has the same box from its start.
+      shapes.length = 0;
+      session.restart();
+      expect(shapes).toHaveLength(1);
+      await act(() => render(null, page.root as unknown as Element));
+    }
+  } finally {
+    flat.mockRestore();
+    Object.assign(STAGE, upright);
+  }
+  const { stage } = await open('3d', undefined, undefined, { height: 200 });
+  expect(stage.classes.has('stage-wide')).toBe(false);
+  expect(shapes).toEqual([{ width: 190, height: 200, wide: false, over: { left: 0, right: 0 } }]);
+});
+
 it('tells the renderer about each new round, and not about the help opened in the middle of one', async () => {
   const { session } = await open('3d');
   const count = () => calls.filter(({ name }) => name === 'newRound').length;
@@ -190,4 +227,27 @@ it('gives the whole screen to two thumbs, in 2D and in 3D, with the box at the f
     expect(message.style).toMatchObject({ top: '0px', width: '252px' });
     await act(() => render(null, page.root as unknown as Element));
   }
+});
+
+it('gives a game of two thumbs all the height of a large screen, and tells it that nothing lies over it', async () => {
+  const { matchMedia } = window;
+  for (const [name, query] of Object.entries(LARGE)) {
+    vi.stubGlobal('window', Object.assign(window, { matchMedia: (asked: string) => Object.assign(matchMedia(asked), { matches: asked === query }) }));
+    const { message, buttons } = await open('3d', 'Vue', 2);
+    const [, , , { y }] = last('resize') as [number, number, number, { y: number }];
+    const [free] = last('setFree') as [{ y: number; height: number; clear?: boolean }];
+    const scale = 400 / 190;
+    expect(free.clear).toBe(true);
+    // Up to the top of the screen when the bar is on both sides, and up to the bar when it is over the stage.
+    expect(y + free.y * scale, name).toBeCloseTo(name === 'wide' ? 0 : 100, 6);
+    expect(y + (free.y + free.height) * scale, name).toBeCloseTo(790, 6);
+    expect([message.style.top, buttons.style.top], name).toEqual(name === 'wide' ? ['116px', '56px'] : ['-60px', '0px']);
+    expect(message.style.left, name).toBe(name === 'wide' ? '' : '336px');
+    await act(() => render(null, page.root as unknown as Element));
+    // Another game keeps its place.
+    await open('3d', 'Vue');
+    expect(last('setFree')![0]).not.toHaveProperty('clear');
+    await act(() => render(null, page.root as unknown as Element));
+  }
+  Object.assign(window, { matchMedia });
 });

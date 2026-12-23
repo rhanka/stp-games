@@ -4,6 +4,7 @@
   "description": "Des jeux libres et gratuits pour toute la famille, sans publicité, jouables sans connexion.",
   "lang": "fr",
   "dir": "ltr",
+  "id": "/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

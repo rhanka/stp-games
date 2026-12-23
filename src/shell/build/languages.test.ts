@@ -7,7 +7,7 @@ const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en 
 
 it('finds every file of texts, by its last line', () => {
   expect(holds.map(([file]) => file).sort()).toEqual([
-    '../catalogue/texts.ts', '../learning/texts.ts', '../limits/texts.ts', '../loading/texts.ts', '../pageTexts.ts', '../ratings/texts.ts',
+    '../catalogue/texts.ts', '../imageTexts.ts', '../learning/texts.ts', '../limits/texts.ts', '../loading/texts.ts', '../pageTexts.ts', '../ratings/texts.ts',
     '../roundTexts.ts', '../sound/texts.ts', '../startTexts.ts',
   ]);
   for (const [file, code] of holds) expect(code.trimEnd().split('\n').at(-1), file).toMatch(/^export const \w+ = .*spoken\(\{ fr, en \}\);$/);

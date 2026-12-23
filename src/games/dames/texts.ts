@@ -93,7 +93,7 @@ export const en: typeof fr = {
     ['', 'The view with the keyboard: Shift and the arrow keys turn it, the Home key puts it back, V switches between 3D and 2D.'],
   ],
   opponent: { label: 'Opponent', computer: 'Computer', two: 'Two players' },
-  level: { label: 'Level of the computer', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   side: { label: 'Your colour', white: 'White', black: 'Black' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
   view: 'View',

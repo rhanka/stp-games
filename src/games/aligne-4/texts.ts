@@ -21,8 +21,7 @@ export const fr = {
   view: 'Vue',
 
   tutorial: {
-    drop: 'Touche une colonne : le jeton tombe tout en bas.',
-    dropKeys: 'Au clavier : flèches gauche et droite, puis Entrée.',
+    drop: ['Touche une colonne : le jeton tombe tout en bas.', 'Au clavier : flèches gauche et droite, puis Entrée.'],
     align: 'Quatre jetons alignés gagnent : complète la ligne.',
     diagonal: 'La diagonale compte aussi, comme la colonne.',
     block: 'Les Croix en ont trois : bloque la colonne.',
@@ -54,12 +53,11 @@ export const en: typeof fr = {
     ['', 'The view with the keyboard: Shift and the arrow keys turn it, the Home key puts it back, V switches between 3D and 2D.'],
   ],
   opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players, one device' },
-  level: { label: 'Level of the computer', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   view: 'View',
 
   tutorial: {
-    drop: 'Tap a column: the disc falls to the bottom.',
-    dropKeys: 'With the keyboard: left and right arrows, then Enter.',
+    drop: ['Tap a column: the disc falls to the bottom.', 'With the keyboard: left and right arrows, then Enter.'],
     align: 'Four discs in a row win: complete the line.',
     diagonal: 'A diagonal counts too, and so does a column.',
     block: 'The Crosses have three: block the column.',

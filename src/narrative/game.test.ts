@@ -148,3 +148,23 @@ it('draws without its pictures, and takes a finger anywhere', () => {
   for (let x = 0; x < VIEW.width; x += 60) game.input({ type: 'pointer', phase: 'up', x, y: 100 });
   game.dispose();
 });
+
+it('finds under a finger the same thing in a wide box as in its own', async () => {
+  const step = SAMPLE.scenes[0].steps![0];
+  const spot = { x: 200, y: 70, width: 60, height: 50 };
+  const pictures = { [SAMPLE.scenes[0].picture ?? '']: { draw: () => {}, spots: { [step.id]: spot } } };
+  const scenario = { ...SAMPLE, scenes: SAMPLE.scenes.map((scene, i) => (i ? scene : { ...scene, picture: scene.picture ?? '' })) };
+  const touchedAt = (shape: { width: number; height: number; wide: boolean }, x: number, y: number) => {
+    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, pictures });
+    const game = create(createTestContext()) as ReturnType<typeof create> & { table: Table };
+    game.fit!({ ...shape, over: { left: 0, right: 0 } });
+    const before = game.table.said.peek().turn;
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    return game.table.said.peek().turn > before || game.table.sheet.peek() !== null;
+  };
+  expect(touchedAt({ ...VIEW, wide: false }, 230, 95)).toBe(true);
+  // 1280 x 720: the picture is 1.203 times larger, and as wide as the box.
+  expect(touchedAt({ width: 433, height: 240, wide: true }, 230 * 1.203, 120 + (95 - 120) * 1.203)).toBe(true);
+  expect(touchedAt({ width: 433, height: 240, wide: true }, 60, 200)).toBe(false);
+});

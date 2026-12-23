@@ -41,6 +41,7 @@ export const fr = {
   camera: { label: 'Caméra', seated: 'Assis', high: 'Haut' },
 
   pieces: { 1: 'pion', 2: 'cavalier', 3: 'fou', 4: 'tour', 5: 'dame', 6: 'roi' } as Record<Kind, string>,
+  becomes: 'Le pion devient…',
   choosePromotion: 'Choisis la nouvelle pièce.',
   nothingToTakeBack: 'Rien à reprendre pour l’instant.',
   promotion: (piece: string) => `Promotion : ${piece}.`,
@@ -113,13 +114,14 @@ export const en: typeof fr = {
     'The Undo button takes back the last move. Against the computer, it takes back your last move and the reply.',
   ],
   opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players' },
-  level: { label: 'Level of the computer', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   side: { label: 'Your pieces', white: 'White (plays first)', black: 'Black', chance: 'Surprise me' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
   view: 'View',
   camera: { label: 'Camera', seated: 'Seated', high: 'High' },
 
   pieces: { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' },
+  becomes: 'The pawn becomes…',
   choosePromotion: 'Choose the new piece.',
   nothingToTakeBack: 'Nothing to take back yet.',
   promotion: (piece) => `Promotion: ${piece}.`,

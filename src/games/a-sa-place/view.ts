@@ -8,7 +8,7 @@ import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/tabl
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import type { MutableVec3 } from '../../gl3d/types';
 import { BANDS, FLAGS, FURNITURE, LAYER_OF, LAYERS, RUG, TOYS } from './art';
-import { CLOSE, type Layout, layOut, LOW, PAPER, STRIP } from './page';
+import { CLOSE, type Layout, layOut, layOutPage, LOW, PAPER, STRIP, UNDER_TASK } from './page';
 import { CHECK, ROOM, screenOf, SPOT_RECTS, TABLE, TRAY, trayAt, trayRect } from './room';
 import { missing, pageOf } from './rules';
 import { CALL, LIGHTING, type Shown } from './scene';
@@ -38,16 +38,17 @@ const LINE = PAINTED.blue.face;
 const isRight = (shown: Shown, sentence: number, still: boolean) => (shown.passing >= 0 ? still || shown.passing >= sentence * LIGHTING : shown.right.includes(sentence));
 
 /** Lays the text out again when it changes, or when the letters do: the font of the page may come after the first frame. */
-function createPages(shown: Shown): (r: Renderer) => { text: Layout; strip: Layout | null } {
+interface Pages { readonly task: Layout | null; readonly text: Layout; readonly strip: Layout | null }
+function createPages(shown: Shown): (r: Renderer) => Pages {
   let edition = -1;
   let wide = 0;
-  let known: { text: Layout; strip: Layout | null };
+  let known: Pages;
   return (r) => {
     const now = r.measureText('Dans la chambre', 16);
     if (edition !== shown.edition || now !== wide) {
       [edition, wide] = [shown.edition, now];
       const { strip } = shown;
-      known = { text: layOut(r, shown.sentences, shown.under), strip: strip && layOut(r, strip.lines, [{ sentence: 1, from: strip.from, to: strip.to }], strip.low ? LOW : STRIP, strip.lines.length > 1 ? 16 : 20, 0, CLOSE) };
+      known = { ...layOutPage(r, shown.task, shown.sentences, shown.under), strip: strip && layOut(r, strip.lines, [{ sentence: 1, from: strip.from, to: strip.to }], strip.low ? LOW : STRIP, strip.lines.length > 1 ? 16 : 20, 0, CLOSE) };
     }
     return known;
   };
@@ -58,8 +59,12 @@ function drawText(r: Renderer, room: Room, { runs, size, under }: Layout): void 
   for (let i = 0; i < runs.length; i++) r.text(runs[i].text, runs[i].x, runs[i].y, size, room.ink, LEFT);
 }
 
-function drawPage(r: Renderer, room: Room, shown: Shown, layout: Layout): void {
+function drawPage(r: Renderer, room: Room, shown: Shown, { task, text: layout }: Pages): void {
   drawPaper(r, room, PAPER.x, PAPER.y, PAPER.width, PAPER.height, 12);
+  if (task) {
+    drawText(r, room, task);
+    r.rect(PAPER.x + 10, UNDER_TASK.y + 1, PAPER.width - 20, 1.6, LINE, rounded(0.8));
+  }
   const { runs, line, size } = layout;
   for (let i = 0; i < runs.length; i++) {
     const { x, y, width, sentence, last } = runs[i];
@@ -103,7 +108,7 @@ export function createOver(shown: Shown): DrawOver {
     const room = roomOf(r.theme);
     const { focus, state, strip, passing, replay } = shown;
     const pages = pagesOf(r);
-    drawPage(r, room, shown, pages.text);
+    drawPage(r, room, shown, pages);
     drawMarks(r, shown);
     const paper = strip && !replay ? (strip.low ? LOW : STRIP) : null;
     if (paper && pages.strip) {

@@ -7,6 +7,7 @@ export const fr = {
   unmute: 'Remettre le son',
   music: 'Musique',
   effects: 'Bruitages',
+  voice: 'Voix',
 };
 
 export const en: typeof fr = {
@@ -15,6 +16,7 @@ export const en: typeof fr = {
   unmute: 'Turn the sound on',
   music: 'Music',
   effects: 'Effects',
+  voice: 'Voice',
 };
 
 export const texts = spoken({ fr, en });

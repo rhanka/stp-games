@@ -62,6 +62,13 @@ export interface Scenery {
   shoulders?(w: Pen): void;
   /** What never moves, on the table and around it. It draws the walls and the arcs of the table, and the parts named in `parts`. */
   still(w: Pen): void;
+  /** The scenery outside the frame, on both sides. Not at `plain`, and at `low` only on a renderer that draws it once for all the frames. */
+  around?(w: Pen): void;
+  /**
+   * What stays where it is, but is no part of `still`: a veil, the light of the sun, a floor of the lowest level. On a device that keeps a still
+   * picture of the scenery, it is drawn there only when `state` gives another number: it must not count on moving.
+   */
+  readonly far?: { state(view: TableView): number; draw(r: Renderer3D, view: TableView): void };
   /** What moves, at each frame: models by `still`, so that each one costs one call. */
   draw(r: Renderer3D, view: TableView): void;
   /** The parts that the scene draws itself. The others get the plain shape of their kind. */

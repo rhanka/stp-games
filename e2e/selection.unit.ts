@@ -12,7 +12,7 @@ const change = (...files: string[]): Change[] => files.map((file) => ({ file }))
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 
 test('a pull request that stays inside its games plays them and the witness', () => {
-  const { games, reason } = select(ids, change('src/games/cascade/rules.ts', 'src/games/cascade/art/ball.css', 'src/games/cascade/checks.json', 'README.md', 'docs/CORE_API.md', 'docs/releases/1.2.3.md'), none);
+  const { games, reason } = select(ids, change('src/games/cascade/rules.ts', 'src/games/cascade/art/ball.css', 'src/games/cascade/checks.json', 'README.md', 'docs/CORE_API.md', 'docs/releases/1.2.3.md', 'src/core/input.test.ts', 'src/shell/games.test.tsx', 'e2e/cost.unit.ts'), none);
   expect(games).toEqual(['cascade', WITNESS]);
   expect(reason).toBe('changed games: cascade; the witness');
   expect(select(ids, change('src/games/cascade/rules.ts', 'src/games/serpent/view.ts'), none).games).toEqual(['cascade', 'serpent', WITNESS]);
@@ -21,7 +21,7 @@ test('a pull request that stays inside its games plays them and the witness', ()
 
 test.each([
   'src/core/input.ts', 'src/gl/renderer.ts', 'src/gl3d/camera.ts', 'src/ergo/check.ts', 'src/shell/App.tsx', 'src/shell/catalogue/existingGames.ts', 'src/pwa/sw.js',
-  'src/main.tsx', 'src/new/file.ts', 'src/core/input.test.ts', 'e2e/driver.ts', 'e2e/selection.ts', 'e2e/cost.ts', 'e2e/checks.ts', 'src/shell/games.test.ts', 'index.html', 'public/icons/icon.svg',
+  'src/main.tsx', 'src/new/file.ts', 'src/core/input.test.helper.ts', 'src/core/test.ts', 'vite.test.ts', 'e2e/driver.ts', 'e2e/selection.ts', 'e2e/cost.ts', 'e2e/checks.ts', 'index.html', 'public/icons/icon.svg',
   'scripts/release.mjs', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'playwright.config.ts', '.nvmrc', '.github/workflows/ci.yml', '.gitignore',
   'unknown', 'other/README.md', 'src/games/README.md', 'src/games/shared.ts', 'src/games/removed/index.ts',
 ])('a change of %s plays every game', (file) => {

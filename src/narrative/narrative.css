@@ -38,6 +38,24 @@
   height: min(66.67vw, 46dvh);
 }
 
+/* On a screen held flat, the place and the clock are at the side, under the pause: the middle belongs to the picture. */
+.play.play-told .play-body:not(.play-lesson):has(.stage-wide) .play-bar {
+  inset: max(.5rem, env(safe-area-inset-top)) max(.625rem, env(safe-area-inset-right)) auto max(.625rem, env(safe-area-inset-left));
+  padding: 0;
+}
+
+@media (min-height: 27.01em) {
+  .play.play-told .play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+    top: 3.75rem;
+  }
+}
+
+@media (max-height: 27em) {
+  .play.play-told .play-body:not(.play-lesson):has(.stage-wide) .g-capsule {
+    position: static;
+  }
+}
+
 /* The picture ends where the panel begins. */
 .play-told .stage.stage-solid canvas {
   position: absolute;
@@ -801,10 +819,10 @@
   /* Each button lies over what it names. */
   .n-body > .n-spots {
     position: absolute;
-    top: var(--box-top);
-    left: var(--box-left);
+    top: calc(var(--box-top) + var(--box-width) * var(--top, 0));
+    left: calc(var(--box-left) + var(--box-width) * var(--left, 0));
     display: block;
-    width: var(--box-width);
+    width: calc(var(--box-width) * var(--wide, 1));
     aspect-ratio: 3 / 2;
     pointer-events: none;
   }

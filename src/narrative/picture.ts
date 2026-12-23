@@ -8,6 +8,25 @@ export const SAFE: Rect = { x: 14, y: 56, width: 332, height: 126 };
 /** The least side of what is touched, in units: 44 CSS px on a phone of 360 px. */
 export const LEAST = 44;
 
+/** Where the picture lies in a box of another shape, and how much larger it is there. */
+export interface Frame { readonly left: number; readonly top: number; readonly zoom: number }
+export const WHOLE: Frame = { left: 0, top: 0, zoom: 1 };
+
+/** Of the height of the picture, what a wide screen may leave out above and below: the bar and the texts are there. */
+const SEEN = 0.8;
+
+/** In a wide box: as large as it can be with all that is touched in sight, and the drawing goes on all around. */
+export function frameIn({ width, height }: { width: number; height: number }): Frame {
+  const zoom = Math.min(Math.max(width / VIEW.width, height / VIEW.height), height / (VIEW.height * SEEN), width / SAFE.width);
+  return { zoom, left: (width - VIEW.width * zoom) / 2, top: (height - VIEW.height * zoom) / 2 };
+}
+
+/** The outline of what is touched, in the same box. */
+export function fieldIn({ zoom, left, top }: Frame): readonly number[] {
+  const [x, y, right, bottom] = [left + SAFE.x * zoom, top + SAFE.y * zoom, left + (SAFE.x + SAFE.width) * zoom, top + (SAFE.y + SAFE.height) * zoom];
+  return [x, y, right, y, right, bottom, x, bottom];
+}
+
 export interface Seen {
   has(id: string): boolean;
   /** Seconds since the scene opened. Reduced motion: a time when all that moves has settled. */

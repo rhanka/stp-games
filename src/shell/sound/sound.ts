@@ -6,7 +6,7 @@ import { effect } from '@preact/signals';
 import type { Engine, WorldId } from '../../audio/engine';
 import type { GameContext, Outcome } from '../../core/contract';
 import { insist } from '../../pwa/update';
-import { hearsEffects, hearsMusic, isHeard, settings, type SettingsStore } from './settings';
+import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
 export interface Sound {
   /** A round opens. Nothing is heard before `go`. `onCut` is called when the system takes the sound away while it goes. */
@@ -20,6 +20,8 @@ export interface Sound {
   finish(result: Outcome['result']): void;
   close(): void;
   effect: NonNullable<GameContext['sound']>;
+  /** While a voice speaks, music and effects are under it. */
+  lower(on: boolean): void;
   /** Any gesture. Tries again when the sound of a round that goes has not started. */
   touch(): void;
   /** The page is hidden, frozen or left: silence at once, until the player goes on. */
@@ -30,11 +32,21 @@ export interface SoundInit {
   settings: SettingsStore;
   /** Null when there can be no sound now. `cut` is for a system that says by itself that it takes the sound away. */
   createContext(cut: () => void): AudioContext | null;
+  /** The system says that it still holds the sound, whatever the context says. */
+  taken?(): boolean;
   load(): Promise<(context: AudioContext) => Engine>;
 }
 
 /** Soft, for a quiet room: the player can turn the device up, but should never have to run to turn it down. The effects tell something. */
 export const LEVELS = { music: 0.4, effects: 0.6 } as const;
+/** What is left of both under a voice. */
+export const UNDER = 0.25;
+
+/**
+ * Milliseconds after a voice of the page. On an iPhone, the speech of the device may take the sound of the page as a call does. Until then,
+ * a sound taken away does not pause the round; if the system still holds it at that time, something else has it, and the round is paused.
+ */
+export const AFTER_VOICE = 2000;
 
 /** Milliseconds before the audio hardware can rest: after the fade of a pause, a cut, a round that is left, the last phrase of a round. */
 const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
@@ -44,12 +56,17 @@ const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
  */
 const LOOK = { every: 250, times: 20 } as const;
 
-export function createSound({ settings, createContext, load }: SoundInit): Sound {
+/** The voice does not come from the engine: alone, it does not load it. */
+const needsEngine = (now: SoundSettings) => hearsMusic(now) || hearsEffects(now);
+
+export function createSound({ settings, createContext, taken, load }: SoundInit): Sound {
   let context: AudioContext | null = null;
   let engine: Engine | null = null;
   let loading = false;
   let round: { readonly world: WorldId; readonly onCut: () => void; opened: boolean } | null = null;
   let tension = 0;
+  let lowered = false; // a voice of the page speaks
+  let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
   let going = false; // a round is being played
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
@@ -92,6 +109,14 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
   /** The system takes the sound away, also from a music that was about to start. The round waits too: the player says when to go on. */
   const lose = () => {
     if (!awake) return;
+    if (going && (lowered || excuse !== undefined)) {
+      // Most likely our own voice. The round goes on, and so does the wish for its music.
+      if (running && context!.state !== 'running') {
+        engine?.rest(true);
+        running = false;
+      }
+      return;
+    }
     const cut = going ? round?.onCut : undefined;
     silence(true);
     cut?.();
@@ -124,7 +149,7 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
   };
 
   const wake = () => {
-    if (!isHeard(settings.state.peek())) return;
+    if (!needsEngine(settings.state.peek())) return;
     try {
       if (!context) {
         context = createContext(lose);
@@ -155,13 +180,33 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     });
   };
 
+  /** The voice has ended, or its short time after: asks for the music again, if it was taken away. */
+  const regain = () => {
+    if (going && awake && !running) wake();
+  };
+  const endExcuse = () => {
+    excuse = undefined;
+    if (going && ((context?.state as string) === 'interrupted' || taken?.())) lose();
+    else regain(); // refused without a gesture: the next one tries again
+  };
+
+  /** The round ends, rests or is left: what is excused in it does not reach the next one. */
+  const forgive = () => {
+    clearTimeout(excuse);
+    excuse = undefined;
+  };
+
+  const setVolumes = (now: SoundSettings) => {
+    const part = lowered ? UNDER : 1;
+    engine?.setVolumes(hearsMusic(now) ? LEVELS.music * part : 0, hearsEffects(now) ? LEVELS.effects * part : 0);
+  };
   const applySettings = () => {
     const now = settings.state.value;
-    if (!isHeard(now)) {
+    if (!needsEngine(now)) {
       silence(false);
       return;
     }
-    engine?.setVolumes(hearsMusic(now) ? LEVELS.music : 0, hearsEffects(now) ? LEVELS.effects : 0);
+    setVolumes(now);
     follow();
   };
   effect(applySettings);
@@ -184,10 +229,12 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     },
     rest() {
       going = false;
+      forgive();
       silence(false);
     },
     finish(result) {
       going = false;
+      forgive();
       round = null;
       if (!awake) return;
       if (running) engine?.finish(result);
@@ -195,12 +242,21 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     },
     close() {
       going = false;
+      forgive();
       if (round?.opened) engine?.close();
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
     effect(name, after) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after);
+    },
+    lower(on) {
+      if (lowered === on) return;
+      lowered = on;
+      setVolumes(settings.state.peek());
+      forgive();
+      if (!on && going) excuse = setTimeout(endExcuse, AFTER_VOICE); // the voice can also stop just after its round
+      if (!on) regain();
     },
     touch() {
       if (going && !running) wake();
@@ -211,12 +267,13 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
 
 /** Safari only. As 'ambient', the sound of a game is silent when the phone is, and mixed with the music of the player. */
 interface AudioSession extends EventTarget { type: string; readonly state?: string }
+const audioSessionOf = () => (navigator as Navigator & { audioSession?: AudioSession }).audioSession;
 
 export const sound = createSound({
   settings,
   createContext(cut) {
     if (typeof AudioContext === 'undefined' || navigator.userActivation?.hasBeenActive === false) return null;
-    const { audioSession } = navigator as Navigator & { audioSession?: AudioSession };
+    const audioSession = audioSessionOf();
     if (audioSession) {
       audioSession.type = 'ambient';
       audioSession.addEventListener?.('statechange', () => {
@@ -225,5 +282,6 @@ export const sound = createSound({
     }
     return new AudioContext({ latencyHint: 'interactive' });
   },
+  taken: () => audioSessionOf()?.state === 'interrupted',
   load: async () => (await insist(() => import('../../audio/engine'))).createEngine,
 });

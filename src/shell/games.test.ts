@@ -4,6 +4,8 @@ import { CATEGORIES } from '../core/categories';
 import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import { rulesFor } from '../core/words';
+import { FluidRenderer } from '../gl3d/fluid';
+import { ScaledRenderer } from '../gl3d/scaled';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
@@ -124,7 +126,7 @@ for (const [directory, module] of Object.entries(modules)) {
           if (game.view?.shown.peek() !== '3d') expect(r.calls.length).toBeGreaterThan(0);
           if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
           // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
-          if (game.render3d) expect(module.scene, 'a game with a scene gives the 3D renderer').toBe(SceneRenderer);
+          if (game.render3d) expect([SceneRenderer, FluidRenderer, ScaledRenderer], 'a game with a scene gives the 3D renderer').toContain(module.scene);
           if (showsScene(game)) {
             // The 2D calls lie over the scene: a clear would erase it.
             expect(r.calls.some((call) => call.method === 'clear')).toBe(false);

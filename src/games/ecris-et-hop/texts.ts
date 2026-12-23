@@ -18,11 +18,11 @@ export interface Texts {
   obstacles: Readonly<Record<ObstacleId, string>>;
   /** `lang` is the one of the word: a word of the other language is quoted, without an article. */
   helps: (thing: Thing, lang: Lang) => string;
-  /** For a screen reader: the page shows the question alone, and the scene draws the thing. */
+  /** Once the bubble is open, for a screen reader: the page shows the question alone, and the scene draws the thing. */
   thinks: (question: string, thing: Thing, lang: Lang) => string;
   /** After it, for a screen reader too: the boxes to fill. */
   boxes: (count: number) => string;
-  /** The bubble was touched, and nothing else would help. */
+  /** The open bubble was touched, and nothing else would help. */
   only: string;
   appears: (thing: Thing, lang: Lang) => string;
   real: string;
@@ -38,6 +38,8 @@ export interface Texts {
   second: string;
   arrived: string;
   hint: string;
+  /** On the closed bubble. */
+  idea: string;
   clear: string;
   go: string;
   /** What the arrows of the keyboard point at: a piece by its letters, as they are seen, never what it could make. */
@@ -46,7 +48,7 @@ export interface Texts {
   atThought: string;
   /** `stars` out of the `obstacles` passed. */
   won: (words: readonly string[], stars: number, obstacles: number) => string;
-  /** `tray`: the position to play, in the language of the sentence: "obstacle|pieces in the order of the screen|pieces already picked". */
+  /** `tray`: the position to play, in the language of the sentence: "obstacle|pieces in the order of the screen|pieces already picked", then "|closed" when the bubble is. */
   tutorial: readonly { readonly text: string; readonly keys: string; readonly tray: string }[];
 }
 
@@ -61,9 +63,10 @@ export const fr: Texts = {
   summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
   learning: 'En français, lire et assembler des syllabes ; en anglais, le premier son d’un mot et le reste. Écrire des mots, puis se relire.',
   rules: [
-    'Regarde ce qui bloque l’escargot, et ce qu’il a dans sa bulle.',
+    'Regarde ce qui bloque l’escargot : quelle chose peut l’aider ?',
     'Écris cette chose : un morceau dans chaque case.',
-    ['Touche la bulle : il pense à une autre chose qui l’aide.', 'Monte avec les flèches jusqu’à la bulle, puis presse Entrée : il pense à une autre chose qui l’aide.'],
+    ['Touche « Indice », ou attends dix secondes : sa bulle montre une chose qui l’aide.', 'Monte avec les flèches jusqu’à « Indice », puis presse Entrée, ou attends dix secondes : sa bulle montre une chose qui l’aide.'],
+    ['Touche la bulle ouverte : il pense à une autre chose qui l’aide.', 'Monte avec les flèches jusqu’à la bulle ouverte, puis presse Entrée : il pense à une autre chose qui l’aide.'],
     'Un mot plus court ou plus long peut aider aussi : un troisième morceau ouvre une case de plus.',
     ['Touche « Hop ! » : la chose apparaît.', 'Va avec les flèches jusqu’à « Hop ! », puis presse Entrée : la chose apparaît.'],
     'Passe un obstacle sans te tromper de mot : tu gagnes une étoile. Deux étoiles, et c’est gagné !',
@@ -99,6 +102,7 @@ export const fr: Texts = {
   second: 'Encore un ! Il lui faut autre chose.',
   arrived: 'L’escargot est arrivé !',
   hint: 'Lis les morceaux tout haut, puis colle-les.',
+  idea: 'Indice',
   clear: 'Effacer',
   go: 'Hop !',
   atPiece: (piece, placed) => `Morceau « ${piece} »${placed ? ', déjà dans le mot' : ''}.`,
@@ -106,6 +110,7 @@ export const fr: Texts = {
   atThought: 'Sa bulle : une autre idée ?',
   won: (words, stars, obstacles) => `L’escargot est arrivé !${stars ? ` ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${obstacles}.` : ''} Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
+    { text: 'Touche « Indice » : l’escargot montre une chose qui l’aide.', keys: 'Au clavier : flèche du haut jusqu’à « Indice », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0|closed' },
     { text: 'L’escargot pense à un bateau : touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
     { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' },
     { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' },
@@ -116,15 +121,16 @@ export const fr: Texts = {
 
 export const en: Texts = {
   lang: 'en',
-  title: 'Write It, Poof!',
+  title: 'Write It, Ta-da!',
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
   learning: 'In English, joining the first sound of a word and the rest; in French, syllables. Writing words, then reading them again.',
   rules: [
-    'Look at what stops the snail, and at what it thinks of.',
+    'Look at what stops the snail: which thing can help it?',
     'Write that thing: one piece in each box.',
-    ['Tap the bubble: it thinks of another thing that helps.', 'Go up with the arrows to the bubble, then press Enter: it thinks of another thing that helps.'],
+    ['Tap “Hint”, or wait ten seconds: its bubble shows a thing that helps.', 'Go up with the arrows to “Hint”, then press Enter, or wait ten seconds: its bubble shows a thing that helps.'],
+    ['Tap the open bubble: it thinks of another thing that helps.', 'Go up with the arrows to the open bubble, then press Enter: it thinks of another thing that helps.'],
     'A shorter or a longer word can help too: a third piece opens one more box.',
-    ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
+    ['Tap “Ta-da!”: the thing appears.', 'Go with the arrows to “Ta-da!”, then press Enter: the thing appears.'],
     'Pass an obstacle without a wrong word: you earn a star. Two stars win the round!',
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
@@ -158,16 +164,18 @@ export const en: Texts = {
   second: 'One more! It needs another thing.',
   arrived: 'The snail made it!',
   hint: 'Read the pieces aloud, then join them.',
+  idea: 'Hint',
   clear: 'Clear',
-  go: 'Poof!',
+  go: 'Ta-da!',
   atPiece: (piece, placed) => `Piece “${piece}”${placed ? ', already in the word' : ''}.`,
   atButton: (name) => `${name} button.`,
   atThought: 'Its bubble: another idea?',
   won: (words, stars, obstacles) => `The snail made it!${stars ? ` ${stars} ${stars > 1 ? 'stars' : 'star'} out of ${obstacles}.` : ''} You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
+    { text: 'Tap “Hint”: the snail shows a thing that helps.', keys: 'Keyboard: up arrow to “Hint”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0|closed' },
     { text: 'The snail thinks of a boat: tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
     { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1' },
-    { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
+    { text: 'You wrote boat: tap “Ta-da”.', keys: 'Keyboard: arrows to “Ta-da”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
     { text: 'It thinks of a rope: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,amp,air,ope|1' },
     { text: 'Tap the bubble: it thinks of another thing that helps.', keys: 'Keyboard: up arrow to the bubble, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
   ],
