@@ -46,6 +46,7 @@ export const fr = {
   waste: (card: string | null): string => (card === null ? 'Aucune carte retournée' : `Carte retournée : ${card}`),
   suit: (suit: string, count: number) => `Famille de ${suit} : ${cards(count)}`,
 
+  start: 'Touche une carte ou la pioche.',
   stuck: 'Plus de coup utile. Annule ou arrête.',
   ready: 'Tout est visible : touche « Ranger ».',
   won: 'Toutes les familles sont rangées !',
@@ -107,6 +108,7 @@ export const en: typeof fr = {
   waste: (card) => (card === null ? 'No card turned over' : `Face up: ${card}`),
   suit: (suit, count) => `Pile of ${suit}: ${some(count)}`,
 
+  start: 'Tap a card or the stock.',
   stuck: 'No useful move left. Undo or stop.',
   ready: 'All cards are showing: tap “Finish”.',
   won: 'All four suits are complete!',

@@ -41,6 +41,8 @@ export const fr = {
   camera: { label: 'Caméra', seated: 'Assis', high: 'Haut' },
 
   pieces: { 1: 'pion', 2: 'cavalier', 3: 'fou', 4: 'tour', 5: 'dame', 6: 'roi' } as Record<Kind, string>,
+  choosePromotion: 'Choisis la nouvelle pièce.',
+  nothingToTakeBack: 'Rien à reprendre pour l’instant.',
   promotion: (piece: string) => `Promotion : ${piece}.`,
 
   // The last move
@@ -118,6 +120,8 @@ export const en: typeof fr = {
   camera: { label: 'Camera', seated: 'Seated', high: 'High' },
 
   pieces: { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' },
+  choosePromotion: 'Choose the new piece.',
+  nothingToTakeBack: 'Nothing to take back yet.',
   promotion: (piece) => `Promotion: ${piece}.`,
 
   shortCastling: 'Castled kingside',

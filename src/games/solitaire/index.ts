@@ -92,8 +92,7 @@ interface Cursor {
 
 const BUTTON_IDS: readonly ButtonId[] = ['undo', 'middle', 'hint'];
 
-const sameSource = (a: Source, b: Source) => JSON.stringify(a) === JSON.stringify(b);
-const sameTarget = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
+const same = <T extends Source | Target>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
 /** With the place of a point of the layout as it is seen now, for the tests. */
 export interface SolitaireGame extends GameInstance {
@@ -139,7 +138,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
   /** The point of the layout under a finger. */
   const placeOf = (x: number, y: number) => (inFlat() ? { x, y } : solid.touch(x, y));
 
-  const status = signal('Touche une carte ou la pioche.');
+  const status = signal(texts.start);
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
 
@@ -291,7 +290,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
 
   /** The hinted place when the hint is about these cards, else the best one. */
   function preferred(source: Source): Target | null {
-    if (hint?.type === 'move' && sameSource(hint.from, source)) return hint.to;
+    if (hint?.type === 'move' && same(hint.from, source)) return hint.to;
     return bestTarget(state, source);
   }
 
@@ -419,7 +418,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
       putBack();
       if (targets.length === 0) {
         ctx.sound?.('error');
-        status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+        status.value = texts.noPlace(cardName(cardsAt(state, source)[0]));
       }
       return;
     }
@@ -523,7 +522,7 @@ export function createGame(ctx: GameContext): SolitaireGame {
       refuse(cardsAt(state, source));
       return;
     }
-    held = { source, targets, at: targets.findIndex((target) => sameTarget(target, best)) };
+    held = { source, targets, at: targets.findIndex((target) => same(target, best)) };
     status.value = texts.idea(describe(source, best));
   }
 

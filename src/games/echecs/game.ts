@@ -415,7 +415,7 @@ export class ChessGame implements GameInstance, Scene {
     const moves = this.targets.filter((move) => moveTo(move) === square);
     if (moves.length > 1) {
       this.promotion = { moves, index: this.focus ? 0 : -1 };
-      this.status.value = 'Choisis la nouvelle pièce.';
+      this.status.value = texts.choosePromotion;
       return;
     }
     this.play(moves[0], dragged ? square : -1);
@@ -440,7 +440,7 @@ export class ChessGame implements GameInstance, Scene {
   private takeBack(): void {
     if (!this.canTakeBack) {
       this.mark = null;
-      this.status.value = 'Rien à reprendre pour l’instant.';
+      this.status.value = texts.nothingToTakeBack;
       return;
     }
     this.search = null;

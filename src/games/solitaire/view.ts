@@ -3,7 +3,7 @@ import { mix, withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawInset, woodsOf } from '../../gl/wood';
-import { drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
+import { drawAgain, drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
 import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
 import { type Card, cardOf, type State, SUITS, suitOf, type Target } from './rules';
 
@@ -58,15 +58,6 @@ function sameTarget(a: Target | null, b: Target): boolean {
   return a !== null && a.pile === b.pile && (a.pile === 'foundation' || (b.pile === 'column' && a.index === b.index));
 }
 
-function arc(r: Renderer, cx: number, cy: number, radius: number, from: number, to: number, width: number, color: Color): void {
-  const steps = 10;
-  for (let i = 0; i < steps; i++) {
-    const a = from + ((to - from) * i) / steps;
-    const b = from + ((to - from) * (i + 1)) / steps;
-    r.line(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, cx + Math.cos(b) * radius, cy + Math.sin(b) * radius, width, color);
-  }
-}
-
 /** Of the suit that a foundation waits for: ivory, half way into the cloth of its slot. Without transparency, because the shapes of a suit overlap. */
 const ivorySign = (dark: boolean) => {
   const { feltDark, shades, ink } = woodsOf({ dark });
@@ -86,10 +77,7 @@ function drawSlots(r: Renderer, { state, cursor }: Scene): void {
   slot(STOCK.x, STOCK.y);
   if (state.stock.length === 0 && state.waste.length > 0) {
     // The next tap turns the waste over.
-    const cx = STOCK.x + CARD.width / 2;
-    const cy = STOCK.y + CARD.height / 2;
-    arc(r, cx, cy, 11, -0.3, 4.4, 3, ink);
-    r.poly([cx + 5, cy - 11, cx - 5, cy - 17, cx - 5, cy - 5], ink);
+    drawAgain(r, STOCK.x + CARD.width / 2, STOCK.y + CARD.height / 2, ink);
   }
   if (state.waste.length === 0) slot(WASTE.x, WASTE.y);
   for (const suit of SUITS) {
