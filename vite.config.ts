@@ -4,6 +4,7 @@ import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
 import { gameCatalogue } from './src/shell/build/plugin.ts';
+import { leanShaders } from './src/shell/build/shaders.ts';
 import { leanSheets } from './src/shell/build/sheets.ts';
 import { usedVariables } from './src/shell/build/variables.ts';
 
@@ -23,7 +24,7 @@ const catalogue = gameCatalogue();
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), catalogue, usedVariables(), leanSheets(), serviceWorker(catalogue.cards)],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0, // the security policy refuses data: addresses

@@ -1,0 +1,41 @@
+/** Treasure Island. The open sea is beyond the arch; a pier runs along it; the ship carries the ball. */
+export default {
+  id: 'ile-au-tresor',
+  sides: { left: 'chest', right: 'goat' },
+  walls: [
+    { p: [[-4, 5], [-4, 8], [-3.4, 8.9]] }, //                rock between the pier and the gangplank
+    { p: [[-2.95, 2.3], [-2.3, 4.3]] }, //                    rock under the high part of the gangplank
+    { p: [[0.72, 4.85], [0.3, 6.1]] }, //                     porch of the cave
+    { p: [[3.02, 4.95], [3.2, 5.4], [3.2, 7.25]] },
+  ],
+  arcs: [
+    { c: [0, 5], r: 4, a: [118, 180] }, { c: [0, 5], r: 4, a: [18, 60] }, // inner side of the pier
+    { c: [1.9, 4.4], r: 1.25, a: [0, 360], of: 'wood' }, //                  Spy-glass Hill
+  ],
+  parts: {
+    helm: { kind: 'spinner', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
+    pier: { kind: 'lane', p: [[3.2, 6.4], [4.2, 6.4]], aim: [3.4, 9.3] },
+    plank: { kind: 'rail', mouth: [[-3.38, 8.9], [-1.9, 8.9]], wide: 1.1, solid: 1.18, roof: 0, to: 'crossing',
+      path: [[-2.64, 0, 8.9], [-2.8, 0.15, 7.9], [-2.85, 0.65, 6.2], [-2.9, 1.2, 4.2], [-2.9, 1.65, 2], [-2.8, 1.88, 0], [-2.6, 1.8, -1.5]] },
+    crossing: { kind: 'rail', ride: 3, to: 'wire', path: [[-2.6, 1.8, -1.5], [-0.4, 1.8, -1.6], [1.7, 1.8, -1.5]] },
+    wire: { kind: 'rail', max: 9, out: 5,
+      path: [[1.7, 1.8, -1.5], [1.9, 2, 0.4], [1, 1.95, 2.9], [0.85, 1.85, 4.4], [1.9, 1.7, 5.5], [3, 1.55, 4.5], [2, 1.45, 3.1], [3.2, 1.4, 3],
+        [3.65, 1.25, 5.5], [3.6, 1.12, 8.5], [3.3, 1.02, 11], [2.92, 0.7, 12.7], [2.9, 0.08, 14.3]] },
+    stake1: { kind: 'drop', p: [[0.38, 6.18], [0.98, 6.38]] },
+    stake2: { kind: 'drop', p: [[1.08, 6.41], [1.68, 6.61]] },
+    stake3: { kind: 'drop', p: [[1.78, 6.64], [2.38, 6.84]] },
+    stake4: { kind: 'drop', p: [[2.48, 6.87], [3.12, 7.08]] },
+    cave: { kind: 'hole', at: [1.75, 5.9], r: 0.5, hold: 1.4, out: [-0.32, 1], speed: 12, spread: 4 },
+    barrel1: { kind: 'bumper', at: [-1.3, 2.9] },
+    barrel2: { kind: 'bumper', at: [0.05, 2.35] },
+    barrel3: { kind: 'bumper', at: [-0.55, 4.3] },
+    pit: { kind: 'hole', at: [-0.4, 10.9], r: 0.5, hold: 1.2, out: [0.15, -1], speed: 9, spread: 10, off: true },
+  },
+  groups: [{ id: 'fort', ids: ['stake1', 'stake2', 'stake3', 'stake4'], back: 8 }],
+  story: [
+    { id: 'chest', goals: [{ id: 'chest', count: 3 }] },
+    { id: 'ship', goals: [{ id: 'crossing', by: 'plank' }] },
+    { id: 'fort', goals: [{ id: 'stake1' }, { id: 'stake2' }, { id: 'stake3' }, { id: 'stake4' }], on: ['stake1', 'stake2', 'stake3', 'stake4'], keep: ['fort'] },
+    { id: 'cross', goals: [{ id: 'pit' }, { id: 'cave' }], inOrder: true, on: ['pit'], keep: ['fort'] },
+  ],
+};

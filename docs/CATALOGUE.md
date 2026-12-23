@@ -45,7 +45,7 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
 
 `Cover.tsx` shows the painted box of the game, `src/shell/theme/pictures/box-<id>.webp`, 264 x 330 pixels and 8 kB at most. [The studio](design/PICTURES.md)
 makes them. A game without one keeps the drawing described below, and nothing else changes: add its id to `NOT_PAINTED` in `theme/places.test.ts`,
-which says which games still wait for a painter. The 21 games of today all have a box.
+which says which games still wait for a painter. The 22 games of today all have a box.
 
 Without a painted box, a game draws its own picture, when the site is built: `cover.ts` creates a seeded round and plays a few inputs, then
 `src/shell/build/pictures.ts` records the drawing calls of that state in the light theme and in the dark one. The catalogue replays these
