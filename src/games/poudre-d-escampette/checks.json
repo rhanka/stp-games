@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 110,
-    "from": "estimated: 80 s of play for the first run without steering, in the tests of the game, then the opening and a slower runner"
+    "seconds": 130,
+    "from": "measured: 96 s in one full round on a computer busy with other work, opening included, and a third more for a slower runner"
   }
 }
