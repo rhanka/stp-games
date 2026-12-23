@@ -11,7 +11,7 @@ import {
   PROMOTIONS, castlingRook, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
-import { promotionNames, sideName } from './texts';
+import { promotionNames } from './texts';
 
 export interface Scene {
   readonly match: Match;
@@ -34,7 +34,6 @@ export interface Scene {
   /** Promotion being chosen; `index` is the marked choice, or -1. */
   readonly promotion: { readonly index: number } | null;
   /** Name of the player of each side. */
-  playerName(side: Side): string;
   readonly canTakeBack: boolean;
   /** Before the first move of the player: the 3D view says that it turns. */
   readonly showsHelp: boolean;
@@ -63,12 +62,12 @@ export function drawFlat(r: Renderer, scene: Scene): void {
   drawMark(r, scene, colors);
 }
 
-/** Players, button and promotion choice: the same over the 2D board and over the 3D one. `room` is 0 over the 2D board. */
+/** Pieces taken, button and promotion choice: the same over the 2D board and over the 3D one. `room` is 0 over the 2D board. */
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const colors = palette(r.theme);
   const top = -scene.bottom as Side;
-  drawPlayer(r, scene, top, 13, 32, BOARD, room);
-  drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8, room);
+  drawTaken(r, scene, top, 25, BOARD, room);
+  drawTaken(r, scene, scene.bottom, TAKE_BACK_BUTTON.y + TAKE_BACK_BUTTON.height / 2, TAKE_BACK_BUTTON.x - 8, room);
   drawTakeBack(r, scene, colors, room);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
 }
@@ -242,11 +241,10 @@ function drawFocus(r: Renderer, scene: Scene, colors: Palette): void {
 
 const MATERIAL = [0, 1, 3, 3, 5, 9, 0];
 
-/** Name of the player, pieces taken, and material lead. */
-function drawPlayer(r: Renderer, scene: Scene, side: Side, nameY: number, takenY: number, width: number, room: number): void {
+/** The pieces that a player has taken, on their side of the board, and the material lead. The page says who plays. */
+function drawTaken(r: Renderer, scene: Scene, side: Side, y: number, width: number, room: number): void {
   const { theme } = r;
   const { match } = scene;
-  const active = match.turn === side && !match.ending;
   const taken = match.history
     .filter(({ piece, captured }) => captured && Math.sign(piece) === side)
     .map(({ captured }) => captured)
@@ -254,26 +252,12 @@ function drawPlayer(r: Renderer, scene: Scene, side: Side, nameY: number, takenY
   const step = Math.min(14, (width - 50) / Math.max(1, taken.length));
   let lead = 0;
   for (const piece of match.position.board) lead += MATERIAL[Math.abs(piece)] * Math.sign(piece) * side;
-  const name = scene.playerName(side);
-  const weight = active ? 'bold' : 'normal';
-  const label = sideName(side);
-  if (room > 0) {
-    // As small as it can be, so that the room is seen around it.
-    const first = 17 + r.measureText(name, 14, { weight }) + (label === name ? 0 : 7 + r.measureText(label, 12));
-    const second = taken.length || lead > 0 ? 11 + taken.length * step + (lead > 0 ? 24 : 0) : 0;
-    drawGround(r, 0, nameY - 11, Math.min(width, Math.max(first, second) + 10), second > 0 ? 42 : 22, room);
-  }
-  if (active) r.poly([2, nameY - 6, 11, nameY, 2, nameY + 6], theme.accent);
-  const color = active ? theme.text : theme.textSecondary;
-  r.text(name, 17, nameY, 14, color, { align: 'left', weight });
-  if (label !== name) {
-    r.text(label, 17 + r.measureText(name, 14, { weight }) + 7, nameY, 12, theme.textSecondary, { align: 'left' });
-  }
-
-  taken.forEach((piece, i) => drawPiece(r, piece, 11 + i * step, takenY, 21));
-
+  if (!taken.length && lead <= 0) return;
+  // As small as it can be, so that the room is seen around it.
+  drawGround(r, 0, y - 14, Math.min(width, 16 + taken.length * step + (lead > 0 ? 24 : 0)), 28, room);
+  taken.forEach((piece, i) => drawPiece(r, piece, 13 + i * step, y, 21));
   if (lead > 0) {
-    r.text(`+${lead}`, 11 + taken.length * step + 2, takenY, 12, theme.textSecondary, { align: 'left', weight: 'bold' });
+    r.text(`+${lead}`, 13 + taken.length * step + 2, y, 12, theme.textSecondary, { align: 'left', weight: 'bold' });
   }
 }
 
@@ -291,7 +275,7 @@ function drawTakeBack(r: Renderer, scene: Scene, colors: Palette, room: number):
     r.line(x, y, x + 5, y - 5, 2, theme.text);
     r.line(x, y, x + 5, y + 5, 2, theme.text);
   }
-  r.text('Reprendre', x + 19, y, 14, scene.canTakeBack ? theme.text : theme.textMuted, { align: 'left' });
+  r.text('Annuler', x + 19, y, 14, scene.canTakeBack ? theme.text : theme.textMuted, { align: 'left' });
   if (scene.focus?.onButton) drawFocusBox(r, box, colors);
 }
 

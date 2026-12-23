@@ -200,6 +200,7 @@ button.g-capsule {
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content; /* a slab as high as its text, also when the band is lower */
   align-content: safe end;
   justify-items: center;
   gap: .375rem;

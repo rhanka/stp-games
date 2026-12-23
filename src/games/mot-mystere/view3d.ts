@@ -29,7 +29,7 @@ function createColors(theme: Theme): Colors {
   const p = createPalette(theme);
   return {
     ...p,
-    look: { background: theme.background, fog: { near: 14, far: 30 } },
+    look: { background: p.sky, fog: { near: 14, far: 30 } },
     hill: mix(theme.pieces[4], theme.background, 0.45),
     sunBall: mix(theme.pieces[5], theme.background, 0.35),
   };

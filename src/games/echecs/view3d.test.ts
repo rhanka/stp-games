@@ -99,7 +99,7 @@ const record = (game: ChessGame) => {
 /** What the 3D view reads of a game, to change a part of it. */
 const sceneOf = (game: ChessGame) => {
   const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp } = game;
-  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp, playerName: () => '' };
+  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp };
 };
 /** The view of a player who already sits at the table. */
 const seatedView = (scene: Parameters<typeof createView3D>[0]) => {
@@ -1198,10 +1198,11 @@ describe('scene', () => {
     expect([game.targets.length > 5, read]).toEqual([true, 0]);
   });
 
-  it('writes the coordinates, the players and the button over the scene', () => {
+  it('writes the coordinates and the button over the scene, and leaves the players to the page', () => {
     const r = overlay(start());
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
-    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Annuler']));
+    expect(r.texts().join()).not.toMatch(/Blancs|Noirs|Ordinateur|Toi/);
     for (const call of r.calls) {
       if (call.method !== 'text') continue;
       expect(call.args[1]).toBeGreaterThan(0);
@@ -1482,7 +1483,7 @@ describe('from 3D to 2D and back, in the round', () => {
     const opacities = calls.flatMap((call) => (call.method === 'opacity' ? [call.args[0]] : []));
     expect(opacities.some((value) => value > 0 && value < 1)).toBe(true);
     expect(opacities.at(-1)).toBe(1);
-    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Reprendre')).toHaveLength(1);
+    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Annuler')).toHaveLength(1);
     expect(scene(game).shapes().length).toBeGreaterThan(100);
     advance(game, 0.2);
     const flat = overlay(game);

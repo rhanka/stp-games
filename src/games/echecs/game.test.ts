@@ -476,11 +476,12 @@ describe('render', () => {
     return r;
   };
 
-  it('draws the board, the players and the button without changing the game', () => {
+  it('draws the board and the button, not the players that the page shows, without changing the game', () => {
     const game = start({ mode: 'duo' });
     const before = game.match.position.toFen();
     const r = render(game);
-    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Annuler']));
+    expect(r.texts().join()).not.toMatch(/Blancs|Noirs/);
     expect(r.calls[0].method).toBe('clear');
     expect(game.match.position.toFen()).toBe(before);
   });
@@ -576,4 +577,14 @@ describe('module', () => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(toCard(module).meta)).toBe('calm');
+});
+
+it('tells the shell who plays, and which one is the computer', () => {
+  const duo = start({ mode: 'duo' });
+  expect([duo.turn.value, duo.robot]).toEqual([0, undefined]);
+  tapMove(duo, 'e2e4');
+  expect(duo.turn.value).toBe(1);
+  tapBox(duo, TAKE_BACK_BUTTON);
+  expect(duo.turn.value).toBe(0);
+  expect([start().robot, start({ camp: 'noirs' }).robot]).toEqual([1, 0]);
 });
