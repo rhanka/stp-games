@@ -1,7 +1,7 @@
 # Visual QA
 
 Films one round of every game, measures how it plays, and gives a grid to the person or the vision model that looks at the pictures.
-It reports and never judges by itself. Only a page wider than its screen, a console error or a request to another origin fails the job. A film that is slow,
+It reports and never judges by itself. Only a page wider than its screen, a console error, a request to another origin or a page that loads itself again fails the job. A film that is slow,
 cut or impossible to start never does: the sheet counts such films first, and says for each one what is not covered. A round that cannot be
 opened fails the game check, which plays the same games before, in the same job.
 
