@@ -48,7 +48,7 @@ const LONG = uprightSight(VIEW.width, FIELD_HEIGHT, LONG_FOV);
 const { lead: LEAD } = BASE;
 const RUSH = 0.7;
 /** The whole screen of a phone: rows ahead of the target and behind it, metres of ground on each side, part of the way to the side. */
-const NEAR = { sight: nearSight(VIEW.width, FIELD_HEIGHT), ahead: 13, behind: 9, side: 9, aside: 0.8 } as const;
+const NEAR = { sight: nearSight(VIEW.width, FIELD_HEIGHT), ahead: 12, behind: 8.5, side: 9, aside: 0.8 } as const;
 /** Part of the way to the side that the camera follows. */
 const ASIDE = 0.09;
 /** Under a kite the camera goes up with the hero, looks further ahead and more from above. */
@@ -227,10 +227,12 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** The world goes on to the edges of the screen, under the buttons too. */
   const filled = () => full && !layout.wide;
   const yaw = () => (filled() ? slant : 0);
-  const SIDE = full ? NEAR.side : EDGE;
   let layout = UPRIGHT;
+  /** Metres of ground beside the path. */
+  const landWidth = () => (filled() ? NEAR.side : EDGE);
+  let landSide = landWidth();
   /** On the ground, from the hero to the target: what this box takes from the upright one. */
-  let nearer = 0;
+  let nearer = LEAD - sight.lead;
   const cameraFor = () => createPerspectiveCamera(layout, {
     area: { x: 0, y: 0, width: layout.width, height: layout.wide ? layout.height : FIELD_HEIGHT },
     target: [MIDDLE, 0, -sight.lead],
@@ -254,6 +256,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let tones: Tones;
   /** Inside of the land. */
   let dark: Color;
+  /** Every other row of a lawn, in the big pixels. */
+  let bands: Record<'meadow' | 'special', Color>;
   let scene: SceneLook;
   /** Written again for each picture: the sky of now, and how far one sees. */
   const sky: [number, number, number, number] = [0, 0, 0, 1];
@@ -293,6 +297,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     theme = next;
     tones = createTones(data, next, cubes);
     dark = mix(tones.bank, BLACK, 0.62);
+    const { meadow, special } = tones.ground;
+    bands = { meadow: mix(meadow.base, meadow.other, 1.8), special: mix(special.base, special.other, 1.8) };
     scene = {
       background: sky, light: sun, ambient: data.light.ambient - (cubes ? DEEPER : 0), shadow: tones.shadow, fog, sharp: cubes, whole: layout.wide || full,
     };
@@ -355,7 +361,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
     const dx = castX * height * (cubes ? 0.6 : 1);
     const dz = castZ * height * (cubes ? 0.6 : 1);
-    if (cubes) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
+    if (filled()) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
@@ -400,6 +406,12 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (seed % 5 > 2) return null;
     const list = slot > 0 && seed % 2 === 0 ? models.far : models.sides;
     return list[seed % list.length];
+  };
+  /** The same on a full screen, `step` metres beyond the plants that close the row. */
+  const besides = (index: number, side: number, step: number): Built | null => {
+    if (sceneryOf(index) === 'edge' && (step > 2 || index % 2 !== 0)) return null;
+    const seed = scatter(index * 2 + side, step + 40);
+    return seed % 3 === 0 ? models.sides[seed % models.sides.length] : null;
   };
   /** The sides are not lanes: a hop never goes there. */
   const edgeOf = (index: number, side: number) => (rowAt(world, index).kind === 'meadow' || (side < 0 && hasSign(index)) ? COLUMNS / 2 + 1 : BANK);
@@ -447,7 +459,11 @@ export function createView3D(world: World, init: ViewInit): View3D {
         if (block) sum += models.blocks[block].weights[level];
       }
       if (row.lantern >= 0) sum += models.lantern.weights[level];
-      return sum + models.sides[0].weights[level] * 2 + models.far[0].weights[level];
+      sum += models.sides[0].weights[level] * 2;
+      if (!filled()) return sum + models.far[0].weights[level];
+      // About half of the land is on the screen.
+      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) sum += (besides(index, side, step)?.weights[level] ?? 0) / 2;
+      return sum;
     }
     const own = row.trap && models.traps[row.trap.kind];
     if (row.trap) {
@@ -496,9 +512,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const last = lastRow();
     let load = stage.grown > 0 ? weighGiant() : 0;
     for (let index = first; index <= last; index++) load += weigh(index, index > distant ? 2 : index > detailed ? 1 : 0);
-    while (load > LOAD && distant > detailed) load -= weigh(distant, 1) - weigh(distant--, 2);
-    while (load > LOAD && detailed > first) load -= weigh(detailed, 0) - weigh(detailed--, 1);
-    while (load > LOAD && distant > first) load -= weigh(distant, 1) - weigh(distant--, 2);
+    const most = filled() && scenery === 'edge' ? LOAD * 0.75 : LOAD;
+    while (load > most && distant > detailed) load -= weigh(distant, 1) - weigh(distant--, 2);
+    while (load > most && detailed > first) load -= weigh(detailed, 0) - weigh(detailed--, 1);
+    while (load > most && distant > first) load -= weigh(distant, 1) - weigh(distant--, 2);
   };
 
   /** Every edge of the ground stays sharp: cut ones would draw a line between two rows, and round the big pixels. */
@@ -508,15 +525,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const tone = tones.ground[special ? 'special' : row.kind];
     const top = HEIGHTS[row.kind];
     const z = -index;
-    const width = COLUMNS + SIDE * 2;
+    const width = COLUMNS + landSide * 2;
     drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
     // The big pixels have broad bands in place of a chequered lawn.
-    if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, cubes && index % 2 !== 0 ? mix(tone.base, tone.other, 1.8) : tone.base, 0);
+    if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, cubes && index % 2 !== 0 ? bands[special ? 'special' : 'meadow'] : tone.base, 0);
     else r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base, 0);
     // Darker where no hop can go.
     for (let side = -1; side <= 1; side += 2) {
       const height = row.kind === 'meadow' ? 0.09 : top - BOTTOM;
-      r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), top - height / 2, z, SIDE, height, 1, index % 2 === 0 ? tone.side : tone.otherSide, 0);
+      r3.box(MIDDLE + side * (COLUMNS / 2 + landSide / 2), top - height / 2, z, landSide, height, 1, index % 2 === 0 ? tone.side : tone.otherSide, 0);
     }
     // The bank of earth under a thick lawn.
     if (row.kind === 'meadow') r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank, 0);
@@ -529,7 +546,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (cubes) return;
       for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r3.box(column, y, z, 1, 0.008, 1, other);
     } else if (pattern === 'ruts') {
-      for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.3, COLUMNS + SIDE * 2, 0.012, cubes ? 0.125 : 0.1, mark);
+      for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.3, COLUMNS + landSide * 2, 0.012, cubes ? 0.125 : 0.1, mark);
       for (let column = 0; column < COLUMNS && !cubes; column++) {
         const seed = scatter(index, column);
         if (seed % 4 === 0) r3.box(column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
@@ -574,9 +591,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
     } else if (pattern === 'planks') {
       // The seams of a belt move with it.
       const drift = lane?.belt ? (((lane.velocity * world.time) % 0.5) + 0.5) % 0.5 : 0;
-      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + SIDE) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) r3.box(x, y, z, 0.05, 0.012, 0.98, mark);
+      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + landSide) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) r3.box(x, y, z, 0.05, 0.012, 0.98, mark);
       if (lane?.belt) {
-        for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y + 0.03, z + side * 0.46, COLUMNS + SIDE * 2, 0.1, 0.07, other);
+        for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y + 0.03, z + side * 0.46, COLUMNS + landSide * 2, 0.1, 0.07, other);
         const forward = lane.velocity > 0 ? 1 : -1;
         const arrows = (((lane.velocity * world.time) % 3) + 3) % 3;
         for (let x = MIDDLE - COLUMNS / 2 - 3 + arrows; x < MIDDLE + sight; x += 3) {
@@ -590,7 +607,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       // Ripples drift with the current.
       const drift = (((lane.velocity * world.time) % 3) + 3) % 3;
       const thin = cubes ? 0.125 : 0.05;
-      for (let x = MIDDLE - COLUMNS / 2 - SIDE + drift; x < MIDDLE + COLUMNS / 2 + SIDE; x += 3) {
+      for (let x = MIDDLE - COLUMNS / 2 - landSide + drift; x < MIDDLE + COLUMNS / 2 + landSide; x += 3) {
         if (!shows(x + 1, z, 3)) continue;
         r3.box(x, y, z - 0.37, 0.5, 0.012, thin, mark);
         r3.box(x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
@@ -657,8 +674,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (filled()) {
       // The land on both sides, a thing here and there.
       for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) {
-        const seed = scatter(index * 2 + side, step + 40);
-        if (seed % 3 === 0) put(r3, sides[seed % sides.length], MIDDLE + side * (COLUMNS / 2 + step + 0.5), y, z);
+        const built = besides(index, side, step);
+        if (built) put(r3, built, MIDDLE + side * (COLUMNS / 2 + step + 0.5), y, z);
       }
       return;
     }
@@ -821,7 +838,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const [first] = cells;
     if (kind === 'gates') {
       // On a full screen the wall goes on to its edges: there is no way around.
-      const beyond = filled() ? SIDE : 1;
+      const beyond = filled() ? landSide : 1;
       for (let column = -beyond; column < COLUMNS + beyond; column++) {
         const cell = cells.find((one) => one.column === column);
         if (!cell) {
@@ -1123,6 +1140,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       layout = next;
       sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : full ? NEAR.sight : base;
       nearer = LEAD - sight.lead;
+      landSide = landWidth();
       camera = cameraFor();
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
       turned = 0;
@@ -1177,7 +1195,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
         // What moves stops being drawn once it is all inside the land.
-        const seen = layout.wide ? BANK : full ? COLUMNS / 2 + SIDE : sightAt(index - middleRow(), base);
+        const seen = layout.wide ? BANK : full ? COLUMNS / 2 + landSide : sightAt(index - middleRow(), base);
         // From the near rows to the far ones, and in each of them what hides comes before what is hidden: a pixel is seldom painted twice.
         if (row.kind === 'meadow') drawMeadow(r3, row, index, seen, still);
         else drawLane(r3, row, index, seen, still);
@@ -1202,7 +1220,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         if (filled()) {
           // A label that slides along the edge: a number is whole or not there.
           project(camera, SIGN_X, 0.3, z, point);
-          if (point[1] > edges.top + 156 && point[1] < FIELD_HEIGHT - 14) drawLabel(r, String(index), Math.min(VIEW.width - 24, Math.max(24, point[0])), point[1]);
+          if (point[1] > edges.top + 168 && point[1] < FIELD_HEIGHT - 14) drawLabel(r, String(index), Math.min(VIEW.width - 24, Math.max(24, point[0])), point[1]);
           continue;
         }
         if (risen(index) < 1) continue;

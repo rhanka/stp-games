@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer } from '../../core/testing';
-import { pickGround, project } from '../../gl3d/picking';
+import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { FIELD_HEIGHT, VIEW } from './layout';
@@ -29,8 +29,8 @@ function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: n
   world.hog.x = column ?? (world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4);
   world.time = row * 1.7;
   for (let i = 0; i < 60; i++) view.follow(0.1);
-  const draw = (free: (typeof PHONES)[number]['free']) => {
-    const r3 = createRecordingRenderer3D(module.meta.view);
+  const draw = (free: (typeof PHONES)[number]['free'], level: 'high' | 'low' = 'high') => {
+    const r3 = createRecordingRenderer3D({ ...module.meta.view, level });
     Object.assign(r3, { free });
     return r3.record({ render3d: view.draw } as unknown as GameInstance);
   };
@@ -43,15 +43,20 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       const { draw } = open(slant, WORLDS[0], 1, 40, column);
       for (const phone of PHONES) {
         const r3 = draw(phone.free);
-        const boxes = r3.shapes('box').filter(({ size: [width, , depth] }) => width >= COLUMNS && depth === 1);
-        const rows = boxes.map(({ position }) => -position[2]);
-        const at: MutableVec3 = [0, 0, 0];
+        const ground = r3.shapes('box').filter(({ size: [width, , depth] }) => width >= COLUMNS && depth === 1).map(({ position }) => position[2]);
+        const [far, near] = [Math.min(...ground) - 0.5, Math.max(...ground) + 0.5];
+        // The land as the screen shows it, its corners in turn: each corner of the screen is on the same side of its four edges.
+        const land = [[4 - COLUMNS / 2 - 9, far], [4 + COLUMNS / 2 + 9, far], [4 + COLUMNS / 2 + 9, near], [4 - COLUMNS / 2 - 9, near]].map(([x, z]) => {
+          const at: MutableVec3 = [0, 0, 0];
+          project(r3.camera!, x, 0, z, at);
+          return at;
+        });
         for (const x of [phone.left, phone.right]) {
           for (const y of [phone.top, phone.bottom]) {
-            expect(pickGround(r3.camera!, x, y, at)).toBe(true);
-            expect(-at[2], `row at ${x}, ${y}`).toBeLessThan(Math.max(...rows) + 0.5);
-            expect(-at[2], `row at ${x}, ${y}`).toBeGreaterThan(Math.min(...rows) - 0.5);
-            expect(Math.abs(at[0] - 4), `side at ${x}, ${y}`).toBeLessThan(COLUMNS / 2 + 9);
+            land.forEach(([ax, ay], i) => {
+              const [bx, by] = land[(i + 1) % 4];
+              expect((bx - ax) * (y - ay) - (by - ay) * (x - ax), `edge ${i} at ${x}, ${y}`).toBeGreaterThan(0);
+            });
           }
         }
       }
@@ -98,6 +103,12 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       }
     }
     expect(most, where).toBeLessThan(33_000);
+  });
+
+  it('is lighter for a slow device', () => {
+    let most = 0;
+    for (const data of WORLDS) for (let row = 5; row < 150; row += 9) most = Math.max(most, open(slant, data, 3, row).draw(PHONES[0].free, 'low').stats().triangles);
+    expect(most).toBeLessThan(26_000);
   });
 
   it('writes the number of a row whole', () => {

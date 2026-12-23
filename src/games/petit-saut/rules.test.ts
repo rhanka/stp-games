@@ -430,8 +430,8 @@ describe('game instance', () => {
       stop();
     }
     // Meadow, path, stream, closed way, the two endings, and the obstacles that were met.
-    const { traps } = dataOf('jardin').texts.fr;
-    expect([...seen].filter((status) => !Object.values(traps).includes(status))).toHaveLength(6);
+    const told = [...Object.values(dataOf('jardin').texts.fr.traps), ...Object.values(fr.trapNow)];
+    expect([...seen].filter((status) => !told.includes(status))).toHaveLength(6);
     for (const status of seen) expect(status.length, status).toBeLessThanOrEqual(38);
   });
 
@@ -482,7 +482,7 @@ describe('game instance', () => {
       const [moving, reduced] = [draw(game, false), draw(game, true)];
       expect(moving.map((call) => call.method)).toEqual(reduced.map((call) => call.method));
       const target = numbers(reduced);
-      expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(0.5);
+      expect(Math.max(...numbers(moving).map((value, i) => Math.abs(value - target[i])))).toBeLessThan(2.1); // an obstacle nearby shivers by 2 at most, and not with reduced motion
     }
     expect([...causes].sort()).toEqual([...ENDINGS].sort());
   });
