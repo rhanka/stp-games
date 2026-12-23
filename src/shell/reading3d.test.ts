@@ -15,7 +15,7 @@ const solid = Object.values(modules).filter(({ meta, create }) =>
 
 it('finds the 3D games', () => {
   expect(solid.map(({ meta }) => meta.id)).toEqual(expect.arrayContaining([
-    'briques', 'bulles', 'course', 'dames', 'echecs', 'envahisseurs', 'labyrinthe', 'mahjong', 'mot-mystere', 'petit-saut', 'verger',
+    'asteroides', 'briques', 'bulles', 'course', 'dames', 'echecs', 'envahisseurs', 'labyrinthe', 'mahjong', 'mot-mystere', 'petit-saut', 'verger',
   ]));
 });
 
