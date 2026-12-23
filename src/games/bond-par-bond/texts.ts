@@ -1,6 +1,7 @@
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 
-/** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+/** Every sentence of the game, in French and in English with the same keys. */
 export interface Texts {
   title: string;
   summary: string;
@@ -146,4 +147,4 @@ export const en: Texts = {
   ],
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

@@ -1,4 +1,5 @@
-/** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+/** Every sentence of the game, in French and in English with the same keys. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Thought } from './rules';
 import type { Lang, ObstacleId, Thing } from './words';
@@ -172,6 +173,6 @@ export const en: Texts = {
   ],
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });
 /** The question of the obstacle, what the snail thinks of, and the boxes to fill. */
 export const asked = (question: string, { thing, pieces }: Thought, lang: Lang): string => `${texts.thinks(question, thing, lang)} ${texts.boxes(pieces)}`;

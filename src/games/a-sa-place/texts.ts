@@ -1,4 +1,5 @@
-/** Every sentence of the game but those to read, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+/** Every sentence of the game but those to read, in French and in English with the same keys. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Level } from './rules';
 import { capital, furnitureWords, isFeminine, type Lang, placeWords, type Spot, the, type Thing } from './words';
@@ -150,4 +151,4 @@ export const en: Texts = {
   ],
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });
