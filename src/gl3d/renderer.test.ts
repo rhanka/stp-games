@@ -312,6 +312,30 @@ it('does not draw a frame that is equal to the last one', () => {
   }
 });
 
+it('follows a background and a fog written again in the same look, down to the backdrop', () => {
+  const { calls, named, renderer } = setup(true);
+  const background: [number, number, number, number] = [0.2, 0.4, 0.6, 1];
+  const fog = { near: 5, far: 9 };
+  const look: SceneLook = { background, fog };
+  const middle = () => {
+    calls.length = 0;
+    renderer.frame(flat, (r3) => {
+      r3.begin(camera, look);
+      r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
+    });
+    return named('uniform3f').findLast(({ args }) => (args[0] as { uniform?: string }).uniform === 'backMiddle')?.args.slice(1) as number[] | undefined;
+  };
+  const day = middle()!;
+  expect(middle()).toBeUndefined(); // the same frame is not drawn again
+  background[0] = 0.8;
+  const dusk = middle()!;
+  expect(dusk[0]).toBeGreaterThan(day[0] + 0.5);
+  expect(dusk.slice(1)).toEqual(day.slice(1));
+  fog.far = 7;
+  expect(middle()).toEqual(dusk);
+  expect(middle()).toBeUndefined();
+});
+
 it('always draws without a scene, and draws every shape when they do not fit in one batch', () => {
   const { calls, named, renderer } = setup(true);
   const many = (r: Renderer) => {

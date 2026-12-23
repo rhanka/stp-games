@@ -40,7 +40,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
     room = now.dark ? EVENING : DAY;
     models.clear();
     pictures.clear();
-    scene = { background: room.out, light: [-0.45, 0.85, 0.35], ambient: 0.62, shadow: tones.shadow };
+    scene = { background: room.out, light: [-0.45, 0.85, 0.35], ambient: 0.62, shadow: tones.shadow, sharp: look === 'pixels' };
   };
   const modelOf = (id: ThingId) => {
     let found = models.get(id);

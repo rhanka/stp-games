@@ -206,7 +206,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
     theme = next;
     tones = createTones(data, next);
     gifts.retone(tones);
-    scene = { background: tones.sky, light: data.light.sun, ambient: data.light.ambient, shadow: tones.shadow };
+    scene = { background: tones.sky, light: data.light.sun, ambient: data.light.ambient, shadow: tones.shadow, sharp: look === 'pixels' };
     decor = [data.blocks[1], data.decor[1], data.decor[0]].map((prop) => {
       const model = build(prop, look);
       paint(model, tones.colorOf);

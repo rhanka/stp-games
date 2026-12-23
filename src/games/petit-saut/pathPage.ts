@@ -94,7 +94,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
       return model;
     }));
     const { light } = WORLDS[worldAt(done)];
-    scene = { background: tones[worldAt(done)].sky, light: light.sun, ambient: light.ambient, shadow: tones[worldAt(done)].shadow };
+    scene = { background: tones[worldAt(done)].sky, light: light.sun, ambient: light.ambient, shadow: tones[worldAt(done)].shadow, sharp: look === 'pixels' };
   };
 
   const page: PathPage = {

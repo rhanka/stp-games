@@ -174,7 +174,8 @@ export class Scene implements Renderer3D {
 
   box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number) {
     const least = Math.min(width, height, depth);
-    if (radius === undefined && least >= SHARP && Math.min(width, depth) < GROUND) {
+    if (this.look?.sharp) this.add('box', x, y, z, width, height, depth, 0, color);
+    else if (radius === undefined && least >= SHARP && Math.min(width, depth) < GROUND) {
       this.add('bevelBox', x, y, z, width, height, depth, Math.min(BEVEL, least * 0.08), color);
     } else if (radius !== undefined && radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
     else this.add('box', x, y, z, width, height, depth, 0, color);

@@ -42,7 +42,10 @@ export interface Box3 {
   readonly max: Vec3;
 }
 
-/** Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. */
+/**
+ * Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. Only the numbers of `background` and of `fog`
+ * may be written again from one frame to the next.
+ */
 export interface SceneLook {
   /** Light and air of the place, from moods.ts. Default: `NEUTRAL`, where a level face in the light keeps the colour of the theme. */
   mood?: Mood;
@@ -69,6 +72,11 @@ export interface SceneLook {
    * Default: no fog.
    */
   fog?: { near: number; far: number; color?: Color };
+  /**
+   * Every box keeps sharp edges, whatever its `radius` says: for a look made of cubes. One place for the whole scene, so that a new
+   * thing cannot forget it. Default: false.
+   */
+  sharp?: boolean;
 }
 
 /**
@@ -117,7 +125,7 @@ export interface Renderer3D {
 
   /**
    * `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge, and 0 keeps them sharp. By default
-   * they are cut by 3 centimetres or less, except on very thin boxes and on the ground.
+   * they are cut by 3 centimetres or less, except on very thin boxes and on the ground. A look that is `sharp` cuts and rounds none.
    */
   box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number): void;
   /** Axis along y. */

@@ -22,6 +22,7 @@ const GRAIN_UNIT = 3;
 
 /** Two matrices and an area. */
 const EYE_FLOATS = 36;
+const AIR_FLOATS = 8;
 let noise: Uint8Array | null = null;
 /** No limit in a uniform. */
 const FAR_AWAY = 1e6;
@@ -125,6 +126,8 @@ export class SceneRenderer {
   private backdrop: Program | null = null;
   private mood!: Mood;
   private behind!: Behind;
+  /** Background, colour of the fog, then its start and its end, as they were last recorded. */
+  private readonly air = new Float64Array(AIR_FLOATS);
   /** What `mood` and `behind` were made from. */
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
@@ -335,7 +338,8 @@ export class SceneRenderer {
     draw(scene);
 
     const { batches, look, camera } = scene;
-    let changed = this.eyesMoved(camera?.views ?? []);
+    const eyesMoved = this.eyesMoved(camera?.views ?? []);
+    let changed = this.airChanged(look, scene.theme) || eyesMoved;
     for (let i = 0; i < batches.length; i++) {
       const sent = this.sentOf(batches[i]);
       if (keep(batches[i], sent)) sent.late = true;
@@ -343,6 +347,24 @@ export class SceneRenderer {
     }
     const { shown } = this;
     return changed || !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);
+  }
+
+  /** A game may write new numbers in the background and the fog of the same look: a sky that gets darker, a mist that comes. */
+  private airChanged(look: SceneLook | undefined, theme: Theme): boolean {
+    const { air } = this;
+    const behind = look?.background ?? theme.background;
+    const fog = look?.fog;
+    const color = fog?.color ?? behind;
+    let changed = false;
+    for (let i = 0; i < AIR_FLOATS; i++) {
+      const value = i < 3 ? behind[i] : i < 6 ? color[i - 3] : i === 6 ? fog?.near ?? 0 : fog?.far ?? 0;
+      if (air[i] === value) continue;
+      air[i] = value;
+      changed = true;
+    }
+    // The backdrop is made from the background. As above, `shown` is kept until a frame is drawn.
+    if (changed) this.lookFor = this.shown = null;
+    return changed;
   }
 
   private eyesMoved(views: readonly EyeView[]): boolean {

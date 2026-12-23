@@ -2,7 +2,7 @@
  * The world with real volumes. One column or one row is one metre: x is the column, row n lies at z = -n.
  * The camera follows from behind, so the directions on the screen are those of the 2D view.
  */
-import type { Color, Renderer, Theme } from '../../gl/types';
+import type { Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
@@ -161,7 +161,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let scene: SceneLook;
   /** Written again for each picture: the sky of now, and how far one sees. */
   const sky: [number, number, number, number] = [0, 0, 0, 1];
-  const fog = { near: 0, far: 0, color: sky as Color };
+  /** Without a colour, so that the far rows melt into the soft gradient behind them and leave no edge. */
+  const fog = { near: 0, far: 0 };
   const point: MutableVec3 = [0, 0, 0];
 
   const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * ASIDE;
@@ -176,7 +177,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     theme = next;
     tones = createTones(data, next);
     scene = {
-      background: sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow, fog,
+      background: sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow, fog, sharp: cubes,
     };
     const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer } = models;
     const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring];

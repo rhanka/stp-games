@@ -51,6 +51,18 @@ describe('instances', () => {
     expect(cut(1, 1, 1, 0.1)).toBeUndefined(); // rounded
   });
 
+  it('keeps every edge sharp in a look that asks for it, until the next look', () => {
+    const r3 = createRecordingRenderer3D();
+    const drawn = (sharp?: boolean) => r3.record({
+      render3d(r: Renderer3D) {
+        r.begin(camera, { sharp });
+        for (const radius of [undefined, 0, 0.1]) r.box(0, 0, 0, 1, 1, 1, RED, radius);
+      },
+    }).shapes().map(({ shape, radius }) => [shape, Number(radius.toFixed(3))]);
+    expect(drawn(true)).toEqual([['box', 0], ['box', 0], ['box', 0]]);
+    expect(drawn()).toEqual([['box', 0], ['box', 0.03], ['roundedBox', 0.1]]);
+  });
+
   it('gives a material, a seed and a glow to the shapes of a group, and forgets them after it', () => {
     const r3 = createRecordingRenderer3D();
     const game = {
