@@ -88,7 +88,7 @@ export interface Layout {
   brushes(count: number): readonly Rect[];
   /** Undo, hint, path. */
   readonly buttons: readonly Rect[];
-  /** The sentence of a hint and its two buttons, in the place of the brushes; upright, in that of the buttons too. On a phone held flat, its buttons are at the right. */
+  /** The sentence of a hint and its two buttons, in the place of the brushes; upright, in that of the buttons too. On a phone held flat, its buttons are under it. */
   readonly panel: Rect;
   readonly panelButtons: readonly Rect[];
   readonly hintSize: number;
@@ -118,60 +118,71 @@ const SIDE = 106;
 const MOST = 168;
 const EDGE = 8;
 const TALL = 52;
-/** 44 px and 12 px on a phone of 568 x 320, whose stage is about 290 px high. In a lesson the bar is above the stage, which is then lower still. */
-const LOW = { round: { key: 70, letter: 19, most: 220 }, lesson: { key: 87, letter: 24, most: 280 } } as const;
+/**
+ * A phone held flat, from 568 x 320: 44 px and 12 px are many units there. The buttons of the view take all the height at the right (`strip`), so that
+ * everything to touch is at the left, under the capsule. In a lesson the bar is above the stage, which is then lower still.
+ */
+const LOW = { round: { key: 70, letter: 19, most: 260, strip: 164 }, lesson: { key: 87, letter: 24, most: 300, strip: 204 } } as const;
 /** Two words fit beside each other in it. */
-const LOW_SIDE = 190;
-const LOW_PAGE = { columns: 6, pitch: 70, margin: 82, note: 96 };
+const LOW_SIDE = 214;
+const LOW_PAGE = { columns: 6, pitch: 70, note: 108 };
 
-function lowLayout(shape: GameShape, size: number, { key, letter, most }: (typeof LOW)[keyof typeof LOW]): Layout {
-  const { width, height, over } = shape;
-  const side = Math.min(most, (width - size) / 2 - 2 * EDGE);
-  const right = width - EDGE - side;
-  const rowY = (up: number) => height - EDGE - up * (key + GAP) + GAP;
-  const half = (side - GAP) / 2;
-  const top = over.left + GAP;
+function lowLayout({ width, height, wide, over }: GameShape, size: number, side: number, { key, letter, strip }: (typeof LOW)[keyof typeof LOW], words: readonly string[]): Layout {
+  const row = (up: number, ...shares: number[]): Rect[] => {
+    let x = EDGE;
+    return shares.map((share) => {
+      const box = { x, y: height - EDGE - up * (key + GAP) + GAP, width: (side - (shares.length - 1) * GAP) * share, height: key };
+      x += box.width + GAP;
+      return box;
+    });
+  };
+  // Each brush has the room of its sign and of its word.
+  const rooms = words.map((word) => 4 + word.length * 0.58);
+  const all = rooms.reduce((sum, room) => sum + room, 0);
+  const middle = (EDGE + side + EDGE + width - strip) / 2;
+  const across = width - strip - side - 2 * EDGE;
+  const [close] = row(1, 1);
+  // Under the capsule, where the message is not while a hint is shown.
+  const top = over.left * (2 / 3) + GAP;
   const sheetWidth = LOW_PAGE.columns * LOW_PAGE.pitch + 8;
-  const sheet = { x: width - LOW_PAGE.margin - sheetWidth, y: 2, width: sheetWidth, height: height - 4 };
+  const sheet = { x: middle - sheetWidth / 2, y: 2, width: sheetWidth, height: height - 4 };
   return {
-    ...wideBase(shape, size, side), letter,
-    brushes: kept((count) => {
-      const columns = count > 2 ? 2 : 1;
-      const rows = Math.ceil(count / columns);
-      const own = (side - (columns - 1) * GAP) / columns;
-      const tall = Math.min(key, (height - EDGE - top + GAP) / rows - GAP);
-      return Array.from({ length: count }, (_, i) => ({ x: EDGE + (i % columns) * (own + GAP), y: height - EDGE - (rows - Math.floor(i / columns)) * (tall + GAP) + GAP, width: own, height: tall }));
-    }),
-    // The buttons of the view come far down at the right: two rows only.
-    buttons: [{ x: right, y: rowY(1), width: side, height: key }, { x: right, y: rowY(2), width: half, height: key }, { x: right + half + GAP, y: rowY(2), width: half, height: key }],
-    panel: { x: EDGE, y: top, width: side, height: height - EDGE - top },
-    panelButtons: [2, 1].map((up) => ({ x: right, y: rowY(up), width: side, height: key })),
+    ...placedAt({ width, height, wide }, size, middle, across), letter,
+    // One row: more than two brushes would need another place.
+    brushes: kept((count) => row(3, ...(count === words.length ? rooms.map((room) => room / all) : Array.from({ length: count }, () => 1 / count)))),
+    buttons: [...row(2, 0.53, 0.47), close],
+    panel: { x: EDGE, y: top, width: side, height: height - EDGE - top - key - GAP },
+    panelButtons: row(1, 0.5, 0.5),
     hintSize: letter,
-    // Beside the pieces of the page, with its button under the left thumb.
     path: {
       left: 0, sheet, columns: LOW_PAGE.columns, pitch: LOW_PAGE.pitch, x: sheet.x + 4, y: 38,
-      close: { x: EDGE, y: rowY(1), width: side, height: key }, note: { x: EDGE, y: rowY(1) - GAP - LOW_PAGE.note, width: side, height: LOW_PAGE.note }, title: [22, 20], line: [19, 0],
+      close, note: { x: EDGE, y: close.y - GAP - LOW_PAGE.note, width: side, height: LOW_PAGE.note }, title: [22, 20], line: [19, 0],
     },
   };
 }
 
-/** The grid in the middle, with all the height. */
-function wideBase({ width, height, wide }: GameShape, size: number, side: number) {
+/** The grid around `middle`, with all the height. */
+function placedAt({ width, height, wide }: Pick<GameShape, 'width' | 'height' | 'wide'>, size: number, middle: number, across: number) {
   const zoom = size / ROOM.width;
-  const across = Math.max(size, width - 2 * (side + 2 * EDGE));
   return {
     width, height, wide,
-    scene: { x: (width - across) / 2, y: 10, width: across, height: height - 18 },
-    sheet: { width: VIEW.width, height: height / zoom, left: width / 2 - (ROOM.x + ROOM.width / 2) * zoom, top: height / 2 - (ROOM.y + ROOM.height / 2) * zoom, zoom },
+    scene: { x: middle - across / 2, y: 10, width: across, height: height - 18 },
+    sheet: { width: VIEW.width, height: height / zoom, left: middle - (ROOM.x + ROOM.width / 2) * zoom, top: height / 2 - (ROOM.y + ROOM.height / 2) * zoom, zoom },
   };
 }
 
-export function layoutFor(shape: GameShape): Layout {
+/** `words`: of the brushes, in the order of the screen. */
+export function layoutFor(shape: GameShape, words: readonly string[] = []): Layout {
   const { width, height, wide, over } = shape;
   if (!wide) return UPRIGHT;
   const size = Math.min(height - 2 * EDGE, width - 2 * SIDE);
   const low = over.left > 0 ? over.left > 0.35 * height : width > 2.1 * height;
-  if (low && (width - size) / 2 - 2 * EDGE >= LOW_SIDE) return lowLayout(shape, size, over.left > 0 ? LOW.round : LOW.lesson);
+  if (low) {
+    const own = over.left > 0 ? LOW.round : LOW.lesson;
+    const whole = height - 2 * EDGE;
+    const room = Math.min(own.most, width - own.strip - whole - 2 * EDGE);
+    if (room >= LOW_SIDE) return lowLayout(shape, whole, room, own, words);
+  }
   const side = Math.min(MOST, (width - size) / 2 - 2 * EDGE);
   const [left, right] = [EDGE, width - EDGE - side];
   // Two by two when they are many, and on the foot of the screen, under the thumbs.
@@ -185,7 +196,7 @@ export function layoutFor(shape: GameShape): Layout {
   const panel = { x: left, y: top, width: side, height: height - EDGE - top };
   const foot = panel.y + panel.height;
   return {
-    ...wideBase(shape, size, side), letter: 0,
+    ...placedAt(shape, size, width / 2, Math.max(size, width - 2 * (side + 2 * EDGE))), letter: 0,
     brushes: kept(brushes),
     buttons: [0, 1, 2].map((i) => ({ x: right, y: height - EDGE - (3 - i) * (TALL + GAP) + GAP, width: side, height: TALL })),
     panel, panelButtons: [2, 1].map((up) => ({ x: panel.x + GAP, y: foot - GAP - up * (46 + 4) + 4, width: side - 2 * GAP, height: 46 })),

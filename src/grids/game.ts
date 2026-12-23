@@ -127,6 +127,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
   private readonly shownHint = signal<Hint | null>(null);
   /** The status says what the keys have reached, which the scene shows already. */
   private readonly named = signal(false);
+  /** What is wrong stays written while the keys go around. */
+  readonly hint = signal('');
   readonly written = computed(() => this.shownHint.value !== null || this.named.value);
   readonly view: GameView;
 
@@ -542,14 +544,15 @@ class GridRound<P extends Puzzle> implements GameInstance {
 
   private say(text: string): void {
     this.named.value = false;
+    this.hint.value = '';
     this.status.value = text;
   }
-  /** Where the keys are. What is wrong stays in the words as long as it is in the grid. */
+  /** Where the keys are. */
   private sayCell(): boolean {
     const { game, keys, zone, puzzle, sheet: { cursor, values, wrong } } = this;
     if (!game.cell || !keys || zone !== 'board' || cursor < 0) return false;
-    const text = game.cell(puzzle, values, cursor);
-    this.say(wrong ? `${text} ${wrong.text}` : text);
+    this.say(game.cell(puzzle, values, cursor));
+    this.hint.value = wrong?.text ?? '';
     this.named.value = true;
     return true;
   }
@@ -829,7 +832,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
 
   fit(shape: GameShape): void {
     this.giveUp();
-    this.layout = layoutFor(shape);
+    const { marks, texts: { brushes } } = this.game;
+    this.layout = layoutFor(shape, marks ? [...brushes].reverse() : brushes);
     this.solid.fit(this.layout);
   }
 

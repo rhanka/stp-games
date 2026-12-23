@@ -108,6 +108,13 @@ describe('the keys', () => {
     expect(round.status.value).toContain('Rangée 2 : 3. Colonne 2 : 4.');
     tap(round, ...at(7));
     expect(round.written!.value).toBe(false);
+    // A tile, then a cross beside it where the row asks for five: what is wrong stays in sight while the keys go on.
+    const other = openGrid(module, {}, { prepared: 's1|..........10.............' });
+    press(other, 'right');
+    expect(other.status.value).toBe(fr.cell(-1, 1, [1], 2, [4]));
+    expect(other.hint!.value).toBe(fr.badCross);
+    press(other, 'primary');
+    expect(other.hint!.value).toBe('');
   });
 });
 

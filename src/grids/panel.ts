@@ -180,10 +180,10 @@ export function drawBrushes(r: Renderer, boxes: readonly Rect[], letter: number,
     }
     const value = valueAt(i);
     const size = letter || (box.width < 120 ? 13 : 16);
-    const gap = size * 2.5;
+    const [mark, gap] = letter ? [1.5 * size, 1.7 * size] : [2 * size, 2.5 * size];
     const wide = r.measureText(words[value], size, BOLD);
     const left = box.x + (box.width - wide - gap) / 2;
-    sign(value, left + size, y, 2 * size);
+    sign(value, left + mark / 2, y, mark);
     r.text(words[value], left + gap + wide / 2, y, size, ink, BOLD);
   });
 }
