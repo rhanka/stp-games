@@ -25,6 +25,8 @@ function start(canvas: HTMLCanvasElement) {
     gl.drawBuffers([gl.NONE]);
     return { texture, frame };
   });
+  // A box without a print samples what is left here: a map of depth would be refused, and the box would stay empty.
+  gl.bindTexture(gl.TEXTURE_2D, null);
   const load = ({ vertices, indices }: SolidMesh) => {
     const [array, ...buffers] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()];
     gl.bindVertexArray(array);
