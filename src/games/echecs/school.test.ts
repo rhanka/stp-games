@@ -1,17 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Moment } from '../../core/teacher';
 import { advance, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, press, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { ChessGame } from './game';
 import module from './index';
 import { LESSON_BUTTONS, LESSON_PLATE, SQUARE, squarePosition } from './layout';
-import { LESSON_IDS, LESSONS, type LessonId } from './lessons';
+import { LESSON_IDS, LESSONS } from './lessons';
 import createSchool from './parts/apprendre';
-import { WHITE, moveFrom, moveTo, squareFrom, squareName } from './rules';
-import type { School } from './school';
-import { factText, LINES, texts } from './schoolTexts';
+import { material, judge } from './facts';
+import { Match, WHITE, moveFrom, moveTo, squareFrom, squareName } from './rules';
+import { movesOf, type School } from './school';
+import { en, fr, LINES, texts } from './stories/school';
 import { createStore, STORAGE_KEY, store } from './store';
-import { lessonNames } from './texts';
 
 const { meta } = module;
 const start = (lecon = 'suite', options: Record<string, string> = {}) =>
@@ -228,32 +228,60 @@ describe('what stays on the device', () => {
   });
 });
 
-describe('the words', () => {
-  const pieces = [{ kind: 'piece', id: 'Rd4' }, { kind: 'piece', id: 'qd5' }, { kind: 'piece', id: 'kg8' }] as const;
+describe.each([['fr', fr], ['en', en]] as const)('the words: %s', (language, t) => {
+  const pieces = [{ kind: 'piece', id: 'Nd4' }, { kind: 'piece', id: 'nd5' }, { kind: 'piece', id: 'bg8' }] as const;
   const move = { kind: 'move', id: 'd5d4' } as const;
   const said = [
-    ...Object.values(texts.steps), ...Object.values(texts.ideas), ...texts.hints, texts.over, texts.unaided(2, 3), texts.replied(pieces[1], 1),
-    ...(Object.keys(texts.facts) as (keyof typeof texts.facts)[]).map((kind) => factText({ kind, refs: kind === 'escape' || kind === 'move' ? [move, pieces[0]] : pieces, value: 1 }, 'take')),
-    factText({ kind: 'one-target', refs: [pieces[0]] }, 'fork'), factText({ kind: 'exits', refs: [] }, 'mate'),
+    ...Object.values(t.steps), ...Object.values(t.ideas), ...t.hints, t.over, t.lost, t.unaided(2, 3), t.replied(pieces[1], 12),
+    ...(Object.keys(t.facts) as (keyof typeof t.facts)[]).flatMap((kind) => [0, 1].map((value) => t.facts[kind](kind === 'escape' || kind === 'move' ? [move, pieces[0]] : pieces, value))),
+    t.facts['one-target']([pieces[0]], 0), t.facts.exits([], 0),
   ];
-  it('are the French of the site, and hold in two lines', () => {
-    expect(frenchFaults(said)).toEqual([]);
-    expect(said.filter((text) => text.replace('{n}', '14').length > LINES)).toEqual([]);
-    for (const id of LESSON_IDS) for (const { say } of LESSONS[id]) expect(texts.steps[say], say).toBeTruthy();
-  });
-  it('are drawn whole, over the board, in both lights', () => {
-    for (const id of LESSON_IDS as LessonId[]) for (let step = 1; step <= LESSONS[id].length; step++) {
-      store.keep(id, step - 1);
-      const game = start(id);
-      expect(game.chapter!.value.name).toBe(lessonNames[id]);
-      const r = createRecordingRenderer({ ...meta.view });
-      // Letters as wide as in the font of the page: 0.5 of their height on average.
-      game.render({ ...r, theme: step % 2 ? testTheme : darkTestTheme, measureText: (text, size) => text.length * size * 0.5 });
-      const lines = r.calls.flatMap((call) => (call.method === 'text' && call.args[2] < LESSON_PLATE.height ? [call.args] : []));
-      expect(lines.length).toBeLessThanOrEqual(2);
-      expect(lines.map(([text]) => text).join(' ').replaceAll('\u00a0', ' ')).toBe(game.school.text);
-      for (const [text, , , size] of lines) expect(text.length * size * 0.5, text).toBeLessThanOrEqual(LESSON_PLATE.width - 8);
+  // What the rules say of every first move of every exercise.
+  for (const id of LESSON_IDS) for (const step of LESSONS[id]) {
+    if (step.part === 'watch') continue;
+    const match = new Match(step.fen);
+    const before = material(match.position);
+    for (const first of match.legal) {
+      match.play(first);
+      const { fact } = judge(match, step.goal, movesOf(step.goal) - 1, before);
+      match.takeBack();
+      if (fact.kind !== 'aim') said.push(t.facts[fact.kind](fact.refs, fact.value ?? 0));
     }
+  }
+  it('are those of the site, and hold in two lines', () => {
+    if (language === 'fr') expect(frenchFaults(said)).toEqual([]);
+    expect(said.filter((text) => /undefined|\s[:;!?]/.test(language === 'en' ? text : text.replace(/ [:;!?]/g, '')))).toEqual([]);
+    expect([...new Set(said)].filter((text) => text.replace('{n}', '14').length > LINES)).toEqual([]);
+    for (const id of LESSON_IDS) for (const { say } of LESSONS[id]) expect(t.steps[say], say).toBeTruthy();
+  });
+  it('are drawn whole, over the board, in both lights, with their buttons', async () => {
+    vi.resetModules();
+    (await import('../../core/i18n')).speak(language);
+    const testing = await import('../../core/testing');
+    const { default: chess } = await import('./index');
+    const { default: school } = await import('./parts/apprendre');
+    const { store: kept } = await import('./store');
+    for (const id of LESSON_IDS) for (let step = 1; step <= LESSONS[id].length; step++) {
+      kept.keep(id, step - 1);
+      const game = chess.create({ ...testing.createTestContext({ meta: chess.meta, options: { mode: 'apprendre', lecon: id, vue: '2d' } }), part: school }) as typeof start extends (...args: never[]) => infer G ? G : never;
+      for (let help = 0; help < 4; help++) {
+        const r = testing.createRecordingRenderer({ ...meta.view });
+        // Letters as wide as in the font of the page: 0.5 of their height on average.
+        game.render({ ...r, theme: step % 2 ? testTheme : darkTestTheme, measureText: (text, size) => text.length * size * 0.5 });
+        const texts = r.calls.flatMap((call) => (call.method === 'text' ? [call.args] : []));
+        const lines = texts.filter(([, , y]) => y < LESSON_PLATE.height);
+        expect(lines.length).toBeLessThanOrEqual(2);
+        expect(lines.map(([text]) => text).join(' ').replaceAll('\u00a0', ' ')).toBe(game.school.text);
+        for (const [text, , , size] of lines) expect(text.length * size * 0.5, text).toBeLessThanOrEqual(LESSON_PLATE.width - 8);
+        for (const [text, , , size] of texts.filter(([, , y]) => y > LESSON_BUTTONS[0].y)) expect(text.length * size * 0.6, text).toBeLessThanOrEqual(LESSON_BUTTONS[0].width - 16);
+        if (game.school.phase !== 'try' || !game.school.buttons[0]) break;
+        game.school.press(0);
+        advance(game, 0.5);
+      }
+      expect(Object.values(t.steps).some((text) => game.school.text === text.replace('{n}', '14')) || game.school.phase === 'try', game.school.text).toBe(true);
+      kept.keep(id, 0);
+    }
+    vi.resetModules();
   });
 });
 

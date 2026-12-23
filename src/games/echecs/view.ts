@@ -13,7 +13,7 @@ import {
   PROMOTIONS, castlingRook, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
-import { promotionNames } from './texts';
+import { promotionNames, texts } from './texts';
 
 export interface Scene {
   readonly match: Match;
@@ -304,7 +304,7 @@ function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette
   r.rect(0, BOARD_TOP, BOARD, BOARD, withAlpha(colors.dark, 0.45));
   r.rect(panel.x, panel.y, panel.width, panel.height, theme.raised, { radius: 10 });
   r.rect(panel.x, panel.y, panel.width, panel.height, theme.borderStrong, { radius: 10, stroke: 1.5 });
-  r.text('Le pion devient…', panel.x + panel.width / 2, panel.y + 20, 15, theme.text, { weight: 'bold' });
+  r.text(texts.becomes, panel.x + panel.width / 2, panel.y + 20, 15, theme.text, { weight: 'bold' });
   PROMOTIONS.forEach((kind, i) => {
     const tile = promotionTile(i);
     const cx = tile.x + tile.width / 2;

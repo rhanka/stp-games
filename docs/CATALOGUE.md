@@ -34,7 +34,7 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
 - A ladder (`rungs: true`) is a level with a number for each rung, five on a line. Its end panel says "Échelon 4 sur 10", without stars, and proposes the
   rung under after a loss.
 - `theme/places.ts` says which games are in the garden. Every other one is at the table of the living room.
-- The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away.
+- The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away, with "Image" for a game in 3D.
 - When two people play (the levels wait for the value `ordinateur`), the level keeps its place and says "Chacun son tour". A size of grid that has
   one level only shows none: there is nothing to choose.
 - While a game loads, the same scene is on screen, with the progress in place of the choices.
@@ -42,6 +42,11 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
 - Every choice is a native radio button. They all stay above "Jouer" from 536 CSS px of height: the characters get smaller below 640. On a lower
   screen, the page scrolls.
 - The texts of this screen are in `startTexts.ts`, in French and in English.
+
+## Languages
+
+The build writes the cards and the pictures drawn by the games once for each language, from the games themselves (`src/shell/build/languages.ts`). The order of the
+alphabet follows the titles of the language. A painted box with letters on it has a second picture, `box-<id>-en.webp`: Solitaire (K, Q, A) and Écris, et hop ! (b, oat).
 
 ## Pictures
 

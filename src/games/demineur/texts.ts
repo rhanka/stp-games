@@ -1,10 +1,9 @@
 /**
- * Every player-facing string of the game, in one place. `fr` is the
- * language shown today; `en` carries the same keys so switching later
- * only changes the exported `texts` alias. Both languages must fit the
+ * Every player-facing string of the game, in one place. Both languages must fit the
  * same places: status lines stay within one short line, toolbar and
  * aim-bubble labels fit their buttons (checked by texts.test.ts).
  */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 
 export interface Texts {
@@ -90,9 +89,9 @@ export const en: Texts = {
   rules: [
     'Hedgehogs sleep in the field: uncover the cells without waking them.',
     'The first uncovered cell is always safe and opens a whole area.',
-    'A number says how many hedgehogs sleep in the neighboring cells.',
+    'A number says how many hedgehogs sleep in the neighbouring cells.',
     ['Flag sleeping hedgehogs with the Mark button.', 'Flag sleeping hedgehogs with the X key or a right click.'],
-    'Uncovering a number whose neighboring flags are all placed opens its other neighbors.',
+    'Uncovering a number whose neighbouring flags are all placed opens its other neighbours.',
     'Every grid is checked by a solver: it can be deduced by logic, with no guessing.',
     ['', 'On the keyboard: arrows to aim, Enter to uncover, X to flag.'],
   ],
@@ -109,7 +108,7 @@ export const en: Texts = {
   flaggedCell: 'Flagged cell: remove the flag.',
   preparing: 'Preparing the field…',
   alreadyOpen: 'Already open.',
-  stillHidden: 'This number still hides neighbors.',
+  stillHidden: 'This number still hides neighbours.',
   missingMarks: 'More marks to place first.',
   wokeStatus: 'A hedgehog wakes up gently.',
   wonStatus: 'Bravo! Field fully uncovered.',
@@ -118,12 +117,11 @@ export const en: Texts = {
   remainingOne: '1 cell left to uncover.',
   remainingMany: (remaining) => `${remaining} cells left to uncover.`,
   slideCancelled: 'Release on a cell.',
-  bubbleChord: 'Open neighbors',
+  bubbleChord: 'Open neighbours',
   bubbleUnmark: 'Remove',
   bubbleFlagged: 'Flagged',
   bubbleMissingMarks: 'Place more marks',
-  bubbleStillHidden: 'Neighbors hidden',
+  bubbleStillHidden: 'Neighbours hidden',
 };
 
-/** The language shown to the player today. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

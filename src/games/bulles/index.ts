@@ -11,7 +11,7 @@ import {
   createGame, DIFFICULTIES, type Difficulty, type GameEvent, type GameState, isHigh, type Mode, shoot, step, swap, untilTurn,
 } from './rules';
 import { createSounds } from './sounds';
-import { fr as texts } from './texts';
+import { texts } from './texts';
 import { LESSONS, tutorial } from './tutorial';
 import { createView, locateFlat, pointFlat } from './view';
 import { createView3D } from './view3d';

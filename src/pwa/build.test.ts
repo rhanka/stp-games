@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import type { GameModule } from '../core/contract';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, findParts, findScene, findSound, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLanguages, findLater, findPacks, findParts, findScene, findSound, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -34,7 +34,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.
-  expect(Object.keys(files).filter((path) => SPARE.test(path))).toHaveLength(1);
+  expect(Object.keys(files).filter((path) => SPARE.test(path))).toHaveLength(2); // one for each language
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => SPARE.test(path))).toEqual([]);
 
   // The painted pictures come after the page, all of them, and belong to no game.
@@ -79,10 +79,20 @@ it('gives each game a file of its own, within the limits, and none to the page',
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
 
-  // The page holds the texts of one language, and sheets without comments.
+  // The page holds no text of the shell: it loads those of one language, with the cards of the games. No list of a game has them.
   const contents = [...core].map((path) => ({ path, text: String('code' in files[path] ? files[path].code : files[path].source) }));
-  expect(contents.some(({ text }) => text.includes(limitTexts.fr.last.break))).toBe(true);
-  expect(contents.filter(({ text }) => text.includes(limitTexts.en.last.break)).map(({ path }) => path)).toEqual([]);
+  const spoken = findLanguages(plan(files));
+  expect([...spoken.keys()]).toEqual(['fr', 'en']);
+  for (const language of ['fr', 'en'] as const) {
+    const said = limitTexts[language].last.break;
+    expect(contents.filter(({ text }) => text.includes(said)).map(({ path }) => path)).toEqual([]);
+    const path = spoken.get(language)!;
+    const { code } = files[path] as Rolldown.OutputChunk;
+    expect([code.includes(said), code.includes(limitTexts[language === 'fr' ? 'en' : 'fr'].last.break)]).toEqual([true, false]);
+    for (const { meta } of games.map(({ id }) => modules.find((module) => module.meta.id === id)!)) expect(code, meta.id).toContain(`"id":"${meta.id}"`);
+    expect(owners.has(path) || findLater(plan(files), packs).includes(path)).toBe(false);
+    expect(coreSize(plan(files), sizes, language)).toBe([...core, path].reduce((total, name) => total + sizes.get(name)!, sizes.get('index.html')!));
+  }
   expect(contents.filter(({ path, text }) => path.endsWith('.css') && text.includes('/*')).map(({ path }) => path)).toEqual([]);
 });
 

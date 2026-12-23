@@ -1,10 +1,10 @@
-/** Runs a lesson: which position, what is said and lit, which buttons. The board belongs to the game, the truth to facts.ts, the words to schoolTexts.ts. */
+/** Runs a lesson: which position, what is said and lit, which buttons. The board belongs to the game, the truth to facts.ts, the words to stories/school.ts. */
 import type { Renderer } from '../../gl/types';
 import type { Basis, Moment, Ref, Teachable, Told } from '../../core/teacher';
 import { type Fact, type Goal, type Kind, fact, judge, material, moved, piece, place, reachOf, solve, targetsOf } from './facts';
 import { LESSONS, LESSON_IDS, type LessonId, type Step } from './lessons';
 import { BLACK, isCastle, moveFrom, moveTo, squareFrom, squareName, type Match, type Move } from './rules';
-import { factText, pieceName, texts } from './schoolTexts';
+import { factText, pieceName, texts } from './stories/school';
 import { drawArrow, drawLesson, drawLight } from './schoolView';
 import type { Store } from './store';
 import { lessonNames } from './texts';

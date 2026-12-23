@@ -25,9 +25,9 @@ export interface Shown {
   obstacle: ObstacleId | null;
   /** From 0 to 1: the obstacle grows and the snail comes. */
   entering: number;
-  /** What the snail thinks of: null once the round is over. */
+  /** What the snail thinks of: null while its bubble is closed, and once the round is over. */
   thought: Thought | null;
-  /** On the rail: one for each piece of the word of the thought, one more while a third piece is on two of them, none while the snail goes past. */
+  /** On the rail: one for each piece of the word of the thought, or two before the hint; one more while a third piece is on two of them, none while the snail goes past. */
   boxes: number;
   /** On the tray. */
   pieces: readonly string[];

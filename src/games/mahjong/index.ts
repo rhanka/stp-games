@@ -7,12 +7,10 @@ import { LAYOUT_IDS, LAYOUT_SLOTS, type LayoutId } from './layouts';
 import { Motion } from './motion';
 import { createLayout, createRound, deal, isFree, type Layout, play, type Request, type RoundEvent, searchPlan } from './rules';
 import { createSounds } from './sounds';
-import { fr, nameOf } from './texts';
+import { nameOf, texts } from './texts';
 import { choosePairs, type SetId } from './tiles';
 import { drawScene2D, LOOK_2D, type Scene } from './view';
 import { createView3D, LOOK_3D } from './view3d';
-
-const texts = fr;
 
 const meta: GameMeta = {
   id: 'mahjong',

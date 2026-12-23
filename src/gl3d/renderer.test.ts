@@ -58,6 +58,19 @@ it('follows a new logical size', () => {
   expect(named('viewport').map(({ args }) => args).slice(-3)).toEqual([[0, 0, 200, 200], [0, 50, 100, 150], [0, 0, 200, 200]]);
 });
 
+it('keeps the pixels of its canvas when only a 2D view is shown', () => {
+  const { renderer, canvas } = setup(true);
+  renderer.resize(1000, 800, 2);
+  renderer.frame(flat, solid);
+  const size = [canvas.width, canvas.height];
+  expect(size[0]).toBeLessThan(2000);
+  renderer.frame(flat);
+  expect([canvas.width, canvas.height]).toEqual(size);
+  renderer.setImage('auto');
+  renderer.frame(flat, solid);
+  expect([canvas.width, canvas.height]).toEqual(size);
+});
+
 it('gives the 2D renderer its state back', () => {
   const { calls, renderer } = setup(true);
   /** Value of the last call with this name before the 2D shapes are drawn. */

@@ -8,7 +8,7 @@ import { flatX, FLAT, VIEW } from './layout';
 import { clamp, createGame, type Game, type GameEvent, laneX, sendBouquet, stepGame, steerTo } from './rules';
 import { createShow } from './show';
 import { createSounds } from './sounds';
-import { fr as texts } from './texts';
+import { texts } from './texts';
 import { createSteps, MOVE_LANE } from './tutorial';
 import { createFlatView } from './view';
 import { createView3D } from './view3d';

@@ -10,8 +10,9 @@ import {
   BLACK, EMPTY, WHITE, applyMove, countPieces, destination, initialState, isCapture, isKing, legalMoves, notation,
   pieceAfter, resultOf, rowOf, sideOf,
 } from './rules';
+import { texts } from './texts';
 import {
-  type PlayerBar, type Scene, type Target, centreOf, drawDragged, drawFlat, drawOver, onBackButton, sideName, squareAt,
+  type PlayerBar, type Scene, type Target, centreOf, drawDragged, drawFlat, drawOver, onBackButton, squareAt,
 } from './view';
 import { type Table, type View3D, cellOf, createView3D } from './view3d';
 
@@ -26,14 +27,6 @@ const MARK_TIME = 0.15;
 /** The computer never answers instantly, so that the player sees the turn change. */
 const MIN_THINKING = 0.2;
 const DRAG_THRESHOLD = 10;
-
-const DRAW_REASONS: Record<Extract<Result, { winner: null }>['reason'], string> = {
-  repetition: 'la même position est apparue trois fois',
-  kings: '25 coups chacun sans prise ni pion avancé',
-  endgame: 'il reste trop peu de pièces pour gagner',
-};
-
-const pieces = (count: number): string => `${count} pièce${count > 1 ? 's' : ''}`;
 
 type Press =
   | { kind: 'button' }
@@ -419,16 +412,15 @@ export class DamesGame implements GameInstance, Table {
     this.mark = { square, progress: 0 };
     this.tell([{ type: 'refused', at: cellOf(square) }]);
     if (this.trail.length > 0) {
-      this.notice = 'La prise n’est pas finie.';
+      this.notice = texts.unfinished;
     } else if (sideOf(this.state.board[square]) === this.state.turn) {
-      this.notice = required > 0 ? 'Joue une pièce encadrée.' : 'Cette pièce est bloquée.';
+      this.notice = required > 0 ? texts.framed : texts.blocked;
     } else if (this.selected !== null) {
-      this.notice = 'Cette case n’est pas permise.';
+      this.notice = texts.forbidden;
     } else if (required > 0) {
-      this.notice = 'Joue une pièce encadrée.';
+      this.notice = texts.framed;
     } else {
-      const colour = this.state.turn === WHITE ? 'blanche' : 'noire';
-      this.notice = this.computer === null ? `Joue une pièce ${colour}.` : `Joue une de tes pièces ${colour}s.`;
+      this.notice = (this.computer === null ? texts.playOne : texts.playYours)(this.state.turn);
     }
   }
 
@@ -548,18 +540,16 @@ export class DamesGame implements GameInstance, Table {
   private describeTurn(): string {
     const { turn } = this.state;
     if (this.result) return `${this.verdict(this.result)}.`;
-    if (turn === this.computer) return 'L’ordinateur réfléchit…';
+    if (turn === this.computer) return texts.thinking;
     const required = this.required();
     if (this.selected !== null) {
       const targets = this.targets();
       // The keyboard cursor has just moved to the only choice: say where.
-      const choose = this.cursorShown && targets.length === 1 ? `valide la case ${targets[0].square + 1}.` : 'choisis la case.';
-      if (required === 0) return choose[0].toUpperCase() + choose.slice(1);
-      return `Prise ${Math.min(this.trail.length + 1, required)} sur ${required} : ${choose}`;
+      const only = this.cursorShown && targets.length === 1 ? targets[0].square + 1 : null;
+      return required === 0 ? texts.choose(only) : texts.capture(Math.min(this.trail.length + 1, required), required, only);
     }
-    if (this.answer) return `Ordinateur : ${this.answer}. ${required > 0 ? `Prends ${pieces(required)}.` : 'À toi de jouer.'}`;
-    const who = this.computer === null ? `Aux ${sideName(turn)}` : 'À toi';
-    return required > 0 ? `${who} : prends ${pieces(required)}.` : `${who} de jouer.`;
+    if (this.answer) return texts.answer(this.answer, required);
+    return this.computer === null ? texts.sideTurn(turn, required) : texts.yourTurn(required);
   }
 
   /** Replaces the status with the square under the keyboard cursor. */
@@ -569,32 +559,25 @@ export class DamesGame implements GameInstance, Table {
     const cell = this.position() === this.cursor && this.selected !== null
       ? this.state.board[this.selected]
       : this.cursor === this.selected ? EMPTY : this.state.board[this.cursor];
-    const colour = cell > 0 ? 'blanc' : 'noir';
-    const content = cell === EMPTY ? 'vide' : isKing(cell) ? `dame ${cell > 0 ? 'blanche' : 'noire'}` : `pion ${colour}`;
+    const piece = cell === EMPTY ? null : isKing(cell) ? 'king' : 'man';
     const playable = this.isTarget(this.cursor) || (this.selected === null && this.sources().includes(this.cursor));
-    this.status.value = `Case ${this.cursor + 1} : ${content}${playable ? ', jouable' : ''}.`;
+    this.status.value = texts.square(this.cursor + 1, piece, cell > 0 ? WHITE : BLACK, playable);
   }
 
   private verdict({ winner }: Result): string {
-    if (winner === null) return 'Partie nulle';
-    if (this.computer === null) return `Les ${sideName(winner)} gagnent`;
-    return winner === this.computer ? 'L’ordinateur gagne' : 'Tu gagnes';
+    if (winner === null) return texts.draw;
+    if (this.computer === null) return texts.sideWins(winner);
+    return winner === this.computer ? texts.computerWins : texts.youWin;
   }
 
   private describeOutcome(result: Result): Outcome {
     const verdict = this.verdict(result);
-    if (result.winner === null) return { result: 'draw', message: `${verdict} : ${DRAW_REASONS[result.reason]}.` };
+    if (result.winner === null) return { result: 'draw', message: texts.because(verdict, texts.drawReasons[result.reason]) };
     const loser: Side = result.winner === WHITE ? BLACK : WHITE;
-    if (this.computer === null) {
-      const why = result.reason === 'captured' ? 'n’ont plus de pièce' : 'ne peuvent plus jouer';
-      return { result: 'finished', message: `${verdict} : les ${sideName(loser)} ${why}.` };
-    }
-    if (loser === this.computer) {
-      const why = result.reason === 'captured' ? 'n’a plus de pièce' : 'ne peut plus jouer';
-      return { result: 'won', message: `${verdict} : l’ordinateur ${why}.` };
-    }
-    const why = result.reason === 'captured' ? 'tu n’as plus de pièce' : 'tu ne peux plus jouer';
-    return { result: 'lost', message: `${verdict} : ${why}.` };
+    const captured = result.reason === 'captured';
+    if (this.computer === null) return { result: 'finished', message: texts.because(verdict, texts.sideLost(loser, captured)) };
+    if (loser === this.computer) return { result: 'won', message: texts.because(verdict, texts.computerLost(captured)) };
+    return { result: 'lost', message: texts.because(verdict, texts.youLost(captured)) };
   }
 
   private bar(side: Side): PlayerBar {

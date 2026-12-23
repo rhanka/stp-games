@@ -1,5 +1,5 @@
 // The painted pictures, against the games and against the lists that name them.
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import cards from 'virtual:cards';
 import { charactersOf, FEATURED, placeOf } from './places';
 
@@ -18,7 +18,21 @@ it('has a painted box for each game, except for the drafts and for those of the 
   expect(listed.length).toBeGreaterThan(10);
   expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(NOT_PAINTED);
   // Nothing is published for a game that is not here.
-  expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual([]);
+  expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual(['box-ecris-et-hop-en.webp', 'box-solitaire-en.webp']);
+});
+
+it('shows the letters of the language on the boxes that have some', async () => {
+  const addresses = async (language: 'fr' | 'en') => {
+    vi.resetModules();
+    (await import('../../core/i18n')).speak(language);
+    return (await import('./pictures')).default;
+  };
+  const [fr, en] = [await addresses('fr'), await addresses('en')];
+  for (const box of ['box-solitaire', 'box-ecris-et-hop']) {
+    expect(en[box]).toBe(fr[`${box}-en`]);
+    expect(en[box]).not.toBe(fr[box]);
+  }
+  expect(en['box-echecs']).toBe(fr['box-echecs']);
 });
 
 /** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */

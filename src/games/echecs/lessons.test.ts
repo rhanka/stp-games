@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exchange, judge, mateIn, material, solve } from './facts';
+import { exchange, judge, mateIn, material, prize, solve } from './facts';
 import { LESSON_IDS, LESSONS, type Step } from './lessons';
 import { Match, moveFrom, moveTo, squareFrom, squareName } from './rules';
 import { movesOf } from './school';
@@ -108,7 +108,9 @@ describe('the positions of the school', () => {
           if (fact.kind !== 'left') continue;
           const square = squareFrom(fact.refs[0].id.slice(1));
           expect(moveTo(move), name).not.toBe(square);
-          expect(material(match.position) - before + exchange(match.position, square).gain, name).toBeGreaterThanOrEqual(goal.gain);
+          match.play(exchange(match.position, square).move);
+          expect(material(match.position) - before - prize(match.position).gain, name).toBeGreaterThanOrEqual(goal.gain);
+          match.takeBack();
         }
         match.takeBack();
       }

@@ -186,7 +186,7 @@ describe('render', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
-    expect(texts).toContain("Addition jusqu'à 10");
+    expect(texts).toContain('Addition jusqu’à 10');
     expect(texts).toContain('Indice');
     expect(texts).toContain('Annuler');
     expect(texts).toContain('Effacer');

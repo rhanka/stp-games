@@ -1,4 +1,5 @@
 /** Every text of the game, except those of a world, which are in its own file. A status has 38 characters at most: one line at 360 px. */
+import { spoken } from '../../core/i18n';
 import type { Idea } from './chapters';
 import type { HeroId } from './heroes';
 import type { HatId, Reward, RewardType, ThingId, TrailId } from './path';
@@ -214,7 +215,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   title: 'Little Hop',
-  summary: 'Help a small hero across worlds full of surprises, one hop at a time.',
+  summary: 'Help a small hero hop across worlds full of surprises, one jump at a time.',
   learning: 'Watch a rhythm, see a move coming and choose the right moment to act.',
   rules: [
     ['Tap the scene to hop forward.', 'Press Enter to hop forward.'],
@@ -319,3 +320,5 @@ export const en: Texts = {
     next && `${next}.`,
   ].filter(Boolean).join(' '),
 };
+
+export const texts = spoken({ fr, en });

@@ -697,6 +697,41 @@ button.g-capsule {
 
 /* 8. Larger screens, then motion */
 
+/* Two thumbs on a large screen: nothing lies over the scene. The places on the stage are in placeBoard.ts, which asks the same questions of the screen.
+   A tablet held upright: the message is in the bar, between the capsule and the button. */
+@media (min-width: 44rem) and (max-aspect-ratio: 1/1) {
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule {
+    margin-right: auto;
+  }
+
+  .play-body:not(.play-lesson) .stage-hands .stage-message {
+    align-content: center;
+  }
+}
+
+/* A wide one: the scene has all the height. The bar is on both sides, and the capsule is under the pause. */
+@media (min-aspect-ratio: 6/5) {
+  .play-body:not(.play-lesson):has(.stage-hands) .play-bar {
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+  }
+
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule {
+    position: absolute;
+    top: calc(max(.75rem, env(safe-area-inset-top)) + 3.5rem);
+    max-width: min(17rem, 50vw - 29vh); /* up to the frame of the game */
+  }
+
+  .play-body:not(.play-lesson):has(.stage-hands) .g-capsule-name {
+    font-size: max(.75rem, min(.9375rem, (50vw - 29vh - 1.5rem) * 1.8 / var(--g-letters, 10)));
+  }
+
+  .play-body:not(.play-lesson) .stage-hands .stage-message {
+    justify-items: start;
+  }
+}
+
 @media (min-width: 40rem) {
   .play-ground {
     /* From one side to the other: the place is soft enough to grow. */

@@ -412,7 +412,7 @@ function drawCursorFrame(r: Renderer, rect: { x: number; y: number; width: numbe
 
 function drawClue(r: Renderer, info: ViewInfo): void {
   const { state, texts } = info;
-  const full = `${texts.clueLabel} : ${state.entry.clue}`;
+  const full = `${texts.clueLabel} ${state.entry.clue}`;
   const lines = wrapLines(r, full, CLUE_SIZE, VIEW.width - 32, 2, 'bold');
   lines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, 242 + i * 19, CLUE_SIZE, r.theme.textSecondary, { weight: 'bold' });
@@ -538,13 +538,13 @@ function drawEndPanel(r: Renderer, info: ViewInfo): void {
   const height = 168;
   r.rect(x, y, width, height, withAlpha(theme.raised, 0.97), { radius: 16 });
   r.rect(x, y, width, height, theme.borderStrong, { radius: 16, stroke: 2 });
-  const wordLine = `${texts.wordLabel} : ${state.entry.word}`;
+  const wordLine = `${texts.wordLabel} ${state.entry.word}`;
   r.text(wordLine, VIEW.width / 2, y + 34, fitSize(r, wordLine, 25, width - 32), theme.text, { weight: 'bold' });
-  const clueLines = wrapLines(r, `${texts.clueLabel} : ${state.entry.clue}`, 15, width - 32, 2, 'bold');
+  const clueLines = wrapLines(r, `${texts.clueLabel} ${state.entry.clue}`, 15, width - 32, 2, 'bold');
   clueLines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, y + 64 + i * 20, 15, theme.textSecondary, { weight: 'bold' });
   });
-  const sentenceLines = wrapLines(r, `${texts.sentenceLabel} : ${state.entry.sentence}`, 15, width - 32, 3);
+  const sentenceLines = wrapLines(r, `${texts.sentenceLabel} ${state.entry.sentence}`, 15, width - 32, 3);
   sentenceLines.forEach((line, i) => {
     r.text(line, VIEW.width / 2, y + 112 + i * 20, 15, theme.text, {});
   });

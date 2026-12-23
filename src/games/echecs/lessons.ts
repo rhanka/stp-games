@@ -7,7 +7,7 @@ export const LESSON_IDS = Object.keys(lessonNames) as LessonId[];
 
 interface Position {
   readonly fen: string;
-  /** Of its sentence in schoolTexts.ts. */
+  /** Of its sentence in stories/school.ts. */
   readonly say: string;
   /**
    * Squares that are lit from the start: `reach d4`, all those of the piece in d4; `guard`, those around the black king that it cannot enter;

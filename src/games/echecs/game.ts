@@ -17,7 +17,7 @@ import type { CreateSchool } from './parts/apprendre';
 import type { School } from './school';
 import { RUNGS, Search, type Level } from './search';
 import {
-  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, texts,
 } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type View3D } from './view3d';
@@ -436,7 +436,7 @@ export class ChessGame implements GameInstance, Scene {
       this.choosePromotion(promotion.index);
     } else {
       promotion.index = (promotion.index + (action === 'right' || action === 'down' ? 1 : count - 1)) % count;
-      this.status.value = `Promotion : ${pieceName(PROMOTIONS[promotion.index])}.`;
+      this.status.value = texts.promotion(pieceName(PROMOTIONS[promotion.index]));
     }
   }
 
@@ -515,7 +515,7 @@ export class ChessGame implements GameInstance, Scene {
     const moves = this.targets.filter((move) => moveTo(move) === square);
     if (moves.length > 1) {
       this.promotion = { moves, index: this.focus ? 0 : -1 };
-      this.status.value = 'Choisis la nouvelle pièce.';
+      this.status.value = texts.choosePromotion;
       return;
     }
     this.play(moves[0], dragged ? square : -1);
@@ -546,7 +546,7 @@ export class ChessGame implements GameInstance, Scene {
   private takeBack(): void {
     if (!this.canTakeBack && !this.school) {
       this.mark = null;
-      this.status.value = 'Rien à reprendre pour l’instant.';
+      this.status.value = texts.nothingToTakeBack;
       return;
     }
     this.search = null;

@@ -173,9 +173,9 @@ function missedBy(match: Match, needed: number, before: number): Ref[] {
   const { position } = match;
   const { move } = match.last!;
   position.unmake(move);
-  const { gain, move: better } = prize(position);
-  const enough = (material(position) - before) * position.turn + gain >= needed;
-  const refs = enough && moveTo(better) !== moveTo(move) ? [piece(position, moveTo(better))] : [];
+  const { move: better } = prize(position);
+  const points = (): number => (material(position) - before) * -position.turn - prize(position).gain;
+  const refs = better && after(position, better, points) >= needed && moveTo(better) !== moveTo(move) ? [piece(position, moveTo(better))] : [];
   position.make(move);
   return refs;
 }
