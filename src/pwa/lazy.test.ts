@@ -8,12 +8,13 @@ const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScr
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from nine places only, and from no game, no renderer and no session', () => {
+it('loads files from ten places only, and from no game, no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
     '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
+    '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the pages of the parents
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/games.ts', // imports the code of a game
     '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
@@ -47,11 +48,18 @@ it('shows the catalogue without the code of any game, nor what only the build us
   }
 });
 
+it('opens a game only once its page, its round and its tutorial are in memory', () => {
+  const opening = sources['../shell/loading/opening.ts'];
+  expect(opening).toMatch(/await Promise\.all\(\[loadGame\(card\), loadRest\(\)\]\)/);
+  expect(sources['../shell/loading/GameEntry.tsx']).toContain("opening.phase === 'open' && rest.value");
+  // build.test.ts checks that neither is in the first script by another way.
+});
+
 // The ergonomics debugger is asked for by the address alone, and awaited before the first page is shown: nobody else waits.
 it('waits for nothing before the first display, except for the debugger when the address asks for it', () => {
   const [before, after] = sources['../main.tsx'].split('render(<App ');
-  expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')"]);
+  expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')", "import('./gl/renderer')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
-  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const tools = await import\('\.\/ergo\/ergo'\);/);
+  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
   expect(after).not.toMatch(/\bimport\(|\bawait\b/);
 });

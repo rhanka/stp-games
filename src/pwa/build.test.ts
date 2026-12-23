@@ -5,7 +5,7 @@ import { gamesAsked } from '../../e2e/asked';
 import { WORLD_IDS } from '../audio/worlds';
 import type { GameModule } from '../core/contract';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCities, findCore, findLanguages, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, findStories, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCities, findCore, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -29,6 +29,16 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const { id } of games) expect([...owners.values()].filter((ids) => ids.length === 1 && ids[0] === id), id).not.toEqual([]);
   const core = findCore(plan(files));
   expect([...owners.keys()].filter((path) => core.has(path))).toEqual([]);
+
+  // The page of a game, its round, its tutorial, the pages of the parents and the 2D renderer are not in the page: each game has them in its list.
+  const rest = findRest(plan(files));
+  expect(rest).not.toEqual([]);
+  for (const [id, list] of packs) if (!id.includes('/')) expect(list.slice(0, rest.length), id).toEqual(rest);
+  const modulesOf = (paths: Iterable<string>) => [...paths].flatMap((path) => plan(files)[path].moduleIds ?? []);
+  for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/ParentsPage.tsx', '/src/gl/renderer.ts', '/src/core/session.ts']) {
+    expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
+    expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);
+  }
 
   // The ergonomics debugger is one file, in no list and no size.
   expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
@@ -74,7 +84,8 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), findStories(plan(files)));
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), findStories(plan(files)), findPainter(plan(files)), rest);
+  expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
 

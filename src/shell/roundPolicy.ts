@@ -3,7 +3,7 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { GameMeta } from '../core/contract';
 import { combinePolicies, type SessionPolicy } from '../core/session';
 import { isEducational, playedAs } from './catalogue/organise';
-import { rememberRounds } from './catalogue/preferences';
+import { rememberRounds } from './catalogue/rememberRounds';
 import { createLearningPolicy, type LearningPolicy } from './learning/policy';
 import { learning, type LearningStore } from './learning/store';
 import { t } from './learning/texts';

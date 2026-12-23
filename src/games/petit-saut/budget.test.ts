@@ -93,7 +93,7 @@ describe('the triangle budget', () => {
       const world = createWorld(createRandom(1), 'calme', data.course);
       ensureRows(world, 200);
       // Bare lanes: what is left is the ground.
-      for (const row of world.rows) if (row.kind !== 'meadow') row.items = [];
+      for (const row of world.rows) if (row.kind !== 'meadow') Object.assign(row, { items: [], trap: undefined });
       const stage = createStage(world, () => 'herisson');
       const view = createView3D(world, { data, look: 'doux', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
       const r3 = createRecordingRenderer3D(meta.view);

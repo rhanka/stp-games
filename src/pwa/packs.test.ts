@@ -1,8 +1,8 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { readOwn, readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { readEarly, readOwn, readPacks, readScene } from './pack';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -187,6 +187,36 @@ it('finds the 3D part with what it needs beside the page, in the list of the gam
   expect(packs.get('a')!.filter((path) => part.includes(path))).toEqual([]);
   const eager = { ...with3D, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/solid-aaaaaaaa.js'] }) };
   expect(() => findScene(eager)).toThrow('The page loads the 3D renderer');
+});
+
+it('gives every game the rest of the shell first, and counts it once within a limit of its own', () => {
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const rest = ['assets/round-aaaaaaaa.js', 'assets/rest-aaaaaaaa.js'];
+  const apart: Bundle = {
+    ...bundle,
+    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, rest[1]] },
+    [rest[1]]: chunk({ facadeModuleId: '/home/me/stp-games/src/shell/rest.ts', imports: ['assets/core-aaaaaaaa.js', rest[0]], dynamicImports: ['assets/tune-aaaaaaaa.js'] }),
+    [rest[0]]: chunk(),
+    // What a game and the rest share is not counted in the game.
+    'assets/a-aaaaaaaa.js': game('a', { imports: ['assets/core-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js', rest[0]] }),
+  };
+  expect(findRest(bundle)).toEqual([]);
+  expect(findRest(apart)).toEqual(rest);
+  const packs = findPacks(apart, [{ id: 'a' }, { id: 'b' }]);
+  for (const id of ['a', 'b']) expect(packs.get(id)).toEqual([...rest, ...findPacks(bundle, [{ id }]).get(id)!]);
+  expect(findLater(apart, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+  const eager = { ...apart, [rest[0]]: chunk({ imports: ['assets/a-aaaaaaaa.js'] }) };
+  expect(() => findPacks(eager, [{ id: 'a' }, { id: 'b' }])).toThrow('The page loads the code of the game a');
+
+  const check = (size: number) => checkBudgets(1, [{ id: 'a' }], new Map([['a', ['rest', 'a']]]), new Map([['rest', size], ['a', LIMITS.light]]), [], [], new Map(), [], new Map(), [], new Map(), new Map(), [], ['rest']).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.rest)).toEqual(expect.arrayContaining([`rest of the shell ${LIMITS.rest / 1000}.0 / ${LIMITS.rest / 1000} kB`, 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 40.0 kB']));
+  expect(() => check(LIMITS.rest + 1)).toThrow('rest of the shell');
+  // The page asks for it early, with the 3D part, and knows it from its list.
+  const files = [['./rest.js', 'sha256-r', 2], ['./solid.js', 'sha256-s', 3], ['./a.js', 'sha256-a', 4]] as const;
+  const content = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [...files] }], ['./solid.js'], [], ['./rest.js']))![1];
+  expect(readEarly(content)).toEqual(files.slice(0, 2));
+  expect(readScene(content)).toEqual([files[1]]);
+  expect(readEarly(undefined)).toEqual([]);
 });
 
 it('counts the builder of the cities once, within a limit of its own', () => {

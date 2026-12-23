@@ -1,9 +1,8 @@
 import { render } from 'preact';
 import { followInput } from './core/input';
-import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
 import { language } from './core/i18n';
-import { readPacks, readScene } from './pwa/pack';
+import { readEarly, readPacks } from './pwa/pack';
 import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
@@ -13,7 +12,7 @@ import { texts as catalogueTexts } from './shell/catalogue/texts';
 import { followColorMode } from './shell/colorMode';
 import { games } from './shell/games';
 import { library } from './shell/library';
-import { prepareScene, whenQuiet } from './shell/loading/early';
+import { prepareEarly, whenQuiet } from './shell/loading/early';
 import { texts } from './shell/pageTexts';
 import { followHash } from './shell/router';
 import { placeIcons } from './shell/theme/Icon';
@@ -39,7 +38,7 @@ if (packs) {
     caches: window.caches,
     storage: navigator.storage,
     stops: () => stops.peek(),
-  }, readScene(meta('packs')));
+  }, readEarly(meta('packs')));
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
@@ -52,7 +51,7 @@ if (packs) {
 const debug = new URLSearchParams(location.search).get('debug');
 if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images') {
   try {
-    const tools = await import('./ergo/ergo');
+    const [tools, { GLRenderer }] = await Promise.all([import('./ergo/ergo'), import('./gl/renderer')]);
     if (debug === 'images') tools.startCount(GLRenderer);
     else tools.start(GLRenderer, debug === 'ergo');
   } catch (error) {
@@ -63,6 +62,6 @@ if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images') {
 const scrollBack = takePlace();
 render(<App games={games} version={meta('version')} />, document.getElementById('app')!);
 scrollBack();
-if (packs) whenQuiet(() => void prepareScene(library));
+if (packs) whenQuiet(() => void prepareEarly(library));
 // The service worker exists only in a build.
 if (import.meta.env.PROD) keepUpToDate(import.meta.url);

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dark } from '../colorMode';
 import { painted, useCutPicture } from '../theme/painted';
-import { contextRestored, paint, schedule } from './painter';
-import { isSolid, loadShelf, loadSolidPainter, loadSparePictures, pictures } from './pictures';
+import { isSolid, loadPainter, loadShelf, loadSolidPainter, loadSparePictures, pictures } from './pictures';
+import { contextRestored, schedule } from './queue';
 
 const show = (element: Element) => element.classList.add('cover-drawn');
 
@@ -57,8 +57,14 @@ function Drawing({ id, print }: { id: string; print: boolean }) {
         }, console.error);
         return;
       }
-      current = paint(picture, element, print || dark.peek());
-      if (current) show(element);
+      void loadPainter().then(({ paint }) => {
+        if (gone || current) return;
+        cancel();
+        cancel = schedule(() => {
+          current = paint(picture, element, print || dark.peek());
+          if (current) show(element);
+        });
+      }, console.error);
     };
     const observer = new IntersectionObserver((entries) => {
       cancel();

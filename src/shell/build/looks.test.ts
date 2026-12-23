@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest';
+import type { GameLook } from '../../core/look';
+import { WORLDS } from '../../audio/worlds/testing';
+import { charactersOf, placeOf, worldOf } from '../look';
+import { lookOf, unsaid } from './looks';
+import { modules } from './modules';
+
+const written = Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true })).map(([path, look]) => [path.split('/').at(-2)!, look] as const);
+
+/** The contrast of white on this colour. */
+function contrast(color: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
+it('gives every game a colour that white reads on, its own or always the same one of the house', () => {
+  const bands = [...Object.keys(modules), ...Array.from({ length: 200 }, (_, index) => `made-up-${index}`)].map((id) => [id, lookOf(id).band] as const);
+  for (const [id, band] of bands) {
+    expect(band, id).toMatch(/^#[0-9a-f]{6}$/);
+    expect(contrast(band), id).toBeGreaterThan(7);
+    expect(lookOf(id).band).toBe(band);
+  }
+  expect(new Set(bands.slice(-200).map(([, band]) => band)).size).toBeGreaterThan(4);
+});
+
+it('names a music that exists, for the game and for places that it has', () => {
+  expect(written.length).toBeGreaterThan(20);
+  for (const [id, { music, musicAt = {} }] of written) {
+    for (const one of [...(music ? [music] : []), ...Object.values(musicAt)]) expect(WORLDS, id).toHaveProperty(one);
+    const options = Object.values(modules[id].meta.options ?? {}).flatMap(({ choices }) => choices.map(({ value }) => value));
+    expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt)));
+  }
+});
+
+it('gives a place its own music when it has one, and the music of the game when it has none', () => {
+  const look: GameLook = { music: 'ruisseau', musicAt: { marche: 'fanfare' } };
+  expect(worldOf({ look }, 'marche')).toBe('fanfare');
+  for (const place of [undefined, 'jardin', 'constructor']) expect(worldOf({ look }, place)).toBe('ruisseau');
+  expect([worldOf({}), worldOf({ look: {} }, 'marche')]).toEqual([undefined, undefined]);
+});
+
+it('plays at the table with the pawns of the house, unless the game says otherwise', () => {
+  expect([placeOf({}), charactersOf({})]).toEqual(['table', 'pawns']);
+  expect([placeOf({ look: { place: 'garden' } }), charactersOf({ look: { characters: 'men' } })]).toEqual(['garden', 'men']);
+});
+
+it('names in the log of the build a game that says nothing of its look, or not its colour', () => {
+  const looks = { '../../games/whole/look.ts': { band: '#1c4a40' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
+  expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/silent\/look\.ts is missing/)]);
+});

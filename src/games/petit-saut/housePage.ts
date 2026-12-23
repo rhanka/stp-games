@@ -40,7 +40,7 @@ export function createHousePage(data: WorldData, look: Look): HousePage {
   const colorOf = (letter: string) => tones.heroColor(HOUSE_PAINT)(letter);
   const useTheme = (now: Theme) => {
     theme = now;
-    tones = createTones(data, now);
+    tones = createTones(data, now, look === 'pixels');
     room = now.dark ? EVENING : DAY;
     models.clear();
     pictures.clear();
