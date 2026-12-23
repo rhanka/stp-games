@@ -50,6 +50,8 @@ export interface Gestures {
   readonly light?: (table: Table, gesture: Search) => Playing;
   readonly reach?: (table: Table, gesture: Search) => Playing;
   readonly throw?: (table: Table, gesture: Search) => Playing;
+  /** Not written yet. */
+  readonly wipe?: (table: Table, gesture: Search) => Playing;
   readonly dials?: ComponentType<AskProps>;
   readonly discs?: ComponentType<AskProps>;
   readonly order?: ComponentType<AskProps>;

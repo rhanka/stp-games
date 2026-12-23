@@ -10,15 +10,16 @@ const story = draft as unknown as Scenario;
 const run = (play: Play, ...actions: PlayAction[]) => actions.reduce((now, action) => act(now, action).play, play);
 const has = (play: Play, ids: readonly string[] = []) => ids.every((id) => truths(play).has(id));
 
-/** All that a player can do now with success, who answers a question only with its clues. */
-function moves(play: Play): PlayAction[] {
+/** All that a player can do now with success, who answers a question only with its clues: steps, then places, then weathers. */
+function moves(play: Play): PlayAction[][] {
   const done = offers(play).filter(({ step, state }) => state === 'open' && has(play, step.uses) && has(play, step.ask?.from)).map(({ step }): PlayAction => (step.ask
     ? { type: 'answer', step: step.id, answer: step.ask.answer } : step.uses ? { type: 'bring', step: step.id, things: step.uses } : { type: 'touch', step: step.id }));
-  return [
-    ...done, ...joins(play).filter(({ uses }) => has(play, uses)).map(({ uses }): PlayAction => ({ type: 'join', things: uses! })),
-    ...places(play).filter(({ id }) => id !== play.at).map(({ id }): PlayAction => ({ type: 'go', scene: id })),
-    ...[null, ...airsOf(play)].filter((air) => air !== play.air).map((air): PlayAction => ({ type: 'air', air })),
+  const all: PlayAction[][] = [
+    [...done, ...joins(play).filter(({ uses }) => has(play, uses)).map(({ uses }): PlayAction => ({ type: 'join', things: uses! }))],
+    places(play).filter(({ id }) => id !== play.at).map(({ id }) => ({ type: 'go', scene: id })),
+    [null, ...airsOf(play)].filter((air) => air !== play.air).map((air) => ({ type: 'air', air })),
   ];
+  return all.filter((some) => some.length > 0);
 }
 
 describe('the weathers', () => {
@@ -66,8 +67,10 @@ it('reaches the end from wherever a player who goes at random is, whatever weath
     let play = begin(story, true);
     let count = 0;
     while (!sceneOf(play).ending) {
-      const all = moves(play);
-      expect(all.length, `${play.at}, ${play.air}`).toBeGreaterThan(0);
+      // A step, a place or a weather first, then one of them: a round of steps only would leave little to chance.
+      const kinds = moves(play);
+      expect(kinds.length, `${play.at}, ${play.air}`).toBeGreaterThan(0);
+      const all = kinds[Math.floor(random() * kinds.length)];
       play = act(play, all[Math.floor(random() * all.length)]).play;
       if (count % 25 === 0) expect(fromPosition(story, toPosition(play))).toEqual(play);
       expect(count++, `seed ${seed}: still in ${play.at}`).toBeLessThan(5000);
