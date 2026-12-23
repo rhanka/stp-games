@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameCover, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createRandom } from '../../core/random';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { type Cursor, fitBoard, moveCursor, nearestCursor, sameTarget, type Target, targetAt, VIEW } from './board';
 import { LAYOUT_IDS, LAYOUT_SLOTS, type LayoutId } from './layouts';
 import { Motion } from './motion';
@@ -227,5 +228,5 @@ const cover: GameCover = {
   },
 };
 
-const module: GameModule = { meta, create, cover };
+const module: GameModule = { meta, create, cover, scene: SceneRenderer };
 export default module;

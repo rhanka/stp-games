@@ -15,6 +15,7 @@ const { GameRating } = await import('./GameRating');
 const { GamePage } = await import('../GamePage');
 const { PlayScreen } = await import('../PlayScreen');
 const { Shelf } = await import('../catalogue/Shelf');
+const { SearchView } = await import('../catalogue/SearchView');
 const { preferences } = await import('../catalogue/preferences');
 
 const instance = () => ({
@@ -40,7 +41,7 @@ function round(id: string, phase: 'playing' | 'paused' | 'ended') {
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
   const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };
-  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, key: `${phase}-${Math.random()}` });
+  return h(PlayScreen, { meta: game(id).meta, session, state, minutes, onHelp: () => {}, onView: () => {}, key: `${phase}-${Math.random()}` });
 }
 
 let entries: Map<string, string>;
@@ -261,20 +262,24 @@ it('shows the stars on the card, sorts by them, and follows another tab', async 
   ratings.put('b', { stars: 2, comment: 'Secret' });
   ratings.put('c', { stars: 5, comment: '' });
   const titles = () => all('h3').map((title) => title.textContent);
-  await show(h(Shelf, { games: ['a', 'b', 'c'].map(game) }));
+  const games = ['a', 'b', 'c'].map(game);
+  await show(h(SearchView, { games }));
   expect(titles()).toEqual(['Jeu a', 'Jeu b', 'Jeu c']);
   const card = (title: string) => all('a').find((link) => link.textContent.includes(title))!.textContent;
   expect(card('Jeu a')).not.toContain(fr.mine);
   expect(card('Jeu b')).toContain(`${fr.mine} : ${fr.stars(2)}`);
   expect(text()).not.toContain('Secret');
-  expect(text()).toContain(fr.notErasedHere);
 
-  expect(one('option', fr.sort).getAttribute('value') ?? one('option', fr.sort).value).toBe('rating');
-  await act(() => { type('Trier par', 'rating'); });
+  await act(() => { choose(fr.sort); });
   expect(titles()).toEqual(['Jeu c', 'Jeu b', 'Jeu a']);
+  await show(h(Shelf, { games })); // the shelves follow the same order
+  expect(titles()).toEqual(['Jeu c', 'Jeu b', 'Jeu a']);
+  expect(text()).toContain(fr.notErasedHere);
   await press('Effacer mes choix');
+  expect(titles()).toEqual(['Jeu a', 'Jeu b', 'Jeu c']);
   expect(ratings.list()).toHaveLength(2);
-  await act(() => { type('Trier par', 'rating'); });
+  await show(h(SearchView, { games }));
+  await act(() => { choose(fr.sort); });
 
   const newValue = JSON.stringify({ version: 1, ratings: { a: { stars: 1, comment: '' } }, dismissed: [] });
   await act(() => { window.dispatchEvent(Object.assign(new Event('storage'), { key: STORAGE_KEY, newValue })); });

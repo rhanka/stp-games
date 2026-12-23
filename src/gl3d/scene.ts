@@ -1,20 +1,32 @@
 import type { Color, Theme } from '../gl/types';
-import { buildGeometry, type Geometry, type Shape, SHAPES, triangles } from './geometry';
-import type { Camera, Renderer3D, SceneLook } from './types';
+import { buildGeometry, type Geometry, type Range, type Shape, SHAPES } from './geometry';
+import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
+import type { Mesh } from './shapes';
+import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
 /**
- * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour.
+ * Floats of one instance: the three rows of its 3 x 4 matrix, its size and corner radius, its colour, then its material, the seed
+ * of its grain, its glow and one spare.
  * The matrix places the shape without its size, so that the shader can keep corners round and normals right.
  */
-export const INSTANCE_FLOATS = 20;
+export const INSTANCE_FLOATS = 24;
 const FIRST_CAPACITY = 64;
 const MAX_DEPTH = 16;
 const SHADOW_STRENGTH = 0.26;
 const ROWS = 12; // floats of a 3 x 4 matrix, row by row
+const OWN = 3; // material, seed and glow of a group
+
+/** Cut on the edges of a box, in metres. A box thinner than `SHARP` is a detail: the cut would not be seen. */
+const BEVEL = 0.03;
+const SHARP = 0.1;
+/** From this width and depth on, a box is a piece of ground: a cut would draw a line between two of them. */
+const GROUND = 9;
 
 /** Instances of one shape, drawn by one call for each eye. */
 export interface Batch {
-  readonly shape: Shape;
+  readonly shape: Shape | 'mesh';
+  /** Of the shape `mesh` only. */
+  readonly mesh?: Mesh;
   readonly translucent: boolean;
   data: Float32Array;
   count: number;
@@ -26,7 +38,7 @@ export interface SceneInit {
   reducedMotion: boolean;
 }
 
-/** What one frame costs. The budget is 200 draw calls and 50,000 triangles. */
+/** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
 export interface SceneStats {
   drawCalls: number;
   triangles: number;
@@ -37,9 +49,19 @@ let shared: Geometry | null = null;
 /** Built on first use: 2D games never pay for it. */
 export const sharedGeometry = (): Geometry => (shared ??= buildGeometry());
 
+const createBatch = (shape: Batch['shape'], translucent: boolean, mesh?: Mesh): Batch =>
+  ({ shape, mesh, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 });
+
+/** The triangles of a batch: a part of `indices`. */
+export function trianglesOf({ shape, mesh }: Batch): Pick<Geometry, 'vertices' | 'indices'> & Range {
+  if (mesh) return { vertices: mesh.vertices, indices: mesh.indices, first: 0, count: mesh.indices.length };
+  const { vertices, indices, ranges } = sharedGeometry();
+  return { vertices, indices, ...ranges[shape as Shape] };
+}
+
 const createBatches = (shapes: readonly Shape[], translucent: boolean) =>
   Object.fromEntries(shapes.map((shape): [Shape, Batch] => [
-    shape, { shape, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 },
+    shape, createBatch(shape, translucent),
   ])) as Record<Shape, Batch>;
 
 const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
@@ -48,26 +70,30 @@ const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
 export class Scene implements Renderer3D {
   width: number;
   height: number;
+  free: Area;
   theme: Theme;
   reducedMotion: boolean;
 
   /** Null until `begin`. */
   camera: Camera | null = null;
   look: SceneLook | undefined;
-  /** In drawing order: opaque shapes, shadows, translucent shapes. */
-  readonly batches: readonly Batch[];
+  /** In drawing order: opaque shapes, shadows, translucent shapes. A mesh gets its own the first time it is drawn. */
+  readonly batches: Batch[];
   /** Open groups. */
   depth = 0;
 
   private readonly solids = createBatches(SOLIDS, false);
   private readonly glass = createBatches(SOLIDS, true);
   private readonly shadows = createBatches(['shadow'], true).shadow;
+  private readonly meshes = [new Map<Mesh, Batch>(), new Map<Mesh, Batch>()] as const;
   private readonly shadowColor: [number, number, number, number] = [0, 0, 0, 0];
   private readonly stack = new Float64Array((MAX_DEPTH + 1) * ROWS);
+  private readonly own = new Float64Array((MAX_DEPTH + 1) * OWN);
 
   constructor({ view, theme, reducedMotion }: SceneInit) {
     this.width = view.width;
     this.height = view.height;
+    this.free = { x: 0, y: 0, width: view.width, height: view.height };
     this.theme = theme;
     this.reducedMotion = reducedMotion;
     this.batches = [...Object.values(this.solids), this.shadows, ...Object.values(this.glass)];
@@ -81,6 +107,8 @@ export class Scene implements Renderer3D {
     this.depth = 0;
     this.stack.fill(0, 0, ROWS);
     this.stack[0] = this.stack[5] = this.stack[10] = 1;
+    this.own[0] = materialIndex(DEFAULT_MATERIAL);
+    this.own[1] = this.own[2] = 0;
     for (let i = 0; i < this.batches.length; i++) this.batches[i].count = 0;
   }
 
@@ -96,8 +124,10 @@ export class Scene implements Renderer3D {
 
   push() {
     if (this.depth === MAX_DEPTH) throw new Error('push: too many groups inside each other');
-    const from = this.depth++ * ROWS;
+    const from = this.depth * ROWS;
     this.stack.copyWithin(from + ROWS, from, from + ROWS);
+    const own = this.depth++ * OWN;
+    this.own.copyWithin(own + OWN, own, own + OWN);
   }
 
   pop() {
@@ -133,8 +163,21 @@ export class Scene implements Renderer3D {
     }
   }
 
-  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius = 0) {
-    if (radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
+  material(material: Material, seed = 0) {
+    this.own[this.depth * OWN] = materialIndex(material);
+    this.own[this.depth * OWN + 1] = seed;
+  }
+
+  glow(amount: number) {
+    this.own[this.depth * OWN + 2] = amount;
+  }
+
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number) {
+    const least = Math.min(width, height, depth);
+    if (this.look?.sharp) this.add('box', x, y, z, width, height, depth, 0, color);
+    else if (radius === undefined && least >= SHARP && Math.min(width, depth) < GROUND) {
+      this.add('bevelBox', x, y, z, width, height, depth, Math.min(BEVEL, least * 0.08), color);
+    } else if (radius !== undefined && radius > 0) this.add('roundedBox', x, y, z, width, height, depth, Math.min(radius, width / 2, height / 2, depth / 2), color);
     else this.add('box', x, y, z, width, height, depth, 0, color);
   }
 
@@ -150,6 +193,18 @@ export class Scene implements Renderer3D {
     this.add('sphere', x, y, z, radius * 2, radius * 2, radius * 2, 0, color);
   }
 
+  mesh(mesh: Mesh, x: number, y: number, z: number, color: Color) {
+    const { size, centre } = mesh;
+    const translucent = color[3] < 1;
+    const known = this.meshes[translucent ? 1 : 0];
+    let batch = known.get(mesh);
+    if (!batch) {
+      known.set(mesh, (batch = createBatch('mesh', translucent, mesh)));
+      this.batches.splice(translucent ? this.batches.length : this.batches.indexOf(this.shadows), 0, batch);
+    }
+    this.write(batch, x + centre[0], y + centre[1], z + centre[2], size[0], size[1], size[2], 0, color);
+  }
+
   shadow(x: number, y: number, z: number, width: number, depth: number) {
     this.write(this.shadows, x, y, z, width, 1, depth, 0, this.shadowColor);
   }
@@ -157,12 +212,12 @@ export class Scene implements Renderer3D {
   /** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
   stats(): SceneStats {
     const views = this.camera?.views.length ?? 0;
-    const geometry = sharedGeometry();
     const total = { drawCalls: 0, triangles: 0, instances: 0 };
-    for (const { shape, count } of this.batches) {
+    for (const batch of this.batches) {
+      const { count } = batch;
       if (count === 0) continue;
       total.drawCalls += views;
-      total.triangles += views * count * triangles(geometry, shape);
+      total.triangles += (views * count * trianglesOf(batch).count) / 3;
       total.instances += count;
     }
     return total;
@@ -211,7 +266,12 @@ export class Scene implements Renderer3D {
     data[to++] = color[0];
     data[to++] = color[1];
     data[to++] = color[2];
-    data[to] = color[3];
+    data[to++] = color[3];
+    const own = this.depth * OWN;
+    data[to++] = this.own[own];
+    data[to++] = this.own[own + 1];
+    data[to++] = this.own[own + 2];
+    data[to] = 0;
     batch.count++;
   }
 }

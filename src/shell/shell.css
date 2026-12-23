@@ -242,13 +242,17 @@ form {
   min-height: 3rem;
 }
 
+/* The whole name, on two lines when it needs them: the height of the bar, and so of the canvas, stays the same. */
 .play-bar h1 {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-size: 1.125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.play-bar h1.long {
+  font-size: 1rem;
 }
 
 .score {
@@ -299,8 +303,70 @@ form {
   overflow: hidden;
 }
 
+.stage canvas,
+.board {
+  grid-area: 1 / 1;
+}
+
+/* The box of the game. The canvas under it gets the touches. */
 .board {
   position: relative;
+  pointer-events: none;
+}
+
+/* The buttons of a view that turns, in the room that the box leaves. `placeBoard` gives the place of both. */
+.stage-placed {
+  place-items: start;
+}
+
+.stage-placed > :is(canvas, .board, .stage-controls) {
+  position: relative;
+}
+
+.stage-controls {
+  grid-area: 1 / 1;
+  width: max-content;
+  height: max-content;
+  pointer-events: none;
+}
+
+.stage-controls .button {
+  pointer-events: auto;
+}
+
+/* A scene is drawn on the whole screen, behind the rest of the page. The box of the game stays where it was. */
+.play-body:has(.stage-solid) {
+  position: relative;
+  isolation: isolate;
+}
+
+.stage-solid {
+  pointer-events: none;
+}
+
+.stage.stage-solid canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  pointer-events: auto;
+}
+
+/* Texts and buttons of the page keep a ground of their own over the scene, in both themes. */
+.play-body:has(.stage-solid) > :is(.play-bar, .message, .round-notice, .end, .end-actions) {
+  padding-inline: var(--st-foundation-spacing-3);
+  border-radius: var(--st-radius-lg);
+  background: color-mix(in srgb, var(--st-semantic-surface-raised) 92%, transparent);
+}
+
+.play-body:has(.stage-solid) > .round-notice:empty {
+  background: none;
+}
+
+.play-body:has(.stage-solid) > :is(.end, .end-actions) {
+  padding-block: var(--st-foundation-spacing-2);
 }
 
 /* What a tutorial step points at. The light edges keep it visible on any colour of the game. */
@@ -322,6 +388,59 @@ form {
   to {
     transform: scale(0.94);
   }
+}
+
+/* Under the canvas. Every place stays reserved, so that nothing moves when a control comes or goes. */
+.view-controls {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: var(--st-foundation-spacing-2);
+}
+
+.stage-column .view-controls {
+  flex-direction: column;
+}
+
+.view-controls .button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  outline-offset: -3px; /* the stage cuts what goes over its sides */
+  padding-inline: var(--st-foundation-spacing-3);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.view-controls svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-controls .view-off {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.view-base {
+  transition: opacity 160ms, visibility 160ms;
+}
+
+.view-switch {
+  gap: 0.35em;
+  color: var(--st-semantic-text-secondary);
+}
+
+.view-switch .view-shown {
+  color: var(--st-semantic-text-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 
 /* Over the top of the board: it must not resize the canvas, and the game under it still gets the touches. */

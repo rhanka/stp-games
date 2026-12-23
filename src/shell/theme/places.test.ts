@@ -1,0 +1,30 @@
+// The painted pictures, against the games and against the lists that name them.
+import { expect, it } from 'vitest';
+import { charactersOf, FEATURED, placeOf } from './places';
+
+const names = Object.keys(import.meta.glob('./pictures/*')).map((path) => path.slice('./pictures/'.length));
+const games = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/').at(-2)!);
+const has = (name: string) => names.includes(`${name}.webp`);
+const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
+
+/** These games keep the drawing that they make themselves, until somebody paints their box. */
+const NOT_PAINTED: string[] = [];
+
+it('has a painted box for each game, except for those of the list', () => {
+  expect(games.length).toBeGreaterThan(10);
+  expect(games.filter((id) => !has(`box-${id}`)).sort()).toEqual(NOT_PAINTED);
+  // Nothing is published for a game that is not here.
+  expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual([]);
+});
+
+it('has, by day and in the evening, everything that a screen can ask for', () => {
+  const asked = new Set(['shelf', ...FEATURED.map((id) => `hero-${id}`)]);
+  for (const id of games) {
+    asked.add(`place-${placeOf(id)}`).add(`shade-${placeOf(id)}-${charactersOf(id)}`);
+    for (const level of [1, 2, 3]) asked.add(`level-${charactersOf(id)}-${level}`);
+  }
+  expect([...asked].filter((name) => !inBothLights(name))).toEqual([]);
+  expect(FEATURED.filter((id) => !games.includes(id))).toEqual([]);
+  // And nothing that no screen asks for: it would be stored on every device.
+  expect(names.filter((name) => !name.startsWith('box-') && !asked.has(name.replace(/-(light|dark)\.webp$/, '')))).toEqual([]);
+});

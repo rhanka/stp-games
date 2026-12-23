@@ -22,7 +22,7 @@ import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
 import {
   CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Gift, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, sinceDive, type World,
 } from './rules';
-import { aloftIn, DIVE_DEPTH, HEIGHTS, SKY, type Stage } from './stage';
+import { aloftIn, DIVE_DEPTH, HEIGHTS, LAMP, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { BOLD, drawControls, drawRecord, LABEL_SIZE, scatter } from './view';
@@ -197,7 +197,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let scene: SceneLook;
   /** Written again for each picture: the sky of now, and how far one sees. */
   const sky: [number, number, number, number] = [0, 0, 0, 1];
-  const fog = { near: 0, far: 0, color: sky as Color };
+  /** Without a colour, so that the far rows melt into the soft gradient behind them and leave no edge. */
+  const fog = { near: 0, far: 0 };
   const point: MutableVec3 = [0, 0, 0];
 
   const goalX = () => MIDDLE + (world.hog.x - MIDDLE) * ASIDE;
@@ -228,7 +229,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     theme = next;
     tones = createTones(data, next);
     scene = {
-      background: sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow, fog,
+      background: sky, light: sun, ambient: data.light.ambient, shadow: tones.shadow, fog, sharp: cubes,
     };
     const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer } = models;
     const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring];
@@ -340,6 +341,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     while (load > LOAD && distant > first) load -= weigh(distant, 1) - weigh(distant--, 2);
   };
 
+  /** Every edge of the ground stays sharp: cut ones would draw a line between two rows, and round the big pixels. */
   const drawGround = (r3: Renderer3D, index: number, sight: number) => {
     const row = rowAt(world, index);
     const special = row.kind !== 'stream' && (row.ice || (row.kind === 'path' && row.belt));
@@ -349,15 +351,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const width = COLUMNS + SIDE * 2;
     if (row.kind === 'meadow') {
       // A thick lawn on a bank of earth.
-      r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank);
-      r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, tone.base);
+      r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank, 0);
+      r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, tone.base, 0);
     } else {
-      r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base);
+      r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base, 0);
     }
     // Darker where no hop can go.
     for (let side = -1; side <= 1; side += 2) {
       const height = row.kind === 'meadow' ? 0.09 : top - BOTTOM;
-      r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), top - height / 2, z, SIDE, height, 1, index % 2 === 0 ? tone.side : tone.otherSide);
+      r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), top - height / 2, z, SIDE, height, 1, index % 2 === 0 ? tone.side : tone.otherSide, 0);
     }
     drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
   };
@@ -561,8 +563,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     r3.push();
     r3.translate(flight.aim, ground + 0.75 + (still ? 0 : 0.12 * Math.sin(stage.clock * 6)), -flight.toRow);
-    r3.rotateX(Math.PI);
-    r3.cone(0, 0, 0, 0.26, 0.42, color);
+    if (cubes) {
+      // Seen from above, steps around a point are a square: these are flat and face the camera, as the milestones do.
+      r3.rotateX(-PITCH);
+      r3.box(0, 0.3125, 0, 0.25, 0.375, 0.125, color, 0);
+      for (let step = 0; step < 3; step++) r3.box(0, 0.0625 - step * 0.125, 0, 0.625 - step * 0.25, 0.125, 0.125, color, 0);
+    } else {
+      r3.rotateX(Math.PI);
+      r3.cone(0, 0, 0, 0.26, 0.42, color);
+    }
     r3.pop();
   };
 
@@ -586,13 +595,16 @@ export function createView3D(world: World, init: ViewInit): View3D {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
           put(r3, built, x, y, z, backwards, step);
-          // A lamp in front shows what comes through the veil, and which way it goes.
-          if (stage.veil > 0.3) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + 0.3), y + 0.02, z, 0.42, 0.012, tones.glow);
+          drawLamp(r3, item, x, y, z, backwards, 1);
         } else {
           drawFloat(r3, built, item, x, z, backwards, still, i);
         }
       }
     }
+  };
+
+  const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, backwards: boolean, size: number) => {
+    if (stage.veil > LAMP.veil) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
   };
 
   const drawFloat = (r3: Renderer3D, built: Built, item: Item, x: number, z: number, backwards: boolean, still: boolean, i: number) => {
@@ -602,6 +614,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const ridden = !hog.hop && -z === hog.row && Math.abs(hog.x - x) < item.size / 2 + 0.2 && !world.end;
       const bob = still ? 0 : Math.sin(stage.clock * 1.8 + i * 1.7 - z) * 0.012 - (ridden ? 0.05 * Math.max(0, 1 - stage.moment.landed * 3) : 0);
       put(r3, built, x, bob - depth * DIVE_DEPTH, z, backwards);
+      // It goes out with a back that dives.
+      drawLamp(r3, item, x, HEIGHTS.stream, z, backwards, 1 - depth);
     }
     if (!item.dive) return;
     // Bubbles all around before it goes: seen without colours, and long enough to leave.

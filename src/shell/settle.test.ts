@@ -14,6 +14,8 @@ vi.mock('./GameCanvas', () => ({
     return h('canvas', {});
   },
 }));
+/** The page of a game loads it first. */
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id) }));
 
 installPage();
 const { SETTLE_MS } = await import('./settle');
@@ -231,12 +233,15 @@ it('does not open a card of the catalogue with a second tap on "Autres jeux"', a
   Object.assign(window, { scrollTo: () => {} });
   followHash();
   await show(h(App, { games }));
+  // On its shelf: the game of the week leads to the same page.
+  const box = () => all('a').find((link) => link.getAttribute('class')?.includes('card') && link.textContent.includes('Démo'))!;
   const opened = vi.fn();
-  one('a', 'Démo').addEventListener('click', opened);
-  await act(() => tap(one('a', 'Démo')));
+  box().addEventListener('click', opened);
+  await act(() => tap(box()));
   expect(opened).toHaveBeenCalledTimes(1); // the first screen of a visit takes the place of nothing
 
   await go('#/jeu/demo');
+  for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10); // its code is loading
   await wait(2000);
   await act(() => { submit(); });
   await wait(2000);
@@ -244,7 +249,7 @@ it('does not open a card of the catalogue with a second tap on "Autres jeux"', a
   await wait(SETTLE_MS + 50);
   await act(() => tap(one('a', 'Autres jeux')));
   await go('#/');
-  const card = one('a', 'Démo');
+  const card = box();
   opened.mockClear();
   card.addEventListener('click', opened);
   await act(() => tap(card));

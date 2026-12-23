@@ -1,4 +1,7 @@
 import type { Color, Theme } from '../gl/types';
+import type { Material } from './materials';
+import type { Backdrop, Mood } from './moods';
+import type { Mesh } from './shapes';
 
 /**
  * Space, as in WebXR: metres, right-handed, x to the right, y up, z towards the viewer. Forward is -z.
@@ -33,21 +36,47 @@ export interface Camera {
   readonly views: readonly EyeView[];
 }
 
-/** Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. */
+/** Smallest and largest x, y and z, in metres. */
+export interface Box3 {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
+
+/**
+ * Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. Only the numbers of `background` and of `fog`
+ * may be written again from one frame to the next.
+ */
 export interface SceneLook {
-  /** Fills the canvas behind the scene. Default: `theme.background`. */
+  /** Light and air of the place, from moods.ts. Default: `NEUTRAL`, where a level face in the light keeps the colour of the theme. */
+  mood?: Mood;
+  /** What is seen behind the scene. Default: the one of the mood, else a soft gradient made from `background`. */
+  backdrop?: Backdrop;
+  /** Part of the scene that casts and receives shadows. Default: what the camera shows of it, up to 48 metres. */
+  stage?: Box3;
+  /** A small lamp in the scene, on top of the lights of the mood: it casts no shadow. `reach` is where a quarter of it is left, in metres. */
+  lamp?: { at: Vec3; color: Vec3; reach: number };
+  /** The lights turn with the eye: the room stays around the player, and it is the thing in the middle that turns. */
+  follows?: boolean;
+  /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
+  whole?: boolean;
+  /** Colour behind the scene when neither the mood nor the look has a backdrop. Default: `theme.background`. */
   background?: Color;
-  /** Direction from the scene to the light, of any length. Default: high, on the left, in front. */
+  /** Direction from the scene to the light, of any length. Default: the one of the mood. */
   light?: Vec3;
-  /** Light left on the faces turned away from the light, from 0 to 1. Default: 0.55. */
+  /** Only for the simple rendering of a device without the lights: light left on the faces turned away, from 0 to 1. Default: 0.55. */
   ambient?: number;
-  /** Colour of the soft shadows; its alpha is their strength. Default: the darkest colour of the theme. */
+  /** Colour of the soft discs of `shadow`; its alpha is their strength. Default: the darkest colour of the theme. */
   shadow?: Color;
   /**
-   * The scene fades into `color` (default: `background`) from `near` to `far`, in metres along the axis of the camera.
+   * The scene fades into `color` (default: what is behind it) from `near` to `far`, in metres along the axis of the camera.
    * Default: no fog.
    */
   fog?: { near: number; far: number; color?: Color };
+  /**
+   * Every box keeps sharp edges, whatever its `radius` says: for a look made of cubes. One place for the whole scene, so that a new
+   * thing cannot forget it. Default: false.
+   */
+  sharp?: boolean;
 }
 
 /**
@@ -63,6 +92,11 @@ export interface Renderer3D {
   /** Logical size, equal to `meta.view`. */
   readonly width: number;
   readonly height: number;
+  /**
+   * What the controls of the page leave free, in the same units: it can start below 0 and be larger than the view, because the scene
+   * is drawn on the whole screen. Texts and buttons of the game may go there.
+   */
+  readonly free: Area;
   /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
   readonly reducedMotion: boolean;
 
@@ -81,13 +115,29 @@ export interface Renderer3D {
   /** Positive factors only. One argument scales every axis. */
   scale(x: number, y?: number, z?: number): void;
 
-  /** `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge. */
+  /**
+   * What the shapes that follow in this group are made of, down to its groups. The default is a plain satin that keeps the colours.
+   * `seed` shifts the grain, so that two planks differ: make it from the place of the thing.
+   */
+  material(material: Material, seed?: number): void;
+  /** Light given by the shapes that follow in this group, as a share of their colour: 0.3 for a short time on a thing that was hit. */
+  glow(amount: number): void;
+
+  /**
+   * `width` along x, `height` along y, `depth` along z. A `radius` in metres rounds every edge, and 0 keeps them sharp. By default
+   * they are cut by 3 centimetres or less, except on very thin boxes and on the ground. A look that is `sharp` cuts and rounds none.
+   */
   box(x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, radius?: number): void;
   /** Axis along y. */
   cylinder(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
   /** Axis along y, the tip up. */
   cone(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
   sphere(x: number, y: number, z: number, radius: number, color: Color): void;
-  /** Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. */
+  /** A shape of `shapes.ts`. Here `x`, `y`, `z` is the place of its own origin, and not of its middle. One draw call for each mesh. */
+  mesh(mesh: Mesh, x: number, y: number, z: number, color: Color): void;
+  /**
+   * Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. It draws nothing where the
+   * real shadows are, and stays for what is far away and for the devices without them.
+   */
   shadow(x: number, y: number, z: number, width: number, depth: number): void;
 }

@@ -16,6 +16,8 @@ const FLOAT_TOP = 0.25;
 export const DIVE_DEPTH = 0.62;
 /** Height of the hero at the first moment of a splash. It goes down to there with a back that dives. */
 const SPLASH_TOP = 0.14;
+/** From this much of the veil, everything that comes has a lamp in front, which also shows the way it goes. In metres: from its edge, and radius. */
+export const LAMP = { veil: 0.3, ahead: 0.3, radius: 0.42 } as const;
 /** Height on which the hero stands. */
 export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_TOP : HEIGHTS[row.kind]);
 

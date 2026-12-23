@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from '../core/contract';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type GameModule, type Outcome, type ShownView, showsScene } from '../core/contract';
 import { createSession, type RoundEvent } from '../core/session';
 import { createTutorial } from '../core/tutorial';
 import { expireNews, failed3D, NEWS_TIME, openView as open, viewNews, type ViewEvents } from './openView';
@@ -116,6 +116,19 @@ it('says once why the round is not in 3D', () => {
   vi.useRealTimers();
 });
 
+it('keeps the round in 3D without its lights, and says why', () => {
+  const { session, in3D } = setup(['2d', '3d']);
+  const view = openView(session, (scene, events) => {
+    events.onSimple(new Error('no lights'));
+    return scene;
+  });
+  expect(view.scene).toBe(true);
+  expect(in3D()).toBe(true);
+  expect(failed3D.value).toBe(false);
+  expect(viewNews.value).toMatch(/simplifiées.*appareil/);
+  expect(warn).toHaveBeenCalledOnce();
+});
+
 it('says nothing about 3D when it works, when the player chose 2D, or when no view can start', () => {
   openView(setup(['2d', '3d']).session, () => 'solid');
   openView(setup(['2d', '3d'], { vue: '2d' }).session, only2D);
@@ -160,6 +173,66 @@ function openIn3D(session: Parameters<typeof open>[0]) {
   expect(view.scene).toBe(true);
   return { view, events };
 }
+
+/** A round of a game that changes its view inside the round. */
+function setupTurning(vue?: string) {
+  const create = vi.fn<GameModule['create']>((ctx) => {
+    const shown = signal<ShownView>(ctx.options.vue === '3d' ? '3d' : '2d');
+    return {
+      status: signal(''), score: signal(null), outcome: signal(null), input() {}, update() {}, render() {}, render3d() {}, dispose() {},
+      view: { shown, moved: signal(false), turn() { shown.value = shown.peek() === '2d' ? '3d' : '2d'; }, show(view) { shown.value = view; } },
+    };
+  });
+  const session = createSession({ ...setup(['2d', '3d']).module, create });
+  session.start(vue === undefined ? {} : { vue });
+  const game = () => {
+    const state = session.state.peek();
+    if (!('game' in state)) throw new Error('no game');
+    return state.game;
+  };
+  return { session, create, game };
+}
+
+describe('a game that changes its view inside the round', () => {
+  it('has a scene from the start, whatever it shows first', () => {
+    for (const vue of ['2d', '3d']) {
+      const { session, game } = setupTurning(vue);
+      expect(openView(session, () => 'solid').scene).toBe(true);
+      expect(showsScene(game())).toBe(vue === '3d');
+    }
+    expect(viewNews.value).toBeNull();
+  });
+
+  it('goes on in the same round, in 2D, when 3D cannot start', () => {
+    const { session, create, game } = setupTurning();
+    const first = game();
+    expect(openView(session, only2D)).toEqual({ renderer: 'flat', scene: false });
+    expect([game() === first, showsScene(first), create.mock.calls.length]).toEqual([true, false, 1]);
+    expect(viewNews.value).toMatch(/Pas de 3D/);
+    session.restart();
+    expect(showsScene(game())).toBe(false);
+  });
+
+  it('says nothing when 3D was not asked for, and does not try it again', () => {
+    const tried = vi.fn(only2D);
+    const { session } = setupTurning('2d');
+    openView(session, tried);
+    expect([failed3D.value, viewNews.value]).toEqual([true, null]);
+    tried.mockClear();
+    openView(setupTurning('2d').session, tried);
+    expect(tried.mock.calls.map(([scene]) => scene)).toEqual([false]);
+  });
+
+  it('keeps the round when the scene is lost', () => {
+    const { session, create, game } = setupTurning();
+    const first = game();
+    const { view, events } = openIn3D(session);
+    events.onLost();
+    events.onRestore(new Error('no scene'));
+    expect([game() === first, view.scene, showsScene(first), session.blocked.value, create.mock.calls.length]).toEqual([true, false, false, null, 1]);
+    expect(viewNews.value).toContain('interrompue');
+  });
+});
 
 it('goes on in 3D when the scene comes back', () => {
   const { session, in3D } = setup(['2d', '3d']);

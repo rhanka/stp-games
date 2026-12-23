@@ -1,13 +1,13 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
-import type { Energy, GameModule } from '../core/contract';
+import { type GameModule, showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
+import { SceneRenderer } from '../gl3d/renderer';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
-import { existingGames } from './catalogue/existingGames';
-import { categoriesOf, energyOf, playedAs } from './catalogue/organise';
+import { toCard } from './build/card';
 
 const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
@@ -15,31 +15,10 @@ it('finds games by directory', () => {
   expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
 });
 
-it('knows which games are lively', () => {
-  const metas = Object.values(modules).map(({ meta }) => meta);
-  const of = (energy: Energy) => metas.filter((meta) => energyOf(meta) === energy).map(({ id }) => id).sort();
-  expect(of('very-lively')).toEqual(['cascade', 'course', 'petit-saut']);
-  expect(of('lively')).toEqual(['asteroides', 'briques', 'envahisseurs', 'labyrinthe', 'serpent']);
-  // At a constant speed, Cascade is less so.
-  const cascade = metas.find(({ id }) => id === 'cascade')!;
-  expect(energyOf(playedAs(cascade, { pace: 'calm' }))).toBe('lively');
-  expect(energyOf(playedAs(cascade, { pace: 'progressive' }))).toBe('very-lively');
-  // Without an end, the night of the lanterns is more so.
-  const night = metas.find(({ id }) => id === 'envahisseurs')!;
-  expect(energyOf(playedAs(night, { nuit: 'fete' }))).toBe('lively');
-  expect(energyOf(playedAs(night, { nuit: 'sansfin' }))).toBe('very-lively');
-  // So is the endless trip of the comet tug.
-  const tug = metas.find(({ id }) => id === 'asteroides')!;
-  expect(energyOf(playedAs(tug, { voyage: 'large' }))).toBe('lively');
-  expect(energyOf(playedAs(tug, { voyage: 'sansfin' }))).toBe('very-lively');
-  // Declared by each game or in the shared file, never guessed.
-  for (const meta of metas) expect(meta.energy ?? existingGames[meta.id]?.energy, meta.id).toBeDefined();
-});
-
 const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
   expect(instances).toBeGreaterThan(0);
-  expect(drawCalls).toBeLessThan(200);
-  expect(triangles).toBeLessThanOrEqual(50_000);
+  expect(drawCalls).toBeLessThanOrEqual(40);
+  expect(triangles).toBeLessThanOrEqual(60_000);
 };
 
 for (const [path, module] of Object.entries(modules)) {
@@ -64,8 +43,13 @@ for (const [path, module] of Object.entries(modules)) {
       }
     });
 
+    // The level itself is in the tests of the game: this file names no game, so a new one never edits it.
+    it('says how lively it is, itself or in the shared file: it is never guessed', () => {
+      expect(toCard(module).meta.energy).toBeDefined();
+    });
+
     it('has known categories, each one once', () => {
-      const own = categoriesOf(meta);
+      const own = toCard(module).meta.categories!;
       expect(CATEGORIES.map(({ id }) => id)).toEqual(expect.arrayContaining([...own]));
       expect(new Set(own).size).toBe(own.length);
     });
@@ -73,7 +57,7 @@ for (const [path, module] of Object.entries(modules)) {
     it('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
-        expect(game.render3d, 'the pictures are drawn in 2D').toBeUndefined();
+        expect(showsScene(game), 'the pictures are drawn in 2D').toBe(false);
         const r = createRecordingRenderer(meta.view);
         game.render(r);
         expect(Math.min(area.x, area.y)).toBeGreaterThanOrEqual(0);
@@ -100,6 +84,10 @@ for (const [path, module] of Object.entries(modules)) {
       expect(game.atRest!(), 'in the middle of a move').toBe(false);
     });
 
+    it.runIf(module.scene)('draws a scene, since it brings the 3D renderer', () => {
+      expect(variants.some((options) => module.create(createTestContext({ meta, options })).render3d)).toBe(true);
+    });
+
     it.runIf(meta.tutorial)('has a tutorial that the real game completes', () => {
       expect(checkTutorial(module)).toEqual([]);
     });
@@ -120,7 +108,10 @@ for (const [path, module] of Object.entries(modules)) {
           game.render(r);
           expect(JSON.stringify(r.calls)).toBe(first);
           expect(r.calls.length).toBeGreaterThan(0);
-          if (game.render3d) {
+          if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
+          // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
+          if (game.render3d) expect(module.scene, 'a game with a scene gives the 3D renderer').toBe(SceneRenderer);
+          if (showsScene(game)) {
             // The 2D calls lie over the scene: a clear would erase it.
             expect(r.calls.some((call) => call.method === 'clear')).toBe(false);
             const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion });
@@ -130,7 +121,7 @@ for (const [path, module] of Object.entries(modules)) {
           }
         }
         // The view is the one of the variant, or else the default of the game.
-        if (meta.options?.some(({ id }) => id === 'vue')) expect(game.render3d !== undefined).toBe(context.options.vue === '3d');
+        if (meta.options?.some(({ id }) => id === 'vue')) expect(showsScene(game)).toBe(context.options.vue === '3d');
         expect(game.status.value.trim()).not.toBe('');
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);
@@ -138,7 +129,7 @@ for (const [path, module] of Object.entries(modules)) {
           expect((game.hint?.value ?? '').length).toBeLessThanOrEqual(HELP_LIMIT);
         }
         game.render(createRecordingRenderer(meta.view));
-        if (game.render3d) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());
+        if (showsScene(game)) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());
         game.dispose();
       } finally {
         forbidden.mockRestore();

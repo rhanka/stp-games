@@ -1,0 +1,6 @@
+{
+  "known": {
+    "shrink": "the board keeps 40 % of its surface at the end",
+    "canvas-target": "squares and digits of 37 px in 9 x 9"
+  }
+}

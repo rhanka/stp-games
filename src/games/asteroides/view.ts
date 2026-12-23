@@ -59,7 +59,7 @@ export interface View {
 }
 
 export function createView(game: Game, fx: Effects): View {
-  const paletteFor = createPaletteCache();
+  const paletteFor = createPaletteCache(true);
   const passages = createPassages();
   const random = createRandom(5);
   const stars = Array.from({ length: 60 }, () => ({ x: random() * VIEW.width, y: random() * VIEW.height, size: 0.6 + random() ** 3 * 1.4 }));

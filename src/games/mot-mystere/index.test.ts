@@ -8,6 +8,7 @@ import { fr } from './texts';
 import {
   keyIndexAt, keyRect, keyRowCol, moveKeyCursor, moveTrayCursor, slotRect, trayColumns, trayRect, UNDO_RECT, VIEW,
 } from './view';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 
@@ -412,4 +413,8 @@ describe('sizes', () => {
     }
     game.dispose();
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

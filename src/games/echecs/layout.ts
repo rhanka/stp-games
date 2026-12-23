@@ -8,10 +8,14 @@ export const BOARD_TOP = 46;
 export const BOARD_BOTTOM = BOARD_TOP + BOARD;
 /** Part of the view that shows the 3D scene, between the names of the players. */
 export const SCENE_AREA = { x: 0, y: BOARD_TOP - 2, width: BOARD, height: BOARD + 6 };
-/** The board of the seated view, its frame and its pieces, clear of the names. The table around it fills the view. */
-export const SEATED_AREA = { x: 0, y: 40, width: BOARD, height: 336 };
+/** The board of the seated view, its frame and its pieces, clear of the names, with room under it for the arc. The table fills the view. */
+export const SEATED_AREA = { x: 0, y: 40, width: BOARD, height: 292 };
+/** The line that says how to turn around the board. */
+export const HELP_Y = 365;
 /** Half of the smallest comfortable touch target. */
 export const REACH = 22;
+/** So far around a piece or a mark, a drag does not turn the board. */
+export const CLEAR = 26;
 
 export interface Box {
   x: number;

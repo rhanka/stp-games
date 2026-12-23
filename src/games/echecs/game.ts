@@ -1,6 +1,6 @@
 /** One round of chess: input, timing and sentences. The rules are in rules.ts, the drawing in view.ts. */
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
 import { eventsOfMove, eventsOfTakeBack } from './events';
 import {
@@ -15,7 +15,7 @@ import { Search, type Level } from './search';
 import {
   describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, sideName,
 } from './texts';
-import { drawScene, type Scene } from './view';
+import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type View3D } from './view3d';
 
 /** Seconds. */
@@ -38,6 +38,8 @@ interface Press {
   wasSelected: boolean;
   /** The selected king can castle with this rook: a tap does it, sliding away takes the rook instead. */
   castles: boolean;
+  /** It may still become a turn of the 3D view: nothing answers before the finger is lifted. */
+  open: boolean;
 }
 
 export class ChessGame implements GameInstance, Scene {
@@ -59,8 +61,7 @@ export class ChessGame implements GameInstance, Scene {
   promotion: { moves: Move[]; index: number } | null = null;
   /** Told of everything that happens: the 3D view, a sound, a test. */
   readonly listeners = new Set<BoardListener>();
-  /** Only for the 3D view: the shell chooses the view from its presence. */
-  readonly render3d?: (r3: Renderer3D) => void;
+  readonly view: GameView;
 
   /** Side of the only human player, or null when two players share the device. */
   private readonly human: Side | null;
@@ -74,7 +75,7 @@ export class ChessGame implements GameInstance, Scene {
   private search: Search | null = null;
   private thinkingSteps = 0;
   private endTime = 0;
-  private readonly solid: View3D | null = null;
+  private readonly solid: View3D;
 
   constructor(ctx: GameContext, fen?: string) {
     const { mode, niveau, camp, plateau, vue, camera } = ctx.options;
@@ -87,15 +88,23 @@ export class ChessGame implements GameInstance, Scene {
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
-    if (vue === '3d') {
-      const solid = createView3D(this, camera !== 'haut');
-      this.solid = solid;
-      this.render3d = (r3) => {
-        this.reducedMotion = r3.reducedMotion;
-        solid.draw(r3);
-      };
-      this.listeners.add((events) => solid.show(events));
-    }
+    const solid = createView3D(this, camera !== 'haut');
+    this.solid = solid;
+    if (vue !== '3d') solid.camera.show('2d', true);
+    this.view = {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn: (event) => {
+        // What the finger held goes home. A change of view or two fingers never play a move.
+        if (event.phase === 'down') this.forgetTouch();
+        solid.camera.turn(event);
+      },
+      show: (view) => {
+        this.forgetTouch();
+        solid.camera.show(view, true);
+      },
+    };
+    this.listeners.add((events) => solid.show(events));
     this.announce();
     this.startThinking();
   }
@@ -110,6 +119,14 @@ export class ChessGame implements GameInstance, Scene {
     return !ending && history.some(({ piece }) => this.human === null || Math.sign(piece) === this.human);
   }
 
+  get showsHelp(): boolean {
+    return this.match.history.length <= (this.human === BLACK ? 1 : 0);
+  }
+
+  private get in3D(): boolean {
+    return this.solid.camera.shown.peek() !== '2d';
+  }
+
   get held(): boolean {
     return this.press !== null;
   }
@@ -117,6 +134,11 @@ export class ChessGame implements GameInstance, Scene {
   // Input ------------------------------------------------------------------------------------------------------------
 
   input(event: InputEvent): void {
+    // The board turns even while the end of the round is shown.
+    if (this.solid.input(event, this.isKept, this.isOffButtons)) {
+      this.forgetTouch();
+      return;
+    }
     if (this.match.ending) return;
     if (event.type === 'action') {
       if (event.phase === 'down') this.handleAction(event.action);
@@ -153,9 +175,23 @@ export class ChessGame implements GameInstance, Scene {
     return this.selected >= 0 && square >= 0 && board[this.selected] === KING * turn && board[square] === ROOK * turn;
   }
 
+  /** A drag that starts here means something else than a turn of the view: any piece of the player, or a marked square. */
+  private readonly isKept = (square: number): boolean =>
+    this.isTarget(square) || this.match.position.board[square] * (this.human ?? this.match.turn) > 0;
+
+  private readonly isOffButtons = (x: number, y: number): boolean => !this.promotion && !inside(TAKE_BACK_BUTTON, x, y);
+
+  /** The finger turns the view, or lost its touch: a piece in hand goes back, and stays selected. */
+  private forgetTouch(): void {
+    this.press = null;
+    this.drag = null;
+    this.hover = -1;
+    if (this.promotion && !this.focus) this.promotion.index = -1;
+  }
+
   private squareUnder(x: number, y: number, dragging = false): number {
     const isUseful = (square: number) => this.isTarget(square) || this.isOwnPiece(square);
-    return this.solid ? this.solid.squareAt(x, y, isUseful, dragging) : squareAt(x, y, this.bottom, isUseful);
+    return this.in3D ? this.solid.squareAt(x, y, isUseful, dragging) : squareAt(x, y, this.bottom, isUseful);
   }
 
   /**
@@ -163,16 +199,21 @@ export class ChessGame implements GameInstance, Scene {
    * soon as it is chosen, perhaps under the finger: until that finger is lifted, it means the piece, and plays nothing.
    */
   private squareHeld(press: Press, x: number, y: number): number {
-    const chooses = this.solid && !this.drag && press.piece >= 0 && press.piece === this.selected && !press.wasSelected;
+    const chooses = this.in3D && !this.drag && press.piece >= 0 && press.piece === this.selected && !press.wasSelected;
     return chooses ? press.piece : this.squareUnder(x, y, this.drag !== null);
   }
 
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
-      this.press = { x, y, piece: -1, wasSelected: false, castles: false };
+      this.press = { x, y, piece: -1, wasSelected: false, castles: false, open: false };
       this.markPromotion(x, y);
       if (this.promotion || !this.canPlay || inside(TAKE_BACK_BUTTON, x, y)) return;
+      if (this.in3D && this.solid.isOpen(x, y, this.isKept)) {
+        this.press.open = true;
+        this.hover = this.squareUnder(x, y);
+        return;
+      }
       this.cutAnimation();
       this.clearMark();
       const square = this.squareUnder(x, y);
@@ -191,6 +232,7 @@ export class ChessGame implements GameInstance, Scene {
     if (!press) return; // hovering mouse
     if (phase === 'move') {
       this.markPromotion(x, y);
+      if (press.open) return;
       if (this.promotion || !this.canPlay) return;
       const far = Math.hypot(x - press.x, y - press.y) > DRAG_DISTANCE;
       if (press.castles && far && this.squareUnder(x, y) !== press.piece) {
@@ -230,6 +272,13 @@ export class ChessGame implements GameInstance, Scene {
       return;
     }
     if (!this.canPlay) return;
+    if (press.open) {
+      this.cutAnimation();
+      this.clearMark();
+      if (this.selected < 0) this.showMark(square);
+      else this.deselect();
+      return;
+    }
     const castling = this.castlingWith(square);
     if (castling !== undefined) this.play(castling, dragged ? square : -1);
     else if (this.isTarget(square)) this.playTo(square, dragged);
@@ -349,7 +398,7 @@ export class ChessGame implements GameInstance, Scene {
   /** The player goes on: what is still moving goes straight to its place, and the board turns if it was about to. */
   private cutAnimation(): void {
     this.animation = null;
-    this.solid?.settle();
+    this.solid.settle();
     this.turnBoard();
   }
 
@@ -422,19 +471,19 @@ export class ChessGame implements GameInstance, Scene {
   update(dt: number): void {
     const { reducedMotion } = this;
     // Nothing is seen moving: nothing to wait for either.
-    if (reducedMotion) this.solid?.settle();
-    this.solid?.update(dt);
+    if (reducedMotion) this.solid.settle();
+    this.solid.update(dt, reducedMotion);
     if (this.mark) this.mark.progress = Math.min(1, this.mark.progress + dt / MARK_TIME);
     if (this.animation) {
       this.animation.progress = reducedMotion ? 1 : this.animation.progress + dt / MOVE_TIME;
-      if (this.animation.progress >= 1 && !this.solid?.busy) {
+      if (this.animation.progress >= 1 && !this.solid.busy) {
         this.animation = null;
         this.turnBoard();
       }
     }
     if (this.match.ending) {
       this.endTime += dt;
-      if (reducedMotion || (this.endTime >= END_TIME && !this.solid?.busy)) this.finish();
+      if (reducedMotion || (this.endTime >= END_TIME && !this.solid.busy)) this.finish();
     } else if (this.search) {
       this.think(this.search);
     }
@@ -452,16 +501,31 @@ export class ChessGame implements GameInstance, Scene {
   private finish(): void {
     const { ending, turn } = this.match;
     if (!ending || this.outcome.value) return;
+    // Nothing moves any more after the outcome.
+    this.solid.camera.endChange();
     const message = describeEnding(ending, turn, this.human);
     if (ending !== 'checkmate') this.outcome.value = { result: 'draw', message };
     else if (this.human === null) this.outcome.value = { result: 'finished', message };
     else this.outcome.value = { result: turn === this.human ? 'lost' : 'won', message };
   }
 
+  /** While the view changes, the 2D board appears over the scene. */
   render(r: Renderer): void {
     this.reducedMotion = r.reducedMotion;
-    if (this.solid) this.solid.drawOver(r);
-    else drawScene(r, this);
+    const { ink } = this.solid.camera;
+    this.solid.drawOver(r);
+    if (ink > 0) {
+      if (ink < 1) r.opacity(ink);
+      drawFlat(r, this);
+      if (ink < 1) r.opacity(1);
+    }
+    drawOver(r, this, 1 - ink);
+    if (ink === 1) drawDrag(r, this);
+  }
+
+  render3d(r3: Renderer3D): void {
+    this.reducedMotion = r3.reducedMotion;
+    this.solid.draw(r3);
   }
 
   dispose(): void {

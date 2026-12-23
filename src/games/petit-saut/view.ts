@@ -15,7 +15,7 @@ import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
 import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, FLIGHT, GIANT, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
-import { HEADING, HEIGHTS, SKY, type Stage } from './stage';
+import { HEADING, HEIGHTS, LAMP, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
@@ -353,10 +353,11 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
     for (const item of lane.items) {
       const x = screenX(itemX(lane, item, world.time));
-      const reach = (item.size * CELL) / 2 + 16;
+      const reach = (item.size / 2 + LAMP.ahead + LAMP.radius) * CELL;
       if (x < -reach || x > VIEW.width + reach) continue;
       const feet = y - ROW_DEPTH / 2;
       if (item.cargo) {
+        drawLamp(item, lane, x, feet, 1);
         shadow(x, feet + 5, item.size * CELL, 30);
         drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
       } else {
@@ -365,11 +366,17 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
+  const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
+    if (stage.veil > LAMP.veil) r.circle(x + (lane.velocity < 0 ? -1 : 1) * (item.size / 2 + LAMP.ahead) * CELL, feet, LAMP.radius * CELL * size, tones.glow);
+  };
+
   const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
     const left = item.dive ? item.dive.period - DIVE.under - sinceDive(item, world.time) : 9;
     const depth = depthOf(item, world.time);
     if (depth < 1) {
       const scale = 1 - SHRINK * depth;
+      // It goes out with a back that dives.
+      drawLamp(item, lane, x, feet, 1 - depth);
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
       drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }

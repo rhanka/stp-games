@@ -12,6 +12,8 @@ import gameModule, {
 } from './index';
 import { applyMove, countDiscs, indexOf, initialBoard, legalMoves, opponent, resolveTurn } from './rules';
 import type { Board, Player } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 function tapCell(game: ReturnType<typeof gameModule.create>, index: number): void {
   const centre = cellCenter(index);
@@ -416,4 +418,8 @@ describe('full rounds', () => {
       expect(status.length).toBeLessThanOrEqual(38);
     }
   }, 30000);
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
 });

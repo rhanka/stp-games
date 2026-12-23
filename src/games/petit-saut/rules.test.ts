@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
+import { allowed, follow, LAST_LIMIT, limitPlay, LONGEST_FRAME } from '../../../e2e/pace';
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
-import { GIANT_ROUND, ROUNDS } from './fullRound';
+import { GIANT_ROUND, LONGEST_WAIT, ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
@@ -14,6 +15,7 @@ import {
 import { createStage } from './stage';
 import { fr } from './texts';
 import { worldOf as dataOf, WORLDS } from './worlds';
+import { energyOf } from '../../shell/catalogue/organise';
 
 beforeEach(() => progress.erase());
 
@@ -598,11 +600,15 @@ describe('full rounds of the browser test', () => {
     progress.erase(); // a new visit
     let seeds = seed;
     let seconds = 0;
+    /** Seconds that the frames gave to the game, and those from the last tap of each round to its end. */
+    let played = 0;
+    const waits: number[] = [];
     const session = createSession(module, { seed: () => seeds++ });
     const tick = () => {
       const elapsed = frame();
       session.tick(elapsed);
       seconds += elapsed;
+      played += Math.min(elapsed, LONGEST_FRAME);
     };
     const statuses: string[] = [];
     ROUNDS.forEach(({ choices, hero, hops }, round) => {
@@ -623,7 +629,9 @@ describe('full rounds of the browser test', () => {
         session.input({ type: 'pointer', phase: 'up', ...at });
       }
       expect(progress.current.hero).toBe(['herisson', 'lapin'][round]);
+      const from = played;
       while (session.state.value.phase === 'playing' && seconds < limit) tick();
+      waits.push(played - from);
       expect(session.state.value.phase, `seed ${seed}, round ${round}`).toBe('ended');
       // Row 1 when the hop ends in the water, row 2 otherwise: luck never carries the round further.
       expect([1, 2]).toContain(game.score.value);
@@ -643,7 +651,7 @@ describe('full rounds of the browser test', () => {
       }
       session.stop();
     });
-    return { seconds, statuses };
+    return { seconds, statuses, wait: Math.max(...waits) };
   };
 
   it('end on the first lane, whatever the seed, with slow and irregular frames', () => {
@@ -651,20 +659,61 @@ describe('full rounds of the browser test', () => {
     for (let seed = 1; seed <= 1000; seed++) {
       const runner = createRandom(seed + 1_000_000);
       // From 50 frames per second down to 2.
-      const { seconds, statuses } = visit(seed, () => 0.02 + runner() * 0.48, () => randomInt(runner, 8));
+      const { seconds, statuses, wait } = visit(seed, () => 0.02 + runner() * 0.48, () => randomInt(runner, 8));
       for (const status of statuses) seen.add(status);
       expect(seconds, `seed ${seed}`).toBeLessThan(70);
+      expect(wait, `seed ${seed}`).toBeLessThan(LONGEST_WAIT);
     }
     // Three heroes shown or left, the meadows, then every kind of lane in both worlds.
     expect(seen.size).toBe(9);
     // A thousand whole visits: more than the usual five seconds on a busy machine.
   }, 60_000);
 
-  it('leave time for the pictures within the 40 seconds of the script', () => {
+  it('end within the longest wait of the script, in seconds of play', () => {
     let most = 0;
-    for (let seed = 1; seed <= 500; seed++) most = Math.max(most, visit(seed, () => 0.05, () => 4).seconds);
-    expect(most).toBeLessThan(26);
+    for (let seed = 1; seed <= 500; seed++) most = Math.max(most, visit(seed, () => 0.05, () => 4).wait);
+    expect(most).toBeLessThan(LONGEST_WAIT);
+    expect(most).toBeGreaterThan(LONGEST_WAIT * 0.7);
   }, 30_000);
+
+  /** Waits for the end of the first round as the script does, in a browser that draws `pace` pictures per second. */
+  const watch = async (pace: number, broken: 'frozen' | 'endless' | 'late' | null = null) => {
+    progress.erase();
+    const session = createSession(module, { seed: () => 7 });
+    session.start(optionsOf(ROUNDS[0].choices));
+    const current = session.state.value;
+    if (current.phase !== 'playing') throw new Error('The round did not start');
+    for (const { when, tap: spot } of [...ROUNDS[0].hero, ...ROUNDS[0].hops]) {
+      for (let i = 0; i < 600 && !when.test(current.game.status.value); i++) session.tick(STEP);
+      expect(current.game.status.value).toMatch(when);
+      const at = { x: spot.x * VIEW.width, y: spot.y * VIEW.height };
+      session.input({ type: 'pointer', phase: 'down', ...at });
+      session.input({ type: 'pointer', phase: 'up', ...at });
+    }
+    let clock = 0;
+    let played = 0;
+    const ended = async () => session.state.value.phase === 'ended' && broken !== 'endless' && !(broken === 'late' && played < LONGEST_WAIT * 2);
+    const look = limitPlay({ played: async () => played, now: () => clock }, allowed(LONGEST_WAIT));
+    await follow(look, ended, async (milliseconds) => {
+      const frames = pace > 0 ? Math.max(1, Math.round((milliseconds / 1000) * pace)) : 0;
+      for (let i = 0; i < frames; i++) {
+        if (broken !== 'frozen') session.tick(1 / pace);
+        played += Math.min(1 / pace, LONGEST_FRAME);
+      }
+      clock += frames > 0 ? (frames / pace) * 1000 : milliseconds;
+    });
+    return clock / 1000;
+  };
+
+  it('end for the script however slow the browser is, and only then', async () => {
+    const usual = await watch(60);
+    for (const pace of [10, 3, 1]) expect(await watch(pace)).toBeGreaterThan(usual * 0.9);
+    expect(await watch(3)).toBeGreaterThan(usual * 2.5);
+    for (const broken of ['frozen', 'endless', 'late'] as const) {
+      for (const pace of [60, 3]) await expect(watch(pace, broken), broken).rejects.toThrow(/^No end after \d+ s of play$/);
+    }
+    await expect(watch(0)).rejects.toThrow(`the last limit of the clock, ${LAST_LIMIT / 1000} s`);
+  });
 
   it('would never end on a meadow', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -674,4 +723,8 @@ describe('full rounds of the browser test', () => {
       expect([world.hog.row, world.end]).toEqual([1, null]);
     }
   });
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('very-lively');
 });

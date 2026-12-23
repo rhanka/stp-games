@@ -26,6 +26,7 @@ import {
   type Swap,
 } from './rules';
 import { fr } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 
@@ -867,4 +868,8 @@ describe('frame work', () => {
       if (game.outcome.value) break;
     }
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

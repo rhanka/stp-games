@@ -18,6 +18,8 @@ import {
   getFace,
   layoutBoard,
 } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const faceNames = new Set(FACES.map((face) => face.name));
 
@@ -359,4 +361,8 @@ describe('Paires instance', () => {
     expect(game.score.value).toBe(attempts);
     expect(outcome?.message).toContain(`${attempts} essai`);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
 });

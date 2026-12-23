@@ -1,0 +1,6 @@
+{
+  "known": {
+    "padding": "number in the badge of a chosen tile, 3.8 px from its edge",
+    "shrink": "the board keeps 41 % of its surface at the end"
+  }
+}

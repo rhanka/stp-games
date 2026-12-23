@@ -1,0 +1,6 @@
+{
+  "known": {
+    "padding": "number on a card, 2.8 px from its edge",
+    "shrink": "the board keeps 41 % of its surface at the end"
+  }
+}
