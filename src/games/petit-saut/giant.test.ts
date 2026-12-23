@@ -81,7 +81,7 @@ describe('a giant', () => {
   it.each(['calme', 'vif'] as const)('lasts about ten seconds, clears its rows, is never stopped, and gets small where one can go on: %s', (pace) => {
     for (const { id } of WORLDS) {
       let tossed = 0;
-      for (let seed = 1; seed <= 25; seed++) {
+      for (let seed = 1; seed <= 60; seed++) {
         const world = grown(seed, id, pace);
         const start = world.time;
         const { row: from } = world.hog;
@@ -111,8 +111,27 @@ describe('a giant', () => {
         if (lanes.length > 0) expect(findCrossing(here, lanes, after), `${id} ${seed}`).not.toBeNull();
         else expect(openColumns(here).some((column) => after.blocks[column] === 0), `${id} ${seed}`).toBe(true);
       }
-      expect(tossed / 25, id).toBeGreaterThan(8);
+      expect(tossed / 60, id).toBeGreaterThan(8);
     }
+  });
+
+  it('scores by its hops only: what comes against a giant that stands still flies for nothing', () => {
+    let flown = 0;
+    for (const { id, course } of WORLDS) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const world = createWorld(createRandom(seed), 'vif', course, 'geant');
+        for (let hops = 0; hops < 3; hops++) {
+          requestHop(world, 'up');
+          do stepWorld(world, STEP); while (world.hog.hop);
+          const { tossed, flown: before } = world.tally;
+          for (let time = 0; time < 12; time += STEP) stepWorld(world, STEP);
+          expect(world.tally.tossed, `${id} ${seed}`).toBe(tossed);
+          flown += world.tally.flown - before;
+        }
+        expect(world.tally.flown).toBeGreaterThanOrEqual(world.tally.tossed);
+      }
+    }
+    expect(flown).toBeGreaterThan(20);
   });
 
   it('leaves what floats, and never changes the rows that come later', () => {

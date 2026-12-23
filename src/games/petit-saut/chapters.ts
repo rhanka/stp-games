@@ -49,8 +49,8 @@ export const climbAt = (row: number, pace: Pace): number => {
   const t = Math.min(1, Math.max(0, (row - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.73 at 60, 0.79 at 100, 0.89 at 200. */
-export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.6 * climbAt(row, pace));
+/** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.83 at 60, 0.87 at 100, 0.93 at 200. */
+export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.75 * climbAt(row, pace));
 
 /** Rows for one more percent of speed. */
 const ROWS_PER_PERCENT = 25;

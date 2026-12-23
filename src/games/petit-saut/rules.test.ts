@@ -335,12 +335,14 @@ function playTo(game: GameInstance, mirror: World, goal: number): void {
   const walk = (column: number) => walkTo(game, mirror, column);
   while (mirror.hog.row < goal) {
     const from = mirror.hog.row;
-    const before = mirror.rows[from] as Meadow;
+    // From where the hero stands: after a flight or a giant, it can be on another part of the row than the trail.
+    const before = { ...(mirror.rows[from] as Meadow), trail: mirror.hog.x };
     const end = mirror.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
     const lanes = mirror.rows.slice(from + 1, end) as Lane[];
     const after = mirror.rows[end] as Meadow;
     if (lanes.length === 0) {
-      if (!walk(openColumns(before).find((column) => entryColumns(after).includes(column))!)) continue;
+      const free = openColumns(before).filter((column) => !after.blocks[column] && column !== after.spring);
+      if (!walk(free.find((column) => entryColumns(after).includes(column)) ?? free[0])) continue;
       act('up');
       wait(PLAN_STEP);
     } else {
@@ -380,7 +382,7 @@ describe('game instance', () => {
         row = mirror.hog.row;
         const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
         lanes = mirror.rows.slice(row + 1, next) as Lane[];
-        plan = findCrossing(mirror.rows[row] as Meadow, lanes, mirror.rows[next] as Meadow)!;
+        plan = findCrossing({ ...(mirror.rows[row] as Meadow), trail: mirror.hog.x }, lanes, mirror.rows[next] as Meadow)!;
       } while (!walkTo(game, mirror, plan.column));
       advance(game, untilStart(plan, lanes, mirror));
       press(game, 'up');

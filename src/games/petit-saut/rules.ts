@@ -198,8 +198,10 @@ export interface Tally {
   /** Lanterns gathered in flight: they count in `lanterns` too. */
   sky: number;
   giants: number;
-  /** Things that a giant sent flying. */
+  /** Things that the hops of a giant sent flying: its score. */
   tossed: number;
+  /** All that flew, also what came against a giant that stood still. */
+  flown: number;
 }
 
 export interface World {
@@ -685,7 +687,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     thrown: [],
     rare: { kite: KITES.first, seed: SEEDS.first },
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -755,11 +757,11 @@ function stride(world: World, direction: Direction): HopResult {
 
 function toss(world: World, what: Thrown['what'], row: number, x: number, cargo: Kind, lane: Lane | null, size = 1): void {
   const { hog, thrown, tally } = world;
-  tally.tossed++;
+  tally.flown++;
   // Away from the giant, each a little further or nearer than the one before.
-  const away = x === hog.x ? (tally.tossed % 2 ? 1 : -1) : Math.sign(x - hog.x);
+  const away = x === hog.x ? (tally.flown % 2 ? 1 : -1) : Math.sign(x - hog.x);
   thrown.push({
-    what, row, x, cargo, size, at: world.time, reach: away * (1.1 + (tally.tossed % 4) * 0.45), belt: lane?.belt ?? false, backwards: lane !== null && lane.velocity < 0,
+    what, row, x, cargo, size, at: world.time, reach: away * (1.1 + (tally.flown % 4) * 0.45), belt: lane?.belt ?? false, backwards: lane !== null && lane.velocity < 0,
   });
   if (thrown.length > MOST_THROWN) thrown.shift();
 }
@@ -770,9 +772,10 @@ function isHit(lane: Lane, item: Item, time: number, x: number, reach: number, a
   return all ? at > -1.5 && at < LAST + 1.5 : Math.abs(at - x) < reach + item.size / 2;
 }
 
-/** Sends away what stands near a giant: `whole` for all of the row under its feet. What floats stays: one must get back. */
-function clear(world: World, reach: number, whole: boolean): void {
-  const { hog, time } = world;
+/** Sends away what stands near a giant: `whole` for all of the row under its feet. What floats stays: one must get back. Returns how many things flew. */
+function clear(world: World, reach: number, whole: boolean): number {
+  const { hog, time, tally } = world;
+  const { flown } = tally;
   for (let index = Math.max(0, hog.row - 1); index <= hog.row + 1; index++) {
     const row = rowAt(world, index);
     const all = whole && index === hog.row;
@@ -795,9 +798,34 @@ function clear(world: World, reach: number, whole: boolean): void {
       if (hits > 0) row.items = row.items.filter((item) => !isHit(row, item, time, hog.x, reach, all));
     }
   }
+  return tally.flown - flown;
 }
 
-/** The end of a giant: one more leap, to the nearest free cell of this meadow or of the next one. */
+/**
+ * Columns of a meadow row from which one can go on. The proof of the course does not hold any more where a giant has cleared the
+ * ground: on ice, a missing crate makes a slide longer.
+ */
+function waysOn(world: World, index: number): number[] {
+  const { rows } = world;
+  const row = rows[index] as Meadow;
+  const end = rows.findIndex((other, i) => i > index && other.kind === 'meadow');
+  const after = rows[end] as Meadow;
+  const next = end === index + 1 ? waysOn(world, end) : [];
+  const known = new Map<string, boolean>();
+  return landings(row).filter((column) => {
+    const before = { ...row, trail: column };
+    const open = openColumns(before);
+    const part = open.join();
+    let on = known.get(part);
+    if (on === undefined) {
+      on = end === index + 1 ? open.some((one) => next.includes(one)) : findCrossing(before, rows.slice(index + 1, end) as Lane[], after) !== null;
+      known.set(part, on);
+    }
+    return on;
+  });
+}
+
+/** The end of a giant: one more leap, to the nearest cell of this meadow or of a next one from which a way goes on. */
 function leave(world: World, giant: Giant): void {
   const { hog } = world;
   if (world.mode === 'geant') {
@@ -805,11 +833,16 @@ function leave(world: World, giant: Giant): void {
     return;
   }
   let toRow = hog.row;
-  while (landings(rowAt(world, toRow)).length === 0) toRow++;
+  let cells: number[] = [];
+  for (; ; toRow++) {
+    ensureRows(world, toRow + LOOKAHEAD);
+    if (rowAt(world, toRow).kind === 'meadow') cells = waysOn(world, toRow);
+    if (cells.length > 0) break;
+  }
   giant.leaving = true;
   hog.facing = 'up';
   hog.next = null;
-  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX: nearest(landings(rowAt(world, toRow)), hog.x), elapsed: 0, time: GIANT.leap, close: false };
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX: nearest(cells, hog.x), elapsed: 0, time: GIANT.leap, close: false };
 }
 
 /** Lanterns within reach of a giant, on the rows it has just landed on. */
@@ -928,7 +961,7 @@ function arrive(world: World, hop: Hop): void {
       world.giant = { left: GIANT.time, time: GIANT.time, leaving: false };
       tally.giants++;
       hog.x = clamp(hog.x, 1, LAST - 1);
-      clear(world, GIANT.reach, false);
+      tally.tossed += clear(world, GIANT.reach, false);
     }
     return;
   }
@@ -961,6 +994,7 @@ export function stepWorld(world: World, dt: number): void {
   if (giant && !giant.leaving && world.tally.hops > 0) giant.left = Math.max(0, giant.left - dt);
   if (!hog.hop) {
     if (giant) {
+      // What comes against its feet flies too, but only a hop scores: nothing is won by waiting.
       if (world.tally.hops > 0) clear(world, GIANT.near, false);
       if (giant.left === 0) leave(world, giant);
       return;
@@ -984,7 +1018,7 @@ export function stepWorld(world: World, dt: number): void {
       world.giant = null;
       gather(world, hog.x);
     } else {
-      clear(world, GIANT.reach, true);
+      world.tally.tossed += clear(world, GIANT.reach, true);
       gatherAll(world);
     }
     ensureRows(world, hog.row + LOOKAHEAD);
