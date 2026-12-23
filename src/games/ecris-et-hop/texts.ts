@@ -3,6 +3,7 @@ import type { Words } from '../../core/words';
 import type { Lang, ObstacleId, Thing } from './words';
 
 export interface Texts {
+  lang: Lang;
   title: string;
   summary: string;
   learning: string;
@@ -32,8 +33,10 @@ export interface Texts {
   /** What the arrows of the keyboard point at: a piece by its letters, as they are seen, never what it could make. */
   atPiece: (piece: string, placed: boolean) => string;
   atButton: (name: string) => string;
-  won: (words: readonly string[]) => string;
-  tutorial: readonly { readonly text: string; readonly keys: string }[];
+  /** `stars` out of the `obstacles` passed. */
+  won: (words: readonly string[], stars: number, obstacles: number) => string;
+  /** `tray`: the position to play, in the language of the sentence: "obstacle|pieces in the order of the screen|pieces already picked". */
+  tutorial: readonly { readonly text: string; readonly keys: string; readonly tray: string }[];
 }
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -42,6 +45,7 @@ const SAID = 6;
 const listed = (words: readonly string[]) => `${words.slice(0, SAID).join(', ')}${words.length > SAID ? '…' : '.'}`;
 
 export const fr: Texts = {
+  lang: 'fr',
   title: 'Écris, et hop !',
   summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
   learning: 'Lire et assembler des syllabes, écrire des mots, et relire ce que l’on a écrit.',
@@ -49,6 +53,7 @@ export const fr: Texts = {
     'Regarde ce qui bloque l’escargot.',
     'Assemble deux ou trois morceaux pour écrire une chose utile.',
     ['Touche « Hop ! » : la chose apparaît.', 'Va avec les flèches jusqu’à « Hop ! », puis presse Entrée : la chose apparaît.'],
+    'Passe un obstacle sans te tromper de mot : tu gagnes une étoile. Deux étoiles, et c’est gagné !',
     ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
   ],
   optionLevel: 'Niveau',
@@ -81,16 +86,17 @@ export const fr: Texts = {
   go: 'Hop !',
   atPiece: (piece, placed) => `Morceau « ${piece} »${placed ? ', déjà dans le mot' : ''}.`,
   atButton: (name) => `Bouton ${name}${name.endsWith('!') ? '' : '.'}`,
-  won: (words) => `L’escargot est arrivé ! Tu as écrit ${words.length} mots : ${listed(words)}`,
+  won: (words, stars, obstacles) => `L’escargot est arrivé !${stars ? ` ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${obstacles}.` : ''} Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
-    { text: 'Une rivière : pour un bateau, touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.' },
-    { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.' },
-    { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.' },
-    { text: 'Un mur : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.' },
+    { text: 'Une rivière : pour un bateau, touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
+    { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' },
+    { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' },
+    { text: 'Un mur : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.', tray: 'mur|cor,é,sa,pin,chelle,de,la|1' },
   ],
 };
 
 export const en: Texts = {
+  lang: 'en',
   title: 'Write It, Poof!',
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
   learning: 'Reading word parts, building words with them, and reading again what you wrote.',
@@ -98,6 +104,7 @@ export const en: Texts = {
     'Look at what stops the snail.',
     'Join two or three pieces to write something useful.',
     ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
+    'Pass an obstacle without a wrong word: you earn a star. Two stars win the round!',
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
   optionLevel: 'Level',
@@ -130,12 +137,12 @@ export const en: Texts = {
   go: 'Poof!',
   atPiece: (piece, placed) => `Piece “${piece}”${placed ? ', already in the word' : ''}.`,
   atButton: (name) => `${name} button.`,
-  won: (words) => `The snail made it! You wrote ${words.length} words: ${listed(words)}`,
+  won: (words, stars, obstacles) => `The snail made it!${stars ? ` ${stars} ${stars > 1 ? 'stars' : 'star'} out of ${obstacles}.` : ''} You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
-    { text: 'A river: for a boat, tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.' },
-    { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.' },
-    { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.' },
-    { text: 'A wall: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.' },
+    { text: 'A river: for a boat, tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
+    { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1' },
+    { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
+    { text: 'A wall: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,ope,amp,air|1' },
   ],
 };
 

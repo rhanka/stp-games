@@ -3,13 +3,13 @@
  * really written; nothing is lost, and every thing written is in the garden of the end.
  */
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { TOYS } from './art';
 import { BUTTONS, railRects, rowsOf, SAID, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
-import { type Answer, clear, createRound, drop, hop, isDone, type Level, MOST, outlined, pick, piecesOf, type Round, start, type State } from './rules';
+import { type Answer, clear, createRound, drop, hop, isDone, isWon, type Level, MOST, outlined, pick, piecesOf, type Round, start, type State } from './rules';
 import { PASS, POP, type Shown } from './stage';
-import { texts } from './texts';
+import { type Texts, texts } from './texts';
 import { onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
 import { accentOf, joined, type Lang, type ObstacleId, partsOf, thingOf, trayOf } from './words';
@@ -21,6 +21,12 @@ const LAST = 2;
 const WORD = 0.3;
 
 const parseLevel = (value: string | undefined): Level => (value === 'images' || value === 'deux' ? value : 'libre');
+
+/** The pieces to touch are at the same places in both languages. */
+export const tutorialOf = ({ tutorial, lang }: Texts): TutorialStep[] => tutorial.map(({ text, keys, tray }, i) => ({
+  text, keys, start: { options: { langue: lang }, prepared: tray },
+  ...[{ target: trayRect(1, 8), action: 'start' }, { target: trayRect(4, 8), action: 'word' }, { target: BUTTONS.go, action: 'hop' }, { target: trayRect(4, 7), action: 'word' }][i],
+}));
 
 const meta: GameMeta = {
   id: 'ecris-et-hop',
@@ -39,15 +45,10 @@ const meta: GameMeta = {
     { id: 'langue', label: texts.optionLang, choices: (['fr', 'en'] as const).map((value) => ({ value, label: texts.langs[value] })), default: 'fr' },
     { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
-  tutorial: [
-    { ...texts.tutorial[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'start' },
-    { ...texts.tutorial[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' }, target: trayRect(4, 8), action: 'word' },
-    { ...texts.tutorial[2], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
-    { ...texts.tutorial[3], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|1' }, target: trayRect(4, 7), action: 'word' },
-  ],
+  tutorial: tutorialOf(texts),
 };
 
-/** A position of the tutorial: "obstacle|pieces in the order of the screen|pieces already picked". */
+/** A position of the tutorial: see `tutorial` in texts.ts. */
 function prepare(text: string, lang: Lang): State {
   const [obstacle, pieces, picked] = text.split('|');
   const one = (id: ObstacleId) => trayOf(lang, id);
@@ -63,12 +64,12 @@ function create(ctx: GameContext): GameInstance {
   const goals = places();
   const shown: Shown = {
     state: first, obstacle: first.round.trays[0].obstacle, entering: 1, outline: [], pieces: [], tiles: places(), goals,
-    focus: null, pressed: null, used: null, passing: 0, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
+    focus: null, pressed: null, used: null, passing: 0, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
   };
   const status = signal(texts.obstacles[first.round.trays[0].obstacle]);
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
-  /** Obstacles behind the snail. */
+  /** Stars. */
   const score = signal(0);
   /** The round after the snail has gone past. */
   let next: State | null = null;
@@ -112,6 +113,7 @@ function create(ctx: GameContext): GameInstance {
     next = null;
     shown.used = null;
     shown.passing = 0;
+    shown.star = false;
     shown.label = shown.echo = null;
     later = '';
     shown.focus = null;
@@ -122,7 +124,6 @@ function create(ctx: GameContext): GameInstance {
       status.value = texts.second;
     } else {
       shown.standing = [];
-      score.value = shown.state.at;
       shown.entering = 0;
       shown.obstacle = isDone(shown.state) ? null : shown.state.round.trays[shown.state.at].obstacle;
       status.value = shown.obstacle ? texts.obstacles[shown.obstacle] : texts.arrived;
@@ -184,6 +185,8 @@ function create(ctx: GameContext): GameInstance {
       const { state: after, answer } = hop(state);
       if (answer.kind === 'helps') {
         next = after;
+        score.value = after.stars;
+        shown.star = after.stars > state.stars;
         shown.state = { ...state, picked: [] };
       } else shown.state = after;
       react(answer, picked);
@@ -332,7 +335,10 @@ function create(ctx: GameContext): GameInstance {
       if (shown.passing >= PASS) proceed();
     } else if (!shown.obstacle) {
       shown.garden += dt;
-      if (shown.garden >= LAST) outcome.value = { result: 'won', message: texts.won(shown.state.written.map(({ word }) => word)) };
+      if (shown.garden >= LAST) {
+        const { state } = shown;
+        outcome.value = { result: isWon(state) ? 'won' : 'finished', message: texts.won(state.written.map(({ word }) => word), state.stars, state.round.trays.length) };
+      }
     }
   };
 

@@ -2,7 +2,7 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
-import { drawButton, drawFlatPlanks, drawFocus, drawPaper } from '../../gl3d/toys/table';
+import { drawButton, drawFlatPlanks, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import { PLATE } from './art';
 import { wordCell, wordPaper } from './garden';
@@ -115,6 +115,7 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
   drawLetters(r, room, shown, tiles, raise);
   drawThought(r, room, shown);
   drawLabel(r, room, shown);
+  if (shown.star) drawStar(r, room, VIEW.width - 38, 58, r.reducedMotion ? 26 : 26 * Math.min(1, shown.passing / 0.3));
   if (echo?.kind === 'backwards') {
     const { picked } = echo;
     const [first, last] = [tiles[picked[0]], tiles[picked[picked.length - 1]]];

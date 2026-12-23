@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { clear, createRound, drop, evidence, type Help, hop, isDone, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
+import { clear, createRound, drop, evidence, type Help, hop, isDone, isWon, makesSense, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
 import { accentOf, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
 
 const LANGS = ['fr', 'en'] as const;
@@ -93,6 +93,14 @@ describe('write', () => {
     expect([...'éèâçïa'].map(accentOf)).toEqual(['´', '`', '^', '¸', '¨', '']);
   });
 
+  it('does not read "ca" as "ça", and has no parasol that would not help in the rain', () => {
+    for (const obstacle of ['riviere', 'route'] as const) expect(write('fr', trayOf('fr', obstacle), ['ca'])).toMatchObject({ kind: 'nothing', word: 'ca' });
+    expect([spells('ca', 'ça'), spells('ça', 'ça'), spells('recu', 'reçu')]).toEqual([false, true, false]);
+    expect(write('fr', trayOf('fr', 'pluie'), ['pa', 'ra', 'ton']).kind).toBe('nothing');
+    expect(write('fr', trayOf('fr', 'pluie'), ['cha', 'ton'])).toMatchObject({ kind: 'appears', word: 'chaton' });
+    expect(LANGS.flatMap((lang) => THINGS[lang].map(({ word }) => word))).not.toContain('parasol');
+  });
+
   it('tells a rare word from the ones that a child knows', () => {
     expect(write('fr', river, ['ca', 'cha'])).toMatchObject({ kind: 'rare', word: 'cacha' });
     expect(write('fr', river, ['ra', 'ba', 'cha'])).toMatchObject({ kind: 'rare', word: 'rabâcha', accentAdded: true });
@@ -117,6 +125,8 @@ describe('createRound', () => {
           const whole = trayOf(lang, obstacle).pieces.length;
           expect(pieces).toHaveLength(level === 'images' ? (i < 2 ? 5 : 6) : level === 'libre' && i < 2 ? 6 : whole);
           expect(helps.filter((word) => partsOf(word).every((part) => pieces.includes(part))).length).toBeGreaterThanOrEqual(round.snails[i]);
+          // Five pieces at least make a word with the others: none can be set aside without reading.
+          if (seed <= 50) expect(pieces.filter((piece) => makesSense(lang, round.trays[i], pieces, piece)).length).toBeGreaterThanOrEqual(5);
           if (i > 0) expect(round.snails[i]).toBeGreaterThanOrEqual(round.snails[i - 1]);
         });
       }
@@ -195,6 +205,21 @@ describe('a round', () => {
     expect(outlined(state)).toEqual(['ba-teau', 'ra-deau']);
     state = hop(wordOf(state, 'ba-teau')).state;
     expect([state.at, outlined(state), wanted(state)]).toEqual([0, ['ra-deau'], 'ra-deau']);
+  });
+
+  it('gives the star of an obstacle passed without a wrong word, by all its snails, and wins with two of them', () => {
+    const play = (...words: string[]) => words.reduce((now, word) => hop(clearAll(now, word)).state, river('deux'));
+    const stars = (...words: string[]) => play(...words).stars;
+    expect(stars('ba-teau')).toBe(0);
+    expect(stars('ba-teau', 'ra-deau')).toBe(1);
+    // The same word again costs nothing; a thing that does not help, a real word or no word do.
+    expect(stars('ba-teau', 'ba-teau', 'ra-deau')).toBe(1);
+    for (const wrong of ['ca-deau', 'peau', 'ba-peau', 'teau-ba']) {
+      expect(stars(wrong, 'ba-teau', 'ra-deau')).toBe(0);
+      expect(stars('ba-teau', wrong, 'ra-deau')).toBe(0);
+      expect(stars(wrong, 'ba-teau', 'ra-deau', 'cor-de', 'é-chelle')).toBe(1);
+    }
+    expect([isWon(play('ba-teau', 'ra-deau')), isWon(play('ba-teau', 'ra-deau', 'cor-de', 'é-chelle'))]).toEqual([false, true]);
   });
 
   it('never takes help below 1 with one snail, and ends', () => {

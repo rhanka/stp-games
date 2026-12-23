@@ -79,16 +79,35 @@ export interface State {
   readonly firstTry: number;
   readonly served: number;
   readonly helps: number;
+  /** Obstacles passed without a wrong word, and whether there was one in front of this one. */
+  readonly stars: number;
+  readonly wrong: boolean;
 }
 
-/** Two words with at most four pieces between them, and other pieces up to `size`: a tray to begin with. */
-function easyTray(random: () => number, tray: Tray, size: number): { tray: Tray; shown: string[] } {
+/** Stars that win a round: more than chance finds. Every round comes to its end without them too. */
+export const WINNING = 2;
+export const isWon = ({ stars }: State): boolean => stars >= WINNING;
+
+/** Whether a piece is part of a word that these pieces can make, of two pieces at least, that a child knows. */
+export function makesSense(lang: Lang, tray: Tray, pieces: readonly string[], piece: string): boolean {
+  const good = (word: readonly string[]): boolean =>
+    (word.length > 1 && word.includes(piece) && ['helps', 'appears', 'real'].includes(write(lang, tray, word).kind)) ||
+    (word.length < MOST && pieces.some((other) => !word.includes(other) && good([...word, other])));
+  return good([]);
+}
+
+/** Two words with at most four pieces between them, and other pieces up to `size`, that make words too if there are any: a tray to begin with. */
+function easyTray(random: () => number, lang: Lang, tray: Tray, size: number): { tray: Tray; shown: string[] } {
   const pairs = tray.helps.flatMap((one, i) => tray.helps.slice(i + 1).map((other) => [one, other]));
   const small = pairs.filter((pair) => new Set(pair.flatMap(partsOf)).size <= 4);
   const shown = small[Math.floor(random() * small.length)];
-  const needed = [...new Set(shown.flatMap(partsOf))];
-  const others = shuffled(random, tray.pieces.filter((piece) => !needed.includes(piece))).slice(0, size - needed.length);
-  return { tray: { ...tray, pieces: [...needed, ...others] }, shown };
+  const pieces = [...new Set(shown.flatMap(partsOf))];
+  const others = shuffled(random, tray.pieces.filter((piece) => !pieces.includes(piece)));
+  while (pieces.length < size) {
+    const next = Math.max(0, others.findIndex((piece) => makesSense(lang, tray, [...pieces, piece], piece)));
+    pieces.push(...others.splice(next, 1));
+  }
+  return { tray: { ...tray, pieces }, shown };
 }
 
 export function createRound(random: () => number, level: Level, lang: Lang): Round {
@@ -97,7 +116,7 @@ export function createRound(random: () => number, level: Level, lang: Lang): Rou
   for (const obstacle of shuffled(random, OBSTACLES)) {
     const whole = trayOf(lang, obstacle);
     const size = PIECES[level][trays.length < FIRST ? 0 : 1];
-    const made = size > 0 ? easyTray(random, whole, size) : { tray: whole, shown: [] };
+    const made = size > 0 ? easyTray(random, lang, whole, size) : { tray: whole, shown: [] };
     trays.push({ ...made.tray, pieces: shuffled(random, made.tray.pieces) });
     shown.push(made.shown);
   }
@@ -105,7 +124,7 @@ export function createRound(random: () => number, level: Level, lang: Lang): Rou
 }
 
 export const start = (round: Round): State =>
-  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0 });
+  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false });
 
 export const isDone = ({ at, round }: State): boolean => at >= round.trays.length;
 /** Another snail waits behind the one that looks for a way. */
@@ -160,7 +179,7 @@ export function hop(state: State): { state: State; answer: Answer } {
   const written = thing && !state.written.includes(thing) ? [...state.written, thing] : state.written;
   if (answer.kind !== 'helps') {
     const after: State = {
-      ...state, tries, written, here: thing ? [...here, thing] : here, streak: 0, misses: state.misses + 1, help: more(help), late: help === 2 ? state.late + 1 : 0, picked: [],
+      ...state, tries, written, here: thing ? [...here, thing] : here, streak: 0, wrong: true, misses: state.misses + 1, help: more(help), late: help === 2 ? state.late + 1 : 0, picked: [],
     };
     return { state: settled(after), answer };
   }
@@ -172,6 +191,7 @@ export function hop(state: State): { state: State; answer: Answer } {
   return {
     state: {
       ...state, tries, written, picked: [], misses: 0, late: 0, firstTry: state.firstTry + (atOnce ? 1 : 0), served: state.served + 1, helps: state.helps + help,
+      stars: state.stars + (last && !state.wrong ? 1 : 0), wrong: !last && state.wrong,
       streak: streak % 2, help: now, extended: last ? now === 0 : state.extended,
       at: last ? at + 1 : at, passed: last ? 0 : state.passed + 1, here: last ? [] : [...here, thing!],
     },

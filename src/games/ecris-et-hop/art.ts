@@ -85,9 +85,6 @@ export const TOYS: Readonly<Record<ToyName, Toy>> = {
     block('cream', 0, 0.48, 0, 1.12, 0.96, 0.84, 0.04), cone('red', 0, 1.3, 0, 1.66, 0.76), block('walnut', 0.58 - 0.24, 1.42, -0.1, 0.18, 0.5, 0.2, 0.02), block('blue', -0.26, 0.56, 0.42, 0.32, 0.34, 0.05, 0.03),
     block('wood', 0.26, 0.34, 0.42, 0.32, 0.66, 0.05, 0.03), ball('brass', 0.34, 0.34, 0.47, 0.07),
   ),
-  parasol: createToy(
-    rod('pine', 0, 0.76, 0, 0.09, 1.4), rod('yellow', 0, 0.06, 0, 0.9, 0.12), cone('blue', 0, 1.42, 0, 1.6, 0.5), cone('white', 0, 1.45, 0.03, 0.72, 0.52), ball('red', 0, 1.72, 0, 0.13),
-  ),
   apple: createToy(fruit('red'), ball('white', -0.26, 0.74, 0.36, 0.2, 0.14, 0.1, 0.5)),
   pear: createToy(bar('walnut', 0, 1.24, 0.08, 1.48, 0, 0.09), ball('leaf', 0.26, 1.4, 0, 0.4, 0.2, 0.14, 0.35), ball('green', 0, 0.44, 0, 1, 0.9, 0.92), ball('green', 0, 0.94, 0, 0.62, 0.7, 0.6), ball('white', -0.24, 0.6, 0.36, 0.16, 0.24, 0.1)),
   grapes: createToy(

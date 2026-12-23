@@ -36,6 +36,8 @@ export interface Shown {
   /** What the snail uses to get past, and for how many seconds. */
   used: Thing | null;
   passing: number;
+  /** This way past gives the star of the obstacle. */
+  star: boolean;
   standing: Standing[];
   /** Word written under a thing, or on a cloud when it has no drawing. */
   label: { readonly word: string; readonly plain: string; /** From the start of the word to the middle of the letter that lacked its accent, or -1. */ readonly mark: number; readonly accent: string; readonly where: 'thing' | 'cloud' | Standing; age: number } | null;

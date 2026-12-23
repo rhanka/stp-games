@@ -4,9 +4,9 @@ import { createRandom } from '../../core/random';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound } from './fullRound';
-import module from './index';
+import module, { tutorialOf } from './index';
 import { BUTTONS, LETTERS, RAIL, railRects, rowsOf, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
-import { createRound, hop, isDone, type Level, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
+import { createRound, hop, isDone, isWon, type Level, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
 import { en, fr } from './texts';
 import { joined, type Lang, OBSTACLES, partsOf, THINGS, TRAYS, trayOf } from './words';
 
@@ -45,7 +45,7 @@ describe('a full round', () => {
         }
         advance(game, 3);
         expect(game.outcome.value?.result).toBe('won');
-        expect(game.outcome.value?.message).toContain(`Tu as écrit ${level === 'deux' ? 12 : 11} mots`);
+        expect(game.outcome.value?.message).toContain(`6 étoiles sur 6. Tu as écrit ${level === 'deux' ? 12 : 11} mots`);
       }
     }
   });
@@ -133,7 +133,27 @@ describe('mistakes', () => {
     expect(game.score.value).toBe(before);
     expect(say(game, 'riviere', 'ba-teau')).toBe('Un bateau ! Ça marche.');
     advance(game, 4);
-    expect(game.score.value).toBe((before ?? 0) + 1);
+    expect(game.score.value).toBe(before); // the snail goes past, without the star
+    expect(game.status.value).toBe(fr.obstacles.nuit);
+  });
+
+  it('shows the star of an obstacle passed without a wrong word', () => {
+    const star = (...words: string[]) => {
+      const game = at('riviere');
+      for (const word of words) {
+        say(game, 'riviere', word);
+        advance(game, 1);
+      }
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      return [game.score.value, r.calls.filter(({ method, args }) => method === 'poly' && (args[0] as readonly number[]).length === 8).length];
+    };
+    expect([star('ba-teau'), star('ca-deau'), star('ca-deau', 'ba-teau')]).toEqual([[1, 10], [0, 0], [0, 0]]);
+  });
+
+  it('says that "ca" alone is nothing', () => {
+    expect(say(at('riviere'), 'riviere', 'ca')).toBe(fr.nothing);
+    expect(say(at('route'), 'route', 'ca')).toBe(fr.nothing);
   });
 
   it('adds the accent that was missing, then says what is written', () => {
@@ -232,6 +252,22 @@ it('says what the arrows of the keyboard point at, without what it could make, a
   const touched = at('riviere');
   touchPieces(touched, 'teau', trayOf('fr', 'riviere').pieces);
   expect(touched.status.value).toBe(fr.obstacles.riviere);
+});
+
+it('plays the tutorial of each language on pieces of that language', () => {
+  for (const t of [fr, en]) {
+    const steps = tutorialOf(t);
+    expect(checkTutorial({ ...module, meta: { ...meta, tutorial: steps } })).toEqual([]);
+    // The piece named by the sentence is the one that is pointed at.
+    for (const [i, { text, start: { options, prepared } = {}, target }] of steps.entries()) {
+      const [obstacle, list] = prepared!.split('|');
+      const pieces = list.split(',');
+      expect(options).toEqual({ langue: t.lang });
+      expect([...pieces].sort()).toEqual([...trayOf(t.lang, obstacle as 'mur').pieces].sort());
+      const named = /(?:touche|tap) [«“] ?([^ »”]+)/.exec(text)![1];
+      if (i !== 2) expect(target).toEqual(trayRect(pieces.indexOf(named), pieces.length));
+    }
+  }
 });
 
 it('completes the tutorial by touch and by keyboard', () => {
@@ -390,9 +426,10 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
     for (const help of [t.hint, ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
     // The sentences with a word: src/shell/helpWords.test.ts sees the rest, as for every game.
-    if (t === fr) expect(frenchFaults([statuses, t.won(['bateau', 'vélo'])])).toEqual([]);
+    if (t === fr) expect(frenchFaults([statuses, t.won(['bateau', 'vélo'], 1, 6), t.won(['bateau', 'vélo'], 0, 6)])).toEqual([]);
   }
-  expect(fr.won(['bateau', 'cadeau', 'échelle', 'lampe', 'étoile', 'vélo'])).toBe('L’escargot est arrivé ! Tu as écrit 6 mots : bateau, cadeau, échelle, lampe, étoile, vélo.');
+  expect(fr.won(['bateau', 'cadeau', 'échelle', 'lampe', 'étoile', 'vélo'], 5, 6)).toBe('L’escargot est arrivé ! 5 étoiles sur 6. Tu as écrit 6 mots : bateau, cadeau, échelle, lampe, étoile, vélo.');
+  expect(fr.won(['bateau', 'vélo'], 0, 6)).toBe('L’escargot est arrivé ! Tu as écrit 2 mots : bateau, vélo.');
   expect(en.helps(THINGS.fr[0], 'fr')).toBe('“Bateau”! It works.');
 });
 
@@ -427,7 +464,8 @@ function child(seed: number, level: Level, lang: Lang, knows: number) {
     time += seconds(game, answer.kind === 'helps' ? 3.2 : 1.6);
   }
   time += seconds(game, 2);
-  return { time, state, done: game.outcome.value?.result === 'won' };
+  expect(game.score.value).toBe(state.stars);
+  return { time, state, done: game.outcome.value !== null, won: game.outcome.value?.result === 'won' };
 }
 
 it('is finished by every child, sooner or later', () => {
@@ -438,7 +476,7 @@ it('is finished by every child, sooner or later', () => {
       const mean = (get: (round: (typeof rounds)[number]) => number) => rounds.reduce((sum, one) => sum + get(one), 0) / rounds.length;
       const share = mean(({ done }) => (done ? 1 : 0));
       console.log(
-        `ecris-et-hop ${lang} ${level}: finished ${Math.round(share * 100)} %, ${mean(({ time }) => time).toFixed(0)} s, first try ${Math.round((100 * mean(({ state }) => state.firstTry)) / mean(({ state }) => state.served))} %, ${mean(({ state }) => state.tries).toFixed(1)} words for ${wordsOf(rounds[0].state.round)}`,
+        `ecris-et-hop ${lang} ${level}: finished ${Math.round(share * 100)} %, ${mean(({ time }) => time).toFixed(0)} s, first try ${Math.round((100 * mean(({ state }) => state.firstTry)) / mean(({ state }) => state.served))} %, ${mean(({ state }) => state.tries).toFixed(1)} words for ${wordsOf(rounds[0].state.round)}, won ${Math.round(100 * mean(({ won }) => (won ? 1 : 0)))} %`,
       );
       expect(share).toBe(1);
       // A minute and a half to two minutes.
@@ -447,4 +485,58 @@ it('is finished by every child, sooner or later', () => {
     }
   }
   expect(joined(['ba', 'teau'])).toBe('bateau');
+});
+
+/** Plays in the real game, word after word, until the garden: `words` gives the pieces to touch, by their index, once those in place are taken back. */
+function robot(seed: number, level: Level, lang: Lang, words: (state: State, random: () => number) => readonly number[]) {
+  const game = create({ niveau: level, langue: lang, vue: '2d' }, seed);
+  const random = createRandom(seed + 1000);
+  let state: State = start(createRound(createRandom(seed), level, lang));
+  for (let tries = 0; !isDone(state) && tries < 2000; tries++) {
+    for (const index of words(state, random)) {
+      if (state.picked.includes(index)) continue;
+      tap(game, ...middle(trayRect(index, piecesOf(state).length)));
+      state = pick(state, index) ?? state;
+    }
+    tap(game, ...middle(BUTTONS.go));
+    state = hop(state).state;
+    // The end of what was read again, or of the way past.
+    advance(game, 3);
+  }
+  advance(game, 3);
+  expect(game.score.value).toBe(state.stars);
+  return { result: game.outcome.value?.result, won: isWon(state) };
+}
+
+/** Two pieces by chance, then "Hop !"; three now and then once two were not enough, as some words need three. */
+const chance = (state: State, random: () => number) => {
+  const { length } = piecesOf(state);
+  const size = state.misses > 0 && random() < 0.5 ? 3 : 2;
+  const word = new Set(state.picked);
+  while (word.size < size) word.add(Math.floor(random() * length));
+  return [...word];
+};
+/** Knows the answer, and is wrong one time in five. */
+const pupil = (state: State, random: () => number) => {
+  const pieces = piecesOf(state);
+  const goal = partsOf(wanted(state)).map((part) => pieces.indexOf(part));
+  if (state.picked.length > 0 || random() >= 0.2) return goal;
+  const useful = (word: readonly number[]) => write(state.round.lang, state.round.trays[state.at], word.map((i) => pieces[i])).kind === 'helps';
+  const others = pieces.map((_, i) => [goal[0], i]).filter((word) => word[1] !== goal[0] && !useful(word));
+  return others[Math.floor(random() * others.length)];
+};
+
+describe.each(LANGS)('robots in %s', (lang) => {
+  it.each(LEVELS)('chance does not win level %s, and a child of six who is wrong one time in five does', (level) => {
+    const share = (words: typeof chance, rounds: number) => {
+      const all = Array.from({ length: rounds }, (_, seed) => robot(seed, level, lang, words));
+      // Everybody comes to the garden, and only the stars tell who has won.
+      for (const { result, won } of all) expect(result).toBe(won ? 'won' : 'finished');
+      return all.filter(({ won }) => won).length / rounds;
+    };
+    const [lucky, able] = [share(chance, 100), share(pupil, 100)];
+    console.log(`ecris-et-hop ${lang} ${level}: chance wins ${(lucky * 100).toFixed(1)} % of 100 rounds, a child wrong one time in five ${(able * 100).toFixed(0)} % of 100; all finished`);
+    expect(lucky).toBeLessThan(0.1);
+    expect(able).toBeGreaterThan(0.9);
+  }, 30_000);
 });
