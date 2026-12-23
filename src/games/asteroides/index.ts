@@ -11,7 +11,7 @@ import { BUTTON, inside, VIEW } from './layout';
 import { createGame, type Game, type GameEvent, isOver, type Point, sectorCount, stepGame } from './rules';
 import type { Level, Trip } from './sectors';
 import { createSounds } from './sounds';
-import { fr as texts, type LessonId, LESSONS } from './texts';
+import { texts, type LessonId, LESSONS } from './texts';
 import { createView, flatX, flatY } from './view';
 import { createView3D } from './view3d';
 

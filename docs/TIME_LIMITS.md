@@ -71,4 +71,4 @@ with the rest. Nothing is sent.
 What the educational mode lists, and also: moving the clock past a break or out of the evening, and making a round last, since it goes
 to its end. In Briques, the ball waits for the player.
 
-Texts are in `src/shell/limits/texts.ts`, in French and in English, French in use.
+Texts are in `src/shell/limits/texts.ts`, in French and in English.

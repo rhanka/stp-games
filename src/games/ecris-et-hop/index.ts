@@ -2,6 +2,7 @@
  * Écris, et hop ! : pieces of words make things, and the right things get a snail past six obstacles. A wrong word shows what was
  * really written; nothing is lost, and every thing that was drawn is in the garden of the end.
  */
+import { language } from '../../core/i18n';
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -44,7 +45,7 @@ const meta: GameMeta = {
   energy: 'calm',
   options: [
     { id: 'niveau', label: texts.optionLevel, choices: (['images', 'libre', 'deux'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'libre' },
-    { id: 'langue', label: texts.optionLang, choices: (['fr', 'en'] as const).map((value) => ({ value, label: texts.langs[value] })), default: 'fr' },
+    { id: 'langue', label: texts.optionLang, choices: (['fr', 'en'] as const).map((value) => ({ value, label: texts.langs[value] })), default: language },
     { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
   tutorial: tutorialOf(texts),
@@ -73,7 +74,7 @@ function open(ctx: GameContext, lang: Lang): State {
 }
 
 function create(ctx: GameContext): GameInstance {
-  const lang: Lang = ctx.options.langue === 'en' ? 'en' : 'fr';
+  const lang: Lang = ctx.options.langue === 'en' || ctx.options.langue === 'fr' ? ctx.options.langue : language;
   const first = open(ctx, lang);
   const places = () => Array.from({ length: 9 }, () => ({ x: 0, y: 0, width: 0, height: 0, set: 0 }));
   /** Where each tile must go now. */

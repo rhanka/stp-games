@@ -19,6 +19,7 @@ import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
+import { texts } from './texts';
 import { type Palette, type Scene, BOARD, CELL, HELP_Y, SEATED_AREA, VIEW, drawCross, drawQuestion } from './view';
 
 const COLUMNS = 10;
@@ -141,7 +142,7 @@ export function createView3D(table: Table): View3D {
   scene.board.forEach((piece, square) => { cells[cellOf(square)] = piece; });
   const playback = createPlayback(cells, COLUMNS, { jump: JUMP });
   const arc = createArc(camera, SIZE);
-  const help = createHelp('Glisse la table pour tourner autour du plateau.', HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused. */
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: DRAG_LIFT, scale: 1.08, fall: 0, yaw: 0, flip: 0 };

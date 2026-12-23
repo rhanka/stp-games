@@ -145,10 +145,12 @@ describe('level data', () => {
 
   it('keeps fr and en messages in step and statuses on one line', () => {
     expect(Object.keys(fr).sort()).toEqual(Object.keys(en).sort());
-    for (const value of Object.values(fr)) {
-      if (typeof value === 'string') expect([...value].length).toBeLessThanOrEqual(38);
+    // The page writes these two over several lines; everything else is on the canvas or in the status.
+    for (const { summary: _, learning: __, ...short } of [fr, en]) {
+      for (const value of Object.values(short)) if (typeof value === 'string') expect([...value].length, value).toBeLessThanOrEqual(38);
     }
     expect([...fr.statusLine(fr.movesLeft(99), fr.gatherGoal(3, 99, 99))].length).toBeLessThanOrEqual(38);
+    expect([...en.statusLine(en.movesLeft(99), en.gatherGoal(3, 99, 99))].length).toBeLessThanOrEqual(38);
     expect([...fr.msgWin(44, 'Les dernières caisses')].length).toBeLessThanOrEqual(100);
   });
 });

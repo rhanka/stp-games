@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { createImageStore, en, fr, keyOf } from './image';
+import { createImageStore, keyOf } from './image';
+import { en, fr } from './imageTexts';
 
 const storageOf = (text: string | null) => {
   const kept = new Map(text === null ? [] : [[keyOf('a'), text]]);
@@ -26,6 +27,7 @@ it('lets the device decide when nothing can be read or stored', () => {
   expect(store.choice.value).toBe('belle');
 });
 
-it('has the same texts in both languages', () => {
+it('has every text in both languages: only Auto is the same word', () => {
   expect(Object.keys(en)).toEqual(Object.keys(fr));
+  expect(Object.values(en).filter((text) => Object.values(fr).includes(text))).toEqual(['Auto']);
 });

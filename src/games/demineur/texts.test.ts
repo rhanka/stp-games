@@ -78,7 +78,7 @@ describe('texts', () => {
     }
   });
 
-  it('spells English the American way throughout the en texts', () => {
+  it('spells English as in Canada and in Great Britain throughout the en texts', () => {
     const values: string[] = [
       en.title,
       en.summary,
@@ -108,13 +108,13 @@ describe('texts', () => {
       ...statusLines(en),
     ];
     const joined = values.join(' ').toLowerCase();
-    expect(joined).not.toContain('neighbour');
-    expect(joined).not.toContain('colour');
-    expect(en.stillHidden).toContain('neighbor');
-    expect(en.bubbleChord).toContain('neighbor');
+    expect(joined).not.toContain('neighbor');
+    expect(joined).not.toMatch(/\bcolor/);
+    expect(en.stillHidden).toContain('neighbour');
+    expect(en.bubbleChord).toContain('neighbour');
   });
 
-  it('uses fr for the game meta today', () => {
+  it('uses fr for the game meta when the page speaks French', () => {
     expect(module.meta.title).toBe(fr.title);
     expect(module.meta.summary).toBe(fr.summary);
     expect(module.meta.rules).toEqual([...fr.rules]);

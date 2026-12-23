@@ -222,7 +222,7 @@ describe('Paires instance', () => {
     const points = centres(12);
     tap(game, points[pair[0]][0], points[pair[0]][1]);
     tap(game, points[pair[1]][0], points[pair[1]][1]);
-    expect(game.status.value).toContain("de l'étoile");
+    expect(game.status.value).toContain('de l’étoile');
     expect(game.status.value).not.toContain('la étoile');
   });
 

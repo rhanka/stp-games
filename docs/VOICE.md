@@ -12,7 +12,8 @@ An educational game can say aloud what is to be done, for a child who does not r
 - "Voix", in the settings and in the pause, turns it off; the button of the whole sound too ([MUSIC.md](MUSIC.md)). The words are still shown. Music and effects go down to a quarter while it speaks.
 - **A screen reader**: no page can know that one is there. A round started by a key, or by a click without a press (`detail` 0, as most screen readers do), shows the paper in a live
   region and does not speak. Some screen readers on a touch screen imitate a press: then both can speak, and "Voix" ends it.
-- The language is that of the page (`<html lang>`): French today, English by itself once the page is in English.
+- The language is that of the page (`language` in `src/core/i18n.ts`): English sentences are read by an English voice of the device, French ones by a French voice. A device with no voice in the
+  language of the page says nothing: the paper shows the words, and says why.
 
 ## Add it to a game
 

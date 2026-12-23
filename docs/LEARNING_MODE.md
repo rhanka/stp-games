@@ -68,4 +68,4 @@ round, at once or at the next moment of rest of the game, and `record` at its st
 there; it answers at once from what it already knows. `GamePage.tsx` and the texts on screen read the state of this mode, and would
 have to read the new one.
 
-Texts are in `src/shell/learning/texts.ts`, in French and in English, French in use: `t()` is the one place to change.
+Texts are in `src/shell/learning/texts.ts`, in French and in English.

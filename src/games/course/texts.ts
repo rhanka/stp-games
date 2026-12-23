@@ -1,4 +1,5 @@
 /** Every text of the game. The statuses fit on one line at 360 px: 38 characters at most. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Bonus, Level, PilotId } from './rules';
 import type { TrackId } from './tracks';
@@ -185,3 +186,5 @@ export const en: Texts = {
   outcomeLate: (rank) => `${rank}, after a long stroll. Everybody drove well!`,
   time: (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`),
 };
+
+export const texts = spoken({ fr, en });

@@ -1,8 +1,3 @@
-import '@sentropic/design-system-themes/css/sent-tech.css';
-import './shell/shell.css';
-import './shell/theme/games.css';
-import './shell/theme/scenery.css';
-import './shell/theme/round.css';
 import { render } from 'preact';
 import { followInput } from './core/input';
 import { GLRenderer } from './gl/renderer';
@@ -13,10 +8,12 @@ import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
 import { loadPictures } from './shell/catalogue/pictures';
 import { takePlace } from './shell/catalogue/place';
+import { texts as catalogueTexts } from './shell/catalogue/texts';
 import { followColorMode } from './shell/colorMode';
 import { games } from './shell/games';
 import { library } from './shell/library';
 import { prepareScene, whenQuiet } from './shell/loading/early';
+import { texts } from './shell/pageTexts';
 import { followHash } from './shell/router';
 import { placeIcons } from './shell/theme/Icon';
 import { tieTexts } from './shell/typography';
@@ -30,6 +27,8 @@ placeIcons();
 followHash();
 // Before anything is awaited: the browser offers the installation only once.
 followInstall();
+document.title = catalogueTexts.home;
+document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = texts.description;
 void loadPictures();
 const packs = readPacks(meta('packs'));
 if (packs) {

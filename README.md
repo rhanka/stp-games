@@ -1,6 +1,6 @@
 # stp-games
 
-Small games for the whole family, in one web page. Free and open source. The interface is in French.
+Small games for the whole family, in one web page. Free and open source. In French and in English: the site takes the language of the browser, and "Parent settings" can choose the other one.
 
 - **Zero ads, zero payment.** Nothing to buy, nothing to unlock.
 - **Nothing leaves the device.** No account, no tracker, no chat. The only network calls fetch the files of the site itself.

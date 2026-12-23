@@ -1,4 +1,5 @@
 /** Every text of the game, in two languages with the same keys. A status fits on one line at 360 px: 40 characters or so. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Power } from './rules';
 import type { GiantKind, Level, Night, WaveName } from './waves';
@@ -162,3 +163,5 @@ export const en: Texts = {
     catch: ['Catch the falling rocket: your shots change.', 'Arrows: go under the falling rocket.'],
   },
 };
+
+export const texts = spoken({ fr, en });

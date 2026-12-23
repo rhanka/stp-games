@@ -1,4 +1,5 @@
-/** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+/** Every sentence of the game, in French and in English with the same keys. */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Thought } from './rules';
 import type { Lang, ObstacleId, Thing } from './words';
@@ -120,7 +121,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   lang: 'en',
-  title: 'Write It, Poof!',
+  title: 'Write It, Ta-da!',
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
   learning: 'In English, joining the first sound of a word and the rest; in French, syllables. Writing words, then reading them again.',
   rules: [
@@ -129,7 +130,7 @@ export const en: Texts = {
     ['Tap “Hint”, or wait ten seconds: its bubble shows a thing that helps.', 'Go up with the arrows to “Hint”, then press Enter, or wait ten seconds: its bubble shows a thing that helps.'],
     ['Tap the open bubble: it thinks of another thing that helps.', 'Go up with the arrows to the open bubble, then press Enter: it thinks of another thing that helps.'],
     'A shorter or a longer word can help too: a third piece opens one more box.',
-    ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
+    ['Tap “Ta-da!”: the thing appears.', 'Go with the arrows to “Ta-da!”, then press Enter: the thing appears.'],
     'Pass an obstacle without a wrong word: you earn a star. Two stars win the round!',
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
@@ -165,7 +166,7 @@ export const en: Texts = {
   hint: 'Read the pieces aloud, then join them.',
   idea: 'Hint',
   clear: 'Clear',
-  go: 'Poof!',
+  go: 'Ta-da!',
   atPiece: (piece, placed) => `Piece “${piece}”${placed ? ', already in the word' : ''}.`,
   atButton: (name) => `${name} button.`,
   atThought: 'Its bubble: another idea?',
@@ -174,12 +175,12 @@ export const en: Texts = {
     { text: 'Tap “Hint”: the snail shows a thing that helps.', keys: 'Keyboard: up arrow to “Hint”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0|closed' },
     { text: 'The snail thinks of a boat: tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
     { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1' },
-    { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
+    { text: 'You wrote boat: tap “Ta-da”.', keys: 'Keyboard: arrows to “Ta-da”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
     { text: 'It thinks of a rope: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,amp,air,ope|1' },
     { text: 'Tap the bubble: it thinks of another thing that helps.', keys: 'Keyboard: up arrow to the bubble, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
   ],
 };
 
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });
 /** The question of the obstacle, what the snail thinks of, and the boxes to fill. */
 export const asked = (question: string, { thing, pieces }: Thought, lang: Lang): string => `${texts.thinks(question, thing, lang)} ${texts.boxes(pieces)}`;

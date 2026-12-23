@@ -11,11 +11,12 @@ import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { BACK_COLORS, INKS, PAPER } from './cards3d';
 import { createDeal } from './deals';
-import module, { type SolitaireGame, createGame } from './index';
+import module from './index';
 import { BUTTON, buttonX, CARD, createLayout, flat, SOLID } from './layout';
 import { bestTarget, cardsAt, type Column, COLUMNS, deal, DECK, hiddenCount, isWon, type Move, play, type Source, type State, SUITS, targetsOf } from './rules';
 import { solve } from './solver';
-import { type Table, createView3D } from './view3d';
+import { type SolitaireGame, createGame, createView3D } from './testing/seen';
+import type { Table } from './view3d';
 import type { Scene } from './view';
 
 const { meta } = module;

@@ -49,19 +49,21 @@ export function drawSuit(r: Pick<Renderer, 'circle' | 'poly'>, suit: Suit, cx: n
   }
 }
 
-/** The jack, the queen and the king are their own suit with a face: a feathered cap, a flower or a crown. */
-function drawFigure(r: Renderer, card: Card, cx: number, y: number, ink: Color, paper: Color): void {
-  const rank = rankOf(card);
-  const cy = y + 50;
-  drawSuit(r, suitOf(card), cx, cy, 25, ink);
-  const eyes = suitOf(card) === 1 ? cy - 3 : cy;
+/** What draws in the 2D view, and on the cards of the 3D one. */
+export type Pen = Pick<Renderer, 'circle' | 'poly' | 'line'>;
+
+/** The jack, the queen and the king are their own suit with a face: two eyes and a smile, on a suit 25 units high. */
+export function drawEyes(r: Pen, suit: Suit, cx: number, cy: number, paper: Color): void {
+  const eyes = suit === 1 ? cy - 3 : cy;
   for (const side of [-1, 1]) {
     r.circle(cx + side * 3.4, eyes, 1.5, paper);
     r.line(cx + side * 2.2, eyes + 4, cx, eyes + 5, 1.2, paper);
   }
-  const top = y + 38;
+}
+/** A feathered cap, a flower or a crown, with its foot at `top`. */
+export function drawHat(r: Pen, rank: number, cx: number, top: number, paper: Color): void {
   if (rank === 13) {
-    r.rect(cx - 9, top - 4, 18, 4, GOLD, { radius: 1 });
+    r.poly([cx - 9, top, cx + 9, top, cx + 9, top - 4, cx - 9, top - 4], GOLD);
     for (const dx of [-6, 0, 6]) r.poly([cx + dx - 3.4, top - 3, cx + dx + 3.4, top - 3, cx + dx, top - 12], GOLD);
   } else if (rank === 12) {
     for (let i = 0; i < 5; i++) {
@@ -73,6 +75,13 @@ function drawFigure(r: Renderer, card: Card, cx: number, y: number, ink: Color, 
     r.poly([cx - 9, top, cx + 9, top, cx + 5, top - 6, cx - 5, top - 6], GOLD);
     r.line(cx + 5, top - 4, cx + 11, top - 12, 2.4, GOLD);
   }
+}
+
+/** The way round: the cards that are drawn become the stock again. */
+export function drawAgain(r: Pen, cx: number, cy: number, color: Color): void {
+  const at = (i: number) => [cx + Math.cos(i * 0.47 - 0.3) * 11, cy + Math.sin(i * 0.47 - 0.3) * 11] as const;
+  for (let i = 0; i < 10; i++) r.line(...at(i), ...at(i + 1), 3, color);
+  r.poly([cx + 5, cy - 11, cx - 5, cy - 17, cx - 5, cy - 5], color);
 }
 
 export interface Frame {
@@ -111,8 +120,12 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   }
   drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + STRIP, 14, ink);
   if (part === 'strip') return;
-  if (rankOf(card) > 10) drawFigure(r, card, x + CARD.width / 2, y, ink, ivory.face);
-  else drawSuit(r, suitOf(card), x + CARD.width / 2, y + 44, rankOf(card) === 1 ? 34 : 28, ink);
+  const [suit, rank, middle] = [suitOf(card), rankOf(card), x + CARD.width / 2];
+  if (rank > 10) {
+    drawSuit(r, suit, middle, y + 50, 25, ink);
+    drawEyes(r, suit, middle, y + 50, ivory.face);
+    drawHat(r, rank, middle, y + 38, ivory.face);
+  } else drawSuit(r, suit, middle, y + 44, rank === 1 ? 34 : 28, ink);
 }
 
 export function drawBack(r: Renderer, x: number, y: number, frame: Frame | null): void {

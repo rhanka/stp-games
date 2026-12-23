@@ -3,9 +3,11 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
 import { useHold } from '../hold';
+import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
 import { catalogueHref, parentsHref } from '../router';
+import { texts as startTexts } from '../startTexts';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { learning } from './store';
 import { t } from './texts';
@@ -32,8 +34,9 @@ export function ParentsPage({ games }: { games: readonly GameCard[] }) {
   if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
+      <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>
       <h1>{texts.title}</h1>
+      <LanguageChoice />
       <p class="lead">{texts.intro}</p>
       {open ? <SettingsPanel back={view === 'back'} onAdjust={() => setView('adjust')} /> : (
         <>
