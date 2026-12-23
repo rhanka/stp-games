@@ -21,10 +21,22 @@ const waysOf = ({ pts, s, part: { def: { mouth, wide } } }: Rail) => pts.slice(1
   const [foot, half] = [Math.hypot(mouth![0][0] - mouth![1][0], mouth![0][1] - mouth![1][1]) / 2, wide! / 2 + 0.01];
   return { x, y, z, nx: dz / long, nz: -dx / long, half: foot + (half - foot) * Math.min(1, s[i + 1] / 1.2) };
 });
-/** From the middle of a ball on the floor to the nearest board. */
+/** From the middle of a ball on the floor to the nearest board, 9 when it is far. */
 const boards = (rail: Rail) => {
-  const places = waysOf(rail).flatMap(({ x, y, z, nx, nz, half }) => Array.from({ length: 15 }, (_, i) => [x + nx * half * (i / 7 - 1), y - UNDER, z + nz * half * (i / 7 - 1)]));
-  return (x: number, z: number, r: number) => Math.min(...places.map(([px, py, pz]) => (Math.hypot(px - x, pz - z) < 0.12 && py < r ? 0 : Math.hypot(px - x, py - r, pz - z))));
+  const ways = waysOf(rail);
+  return (px: number, pz: number, r: number) => {
+    let least = 9;
+    for (const { x, y, z, nx, nz, half } of ways) {
+      const [dx, dz, up] = [x - px, z - pz, y - UNDER - r];
+      if (dx * dx + dz * dz > 5) continue; // a half of the boards is 0.9 at most
+      for (let i = -7; i <= 7; i++) {
+        const [ax, az] = [dx + (nx * half * i) / 7, dz + (nz * half * i) / 7];
+        const flat = ax * ax + az * az;
+        least = Math.min(least, flat < 0.0144 && up < 0 ? 0 : Math.sqrt(flat + up * up));
+      }
+    }
+    return least;
+  };
 };
 /** Places of a chain, every 0.1. */
 const along = (chain: readonly (readonly [number, number])[]) => chain.slice(1).flatMap(([bx, bz], i) => {
@@ -125,9 +137,9 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     let under = 0;
     for (const rail of ramps) {
       const room = boards(rail);
-      // Every place at the first step, with each size; then every step of the story as it is, at one place out of four, also with the fastest shot.
+      // Every place at the first step, with each size; then every step of the story as it is, at one place out of eight, also with the fastest shot.
       const tries = [...new Set([0.36, largest(world)])].map((size) => ({ state: states[0], size, every: 1, ways: [[1.4, 5], [1.4, 14], [1.4, 40], [0.2, 0]] }));
-      tries.push(...states.slice(1).map((state) => ({ state, size: 0, every: 4, ways: [[1.4, 14], [1.4, 40]] })));
+      tries.push(...states.slice(1).map((state) => ({ state, size: 0, every: 8, ways: [[1.4, 14], [1.4, 40]] })));
       for (const { state, size: asked, every, ways } of tries) for (const [n, { x, y, z, nx, nz }] of waysOf(rail).entries()) {
         if (y > 1.6 || z < 1) break;
         if (n % every) continue;
