@@ -1,4 +1,5 @@
 /** Where the box of a game, the buttons of its view and the message of the moment lie on the stage, in CSS pixels. */
+import type { GameShape } from '../core/contract';
 
 export interface Size { readonly width: number; readonly height: number }
 
@@ -132,3 +133,32 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
     message: { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - kept },
   };
 }
+
+/** A screen held flat. A game with `meta.wide` then has the whole stage, and the bar of a round lies over its two upper corners. */
+export const WIDE = LARGE.wide;
+
+/** The box is the stage itself, `height` logical units high. `bar`: that of a round lies over it; that of a lesson stays above, with its sentence. */
+export function placeWide(stage: Size, height: number, column: Size | null = null, bar = true): Placed & { shape: GameShape } {
+  const scale = stage.height / height;
+  const top = bar ? BUTTON + GAP : 0;
+  const said = bar ? top + CAPSULE.height + GAP : 0;
+  return {
+    scale,
+    left: 0,
+    top: 0,
+    controls: column && { at: 'corner', left: stage.width - column.width, top },
+    message: { top: said, height: TOAST, width: Math.min(ASIDE_WHOLE, Math.max(ASIDE, stage.width * 0.24)) },
+    shape: {
+      width: stage.width / scale,
+      height,
+      wide: true,
+      over: { left: bar ? (said + MESSAGE) / scale : 0, right: (top + (column ? column.height + GAP : 0)) / scale },
+    },
+  };
+}
+
+/** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */
+const MOST_FLAT = 1_100_000;
+/** Device pixels per CSS pixel of such a picture, never under those of a plain screen. */
+export const flatRatio = ({ width, height }: Size, device: number): number =>
+  Math.min(device, Math.max(1, Math.sqrt(MOST_FLAT / (width * height))));

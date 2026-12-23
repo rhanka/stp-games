@@ -2,7 +2,7 @@
  * How many pixels a frame shades, counted without a graphics card: the triangles of a scene are laid on a small canvas, in the order and with the
  * depth test of the renderer. A pixel that is painted five times counts five times. For tests only.
  */
-import { widen } from './renderer';
+import { PASSAGE, widen } from './renderer';
 import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, type Scene, trianglesOf } from './scene';
 import type { Area } from './types';
 
@@ -38,6 +38,15 @@ export function fillOf(scene: Scene, screen: Screen, kept: (batch: Batch) => boo
   const [left, top] = [screen.left / cell, screen.top / cell];
   const m = new Float32Array(16);
   widen(m, eye.projection, [0, 0, wide, high], [left, high - top - scene.height * unit, left + scene.width * unit, high - top]);
+  // A scene that is not whole stops a little after the sides of the box: see drawView in renderer.ts.
+  const { area } = eye;
+  const whole = scene.look?.whole === true;
+  const passage = whole ? Infinity : PASSAGE * Math.min(area.width, area.height) * unit;
+  const [from, to] = [[left + area.x * unit, top + area.y * unit], [left + (area.x + area.width) * unit, top + (area.y + area.height) * unit]];
+  const edges = [
+    area.x > 0 ? from[0] : from[0] - passage, area.y > 0 ? from[1] : from[1] - passage,
+    area.x + area.width < scene.width ? to[0] : to[0] + passage, area.y + area.height < scene.height ? to[1] : to[1] + passage,
+  ].map((edge, i) => Math.min(i % 2 ? high : wide, Math.max(0, Math.round(edge))));
   const depth = new Float32Array(wide * high).fill(1);
   const seen = new Uint8Array(wide * high);
   const count = { solid: 0, glass: 0, discs: 0 };
@@ -89,8 +98,8 @@ export function fillOf(scene: Scene, screen: Screen, kept: (batch: Batch) => boo
         const [a, b, c] = p;
         const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         if (area >= 0) continue; // seen from its back; y goes down here
-        const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(wide - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
-        const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(high - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
+        const [x0, x1] = [Math.max(edges[0], Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(edges[2] - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
+        const [y0, y1] = [Math.max(edges[1], Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(edges[3] - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
           const [px, py] = [x + 0.5, y + 0.5];
           const u = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
