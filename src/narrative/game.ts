@@ -1,6 +1,6 @@
 /** Turns a scenario and its pictures into a game: all that a title calls. */
 import { computed, type ReadonlySignal, signal, type Signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, Renderer } from '../core/contract';
+import type { Chapter, GameContext, GameCover, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, Renderer } from '../core/contract';
 import { Framed } from '../gl/framed';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import type { Answer, Paragraph, Scenario, Step } from './format';
@@ -19,6 +19,8 @@ export interface Title {
   icons?: Readonly<Record<string, string>>;
   /** Steps done before the picture of the catalogue: it shows the scene where they lead. */
   cover?: readonly string[];
+  /** Its box on the shelf. */
+  box?: GameCover['box'];
 }
 
 /** The default export of later.ts: pictures that the round can wait for. */
@@ -381,7 +383,7 @@ export function narrativeGame(title: Title): GameModule {
       players: 1,
       view: VIEW,
       wide: { height: VIEW.height },
-      categories: ['reflexion'],
+      categories: [scenario.kind === 'escape' ? 'escape' : 'reflexion'],
       energy: 'calm',
       options: timed ? [{
         id: 'chrono',
@@ -392,7 +394,7 @@ export function narrativeGame(title: Title): GameModule {
       ...title.meta,
     },
     create: (ctx) => createRound(title, ctx),
-    cover: { prepared: prepared && toPosition(prepared), area: { x: 60, y: 0, size: 240 }, play: () => {} },
+    cover: { prepared: prepared && toPosition(prepared), area: { x: 60, y: 0, size: 240 }, play: () => {}, box: title.box },
     kept(progress) {
       const result = parseResult(progress);
       return result ? texts.best(told(result, scenario)) : '';

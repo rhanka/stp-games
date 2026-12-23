@@ -34,6 +34,16 @@ function sharedRenderer(view: { width: number; height: number }): GLRenderer | n
   return shared;
 }
 
+/** Draws all the view of a picture, `width` pixels wide, on a canvas that the next picture takes back. Null when it could not. */
+export function drawPrint(picture: Picture, width: number): HTMLCanvasElement | null {
+  const { view } = picture;
+  const renderer = sharedRenderer(view);
+  if (!renderer) return null;
+  renderer.setView(view);
+  renderer.resize(width, (view.height * width) / view.width, 1);
+  return renderer.frame((r) => drawPicture(r, picture, true)) ? source : null;
+}
+
 /** Draws a picture at the size of `target`, in the colours of the day or of the evening. Returns false when it could not. */
 export function paint(picture: Picture, target: HTMLCanvasElement, evening = dark.peek()): boolean {
   const { view, area } = picture;

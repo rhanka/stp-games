@@ -152,6 +152,7 @@ export interface GameCover {
   prepared?: string;                // position shown, given to `create` as `ctx.prepared`
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
+  box?(kit: BoxKit): void;          // draws the box, in solid things; default: the 2D view, as a board on a table
 }
 
 export interface GameModule {
@@ -165,6 +166,26 @@ export interface GameModule {
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
+
+### The box of a game
+
+`cover.box` draws what the player sees on the shelf. The kit is in `src/core/box.ts`: `room` (ground, far colour, eye, night), `block`, `ball`, `turned`, `cut`, `rod`, `group`, and `view`, the 2D view of the game.
+
+```ts
+cover: {
+  box({ room, block, ball, group }) {
+    room({ ground: '#4a90a4', far: '#2a5f78' });
+    block([0, 0.5, 0], [1, 1, 1], '#c98a4b', 0.06);
+    group({ at: [0.7, 1.2, 0], turn: [0, 20, 0] }, () => ball([0, 0, 0], 0.4, { color: '#e8483c', gloss: 0.6 }));
+    block([-0.9, 0.05, 0.5], [0.6, 0.06, 0.8], { color: '#fff6e0', print: (r) => r.circle(50, 60, 20, [0.9, 0.2, 0.2, 1]) });
+  },
+},
+```
+
+- Write it in `box.ts` beside `index.ts`, as `export function box(kit: BoxKit)`: a file of this name is left out of what the player downloads.
+- One subject, large, that says the game: two or three things, not the whole table. Three colours at most, and a ground that no neighbour on the shelf has.
+- It must be read at 104 px wide. The name of the game is written under it, not on it.
+- Look at it beside painted boxes with `npm run boxes` ([CATALOGUE.md](CATALOGUE.md)), and keep it under 1 kB.
 
 ## Renderer (`src/gl/`)
 

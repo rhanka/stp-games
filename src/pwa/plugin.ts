@@ -1,6 +1,6 @@
 import type { Logger, Plugin } from 'vite';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCities, findLanguages, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCities, findLanguages, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -55,6 +55,7 @@ export async function writePacks(
 /**
  * Writes `sw.js` for the files found in `directory`. The list comes from the disk, not from the bundler, so it also
  * holds the files copied from `public/`. The version is a hash of the worker and of every file: same build, same version.
+ * The boxes that the games draw are listed apart: the worker takes them after a game that the player has opened, never at the first install.
  * The files that only large games and parts need are listed apart: the worker keeps them only for what the player has downloaded.
  */
 export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = []): Promise<void> {
@@ -63,16 +64,16 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const paths = (await listFiles(fs, directory)).filter((path) => isStored(path) && !apart.has(`./${encodeURI(path)}`));
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
-  const files = await Promise.all(paths.map(async (path) => {
-    return [path === 'index.html' ? './' : `./${encodeURI(path)}`, await integrityOf(await fs.readFile(`${directory}/${path}`))];
-  }));
-  const list = JSON.stringify(files, null, 2);
+  const pairsOf = async (names: string[]) => JSON.stringify(await Promise.all(names.map(async (path) =>
+    [path === 'index.html' ? './' : inPage(path), await integrityOf(await fs.readFile(`${directory}/${path}`))])), null, 2);
+  const list = await pairsOf(paths.filter((path) => !DRAWN.test(path)));
+  const boxes = await pairsOf(paths.filter((path) => DRAWN.test(path)));
   const games = JSON.stringify(Object.fromEntries(large), null, 2);
-  const digest = await sha256(new TextEncoder().encode(template + list + games));
+  const digest = await sha256(new TextEncoder().encode(template + list + games + boxes));
   const version = [...digest.slice(0, 6)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
   let worker = template;
-  for (const [placeholder, value] of [["'__VERSION__'", `'${version}'`], ["'__FILES__'", list], ["'__GAMES__'", games]]) {
+  for (const [placeholder, value] of [["'__VERSION__'", `'${version}'`], ["'__FILES__'", list], ["'__GAMES__'", games], ["'__BOXES__'", boxes]]) {
     if (worker.split(placeholder).length !== 2) throw new Error(`sw.js must contain ${placeholder} exactly once`);
     worker = worker.replace(placeholder, () => value);
   }

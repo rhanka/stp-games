@@ -1,10 +1,11 @@
+import { VERTEX_FLOATS } from './types';
+
 /** Unit meshes: each one fits a cube of side 1 centred on the origin, and an instance gives it its size. */
 
 export type Shape = 'box' | 'bevelBox' | 'roundedBox' | 'cylinder' | 'cone' | 'sphere' | 'shadow';
 export const SHAPES: readonly Shape[] = ['box', 'bevelBox', 'roundedBox', 'cylinder', 'cone', 'sphere', 'shadow'];
 
-/** Position then normal. */
-export const VERTEX_FLOATS = 6;
+export { VERTEX_FLOATS };
 
 export interface Range { first: number; count: number }
 

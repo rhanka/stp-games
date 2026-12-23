@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCities, findCore, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -228,6 +228,17 @@ it('counts the painted pictures light by light, each one within the limit of its
   expect(() => check({ 'all-a': 1 })).toThrow('over the limit of 0');
   const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`hero-${index}-dark`, 24_000]));
   expect(() => check(many)).toThrow(/^Too large to download:\npainted, in the evening: 291000 bytes, over the limit of 280000$/);
+});
+
+it('counts the boxes that the games draw apart from the painted pictures, file by file', () => {
+  const check = (shelf = 9000, painter = 5000) => {
+    const sizes = new Map([['assets/_virtual_shelf-cartes-2-fr-aB_-1234.js', shelf], ['assets/_virtual_shelf-calcul-aB_-1234.js', 700], ['assets/solidPainter-aB_-1234.js', painter], ['assets/box-a-aB_-1234.webp', 4000]]);
+    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()]).replace(/ +/g, ' ');
+  };
+  expect(check()).toContain('\n painted, by day 4.0 / 280 kB\n');
+  expect(check()).toContain('\nboxes drawn by the games 9.7 kB\n their painter 5.0 / 6 kB\n shelf-cartes-2-fr 9.0 / 15 kB\n shelf-calcul 0.7 / 15 kB\n');
+  expect(() => check(DRAWINGS.shelf + 1)).toThrow('shelf-cartes-2-fr: 15001 bytes, over the limit of 15000');
+  expect(() => check(0, DRAWINGS.painter + 1)).toThrow('their painter: 6001 bytes, over the limit of 6000');
 });
 
 it('counts text once compressed, and the rest as it is', () => {
