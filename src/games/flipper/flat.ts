@@ -5,7 +5,6 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { curve, radians, sincos } from './physics';
-import type { TableName } from './tables';
 import type { Place } from './tables/types';
 
 export const hex = (value: string): Color => {
@@ -204,5 +203,5 @@ function treasureIsland(): FlatTable {
   };
 }
 
-/** The look of a table, made once when a round opens. */
-export const flatTable = (name: TableName): FlatTable => (name === 'treasure-island' ? treasureIsland() : PLAIN);
+/** The look of a table, by its `id`, made once when a round opens. */
+export const flatTable = (id: string): FlatTable => (id === 'ile-au-tresor' ? treasureIsland() : PLAIN);

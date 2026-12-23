@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { READY, TABLE_NAMES, TABLES } from './index';
+import { TABLE_NAMES, TABLES } from './index';
+import { READY } from './ready';
 
 const reference = import.meta.glob('../../../../docs/design/pinball/tables/*.mjs', { import: 'default', eager: true });
 const byName = Object.fromEntries(Object.entries(reference).map(([path, table]) => [path.split('/').at(-1)!.replace('.mjs', ''), table]));
@@ -17,5 +18,5 @@ it.each(TABLE_NAMES)('%s is the table of the reference', (name) => {
 
 it('gives each table its own value of the option, and offers what is ready', () => {
   expect(new Set(TABLE_NAMES.map((name) => TABLES[name].id)).size).toBe(10);
-  expect(READY).toContain('treasure-island');
+  expect(READY.map(({ table }) => table)).toContain(TABLES['treasure-island']);
 });

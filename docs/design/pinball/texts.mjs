@@ -7,7 +7,7 @@
 export const COMMON = {
   fr: {
     title: 'Flipper des histoires',
-    summary: 'Dix histoires à raconter avec deux flippers et une balle.',
+    summary: 'Une histoire à raconter avec deux flippers et une balle.',
     learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
     rules: [
       'Tirez le lanceur vers le bas, puis lâchez.',
@@ -19,7 +19,7 @@ export const COMMON = {
     ],
     options: {
       table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
-      doigts: 'Flippers', cotes: 'Un par côté', ensemble: 'Les deux ensemble', vue: 'Vue',
+      doigts: 'Flippers', cotes: 'Un flipper par côté', ensemble: 'Les deux flippers ensemble', vue: 'Vue',
     },
     tutorial: [
       { text: 'Tirez vers le bas, puis lâchez.', keys: 'Maintenez la flèche du bas, puis lâchez.' },
@@ -34,7 +34,7 @@ export const COMMON = {
   },
   en: {
     title: 'Storybook Pinball',
-    summary: 'Ten stories to tell with two flippers and one ball.',
+    summary: 'A story to tell with two flippers and one ball.',
     learning: 'Aim, wait for the right moment, follow a story to its end.',
     rules: [
       'Pull the launcher down, then let go.',
@@ -46,7 +46,7 @@ export const COMMON = {
     ],
     options: {
       table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',
-      doigts: 'Flippers', cotes: 'One on each side', ensemble: 'Both together', vue: 'View',
+      doigts: 'Flippers', cotes: 'One flipper on each side', ensemble: 'Both flippers together', vue: 'View',
     },
     tutorial: [
       { text: 'Pull down, then let go.', keys: 'Hold the down arrow, then let go.' },

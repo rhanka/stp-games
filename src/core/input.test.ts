@@ -211,6 +211,37 @@ describe('attached to a round', () => {
     expect(received.map((event) => 'phase' in event && event.phase)).toEqual(['down', 'up']);
   });
 
+  describe('when a finger could not be captured', () => {
+    const lost = () => {
+      const round = setup({ fingers: 2 });
+      round.canvas.setPointerCapture.mockImplementation(() => { throw new Error('NotFoundError'); });
+      round.pointer('pointerdown', 20, 40, 1);
+      round.pointer('pointerdown', 180, 40, 2);
+      return { ...round, heard: () => round.received.map((event) => event.type === 'pointer' && [event.phase, event.finger]) };
+    };
+
+    it('frees its place when it leaves the canvas', () => {
+      const { pointer, heard } = lost();
+      pointer('pointerleave', 0, 40, 1);
+      pointer('pointerdown', 30, 40, 3);
+      expect(heard()).toEqual([['down', 0], ['down', 1], ['cancel', 0], ['down', 0]]);
+    });
+
+    it('frees every place at the first finger of the next touch', () => {
+      const { canvas, heard } = lost();
+      canvas.dispatchEvent(init('pointerdown', { clientX: 30, clientY: 40, pointerId: 3, pointerType: 'touch', button: 0, isPrimary: true }));
+      expect(heard()).toEqual([['down', 0], ['down', 1], ['cancel', 0], ['cancel', 1], ['down', 0]]);
+    });
+  });
+
+  it('says nothing more when a finger leaves after its release', () => {
+    const { received, pointer } = setup();
+    pointer('pointerdown', 20, 40);
+    pointer('pointerup', 20, 40);
+    pointer('pointerleave', 20, 40);
+    expect(received).toHaveLength(2);
+  });
+
   it('cancels a gesture whose release was lost when the same pointer is pressed again', () => {
     const { received, pointer } = setup();
     pointer('pointerdown', 20, 40);

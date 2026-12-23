@@ -3,11 +3,9 @@ import type { GameContext, GameInstance, GameModule, Outcome, TutorialStep } fro
 import { createHands, waits } from './hands';
 import { type Ball, compile, type LevelName } from './physics';
 import { createRound } from './rules';
-import { READY, type TableName, TABLES } from './tables';
-import { COMMON, STORIES } from './texts';
+import { READY } from './tables/ready';
+import { COMMON_FR as TEXTS } from './texts';
 import { createView2D } from './view2d';
-
-const TEXTS = COMMON.fr;
 
 const LEVEL: Readonly<Record<string, LevelName>> = { facile: 'calm', moyen: 'classic', difficile: 'quick' };
 
@@ -33,9 +31,7 @@ const step = (index: number, prepared: string, target: TutorialStep['target'], a
 
 function create(ctx: GameContext): GameInstance {
   const { options, prepared, did } = ctx;
-  const name = READY.find((ready) => TABLES[ready].id === options.table) ?? READY[0];
-  const story = STORIES[name].fr;
-  const table = TABLES[name];
+  const { table, story } = READY.find((ready) => ready.table.id === options.table) ?? READY[0];
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
@@ -151,8 +147,8 @@ function create(ctx: GameContext): GameInstance {
 }
 
 const storyOption = {
-  id: 'table', label: TEXTS.options.table, default: TABLES[READY[0]].id,
-  choices: READY.map((name: TableName) => ({ value: TABLES[name].id, label: STORIES[name].fr.title })),
+  id: 'table', label: TEXTS.options.table, default: READY[0].table.id,
+  choices: READY.map(({ table, story }) => ({ value: table.id, label: story.title })),
 };
 
 const module: GameModule = {

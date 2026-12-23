@@ -2,14 +2,12 @@
  * The table seen from above, flat. What is seen is what is hit: every wall comes from the solids of `compile`. The view reads the round after each
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
-import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { type Brush, flatTable, type FlatView, hex } from './flat';
 import {
-  ARC, AXIS, DISC, type Flipper, GATE, LOWER, mirror, PIVOT, type Rail, radians, SIDES, sincos, type Solid, THICK, type World,
+  ARC, AXIS, type Ball, DISC, type Flipper, GATE, LOWER, mirror, PIVOT, type Rail, radians, SIDES, sincos, type Solid, THICK, type World,
 } from './physics';
 import { middle, type Round } from './rules';
-import { TABLE_NAMES, TABLES } from './tables';
 import type { Place } from './tables/types';
 
 /** Logical units for one unit of the table, and the place of its origin. */
@@ -60,11 +58,13 @@ export function createView2D(round: Round): View2D {
   const { sim } = round;
   const { world } = sim;
   const { table, parts, solids, byId } = world;
-  const look = flatTable(TABLE_NAMES.find((name) => TABLES[name] === table) ?? 'treasure-island');
+  const look = flatTable(table.id);
   /** For each part: 1 when it is hit, then down to 0. */
   const flash = parts.map(() => 0);
   const rings: { x: number; z: number; age: number }[] = [];
   const trail: { x: number; z: number }[] = [];
+  /** Places of the trail that wait to be used again. */
+  const spare: { x: number; z: number }[] = [];
   const shake = { dx: 0, dz: 0, left: 0 };
   let time = 0;
   /** How far the lamps have gone down once the last ball is lost. */
@@ -75,15 +75,31 @@ export function createView2D(round: Round): View2D {
     on: (id) => sim.on[byId[id].index],
     carrier: 0,
   };
-  const carrying = () => look.carries && sim.balls.find((b) => b.rail?.part.id === look.carries!.rail);
+  const isCarried = (b: Ball) => b.rail?.part.id === look.carries!.rail;
+  const carrying = () => (look.carries ? sim.balls.find(isCarried) : undefined);
 
   /** Where a part is, without its `aim`. For a ride, where it begins. */
-  const centre = (id: string): Place => {
-    const { at, p, mouth, path } = byId[id].def;
+  const centres = parts.map(({ def: { at, p, mouth, path } }): Place => {
     if (at) return at;
-    if (!p && !mouth) return [path![0][0], path![0][2]];
+    if (!p && !mouth) return path ? [path[0][0], path[0][2]] : [0, 0];
     const [a, b] = (p ?? mouth)!;
     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  });
+  const centre = (id: string): Place => centres[byId[id].index];
+
+  // Colours made in a frame are written in the same arrays at the next one.
+  const inks: [number, number, number, number][] = [];
+  let used = 0;
+  const mix = (from: Color, to: Color, amount: number): Color => {
+    if (used === inks.length) inks.push([0, 0, 0, 0]);
+    const ink = inks[used++];
+    for (let i = 0; i < 4; i++) ink[i] = from[i] + (to[i] - from[i]) * amount;
+    return ink;
+  };
+  const withAlpha = (color: Color, alpha: number): Color => {
+    const ink = mix(color, color, 0) as [number, number, number, number];
+    ink[3] = alpha;
+    return ink;
   };
 
   // The brush. The shapes of a push move together.
@@ -91,6 +107,9 @@ export function createView2D(round: Round): View2D {
   let ox: number = ORIGIN.x;
   let oy: number = ORIGIN.y;
   const scratch: number[] = [];
+  /** Corners of a shape that moves, before the brush places them. */
+  const corners: number[] = [];
+  const turned: [number, number] = [0, 0];
   const b: Brush = {
     disc: (x, z, radius, color, stroke) => r.circle(ox + UNIT * x, oy + UNIT * z, UNIT * radius, color, stroke ? { stroke: UNIT * stroke } : undefined),
     line: (x1, z1, x2, z2, width, color) => r.line(ox + UNIT * x1, oy + UNIT * z1, ox + UNIT * x2, oy + UNIT * z2, UNIT * width, color),
@@ -114,11 +133,23 @@ export function createView2D(round: Round): View2D {
     });
   };
   const halves = [(p: Place) => p, mirror].map((m) => ({
-    pocket: pocketOf(m), corner: m([-5, 12.95]),
+    pocket: pocketOf(m).slice(1).map((to, i) => [...m([-5, 12.95]), ...pocketOf(m)[i], ...to]),
     shoulders: [[[-5, 12.7], [-4.25, 13.2], [-4.25, 16.65], [-5, 16.65]], [[-5, 16.65], [-4.25, 16.65], [-3.32, 18.33], [-3.5, 18.7], [-5, 19.2]]].map((points) => points.flatMap(([x, z]) => m([x, z]))),
     sling: LOWER.sling.map(m).flat(),
   }));
   const ribbons = new Map(world.rails.map((rail) => [rail, ribbonOf(rail)]));
+
+  const FRAME = ([[0.56, look.ink], [0.5, look.frame], [0.28, look.trim], [0.22, look.frame], [0.05, look.ink], [0, look.floor]] as const).map(([grow, color]) =>
+    ({ radius: 5 + grow, sides: [-5 - grow, 5, 5 + grow, 5, 5 + grow, 21.4 + grow, -5 - grow, 21.4 + grow], color }));
+  const APRON = [[-5, 19.2, -3.7, 19.2, -1.9, 21.4, -5, 21.4], [4.2, 19.2, 2.9, 19.2, 1.1, 21.4, 4.2, 21.4]];
+  /** The arrow of each goal of a step: made again only when the goals change. */
+  const arrows = new Map<string, ReturnType<typeof arrowAt>>();
+  const arrowOf = (id: string) => {
+    let made = arrows.get(id);
+    if (!made) arrows.set(id, (made = arrowAt(world, id)));
+    return made;
+  };
+  const LANE_LAMP = hex('6fc3d8');
 
   const lamps = () => 1 - 0.6 * dim;
   const lit = (color: Color, share = 1) => mix(mix(DARK, color, 0.25), color, share * lamps());
@@ -127,19 +158,18 @@ export function createView2D(round: Round): View2D {
     r.clear(look.around);
     r.rect(0, 0, r.width, ORIGIN.y + UNIT * 5, look.far);
     look.behind?.(b, view);
-    for (const [grow, color] of [[0.56, look.ink], [0.5, look.frame], [0.28, look.trim], [0.22, look.frame], [0.05, look.ink], [0, look.floor]] as const) {
-      b.disc(0, 5, 5 + grow, color);
-      b.poly([-5 - grow, 5, 5 + grow, 5, 5 + grow, 21.4 + grow, -5 - grow, 21.4 + grow], color);
+    for (const { radius, sides, color } of FRAME) {
+      b.disc(0, 5, radius, color);
+      b.poly(sides, color);
     }
     look.ground?.(b);
-    for (const { pocket, corner, shoulders, sling } of halves) {
-      for (let i = 0; i + 1 < pocket.length; i++) b.poly([...corner, ...pocket[i], ...pocket[i + 1]], look.shoulder);
+    for (const { pocket, shoulders, sling } of halves) {
+      for (const points of pocket) b.poly(points, look.shoulder);
       for (const points of shoulders) b.poly(points, look.shoulder);
       b.poly(sling, look.sling);
     }
     // Apron, with the balls that wait on the left. Lane of the launcher.
-    b.poly([-5, 19.2, -3.7, 19.2, -1.9, 21.4, -5, 21.4], look.shoulder);
-    b.poly([4.2, 19.2, 2.9, 19.2, 1.1, 21.4, 4.2, 21.4], look.shoulder);
+    for (const points of APRON) b.poly(points, look.shoulder);
     for (let i = 0; i < round.balls - 1; i++) ball(-4.62 + 0.62 * i, 20.95, 0.24);
   }
 
@@ -162,13 +192,13 @@ export function createView2D(round: Round): View2D {
     }
     if (round.save > 0 && !round.told) lamp(SAVER, 0.26, lit(SAVED, still || round.save > 2 || round.save % 1 < 0.5 ? 1 : 0.2));
     else lamp(SAVER, 0.26, lit(TO_COME, 0.2));
-    for (const [id, at] of LANES) lamp(at, 0.19, lit(hex('6fc3d8'), still ? 0.3 : 0.3 + 0.7 * view.hit(id)));
+    for (const [id, at] of LANES) lamp(at, 0.19, lit(LANE_LAMP, still ? 0.3 : 0.3 + 0.7 * view.hit(id)));
     // One arrow for each goal to do now.
     const { left } = round;
     for (let i = 0; i < left.length; i++) {
       const id = left[i].by ?? left[i].id;
       if (round.told || left[i].count <= 0 || !round.wants(left[i].id) || (byId[id].def.floor ?? 0) !== 0) continue;
-      const { x, z, dx, dz } = arrowAt(world, id);
+      const { x, z, dx, dz } = arrowOf(id);
       arrow(x, z, dx, dz, 1.3, DARK);
       arrow(x, z, dx, dz, 1, lit(TO_DO, breath));
     }
@@ -182,9 +212,20 @@ export function createView2D(round: Round): View2D {
   function arrow(x: number, z: number, dx: number, dz: number, size: number, color: Color) {
     const head = 0.42 * size;
     const back = size > 1 ? 0.08 : 0;
-    const at = (along: number, across: number) => [x + dx * along - dz * across, z + dz * along + dx * across] as const;
-    b.poly([...at(0.5 + back * 1.6, 0), ...at(0 - back, head + back), ...at(0 - back, -head - back)], color);
-    b.poly([...at(0, 0.19 * size), ...at(0, -0.19 * size), ...at(-0.42 - back, -0.19 * size), ...at(-0.42 - back, 0.19 * size)], color);
+    const at = (along: number, across: number) => {
+      corners.push(x + dx * along - dz * across, z + dz * along + dx * across);
+    };
+    corners.length = 0;
+    at(0.5 + back * 1.6, 0);
+    at(0 - back, head + back);
+    at(0 - back, -head - back);
+    b.poly(corners, color);
+    corners.length = 0;
+    at(0, 0.19 * size);
+    at(0, -0.19 * size);
+    at(-0.42 - back, -0.19 * size);
+    at(-0.42 - back, 0.19 * size);
+    b.poly(corners, color);
   }
   function tick(x: number, z: number, size: number, color: Color) {
     b.line(x - size, z, x - size * 0.3, z + size * 0.7, size * 0.5, color);
@@ -214,10 +255,19 @@ export function createView2D(round: Round): View2D {
   }
   /** A wheel over its lane, seen from above: its plate gets thin as it turns. */
   function spinner(from: Place, to: Place, turns: number) {
-    const [s, c] = sincos(2 * Math.PI * (turns % 1));
-    const half = 0.08 + 0.22 * Math.abs(c);
-    b.poly([from[0] + 0.15, from[1] - half, to[0] - 0.15, to[1] - half, to[0] - 0.15, to[1] + half, from[0] + 0.15, from[1] + half], s < 0 ? look.trim : look.band);
+    sincos(2 * Math.PI * (turns % 1), turned);
+    const half = 0.08 + 0.22 * Math.abs(turned[1]);
+    quad(from[0] + 0.15, from[1] - half, to[0] - 0.15, to[1] - half, to[0] - 0.15, to[1] + half, from[0] + 0.15, from[1] + half, turned[0] < 0 ? look.trim : look.band);
     b.line(from[0], from[1], to[0], to[1], 0.08, look.ink);
+  }
+  function quad(x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number, color: Color) {
+    corners.length = 0;
+    corners.push(x1, z1, x2, z2, x3, z3, x4, z4);
+    b.poly(corners, color);
+  }
+  /** The lines of a row of places. */
+  function row(places: readonly Place[], width: number, color: Color) {
+    for (let i = 0; i + 1 < places.length; i++) b.line(places[i][0], places[i][1], places[i + 1][0], places[i + 1][1], width, color);
   }
   function solid(s: Solid) {
     const { part } = s;
@@ -230,8 +280,8 @@ export function createView2D(round: Round): View2D {
     if (s.k === ARC) {
       const points = arcLines.get(s)!;
       if (!there || s.r === 5 && s.cz === 5) return; // the arch is the edge of the floor
-      for (let i = 0; i + 1 < points.length; i++) b.line(...points[i], ...points[i + 1], 2 * THICK + 0.08, look.ink);
-      for (let i = 0; i + 1 < points.length; i++) b.line(...points[i], ...points[i + 1], 2 * THICK, look.wall);
+      row(points, 2 * THICK + 0.08, look.ink);
+      row(points, 2 * THICK, look.wall);
       return;
     }
     if (!part) {
@@ -267,11 +317,13 @@ export function createView2D(round: Round): View2D {
   }
   /** Two circles and the band between them, as `strike` sees it. */
   function capsule({ x, z, ux, uz, len, base, tip }: Flipper, color: Color, grow: number) {
-    const [r0, r1] = [base + grow, tip + grow];
-    const [tx, tz] = [x + ux * len, z + uz * len];
+    const r0 = base + grow;
+    const r1 = tip + grow;
+    const tx = x + ux * len;
+    const tz = z + uz * len;
     b.disc(x, z, r0, color);
     b.disc(tx, tz, r1, color);
-    b.poly([x - uz * r0, z + ux * r0, tx - uz * r1, tz + ux * r1, tx + uz * r1, tz - ux * r1, x + uz * r0, z - ux * r0], color);
+    quad(x - uz * r0, z + ux * r0, tx - uz * r1, tz + ux * r1, tx + uz * r1, tz - ux * r1, x + uz * r0, z - ux * r0, color);
   }
 
   function ball(x: number, z: number, radius: number) {
@@ -287,10 +339,13 @@ export function createView2D(round: Round): View2D {
       if (rail.ride || !sim.on[rail.part.index]) continue;
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
-      for (let i = 0; ramp && i + 1 < left.length; i++) b.poly([...left[i], ...left[i + 1], ...right[i + 1], ...right[i]], withAlpha(look.ramp, 0.35));
+      const veil = withAlpha(look.ramp, 0.35);
+      for (let i = 0; ramp && i + 1 < left.length; i++) quad(left[i][0], left[i][1], left[i + 1][0], left[i + 1][1], right[i + 1][0], right[i + 1][1], right[i][0], right[i][1], veil);
       const color = ramp ? look.ramp : look.wire;
-      for (const side of [left, right]) for (let i = 0; i + 1 < side.length; i++) b.line(...side[i], ...side[i + 1], ramp ? 0.09 : 0.07, color);
-      for (let i = 1; i < left.length; i += 2) b.line(...left[i], ...right[i], 0.04, withAlpha(color, ramp ? 0.7 : 0.5));
+      row(left, ramp ? 0.09 : 0.07, color);
+      row(right, ramp ? 0.09 : 0.07, color);
+      const thin = withAlpha(color, ramp ? 0.7 : 0.5);
+      for (let i = 1; i < left.length; i += 2) b.line(left[i][0], left[i][1], right[i][0], right[i][1], 0.04, thin);
     }
   }
 
@@ -320,15 +375,19 @@ export function createView2D(round: Round): View2D {
       const [first] = sim.balls;
       const speed = first && !first.rail && !first.hole ? Math.sqrt(first.vx * first.vx + first.vz * first.vz) : 0;
       if (speed > FAST) {
-        trail.push({ x: first.x, z: first.z });
-        if (trail.length > TRAIL) trail.shift();
-      } else trail.shift();
+        const place = spare.pop() ?? { x: 0, z: 0 };
+        place.x = first.x;
+        place.z = first.z;
+        trail.push(place);
+      }
+      if (trail.length > (speed > FAST ? TRAIL : 0)) spare.push(trail.shift()!);
       const carried = carrying();
       if (carried) view.carrier = carried.s / carried.rail!.len;
       else if (look.carries) view.carrier = Math.max(0, view.carrier - dt / look.carries.back);
     },
     render(renderer, pull) {
       r = renderer;
+      used = 0;
       const still = r.reducedMotion;
       const push = still ? 0 : 4 * wave(1 - shake.left / PUSH);
       ox = ORIGIN.x + (shake.left > 0 ? push * shake.dx : 0);
@@ -358,7 +417,7 @@ export function createView2D(round: Round): View2D {
   /** A second floor hides the far end while a ball is on it. */
   function upperFloor() {
     const edge = table.arcs?.find((a) => a.floor === 1);
-    if (edge) b.disc(...edge.c, edge.r, withAlpha(look.floor, 0.92));
+    if (edge) b.disc(edge.c[0], edge.c[1], edge.r, withAlpha(look.floor, 0.92));
     partsOf(1);
     for (const f of sim.flippers) if (f.floor === 1) flipper(f);
     for (const q of sim.balls) if (!q.rail && q.floor === 1) ball(q.x, q.z, q.r);
@@ -366,7 +425,8 @@ export function createView2D(round: Round): View2D {
 }
 
 /** From 0 up to 1 and back, once for each unit. */
-const wave = (t: number) => 0.5 - 0.5 * sincos(2 * Math.PI * (t % 1))[1];
+const wave = (t: number) => 0.5 - 0.5 * sincos(2 * Math.PI * (t % 1), waved)[1];
+const waved: [number, number] = [0, 0];
 
 function arcPoints(s: Solid): Place[] {
   // From the end to the start, so that the angle grows: `compile` keeps arcs under 170 degrees.

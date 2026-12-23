@@ -32,6 +32,7 @@ export function detectSwipe(dx: number, dy: number, seconds: number): Direction 
 interface Pointer {
   readonly id: number;
   readonly finger: 0 | 1;
+  readonly touch: boolean;
   /** Where and when it was put down, in CSS px and milliseconds. */
   readonly x: number;
   readonly y: number;
@@ -149,6 +150,11 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     const known = pointerOf(event);
     if (known) endPointer(known);
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
+    // The first finger of a touch: no other finger is down any more, whatever was heard of them.
+    if (event.isPrimary && event.pointerType === 'touch') {
+      for (const pointer of pointers.filter(({ touch }) => touch)) endPointer(pointer);
+      endPair('cancel');
+    }
     if (!isActive() || pair) return;
     if (pointers.length === fingers) {
       if (fingers === 2 || !hasView() || event.pointerType === 'mouse') return;
@@ -168,7 +174,7 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     capture(event);
     const finger = pointers.some((other) => other.finger === 0) ? 1 : 0;
     const { clientX: x, clientY: y } = event;
-    const pointer: Pointer = { id: event.pointerId, finger, x, y, time: event.timeStamp, nowX: x, nowY: y, at: { x: 0, y: 0 } };
+    const pointer: Pointer = { id: event.pointerId, finger, touch: event.pointerType === 'touch', x, y, time: event.timeStamp, nowX: x, nowY: y, at: { x: 0, y: 0 } };
     pointers.push(pointer);
     follow(pointer, event, 'down');
   }, { signal });
@@ -198,13 +204,17 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     if (direction) send({ type: 'swipe', direction });
   }, { signal });
 
-  canvas.addEventListener('pointercancel', (event) => {
+  const lose = (event: PointerEvent) => {
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
     const pointer = pointerOf(event);
     if (!pointer) return;
     forget(pointer);
     follow(pointer, event, 'cancel');
-  }, { signal });
+  };
+  canvas.addEventListener('pointercancel', lose, { signal });
+  // A captured pointer only leaves once it is up, already forgotten. One that could not be captured may be released elsewhere,
+  // where nobody hears it: it ends here, or its place would stay taken.
+  canvas.addEventListener('pointerleave', lose, { signal });
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 
