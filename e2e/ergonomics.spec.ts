@@ -10,7 +10,7 @@ import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
 import { KNOWN } from './known-defects';
-import { FIXED, requested, runsOnce } from './selection';
+import { requested, runsOnce, WITNESS } from './selection';
 
 /** The same games as the game check: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
@@ -175,7 +175,7 @@ test.describe('ergonomics report', () => {
 
 // The tool itself. These tests always count: a broken tool would report nothing.
 test.describe('ergonomics debugger', () => {
-  const [id] = FIXED;
+  const id = WITNESS;
   test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
   const debuggerChunk = /\/ergo-[^/]*\.js$/;
 

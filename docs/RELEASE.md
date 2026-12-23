@@ -13,7 +13,14 @@ One version is one GitHub release, built by [`release.yml`](../.github/workflows
 1. In a pull request, run `npm version 0.2.0 --no-git-tag-version`. Merge it into `main`.
 2. In Actions, run **Release** on `main`: it creates the tag. Pushing the tag `v0.2.0` on that commit does the same.
 
-The checks of CI run first, and the browser check plays every game from the archive itself, in parallel jobs: one that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
+Types, unit tests and the build always run first. Then every game must have been played in a browser, in one of two ways:
+
+- The CI run of `main` for the same commit already played them all with success. `e2e/proof.ts` asks the API of GitHub: same commit, same repository, workflow CI, branch
+  `main`, conclusion `success`, each game in a job that succeeded, and no failed run for this commit. The release goes on, and its notes and its summary name that run.
+- Otherwise (no such run, a red one, one that is not over, an answer that cannot be read), the release plays every game itself, from the archive, in parallel jobs.
+
+A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed. In the first way, the games were played on the build that CI
+made from the same commit, not on the bytes of the archive. To save about 8 minutes, wait for the run of CI on `main` to end before you start the release.
 There is no secret to manage: GitHub issues short-lived tokens to each job.
 In the settings of the repository, turn on immutable releases, and protect `main` and the `v*` tags: the workflow cannot stop
 a person with write access from editing a release by hand or from tagging another commit.

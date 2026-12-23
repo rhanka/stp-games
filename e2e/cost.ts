@@ -34,15 +34,21 @@ export const COST = {
 };
 
 /**
- * Full rounds that last longer than COST.check.script, in seconds, by game. The film and the ergonomics checker cut them at their own limits.
+ * One line per game: selection.ts lets a pull request change the line of its game. Full rounds that last longer than COST.check.script, in seconds, by game. The film and the ergonomics checker cut them at their own limits.
  * A script that raises its time limit (`setTimeout`) and is not here counts for LONG_ROUND: a new game needs no edit.
  * Only the kart race was timed in the CI. The others are estimates, opening included, to replace after their first run: the limit of the
  * script for petit-saut, the time of the round in the rules or in the unit tests for the others.
  */
-export const LONG_ROUNDS: Record<string, number> = { course: 115, envahisseurs: 35, labyrinthe: 90, 'petit-saut': 40, verger: 30 };
+export const LONG_ROUNDS: Record<string, number> = {
+  course: 115,
+  envahisseurs: 35,
+  labyrinthe: 90,
+  'petit-saut': 40,
+  verger: 30,
+};
 export const LONG_ROUND = 200;
 
-/** Seconds of the tests that a whole run needs once, by file of e2e/. The job that plays the first game of the fixed set runs them. */
+/** Seconds of the tests that a whole run needs once, by file of e2e/. The job that plays the witness runs them. */
 export const ONCE: Record<string, number[]> = {
   'catalogue.spec.ts': [6, 3, 2],
   'ergonomics.spec.ts': [2, 3],

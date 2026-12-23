@@ -6,7 +6,7 @@ import { requested, runsOnce } from './e2e/selection';
 // The build only uses relative paths. Serving it under a sub-path, as GitHub Pages does, proves it.
 const site = 'http://127.0.0.1:4173/stp-games/';
 
-/** Every file of shared tests runs in one job only: the one that plays the first game of the fixed set. */
+/** Every file of shared tests runs in one job only: the one that plays the witness of e2e/selection.ts. */
 const specs = runsOnce(requested(process.env.E2E_GAMES, ids) ?? ids) ? checkSpecs : ['games.spec.ts'];
 
 export default defineConfig({

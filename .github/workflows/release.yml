@@ -81,10 +81,35 @@ jobs:
         env:
           STEPS: check
 
-  # The browser check of CI, on the content of the archive itself. `attest` needs the success of every part.
+  # Looks for a successful run of CI on main, for this very commit, that played every game. Without it, or in doubt, `browser` plays them.
+  proof:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.proof.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: proof
+        run: node e2e/proof.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+
+  # The browser check of CI, on the content of the archive itself.
   browser:
     name: browser (${{ matrix.shard }}, ${{ matrix.games }})
-    needs: build
+    needs: [build, proof]
+    if: ${{ needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     # Installation, game check and upload: see MINUTES in e2e/cost.ts.
     timeout-minutes: 15
@@ -127,9 +152,28 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Passes when every part of `browser` succeeded, or when it was skipped for a run of CI that is named. Anything else stops the release.
+  played:
+    needs: [build, proof, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          jq --exit-status --arg runs "$RUNS" '
+            .build.result == "success" and .proof.result == "success" and
+            ((.proof.outputs.run // "") as $run | if $run == "" then .browser.result == "success"
+            else .browser.result == "skipped" and ($run | startswith($runs)) and ($run[($runs | length):] | test("^[0-9]+$")) end)' <<< "$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          RUNS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/
+
   # The jobs that can sign or publish run no code of the repository or of its dependencies.
+  # Their conditions are explicit: by default, GitHub skips every job that comes after a skipped one, here `browser`.
   attest:
-    needs: [build, browser]
+    needs: [build, played]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.played.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -149,7 +193,8 @@ jobs:
 
   # After the attestation, so that every published release can be verified.
   publish:
-    needs: [build, attest]
+    needs: [build, proof, attest]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.attest.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -165,10 +210,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
           COMMIT: ${{ needs.build.outputs.commit }}
+          PLAYED: ${{ needs.proof.outputs.run || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
         run: |
           gh release create "v$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$COMMIT" \
             --title "v$VERSION" \
-            --notes "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md" \
+            --notes "How to verify this version: https://github.com/$GITHUB_REPOSITORY/blob/$COMMIT/docs/RELEASE.md
+
+          Every game was played in a browser by $PLAYED" \
             --generate-notes
