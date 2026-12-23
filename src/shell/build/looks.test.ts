@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, worldOf } from '../look';
-import { lookOf } from './looks';
+import { lookOf, unsaid } from './looks';
 import { modules } from './modules';
 
 const written = Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true })).map(([path, look]) => [path.split('/').at(-2)!, look] as const);
@@ -42,4 +42,9 @@ it('gives a place its own music when it has one, and the music of the game when 
 it('plays at the table with the pawns of the house, unless the game says otherwise', () => {
   expect([placeOf({}), charactersOf({})]).toEqual(['table', 'pawns']);
   expect([placeOf({ look: { place: 'garden' } }), charactersOf({ look: { characters: 'men' } })]).toEqual(['garden', 'men']);
+});
+
+it('names in the log of the build a game that says nothing of its look, or not its colour', () => {
+  const looks = { '../../games/whole/look.ts': { band: '#1c4a40' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
+  expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/silent\/look\.ts is missing/)]);
 });

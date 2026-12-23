@@ -169,7 +169,7 @@ export interface GameModule {
 
 ### The look of a game
 
-`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file.
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file or without a band.
 
 ```ts
 import type { GameLook } from '../../core/look';
