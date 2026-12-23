@@ -183,7 +183,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
-| The rest of the shell, which every game has in its list, counted once | 45 kB |
+| The rest of the shell, which every game has in its list, counted once | 30 kB |
 | The 3D part, which the games in 3D share | 20 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
@@ -207,7 +207,8 @@ from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Lin
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 125.7 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 105.1 |
+| The rest of the shell | 27.9 |
 | The 3D part | 20.0 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
