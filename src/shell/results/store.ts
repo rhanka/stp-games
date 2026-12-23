@@ -62,12 +62,15 @@ export function createResults(storage: () => Storage) {
       try {
         storage().setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, results: state.peek() }));
       } catch {
-        // Kept for the visit only.
+        // Kept for the visit, and written with the next result: each one writes all that is known.
       }
     },
-    /** Takes the text written by another tab, or null when it cleared the storage. */
+    /**
+     * Adds the text written by another tab. Nothing known here goes away: it may not be written yet, and the text may be null, when that tab
+     * cleared the storage, or of a later release.
+     */
     receive(text: string | null) {
-      state.value = parseResults(text);
+      state.value = merge(state.peek(), parseResults(text));
     },
   };
 }
