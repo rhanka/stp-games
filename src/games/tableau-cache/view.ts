@@ -26,8 +26,8 @@ export const boardFor = ({ columns, rows }: Pick<Picture, 'columns' | 'rows'>): 
 
 /** Every fifth line is counted at a glance: blocks of two tones. */
 export const blockOf = (columns: number, at: number): 0 | 1 => (((Math.floor((at % columns) / 5) + Math.floor(at / columns / 5)) % 2) as 0 | 1);
-/** Size and step of the numbers of a line, in logical units. Three of them are nearer to each other: they stay on their plate. */
-export const numbersOf = (columns: number, count: number) => (columns > 5 ? { size: 16, step: 16.4 } : { size: 21, step: count > 2 ? 18.5 : 24 });
+/** Size and step of the numbers of a line, in logical units. Many of them are nearer to each other: they stay on their plate. */
+export const numbersOf = (columns: number, count: number) => (columns > 5 ? { size: 16, step: count > 3 ? 15.8 : 16.4 } : { size: 21, step: count > 2 ? 18.5 : 24 });
 
 /** The sign of a brush: a tile, or a cross. */
 export function drawBrush(r: Renderer, value: number, x: number, y: number, size: number): void {
