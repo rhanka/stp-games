@@ -37,9 +37,9 @@ const play: PlayFullRound = async ({ page, start }) => {
   await resume.waitFor({ timeout: ANSWER });
   await settled(page);
   await resume.tap({ timeout: ANSWER });
-  await expect(panel.getByRole('heading', { name: 'Le vieux four' })).toBeVisible({ timeout: ANSWER });
+  await expect(panel.locator('.n-place[aria-current]')).toHaveText('Le vieux four', { timeout: ANSWER });
 
-  for (const thing of [/^manivelle/i, /cheville/i]) await panel.locator('.n-thing', { hasText: thing }).tap();
+  for (const thing of [/manivelle/i, /cheville/i]) await panel.locator('.n-thing', { hasText: thing }).tap();
   await tap('Le mât');
   for (const flag of ['le soleil', 'l’oiseau', 'l’oiseau']) await tap(`${flag} : Monter`);
   await tap('Essayer');
