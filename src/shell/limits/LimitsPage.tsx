@@ -2,7 +2,7 @@ import '../learning/learning.css';
 import './limits.css';
 import { useEffect, useRef } from 'preact/hooks';
 import { ENERGIES, type Energy } from '../../core/energy';
-import type { GameMeta, GameModule } from '../../core/contract';
+import type { CardMeta, GameCard } from '../catalogue/card';
 import { energyOf } from '../catalogue/organise';
 import { Button } from '../components';
 import { useHold } from '../hold';
@@ -19,7 +19,7 @@ const LEVEL = 'level';
 const timeText = (seconds: number) => (seconds > 0 && seconds < 60 ? t().page.little : t().minutes(inMinutes(seconds)));
 
 /** Every limit, each game with its time of today, and the last seven days. Only an adult who has answered comes here. */
-export function LimitsPage({ games, onBack }: { games: readonly GameModule[]; onBack(): void }) {
+export function LimitsPage({ games, onBack }: { games: readonly GameCard[]; onBack(): void }) {
   useHold();
   const { settings, change, news } = useLimitSettings();
   const { limits } = learning.state.value;
@@ -50,7 +50,7 @@ export function LimitsPage({ games, onBack }: { games: readonly GameModule[]; on
     );
   };
 
-  const gameLine = (meta: GameMeta) => {
+  const gameLine = (meta: CardMeta) => {
     const level = levelOf(settings, meta);
     const proposed = energyOf(meta);
     const own = settings.games[meta.id]?.perDay;

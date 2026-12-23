@@ -1,5 +1,5 @@
 // Why a game waits, with the educational mode and the time limits together. Pure functions, no DOM.
-import type { GameMeta } from '../../core/contract';
+import type { CardMeta } from '../catalogue/card';
 import { isEducational } from '../catalogue/organise';
 import { secondsLeft, shortage, type LearningState } from '../learning/minutes';
 import { MIN_START, MINUTE, timeOf } from '../learning/values';
@@ -22,13 +22,13 @@ export function closedTitle({ limits }: LearningState, reason: LimitReason): str
   return reason === 'evening' && limits.settings.calmToo ? night : title[reason];
 }
 
-const rooms = (state: LearningState, meta: GameMeta, now: number) => roomsOf(state.limits, meta, state.gift, now);
+const rooms = (state: LearningState, meta: CardMeta, now: number) => roomsOf(state.limits, meta, state.gift, now);
 
 /**
  * Null when a round of this game can start. Of several reasons, the one given is the one that lasts longest: a child who comes back
  * at the time on the screen must not find another limit there.
  */
-export function closureOf(state: LearningState, meta: GameMeta, now: number): Closure | null {
+export function closureOf(state: LearningState, meta: CardMeta, now: number): Closure | null {
   const own = isEducational(meta) ? null : shortage(state, now);
   const midnight = timeOf(now, 0, 1);
   const limit = rooms(state, meta, now)
@@ -39,7 +39,7 @@ export function closureOf(state: LearningState, meta: GameMeta, now: number): Cl
 }
 
 /** The limit that ends the play time first, or null when it is the educational mode, or nothing. */
-export function nextLimit(state: LearningState, meta: GameMeta, now: number): { limit: Room | null; minutes: number | null } {
+export function nextLimit(state: LearningState, meta: CardMeta, now: number): { limit: Room | null; minutes: number | null } {
   const limit = strictest(rooms(state, meta, now));
   const minutes = state.settings.on && !isEducational(meta) ? secondsLeft(state, now) : null;
   return limit && (minutes === null || limit.left <= minutes) ? { limit, minutes: null } : { limit: null, minutes };

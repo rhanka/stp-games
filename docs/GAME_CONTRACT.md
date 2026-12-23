@@ -15,7 +15,9 @@ No game engine, no other runtime dependency, no Python.
 | `src/games/<id>/` | exactly one game lane |
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
-Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file.
+Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file: what its checks have to know goes in its own
+`play.e2e.ts` and `checks.json` ([duration](VISUAL_QA.md#duration), [known defects](ERGONOMICS.md#known-defects)), and what is true of this game only in its own tests.
+The build also runs each game, in Node, to make its card and its picture: importing a game must not need a browser.
 A game must not import another game.
 
 ## Interface (`src/core/contract.ts`)
@@ -38,6 +40,7 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  weight?: 'light' | 'large';       // light when missing; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
@@ -123,7 +126,15 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
-- Nothing leaves the device: no network call at runtime except the service worker fetching the files of the site, advert, tracker, account, chat or external font.
+- Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
+
+## Files of a game
+
+- A game loads nothing by itself: no `import()`, `fetch`, worker, font or file address. The shell loads all its code before its page is
+  complete, so a round and a tutorial never wait for a file and never lose one. `src/pwa/lazy.test.ts` checks it.
+- Most games are `light`: 40 kB compressed at most, kept offline with the app. Above, declare `weight: 'large'`: the player then
+  downloads the game when they want it. The build stops on a game that exceeds its limit;
+  one game has a limit of its own, declared in `src/pwa/packs.ts`. See [LOADING.md](LOADING.md).
 
 ## Help
 

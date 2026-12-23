@@ -1,0 +1,9 @@
+{
+  "known": {
+    "small": "square numbers at 10 px, “?” badge at 11 px",
+    "padding": "square numbers and “?” badge against their edge",
+    "contrast": "square numbers at 4.23:1",
+    "shrink": "the board keeps 51 % of its surface at the end",
+    "canvas-target": "squares of 33 px"
+  }
+}

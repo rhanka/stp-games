@@ -28,6 +28,8 @@ import gameModule, {
 } from './index';
 import { ROUND_TARGETS, coordOf, findPath, isValidPath, maxPathLength, neighbours } from './rules';
 import type { Coord, LevelId } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 type TextCall = Parameters<RecordingRenderer['text']>;
 
@@ -717,4 +719,8 @@ describe('recorded layout', () => {
     expect(() => game.render(r)).not.toThrow();
     expectAllTextsFit(r);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('calm');
 });

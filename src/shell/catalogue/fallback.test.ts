@@ -1,0 +1,43 @@
+// A painted picture that cannot be loaded leaves its place to a drawing.
+import { h, render, type ComponentChild } from 'preact';
+import { act } from 'preact/test-utils';
+import { expect, it, vi } from 'vitest';
+import { all, installPage, page } from '../testPage';
+
+const drawing = { from: 'the game' };
+vi.mock('virtual:spare-pictures', () => ({ default: { serpent: drawing } }));
+
+installPage();
+const { painted } = await import('../theme/painted');
+const { pictures } = await import('./pictures');
+const { Cover } = await import('./Cover');
+const { LevelChoice } = await import('../StartScene');
+
+const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
+const addresses = () => all('img').map((image) => image.getAttribute('src'));
+const fail = (index: number) => act(() => { all('img')[index].dispatchEvent(new Event('error')); });
+
+it('shows the drawing of the game in place of its box, and asks for it only then', async () => {
+  painted.value = { 'box-serpent': 'box.webp' };
+  await show(h(Cover, { id: 'serpent' }));
+  expect(addresses()).toEqual(['box.webp']);
+  expect(pictures.value).toEqual({});
+
+  await fail(0);
+  expect(addresses()).toEqual([]);
+  expect(all('canvas')).toHaveLength(1);
+  expect(all('span')[0].getAttribute('class')).toBe('cover'); // without the class that takes the tint away
+  await vi.waitFor(() => expect(pictures.value).toEqual({ serpent: drawing }));
+});
+
+it('shows the drawn pawn in place of one character, and leaves the others', async () => {
+  painted.value = Object.fromEntries([1, 2, 3].map((level) => [`level-pawns-${level}-light`, `${level}.webp`]));
+  const choices = ['a', 'b', 'c'].map((value) => ({ value, label: value }));
+  const plan = { level: { id: 'level', label: 'Niveau', choices, default: 'a' }, pawns: true, ranked: false, waiting: false } as never;
+  await show(h(LevelChoice, { id: 'serpent', plan, value: 'a', onChange: () => {} }));
+  expect(addresses()).toEqual(['1.webp', '2.webp', '3.webp']);
+
+  await fail(1);
+  expect(addresses()).toEqual(['1.webp', '3.webp']);
+  expect(all('svg').map((image) => image.getAttribute('class')).filter((name) => name?.startsWith('g-pawn'))).toEqual(['g-pawn g-pawn-m']);
+});

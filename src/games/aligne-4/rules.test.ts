@@ -3,6 +3,8 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP, tap }
 import { createThinker, SLICES, type Level } from './computer';
 import module from './index';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 /** Reads rows from top to bottom; missing rows above are empty. */
 function boardOf(...rows: string[]): Board {
@@ -243,4 +245,8 @@ describe('game', () => {
     expect(pieces()).toBe(1);
     expect(game.status.value).toContain('À vous');
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(toCard(module).meta)).toBe('calm');
 });

@@ -1,0 +1,30 @@
+/** One file of a game: its address relative to the page, its SHA-256 and its size in bytes once decompressed. */
+export type PackFile = readonly [path: string, integrity: string, size: number];
+
+/** The files that a game needs beside those of the page. */
+export interface Pack {
+  id: string;
+  /** Downloaded only when the player asks. The others are kept offline with the app. */
+  large?: true;
+  files: PackFile[];
+}
+
+/** As written in the page: each file once, and for each game the places of its files in that list. */
+export interface PackList {
+  files: PackFile[];
+  games: (Omit<Pack, 'files'> & { files: number[] })[];
+}
+
+/** Reads what src/pwa/packs.ts wrote in the page. Null outside a build. */
+export function readPacks(text: string | undefined): Pack[] | null {
+  if (!text) return null;
+  const { files, games } = JSON.parse(text) as PackList;
+  return games.map((game) => ({ ...game, files: game.files.map((place) => files[place]) }));
+}
+
+/** Name shared by every cache of the site at this address. Other sites can share the same origin. */
+export const cachePrefix = (base: string) => `stp-games ${base} `;
+/** Cache of the large games, common to all the versions. src/pwa/sw.js uses the same names. */
+export const gamesCache = (base: string) => `${cachePrefix(base)}games`;
+/** Address of the entry that says that a large game is kept on this device. It is never requested. */
+export const keptMark = (base: string, id: string) => `${base}kept/${id}`;

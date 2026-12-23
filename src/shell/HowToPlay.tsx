@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, GameModule, Rect } from '../core/contract';
 import { createTutorial, type Tutorial } from '../core/tutorial';
-import { Button, Message } from './components';
+import { BarTitle, Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 
 interface HelpActions {
@@ -79,7 +79,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
     <main class="play">
       <div class="play-body" ref={body}>
         <header class="play-bar">
-          <h1>{meta.title}</h1>
+          <BarTitle title={meta.title} />
           {step && <p class="score">{position}</p>}
           <Button onClick={onLeave}>Fermer</Button>
         </header>

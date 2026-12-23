@@ -96,7 +96,7 @@ test('forgives the end of the round only', async () => {
 
 test('plays until the end, also when it comes just before a touch', async () => {
   const turns: number[] = [];
-  const times = { hasEnded: async () => ended, wait: async () => {}, timeout: 1000, interval: 0 };
+  const times = { hasEnded: async () => ended, wait: async () => {}, clock: { played: async () => 0, now: () => 0 }, timeout: 1000, interval: 0 };
   await playUntilEnd(async (turn) => {
     turns.push(turn);
     if (turn < 2) return;
@@ -107,7 +107,7 @@ test('plays until the end, also when it comes just before a touch', async () => 
 
   ended = false;
   await expect(playUntilEnd(async () => { throw new Error('The canvas is not displayed'); }, times)).rejects.toThrow('not displayed');
-  await expect(playUntilEnd(async () => {}, { ...times, timeout: 0 })).rejects.toThrow('The round did not end in 0 s, after 0 moves');
+  await expect(playUntilEnd(async () => {}, { ...times, timeout: 0 })).rejects.toThrow('No end after 0 s of play, after 0 moves');
 });
 
 test('gives nothing of a swipe whose start was stopped, even when it moves over the canvas', async () => {

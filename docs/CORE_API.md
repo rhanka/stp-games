@@ -50,6 +50,11 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 
 A game can declare `meta.categories` and `cover`, the round shown on its picture. Both are optional: see [CATALOGUE.md](CATALOGUE.md).
 
+## Loading
+
+A game imports its modules statically and never loads a file by itself. `meta.weight` says whether it comes with the app or is downloaded on
+demand: see [LOADING.md](LOADING.md).
+
 ## Help and tutorial
 
 The shell shows every help text, above the canvas and at a constant height. Do not draw small help texts in the canvas.
@@ -209,9 +214,10 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 
 ## Browser check
 
-On each pull request, `e2e/games.spec.ts` plays the changed games and a small fixed set in Chromium, by touch at 360 x 640 and by keyboard
-on desktop: generic inputs, pause, resume, exit, light and dark. A change of shared files adds a sample of the other games. Every game is played once a day
+On each pull request, `e2e/games.spec.ts` plays the changed games and one witness in Chromium, by touch at 360 x 640 and by keyboard
+on desktop: generic inputs, pause, resume, exit, light and dark. A change of shared files plays every game. Every game is also played after each merge
 and before a release. A game needs nothing for that. CI keeps the screenshots, and the longest main-thread task of each test is in the summary of the run.
+`e2e/loading.spec.ts` checks the loading and the cut connection.
 A game with an option `vue` is played in its default view, then in the other one.
 
 The same job reports texts that are hidden, cramped, too small, too pale or already shown by the shell. To see them over your game, add
@@ -219,7 +225,8 @@ The same job reports texts that are hidden, cramped, too small, too pale or alre
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
 `e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
-rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most. The script still reads the status or picks moves that work for any seed.
+rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most; past 20 seconds, `checks.json` beside it says how long it lasts ([VISUAL_QA.md](VISUAL_QA.md#duration)).
+When it has to wait for the game, it limits the time of play and not of the clock, with `e2e/pace.ts`: a slow runner slows the game down. The script still reads the status or picks moves that work for any seed.
 To repeat moves until the end, use `untilEnd`. `tap` and `swipe` only ever touch the canvas: they throw when the round has ended or when something else is there. Time is real:
 a slow runner gives fewer inputs to a moving game.
 

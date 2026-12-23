@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { allowed, follow as followPlay, LAST_LIMIT, limitPlay, LONGEST_FRAME } from '../../../e2e/pace';
 import { seedOf } from '../../../e2e/seed';
 import { createRandom } from '../../core/random';
 import { createSession } from '../../core/session';
-import { followDrift, keyboardPlanOf, LAST_LIMIT, LONGEST_FRAME, planOf, type PlannedRound } from './fullRound';
+import { keyboardPlanOf, planOf, type PlannedRound } from './fullRound';
 import module from './index';
 import { VIEW } from './layout';
 
@@ -44,19 +45,15 @@ async function watch(seed: number, pace: number, broken = false) {
   session.input({ type: 'pointer', phase: 'up', ...at });
   let clock = 0;
   let played = 0;
-  await followDrift({
-    played: async () => played,
-    ended: async () => session.state.value.phase === 'ended',
-    async wait(milliseconds) {
-      const frames = pace > 0 ? Math.max(1, Math.round((milliseconds / 1000) * pace)) : 0;
-      for (let i = 0; i < frames; i++) {
-        if (!broken) session.tick(1 / pace);
-        played += Math.min(1 / pace, LONGEST_FRAME);
-      }
-      clock += frames > 0 ? (frames / pace) * 1000 : milliseconds;
-    },
-    now: () => clock,
-  }, plan.seconds);
+  const look = limitPlay({ played: async () => played, now: () => clock }, allowed(plan.seconds));
+  await followPlay(look, async () => session.state.value.phase === 'ended', async (milliseconds) => {
+    const frames = pace > 0 ? Math.max(1, Math.round((milliseconds / 1000) * pace)) : 0;
+    for (let i = 0; i < frames; i++) {
+      if (!broken) session.tick(1 / pace);
+      played += Math.min(1 / pace, LONGEST_FRAME);
+    }
+    clock += frames > 0 ? (frames / pace) * 1000 : milliseconds;
+  });
   const state = session.state.value;
   return { message: state.phase === 'ended' && state.outcome.message, expected: plan.outcome, seconds: clock / 1000, planned: plan.seconds };
 }
@@ -100,9 +97,9 @@ describe('full round of the browser test', () => {
   });
 
   it('fails on a round that does not end, after the time of the rules, and on a browser that shows nothing any more', async () => {
-    await expect(watch(seeds[0], 60, true)).rejects.toThrow(/goes on after/);
-    await expect(watch(seeds[0], 2, true)).rejects.toThrow(/goes on after/);
-    await expect(watch(seeds[0], 0)).rejects.toThrow(`in ${LAST_LIMIT / 1000} s`);
+    await expect(watch(seeds[0], 60, true)).rejects.toThrow(/^No end after \d+ s of play$/);
+    await expect(watch(seeds[0], 2, true)).rejects.toThrow(/^No end after \d+ s of play$/);
+    await expect(watch(seeds[0], 0)).rejects.toThrow(`the last limit of the clock, ${LAST_LIMIT / 1000} s`);
   });
 
   it('sees that the round is not the one of the seed, or that the tug went elsewhere', () => {

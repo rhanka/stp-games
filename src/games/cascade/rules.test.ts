@@ -10,6 +10,7 @@ import {
 } from './rules';
 import { DROP_TIME } from './state';
 import { LOCK_DELAY, createSession, describeClears, type CascadeInstance } from './session';
+import { energyOf, playedAs } from '../../shell/catalogue/organise';
 
 const [PAIR, STICK, CORNER, SQUARE, FORK] = SHAPES;
 const LETTERS: Record<string, Kind | null> = { '.': null, l: 'leaf', d: 'drop', s: 'sun', o: 'stone' };
@@ -719,4 +720,11 @@ describe.each([['light', testTheme], ['dark', darkTheme]] as const)('landing sha
 
 it('explains the shadow in the rules', () => {
   expect(game.meta.rules).toContain('Le contour en pointillé montre où la pièce va se poser.');
+});
+
+it('is very lively for the time limits', () => {
+  expect(energyOf(game.meta)).toBe('very-lively');
+  // At a constant speed, it is less so.
+  expect(energyOf(playedAs(game.meta, { pace: 'calm' }))).toBe('lively');
+  expect(energyOf(playedAs(game.meta, { pace: 'progressive' }))).toBe('very-lively');
 });

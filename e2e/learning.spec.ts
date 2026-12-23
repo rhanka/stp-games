@@ -38,7 +38,10 @@ test.describe('educational mode on a phone', () => {
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(page.getByText('Mode éducatif :')).toBeVisible();
     await settled(page);
+    await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await settled(page);
     const cards = page.locator('a.card');
+    await expect(page.locator('.count')).toBeVisible();
     const everything = await cards.count();
     await page.getByRole('checkbox', { name: 'Jeux éducatifs' }).check();
     await expect.poll(() => cards.count()).toBeLessThan(everything);

@@ -1,5 +1,6 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
+import { LONGEST_FRAME } from '../../../e2e/pace';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
 import { RoundEnded } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
@@ -127,14 +128,28 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
   const steps = createFixedStep(() => {
     if (!game?.outcome.value) game?.update(STEP);
   });
+  /** Seconds that the frames gave to the game. */
+  let played = 0;
   /** The time goes by, frame by frame: as in the browser, a slow frame makes the game slower, never jump. */
   const pass = (ms: number) => {
     setTime((time += ms));
-    for (owed += ms; owed >= rhythm.frame; owed -= rhythm.frame) steps.advance(rhythm.frame / 1000);
+    for (owed += ms; owed >= rhythm.frame; owed -= rhythm.frame) {
+      steps.advance(rhythm.frame / 1000);
+      played += Math.min(rhythm.frame / 1000, LONGEST_FRAME);
+    }
   };
   const ended = () => broken !== 'ends' && !!game?.outcome.value;
   const painter = createPainter(WIDTH);
   const page = {
+    evaluateHandle: async () => {
+      const from = played;
+      return {
+        evaluate: async () => {
+          pass(rhythm.query);
+          return played - from;
+        },
+      };
+    },
     locator: (selector: string) => ({
       isVisible: async () => {
         pass(rhythm.query);

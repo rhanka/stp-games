@@ -8,6 +8,7 @@ import { createRandom } from '../../core/random';
 import { createEffects, type Effects } from './effects';
 import { createEye, sceneX, sceneZ } from './eye';
 import { BUTTON, FLAT, GAUGE, VIEW } from './layout';
+import { createPalette } from './palette';
 import { copyX, copyY, createPassages, findCopies, findPassages, NOTICE, type Passage } from './passage';
 import module from './index';
 import { playByFinger, playRobot } from './robot';
@@ -159,6 +160,16 @@ describe.each(['2d', '3d'])('a frame in %s', (vue) => {
     expect(fresh - first).toBeLessThan(90);
     expect(known.size).toBe(fresh);
   }, 60_000);
+});
+
+it('gives the 2D view channels from 0 to 1, and keeps in 3D the light that is stronger than white', () => {
+  const channels = (palette: object): number[] => Object.values(palette).flatMap((part) => (typeof part === 'number' ? [part] : channels(part)));
+  for (const theme of [testTheme, dark]) {
+    const flat = channels(createPalette(theme, true));
+    expect(flat.length).toBeGreaterThan(100);
+    expect([Math.min(...flat), Math.max(...flat)].every((channel) => channel >= 0 && channel <= 1)).toBe(true);
+    expect(Math.max(...channels(createPalette(theme)))).toBeGreaterThan(1.2);
+  }
 });
 
 it('tells the points of a whole row in one label', () => {
