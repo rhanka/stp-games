@@ -32,7 +32,7 @@ const UNSEEN = 4;
 
 /** Throws unless a lost round was really played: its lights were gathered by touches, in the pictures as on the end panel. */
 function expectPlayedLoss(panel: string | null, gathered: number) {
-  const [, lights, points, score] = /^Tu as ramassé (\d+) lucioles? pour (\d+) points?.* Score : (\d+)\.$/.exec(panel ?? '') ?? [];
+  const [, lights, points, score] = /^Tu as ramassé (\d+) lucioles? pour (\d+) points?.* Score\s: (\d+)\.$/.exec(panel ?? '') ?? [];
   if (!lights) throw new Error(`The round was not won, and its end panel is not the one of a loss: “${panel}”`);
   if (points !== score || Number(score) < Number(lights)) {
     throw new Error(`The round was lost, and its scores do not agree: “${panel}”`);

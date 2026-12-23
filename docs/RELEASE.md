@@ -20,7 +20,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
 
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
-A branch that waits for others has no number yet: it leaves `package.json` as it is and writes its three lines in `docs/releases/next-<name>.md`, under the same rules. The one who delivers it gives the number to both.
+A branch that waits for others has no number yet: it leaves `package.json` as it is and writes its three lines in `docs/releases/next-<name>.md`, under the same rules: the id of a new game, or another name when the first line names the game that changes. The one who delivers it gives the number to both: step 2 renames the file.
 Several games can also be merged first, and released together by one last pull request with the version and its three lines: the browser then plays the witness only.
 
 `docs/releases/<version>.md` is for the host. It has three lines, in this order, and nothing else:

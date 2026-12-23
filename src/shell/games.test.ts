@@ -11,7 +11,6 @@ import { prepareCover } from './catalogue/cover';
 import { toCard } from './build/card';
 import { modules, partNames } from './build/modules';
 
-
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
 });

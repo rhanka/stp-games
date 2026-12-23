@@ -11,9 +11,9 @@ const module: GameModule = {
     learning: 'Anticiper, comparer plusieurs coups avant de choisir et tenir compte des intentions de l’autre.',
     rules: [
       'Touche une pièce, puis une case marquée : un point pour avancer, un anneau pour prendre. Tu peux aussi faire glisser la pièce.',
-      'Au clavier : les flèches déplacent le cadre, Entrée choisit, Retour arrière annule le choix.',
+      ['', 'Au clavier : les flèches déplacent le cadre, Entrée choisit, Retour arrière annule le choix.'],
       'En 3D, fais glisser la table ou une case vide pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où, même d’une pièce.',
-      'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.',
+      ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
       'Un roi attaqué est en échec : il faut le protéger tout de suite. S’il ne peut plus l’être, c’est échec et mat.',
       'Roque : touche le roi puis la tour, ou fais glisser le roi sur elle. Le roi avance de deux cases et la tour passe de l’autre côté. Toucher la case d’arrivée du roi marche aussi.',
       'Deux flèches opposées marquent la tour et la case d’arrivée quand le roque est possible. Il faut que ni le roi ni la tour n’aient bougé, qu’aucune pièce ne les sépare, et que ni le roi, ni la case qu’il traverse, ni celle où il arrive ne soient attaqués.',

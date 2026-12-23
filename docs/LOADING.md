@@ -141,13 +141,13 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 109.1 |
+| Page, with its scripts, styles and two fonts | 109.5 |
 | The 3D part | 19.1 |
-| Painted pictures by day, with the 22 boxes | 265.3 |
-| Painted pictures in the evening, with the same boxes | 271.7 |
-| All of them once, with their addresses | 399.6 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.1 |
-| All the games, with these scripts and the 3D part once | 374.5 |
+| Painted pictures by day, with the 23 boxes | 272.3 |
+| Painted pictures in the evening, with the same boxes | 278.8 |
+| All of them once, with their addresses | 406.6 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.5 |
+| All the games, with these scripts and the 3D part once | 389.7 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -158,19 +158,20 @@ The games below are without the 3D part.
 | --- | --- | --- |
 | aligne-4 | 3.7 | 3.5 |
 | asteroides | 24.9 | 23.5 |
+| bond-par-bond | 19.5 | 14.8 |
 | briques | 9.5 | 8.1 |
-| bulles | 21.8 | 21.0 |
+| bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
 | course | 18.8 | 17.4 |
-| dames | 24.9 | 11.3 |
+| dames | 25.2 | 11.4 |
 | demineur | 7.2 | 7.1 |
-| echecs | 30.3 | 16.8 |
+| echecs | 30.7 | 16.8 |
 | envahisseurs | 23.0 | 21.6 |
-| flipper | 29.4, and 13.4 for its part `ile-au-tresor` | 27.3 |
+| flipper | 29.5, and 13.4 for its part `ile-au-tresor` | 27.4 |
 | jardin-des-nombres | 4.5 | 4.4 |
 | labyrinthe | 13.9 | 12.5 |
 | mahjong | 14.8 | 14.1 |
-| mot-mystere | 29.6 | 28.8 |
+| mot-mystere | 29.6 | 28.9 |
 | paires | 5.9 | 5.8 |
 | petit-saut | 52.4, for a limit of 80 | 51.0 |
 | reversi | 5.5 | 5.4 |

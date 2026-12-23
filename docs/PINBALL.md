@@ -394,8 +394,10 @@ from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the low
 flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball keeps 16 sides. At plain nothing
 glows, so the lamps have their full colours there.
 
-The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes only if the renderer itself goes down a
-level, in that very frame: the lights and the size of the picture change there anyway.
+The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes in a round only if the renderer itself goes
+down a level, in that very frame: the lights and the size of the picture change there anyway. The level comes back between two rounds only, and the next round makes the
+models of its own cut. `look.set` names the cut, so the renderer frees those of the other one. High and medium share theirs: only the shadows are drawn again.
+`levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
 
 Treasure Island in its busiest picture, 360 x 640, software rendering on two cores:
 

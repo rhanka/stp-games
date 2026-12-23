@@ -203,9 +203,9 @@ describe('round', () => {
 
   it('replaces the status at the next landing', () => {
     const instance = session();
-    expect(instance.status.value).toBe('Placez la première pièce.');
+    expect(instance.status.value).toBe('Place la première pièce.');
     press(instance, 'primary');
-    expect(instance.status.value).toBe('Formez une ligne ou un groupe de 5.');
+    expect(instance.status.value).toBe('Forme une ligne ou un groupe de 5.');
 
     const cleared = session(well('ldsold..'));
     give(cleared, { ...createPiece(PAIR, 'sun', 'stone'), x: 6 });
@@ -214,7 +214,7 @@ describe('round', () => {
     expect(cleared.state.phase).toBe('fall');
     expect(cleared.status.value).toBe('1 ligne : +80 points.');
     press(cleared, 'primary');
-    expect(cleared.status.value).toBe('Formez une ligne ou un groupe de 5.');
+    expect(cleared.status.value).toBe('Forme une ligne ou un groupe de 5.');
   });
 
   it('keeps every status on one line at 360 px', () => {

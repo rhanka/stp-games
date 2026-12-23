@@ -68,7 +68,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
   const supply = createSupply(ctx.random);
   /** `update` cannot see the renderer, and `render` must not change the timing. Absent outside a browser. */
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const status = signal('Placez la première pièce.');
+  const status = signal('Place la première pièce.');
   const score = signal<number | null>(0);
   const outcome = signal<Outcome | null>(null);
   const state: CascadeState = {
@@ -128,7 +128,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
     const clears = findClears(state.grid);
     if (!clears) {
       // The report of a chain stays on screen until the next landing.
-      if (state.chain === 0) status.value = 'Formez une ligne ou un groupe de 5.';
+      if (state.chain === 0) status.value = 'Forme une ligne ou un groupe de 5.';
       spawn();
       return;
     }
@@ -336,7 +336,7 @@ export function createSession(ctx: GameContext, grid: Grid = emptyGrid()): Casca
         if (state.time >= settleTime(Math.max(...state.falls))) resolve();
       } else if (state.time >= OVER_TIME) {
         const total = score.value ?? 0;
-        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Vous avez ${points(total)}.` };
+        outcome.value = { result: 'finished', score: total, message: `Le puits est plein. Tu as ${points(total)}.` };
       }
     },
     // A new piece, still at the top, that nobody is moving.

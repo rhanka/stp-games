@@ -3,8 +3,8 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Les Neuf Mondes', from: 'D’après Snorri Sturluson, vers 1220',
   steps: {
-    hammer: { name: 'Le marteau de Thor', goal: 'Le troisième flipper est un marteau : les runes !', done: 'Les runes brillent. L’arc-en-ciel se lève.' },
-    rainbow: { name: 'Le pont arc-en-ciel', goal: 'Passe le pont et suis Sleipnir, à huit pattes.', done: 'La mer se soulève : quelque chose s’y retourne…' },
+    hammer: { name: 'Le marteau de Thor', goal: 'Le troisième flipper est un marteau : les runes !', done: 'Les runes brillent. L’arc-en-ciel se lève.' },
+    rainbow: { name: 'Le pont arc-en-ciel', goal: 'Passe le pont et suis Sleipnir, à huit pattes.', done: 'La mer se soulève : quelque chose s’y retourne…' },
     serpent: { name: 'Le serpent du monde', goal: 'Repousse ses anneaux dans la mer.', done: 'Il replonge. L’hiver vient, et un loup avec lui.' },
     ash: { name: 'Le puits sous le frêne', goal: 'Sème le loup, puis bois au puits.' },
   },

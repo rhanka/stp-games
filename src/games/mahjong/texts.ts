@@ -2,6 +2,7 @@
  * Every sentence of the game, in French and in English. The game shows `fr` for now.
  * A status fits on one line at 360 px: MAX_STATUS characters at most, with the longest name in it.
  */
+import type { Words } from '../../core/words';
 import type { Button } from './board';
 import type { LayoutId } from './layouts';
 import type { Digit, Kind, SetId } from './tiles';
@@ -14,7 +15,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { layout: string; tiles: string; view: string };
   layouts: Record<LayoutId, string>;
   sets: Record<SetId, string>;
@@ -55,7 +56,7 @@ export const fr: Texts = {
     'Chaque partie peut être gagnée. S’il ne reste plus de paire, mélange les tuiles ou reviens en arrière, autant que tu veux.',
     'L’indice montre une paire. Quand il la dit sûre, elle mène à la fin.',
     'Avec les images et 24 ou 36 tuiles, chaque dessin n’est là que deux fois : aucun choix ne peut bloquer la partie.',
-    'Au clavier : flèches pour choisir, Entrée pour jouer, Retour arrière pour reposer la tuile ou annuler.',
+    ['', 'Au clavier : flèches pour choisir, Entrée pour jouer, Retour arrière pour reposer la tuile ou annuler.'],
   ],
   options: { layout: 'Plateau', tiles: 'Tuiles', view: 'Vue' },
   layouts: {
@@ -111,7 +112,7 @@ export const en: Texts = {
     'Every game can be won. When no pair is left, shuffle the tiles or go back, as often as you like.',
     'The hint shows a pair. When it calls it safe, it leads to the end.',
     'With the pictures and 24 or 36 tiles, each drawing is there only twice: no choice can block the game.',
-    'On a keyboard: arrows to choose, Enter to play, Backspace to put the tile back or undo.',
+    ['', 'On a keyboard: arrows to choose, Enter to play, Backspace to put the tile back or undo.'],
   ],
   options: { layout: 'Board', tiles: 'Tiles', view: 'View' },
   layouts: {

@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { padAt, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, type Dir, type LevelId, type World } from './rules';
@@ -15,7 +16,10 @@ const meta: GameMeta = {
   summary: 'Guide une luciole dans un jardin de haies : ramasse les lumières et évite les phalènes éveillées.',
   learning: 'S’orienter dans un labyrinthe, garder une direction en tête et reconnaître les habitudes de chacun.',
   rules: [
-    'Glisse le doigt, touche une flèche du bas ou utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
+    [
+      'Glisse le doigt ou touche une flèche du bas : la luciole garde la direction jusqu’au prochain carrefour.',
+      'Utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
+    ],
     'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a deux vagues en Facile, trois en Moyen et en Difficile.',
     'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
     'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi. Mais elle s’ennuie vite : après quelques secondes au-dessus d’une lumière, elle s’envole au loin, et tu peux la ramasser tranquillement.',
@@ -76,7 +80,7 @@ function create(ctx: GameContext): GameInstance {
   const level: LevelId = ctx.options.niveau === 'moyen' || ctx.options.niveau === 'difficile' ? ctx.options.niveau : 'facile';
   const world = createWorld(ctx.random, level);
   const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
-  const status = signal(texts.ready);
+  const status = signal(worded(texts.ready));
   const score = signal(world.score);
   const outcome = signal<Outcome | null>(null);
   const held = new Set<Dir>();
@@ -106,7 +110,7 @@ function create(ctx: GameContext): GameInstance {
       notice = texts.bonusEnd;
       noticeUntil = clock + NOTICE_TIME;
     }
-    if (world.phase === 'ready') status.value = texts.ready;
+    if (world.phase === 'ready') status.value = worded(texts.ready);
     else if (world.phase === 'caught' && world.caughtBy) status.value = texts.caught(texts.mothNames[world.caughtBy]);
     else if (world.phase === 'rest') {
       status.value = world.pending === 'nextWave' ? texts.waveClear : texts.respawn;

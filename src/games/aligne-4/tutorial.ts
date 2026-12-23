@@ -13,14 +13,14 @@ const column = (index: number) => ({ x: index * 48, y: 0, width: 48, height: 344
 
 export const tutorial: TutorialStep[] = [
   {
-    text: 'Touchez une colonne : le jeton tombe tout en bas.',
+    text: 'Touche une colonne : le jeton tombe tout en bas.',
     keys: 'Au clavier : flèches gauche et droite, puis Entrée.',
     start: { options },
     target: column(3),
     action: 'drop',
   },
   {
-    text: 'Quatre jetons alignés gagnent : complétez la ligne.',
+    text: 'Quatre jetons alignés gagnent : complète la ligne.',
     start: { options, prepared: '162635' },
     target: column(4),
     action: 'align',
@@ -32,7 +32,7 @@ export const tutorial: TutorialStep[] = [
     action: 'align',
   },
   {
-    text: 'Les Croix en ont trois : bloquez la colonne.',
+    text: 'Les Croix en ont trois : bloque la colonne.',
     start: { options, prepared: '031353' },
     target: column(3),
     action: 'block',

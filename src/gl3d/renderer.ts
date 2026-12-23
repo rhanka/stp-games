@@ -4,7 +4,7 @@ import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
-import { pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
+import { type Level, pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
 import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part } from './shadows';
@@ -159,7 +159,7 @@ export class SceneRenderer {
   private lights: Record<'key' | 'rim' | 'window', Vec3> = { key: [0, 1, 0], rim: [0, 1, 0], window: [0, 1, 0] };
   private heading = 0;
   private grain: WebGLTexture | null = null;
-  private readonly meter = new QualityMeter();
+  private readonly meter: QualityMeter;
   private readonly clock: WorkClock;
   /** Between the last two frames that were drawn one after the other, or 0. */
   private interval = 0;
@@ -172,6 +172,7 @@ export class SceneRenderer {
   /** The context needs a depth buffer. */
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     this.gl = gl;
+    this.meter = new QualityMeter(undefined, undefined, init.level);
     this.clock = new WorkClock(gl);
     this.scene = new Scene(init);
     this.setup();
@@ -189,9 +190,13 @@ export class SceneRenderer {
     this.scene.free = free;
   }
 
+  get level(): Level {
+    return this.meter.level;
+  }
+
   /** What the device can afford now. */
   get quality(): Quality {
-    return QUALITIES[this.meter.level];
+    return QUALITIES[this.level];
   }
 
   /** Device pixels per CSS pixel that the canvas can have at this size. */
@@ -332,17 +337,29 @@ export class SceneRenderer {
     this.gl.deleteBuffer(elements);
   }
 
+  /** Call it before the first frame of a round, the only one where the quality can go up. Returns true when it has changed. */
+  newRound(): boolean {
+    this.lastDrawn = 0;
+    return this.meter.begin() && this.changeSolid();
+  }
+
+  /** The shaders and the maps of the new level. Returns false for a device that cannot run the lights, whatever the level. */
+  private changeSolid(): boolean {
+    if (this.failure !== undefined) return false;
+    if (this.gl.isContextLost()) return true; // `setup` follows
+    this.releaseSolid();
+    this.setupSolid();
+    this.shown = null;
+    return true;
+  }
+
   /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
   measure(now: number): boolean {
     this.interval = this.lastDrawn > 0 ? now - this.lastDrawn : 0;
     const slower = this.interval > 0 && this.meter.add(this.interval, this.clock.last);
     this.clock.begin(now);
     this.lastDrawn = 0;
-    if (!slower || this.failure !== undefined) return false;
-    this.releaseSolid();
-    this.setupSolid();
-    this.shown = null;
-    return true;
+    return slower && this.changeSolid();
   }
 
   /** Call it once the whole frame is sent, 2D shapes included. */

@@ -159,7 +159,7 @@ it('keeps the same batches and models in ten rounds of one table, and none of th
   expect(models().some((model) => second.includes(model))).toBe(false);
 });
 
-it('draws less only in the frame where the device goes down, and never otherwise', () => {
+it('draws less from the frame where the device goes down, and all of it again once it comes back', () => {
   const { view, step } = open();
   const scene = openScene();
   const count = () => {
@@ -173,6 +173,8 @@ it('draws less only in the frame where the device goes down, and never otherwise
   const light = count();
   expect(light).toBeLessThan(full / 4);
   expect([count(), count()]).toEqual([light, light]);
+  scene.level = 'high';
+  expect([count(), count()]).toEqual([full, full]);
 });
 
 it('keeps the ball brighter or darker than what it rolls on', () => {

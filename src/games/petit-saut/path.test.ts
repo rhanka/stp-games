@@ -150,10 +150,10 @@ describe('an outing', () => {
         advance(game, 0.25);
         const hint = game.hint!.value;
         expect([...hint].length, hint).toBeLessThanOrEqual(HELP_LIMIT);
-        if (/^(Mission réussie|Nouveau)\u00a0: /.test(hint)) told.add(hint);
+        if (/^(Mission réussie|Nouveau) : /.test(hint)) told.add(hint);
       }
       if (!game.outcome.value) game.dispose?.();
-      else expect(game.outcome.value.message).toMatch(/Prochaine étape du chemin\u00a0: [^,]+, encore \d+ empreintes?\.$/);
+      else expect(game.outcome.value.message).toMatch(/Prochaine étape du chemin : [^,]+, encore \d+ empreintes?\.$/);
     }
     expect(told.size).toBeGreaterThanOrEqual(3);
     const { prints, missions, things } = progress.current;
