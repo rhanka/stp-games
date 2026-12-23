@@ -49,6 +49,7 @@ export const ONCE: Record<string, number[]> = {
   'games.spec.ts': [5, 2],
   'learning.spec.ts': [14, 1],
   'ratings.spec.ts': [19, 3, 2, 1, 1],
+  'view.spec.ts': [25], // estimated: not timed in the CI yet
 };
 /** For a new file of shared tests, until its times are written above. */
 export const NEW_SPEC = 30;

@@ -104,6 +104,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
+| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 25 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
@@ -138,7 +139,7 @@ a game has 150 s in each of them, and no film starts in the last three and a hal
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
 3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 20 games take
-4 jobs, the longest one with 328 s of tests, or 525 s on a slow runner.
+5 jobs, the longest one with 293 s of tests, or 469 s on a slow runner.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
 A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.

@@ -34,7 +34,7 @@ test('the costs name real games and real files', () => {
 
 test('the job of the first fixed game runs every file of the game check, and is the only one that counts the shared tests', () => {
   if (!process.env.E2E_GAMES) expect(base.projects?.[0].testMatch).toEqual(checkSpecs);
-  expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts']));
+  expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts', 'view.spec.ts']));
   expect(ids.filter((id) => shapeOf(id).once)).toEqual([FIXED[0]]);
 });
 
