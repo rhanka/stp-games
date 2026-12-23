@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRobot, lookAt } from './bot';
-import { playRound } from './person';
+import { playRound, SLOW_PERSON } from './person';
 import module from './index';
 import { padButton } from './layout';
 import {
@@ -827,6 +827,12 @@ describe('every level, for a person: 0.3 to 0.4 s between decisions, a finger 0.
     },
     120_000,
   );
+
+  // The proof that Facile can be won, whatever the machine: the browser round of play.e2e.ts does not give it.
+  it('facile is won by a slow person too', () => {
+    const rounds = Array.from({ length: 40 }, (_, i) => playRound(i + 1, 'facile', 420, SLOW_PERSON));
+    expect(rounds.filter(({ result }) => result === 'won').length / rounds.length).toBeGreaterThanOrEqual(0.92);
+  }, 60_000);
 });
 
 describe('full rounds through the game interface', () => {
