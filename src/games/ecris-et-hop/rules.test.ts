@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../core/random';
+import { clear, createRound, drop, evidence, type Help, hop, isDone, isWon, makesSense, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
+import { accentOf, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
+
+const LANGS = ['fr', 'en'] as const;
+const LEVELS = ['images', 'libre', 'deux'] as const;
+
+function orders(pieces: readonly string[]): string[][] {
+  const all: string[][] = [];
+  const grow = (word: string[]) => {
+    if (word.length > 0) all.push(word);
+    if (word.length < 3) for (const piece of pieces) if (!word.includes(piece)) grow([...word, piece]);
+  };
+  grow([]);
+  return all;
+}
+
+describe.each(LANGS)('the words in %s', (lang) => {
+  it.each(OBSTACLES)('%s: every order of one to three pieces gives what is listed, and nothing else gives a thing', (obstacle) => {
+    const tray = trayOf(lang, obstacle);
+    const found: Record<string, Set<string>> = { helps: new Set(), appears: new Set(), real: new Set(), rare: new Set() };
+    for (const order of orders([...tray.pieces, tray.extra])) {
+      const { kind, word, thing } = write(lang, tray, order);
+      expect(Boolean(thing)).toBe(kind === 'helps' || kind === 'appears');
+      found[kind]?.add(word);
+    }
+    const plain = (list: readonly string[]) => list.map((word) => thingOf(lang, word.replaceAll('-', ''))!.word).sort();
+    expect([...found.helps].sort()).toEqual(plain(tray.helps));
+    expect([...found.appears].sort()).toEqual(plain(tray.appears));
+    expect([...found.real].sort()).toEqual([...tray.real, ...tray.more].sort());
+    expect([...found.rare].sort()).toEqual([...tray.rare].sort());
+    for (const word of [...tray.helps, ...tray.appears]) for (const part of partsOf(word)) expect(tray.pieces).toContain(part);
+  });
+
+  it('gives two ways at least past each obstacle, seven or eight pieces without a double, and one more', () => {
+    for (const { helps, pieces, extra, more } of TRAYS[lang]) {
+      expect(helps.length).toBeGreaterThanOrEqual(2);
+      expect([7, 8]).toContain(pieces.length);
+      expect(new Set([...pieces, extra]).size).toBe(pieces.length + 1);
+      for (const word of more) expect(orders([...pieces, extra]).some((order) => order.includes(extra) && spells(joined(order), word))).toBe(true);
+    }
+  });
+
+  it('has no tile in capitals, and no accent to add but those of château and râteau', () => {
+    const added = new Set<string>();
+    for (const { pieces, extra, helps, appears } of TRAYS[lang]) {
+      for (const piece of [...pieces, extra]) expect(piece).toMatch(/^[a-zéèêàâôîûç]+$/);
+      // What helps is written exactly, accents included.
+      for (const word of helps) expect(THINGS[lang].map((one) => one.word)).toContain(joined(partsOf(word)));
+      for (const word of appears) if (thingOf(lang, joined(partsOf(word)))!.word !== joined(partsOf(word))) added.add(thingOf(lang, joined(partsOf(word)))!.word);
+    }
+    expect([...added].sort()).toEqual(lang === 'fr' ? ['château', 'râteau'] : []);
+  });
+
+  it('never offers together two pieces that make a rude word', () => {
+    for (const { pieces, extra } of TRAYS[lang]) {
+      const all = [...pieces, extra];
+      expect(all.includes('c') && all.includes('oon')).toBe(false);
+      expect(all.includes('p') && all.includes('orn')).toBe(false);
+      expect(all.includes('ch') && all.includes('ie')).toBe(false);
+    }
+  });
+});
+
+it('draws every thing', () => {
+  const drawn = new Set(LANGS.flatMap((lang) => THINGS[lang].map(({ toy }) => toy)));
+  expect([...drawn].sort()).toEqual([...TOY_NAMES].sort());
+});
+
+describe('write', () => {
+  const river = trayOf('fr', 'riviere');
+  it('adds a missing accent, sees a word read backwards, and knows what is not a word', () => {
+    expect(write('fr', river, ['cha', 'teau'])).toMatchObject({ kind: 'appears', word: 'château', accentAdded: true });
+    expect(write('fr', river, ['ba', 'teau'])).toMatchObject({ kind: 'helps', word: 'bateau', accentAdded: false });
+    expect(write('fr', trayOf('fr', 'mur'), ['é', 'chelle'])).toMatchObject({ kind: 'helps', word: 'échelle', accentAdded: false });
+    expect(write('fr', river, ['teau', 'ba'])).toEqual({ kind: 'backwards', word: 'teauba', text: 'teauba', accentAdded: false });
+    expect(write('fr', river, ['ba', 'peau']).kind).toBe('nothing');
+    expect(write('fr', river, ['peau'])).toMatchObject({ kind: 'real', word: 'peau' });
+    expect(write('en', trayOf('en', 'riviere'), ['b', 'r', 'idge'])).toMatchObject({ kind: 'helps', word: 'bridge' });
+  });
+
+  it('forgives a missing accent, and refuses a wrong one or one out of its place', () => {
+    const wall = trayOf('fr', 'mur');
+    const night = trayOf('fr', 'nuit');
+    expect(write('fr', wall, ['cor', 'de', 'é'])).toMatchObject({ kind: 'nothing', word: 'cordeé' });
+    expect(write('fr', night, ['lam', 'pe', 'é']).kind).toBe('nothing');
+    expect(write('fr', night, ['ne', 'é']).kind).toBe('nothing');
+    expect(write('fr', night, ['toi', 'le', 'é']).kind).toBe('nothing');
+    expect(write('fr', trayOf('fr', 'route'), ['vé', 'au']).kind).toBe('nothing');
+    expect(write('fr', wall, ['de', 'cor'])).toMatchObject({ kind: 'real', word: 'décor', text: 'decor', accentAdded: true });
+    expect([spells('chateau', 'château'), spells('château', 'chateau'), spells('châteaú', 'château'), spells('Château', 'château')]).toEqual([true, false, false, false]);
+    expect([...'éèâçïa'].map(accentOf)).toEqual(['´', '`', '^', '¸', '¨', '']);
+  });
+
+  it('does not read "ca" as "ça", and has no parasol that would not help in the rain', () => {
+    for (const obstacle of ['riviere', 'route'] as const) expect(write('fr', trayOf('fr', obstacle), ['ca'])).toMatchObject({ kind: 'nothing', word: 'ca' });
+    expect([spells('ca', 'ça'), spells('ça', 'ça'), spells('recu', 'reçu')]).toEqual([false, true, false]);
+    expect(write('fr', trayOf('fr', 'pluie'), ['pa', 'ra', 'ton']).kind).toBe('nothing');
+    expect(write('fr', trayOf('fr', 'pluie'), ['cha', 'ton'])).toMatchObject({ kind: 'appears', word: 'chaton' });
+    expect(LANGS.flatMap((lang) => THINGS[lang].map(({ word }) => word))).not.toContain('parasol');
+  });
+
+  it('tells a rare word from the ones that a child knows', () => {
+    expect(write('fr', river, ['ca', 'cha'])).toMatchObject({ kind: 'rare', word: 'cacha' });
+    expect(write('fr', river, ['ra', 'ba', 'cha'])).toMatchObject({ kind: 'rare', word: 'rabâcha', accentAdded: true });
+    // Read backwards, it is not worth an arrow.
+    expect(write('fr', river, ['cha', 'ca']).kind).toBe('nothing');
+    const rare = LANGS.flatMap((lang) => TRAYS[lang].flatMap((tray) => tray.rare));
+    for (const word of ['bâcha', 'rabâcha', 'râpa', 'topa', 'cacha', 'modela', 'corsa', 'pêne', 'para', 'coure']) expect(rare).toContain(word);
+    for (const lang of LANGS) for (const { real, more, rare: apart } of TRAYS[lang]) for (const word of apart) expect([...real, ...more]).not.toContain(word);
+  });
+});
+
+describe('createRound', () => {
+  it.each(LEVELS)('gives at level %s the six obstacles, that can all be passed, and grows', (level) => {
+    for (const lang of LANGS) {
+      for (let seed = 1; seed <= 500; seed++) {
+        const round = createRound(createRandom(seed), level, lang);
+        expect(createRound(createRandom(seed), level, lang)).toEqual(round);
+        expect(new Set(round.trays.map(({ obstacle }) => obstacle)).size).toBe(OBSTACLES.length);
+        expect(wordsOf(round)).toBe(level === 'deux' ? 12 : 11);
+        round.trays.forEach(({ obstacle, pieces, helps }, i) => {
+          expect(new Set(pieces).size).toBe(pieces.length);
+          const whole = trayOf(lang, obstacle).pieces.length;
+          expect(pieces).toHaveLength(level === 'images' ? (i < 2 ? 5 : 6) : level === 'libre' && i < 2 ? 6 : whole);
+          expect(helps.filter((word) => partsOf(word).every((part) => pieces.includes(part))).length).toBeGreaterThanOrEqual(round.snails[i]);
+          // Five pieces at least make a word with the others: none can be set aside without reading.
+          if (seed <= 50) expect(pieces.filter((piece) => makesSense(lang, round.trays[i], pieces, piece)).length).toBeGreaterThanOrEqual(5);
+          if (i > 0) expect(round.snails[i]).toBeGreaterThanOrEqual(round.snails[i - 1]);
+        });
+      }
+    }
+  });
+
+  it('shows with pictures two words that the pieces can make', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const { trays, shown } = createRound(createRandom(seed), 'images', 'fr');
+      shown.forEach((words, i) => {
+        expect(new Set(words).size).toBe(2);
+        for (const word of words) for (const part of partsOf(word)) expect(trays[i].pieces).toContain(part);
+      });
+    }
+  });
+});
+
+const wordOf = (state: State, word: string): State => partsOf(word).reduce((now, part) => pick(now, piecesOf(now).indexOf(part))!, state);
+const river = (level: 'libre' | 'deux' = 'libre', lang: Lang = 'fr'): State =>
+  start({ lang, level, trays: [trayOf(lang, 'riviere'), trayOf(lang, 'mur'), trayOf(lang, 'nuit')], shown: [[], [], []], snails: level === 'deux' ? [2, 2, 2] : [1, 1, 1] });
+
+describe('a round', () => {
+  it('uses a piece once, three at most, and takes any of them back', () => {
+    const one = pick(river(), 0)!;
+    expect(pick(one, 0)).toBeNull();
+    const three = pick(pick(one, 1)!, 2)!;
+    expect(pick(three, 3)).toBeNull();
+    expect(drop(three, 1)!.picked).toEqual([0, 2]);
+    expect(drop(three, 3)).toBeNull();
+    expect(drop(pick(one, 1)!, 1)).toEqual(one);
+    expect(clear(three).picked).toEqual([]);
+    expect(hop(river()).answer.kind).toBe('empty');
+  });
+
+  it('keeps every thing written, once', () => {
+    let state = hop(wordOf(river(), 'cha-teau')).state;
+    expect(state.at).toBe(0);
+    const again = hop(wordOf(state, 'cha-teau'));
+    expect(again.answer.kind).toBe('again');
+    expect(again.state.tries).toBe(1);
+    state = hop(wordOf(again.state, 'ba-teau')).state;
+    expect([state.at, state.here, state.written.map(({ word }) => word)]).toEqual([1, [], ['château', 'bateau']]);
+  });
+
+  it('gives help back after a wrong word: an outline, then the first piece in its place', () => {
+    let state = river();
+    const helps: [Help, number, number][] = [];
+    for (let i = 0; i < 4; i++) {
+      state = hop(clearAll(state, 'ba-peau')).state;
+      helps.push([state.help, outlined(state).length, state.picked.length]);
+    }
+    expect(helps).toEqual([[2, 1, 0], [2, 1, 0], [2, 1, 1], [2, 1, 1]]);
+    expect(piecesOf(state)[state.picked[0]]).toBe('ba');
+    expect(clear(pick(state, 1)!).picked).toEqual(state.picked);
+    state = hop(pick(state, piecesOf(state).indexOf('teau'))!).state;
+    expect([state.at, state.firstTry, state.misses, state.picked]).toEqual([1, 0, 0, []]);
+  });
+
+  it('asks for two different things at level deux, then adds a piece when no help is needed', () => {
+    let state = river('deux');
+    state = hop(wordOf(state, 'ba-teau')).state;
+    expect([state.at, state.passed]).toEqual([0, 1]);
+    expect(hop(wordOf(state, 'ba-teau')).answer.kind).toBe('again');
+    expect(wanted(state)).toBe('ra-deau');
+    state = hop(wordOf(state, 'ra-deau')).state;
+    expect([state.at, state.passed, state.help]).toEqual([1, 0, 0]);
+    expect(piecesOf(state)).toEqual([...trayOf('fr', 'mur').pieces, trayOf('fr', 'mur').extra]);
+    // The tray does not change in front of an obstacle, even when help comes back.
+    const missed = hop(wordOf(state, 'sa-pin')).state;
+    expect(missed.help).toBe(1);
+    expect(piecesOf(missed)).toEqual(piecesOf(state));
+  });
+
+  it('with pictures, thinks no more of what is already there', () => {
+    let state = start({ ...river().round, level: 'images', shown: [['ba-teau', 'ra-deau'], [], []], snails: [2, 1, 1] });
+    expect(outlined(state)).toEqual(['ba-teau', 'ra-deau']);
+    state = hop(wordOf(state, 'ba-teau')).state;
+    expect([state.at, outlined(state), wanted(state)]).toEqual([0, ['ra-deau'], 'ra-deau']);
+  });
+
+  it('gives the star of an obstacle passed without a wrong word, by all its snails, and wins with two of them', () => {
+    const play = (...words: string[]) => words.reduce((now, word) => hop(clearAll(now, word)).state, river('deux'));
+    const stars = (...words: string[]) => play(...words).stars;
+    expect(stars('ba-teau')).toBe(0);
+    expect(stars('ba-teau', 'ra-deau')).toBe(1);
+    // The same word again costs nothing; a thing that does not help, a real word or no word do.
+    expect(stars('ba-teau', 'ba-teau', 'ra-deau')).toBe(1);
+    for (const wrong of ['ca-deau', 'ba-peau', 'teau-ba']) {
+      expect(stars(wrong, 'ba-teau', 'ra-deau')).toBe(0);
+      expect(stars('ba-teau', wrong, 'ra-deau')).toBe(0);
+      expect(stars(wrong, 'ba-teau', 'ra-deau', 'cor-de', 'é-chelle')).toBe(1);
+    }
+    expect([isWon(play('ba-teau', 'ra-deau')), isWon(play('ba-teau', 'ra-deau', 'cor-de', 'é-chelle'))]).toEqual([false, true]);
+  });
+
+  it('costs nothing the first time for one piece that is a word, then as any wrong word', () => {
+    const first = hop(wordOf(river(), 'peau'));
+    expect(first.answer.kind).toBe('alone');
+    // Nothing else has changed: the piece is still there, for another one to be joined to it.
+    expect(first.state).toEqual({ ...wordOf(river(), 'peau'), told: true });
+    const joinedTo = hop(pick(pick({ ...first.state, picked: [] }, 0)!, 1)!);
+    expect([joinedTo.answer.kind, joinedTo.state.stars, joinedTo.state.told]).toEqual(['helps', 1, true]);
+    const second = hop(first.state);
+    expect([second.answer.kind, second.state.wrong, second.state.help, second.state.tries]).toEqual(['real', true, 2, 1]);
+    // A piece that is no word is read again, as before.
+    const nothing = hop(wordOf(river(), 'ba'));
+    expect([nothing.answer.kind, nothing.state.wrong, nothing.state.told]).toEqual(['nothing', true, false]);
+  });
+
+  it('never takes help below 1 with one snail, and ends', () => {
+    let state = river();
+    while (!isDone(state)) state = hop(wordOf(state, wanted(state))).state;
+    expect([state.help, state.firstTry, state.served, piecesOf(state).length]).toEqual([1, 3, 3, 7]);
+    expect(evidence(state)).toHaveLength(4);
+    expect(evidence(state)[0]).toEqual({ skill: 'skill_read_syllables', tries: 3, firstTry: 3, help: 1 });
+    expect(pick(state, 0)).toBeNull();
+  });
+});
+
+/** Writes a word whatever is already in place. */
+function clearAll(state: State, word: string): State {
+  return wordOf({ ...state, picked: [] }, word);
+}

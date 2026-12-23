@@ -14,6 +14,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   'jardin-des-nombres': 'horloge',
   labyrinthe: 'horloge',
   'dix-par-boite': 'horloge',
+  'ecris-et-hop': 'horloge',
   // The calm of cards by the fire.
   solitaire: 'coin-du-feu',
   paires: 'coin-du-feu',
