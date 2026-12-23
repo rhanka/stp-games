@@ -9,10 +9,10 @@ import { approach } from '../../gl3d/camera';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { cardRect, firstStone, inside, RESTART, stoneAt, stoneX, UNDO, VIEW, VISIBLE } from './layout';
 import {
-  BANDS, cardsLeft, createRound, type Crossing, hasMissed, hop, isCrossed, type Level, type Round, roundOf, startCrossing, undo,
+  BANDS, berriesLeft, cardsLeft, createRound, type Crossing, hasMissed, hop, isCrossed, type Level, type Round, roundOf, startCrossing, undo,
 } from './rules';
 import { texts } from './texts';
-import { createShown, render2d, renderOver, type Target } from './view';
+import { createShown, render2d, renderOver, showsBerry, showsNumber, type Target } from './view';
 import { createView3D } from './view3d';
 
 export const HOP_TIME = 0.24;
@@ -85,7 +85,9 @@ function create(ctx: GameContext): GameInstance {
   shown.frogAt = round.state.at;
   shown.scroll = shown.base = firstStone(round.state.at, round.state.crossing.length);
 
-  const status = signal(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : level === 'a' ? texts.start : texts.plan);
+  // A step of the tutorial can start with every berry eaten: there is then no berry to count to.
+  const plans = level !== 'a' && berriesLeft(round.state).length > 0;
+  const status = signal(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : plans ? texts.plan : texts.start);
   const outcome = signal<Outcome | null>(null);
   const score = signal(0);
 
@@ -160,10 +162,13 @@ function create(ctx: GameContext): GameInstance {
       shown.sparkStone = state.at;
     }
     if (isCrossed(state)) finishCrossing();
-    else if (hasMissed(state)) {
-      shown.called = true;
-      status.value = texts.missed(state.crossing.berries.length - state.eaten.length);
-    }
+    else callBack();
+  };
+
+  /** Calls "go back" as long as a berry is out of reach, after a hop as after a step back. */
+  const callBack = () => {
+    shown.called = hasMissed(round.state);
+    if (shown.called) status.value = texts.missed(berriesLeft(round.state).length);
   };
 
   const count = (exact: boolean) => {
@@ -263,7 +268,6 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const goBack = (all: boolean) => {
-    shown.called = false;
     shown.mark = 'none';
     const midway = shown.steps > 0;
     if (all) round.state = startCrossing(round.state.crossing, round.state.help, round.state.streak);
@@ -273,6 +277,7 @@ function create(ctx: GameContext): GameInstance {
     release();
     if (at !== shown.frogAt) travel([at], BACK_TIME, () => {});
     status.value = shown.path.length > 0 && duration > 0 ? texts.undone(at) : texts.start;
+    callBack();
   };
 
   const act = (target: Target) => {
@@ -344,6 +349,20 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
+  /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = () => {
+    const [kind, value] = (shown.focus ?? '').split(':');
+    const place = Number(value);
+    if (kind === 'card') {
+      const cards = left();
+      // Its place too: two cards can have the same number, and a status that stays the same is not read again.
+      if (cards.includes(place)) status.value = texts.atCard(hand()[place], cards.indexOf(place) + 1, cards.length);
+    } else if (kind === 'stone') {
+      const holds = place === round.state.at + shown.steps ? 'frog' : showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
+      status.value = texts.atStone(place, showsNumber(shown, place), holds);
+    } else if (kind === 'undo' || kind === 'restart') status.value = texts.atButton(texts[kind]);
+  };
+
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action' || event.phase === 'down') shown.handShows = false;
@@ -364,7 +383,10 @@ function create(ctx: GameContext): GameInstance {
           release();
           status.value = texts.start;
         } else goBack(false);
-      } else moveFocus(event.action);
+      } else {
+        moveFocus(event.action);
+        tellFocus();
+      }
       return;
     }
     if (event.phase === 'down') {

@@ -22,12 +22,19 @@ export interface Texts {
   crossing: (index: number, total: number) => string;
   /** The first message of a round where the order of the cards is to be thought of. */
   plan: string;
+  /** What the arrows of the keyboard point at: a card, by its hops and its place among those left. */
+  atCard: (hops: number, place: number, total: number) => string;
+  /** A stone without its number is told from the last brass one, as it is seen: its number is what the player looks for. */
+  atStone: (stone: number, numbered: boolean, holds: 'frog' | 'berry' | 'flag' | 'nothing') => string;
+  atButton: (name: string) => string;
   undo: string;
   restart: string;
   won: (crossings: number) => string;
   tutorial: readonly string[];
   tutorialKeys: readonly string[];
 }
+
+const after = (stone: number) => [stone % 5, stone - (stone % 5)] as const;
 
 export const fr: Texts = {
   title: 'Bond par bond',
@@ -59,6 +66,16 @@ export const fr: Texts = {
   undone: (stone) => `Retour sur ${stone}.`,
   crossing: (index, total) => `Traversée ${index} sur ${total}.`,
   plan: 'Combien de cailloux jusqu’à la baie ?',
+  atCard: (hops, place, total) => {
+    const count = Math.abs(hops);
+    return `${count} ${count > 1 ? 'bonds' : 'bond'}${hops < 0 ? ' en arrière' : ''}, carte ${place} sur ${total}.`;
+  },
+  atStone: (stone, numbered, holds) => {
+    const [more, brass] = after(stone);
+    const name = stone === 0 ? 'La rive' : numbered ? `Caillou ${stone}` : `${more} ${more > 1 ? 'cailloux' : 'caillou'} après le ${brass}`;
+    return `${name}${{ frog: ', la rainette', berry: ', une baie', flag: ', le drapeau', nothing: '' }[holds]}.`;
+  },
+  atButton: (name) => `Bouton ${name}.`,
   undo: 'Annuler',
   restart: 'Recommencer',
   won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
@@ -104,6 +121,16 @@ export const en: Texts = {
   undone: (stone) => `Back on ${stone}.`,
   crossing: (index, total) => `Crossing ${index} of ${total}.`,
   plan: 'How many stones to the berry?',
+  atCard: (hops, place, total) => {
+    const count = Math.abs(hops);
+    return `${count} ${count > 1 ? 'hops' : 'hop'}${hops < 0 ? ' back' : ''}, card ${place} of ${total}.`;
+  },
+  atStone: (stone, numbered, holds) => {
+    const [more, brass] = after(stone);
+    const name = stone === 0 ? 'The bank' : numbered ? `Stone ${stone}` : `${more} ${more > 1 ? 'stones' : 'stone'} after ${brass}`;
+    return `${name}${{ frog: ', the frog', berry: ', a berry', flag: ', the flag', nothing: '' }[holds]}.`;
+  },
+  atButton: (name) => `${name} button.`,
   undo: 'Undo',
   restart: 'Start again',
   won: (crossings) => `${['Three', 'Four', 'Five'][crossings - 3]} crossings! You can count on from any number.`,
