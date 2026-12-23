@@ -172,7 +172,8 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
 }
 
 /**
- * What a game shows only once a round has begun, by `<game>, later`: src/games/<id>/later.ts. By `<game>, texts later`, what its story tells then, in
+ * What a game shows only once a round has begun, by `<game>, later`: src/games/<id>/later.ts. By `<game>, gestures later`, those of an escape game that its first places do not
+ * need: laterGestures.ts. By `<game>, texts later`, what its story tells then, in
  * each language. The page asks for it with the game and waits for
  * the game alone. It is kept offline with the app from the start. The build stops when the game already has it, or when it holds another game.
  */
@@ -182,17 +183,19 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
   for (const id of ids) {
     const texts = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}&rest`));
     if (texts.length) found.set(`${id}, texts later`, texts);
-    const start = startOf(bundle, `${id}/later`);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
-    if (!start) {
-      if (Object.values(bundle).some(({ moduleIds = [] }) => moduleIds.some((path) => isGame(path, `${id}/later`)))) throw new Error(`What ${id} shows later has no file of its own in the build`);
-      continue;
+    for (const [file, name] of [['later', 'later'], ['laterGestures', 'gestures later']]) {
+      const start = startOf(bundle, `${id}/${file}`);
+      if (!start) {
+        if (Object.values(bundle).some(({ moduleIds = [] }) => moduleIds.some((path) => isGame(path, `${id}/${file}`)))) throw new Error(`What ${id} shows later has no file of its own in the build`);
+        continue;
+      }
+      if (own.has(start) || core.has(start)) throw new Error(`What ${id} shows later is loaded from the start`);
+      const files = [...reach(bundle, [start], true, new Set([...core, ...own]))];
+      const other = files.flatMap((path) => gamesIn(bundle[path])).find((inside) => inside !== id);
+      if (other) throw new Error(`The game ${id} loads the code of the game ${other} later`);
+      found.set(`${id}, ${name}`, files);
     }
-    if (own.has(start) || core.has(start)) throw new Error(`What ${id} shows later is loaded from the start`);
-    const files = [...reach(bundle, [start], true, new Set([...core, ...own]))];
-    const other = files.flatMap((path) => gamesIn(bundle[path])).find((inside) => inside !== id);
-    if (other) throw new Error(`The game ${id} loads the code of the game ${other} later`);
-    found.set(`${id}, later`, files);
   }
   return found;
 }

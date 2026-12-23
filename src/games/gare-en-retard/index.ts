@@ -11,4 +11,4 @@ const learning = {
   en: 'Linking details that seem unrelated, doubting what looked certain, finding your way on a plan and reasoning by elimination.',
 };
 
-export default narrativeGame({ meta: { id: 'gare-en-retard', learning: learning[language] }, scenario, pictures, gestures, icons, cover: [], box });
+export default narrativeGame({ meta: { id: 'gare-en-retard', learning: learning[language] }, scenario, pictures, gestures, hasMoreGestures: true, icons, cover: [], box });

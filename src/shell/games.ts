@@ -12,15 +12,18 @@ const storyLoadersInEnglish = import.meta.glob('../games/*/scenario.json', { que
 const restLoaders = import.meta.glob('../games/*/scenario.json', { query: '?language=fr&rest', import: 'default' });
 const restLoadersInEnglish = import.meta.glob('../games/*/scenario.json', { query: '?language=en&rest', import: 'default' });
 const laterLoaders = import.meta.glob('../games/*/later.ts', { import: 'default' });
+const gestureLoaders = import.meta.glob('../games/*/laterGestures.ts', { import: 'default' });
 /** What games show only once a round has begun, on its way or in memory, by game. */
 const laters = new Map<string, Promise<unknown>>();
 function loadLater(id: string): Promise<unknown> {
   const story = `../games/${id}/scenario.json`;
-  // The end of the story comes with it, for a game that leaves it out: src/shell/build/stories.ts.
+  // With the end of the story, for a game that leaves it out (src/shell/build/stories.ts), and the gestures of that end: src/narrative/game.ts.
   const load = async () => {
     const isCut = restLoaders[story] && toldOf<{ play?: { cut?: string[] } }>(`${id}/scenario`).play?.cut;
-    const [later, rest] = await Promise.all([insist(laterLoaders[`../games/${id}/later.ts`]), isCut && insist((language === 'en' ? restLoadersInEnglish : restLoaders)[story])]);
+    const gestures = gestureLoaders[`../games/${id}/laterGestures.ts`];
+    const [later, more, rest] = await Promise.all([insist(laterLoaders[`../games/${id}/later.ts`]), gestures && insist(gestures), isCut && insist((language === 'en' ? restLoadersInEnglish : restLoaders)[story])]);
     if (rest) tell(`${id}/rest`, rest);
+    if (more) tell(`${id}/gestures`, more);
     return later;
   };
   const coming = laters.get(id) ?? load();

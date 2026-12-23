@@ -231,6 +231,8 @@ The page loads a story in one language. The first file holds the engine, the fir
 asked for while the round goes, kept offline with the app, and has the limit of a part, 15 kB for each file.
 
 - `src/games/<id>/later.ts` exports by default pictures that the round can do without for a moment. The texts say all that they show.
+- `src/games/<id>/laterGestures.ts`, beside it and with `hasMoreGestures`, exports by default the gestures and the controls of the places further on. Until they come, a question has the plain control, and
+  a gesture in the picture is told in words.
 - With `play.page`, the build cuts the story at the step that leads to the first page (`cutStory` in `src/shell/build/stories.ts`). The texts that nobody can read
   before that step are in a second file. If it is not there in time, the round and its clock wait, and the page says so.
 

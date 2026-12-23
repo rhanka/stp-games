@@ -12,7 +12,7 @@ const ids = ['a-sa-place', 'aligne-4', 'asteroides', 'briques', 'cascade', 'pair
 const project: Record<string, string> = {
   'index.html': '<script src="./src/main.tsx"></script>',
   'src/main.tsx': "import './core/input'; import { games } from './shell/games';",
-  'src/shell/games.ts': "import.meta.glob(['../games/*/index.ts', '../games/*/parts/*.ts', '../games/*/later.ts', '../games/*/scenario.json']);",
+  'src/shell/games.ts': "import.meta.glob(['../games/*/index.ts', '../games/*/parts/*.ts', '../games/*/later.ts', '../games/*/laterGestures.ts', '../games/*/scenario.json']);",
   'src/core/input.ts': '', 'src/gl/wood.ts': '', 'src/gl3d/cards.ts': "import type { Mark } from './types';", 'src/gl3d/types.ts': '', 'src/gl/color.ts': '', 'src/core/spare.ts': '',
   'vite.config.ts': "import './src/pwa/plugin.ts'; const include = ['src/**/*.test.ts'];", 'src/pwa/plugin.ts': "readFile(`${root}/src/pwa/sw.js`)", 'src/pwa/sw.js': '',
   'playwright.config.ts': '', 'playwright.visual.config.ts': '',

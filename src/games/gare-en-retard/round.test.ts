@@ -1,5 +1,6 @@
 // The whole story on the table of the engine, each gesture included. The buttons of the page: src/narrative/game.test.ts and play.e2e.ts.
 import { expect, it } from 'vitest';
+import { tell } from '../../core/i18n';
 import type { Scenario } from '../../narrative/format';
 import { createRound, fill, type Title } from '../../narrative/game';
 import type { Throwing } from '../../narrative/gestures/throw';
@@ -7,6 +8,7 @@ import { act, begin, offers, places, type Play, sceneOf, truths } from '../../na
 import { cutStory, storyInOneLanguage } from '../../shell/build/stories';
 import { gestures } from './gestures';
 import later from './later';
+import more from './laterGestures';
 import { icons, pictures } from './pictures';
 import data from './scenario.json';
 
@@ -14,7 +16,8 @@ const scenario = data as unknown as Scenario;
 const code = JSON.stringify(data);
 
 it('goes from the waiting room to the last door, with what the hand does', async () => {
-  const title: Title = { meta: { id: 'gare-en-retard', learning: '' }, scenario, pictures, gestures, icons };
+  tell('gare-en-retard/gestures', more);
+  const title: Title = { meta: { id: 'gare-en-retard', learning: '' }, scenario, pictures, gestures, hasMoreGestures: true, icons };
   const round = createRound(title, { random: Math.random, options: { chrono: 'oui' }, later: async () => later } as never);
   await Promise.resolve();
   const { table } = round;

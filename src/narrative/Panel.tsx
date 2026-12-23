@@ -354,6 +354,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const { play: { value: play }, said: { value: { kind, paragraphs, penalty } }, drafts, scenario } = table;
   const move = scenario.play?.moves?.[step.id];
   const control = controlOf(ask, move);
+  void table.lacks.value; // a control can come with the later pictures; until then, the plain one does the same
   const Control = (control && table.gestures[control]) || Slots;
   const [answer, setAnswer] = useState<Answer>(() => drafts.get(step.id) ?? firstOf());
   const [tried, setTried] = useState(false);

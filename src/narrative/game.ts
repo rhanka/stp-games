@@ -19,6 +19,8 @@ export interface Title {
   pictures: Readonly<Record<string, Picture>>;
   /** Those that its story needs, one import for each: no title carries the others. src/narrative/testingPictures.ts answers for the list. */
   gestures: Gestures;
+  /** Others come with later.ts, from laterGestures.ts. */
+  hasMoreGestures?: true;
   /** Drawings of the things and of the options, by id: the paths of a 24 x 24 icon. */
   icons?: Readonly<Record<string, string>>;
   /** The colours of its glass and of its lamp, over those of narrative.css: `--n-solid`, `--n-lamp`. */
@@ -123,12 +125,16 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const found = signal<readonly number[]>([]);
   const pause = signal(play.peek().pause);
   const pictures = { ...title.pictures };
+  const gestures = { ...title.gestures };
   const later = signal<false | 'coming' | 'failed'>(false);
   const bring = async () => {
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
       if (cut) fill(scenario, toldOf(`${title.meta.id}/rest`));
+      if (title.hasMoreGestures) Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
+      const open = sheet.peek();
+      if (open?.kind === 'gesture') prepare(open.gesture);
       later.value = false;
     } catch {
       later.value = 'failed';
@@ -138,7 +144,9 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const waits = computed(() => (later.value !== false && cut?.some((id) => truths(play.value).has(id)) ? later.value : false));
   const lacks = computed(() => {
     const key = pictureKey();
-    return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
+    const open = sheet.value;
+    const isMissing = open?.kind === 'gesture' && open.gesture.kind === 'search' && !playing;
+    return later.value !== false && (isMissing || (key !== undefined && !pictures[key])) ? later.value : false;
   });
   const focus = signal<string | null>(null);
   const shares: Table['frame'] = signal(null);
@@ -193,10 +201,15 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const say = (kind: Said['kind'], text?: string) => {
     said.value = { kind, paragraphs: text === undefined ? [] : [{ fr: text, en: text }], gained: [], penalty: 0, turn: said.peek().turn + 1 };
   };
+  /** The gesture of the picture, if its file is there. */
+  const prepare = (gesture: Gesture) => {
+    if (gesture.kind === 'search') playing ??= gestures[gesture.how ?? 'light']?.(table, gesture);
+  };
   const openGesture = (step: Step, things: readonly string[] | null) => {
     const gesture = gestureOf(scenario, step)!;
     found.value = [];
-    playing = gesture.kind === 'search' ? title.gestures[gesture.how ?? 'light']?.(table, gesture) : undefined;
+    playing = undefined;
+    prepare(gesture);
     sheet.value = { kind: 'gesture', step, gesture, things };
   };
   const pictureKey = () => {
@@ -205,7 +218,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures: title.gestures, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
+    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
