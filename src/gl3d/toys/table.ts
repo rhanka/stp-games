@@ -98,7 +98,7 @@ export function settingOf(camera: TableCamera, width: number, top: number, back:
 }
 
 /** The table from side to side of the screen and down to its foot, whatever the screen, with the lamp, the books and the cup of the house at its far side. */
-export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pick<Setting, 'top' | 'back'>): void {
+export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back, lampOnly }: Pick<Setting, 'top' | 'back' | 'lampOnly'>): void {
   const { free } = r3;
   const far = -back - BEHIND;
   const near = Math.min(camera.distance * 0.7, Math.max(4, camera.groundAt(Math.max(r3.height, free.y + free.height) + BEYOND, top)));
@@ -116,7 +116,7 @@ export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pi
   }
   r3.material('satin');
   r3.translate(0, top, 0);
-  drawThings(r3, back);
+  drawThings(r3, back, lampOnly);
   r3.pop();
 }
 

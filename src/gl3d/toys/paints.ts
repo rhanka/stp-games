@@ -76,7 +76,7 @@ export interface Room {
 export const TABLE_LIGHT: Vec3 = [-0.55, 1, -0.42];
 
 /** The table that the scene of a game shows: its camera, the height of its top, and how far behind the origin the things of the room begin. */
-export interface Setting { camera: Camera; width: number; top: number; back: number; /** Of the far edge on the screen. */ horizon: number }
+export interface Setting { camera: Camera; width: number; top: number; back: number; /** Of the far edge on the screen. */ horizon: number; /** Without the books and the cup, where the game has something of its own. */ lampOnly?: boolean }
 
 function lookOf(theme: Theme, setting: Setting | undefined): SceneLook {
   if (!setting) return {};

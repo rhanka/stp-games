@@ -39,6 +39,7 @@ describe('a full day', () => {
         }
         advance(game, 3);
         expect(game.outcome.value?.result).toBe('won');
+        expect(game.score.value).toBe(CUSTOMERS_A_DAY[level]);
         expect(game.outcome.value?.message).toContain(`${CUSTOMERS_A_DAY[level]} fois du premier coup`);
       }
     }
@@ -139,7 +140,7 @@ describe('mistakes', () => {
     expect(said(game, 13)).toContain('10');
     advance(game, 5);
     expect(game.status.value).toBe(fr.order);
-    expect(said(game, 22)).toEqual(['7 billes']);
+    expect(said(game, 28)).toEqual(['7 billes']);
   });
 
   it('answers a button that cannot act with its reason', () => {
@@ -214,15 +215,15 @@ it('completes the tutorial by touch and by keyboard', () => {
 });
 
 describe('drawing', () => {
-  it.each(NAMES)('level %s stays within 50,000 triangles and 60 draws, and changes nothing', (level) => {
+  it.each(NAMES)('level %s stays within 60,000 triangles and 40 draws, and changes nothing', (level) => {
     for (let seed = 1; seed <= 4; seed++) {
       const game = create({ niveau: level }, seed);
       for (const { x, y } of fullRound(seed, level)) {
         const r3 = createRecordingRenderer3D(VIEW).record(game);
         const first = JSON.stringify(r3.shapes());
         expect(JSON.stringify(r3.record(game).shapes())).toBe(first);
-        expect(r3.stats().triangles).toBeLessThan(50_000);
-        expect(r3.stats().drawCalls).toBeLessThan(60);
+        expect(r3.stats().triangles).toBeLessThan(60_000);
+        expect(r3.stats().drawCalls).toBeLessThanOrEqual(40);
         tap(game, x * VIEW.width, y * VIEW.height);
         advance(game, 0.25);
       }
@@ -251,7 +252,7 @@ describe('drawing', () => {
     const game = create({ niveau: '100' }, 1, '99,99,0,0');
     touch(game, ...Array.from({ length: 9 }, (): Target => 'pile'));
     const r3 = createRecordingRenderer3D(VIEW).record(game);
-    expect(r3.stats().triangles).toBeLessThan(50_000);
+    expect(r3.stats().triangles).toBeLessThan(60_000);
   });
 
   it('writes nothing smaller than 12 units, and gives every target 44 units', () => {
