@@ -1,6 +1,6 @@
 import './loading.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { applyUpdate, lookNow, updateReady } from '../../pwa/update';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { applyUpdate, lookNow, stayHere, updateReady } from '../../pwa/update';
 import type { GameCard } from '../catalogue/card';
 import { GameTags } from '../catalogue/GameTags';
 import { Button } from '../components';
@@ -37,6 +37,11 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
 
   // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
   useSettle(opening.phase === 'open' ? null : opening.phase);
+
+  // The connection can come back, and the game open, after the player has asked for a reload.
+  useLayoutEffect(() => {
+    if (opening.phase === 'open') stayHere();
+  }, [opening.phase]);
 
   if (opening.phase === 'open') return <GamePage module={opening.module} games={games} takeFocus={asked.current} />;
   const ask = () => {
@@ -100,10 +105,15 @@ function Progress({ id, waiting, online, onAsk }: { id: string; waiting: boolean
 /** Another version is needed, or a new start. The browser is asked for the new version at once. */
 function Reload({ message }: { message: string }) {
   useEffect(lookNow, []);
+  // The new version can take over long after the press: the player may be in a round by then.
+  const onScreen = useRef(true);
+  useLayoutEffect(() => () => {
+    onScreen.current = false;
+  }, []);
   return (
     <>
       <p class="notice" role="alert">{message}</p>
-      <Button tone="primary" onClick={() => applyUpdate(() => true)}>{updateReady.value ? texts.update : texts.reload}</Button>
+      <Button tone="primary" onClick={() => applyUpdate(() => onScreen.current)}>{updateReady.value ? texts.update : texts.reload}</Button>
     </>
   );
 }

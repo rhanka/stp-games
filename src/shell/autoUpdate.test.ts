@@ -76,7 +76,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     querySelector: (selector: string) => (page.open !== null && selector.includes(page.open) ? {} : null),
   });
   const location = { hash, reload: vi.fn() };
-  const globals = { window: Object.assign(new EventTarget(), { scrollY: 0 }), document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
+  const globals = { window: Object.assign(new EventTarget(), { scrollY: 0, stop: vi.fn() }), document: page, location, sessionStorage: store, navigator: { serviceWorker: { register: async () => site } } };
   /** Gives the globals to this tab, then runs. Two tabs never run in the same turn here. */
   const enter = async (run: () => void = () => {}) => {
     for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
@@ -97,7 +97,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
     keepUpToDate();
   });
   const show = () => enter(() => page.dispatchEvent(new Event('visibilitychange')));
-  return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload };
+  return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload, window: globals.window };
 }
 
 it('reloads once when the page starts with a waiting version', async () => {
@@ -150,6 +150,22 @@ it('does not reload when a game is opened while the version takes over, then rel
   await tab.go('#/jeu/dames');
   await tab.go('#/');
   expect(tab.reload).toHaveBeenCalledOnce();
+});
+
+it('gives the reload up when a game is opened before the page goes, then reloads at the return', async () => {
+  const site = new Site();
+  const tab = await openTab(site);
+  await tab.enter(() => site.download('v2'));
+  expect(tab.reload).toHaveBeenCalledOnce();
+  expect(tab.window.stop).not.toHaveBeenCalled();
+  // The new page is slow to come: this one still answers, and a round would be lost with it.
+  await tab.go('#/jeu/dames');
+  await tab.enter(() => tab.window.dispatchEvent(new Event('hashchange')));
+  expect(tab.window.stop).toHaveBeenCalledOnce();
+  await tab.show();
+  expect(tab.reload).toHaveBeenCalledOnce();
+  await tab.go('#/');
+  expect(tab.reload).toHaveBeenCalledTimes(2);
 });
 
 it('waits while a field, a search, a dialog or a section is in use, then a little after the last gesture', async () => {
