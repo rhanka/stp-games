@@ -106,7 +106,7 @@ export class GLRenderer implements Renderer {
   top = 0;
   /** What the last `resize` was given. */
   private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas] | null = null;
-  /** Nothing but 2D is shown: the canvas has all its pixels, whatever the scene can afford. */
+  /** Nothing but 2D is shown, beside a scene that can have too few pixels for texts: the canvas has them all. */
   private flat = false;
   /** A recorded scene that waits for the first 2D shapes: when both are those of the last frame, nothing is drawn. */
   private waiting = false;
@@ -200,7 +200,7 @@ export class GLRenderer implements Renderer {
     const { gl, scene } = this;
     if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
-    if (scene && this.flat === solid) {
+    if (scene?.coarse && this.flat === solid) {
       this.flat = !solid;
       if (this.fitted) this.resize(...this.fitted);
     }

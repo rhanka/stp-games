@@ -126,6 +126,8 @@ export type Recorded = Pick<Scene, 'batches' | 'camera' | 'look' | 'theme'>;
 export class SceneRenderer {
   protected readonly gl: WebGL2RenderingContext;
   protected readonly scene: Scene;
+  /** Its canvas can have less than one pixel for one of the page: too few for a 2D view. */
+  readonly coarse: boolean = false;
   /** Why the lights cannot be shown on this device: the scene is then drawn with the simple rendering. */
   failure: unknown;
   protected solid!: Program;

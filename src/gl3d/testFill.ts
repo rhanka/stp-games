@@ -27,8 +27,10 @@ export interface Fill {
   readonly touched: number;
 }
 
-/** `kept`: batches that a still picture holds. They hide what is behind them, and are not counted. `cell`: CSS pixels for one point of the count. */
-export function fillOf(scene: Scene, screen: Screen, kept: (batch: Batch) => boolean = () => false, cell = 4): Fill {
+/**
+ * `kept`: batches that a still picture holds. They hide what is behind them, and are not counted. `cell`: CSS pixels for one point of the count. `back`:
+ * how far the still picture puts its depth back, see fluid.ts. */
+export function fillOf(scene: Scene, screen: Screen, kept: (batch: Batch) => boolean = () => false, cell = 4, back = { slope: 0, most: 0 }): Fill {
   const wide = Math.round(screen.width / cell);
   const high = Math.round(screen.height / cell);
   const [eye] = scene.camera!.views;
@@ -41,7 +43,21 @@ export function fillOf(scene: Scene, screen: Screen, kept: (batch: Batch) => boo
   const count = { solid: 0, glass: 0, discs: 0 };
   const p = [0, 1, 2].map(() => [0, 0, 0]);
 
-  for (const pass of [true, false]) for (const batch of scene.batches) {
+  /** As the shader does it, in squares of 2 x 2 points. The depth goes from -1 to 1 here, twice as far as there. */
+  const goBack = () => {
+    const was = depth.slice();
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const at = y * wide + x;
+      const change = Math.abs(was[at] - (was[y * wide + (x ^ 1)] ?? 1)) + Math.abs(was[at] - (was[(y ^ 1) * wide + x] ?? 1));
+      depth[at] = was[at] + Math.min(back.slope * change, 2 * back.most);
+    }
+  };
+
+  for (const pass of [true, false]) for (const batch of [...scene.batches, null]) {
+    if (!batch) {
+      if (pass && back.most > 0) goBack();
+      continue;
+    }
     if (batch.count === 0 || kept(batch) !== pass) continue;
     const { shape, translucent, model, data } = batch;
     const kind = shape === 'shadow' ? 'discs' : translucent ? 'glass' : 'solid';

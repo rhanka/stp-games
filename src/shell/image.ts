@@ -1,8 +1,8 @@
-// The pictures that the player has chosen for the games in 3D. It stays on this device: one entry, no network.
+// The pictures that the player has chosen for each game in 3D: the others keep theirs. It stays on this device: one entry for a game, no network.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import type { ImageChoice } from '../gl3d/quality';
 
-export const STORAGE_KEY = 'stp-games.image';
+export const keyOf = (game: string) => `stp-games.image.${game}`;
 export const CHOICES: readonly ImageChoice[] = ['auto', 'belle', 'fluide'];
 
 export interface ImageStore {
@@ -11,10 +11,11 @@ export interface ImageStore {
 }
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, the choice lasts for the visit. */
-export function createImageStore(storage: () => Storage): ImageStore {
+export function createImageStore(game: string, storage: () => Storage): ImageStore {
+  const key = keyOf(game);
   const read = () => {
     try {
-      return storage().getItem(STORAGE_KEY);
+      return storage().getItem(key);
     } catch {
       return null;
     }
@@ -26,7 +27,7 @@ export function createImageStore(storage: () => Storage): ImageStore {
     choose(next) {
       choice.value = next;
       try {
-        storage().setItem(STORAGE_KEY, next);
+        storage().setItem(key, next);
       } catch {
         // Kept for the visit only.
       }
@@ -34,7 +35,13 @@ export function createImageStore(storage: () => Storage): ImageStore {
   };
 }
 
-export const image = createImageStore(() => window.localStorage);
+const stores = new Map<string, ImageStore>();
+
+export function imageOf(game: string): ImageStore {
+  const known = stores.get(game) ?? createImageStore(game, () => window.localStorage);
+  stores.set(game, known);
+  return known;
+}
 
 /** Every text of this choice, in French and in English. The shell uses `fr` for now. image.test.ts compares both. */
 export const fr = { title: 'Image', auto: 'Auto', belle: 'Belle', fluide: 'Fluide' };

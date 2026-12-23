@@ -30,6 +30,11 @@ const IDLE = 300;
 const SAMPLES = 4;
 /** A lamp that changes less than this share is not worth a new picture. */
 const FAINT = 0.12;
+/**
+ * The depth of the still picture goes back a little, or what lies on the floor would go in and out of it when the picture has few pixels: as far as
+ * the depth changes over `slope` pixels, and `most` at most. More than that, and the edge of a wall would let the ball through.
+ */
+export const BACK = { slope: 0.75, most: 0.0006 };
 /** Texture units: 0 is the 2D one, 1 to 3 belong to the lights. */
 const UNIT = 4;
 
@@ -114,7 +119,6 @@ void main() {
   gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/** The depth is a little further than it was: what lies on the floor stays over it when the picture has few pixels. */
 const LAY_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -129,7 +133,7 @@ void main() {
   vec3 color = texture(nextColor, vNext).rgb;
   if (share < 1.0) color = mix(texture(lastColor, vLast).rgb, color, share);
   float depth = texture(nextDepth, vNext).r;
-  gl_FragDepth = depth + min(0.75 * fwidth(depth), 0.0012);
+  gl_FragDepth = depth + min(${BACK.slope} * fwidth(depth), ${BACK.most});
   result = vec4(color, 1.0);
 }`;
 
@@ -270,6 +274,9 @@ export class FluidRenderer extends SceneRenderer {
   declare private linked: Level;
   /** The device cannot keep a picture. */
   private refused = false;
+  /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
+  private readonly proved = [false, false];
+  override readonly coarse = true;
   private sheets: Sheets | null = null;
   private lay: ReturnType<SceneRenderer['link']> | null = null;
   /** The shaders and the maps of the still picture, when those of the level are lighter. */
@@ -303,6 +310,7 @@ export class FluidRenderer extends SceneRenderer {
   override setup() {
     // Those of a lost context are gone with it.
     this.sheets = this.lay = this.rich = this.made = null;
+    this.proved?.fill(false);
     super.setup();
   }
 
@@ -383,7 +391,10 @@ export class FluidRenderer extends SceneRenderer {
     const follows = () => slide(slides[1], sheets.shown.projection, now) && eye.view.every((value, i) => Math.abs(value - sheets.shown.view[i]) < 1e-5);
     if (!this.made || !this.sameThings(this.made) || !follows()) {
       this.make();
+      // Errors of before are not those of the picture.
+      if (!this.proved[0]) for (let i = 0; i < 8 && this.gl.getError() !== this.gl.NO_ERROR; i++);
       this.drawStill(true, 0, sheets.height, place);
+      this.prove(0, sheets.shown, width, height);
       this.band = BANDS;
       this.faded = FADE;
       slide(slides[1], sheets.shown.projection, now);
@@ -395,8 +406,9 @@ export class FluidRenderer extends SceneRenderer {
       const at = (band: number) => Math.round((band * sheets.height) / BANDS);
       this.drawStill(false, at(this.band), at(++this.band), place);
       if (this.band === BANDS) {
+        this.prove(1, sheets.other!, width, height);
         sheets.turn();
-        this.faded = 0;
+        this.faded = scene.reducedMotion ? FADE : 0;
         slide(slides[1], sheets.shown.projection, now);
       }
     } else if (++this.idle === IDLE) sheets.rest();
@@ -405,6 +417,34 @@ export class FluidRenderer extends SceneRenderer {
       // Seen from elsewhere, the last picture has nothing more to say.
       if (!slide(slides[0], sheets.other!.projection, now)) this.faded = FADE;
     }
+  }
+
+  /**
+   * Throws when the device has refused to copy the picture or its depth, which it says by an error, or not at all: the screen would be black. It
+   * makes the page wait for the graphics card, so it is done once for each way of drawing the picture.
+   */
+  private prove(way: 0 | 1, sheet: Sheet, width: number, height: number) {
+    const { gl, proved, slides } = this;
+    if (proved[way]) return;
+    const error = gl.getError();
+    const pixel = new Uint8Array(4);
+    const read = (x: number, y: number) => gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
+    read(width >> 1, height >> 1);
+    const color = pixel[3] > 0; // the background of a scene is opaque
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // An empty depth is 0 everywhere, and nothing is behind that: the violet stays.
+    slide(slides[1], sheet.projection, this.now);
+    gl.clearColor(1, 0, 1, 1);
+    gl.clearDepth(0);
+    this.layDown(width, height, sheet, gl.GREATER);
+    gl.clearDepth(1);
+    gl.disable(gl.DEPTH_TEST); // as a picture finds it
+    read(width >> 1, height >> 1);
+    const depth = pixel[0] < 255 || pixel[1] > 0 || pixel[2] < 255;
+    if (gl.isContextLost()) return;
+    if (error !== gl.NO_ERROR || !color || !depth) throw new Error(`Still picture: error ${error}, colour ${color}, depth ${depth}`);
+    proved[way] = true;
   }
 
   /** The scenery and the eye are those of the picture. */
@@ -490,9 +530,9 @@ export class FluidRenderer extends SceneRenderer {
   }
 
   /** The still picture and its depth, on the whole canvas. */
-  private layDown(width: number, height: number) {
+  private layDown(width: number, height: number, shown = this.sheets!.shown, test: GLenum = this.gl.ALWAYS) {
     const { gl, faded, slides } = this;
-    const { shown, other } = this.sheets!;
+    const { other } = this.sheets!;
     this.lay ??= this.link(LAY_VERTEX, LAY_FRAGMENT);
     const { program, at } = this.lay;
     gl.viewport(0, 0, width, height);
@@ -509,7 +549,7 @@ export class FluidRenderer extends SceneRenderer {
     gl.uniform1f(at.share, faded / FADE);
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.ALWAYS);
+    gl.depthFunc(test);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthFunc(gl.LESS);

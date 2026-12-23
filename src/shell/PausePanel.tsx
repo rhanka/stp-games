@@ -38,7 +38,7 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
           {worldOf(meta.id) && <SoundChoice hideLegend />}
-          {session.scene && <ImageSetting />}
+          {session.scene && <ImageSetting game={meta.id} />}
           <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>

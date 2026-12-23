@@ -6,24 +6,39 @@ import { SceneRenderer } from './renderer';
 
 export const VIEW = { width: 100, height: 200 };
 
+/** `silent`: the call throws nothing. `error`: what `getError` says once after it. `pixels`: what is read after it, or 200 everywhere. */
+interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; error?: string; pixels?: readonly number[] }
+
 /**
  * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
  * A program whose source contains `broken` does not link.
  */
-export function fakeContext(broken?: string, refused?: { call: string; when?: (args: unknown[]) => boolean }) {
+export function fakeContext(broken?: string, refused?: Refused) {
   /** `made`: what a call of `create…` gave. */
   const calls: { name: string; args: unknown[]; made?: unknown }[] = [];
   let created = 0;
+  let error = 'NO_ERROR';
+  let pixels: readonly number[] = [200, 200, 200, 255];
   const sources = new Map<unknown, string>();
   const gl = new Proxy({}, {
     get: (_, key) => {
       const name = String(key);
       if (/^[A-Z0-9_]+$/.test(name)) return name === 'COLOR_BUFFER_BIT' ? 1 : name === 'DEPTH_BUFFER_BIT' ? 2 : name;
       return (...args: unknown[]) => {
-        if (name === refused?.call && (refused.when?.(args) ?? true)) throw new RangeError('no memory left');
+        if (name === refused?.call && (refused.when?.(args) ?? true)) {
+          if (!refused.silent) throw new RangeError('no memory left');
+          error = refused.error ?? error;
+          pixels = refused.pixels ?? pixels;
+        }
         const call: (typeof calls)[number] = { name, args };
         calls.push(call);
         if (name === 'isContextLost') return false;
+        if (name === 'getError') {
+          const said = error;
+          error = 'NO_ERROR';
+          return said;
+        }
+        if (name === 'readPixels') return void (args[6] as Uint8Array).set(pixels);
         if (name === 'getExtension') return null;
         if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
         if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };

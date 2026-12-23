@@ -4,9 +4,10 @@ import { memoryUsage } from 'node:process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
-import { FluidRenderer, FluidScene } from '../../gl3d/fluid';
+import { BACK, FluidRenderer, FluidScene } from '../../gl3d/fluid';
 import { keyOf, STEPS } from '../../gl3d/fluidMeter';
 import type { Level } from '../../gl3d/quality';
+import type { Scene } from '../../gl3d/scene';
 import { setup } from '../../gl3d/testContext';
 import { fillOf } from '../../gl3d/testFill';
 import { RecordingRenderer3D } from '../../gl3d/testing';
@@ -76,6 +77,40 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
       expect(scene.stats().triangles - kept, about).toBeLessThan(triangles);
       expect(kept, `the picture, ${about}`).toBeLessThan({ medium: 80_000, low: 50_000, plain: 20_000 }[level as string]!);
     }
+  });
+
+  it('does not let the ball through the rails and the walls, on a canvas with few pixels', () => {
+    const { view } = open(name);
+    /** Where a ball really goes, on the floor and on the rails, far enough from each other to be drawn together. */
+    const places: number[][] = [];
+    for (let seed = 1; seed < 6; seed++) {
+      const round = createRound(compile(TABLES[name], 'classic'), seed);
+      for (let i = 0; i < 4000 && !round.over; i++) {
+        if (i % 120 === 0) round.sim.launch(1);
+        for (const side of [-1, 1] as const) round.sim.hold(side, i % 50 < 12);
+        round.update();
+        const [q] = round.sim.balls;
+        if (!q?.live || q.hole || q.z > 20) continue; // lower, it sinks into the apron
+        const up = q.y + q.r;
+        if (places.every(([, y, z], n) => Math.hypot(places[n][0] - q.x, z - 0.6 * y - q.z + 0.6 * up) > 1.3)) places.push([q.x, up, q.z, q.r]);
+      }
+    }
+    expect(places.length).toBeGreaterThan(40);
+    const screen = screenOf(1280, 800);
+    const init = { view: VIEW, theme: testTheme, reducedMotion: false, level: 'low' as const };
+    const [scene, balls] = [new FluidScene(init), new FluidScene(init)];
+    scene.free = screen.free;
+    scene.allowed = true;
+    view.render(scene, null);
+    balls.begin(scene.camera!, { whole: true });
+    for (const [x, y, z, r] of places) balls.sphere(x, y, z, r, testTheme.accent);
+    const seen = (scenery: boolean, back?: typeof BACK) => {
+      const batches = [...(scenery ? scene.batches.filter(({ fixed }) => fixed) : []), ...balls.batches];
+      return fillOf({ batches, camera: scene.camera, width: scene.width, height: scene.height } as unknown as Scene, screen, ({ fixed }) => fixed === true, 1 / 0.64, back).solid;
+    };
+    const [whole, exact, drawn] = [seen(false), seen(true), seen(true, BACK)];
+    expect(exact, 'some are hidden in part').toBeLessThan(0.97 * whole);
+    expect((drawn - exact) / whole, 'share of the balls that should be hidden').toBeLessThan(0.0015);
   });
 
   it('sends little to the graphics card, and seldom draws the scenery again', () => {

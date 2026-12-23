@@ -132,6 +132,85 @@ describe('a still picture under the best level', () => {
     expect(frame()).toMatchObject({ screen: 3, laid: false });
   });
 
+  it.each([
+    ['says an error', { error: 'INVALID_OPERATION' }], ['copies nothing, without a word', { pixels: [0, 0, 0, 0] }],
+    ['copies no depth', { pixels: [255, 0, 255, 255] }],
+  ])('is left out on a device that %s, before anything black is shown', (_, answer) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { frame } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3, silent: true, ...answer });
+    const { calls, screen } = frame();
+    expect(calls.slice(0, calls.lastIndexOf('readPixels')).filter((name) => name === 'getError').length).toBeGreaterThan(1);
+    // The scene is drawn over the test, in this very frame.
+    expect(calls.lastIndexOf('clear')).toBeGreaterThan(calls.lastIndexOf('readPixels'));
+    expect(screen).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) expect(frame()).toMatchObject({ screen: 3, still: 0, laid: false });
+  });
+
+  it('is left out on a device that refuses only the bands, before they are shown', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { frame, state } = open(3, { call: 'blitFramebuffer', when: ([, from]) => (from as number) > 0, silent: true, error: 'INVALID_OPERATION' });
+    expect(frame().laid).toBe(true);
+    state.sun = 1;
+    for (let i = 0; i < BANDS; i++) frame();
+    expect(frame()).toMatchObject({ screen: 3, laid: false });
+  });
+
+  it('is proved once for each way of drawing it: that waits for the graphics card', () => {
+    const { frame, state } = open(3);
+    const asked = (frames: number) => Array.from({ length: frames }, () => frame().calls).flat().filter((name) => name === 'getError' || name === 'readPixels').length;
+    expect(asked(1)).toBeGreaterThan(0);
+    expect(asked(30)).toBe(0);
+    state.sun = 1;
+    expect(asked(BANDS)).toBeGreaterThan(0);
+    asked(FADE + 1);
+    state.sun = 2;
+    expect(asked(BANDS + FADE)).toBe(0);
+  });
+
+  it('is cut in bands, and the maps of its shadows are not', () => {
+    const { frame, state, calls } = open(3);
+    const cutAt = () => {
+      let [cut, target, box]: [boolean, unknown, unknown[]] = [false, null, []];
+      const drawn: { name: string; target: unknown; cut: boolean; box: unknown[] }[] = [];
+      for (const { name, args } of calls) {
+        if (name === 'bindFramebuffer') target = args[1];
+        else if (name === 'scissor') box = args;
+        else if ((name === 'enable' || name === 'disable') && args[0] === 'SCISSOR_TEST') cut = name === 'enable';
+        else if (name === 'clear' || name === 'drawElementsInstanced') drawn.push({ name, target, cut, box });
+      }
+      expect(cut, 'nothing stays cut after a frame').toBe(false);
+      return drawn;
+    };
+    frame();
+    const [shadow, height] = cutAt().filter(({ name }) => name === 'clear');
+    expect(shadow.cut, 'the whole map is emptied').toBe(false);
+    expect(height.cut).toBe(false);
+    state.sun = 1;
+    for (let band = 0; band < BANDS; band++) {
+      frame();
+      const drawn = cutAt();
+      const bands = drawn.filter(({ cut, box }) => cut && box[0] === 0);
+      expect(bands.filter(({ name }) => name === 'clear'), `band ${band}`).toHaveLength(1);
+      expect(bands.length).toBeGreaterThan(1);
+      const still = bands[0].target;
+      expect(still).not.toBe(null);
+      for (const one of drawn) {
+        if (one.target === still) expect(one.cut, 'a band draws no more than itself').toBe(true);
+        else if (one.name === 'clear') expect(one.cut).toBe(false);
+      }
+      expect(drawn.filter(({ name, target }) => name === 'clear' && target !== still && target !== null)).toHaveLength(band ? 0 : 2);
+    }
+  });
+
+  it('changes at once, without a fade, for a player who asks for less motion', () => {
+    const { frame, state, renderer } = open(3);
+    renderer.reducedMotion = true;
+    frame();
+    state.sun = 1;
+    for (let i = 0; i < BANDS; i++) expect(frame(0).laid).toBe(true);
+    expect(frame(0).laid).toBe(false);
+  });
+
   it('is drawn again at once when the canvas changes its size', () => {
     const { frame, renderer } = open(4);
     frame();

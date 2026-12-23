@@ -172,7 +172,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {plan.settings.map((option) => (
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
-            {module.scene && <ImageSetting />}
+            {module.scene && <ImageSetting game={meta.id} />}
             {world && <SoundChoice />}
           </section>
         )}

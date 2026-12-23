@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { FluidMeter, keyOf, STEPS } from './fluidMeter';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FluidMeter, keyOf, STEPS, watchScreen } from './fluidMeter';
 import { QUALITY_KEY } from './quality';
 
 function storeOf(entries: Record<string, unknown> = {}) {
@@ -26,6 +26,19 @@ function play(meter: FluidMeter, slowest: number, frames = 600, screen = 1000 / 
   return { steps, at };
 }
 
+/** A page at rest on a screen that turns every `screen` ms: a turn in three comes late. */
+function rest(screen: number) {
+  const waiting: ((now: number) => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (call: (now: number) => void) => waiting.push(call));
+  watchScreen();
+  let now = 1000;
+  for (let i = 0; i < 60; i++) waiting.splice(0).forEach((call) => call((now += (i % 3 ? 1 : 2) * screen)));
+}
+afterEach(() => {
+  rest(1000 / 60);
+  vi.unstubAllGlobals();
+});
+
 describe('the step of a game that needs 60 pictures per second', () => {
   it('stays the best one on a good device', () => {
     expect(play(new FluidMeter('a', undefined, storeOf()), 12).steps).toEqual([0]);
@@ -49,19 +62,77 @@ describe('the step of a game that needs 60 pictures per second', () => {
     expect(play(new FluidMeter('a', undefined, storeOf()), 10, 600, 1000 / 30).steps).toEqual([0]);
   });
 
+  it.each([[50, 19], [50, 17], [30, 32], [30, 20], [30, 10]])('keeps its picture on a screen of %i Hz that it follows, with %i ms of work', (hertz, work) => {
+    rest(1000 / hertz);
+    const store = storeOf();
+    for (let round = 0; round < 5; round++) expect(play(new FluidMeter('a', undefined, store), work, 600, 1000 / hertz).steps).toEqual([0]);
+  });
+
+  it('goes down on such a screen too when it cannot follow it', () => {
+    rest(20);
+    expect(play(new FluidMeter('a', undefined, storeOf()), 40, 600, 20).steps).toEqual([0, 1]);
+    rest(1000 / 30);
+    expect(play(new FluidMeter('a', undefined, storeOf()), 60, 600, 1000 / 30).steps).toEqual([0, 1]);
+  });
+
+  it('believes the screen no more once frames come sooner, and never learns from the frames of a round', () => {
+    rest(1000 / 30);
+    const meter = new FluidMeter('a', undefined, storeOf());
+    meter.begin();
+    for (let n = 0; n < 30; n++) expect(meter.add(1000 / 60, 12)).toBe(false);
+    for (let n = 0; n < 60; n++) meter.add(1000 / 30, 25);
+    expect(meter.step).toBeGreaterThan(0);
+
+    const calls: ((now: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (call: (now: number) => void) => calls.push(call));
+    watchScreen();
+    const other = new FluidMeter('b', undefined, storeOf());
+    other.image = 'belle';
+    other.begin();
+    other.add(1000 / 30, 25);
+    other.image = 'auto';
+    for (let n = 0; n < 60; n++) {
+      calls.splice(0).forEach((call) => call(1000 + (n * 1000) / 30));
+      other.add(1000 / 30, 25);
+    }
+    expect(other.step).toBeGreaterThan(0);
+  });
+
+  it('forgives two long frames at the start, whenever they come', () => {
+    for (let first = 0; first < 14; first++) for (let second = first + 1; second < 14; second++) {
+      const meter = new FluidMeter('a', undefined, storeOf());
+      meter.begin();
+      for (let n = 0; n < 120; n++) expect(meter.add(n === first ? 600 : n === second ? 350 : 16.7), `${first}, ${second}`).toBe(false);
+    }
+  });
+
+  it('forgets a step that came from a bad moment in a few short rounds', () => {
+    const store = storeOf();
+    expect(play(new FluidMeter('a', undefined, store), 120).steps.at(-1)).toBe(LAST); // the device was busy
+    const steps = Array.from({ length: 6 }, () => play(new FluidMeter('a', undefined, store), 12, 90).steps.at(-1));
+    expect(steps).toEqual([LAST, 2, 1, 0, 0, 0]);
+  });
+
+  it('keeps for the next round a try that was too short to tell', () => {
+    const store = storeOf({ [keyOf('a')]: { step: 3, wait: 0, next: 1, room: true } });
+    for (let round = 0; round < 3; round++) expect(play(new FluidMeter('a', undefined, store), 12, 20).steps).toEqual([1]);
+    expect(play(new FluidMeter('a', undefined, store), 12, 90).steps).toEqual([1]);
+    expect(JSON.parse(store.map.get(keyOf('a'))!).step).toBe(1);
+  });
+
   it('forgives one long frame', () => {
     const meter = new FluidMeter('a', undefined, storeOf());
     meter.begin();
     for (let n = 0; n < 600; n++) expect(meter.add(n % 40 === 0 ? 90 : 16.7)).toBe(false);
   });
 
-  it('is kept for each game, and starts from what the other games know', () => {
+  it('is kept for each game, and takes nothing from the others', () => {
     const store = storeOf({ [QUALITY_KEY]: { level: 'low' } });
-    expect(new FluidMeter('a', undefined, store).level).toBe('low');
+    expect(new FluidMeter('a', undefined, store).step).toBe(0);
     play(new FluidMeter('b', undefined, store), 120);
     expect(JSON.parse(store.map.get(keyOf('b'))!).step).toBe(LAST);
     expect(new FluidMeter('b', undefined, store).step).toBe(LAST);
-    expect(new FluidMeter('a', undefined, store).level).toBe('low');
+    expect(new FluidMeter('a', undefined, store).step).toBe(0);
   });
 
   it('tries the step above after a fluid round, and waits longer each time that it fails', () => {
@@ -82,7 +153,7 @@ describe('the step of a game that needs 60 pictures per second', () => {
     expect(play(meter, 200).steps).toEqual([0]);
     meter.image = 'fluide';
     expect(meter.level).toBe('low');
-    expect(play(meter, 20).steps).toEqual([3]);
+    for (let round = 0; round < 4; round++) expect(play(meter, 20).steps).toEqual([3]);
     meter.image = 'auto';
     expect(meter.step).toBe(0);
   });

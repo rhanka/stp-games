@@ -8,7 +8,7 @@ import type { Session } from '../core/session';
 import { GLRenderer, type GLRendererInit } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
-import { image } from './image';
+import { imageOf } from './image';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import { type Placed, type Size, LARGE, type Large, placeBoard, placeForHands, TOAST } from './placeBoard';
@@ -50,6 +50,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     const buttons = beside.current!;
     const said = band.current!;
     const { view } = meta;
+    const image = imageOf(meta.id);
     const hands = meta.fingers === 2;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let whole: boolean | null = null; // the canvas covers the screen
