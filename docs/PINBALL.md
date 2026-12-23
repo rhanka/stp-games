@@ -746,7 +746,7 @@ enough to miss, never enough to lose.
 `lyre` three notes, `stone-roll`, `axe` twelve small bells that rise, waves behind.
 
 **As built**, against the lines above. Everything is a painted vase, so that no one takes the table for the three others. The floor is its side, with a ship, dolphins, tongues and rays in
-black on clay. Around it rolls a sea of blue bands, each wave the curl of the Greek key, and behind it stands a black cup of 4.9 with its two handles. The inside of the cup turns over as a
+black on clay. Around it rolls a sea of blue bands, each wave the curl of the Greek key, and behind it stands a black cup, of radius 4.9, with its two handles. The inside of the cup turns over as a
 coin at each step, in 2.4 s, and with it the sky and the light: the sun of the first day; the eye of the Cyclops, that follows the ball, by the light of a fire; the whirl of the strait in
 green water; the olive tree of Ithaca in a gold evening; then the dawn with fingers of rose, once the story is told. What stands on the sea changes behind the edge of the coin: the island
 of Aeolus, the rams that go home, the two cliffs, the house of Ithaca with the archer and Penelope at her loom.

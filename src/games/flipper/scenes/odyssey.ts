@@ -544,7 +544,7 @@ export function odyssey(world: World): Scenery {
       }
       for (let i = 0; i < LEAPS.length; i++) {
         const t = (time * 0.32 + i * 0.37) % 1;
-        if (t > 0.6 || now > 1.6 && now < 2.6) continue;
+        if (t > 0.6 || now > (i > 1 ? 0.3 : 1.6) && now < 2.6) continue; // not before the cheeks of a wind, nor among the rocks
         const k = t / 0.6;
         const leap = LEAPS[i];
         stand(r, show.dolphin, leap[0] + leap[2] * (k - 0.5), -0.7 + 1.9 * arch(k), leap[1], leap[2] < 0 ? Math.PI : 0, -0.35 * leap[2], 0.9 - 1.8 * k, 0.62);
