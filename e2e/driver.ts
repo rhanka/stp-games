@@ -1,8 +1,9 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { gameClock } from './pace';
+import { ANSWER, gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import { QUALITY_KEY } from '../src/gl3d/quality';
 import { SETTLE_MS } from '../src/shell/settle';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
@@ -136,6 +137,17 @@ export class Driver {
     await this.expectPage();
   }
 
+  /**
+   * For the tests of what works, before `open`: the games in 3D take the level of a weak device, which a browser that draws in software is.
+   * A table of 90,000 triangles then comes twice as often. The visual QA, which looks at the pictures, keeps the high level.
+   */
+  async asWeakDevice() {
+    await this.page.addInitScript((key) => {
+      // A blank page has no storage.
+      if (location.protocol.startsWith('http')) localStorage.setItem(key, JSON.stringify({ level: 'low', since: Date.now(), last: null }));
+    }, QUALITY_KEY);
+  }
+
   /** Opens the catalogue, then the page of the game from its card. */
   async openFromCatalogue(address = './') {
     await this.openCatalogue(address);
@@ -201,7 +213,8 @@ export class Driver {
 
   async expectDrawn() {
     // A share of 0.5 % is already a few small shapes.
-    await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+    // One picture of a table in 3D takes more than ten seconds when a busy runner draws it in software.
+    await expect.poll(async () => drawnShare((await this.look()).pixels), { message: 'the canvas is blank', timeout: ANSWER }).toBeGreaterThan(0.005);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */

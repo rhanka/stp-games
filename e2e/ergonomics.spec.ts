@@ -69,6 +69,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
     }
   };
 
+  await driver.asWeakDevice();
   await driver.open(drafts, './?debug=ergo-data');
   observations.push({ state: 'page', mode: 'light', defects: await page.evaluate(() => window.stpErgo!.page()) });
   await driver.start();
