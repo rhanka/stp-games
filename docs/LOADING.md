@@ -142,12 +142,12 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | | Size |
 | --- | --- |
 | Page, with its scripts, styles and two fonts | 109.1 |
-| The 3D part | 19.5 |
+| The 3D part | 19.1 |
 | Painted pictures by day, with the 22 boxes | 265.3 |
 | Painted pictures in the evening, with the same boxes | 271.7 |
 | All of them once, with their addresses | 399.6 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.1 |
-| All the games, with these scripts and the 3D part once | 374.8 |
+| All the games, with these scripts and the 3D part once | 374.5 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.

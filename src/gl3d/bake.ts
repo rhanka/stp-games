@@ -1,6 +1,7 @@
 /** Turns shapes into one model. In a file of its own, so that only the games that draw models pay for it. */
 import { VERTEX_FLOATS } from './geometry';
-import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './scene';
+// Through the renderer: a part of a game that asked for scene.ts itself would cut the 3D part in two files.
+import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './renderer';
 
 const bits = new Float32Array(1);
 const word = new Uint32Array(bits.buffer);

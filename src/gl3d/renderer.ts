@@ -13,6 +13,8 @@ import {
 } from './shaders';
 import type { Area, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
+export { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './scene';
+
 const DEFAULT_LIGHT: Vec3 = [-0.45, 0.8, 0.4];
 const DEFAULT_AMBIENT = 0.55;
 const NONE: Vec3 = [0, 0, 0];
