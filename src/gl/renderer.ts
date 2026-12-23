@@ -103,6 +103,7 @@ export class GLRenderer implements Renderer {
   /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
   private lastShapes: Float32Array | null = null;
   private spare = new Float32Array(0);
+  private alpha = 1;
   private atlas!: GlyphAtlas;
   private scene: SceneRenderer | null = null;
   private program!: WebGLProgram;
@@ -189,6 +190,7 @@ export class GLRenderer implements Renderer {
     const solid = scene !== null && drawScene !== undefined;
     this.atlas.setFamily(this.theme.fontFamily);
     this.count = 0;
+    this.alpha = 1;
     if (!solid) {
       this.lastShapes = null;
       this.start2D();
@@ -258,7 +260,15 @@ export class GLRenderer implements Renderer {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  opacity(value: number) {
+    this.alpha = value;
+  }
+
   clear(color: Color = this.theme.background) {
+    if (this.alpha < 1) {
+      this.rect(0, 0, this.width, this.height, color);
+      return;
+    }
     this.drawWaiting();
     this.count = 0; // everything drawn before is hidden
     this.gl.clearColor(color[0], color[1], color[2], 1);
@@ -374,7 +384,7 @@ export class GLRenderer implements Renderer {
     data[i++] = color[0];
     data[i++] = color[1];
     data[i++] = color[2];
-    data[i++] = color[3];
+    data[i++] = color[3] * this.alpha;
     data[i] = kind;
   }
 

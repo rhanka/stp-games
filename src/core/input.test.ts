@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InputEvent, Outcome } from './contract';
+import type { InputEvent, Outcome, ViewEvent } from './contract';
 import { attachInput, detectSwipe } from './input';
 import { createSession } from './session';
 
@@ -20,7 +20,7 @@ it('ignores taps, slow drags and diagonals', () => {
 describe('attached to a round', () => {
   const init = (type: string, fields: object) => Object.assign(new Event(type, { cancelable: true }), fields);
 
-  function setup(box?: { left: number; top: number; width: number; height: number }) {
+  function setup({ box, turns }: { box?: { left: number; top: number; width: number; height: number }; turns?: { active: boolean } } = {}) {
     const page = new EventTarget();
     vi.stubGlobal('window', page);
     vi.stubGlobal('Element', class {});
@@ -29,6 +29,7 @@ describe('attached to a round', () => {
       setPointerCapture: vi.fn(),
     });
     const received: InputEvent[] = [];
+    const turned: ViewEvent[] = [];
     const outcome = signal<Outcome | null>(null);
     const session = createSession({
       meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 100 } },
@@ -43,20 +44,21 @@ describe('attached to a round', () => {
       view: { width: 100, height: 100 },
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
+      view3d: turns && { isActive: () => turns.active, send: (event) => turned.push(event) },
     });
     session.onInterrupt(source.release);
     session.start({});
-    const key = (type: 'keydown' | 'keyup', code: string, repeat = false) =>
-      page.dispatchEvent(init(type, { code, repeat }));
+    const key = (type: 'keydown' | 'keyup', code: string, repeat = false, shiftKey = false) =>
+      page.dispatchEvent(init(type, { code, repeat, shiftKey }));
     const pointer = (type: string, clientX: number, clientY: number, pointerId = 1) =>
       canvas.dispatchEvent(init(type, { clientX, clientY, pointerId, pointerType: 'touch', button: 0 }));
-    return { session, source, canvas, outcome, received, key, pointer };
+    return { session, source, canvas, outcome, received, turned, key, pointer };
   }
 
   afterEach(() => vi.unstubAllGlobals());
 
   it('gives positions in the box of the game when the canvas is larger, also around it', () => {
-    const { received, pointer } = setup({ left: 50, top: 100, width: 100, height: 100 });
+    const { received, pointer } = setup({ box: { left: 50, top: 100, width: 100, height: 100 } });
     pointer('pointerdown', 100, 125);
     pointer('pointermove', 25, 200);
     expect(received).toMatchObject([{ phase: 'down', x: 50, y: 25 }, { phase: 'move', x: -25, y: 100 }]);
@@ -72,6 +74,75 @@ describe('attached to a round', () => {
     received.length = 0;
     session[method]();
     expect(received).toEqual([left('up'), { type: 'pointer', phase: 'cancel', x: 30, y: 40 }]);
+  });
+
+  describe('to a view that turns', () => {
+    const phases = (events: { phase?: string }[]) => events.map(({ phase }) => phase);
+
+    it('gives two fingers to the view, by their middle, and none of them to the game', () => {
+      const { received, turned, pointer } = setup({ turns: { active: true } });
+      pointer('pointerdown', 20, 40);
+      pointer('pointermove', 30, 40);
+      pointer('pointerdown', 130, 60, 2);
+      expect(phases(received as { phase?: string }[])).toEqual(['down', 'move', 'cancel']); // what the first one held goes home
+      pointer('pointermove', 50, 40);
+      pointer('pointermove', 150, 60, 2);
+      pointer('pointermove', 90, 90, 3); // a third finger changes nothing
+      pointer('pointerdown', 90, 90, 3);
+      pointer('pointerup', 50, 40);
+      expect(turned).toEqual([
+        { phase: 'down', x: 40, y: 25 }, { phase: 'move', x: 45, y: 25 }, { phase: 'move', x: 50, y: 25 }, { phase: 'up', x: 50, y: 25 },
+      ]);
+      // The finger that is left plays nothing, until it is put down again.
+      pointer('pointermove', 100, 100, 2);
+      pointer('pointerup', 100, 100, 2);
+      expect(received).toHaveLength(3);
+      pointer('pointerdown', 100, 100, 2);
+      expect(received).toHaveLength(4);
+      expect(turned).toHaveLength(4);
+    });
+
+    it('ends the turn of two fingers when the round is paused or one of them is lost', () => {
+      for (const end of ['pause', 'cancel'] as const) {
+        const { session, turned, pointer } = setup({ turns: { active: true } });
+        pointer('pointerdown', 20, 40);
+        pointer('pointerdown', 130, 60, 2);
+        if (end === 'pause') session.pause();
+        else pointer('pointercancel', 0, 0, 2);
+        expect(phases(turned)).toEqual(['down', 'cancel']);
+      }
+    });
+
+    it('gives it Shift with a direction, Home and V, and leaves the plain directions to the game', () => {
+      const { source, received, turned, key } = setup({ turns: { active: true } });
+      key('keydown', 'ArrowLeft', false, true);
+      key('keydown', 'ArrowLeft', true, true);
+      key('keyup', 'ArrowLeft'); // Shift was lifted first
+      key('keydown', 'KeyW', false, true);
+      source.release();
+      for (const code of ['Home', 'KeyV']) for (const type of ['keydown', 'keyup'] as const) key(type, code);
+      expect(turned).toEqual([
+        { key: 'left', phase: 'down' }, { key: 'left', phase: 'up' }, { key: 'up', phase: 'down' }, { key: 'up', phase: 'up' },
+        { key: 'base', phase: 'down' }, { key: 'base', phase: 'up' }, { key: 'switch', phase: 'down' }, { key: 'switch', phase: 'up' },
+      ]);
+      expect(received).toEqual([]);
+      key('keydown', 'ArrowLeft');
+      key('keydown', 'Enter', false, true);
+      expect(received).toEqual([left('down'), { type: 'action', action: 'primary', phase: 'down' }]);
+    });
+
+    it('changes nothing for a game without one', () => {
+      for (const turns of [undefined, { active: false }]) {
+        const { received, turned, key, pointer } = setup({ turns });
+        key('keydown', 'ArrowLeft', false, true);
+        key('keydown', 'KeyV');
+        pointer('pointerdown', 20, 40);
+        pointer('pointerdown', 130, 60, 2);
+        pointer('pointerup', 20, 40);
+        expect(received).toEqual([left('down'), { type: 'pointer', phase: 'down', x: 10, y: 20 }, { type: 'pointer', phase: 'up', x: 10, y: 20 }]);
+        expect(turned).toEqual([]);
+      }
+    });
   });
 
   it('starts afresh after a pause', () => {

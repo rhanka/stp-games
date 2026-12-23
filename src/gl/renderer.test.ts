@@ -2,6 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { GLRenderer } from './renderer';
 
+/** Position, place in the box, box, colour, kind. */
+const FLOATS_PER_VERTEX = 13;
+
 afterEach(() => vi.unstubAllGlobals());
 
 /** Accepts every call: only the context events matter here. */
@@ -112,4 +115,39 @@ it('draws another view with the same context, and says when it could not draw', 
 
 it('throws when WebGL2 is not available', () => {
   expect(setup(null).create).toThrow('WebGL2 is not available');
+});
+
+it('fades what follows an opacity, lets the scene show through a clear, and starts each frame afresh', () => {
+  const frames: { alphas: number[]; clears: number }[] = [];
+  const now = { alphas: [] as number[], clears: 0 };
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => {
+      if (name === 'clear') return () => void now.clears++;
+      if (name === 'bufferSubData') {
+        return (_: number, __: number, data: Float32Array, from: number, length: number) => {
+          const used = data.subarray(from, from + length);
+          for (let i = FLOATS_PER_VERTEX - 2; i < used.length; i += FLOATS_PER_VERTEX * 6) now.alphas.push(used[i]);
+        };
+      }
+      return Reflect.get(target, name);
+    },
+  });
+  const renderer = setup(context).create();
+  renderer.resize(10, 10, 1);
+  for (let i = 0; i < 2; i++) {
+    Object.assign(now, { alphas: [], clears: 0 });
+    renderer.frame((r) => {
+      r.rect(0, 0, 4, 4, [1, 1, 1, 1]);
+      r.opacity(0.5);
+      r.clear();
+      r.rect(0, 0, 4, 4, [1, 1, 1, 0.5]);
+      r.opacity(1);
+      r.rect(0, 0, 4, 4, [1, 1, 1, 1]);
+      if (i === 0) r.opacity(0.25);
+    });
+    frames.push({ ...now });
+  }
+  // The clear of the frame itself, then the one that fades: a sheet over what is there.
+  expect(frames[0]).toEqual({ alphas: [1, 0.5, 0.25, 1], clears: 1 });
+  expect(frames[1]).toEqual(frames[0]);
 });

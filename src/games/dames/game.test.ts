@@ -8,7 +8,7 @@ import module from './index';
 import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
 
-const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
+const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options: { vue: '2d', ...options } });
 const DUO = { opponent: 'duo' };
 
 /** Cells given as [square 1 to 50, content]. */

@@ -86,3 +86,6 @@ export function describeEnding(ending: Ending, loser: Side, human: Side | null):
       return 'Partie nulle : 50 coups sans prise.';
   }
 }
+
+/** Over the 3D board, until the player has turned it or played. */
+export const HELP = 'Fais glisser la table pour tourner autour du plateau.';

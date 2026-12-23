@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import type { GameView } from '../core/contract';
 import type { Session } from '../core/session';
 
 /** True once a 3D view has failed on this device, until the player chooses 3D again or the page is loaded again. */
@@ -35,18 +36,35 @@ export interface OpenedView<R> {
   scene: boolean;
 }
 
-type ViewSession = Pick<Session, 'state' | 'change' | 'block'>;
+type ViewSession = Pick<Session, 'state' | 'change' | 'keep' | 'block'>;
 
-/** Starts the round again in 2D, also for the next rounds. Throws the error when the game has no 2D view. */
+/** The view of the current game, when it changes inside the round. */
+function viewOf(session: ViewSession): GameView | undefined {
+  const state = session.state.peek();
+  return 'game' in state ? state.game.view : undefined;
+}
+
+/**
+ * Goes on in 2D, also for the next rounds: in the same position when the game changes its view inside the round, or else from the
+ * start of the round. Throws the error when the game has no 2D view.
+ */
 function goOnIn2D(session: ViewSession, error: unknown, reason: string) {
   failed3D.value = true;
-  if (session.change({ vue: '2d' }).vue !== '2d') throw error;
-  viewNews.value = reason;
+  const view = viewOf(session);
+  if (view) {
+    const wasSeen = view.shown.peek() !== '2d';
+    session.keep({ vue: '2d' });
+    view.show('2d');
+    if (wasSeen) viewNews.value = reason;
+  } else {
+    if (session.change({ vue: '2d' }).vue !== '2d') throw error;
+    viewNews.value = reason;
+  }
   console.warn('The 3D view cannot be shown, the game goes on in 2D.', error);
 }
 
 /**
- * Creates the renderer of the current round, with a scene for a 3D game. When 3D cannot start on this device, or cannot come
+ * Creates the renderer of the current round, with a scene for a 3D game, or for one that can go to 3D later. When 3D cannot start on this device, or cannot come
  * back after a lost context, a game that also has a 2D view goes on in 2D. Throws when no view can start.
  * `draw` draws a frame again after a restored context.
  */
@@ -77,6 +95,7 @@ export function openView<R>(session: ViewSession, create: (scene: boolean, event
   let view: OpenedView<R>;
   const state = session.state.peek();
   if (!('game' in state) || state.game.render3d === undefined) return (view = open(false));
+  if (failed3D.peek() && viewOf(session)?.shown.peek() === '2d') return (view = open(false));
   try {
     view = open(true);
   } catch (error) {

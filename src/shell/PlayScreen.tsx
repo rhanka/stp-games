@@ -8,6 +8,7 @@ import { expireNews, viewNews } from './openView';
 import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { ViewControls } from './ViewControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
@@ -17,9 +18,11 @@ interface PlayScreenProps {
   state: RoundState;
   minutes: RoundRules['minutes'];
   onHelp(): void;
+  /** The player has gone to 2D or to 3D inside the round. */
+  onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const score = game.score.value;
 
@@ -60,6 +63,7 @@ export function PlayScreen({ meta, session, state, minutes, onHelp }: PlayScreen
         <GameCanvas meta={meta} session={session}>
           <ViewNews paused={phase === 'paused'} />
         </GameCanvas>
+        {game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
         {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
@@ -76,7 +80,7 @@ function ViewNews({ paused }: { paused: boolean }) {
   return <div class="view-news" role="status">{news && <p>{news}</p>}</div>;
 }
 
-function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
+function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state' | 'onView'>) {
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);

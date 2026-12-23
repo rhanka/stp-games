@@ -35,6 +35,8 @@ export interface Scene {
   /** Name of the player of each side. */
   playerName(side: Side): string;
   readonly canTakeBack: boolean;
+  /** Before the first move of the player: the 3D view says that it turns. */
+  readonly showsHelp: boolean;
 }
 
 export interface Palette {
@@ -50,19 +52,19 @@ export function palette(theme: Theme): Palette {
   return { light, dark, lightSquare: mix(base, theme.accent, 0.1), darkSquare: mix(base, theme.accent, 0.42) };
 }
 
-export function drawScene(r: Renderer, scene: Scene): void {
+/** The 2D board and all that is on it. */
+export function drawFlat(r: Renderer, scene: Scene): void {
   const colors = palette(r.theme);
   r.clear();
   drawBoard(r, scene, colors);
   drawPieces(r, scene);
   drawFocus(r, scene, colors);
   drawMark(r, scene, colors);
-  drawOver(r, scene, colors);
-  drawDrag(r, scene);
 }
 
 /** Players, button and promotion choice: the same over the 2D board and over the 3D one. */
-export function drawOver(r: Renderer, scene: Scene, colors: Palette): void {
+export function drawOver(r: Renderer, scene: Scene): void {
+  const colors = palette(r.theme);
   const top = -scene.bottom as Side;
   drawPlayer(r, scene, top, 13, 32, BOARD);
   drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8);
@@ -144,7 +146,7 @@ function drawPieces(r: Renderer, scene: Scene): void {
   if (match.check && !scene.animation) drawCheckBadge(r, scene);
 
   if (animation) {
-    const eased = 1 - (1 - animation.progress) ** 3;
+    const eased = 1 - (1 - Math.min(1, animation.progress)) ** 3;
     for (const { piece, from, to } of moving) {
       const start = squarePosition(from, bottom);
       const end = squarePosition(to, bottom);
@@ -303,7 +305,7 @@ function drawPromotion(r: Renderer, scene: Scene, index: number, colors: Palette
 }
 
 /** The dragged piece is larger and above the finger, so that it stays visible. */
-function drawDrag(r: Renderer, scene: Scene): void {
+export function drawDrag(r: Renderer, scene: Scene): void {
   if (!scene.drag) return;
   drawPiece(r, scene.match.position.board[scene.drag.square], scene.drag.x, scene.drag.y - 16, SQUARE * 1.3);
 }

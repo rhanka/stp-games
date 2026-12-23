@@ -93,7 +93,7 @@ export const darkTestTheme: Theme = {
   ],
 };
 
-type DrawMethod = 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
+type DrawMethod = 'opacity' | 'clear' | 'rect' | 'circle' | 'line' | 'poly' | 'text';
 export type DrawCall = { [M in DrawMethod]: { method: M; args: Parameters<Renderer[M]> } }[DrawMethod];
 
 export interface RecordingRenderer extends Renderer {
@@ -126,6 +126,11 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
     height: init.height ?? 480,
     reducedMotion: init.reducedMotion ?? false,
     calls,
+    opacity(...args) {
+      check('opacity', args);
+      if (args[0] < 0 || args[0] > 1) throw new Error('opacity: outside 0 to 1');
+      calls.push({ method: 'opacity', args });
+    },
     clear(...args) {
       check('clear', args[0] ?? []);
       calls.push({ method: 'clear', args });
