@@ -77,26 +77,26 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts and styles | 74.3 |
+| Page, with its scripts and styles | 74.4 |
 | Pictures of the games, after the first display | 25.3 |
-| Scripts shared by several games: camera, picking, colours | 1.9 |
-| All the games, with these scripts once | 161.9 |
+| Scripts shared by several games: camera, picking, colours | 2.0 |
+| All the games, with these scripts once | 165.5 |
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | aligne-4 | 3.6 | 3.5 |
-| briques | 10.0 | 8.1 |
+| briques | 10.1 | 8.1 |
 | cascade | 6.1 | 6.0 |
-| course | 19.3 | 17.3 |
+| course | 19.4 | 17.3 |
 | dames | 7.8 | 7.7 |
 | demineur | 7.2 | 7.1 |
-| echecs | 18.7 | 16.8 |
-| jardin-des-nombres | 4.5 | 4.4 |
+| echecs | 22.3 | 20.3 |
+| jardin-des-nombres | 4.5 | 4.3 |
 | mahjong | 15.4 | 14.0 |
 | mot-mystere | 30.1 | 28.8 |
 | paires | 5.9 | 5.7 |
 | petit-saut | 10.9 | 8.9 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
-| solitaire | 10.5 | 10.4 |
+| solitaire | 10.5 | 10.3 |
 | sudoku | 11.6 | 11.5 |
