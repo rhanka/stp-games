@@ -1,13 +1,18 @@
 /** Layout, hit testing and drawing. No state is changed here. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawGround } from '../../gl3d/board/seat';
 import { type Side, WHITE, columnOf, isKing, rowOf, squareAtCell } from './rules';
 
 export const CELL = 33;
 export const VIEW = { width: 336, height: 432 };
-const BOARD = { x: 3, y: 43, size: CELL * 10 };
+export const BOARD = { x: 3, y: 43, size: CELL * 10 };
 const TOP_BAR_Y = 20;
 const BOTTOM_BAR_Y = 406;
+/** The board of the 3D view, its frame and its pieces, between the two bars, with room under it for the arc. */
+export const SEATED_AREA = { x: 0, y: 36, width: VIEW.width, height: 296 };
+/** The line that says how to turn around the board. */
+export const HELP_Y = 365;
 /** The only button. 48 logical units stay above 44 CSS px down to a scale of 0.92. */
 export const BACK_BUTTON = { x: 215, y: 382, width: 118, height: 48 };
 const PIECE_RADIUS = 13;
@@ -18,11 +23,10 @@ export interface Target {
   victim: number | null;
 }
 
+/** What a player has taken. The page says who plays. */
 export interface PlayerBar {
-  name: string;
   side: Side;
   captures: number;
-  active: boolean;
 }
 
 export interface Scene {
@@ -35,6 +39,8 @@ export interface Scene {
   targets: readonly Target[];
   /** Pieces jumped by the capture in progress: they stay on the board until it ends. */
   taken: readonly number[];
+  /** Squares already left by the capture in progress. Only the 3D view shows them. */
+  trail: readonly number[];
   lastMove: { from: number; to: number } | null;
   cursor: number | null;
   /** Touched square where nothing can be done; its mark grows while `progress` goes from 0 to 1. */
@@ -81,7 +87,7 @@ export function onBackButton(x: number, y: number): boolean {
   return x >= left && x <= left + width && y >= top && y <= top + height;
 }
 
-interface Palette {
+export interface Palette {
   /** Lightest and darkest theme colours, whatever the mode: white pieces stay light, black ones dark. */
   paper: Color;
   ink: Color;
@@ -89,7 +95,7 @@ interface Palette {
   dark: Color;
 }
 
-function paletteOf(theme: Theme): Palette {
+export function paletteOf(theme: Theme): Palette {
   const paper = theme.dark ? theme.text : theme.background;
   const ink = theme.dark ? theme.background : theme.text;
   return {
@@ -126,7 +132,7 @@ function drawPiece(r: Renderer, palette: Palette, cell: number, x: number, y: nu
   if (isKing(cell)) drawCrown(r, x, y, mark);
 }
 
-function drawCross(r: Renderer, palette: Palette, x: number, y: number): void {
+export function drawCross(r: Renderer, palette: Palette, x: number, y: number): void {
   for (const [width, color] of [[6, palette.paper], [3, r.theme.error]] as const) {
     r.line(x - 6, y - 6, x + 6, y + 6, width, color);
     r.line(x - 6, y + 6, x + 6, y - 6, width, color);
@@ -144,22 +150,24 @@ function drawBrackets(r: Renderer, x: number, y: number, color: Color): void {
 /** A question mark in the corner of the square, clear of the finger and of the piece. */
 function drawMark(r: Renderer, palette: Palette, x: number, y: number, progress: number): void {
   r.rect(x - CELL / 2, y - CELL / 2, CELL, CELL, withAlpha(palette.ink, 0.15));
+  drawQuestion(r, palette, x + CELL / 2 - 7, y - CELL / 2 + 7, progress);
+}
+
+/** The badge of a touch that starts nothing. */
+export function drawQuestion(r: Renderer, palette: Palette, cx: number, cy: number, progress: number): void {
   const scale = r.reducedMotion ? 1 : 0.6 + 0.4 * progress;
-  const cx = x + CELL / 2 - 7;
-  const cy = y - CELL / 2 + 7;
   r.circle(cx, cy, 9 * scale, palette.paper);
   r.circle(cx, cy, 7.5 * scale, palette.ink);
   r.text('?', cx, cy, 11 * scale, palette.paper, { weight: 'bold' });
 }
 
-function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, twoLines: boolean): void {
-  const { theme } = r;
-  if (bar.active) r.poly([4, y - 7, 4, y + 7, 12, y], theme.accent);
-  drawPiece(r, palette, bar.side, 30, y);
-  r.text(bar.name, 52, twoLines ? y - 9 : y, 15, theme.text, { align: 'left', weight: bar.active ? 'bold' : 'normal' });
-  const captures = `Prises : ${bar.captures}`;
-  if (twoLines) r.text(captures, 52, y + 10, 13, theme.textSecondary, { align: 'left' });
-  else r.text(captures, VIEW.width - 6, y, 13, theme.textSecondary, { align: 'right' });
+const capturesOf = (bar: PlayerBar) => `Prises : ${bar.captures}`;
+
+function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, room: number): void {
+  const text = capturesOf(bar);
+  drawGround(r, 0, y - 16, 46 + r.measureText(text, 14), 32, room);
+  drawPiece(r, palette, bar.side, 18, y);
+  r.text(text, 38, y, 14, r.theme.text, { align: 'left' });
 }
 
 function drawBackButton(r: Renderer, enabled: boolean): void {
@@ -172,10 +180,20 @@ function drawBackButton(r: Renderer, enabled: boolean): void {
   r.line(x + 16, middle, x + 28, middle, 2, color);
   r.line(x + 16, middle, x + 21, middle - 5, 2, color);
   r.line(x + 16, middle, x + 21, middle + 5, 2, color);
-  r.text('Revenir', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
+  r.text('Annuler', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
 }
 
-export function drawScene(r: Renderer, scene: Scene): void {
+/** Pieces taken and button: the same over the 2D board and over the 3D one, where each has a ground. `room` is 0 over the 2D board. */
+export function drawOver(r: Renderer, scene: Scene, room = 0): void {
+  const palette = paletteOf(r.theme);
+  drawGround(r, BACK_BUTTON.x, BACK_BUTTON.y, BACK_BUTTON.width, BACK_BUTTON.height, room);
+  drawBar(r, palette, scene.top, TOP_BAR_Y, room);
+  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, room);
+  drawBackButton(r, scene.canGoBack);
+}
+
+/** The 2D board and all that is on it, but for the piece in hand. */
+export function drawFlat(r: Renderer, scene: Scene): void {
   const { theme } = r;
   const palette = paletteOf(theme);
   const at = (square: number) => centreOf(square, scene.flipped);
@@ -185,11 +203,8 @@ export function drawScene(r: Renderer, scene: Scene): void {
   };
 
   r.clear();
-  drawBar(r, palette, scene.top, TOP_BAR_Y, false);
-  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, true);
-  drawBackButton(r, scene.canGoBack);
-
-  r.rect(BOARD.x - 3, BOARD.y - 3, BOARD.size + 6, BOARD.size + 6, palette.ink, { radius: 4 });
+  // Only a frame: a full sheet would darken the board while it appears over the 3D one.
+  r.rect(BOARD.x - 3, BOARD.y - 3, BOARD.size + 6, BOARD.size + 6, palette.ink, { radius: 4, stroke: 3.5 });
   r.rect(BOARD.x, BOARD.y, BOARD.size, BOARD.size, palette.light);
   for (let square = 0; square < 50; square++) {
     fillSquare(square, palette.dark);
@@ -255,7 +270,10 @@ export function drawScene(r: Renderer, scene: Scene): void {
     const lift = 1.5 * Math.sin(Math.PI * t);
     drawPiece(r, palette, scene.board[moving.to], from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, PIECE_RADIUS + lift);
   }
-  if (dragged) drawPiece(r, palette, scene.board[dragged.square], dragged.x, dragged.y, PIECE_RADIUS + 3);
+}
+
+export function drawDragged(r: Renderer, { board, dragged }: Scene): void {
+  if (dragged) drawPiece(r, paletteOf(r.theme), board[dragged.square], dragged.x, dragged.y, PIECE_RADIUS + 3);
 }
 
 /** Name of a side in the plural, used by every message. */

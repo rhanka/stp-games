@@ -23,7 +23,7 @@ function bar(r3: Renderer3D, ax: number, ay: number, bx: number, by: number, wid
   r3.push();
   r3.translate((ax + bx) / 2, (ay + by) / 2, z);
   r3.rotateZ(Math.atan2(by - ay, bx - ax));
-  r3.box(0, 0, 0, Math.hypot(bx - ax, by - ay) + width * 0.5, width, width, color);
+  r3.box(0, 0, 0, Math.hypot(bx - ax, by - ay) + width * 0.5, width, width, color, 0);
   r3.pop();
 }
 

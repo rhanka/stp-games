@@ -1,5 +1,6 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
 import { SETTLE_MS } from '../src/shell/settle';
@@ -15,10 +16,10 @@ const VISIBLE_CHANGE = 50;
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
 /**
- * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. The canvas shrinks at
- * that moment, so a generic tap aimed at the canvas of a round in progress could press one of them: it stays above.
+ * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. They lie over the canvas, so a
+ * generic tap aimed at a round in progress could press one of them: it stays above.
  */
-const END_BUTTONS = 124;
+const END_BUTTONS = 140;
 /** Milliseconds between two positions of a swipe, then between the last one and the release. */
 const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
@@ -31,6 +32,16 @@ const PAUSE_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
+/** Every key that a player who knows nothing of the game presses: none of them may change the view. */
+export const GENERIC_KEYS: readonly string[] = [...KEYS, ...SWEEP_KEYS];
+
+/** The buttons beside the board of a game whose view turns: src/shell/ViewControls.tsx. The generic inputs never press them. */
+const VIEW_BUTTONS = {
+  left: '.view-controls [aria-label="Tourner la vue à gauche"]',
+  right: '.view-controls [aria-label="Tourner la vue à droite"]',
+  base: '.view-controls .view-base',
+  switch: '.view-controls .view-switch',
+} as const;
 
 const VECTORS: Record<Direction, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -87,6 +98,8 @@ export class Driver {
   private readonly id: string;
   private readonly view: string | null;
   private readonly canvas: Locator;
+  /** The box of the game. In 3D the canvas is larger: it covers the screen. */
+  private readonly board: Locator;
   private readonly pauseButton: Locator;
   private readonly pausePanel: Locator;
   private readonly endPanel: Locator;
@@ -101,6 +114,7 @@ export class Driver {
     this.view = view;
     this.status = page.locator('.status');
     this.canvas = page.locator('.stage canvas');
+    this.board = page.locator('.stage .board');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
@@ -117,7 +131,8 @@ export class Driver {
   }
 
   get card() {
-    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`);
+    // A game can be on several shelves.
+    return this.page.locator(`a.card[href="#/jeu/${this.id}"]`).first();
   }
 
   async openCatalogue(address = './') {
@@ -226,7 +241,7 @@ export class Driver {
 
   /** Nothing moves during a pause, and inputs go nowhere. */
   async expectPaused() {
-    await this.page.waitForTimeout(300); // end of the button transitions
+    await this.page.waitForTimeout(600); // the sheet has come up
     const before = await this.look();
     if (this.device === 'desktop') await this.page.keyboard.press('ArrowRight');
     await this.page.waitForTimeout(700);
@@ -286,9 +301,26 @@ export class Driver {
     await touchCanvas(this.page, (box) => this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height));
   }
 
+  /** Presses a button of the view on the phone, with a single touch: throws when it is not the one under the finger. */
+  async pressView(button: keyof typeof VIEW_BUTTONS) {
+    this.actions.push(`view: ${button}`);
+    await touchOnly(this.page, VIEW_BUTTONS[button], `the button "${button}" of the view`, ({ x, y, width, height }) =>
+      this.page.touchscreen.tap(x + width / 2, y + height / 2));
+  }
+
+  viewButton(button: keyof typeof VIEW_BUTTONS): Locator {
+    return this.page.locator(VIEW_BUTTONS[button]);
+  }
+
+  /** What the player sees of the game: its box, without the buttons around it. */
+  async picture(): Promise<Pixels> {
+    return (await this.look()).pixels;
+  }
+
   /** Repeats a move until the round ends. */
   async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
-    await playUntilEnd(move, { ...times, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
+    const clock = await gameClock(this.page);
+    await playUntilEnd(move, { ...times, clock, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }
 
   /**
@@ -335,19 +367,56 @@ export class Driver {
       this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest))));
   }
 
+  /**
+   * Nothing passes the edge of the screen but what is in a shelf or in a line of the search, which scroll sideways: those must fit
+   * themselves. Nothing runs under its neighbour either, and every word is whole, inside its own piece.
+   */
   async expectNoOverflow(where: string) {
     const width = this.page.viewportSize()!.width;
-    const { content, outside } = await this.page.evaluate((limit) => ({
-      content: document.documentElement.scrollWidth,
-      outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas')]
-        .filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.width > 0 && (box.left < -1 || box.right > limit + 1);
-        })
-        .map((element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`),
-    }), width);
+    const { content, outside, over, cut } = await this.page.evaluate((limit) => {
+      const strips = [...document.querySelectorAll('.g-row, .g-strip')].filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowX));
+      const name = (element: Element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`;
+      const shown = (element: Element) => element.getBoundingClientRect().width > 1 && !element.closest('.visually-hidden');
+      const pieces = '.g-choice, .g-spot, .g-chip, .g-round, .g-play, .g-brand, .g-heading, .button, .choice-item, .play-bar > *';
+      const over: string[] = [];
+      for (const parent of new Set([...document.querySelectorAll(pieces)].filter(shown).map((element) => element.parentElement!))) {
+        const near = [...parent.children].filter((element) => element.matches(pieces) && shown(element));
+        near.forEach((one, index) => {
+          const a = one.getBoundingClientRect();
+          for (const other of near.slice(index + 1)) {
+            const b = other.getBoundingClientRect();
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) over.push(`${name(one)} | ${name(other)}`);
+          }
+        });
+      }
+      const cut = [...document.querySelectorAll('h1, h2, h3, legend, .g-title, .g-chip, .g-plate, .g-play, .button, .choice-item')].filter(shown).filter((element) => {
+        const box = element.getBoundingClientRect();
+        const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          if (words.currentNode.parentElement!.closest('.visually-hidden')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(words.currentNode);
+          for (const line of range.getClientRects()) if (line.left < box.left - 1 || line.right > box.right + 1) return true;
+        }
+        return false;
+      });
+      return {
+        content: document.documentElement.scrollWidth,
+        outside: [...document.querySelectorAll('h1, h2, p, li, a, button, label, canvas'), ...strips]
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 || (box.left >= -1 && box.right <= limit + 1)) return false;
+            return !strips.some((strip) => strip !== element && strip.contains(element));
+          })
+          .map(name),
+        over,
+        cut: cut.map(name),
+      };
+    }, width);
     expect.soft(content, `${where}: width of the content`).toBeLessThanOrEqual(width);
     expect.soft(outside, `${where}: elements outside the screen`).toEqual([]);
+    expect.soft(over, `${where}: elements over their neighbour`).toEqual([]);
+    expect.soft(cut, `${where}: words cut, or out of their piece`).toEqual([]);
   }
 
   async hasEnded() {
@@ -434,7 +503,15 @@ export class Driver {
     throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
+  /** Without the message of the moment, which lies over the box when the game leaves it no room: it is not a change of the game. */
   private async look(): Promise<Look> {
-    return { status: await this.status.textContent(), pixels: decodePng(await this.canvas.screenshot()) };
+    const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
+      document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
+      return status.textContent;
+    }, shown ? '' : 'hidden');
+    const status = await showMessage(false);
+    const pixels = decodePng(await this.board.screenshot());
+    await showMessage(true);
+    return { status, pixels };
   }
 }

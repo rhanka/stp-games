@@ -23,12 +23,12 @@ export function egg(r3: Renderer3D, x: number, y: number, z: number, width: numb
   r3.pop();
 }
 
-/** Box turned around the axis of the look. */
+/** Box turned around the axis of the look. Its edges stay sharp, as those of every small thing here: many are drawn at once. */
 export function slat(r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, angle: number, color: Color): void {
   r3.push();
   r3.translate(x, y, z);
   r3.rotateZ(angle);
-  r3.box(0, 0, 0, width, height, depth, color);
+  r3.box(0, 0, 0, width, height, depth, color, 0);
   r3.pop();
 }
 
@@ -40,10 +40,10 @@ function drawHead(r3: Renderer3D, c: Palette, x: number, y: number, size: number
   r3.scale(size);
   r3.sphere(0, 0, 0, 0.42, c.skin);
   for (let side = -1; side <= 1; side += 2) {
-    r3.box(side * 0.17, 0.05, 0.37, 0.15, 0.22, 0.1, c.eye);
+    r3.box(side * 0.17, 0.05, 0.37, 0.15, 0.22, 0.1, c.eye, 0);
     r3.box(side * 0.14, 0.1, 0.42, 0.05, 0.07, 0.04, c.lampPale);
     slat(r3, side * 0.22, 0.5, 0, 0.06, 0.34, 0.06, -side * 0.35, c.skinDark);
-    r3.box(side * 0.28, 0.68, 0, 0.15, 0.15, 0.15, c.lamp);
+    r3.box(side * 0.28, 0.68, 0, 0.15, 0.15, 0.15, c.lamp, 0);
   }
   r3.pop();
 }
@@ -63,7 +63,7 @@ function drawLampion(r3: Renderer3D, c: Palette, paper: Paper, x: number, radius
   }
   r3.cylinder(x, radius * 0.84, 0, radius * 0.5, radius * 0.2, paper.dark);
   r3.cylinder(x, -radius * 0.84, 0, radius * 0.44, radius * 0.18, paper.dark);
-  r3.box(x, -radius * 1.16, 0, 0.12, radius * 0.5, 0.12, c.danger);
+  r3.box(x, -radius * 1.16, 0, 0.12, radius * 0.5, 0.12, c.danger, 0);
 }
 
 export interface Pose {
@@ -179,7 +179,7 @@ export function drawShip(r3: Renderer3D, c: Palette, kind: Kind, pose: Pose): vo
       r3.box(0, -0.16, 1.5, 0.5, 0.1, 0.1, c.eye);
       r3.cylinder(0, 1.32, 0, 0.8, 0.24, c.brass);
       // One bead of the belt goes out at each hit.
-      for (let i = 0; i < 6; i++) r3.box(-1.05 + i * 0.42, -0.72, 1.32, 0.24, 0.24, 0.16, i < hits ? c.lampPale : paper.dark);
+      for (let i = 0; i < 6; i++) r3.box(-1.05 + i * 0.42, -0.72, 1.32, 0.24, 0.24, 0.16, i < hits ? c.lampPale : paper.dark, 0);
       drawHead(r3, c, 0, 1.75, 0.9, sway * 2);
       break;
     case 'golden':

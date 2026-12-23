@@ -9,6 +9,7 @@ import { LAUNCH } from './rules';
 import { createBoatCamera, createLens } from './space';
 import { en, fr } from './texts';
 import { locateFlat } from './view';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const VIEWS = ['2d', '3d'] as const;
@@ -235,4 +236,8 @@ describe('tutorial', () => {
       tutorial.stop();
     });
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

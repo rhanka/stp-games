@@ -44,8 +44,8 @@ export function readPage(root: Element = document.body): PageContent {
     const box = toBox(range.getBoundingClientRect());
     if (box.right - box.left < 1 || box.bottom - box.top < 1) continue;
     const visible = { ...box };
-    // The page itself and the pause panel scroll: what is outside of them is only further down.
-    for (let element: Element | null = parent; element && element !== document.body && !element.matches('.overlay'); element = element.parentElement) {
+    // The page itself, the pause panel and the end of a round scroll: what is outside of them is only further down.
+    for (let element: Element | null = parent; element && element !== document.body && !element.matches('.g-panel, .end'); element = element.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(element);
       const place = element.getBoundingClientRect();
       if (overflowX !== 'visible') {
@@ -123,8 +123,8 @@ export function fitted(stage: Size, view: Size): Size {
 }
 
 /**
- * Board that the end of a round would leave, for a game whose end is not reached: lays out the end panel of
- * src/shell/PlayScreen.tsx with a message of one line, measures, and removes it before anything is painted.
+ * Board that the end of a round would leave, for a game whose end is not reached: puts the end panel of src/shell/EndPanel.tsx in the page,
+ * measures, and removes it before anything is painted. The panel lies over the board, which must keep its size.
  */
 export function endBoard(view: Size): Size | null {
   const body = document.querySelector('.play-body');
@@ -137,13 +137,11 @@ export function endBoard(view: Size): Size | null {
   const message = document.createElement('p');
   message.textContent = 'La partie est terminée.';
   const actions = document.createElement('div');
-  actions.className = 'end-actions';
-  for (const label of ['Rejouer', 'Options', 'Autres jeux']) {
-    const button = document.createElement('span');
-    button.className = 'button button-secondary';
-    button.textContent = label;
-    actions.append(button);
-  }
+  actions.className = 'end-dock';
+  const button = document.createElement('span');
+  button.className = 'g-play';
+  button.textContent = 'Rejouer';
+  actions.append(button);
   panel.append(title, message, actions);
   body.append(panel);
   try {

@@ -37,6 +37,8 @@ import {
   type BrickEvent,
   type GameState,
 } from './rules';
+import { toCard } from '../../shell/build/card';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const EPS = 1e-6;
 
@@ -415,7 +417,7 @@ describe('game instance, 2D view', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     expect(r.calls.length).toBeGreaterThan(20);
-    expect(r.texts().some((text) => text.startsWith('Score'))).toBe(true);
+    expect(r.texts().some((text) => text.startsWith('Score'))).toBe(false); // the page shows it
     expect(r.texts().some((text) => text.includes('Niveau 1'))).toBe(true);
     expect(findBall(r)).not.toBeNull();
     const paddle = findPaddle(r);
@@ -549,4 +551,8 @@ describe('game instance, 2D view', () => {
     expect(game.outcome.value?.message).toContain('partie');
     expect(typeof game.outcome.value?.score).toBe('number');
   }, 60_000);
+});
+
+it('is lively for the time limits', () => {
+  expect(energyOf(toCard(gameModule).meta)).toBe('lively');
 });

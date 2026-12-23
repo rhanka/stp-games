@@ -2,7 +2,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type GameShape, LONG_ROUND, LONG_ROUNDS, NEW_SPEC, ONCE } from './cost.ts';
+import type { KnownDefects } from '../src/ergo/summary';
+import { readChecks } from './checks.ts';
+import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE } from './cost.ts';
 import { runsOnce } from './selection.ts';
 
 /** The label of a choice of the option `vue`. */
@@ -19,6 +21,12 @@ export const viewsOf = (id: string): (View | null)[] => (idsIn3D.includes(id) ? 
 
 /** The full-round script of a game, which it may not have. */
 export const scriptOf = (id: string) => join(directory, id, 'play.e2e.ts');
+
+const checks = ids.map((id) => ({ id, ...readChecks(join(directory, id, 'checks.json')) }));
+/** Seconds of the full rounds that last longer than COST.check.script, for the games that say it. */
+export const LONG_ROUNDS: Readonly<Record<string, number>> = Object.fromEntries(checks.flatMap(({ id, round }) => (round ? [[id, round.seconds]] : [])));
+/** A defect listed by its game stays in every report, marked as known; any other is reported as new. */
+export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, known }) => (known ? [[id, known]] : [])));
 
 /** The files of the game check. All of them but games.spec.ts run once, whatever the games: a new one needs no edit. */
 export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && file !== 'ergonomics.spec.ts').sort();

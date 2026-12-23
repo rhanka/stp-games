@@ -1,6 +1,6 @@
 // Time limits by game: what is kept, how it is read, counted and limited. Pure functions, no DOM.
 import { ENERGIES, type Energy } from '../../core/energy';
-import type { GameMeta } from '../../core/contract';
+import type { CardMeta } from '../catalogue/card';
 import { energyOf } from '../catalogue/organise';
 import { between, DAY, dayOf, isDay, MAX_LATER, MIN_START, MINUTE, record, timeOf } from '../learning/values';
 
@@ -163,7 +163,7 @@ export const presetOf = (amounts: Amounts): Preset | null =>
   (Object.keys(PRESETS) as Preset[]).find((name) =>
     Object.entries(PRESETS[name]).every(([amount, value]) => amounts[amount as Amount] === value)) ?? null;
 
-export const levelOf = ({ games }: LimitSettings, meta: GameMeta): Energy => games[meta.id]?.energy ?? energyOf(meta);
+export const levelOf = ({ games }: LimitSettings, meta: CardMeta): Energy => games[meta.id]?.energy ?? energyOf(meta);
 
 /** Minutes a day for each game of this level, or null. */
 export const levelLimit = ({ very, lively }: LimitSettings, energy: Energy) => ({ calm: null, lively, 'very-lively': very })[energy];
@@ -171,7 +171,7 @@ export const levelLimit = ({ very, lively }: LimitSettings, energy: Energy) => (
 /** Minutes in one go for this level, or null. */
 const goLimit = ({ goVery, goLively }: LimitSettings, energy: Energy) => ({ calm: null, lively: goLively, 'very-lively': goVery })[energy];
 
-export function gameLimit(settings: LimitSettings, meta: GameMeta): number | null {
+export function gameLimit(settings: LimitSettings, meta: CardMeta): number | null {
   const own = settings.games[meta.id]?.perDay;
   return own === undefined ? levelLimit(settings, levelOf(settings, meta)) : own;
 }
@@ -214,7 +214,7 @@ export function onDay(state: LimitState, now: number): LimitState {
 const isRested = ({ settings }: LimitState, go: Go, now: number) => now - go.at >= settings.rest * MINUTE * 1000;
 
 /** Counts the time played: `seconds` within the limits, and `given` covered by the gift of an adult. */
-export function play(state: LimitState, meta: GameMeta, seconds: number, given: number, now: number): LimitState {
+export function play(state: LimitState, meta: CardMeta, seconds: number, given: number, now: number): LimitState {
   if (!(seconds + given > 0)) return state;
   const moved = onDay(state, now);
   const energy = levelOf(state.settings, meta);
@@ -265,7 +265,7 @@ function evening({ morning }: LimitSettings, bed: number, now: number) {
 }
 
 /** Every limit that applies to this game now. `gift` is used first: only the evening comes at the same time whatever is given. */
-export function roomsOf(state: LimitState, meta: GameMeta, gift: number, now: number): Room[] {
+export function roomsOf(state: LimitState, meta: CardMeta, gift: number, now: number): Room[] {
   const { settings } = state;
   if (!settings.on) return [];
   const { today } = onDay(state, now);
@@ -286,7 +286,7 @@ export function roomsOf(state: LimitState, meta: GameMeta, gift: number, now: nu
 }
 
 /** Whether the gift of an adult serves for this game now: not for one that only the evening will close. */
-export const usesGift = (state: LimitState, meta: GameMeta, now: number) =>
+export const usesGift = (state: LimitState, meta: CardMeta, now: number) =>
   roomsOf(state, meta, 0, now).some(({ reason, left }) => reason !== 'evening' || left === 0);
 
 /** The limit that comes first; of two reached at once, the one that keeps the game closed for longer. */

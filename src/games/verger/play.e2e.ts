@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 import { unlessEnded } from '../../../e2e/touch';
 
@@ -30,22 +31,23 @@ const uniquePairs = PAIRS.filter((pair, i) => {
   return !(a === c && b === d) && PAIRS.findIndex((p) => p[0] === a && p[1] === b && p[2] === c && p[3] === d) === i;
 });
 
-/** Milliseconds for the whole round, below the 90 s of the test: 60 simulated ones took 17 to 64 s with slow touches. */
-const LIMIT = 75_000;
+/** Seconds of play for the whole round: 60 simulated ones took 17 to 64 s with slow touches. */
+const LIMIT = 75;
 
 /** Two players' worth of patience: tap each neighbouring pair in turn until the orchard is gathered. */
 const play: PlayFullRound = async ({ page, choose, start, tap }) => {
+  test.setTimeout(TEST_LIMIT);
   await choose('2D');
   await start();
   const end = page.locator('.end');
-  const began = Date.now();
   let attempts = 0;
+  const look = limitPlay(await gameClock(page), LIMIT, { about: () => ` and ${attempts - 1} pairs` });
   for (let cycle = 0; cycle < 30 && attempts < 260; cycle++) {
     const offset = (cycle * 17) % uniquePairs.length;
     const ordered = [...uniquePairs.slice(offset), ...uniquePairs.slice(0, offset)];
     for (const [c1, r1, c2, r2] of ordered) {
       if (attempts++ >= 260) break;
-      if (Date.now() - began > LIMIT) throw new Error(`No end after ${LIMIT / 1000} s and ${attempts - 1} pairs`);
+      if (await look(() => end.isVisible())) break;
       const [x1, y1] = centre(c1, r1);
       const [x2, y2] = centre(c2, r2);
       // A long fall can end the round after the last look, and before either tap: the result is judged below.
@@ -57,7 +59,7 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
     }
     if (await end.isVisible()) break;
   }
-  await expect(page.getByRole('heading', { name: 'Gagné', exact: true }), 'the round was not won').toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true }), 'the round was not won').toBeVisible();
 };
 
 export default play;

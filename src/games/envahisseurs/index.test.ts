@@ -8,6 +8,7 @@ import module from './index';
 import { BUTTON, onButton, VIEW } from './layout';
 import { SMALL } from './hud';
 import { fr, en } from './texts';
+import { energyOf, playedAs } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 /** On a phone of 360 x 640, the canvas has 336 x 494 CSS px at most. */
@@ -226,4 +227,11 @@ describe('full round of the browser test', () => {
     const { outcome } = play(open(77), plan.taps.map((one) => ({ ...one, x: 1 - one.x * 0.5 })), () => 0);
     expect(outcome?.score).not.toBe(plan.score);
   });
+});
+
+it('is lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('lively');
+  // Without an end, the night is more so.
+  expect(energyOf(playedAs(module.meta, { nuit: 'fete' }))).toBe('lively');
+  expect(energyOf(playedAs(module.meta, { nuit: 'sansfin' }))).toBe('very-lively');
 });

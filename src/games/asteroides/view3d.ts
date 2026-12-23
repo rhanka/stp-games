@@ -35,6 +35,10 @@ const BANDS: readonly (readonly [width: number, gap: number, tone: number])[] = 
   [0.5, 0, 0], [1.5, 0.25, 1], [0.7, 0, 2], [2.1, 0, 3], [0.35, 0.55, 5], [1.7, 0.12, 4], [2.4, 0, 1], [0.6, 0, 0], [1.9, 0.5, 3], [0.8, 0, 2],
   [2.3, 0, 1], [0.5, 0.3, 5], [2.2, 0.1, 4], [1.4, 0, 3], [2.6, 0.35, 1],
 ];
+/** Beyond the view, in its units: the scene goes on there before it melts into the background. */
+const AROUND = 160;
+/** Light of the stars, the flames and the shots: even their sides turned away from the star stay bright. */
+const GLOW = 0.6;
 const MOTES = 26;
 const PEBBLES = 90;
 /** Largest shift of the camera when the tug goes to a side: near and far things then slide apart. */
@@ -134,7 +138,7 @@ function createScenery(camera: CameraRig) {
       const turn = i * step;
       const x = RINGS.x + Math.sin(turn) * middle;
       const z = RINGS.z + Math.cos(turn) * middle;
-      if (seen(x, FLOOR, z, 60)) slabs.push({ x, z, turn, width, length: 2.4 * (1 + width / middle) + 0.06, tone });
+      if (seen(x, FLOOR, z, AROUND)) slabs.push({ x, z, turn, width, length: 2.4 * (1 + width / middle) + 0.06, tone });
     }
     radius += width;
   }
@@ -156,6 +160,8 @@ function createScenery(camera: CameraRig) {
 type Scenery = ReturnType<typeof createScenery>;
 
 function drawSky(r3: Renderer3D, p: Palette, { stars, motes }: Scenery, time: number): void {
+  r3.push();
+  r3.glow(GLOW);
   for (let i = 0; i < stars.length; i++) {
     const { x, y, z, size } = stars[i];
     const now = size * (i % 5 === 0 ? 1 + 0.35 * Math.sin(time * 1.6 + i) : 1);
@@ -163,6 +169,12 @@ function drawSky(r3: Renderer3D, p: Palette, { stars, motes }: Scenery, time: nu
   }
   r3.sphere(STAR.x, STAR.y, STAR.z, 1.5, p.sun);
   for (let i = 0; i < 6; i++) r3.sphere(STAR.x, STAR.y, STAR.z, 1.9 + i * 0.62 + i * i * 0.06, p.halo);
+  for (let i = 0; i < motes.length; i++) {
+    const { x, y, z, size } = motes[i];
+    const drift = ((x + time * (0.12 + size * 3) + 6.5) % 13) - 6.5;
+    r3.box(drift, y + Math.sin(time * 0.7 + i) * 0.12, z, size, size, size, p.star);
+  }
+  r3.pop();
 
   r3.push();
   r3.translate(PLANET.x, PLANET.y, PLANET.z);
@@ -176,7 +188,7 @@ function drawSky(r3: Renderer3D, p: Palette, { stars, motes }: Scenery, time: nu
     r3.sphere(0, 0, 0, PLANET.radius, p.planet[0]);
     r3.pop();
   }
-  // Clouds around it
+  // Clouds around it, with sharp edges: they are far, and a cut would draw a line between two pieces of one cloud.
   for (let i = 0; i < CLOUDS.length; i++) {
     const [latitude, width, tone] = CLOUDS[i];
     const length = ((2 * Math.PI * PLANET.radius * Math.cos(latitude)) / 44) * 1.06;
@@ -184,18 +196,12 @@ function drawSky(r3: Renderer3D, p: Palette, { stars, motes }: Scenery, time: nu
       r3.push();
       r3.rotateY((k * 2 * Math.PI) / 44);
       r3.rotateX(-latitude);
-      r3.box(0, 0, PLANET.radius, length, width, 0.1, p.planet[tone]);
+      r3.box(0, 0, PLANET.radius, length, width, 0.1, p.planet[tone], 0);
       r3.pop();
     }
   }
   r3.pop();
   r3.sphere(PLANET.x, PLANET.y, PLANET.z, PLANET.radius + 0.7, p.air);
-
-  for (let i = 0; i < motes.length; i++) {
-    const { x, y, z, size } = motes[i];
-    const drift = ((x + time * (0.12 + size * 3) + 6.5) % 13) - 6.5;
-    r3.box(drift, y + Math.sin(time * 0.7 + i) * 0.12, z, size, size, size, p.star);
-  }
 }
 
 function drawRings(r3: Renderer3D, p: Palette, { slabs, pebbles }: Scenery, time: number): void {
@@ -204,7 +210,8 @@ function drawRings(r3: Renderer3D, p: Palette, { slabs, pebbles }: Scenery, time
     r3.push();
     r3.translate(x, FLOOR - 0.15 - tone * 0.02, z);
     r3.rotateY(turn);
-    r3.box(0, 0, 0, length, 0.3, width + 0.02, p.bands[tone]);
+    // Sharp edges: a cut would draw a line between two pieces of one ring.
+    r3.box(0, 0, 0, length, 0.3, width + 0.02, p.bands[tone], 0);
     r3.pop();
   }
   for (let i = 0; i < pebbles.length; i++) {
@@ -385,13 +392,19 @@ function drawRock(
       r3.pop();
     }
     r3.cylinder(0, 0.4, 0, 0.52, 0.72, deep);
+    r3.push();
+    r3.glow(GLOW);
     r3.cylinder(0, 0.5, 0, 0.36, 0.6, p.lantern);
+    r3.pop();
     for (let i = 0; i < 5; i++) {
       r3.push();
       r3.rotateY((i * 2 * Math.PI) / 5);
       r3.box(0, 0.8, 0.52, 0.2, 0.2, 0.18, faces[1]);
       // After the first blow, light comes through the cracks.
-      if (hits < 2) r3.box(0.2, 0.1, 0.62, 0.09, 1.1, 0.42, p.lantern);
+      if (hits < 2) {
+        r3.glow(GLOW);
+        r3.box(0.2, 0.1, 0.62, 0.09, 1.1, 0.42, p.lantern);
+      }
       r3.pop();
     }
   } else {
@@ -490,6 +503,7 @@ function drawShot(r3: Renderer3D, p: Palette, x: number, y: number, angle: numbe
   r3.push();
   r3.translate(sceneX(x), 0, sceneZ(y));
   r3.rotateY(-angle);
+  r3.glow(GLOW);
   r3.box(0, 0, 0.1, 0.15, 0.15, 0.62, p.shot);
   r3.box(0, 0, -0.28, 0.42, 0.24, 0.16, p.shot);
   r3.box(0, 0, 0.28, 0.32, 0.26, 1.1, p.shotGlow);
@@ -592,6 +606,7 @@ function drawBoat(r3: Renderer3D, p: Palette, push: number, time: number, towing
     r3.cylinder(0, 0.1, 0, 0.16, 0.06, p.trim);
     if (push > 0.05 && !lost) {
       const length = (0.25 + push * 0.75) * (1 + 0.16 * Math.sin(time * 31 + hand));
+      r3.glow(GLOW);
       r3.cone(0, 0.12 + length / 2, 0, 0.13, length, p.flame);
       r3.cone(0, 0.12 + length * 0.3, 0, 0.075, length * 0.6, p.flameCore);
     }

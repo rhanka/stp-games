@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome, Rect, TutorialStep } from '../../core/contract';
 import { project } from '../../gl3d/picking';
+import { SceneRenderer } from '../../gl3d/renderer';
 import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { createControls, type Way } from './controls';
 import { createEffects } from './effects';
@@ -180,6 +181,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // The tug pulls four crystals away from a lump of clay that has just split.
   cover: {
     seed: 738,

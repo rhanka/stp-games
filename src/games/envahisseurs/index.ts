@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { createControls } from './controls';
 import { drawHud } from './hud';
 import { flatX, FLAT, VIEW } from './layout';
@@ -164,6 +165,7 @@ const lane = (index: number) => clamp(flatX(laneX(index)), 0, VIEW.width);
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // Lanterns and parasols close above the cart, with a rocket on its way and confetti in the air.
   cover: {
     seed: 3,

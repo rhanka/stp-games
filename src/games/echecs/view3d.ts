@@ -1,22 +1,28 @@
 /**
  * The same game with real volumes. The marks come from the same `Scene` as those of the 2D view, the movements only from
- * the events of the game. Texts, badges and buttons are drawn in 2D over the scene.
+ * the events of the game. Texts and badges are drawn in 2D over the scene. The player turns around it, and flattens it into
+ * the 2D view.
  */
+import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  BOARD_LIGHT, type BoardPieces, type TableColors, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
-  drawDot, drawDust, drawFrame, drawRing, drawTable, nearSide, pickSquare, projectBadge, pushPiece, rowZ,
+  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
+  drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
+import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
+import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { COLUMNS } from './events';
-import { REACH, SCENE_AREA, SEATED_AREA, VIEW } from './layout';
+import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
-import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawOver, drawQuestion, palette } from './view';
+import { HELP } from './texts';
+import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawQuestion } from './view';
 
 const SIZE = { columns: COLUMNS, rows: 8 };
 /** The piece in hand is above the finger, in logical units and in squares. */
@@ -25,89 +31,109 @@ const DRAG_LIFT = 0.45;
 /** The chosen piece stands a little above the others. */
 export const CHOSEN_LIFT = 0.1;
 
+/** Of a mark that a piece hides whatever its place, over that piece. */
+const THROUGH = 0.45;
+
 /** A colour for a light square, then for a dark one. */
 type Pair = readonly [light: Color, dark: Color];
 
 /** Every colour of a frame, mixed once for each theme. */
-interface Colors extends Palette {
-  look: SceneLook;
-  table: TableColors;
-  border: Color;
+interface Colors extends Palette, SeatColors {
   plain: Pair;
   last: Pair;
   check: Pair;
   chosen: Pair;
-  dust: Color;
   /** Added to any of the others under the "?" badge. */
   corner: Color;
   white: PieceColors;
   black: PieceColors;
 }
 
-function createColors(theme: Theme): Colors {
-  const flat = palette(theme);
-  const { light, dark, lightSquare, darkSquare } = flat;
+function createColors(theme: Theme, camera: BoardCamera): Colors {
+  const { boxwood: light, ebony: dark, maple: lightSquare, walnut: darkSquare } = WOODS;
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
-  const body = mix(dark, light, 0.26);
-  const wood = mix(theme.raised, theme.pieces[1], theme.dark ? 0.3 : 0.4);
   return {
-    ...flat,
-    look: { background: theme.background, light: BOARD_LIGHT, ambient: 0.42, shadow: [dark[0], dark[1], dark[2], 0.42] },
-    table: { top: wood, plank: mix(wood, theme.raised, theme.dark ? 0.12 : 0.16), side: mix(wood, dark, 0.35) },
-    border: mix(dark, theme.accent, 0.3),
+    light,
+    dark,
+    lightSquare,
+    darkSquare,
+    ...seatColors(theme, camera, SIZE, VIEW.width),
     plain: [lightSquare, darkSquare],
-    last: pair(theme.warning, 0.3),
+    last: pair(LAST, 0.42),
     check: pair(theme.error, 0.45),
-    chosen: pair(theme.accent, 0.35),
-    dust: mix(light, wood, 0.35),
-    corner: mix(theme.warning, dark, 0.35),
-    white: { body: light, trim: body, shade: mix(light, dark, 0.4) },
-    black: { body, trim: light, shade: dark },
+    chosen: pair(SIGNAL, 0.4),
+    corner: mix(LAST, dark, 0.3),
+    white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
+    black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
   };
 }
+/** Seconds that the line of help stays when the player does not turn the board, the last ones to fade. */
+export const HELP_TIME = 6;
+const HELP_FADE = 0.4;
+
+/** Of the last move: yellower than any of the woods. */
+const LAST: Color = [0.95, 0.76, 0.16, 1];
+
+/** Size of a coordinate. */
+const LABEL = 10;
+const LETTERS = 'abcdefgh';
+const NUMBERS = '87654321';
 
 /** Of the sign of castling: on the board in squares, over the corner of the rook in logical units. */
 const SIGN = 0.34;
 const SIGN_BADGE = 10;
 
-/** The sign of the 2D view, lying on the board: two opposite arrows on a disc, the same for both players. */
-function drawCastlingMark(r3: Renderer3D, x: number, z: number, { light, dark }: Palette): void {
-  r3.cylinder(x, 0.015, z, SIGN, 0.03, light);
-  r3.cylinder(x, 0.03, z, SIGN * 0.89, 0.05, dark);
+/** The sign of the 2D view, lying on the board: two opposite arrows on a disc, the same for both players. `yaw`: of the eye. */
+function drawCastlingMark(r3: Renderer3D, x: number, z: number, yaw: number, { light, dark }: Palette): void {
+  r3.push();
+  r3.translate(x, 0, z);
+  r3.rotateY(yaw);
+  r3.cylinder(0, 0.015, 0, SIGN, 0.03, light);
+  r3.cylinder(0, 0.03, 0, SIGN * 0.89, 0.05, dark);
   const tip = SIGN * 0.62;
   const head = SIGN * 0.4;
   for (let way = -1; way <= 1; way += 2) {
-    const side = z - way * SIGN * 0.32;
-    r3.box(x - (way * head) / 2, 0.06, side, 2 * tip - head, 0.03, SIGN * 0.16, light);
+    const side = -way * SIGN * 0.32;
+    r3.box((-way * head) / 2, 0.06, side, 2 * tip - head, 0.03, SIGN * 0.16, light);
     r3.push();
-    r3.translate(x + way * (tip - head / 2), 0.06, side);
+    r3.translate(way * (tip - head / 2), 0.06, side);
     r3.rotateZ((-way * Math.PI) / 2);
     r3.scale(0.2, 1, 1); // a flat cone is a triangle
     r3.cone(0, 0, 0, SIGN * 0.27, head, light);
     r3.pop();
   }
+  r3.pop();
 }
 
 export interface View3D {
-  /** True while something still moves. */
+  /** What the player turns. The shell and the game read which view is shown from it. */
+  readonly camera: Orbit;
+  /** True while something is still seen moving in the scene. */
   readonly busy: boolean;
   /** Square meant by a touch, or -1, as the board is shown now. A dragged piece aims at squares, not at other pieces. */
   squareAt(x: number, y: number, isUseful: (square: number) => boolean, dragging: boolean): number;
+  /** True when the event turned the view: the game ignores it. `isFree`: outside its own buttons. */
+  input(event: InputEvent, isUseful: (square: number) => boolean, isFree: (x: number, y: number) => boolean): boolean;
+  /** A finger there could turn the view, and means nothing else: the table, or an empty square of no use now. */
+  isOpen(x: number, y: number, isUseful: (square: number) => boolean): boolean;
   show(events: readonly BoardEvent[]): void;
   /** Ends the movements at once. */
   settle(): void;
-  update(dt: number): void;
+  update(dt: number, reducedMotion: boolean): void;
   draw(r3: Renderer3D): void;
-  /** Texts, badges and buttons over the scene. */
+  /** Texts and badges over the scene. */
   drawOver(r: Renderer): void;
 }
 
 /** `seated`: from a chair, or from high above the board. */
 export function createView3D(scene: Scene, seated = true): View3D {
   const { match } = scene;
+  const back = scene.bottom === BLACK;
+  const flat = { scale: SQUARE, x: BOARD / 2, y: BOARD_TOP + BOARD / 2 };
   const camera = seated
-    ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back: scene.bottom === BLACK, arrives: true })
-    : createBoardCamera(VIEW, SIZE, SCENE_AREA, scene.bottom === BLACK);
+    ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back, flat, arrives: true })
+    : createBoardCamera(VIEW, SIZE, { fit: SCENE_AREA, back, flat });
+  const sides = firstSides(back);
   const playback = createPlayback(match.position.board, COLUMNS);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused, so that a frame allocates nothing. */
@@ -116,13 +142,18 @@ export function createView3D(scene: Scene, seated = true): View3D {
   let colors: Colors;
   /** Side to which the board is given. It follows the game once the last move has been shown. */
   let facing = scene.bottom;
+  const arc = createArc(camera, SIZE);
+  /** Seconds of help that were shown. */
+  let helped = 0;
+  /** 1 when the pieces lie on their squares, to become their 2D drawing. */
+  let lying = 0;
   /** The mark of a check waits for the end of the move that gives it. */
   let calm = true;
 
   const useTheme = (next: Theme) => {
     if (next === theme) return;
     theme = next;
-    colors = createColors(next);
+    colors = createColors(next, camera);
   };
   const xOf = (square: number) => columnX(SIZE, square % COLUMNS);
   const zOf = (square: number) => rowZ(SIZE, square >> 3);
@@ -157,20 +188,19 @@ export function createView3D(scene: Scene, seated = true): View3D {
     const square = moveTo(move);
     const x = xOf(square);
     const z = zOf(square);
-    const { accent } = r3.theme;
     const rook = castlingRookSquare(move);
     if (rook >= 0) {
-      drawCastlingMark(r3, x, z, colors);
-      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, accent);
+      drawCastlingMark(r3, x, z, camera.camera.pose.yaw, colors);
+      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, SIGNAL);
     } else if (match.position.board[square] || isEnPassant(move)) {
-      drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.light);
-      drawRing(r3, x, z, 0.4, 0.09, 0.08, accent);
+      drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.dark);
+      drawRing(r3, x, z, 0.4, 0.09, 0.08, SIGNAL);
     } else {
       // Beside the head of the piece in front, when that one hides the middle of the square.
-      spots.find(square, point);
-      drawDot(r3, point[0], point[2], accent, colors.light);
+      spots.at(square, point);
+      drawDot(r3, point[0], point[2], SIGNAL, colors.dark);
     }
-    if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, accent);
+    if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, SIGNAL);
   };
 
   const drawMarks = (r3: Renderer3D) => {
@@ -182,7 +212,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
     }
     const checked = checkedSquare();
     if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, r3.theme.error);
-    if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, r3.theme.accent);
+    if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
     if (mark) drawFrame(r3, xOf(mark.square), zOf(mark.square), 0.05, 0.03, colors.dark);
@@ -193,7 +223,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   };
 
   const drawPose = (r3: Renderer3D, pose: ShownPiece, raise = 0) => {
-    pushPiece(r3, SIZE, pose, HEIGHTS[kindOf(pose.piece)], FOOT_RADIUS);
+    pushPiece(r3, SIZE, pose, HEIGHTS[kindOf(pose.piece)], FOOT_RADIUS, lying, camera.home, camera.camera.pose.yaw);
     r3.translate(0, raise, 0);
     drawPiece3D(r3, pose.piece, pose.piece > 0 ? colors.white : colors.black);
     r3.pop();
@@ -211,45 +241,86 @@ export function createView3D(scene: Scene, seated = true): View3D {
     drawPose(r3, inHand);
   };
 
-  /**
-   * Coordinates, as the board is seen now: letters on its front, numbers on its left. The frame is wide enough for the numbers
-   * from a chair; from above, they are in the far left corner of the first squares.
-   */
+  const drawLabel = (r: Renderer, axis: 'x' | 'z', index: number, label: string) => {
+    projectLabel(camera, SIZE, axis, sides, index, point);
+    // Seen by its corner, the frame touches the sides of the view.
+    const x = Math.min(BOARD - LABEL / 2, Math.max(LABEL / 2, point[0]));
+    // From above, it is on a square: light on the dark ones, dark on the light ones.
+    const other = (axis === 'x' ? sides.x : sides.z) > 0 ? 7 : 0;
+    r.text(label, x, point[1], LABEL, seated || (index + other) & 1 ? colors.light : colors.dark, { weight: 'bold' });
+  };
+  /** Coordinates, on the two sides of the board nearest to the eye. */
   const drawLabels = (r: Renderer) => {
-    const side = nearSide(camera);
     for (let i = 0; i < 8; i++) {
-      const across = columnX(SIZE, i);
-      project(camera, across, -0.22, side * 4.1, point);
-      r.text('abcdefgh'[i], point[0], point[1], 9, colors.light, { weight: 'bold' });
-      if (seated) project(camera, side * -(4 + camera.rim / 2), 0, rowZ(SIZE, i), point);
-      else project(camera, side * -3.9, 0, rowZ(SIZE, i) - side * 0.34, point);
-      r.text(String(8 - i), point[0], point[1], 9, seated ? colors.light : colors.border, { weight: 'bold' });
+      drawLabel(r, 'z', i, LETTERS[i]);
+      drawLabel(r, 'x', i, NUMBERS[i]);
     }
   };
+
+  /** Over the pieces that hide them whatever their place: the dots of plain moves. */
+  const drawHiddenTargets = (r: Renderer, opacity: number) => {
+    for (let i = 0; i < scene.targets.length; i++) {
+      const move = scene.targets[i];
+      const square = moveTo(move);
+      if (match.position.board[square] || isEnPassant(move) || castlingRookSquare(move) >= 0) continue;
+      if (spots.at(square, point) || !project(camera, xOf(square), 0, zOf(square), point)) continue;
+      r.opacity(opacity * THROUGH);
+      r.circle(point[0], point[1], 7.5, colors.dark);
+      r.circle(point[0], point[1], 6, SIGNAL);
+      r.opacity(opacity);
+    }
+  };
+
 
   /** Writes in `point` the place of a badge on a square. */
   const findBadge = (square: number) => projectBadge(camera, SIZE, square, point);
 
+  const isOpen = (x: number, y: number, isUseful: (square: number) => boolean): boolean => {
+    const square = pickSquare(camera, SIZE, x, y, { reach: CLEAR, isUseful, pieces: standing });
+    return square < 0 || (!isUseful(square) && !match.position.board[square]);
+  };
+  const isFlat = () => camera.shown.peek() === '2d';
+
   return {
-    get busy() { return playback.busy; },
+    camera,
+    get busy() { return !isFlat() && playback.busy; },
+    input: (event, isUseful, isFree) => camera.input(event, (x, y) => isFree(x, y) && isOpen(x, y, isUseful)),
+    isOpen,
     squareAt: (x, y, isUseful, dragging) =>
       pickSquare(camera, SIZE, x, y, { reach: REACH, isUseful, pieces: dragging ? undefined : standing }),
     show: playback.push,
     settle: playback.settle,
-    update(dt) {
+    update(dt, reducedMotion) {
       playback.update(dt);
-      if (!playback.busy) facing = scene.bottom;
+      if (!playback.busy || isFlat()) facing = scene.bottom;
       // Never under a finger: it would end on another square.
-      if (!scene.held) camera.face(facing === BLACK, dt);
+      if (!scene.held) {
+        camera.face(facing === BLACK);
+        camera.update(dt, reducedMotion);
+        followSides(camera, sides);
+      }
+      spots.update(dt, reducedMotion);
+      arc.update(dt, reducedMotion);
+      if (!isFlat()) helped += dt;
     },
     draw(r3) {
       useTheme(r3.theme);
-      if (r3.reducedMotion && !scene.held) camera.face(scene.bottom === BLACK);
+      // Told by the renderer only: not even the first frame shows a view on its way.
+      if (r3.reducedMotion && !scene.held) {
+        camera.face(scene.bottom === BLACK);
+        if (!camera.still) camera.update(0, true);
+        followSides(camera, sides);
+      }
+      lying = 1 - camera.depth;
       calm = r3.reducedMotion || !playback.busy;
       r3.begin(camera, colors.look);
-      if (seated) drawTable(r3, camera, SIZE, colors.table);
-      drawBoard(r3, SIZE, colors.border, colorOf, camera.rim);
+      drawTable(r3, camera, SIZE);
+      if (seated) arc.draw(r3, colors);
+      drawBoard(r3, SIZE, WOODS.frame, colorOf, camera.rim);
+      r3.push();
+      r3.glow(MARK_GLOW);
       drawMarks(r3);
+      r3.pop();
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
       for (let i = 0; i < pieces.length; i++) {
         const { square } = pieces[i];
@@ -259,8 +330,12 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (scene.drag) drawInHand(r3, scene.drag);
     },
     drawOver(r) {
+      const opacity = 1 - camera.ink;
+      if (opacity <= 0) return;
       useTheme(r.theme);
+      if (opacity < 1) r.opacity(opacity);
       drawLabels(r);
+      drawHiddenTargets(r, opacity);
       const checked = checkedSquare();
       if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
       const { mark, targets } = scene;
@@ -271,7 +346,13 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (mark && findBadge(mark.square)) {
         drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress, colors);
       }
-      drawOver(r, scene, colors);
+      if (scene.showsHelp && !camera.turned && helped < HELP_TIME) {
+        const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - helped) / HELP_FADE);
+        if (left < 1) r.opacity(opacity * left);
+        drawHelp(r, HELP, HELP_Y);
+        if (left < 1) r.opacity(opacity);
+      }
+      if (opacity < 1) r.opacity(1);
     },
   };
 }

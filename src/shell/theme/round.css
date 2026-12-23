@@ -1,0 +1,607 @@
+/*
+ * A round and a tutorial of the games theme: the scene on the whole screen, and the pieces that lie over it. Loaded after scenery.css.
+ * GameCanvas.tsx gives their places to the box of the game, to the message and to the buttons of the view.
+ */
+
+/* The ground of a flat board is that of the canvas, which reads the colours of the page, not those of the theme. */
+body {
+  --g-paper: var(--st-semantic-surface-default);
+}
+
+.play {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--st-semantic-game-room-shade);
+  color: var(--st-semantic-text-primary);
+  isolation: isolate;
+}
+
+/* The place of the start screen goes on behind a flat board. The picture is 360 x 840, with 40 to spare under the screen. A scene covers it. */
+.play-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--g-picture, none) 50% calc(100% + 11.11vw) / 100% auto no-repeat;
+}
+
+.play-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  box-sizing: border-box;
+  height: 100%;
+  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+}
+
+/* 1. The bar: two buttons, and the capsule in the middle. What is between them belongs to the scene. */
+
+.play-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: start;
+  justify-content: space-between;
+  gap: .5rem;
+  height: 3.25rem;
+  pointer-events: none;
+}
+
+.play-bar > * {
+  pointer-events: auto;
+}
+
+.play-bar .g-capsule {
+  flex-direction: column;
+  gap: 0;
+  min-width: 5.25rem;
+  max-width: 17rem;
+  margin: 0;
+  padding: .125rem .75rem;
+  border: 0;
+  color: var(--st-semantic-game-ivory-text);
+  font: 700 .9375rem/1.2 var(--st-semantic-game-font-label);
+  text-align: center;
+}
+
+button.g-capsule {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The whole name. --g-letters, its number of letters, makes a long one smaller, so that it keeps to one line on a phone of 360 px; on a narrower
+   one it takes two. It is never cut, and never under 12 px. */
+.g-capsule-name {
+  margin: 0;
+  font: inherit;
+  font-size: max(.75rem, min(.9375rem, (100vw - 10.25rem) * 1.8 / var(--g-letters, 10)));
+  text-wrap: balance;
+}
+
+.g-capsule .score {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-lesson .score {
+  color: var(--st-semantic-game-ivory-textSoft);
+  font-size: .9375rem;
+  line-height: 1.125rem;
+}
+
+.play-bar .g-duel {
+  flex-direction: row;
+  gap: .625rem;
+  padding: .125rem .25rem;
+}
+
+/* Who plays: a ring and a dark ground, never the colour alone. The other one waits, smaller and pale. */
+.g-token {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  opacity: .55;
+}
+
+.g-token svg {
+  width: 1.375rem;
+  height: 1.8125rem;
+}
+
+.g-token.g-now {
+  background: #3d2616;
+  box-shadow: inset 0 0 0 3px var(--st-semantic-game-brass-dark);
+  opacity: 1;
+}
+
+.g-token.g-now svg {
+  width: 1.5rem;
+  height: 2rem;
+}
+
+/* 2. The scene, in all the height that the bar leaves */
+
+.stage {
+  display: grid;
+  flex: 1;
+  place-items: start;
+  min-height: 0;
+}
+
+.stage > * {
+  grid-area: 1 / 1;
+  position: relative;
+}
+
+.stage canvas {
+  display: block;
+  border-radius: .5rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.play .stage canvas:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* The box of the game. The canvas under it gets the touches. */
+.board {
+  pointer-events: none;
+}
+
+/* A flat board is a card on the table: its paper goes on a little around it, then an edge of wood. */
+.stage-flat .board {
+  border-radius: .5rem;
+  box-shadow: 0 0 0 6px var(--g-paper), 0 0 0 8px var(--st-semantic-game-ivory-ring), 0 4px 0 8px var(--st-semantic-game-ivory-edge), 0 14px 20px 4px var(--st-semantic-game-drop);
+}
+
+/* A scene is drawn on the whole screen, behind the bar. The box of the game stays where it was. */
+.play-body:has(.stage-solid) {
+  isolation: isolate;
+}
+
+.stage-solid {
+  pointer-events: none;
+}
+
+.stage.stage-solid canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  pointer-events: auto;
+}
+
+/* What a tutorial step points at. The light edges keep it visible on any colour of the game. */
+.target {
+  position: absolute;
+  border: 3px solid var(--st-semantic-action-primary);
+  border-radius: var(--st-radius-md);
+  box-shadow: 0 0 0 2px var(--st-semantic-surface-default), inset 0 0 0 2px var(--st-semantic-surface-default);
+  pointer-events: none;
+}
+
+/* 3. The message of the moment, against the box. When the box leaves no room, it goes over it: it never changes its size. */
+
+.stage .stage-message {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content; /* a slab as high as its text, also when the band is lower */
+  align-content: safe end;
+  justify-items: center;
+  gap: .375rem;
+  width: 100%;
+  pointer-events: none;
+}
+
+.stage-under .stage-message {
+  align-content: end;
+}
+
+.stage-message > .view-news:empty {
+  display: none;
+}
+
+.stage-message .g-toast {
+  max-width: min(100%, 26rem);
+  padding: .5625rem 1.125rem;
+}
+
+.g-toast > p {
+  margin: 0;
+}
+
+.g-toast .g-more {
+  color: var(--st-semantic-game-ivory-textSoft);
+  font: 400 .9375rem/1.25rem var(--st-font-sans);
+}
+
+/* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
+
+.stage-controls {
+  width: max-content;
+  height: max-content;
+  pointer-events: none;
+}
+
+.view-controls {
+  display: flex;
+  gap: .75rem;
+  width: min(100vw - 1.5rem, 26rem);
+  padding-bottom: .25rem; /* the edge of a piece */
+}
+
+.stage-column .view-controls {
+  flex-direction: column;
+  align-items: center;
+  width: auto;
+}
+
+.view-controls > * {
+  pointer-events: auto;
+}
+
+.view-controls .g-round {
+  -webkit-touch-callout: none;
+}
+
+.view-controls .view-off {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.view-switch {
+  gap: .25rem;
+  width: 6.25rem;
+  min-height: 3rem;
+  margin-left: auto;
+  padding: 0;
+  font-size: 1.125rem;
+}
+
+.stage-column .view-switch {
+  margin-left: 0;
+}
+
+.view-switch > span {
+  padding: .0625rem .4375rem;
+  color: var(--st-semantic-game-ivory-textSoft);
+}
+
+/* What is on screen: a dark ground and a line, not only a colour. */
+.view-switch .view-shown {
+  border-radius: .5rem;
+  background: var(--st-semantic-game-ivory-text);
+  color: var(--st-semantic-game-ivory-light);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+/* 5. A tutorial: its sentence stays, on a slab that never changes its height */
+
+.message {
+  display: grid;
+  flex: none;
+  align-content: safe center;
+  justify-items: center;
+  box-sizing: border-box;
+  height: 4.25em;
+  padding: 0 1rem;
+  overflow: auto;
+  border-radius: 1rem;
+  background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
+  color: var(--st-semantic-game-ivory-text);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.step {
+  font: 700 1.0625rem/1.375rem var(--st-semantic-game-font-label);
+}
+
+.keys {
+  display: none;
+  color: var(--st-semantic-game-ivory-textSoft);
+}
+
+/* The capsule stays in the middle, with one button beside it. */
+.play-lesson .play-bar::after {
+  width: 3rem;
+  content: "";
+}
+
+.play-lesson .stage {
+  margin-block: .25rem;
+}
+
+.play-lesson .end-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .75rem;
+  padding-bottom: .3125rem;
+}
+
+.play-lesson .g-play {
+  flex: 1;
+  max-width: 20rem;
+}
+
+/* 6. The pause: a sheet at the foot of the screen, with a pawn asleep on its edge */
+
+/* What darkens the scene. */
+.g-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: var(--st-semantic-surface-overlay);
+}
+
+.g-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.g-sheet > .g-panel {
+  gap: .75rem;
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  padding: 1.25rem 1.5rem max(1.125rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.75rem 1.75rem 0 0;
+  box-shadow: 0 -2px 0 var(--st-semantic-border-subtle), 0 -14px 34px rgb(0 0 0 / .4);
+}
+
+.g-sheet > .g-pawn {
+  position: absolute;
+  right: 1.625rem;
+  bottom: calc(100% - .375rem);
+  z-index: 1;
+  width: 3.625rem;
+  height: auto;
+}
+
+.g-sheet h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.g-sheet .g-play {
+  width: 100%;
+  margin-bottom: .25rem;
+}
+
+.g-sheet .notice,
+.g-sheet .minutes-left {
+  margin: 0;
+}
+
+.g-sheet .g-slab {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .25rem 1rem;
+  border: 0;
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.g-sheet summary::-webkit-details-marker {
+  display: none;
+}
+
+.g-sheet .g-slab svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.g-sheet .g-slab:active {
+  filter: brightness(.93);
+}
+
+.g-sheet .rules {
+  margin-top: .75rem;
+}
+
+/* 7. The end: over the last picture of the round, in sight between the result and the buttons */
+
+.end {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: auto;
+  color: var(--st-semantic-game-room-text);
+  text-align: center;
+}
+
+.g-sheet:focus,
+.end:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The veil is flat behind the texts, whose contrast is then the same on any scene. It melts away under them. */
+.end-head {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: .25rem;
+  padding: max(.5rem, env(safe-area-inset-top)) 1.25rem 3rem;
+  background: linear-gradient(var(--st-semantic-game-room-veil) calc(100% - 3rem), transparent);
+}
+
+.end-plain {
+  padding-top: max(1.75rem, env(safe-area-inset-top));
+}
+
+.end-head > p {
+  max-width: 32rem;
+  margin: 0;
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+  text-wrap: balance;
+}
+
+.end .g-stars {
+  height: 7.75rem;
+}
+
+/* The longest one keeps to one line, at 320 px too. */
+.end .g-result {
+  font-size: min(2.5rem, 34rem / var(--g-letters, 14), 150vw / var(--g-letters, 14));
+}
+
+.end-score {
+  display: block;
+}
+
+.end-notes {
+  display: grid;
+  justify-items: center;
+  gap: .625rem;
+}
+
+/* What the round brought, and what has just been answered: short messages, on the ivory of a toast. */
+.end-notes > p,
+.end .rating-news:has(p:not(:empty)) {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: .5rem 0 0;
+  padding: .5625rem 1.125rem;
+  border-radius: 1.4375rem;
+  background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
+  color: var(--st-semantic-game-ivory-text);
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+.end-foot {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: .875rem;
+  padding: 2.5rem 1.5rem max(.875rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--st-semantic-game-room-foot));
+}
+
+.end-foot .g-pawn {
+  width: 1.375rem;
+  height: 1.8125rem;
+}
+
+.end-actions,
+.end-dock {
+  display: flex;
+  justify-content: center;
+  gap: .75rem;
+}
+
+.end-actions {
+  flex-wrap: wrap;
+}
+
+.end-dock {
+  width: 100%;
+  max-width: 30rem;
+  padding-bottom: .3125rem;
+}
+
+.end-dock .g-play {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.4375rem;
+}
+
+/* The buttons of the view keep their room, so that the board does not move. */
+.play-ended .stage-controls {
+  visibility: hidden;
+}
+
+.g-star > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Without the pictures. */
+.g-star > svg {
+  color: var(--st-semantic-game-brass-dark);
+}
+
+.g-hollow > svg {
+  color: transparent;
+  stroke: var(--st-semantic-game-brass-dark);
+  stroke-width: 1.5;
+}
+
+/* 8. Larger screens, then motion */
+
+@media (min-width: 40rem) {
+  .play-ground {
+    /* From one side to the other: the place is soft enough to grow. */
+    background:
+      radial-gradient(ellipse at 50% 50%, transparent 45%, rgb(20 8 0 / .4)),
+      var(--g-picture, none) 50% 84% / cover no-repeat;
+  }
+
+  .keys {
+    display: block;
+  }
+}
+
+@media (max-width: 21.4375rem) {
+  .end-foot {
+    padding-inline: 1rem;
+  }
+
+  .end-dock {
+    gap: .5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .g-sheet {
+    animation: g-come .45s var(--st-semantic-game-motion-easing) backwards;
+  }
+
+  .target {
+    animation: target 1s var(--st-motion-easing) infinite alternate;
+  }
+
+  .stage canvas {
+    transition: clip-path .25s ease-out;
+  }
+
+  .view-controls .view-base {
+    transition: opacity 160ms, visibility 160ms;
+  }
+}
+
+@keyframes target {
+  to {
+    transform: scale(0.94);
+  }
+}

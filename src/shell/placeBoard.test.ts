@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest';
+import { MESSAGE, placeBoard } from './placeBoard';
+
+// The boards of chess and of draughts, and the buttons of their view as round.css draws them.
+const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
+const ROW = { width: 336, height: 52 };
+const COLUMN = { width: 100, height: 220 };
+const largest = (stage: { width: number; height: number }, view: { width: number; height: number }) =>
+  Math.min(stage.width / view.width, stage.height / view.height);
+/** Stages from a small phone on its side to a large screen. */
+const stages = [280, 320, 336, 366, 410, 616, 744, 1000, 1256].flatMap((width) =>
+  [230, 330, 410, 460, 486, 494, 560, 650, 780, 1000].map((height) => ({ width, height })));
+
+it('keeps the size of the board on a screen of 360 x 640', () => {
+  // The bar and the margins leave 336 x 556, or a little less with the line of the educational mode.
+  for (const height of [530, 556]) {
+    const { scale, controls, top, message } = placeBoard({ width: 336, height }, VIEWS[0], ROW, COLUMN);
+    expect(controls!.at).toBe('below');
+    expect(scale * 328).toBeCloseTo(336, 6);
+    expect(controls!.top).toBeGreaterThanOrEqual(top + 428 * scale);
+    expect(message.top).toBeGreaterThanOrEqual(top + 428 * scale);
+  }
+});
+
+it.each(VIEWS)('keeps the buttons off the board and on the stage, whatever the size: %o', (view) => {
+  for (const stage of stages) {
+    const { scale, left, top, controls } = placeBoard(stage, view, ROW, COLUMN);
+    const { at, left: controlsLeft, top: controlsTop } = controls!;
+    const size = at === 'below' ? ROW : COLUMN;
+    const [right, bottom] = [left + view.width * scale, top + view.height * scale];
+    const about = JSON.stringify(stage);
+    expect(at === 'below' ? controlsTop - bottom : controlsLeft - right, about).toBeGreaterThanOrEqual(-1e-9);
+    for (const value of [left, top, controlsTop, stage.width - right, stage.height - bottom, stage.height - controlsTop - size.height]) {
+      expect(value, about).toBeGreaterThanOrEqual(-1e-9);
+    }
+    if (stage.width >= size.width) expect(controlsLeft + size.width, about).toBeLessThanOrEqual(stage.width + 1e-9);
+    // Never smaller than with a row of its own under the stage, as large as without any button when there is room.
+    expect(scale, about).toBeGreaterThanOrEqual(largest({ width: stage.width, height: stage.height - ROW.height - 8 }, view) - 1e-9);
+    const full = largest(stage, view);
+    expect(scale, about).toBeLessThanOrEqual(full + 1e-9);
+    const free = Math.max(stage.height - view.height * full - ROW.height, stage.width - view.width * full - COLUMN.width - 8);
+    if (free >= 0 && stage.height >= COLUMN.height) expect(scale, about).toBeCloseTo(full, 9);
+  }
+});
+
+it('leaves the room of a tall phone over the board, where the lamp is, and puts the buttons on the side of a wide screen', () => {
+  const tall = placeBoard({ width: 336, height: 700 }, VIEWS[0], ROW, COLUMN);
+  expect(tall.top).toBeGreaterThan(150);
+  expect(tall.controls!.top - tall.top - 428 * tall.scale).toBeCloseTo(MESSAGE, 6); // the message is between them
+  const wide = placeBoard({ width: 1256, height: 650 }, VIEWS[0], ROW, COLUMN);
+  expect(wide).toMatchObject({ controls: { at: 'beside' }, top: 0 });
+  expect(wide.left).toBeCloseTo((1256 - 328 * wide.scale) / 2, 6);
+});
+
+it('leaves no empty band between the message and the game, on a phone of any height', () => {
+  for (const view of [...VIEWS, { width: 360, height: 528 }, { width: 336, height: 344 }, { width: 360, height: 640 }]) {
+    for (const height of [450, 556, 640, 760, 831, 900]) {
+      const stage = { width: 388, height };
+      const { scale, left, top, controls, message } = placeBoard(stage, view);
+      const about = JSON.stringify({ view, height });
+      expect(controls).toBeNull();
+      expect(scale, about).toBeCloseTo(largest(stage, view), 9);
+      expect(left, about).toBeCloseTo((388 - view.width * scale) / 2, 9);
+      const [above, under] = [top, height - top - view.height * scale];
+      expect(under, about).toBeGreaterThanOrEqual(-1e-9);
+      // The message ends 8 px above the box, and the scene is shared above and below, but for what the message needs.
+      if (above > 8) expect(message.top + message.height, about).toBeCloseTo(top - 8, 9);
+      expect(above - under, about).toBeLessThanOrEqual(above + under >= MESSAGE ? MESSAGE : above + under + 1e-9);
+      expect(above, about).toBeGreaterThanOrEqual(under - 1e-9);
+      if (above + under >= MESSAGE) expect(above, about).toBeGreaterThanOrEqual(MESSAGE - 1e-9);
+    }
+  }
+});

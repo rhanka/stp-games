@@ -1,6 +1,6 @@
 import './learning.css';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { GameMeta, GameModule } from '../../core/contract';
+import type { CardMeta, GameCard } from '../catalogue/card';
 import { Cover } from '../catalogue/Cover';
 import { GameTags } from '../catalogue/GameTags';
 import { isEducational, suggest } from '../catalogue/organise';
@@ -18,8 +18,8 @@ import { GiveMinutes, Unlock } from './Unlock';
 import { clockOf, dayOf } from './values';
 
 interface TimeUpProps {
-  meta: GameMeta;
-  games: readonly GameModule[];
+  meta: CardMeta;
+  games: readonly GameCard[];
   closure: Closure;
   /** The round that has just been stopped, if any. */
   stopped: { message: string; score: number | null } | null;
@@ -65,7 +65,7 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
   const calm = isFromLimits(closure.reason);
   const suggestions = useMemo(() => {
     const state = learning.state.peek();
-    const suits = (other: GameMeta) => (calm ? levelOf(state.limits.settings, other) === 'calm' : isEducational(other));
+    const suits = (other: CardMeta) => (calm ? levelOf(state.limits.settings, other) === 'calm' : isEducational(other));
     return suggest(games, preferences.state.peek().played, (other) => suits(other) && closureOf(state, other, Date.now()) === null);
   }, [games, calm]);
   useEffect(() => {
@@ -88,13 +88,13 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
         <>
           <h2>{heading}</h2>
           <ul class="cards">
-            {suggestions.map((module) => (
-              <li key={module.meta.id}>
-                <a class="card" href={gameHref(module.meta.id)}>
-                  <Cover module={module} />
+            {suggestions.map(({ meta: other }) => (
+              <li key={other.id}>
+                <a class="card" href={gameHref(other.id)}>
+                  <Cover id={other.id} />
                   <div class="card-text">
-                    <h3>{module.meta.title}</h3>
-                    <GameTags meta={module.meta} />
+                    <h3>{other.title}</h3>
+                    <GameTags meta={other} />
                   </div>
                 </a>
               </li>

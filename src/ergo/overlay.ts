@@ -86,9 +86,9 @@ export function createOverlay(report: () => FrameReport | null): { remove(): voi
 
   const refresh = () => {
     const current = report();
-    const canvas = document.querySelector('.stage canvas');
-    marks.hidden = !current || !canvas;
-    if (!current || !canvas) {
+    const board = document.querySelector('.stage .board');
+    marks.hidden = !current || !board;
+    if (!current || !board) {
       summary.textContent = 'Ergo : lancez un jeu';
       list.replaceChildren();
       return;
@@ -101,7 +101,7 @@ export function createOverlay(report: () => FrameReport | null): { remove(): voi
       item.textContent = `${LABELS[defect.kind]} : « ${defect.text} », ${defect.detail} (x ${defect.x}, y ${defect.y})`;
       return item;
     }));
-    drawMarks(marks, canvas.getBoundingClientRect(), current, defects, grid.checked);
+    drawMarks(marks, board.getBoundingClientRect(), current, defects, grid.checked);
   };
   grid.addEventListener('change', refresh);
   refresh();

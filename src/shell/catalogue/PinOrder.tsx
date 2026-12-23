@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { GameModule } from '../../core/contract';
+import type { GameCard } from './card';
 import { preferences } from './preferences';
 
 type Side = 'up' | 'down';
 
 /** One row per pinned game, with two buttons that work the same by touch, mouse and keyboard. */
-export function PinOrder({ games, announce }: { games: readonly GameModule[]; announce(text: string): void }) {
+export function PinOrder({ games, announce }: { games: readonly GameCard[]; announce(text: string): void }) {
   const list = useRef<HTMLOListElement>(null);
   const moved = useRef<string | null>(null);
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { testTheme } from '../core/testing';
 import type { Color } from '../gl/types';
 import { createIsometricCamera } from './camera';
-import { INSTANCE_FLOATS } from './scene';
+import { INSTANCE_FLOATS, trianglesOf } from './scene';
+import { lathe } from './shapes';
 import { createRecordingRenderer3D } from './testing';
 import type { Renderer3D } from './types';
 
@@ -23,7 +24,7 @@ describe('instances', () => {
     const r3 = record((r) => r.box(1, 2, 3, 4, 5, 6, [0.25, 0.5, 0.75, 1], 0.5));
     const batch = r3.batches.find(({ count }) => count > 0)!;
     expect(batch.shape).toBe('roundedBox');
-    expect([...batch.data.subarray(0, INSTANCE_FLOATS)]).toEqual([1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 4, 5, 6, 0.5, 0.25, 0.5, 0.75, 1]);
+    expect([...batch.data.subarray(0, INSTANCE_FLOATS)]).toEqual([1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 4, 5, 6, 0.5, 0.25, 0.5, 0.75, 1, 0, 0, 0, 0]);
   });
 
   it('gives round shapes their diameter, and limits a corner radius to half of the shortest side', () => {
@@ -37,6 +38,56 @@ describe('instances', () => {
     expect(r3.shapes('cylinder')[0].size).toEqual([2, 3, 2]);
     expect(r3.shapes('cone')[0].size).toEqual([1, 4, 1]);
     expect(r3.shapes('roundedBox')[0].radius).toBe(0.5);
+  });
+
+  it('cuts the edges of a box by default, but not those of a thin detail or of the ground', () => {
+    const cut = (width: number, height: number, depth: number, radius?: number) =>
+      record((r) => r.box(0, 0, 0, width, height, depth, RED, radius)).shapes('box')[0]?.radius;
+    expect(cut(1, 1, 1)).toBeCloseTo(0.03, 6);
+    expect(cut(1, 0.2, 1)).toBeCloseTo(0.016, 6);
+    expect(cut(1, 0.05, 1)).toBe(0);
+    expect(cut(10, 0.5, 10)).toBe(0);
+    expect(cut(1, 1, 1, 0)).toBe(0);
+    expect(cut(1, 1, 1, 0.1)).toBeUndefined(); // rounded
+  });
+
+  it('keeps every edge sharp in a look that asks for it, until the next look', () => {
+    const r3 = createRecordingRenderer3D();
+    const drawn = (sharp?: boolean) => r3.record({
+      render3d(r: Renderer3D) {
+        r.begin(camera, { sharp });
+        for (const radius of [undefined, 0, 0.1]) r.box(0, 0, 0, 1, 1, 1, RED, radius);
+      },
+    }).shapes().map(({ shape, radius }) => [shape, Number(radius.toFixed(3))]);
+    expect(drawn(true)).toEqual([['box', 0], ['box', 0], ['box', 0]]);
+    expect(drawn()).toEqual([['box', 0], ['box', 0.03], ['roundedBox', 0.1]]);
+  });
+
+  it('gives a material, a seed and a glow to the shapes of a group, and forgets them after it', () => {
+    const r3 = createRecordingRenderer3D();
+    const game = {
+      render3d(r: Renderer3D) {
+        r.begin(camera);
+        r.push();
+        r.material('wood', 7);
+        r.sphere(0, 0, 0, 1, RED);
+        r.push();
+        r.glow(0.3);
+        r.sphere(0, 0, 0, 1, RED);
+        r.material('steel');
+        r.sphere(0, 0, 0, 1, RED);
+        r.pop();
+        r.sphere(0, 0, 0, 1, RED);
+        r.pop();
+        r.sphere(0, 0, 0, 1, RED);
+        r.glow(1); // left on: the next frame starts without it
+      },
+    };
+    for (let frame = 0; frame < 2; frame++) {
+      expect(r3.record(game).shapes().map(({ material, seed, glow }) => [material, seed, Math.round(glow * 10) / 10])).toEqual([
+        ['wood', 7, 0], ['wood', 7, 0.3], ['steel', 0, 0.3], ['wood', 7, 0], ['satin', 0, 0],
+      ]);
+    }
   });
 
   it('skips an empty or invisible shape', () => {
@@ -55,10 +106,11 @@ describe('instances', () => {
       },
     };
     expect(r3.record(game).shapes('box').map(({ position }) => position[0])).toEqual(Array.from({ length: 300 }, (_, i) => i));
-    const { data } = r3.batches[0];
+    const batch = r3.batches.find(({ count }) => count > 0)!;
+    const { data } = batch;
     r3.record(game);
-    expect(r3.batches[0].data).toBe(data);
-    expect(r3.stats()).toEqual({ drawCalls: 1, triangles: 3600, instances: 300 });
+    expect(batch.data).toBe(data);
+    expect(r3.stats()).toEqual({ drawCalls: 1, triangles: 300 * 44, instances: 300 });
   });
 });
 
@@ -123,7 +175,7 @@ it('draws opaque shapes, then shadows, then translucent shapes', () => {
     r.box(0, 0, 0, 1, 1, 1, RED);
   });
   const used = r3.batches.filter(({ count }) => count > 0).map(({ shape, translucent }) => [shape, translucent]);
-  expect(used).toEqual([['box', false], ['sphere', false], ['shadow', true], ['sphere', true]]);
+  expect(used).toEqual([['bevelBox', false], ['sphere', false], ['shadow', true], ['sphere', true]]);
   expect(r3.stats().drawCalls).toBe(4);
 });
 
@@ -148,7 +200,7 @@ it('counts one draw per eye', () => {
       r.box(0, 0, 0, 1, 1, 1, RED);
     },
   });
-  expect(r3.stats()).toEqual({ drawCalls: 2, triangles: 24, instances: 1 });
+  expect(r3.stats()).toEqual({ drawCalls: 2, triangles: 88, instances: 1 });
 });
 
 it('finds the mistakes of a game', () => {
@@ -164,4 +216,23 @@ it('finds the mistakes of a game', () => {
     r.sphere(0, 0, 0, 1, RED);
     r.pop();
   })).toThrow('non-finite group');
+});
+
+it('draws every copy of a mesh at once, before the shadows, and counts its triangles', () => {
+  const cone = lathe([[0, 0], [1, 0], [0, 2]], 12);
+  const other = lathe([[0, 0], [1, 0], [1, 2], [0, 2]], 12);
+  const r3 = record((r) => {
+    r.shadow(0, 0, 0, 1, 1);
+    for (let i = 0; i < 3; i++) r.mesh(cone, i, 0, 0, RED);
+    r.mesh(other, 0, 0, 3, RED);
+    r.mesh(cone, 0, 0, 5, GLASS);
+  });
+  const used = r3.batches.filter(({ count }) => count > 0);
+  expect(used.map(({ shape, mesh, count, translucent }) => [shape, mesh === cone, count, translucent])).toEqual([
+    ['mesh', true, 3, false], ['mesh', false, 1, false], ['shadow', false, 1, true], ['mesh', true, 1, true],
+  ]);
+  const triangles = (mesh: typeof cone) => mesh.indices.length / 3;
+  expect(trianglesOf(used[0]).count).toBe(cone.indices.length);
+  expect(r3.stats()).toMatchObject({ drawCalls: 4, instances: 6 });
+  expect(r3.stats().triangles).toBeGreaterThanOrEqual(4 * triangles(cone) + triangles(other));
 });

@@ -5,7 +5,8 @@ import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, tap as touch } from '../src/core/testing';
 import bond from '../src/games/bond-par-bond/index';
 import bondPlay from '../src/games/bond-par-bond/play.e2e';
-import { FILM, LONG_ROUNDS } from './cost';
+import { LONG_ROUNDS } from './catalogue';
+import { FILM } from './cost';
 import type { FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
 

@@ -1,28 +1,20 @@
 // Order, groups and search of the catalogue: no DOM here.
 import { CATEGORIES, type Category } from '../../core/categories';
-import type { Energy, GameMeta, GameModule } from '../../core/contract';
+import type { Energy, GameMeta } from '../../core/contract';
 import { t } from '../learning/texts';
-import { existingGames } from './existingGames';
+import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
+import { texts } from './texts';
 
-/** The declared categories, or those of the shared file for a game that declares none. */
-export function categoriesOf(meta: GameMeta): readonly Category[] {
-  return meta.categories ?? existingGames[meta.id]?.categories ?? [];
-}
-
-/** What the game declares, or the shared file; a game without any tag is not educational. */
-export function isEducational(meta: GameMeta): boolean {
-  return meta.educational ?? existingGames[meta.id]?.educational ?? false;
-}
+/** A game without the tag is not educational. */
+export const isEducational = (meta: Pick<CardMeta, 'educational'>) => meta.educational ?? false;
 
 /**
- * What the game declares, or the shared file. Without either, the more careful guess: a game of skill, or one that says nothing
- * about itself, is lively.
+ * What the card of the game says. Without it, the more careful guess: a game of skill, or one that says nothing about itself, is
+ * lively.
  */
-export function energyOf(meta: GameMeta): Energy {
-  const known = meta.energy ?? existingGames[meta.id]?.energy;
-  if (known) return known;
-  const categories = categoriesOf(meta);
+export function energyOf({ energy, categories = [] }: Pick<CardMeta, 'energy' | 'categories'>): Energy {
+  if (energy) return energy;
   return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
 }
 
@@ -36,13 +28,15 @@ const labels = new Map<Category, string>(CATEGORIES.map(({ id, label }) => [id, 
 
 export const FOR_TWO = 'À deux';
 const UNSORTED = 'Autres';
+/** Every label, in display order. */
+const ALL_LABELS = [...CATEGORIES.map(({ label }) => label), FOR_TWO, UNSORTED];
 
 /**
  * French labels, in display order, never empty: a game without any goes under "Autres".
  * "À deux" comes from the number of players, so it is never declared.
  */
-export function categoryLabels(meta: GameMeta): string[] {
-  const declared = categoriesOf(meta);
+export function categoryLabels(meta: CardMeta): string[] {
+  const declared = meta.categories ?? [];
   const own = [
     ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels.get(id)!),
     ...(meta.players === 1 ? [] : [FOR_TWO]),
@@ -63,23 +57,40 @@ export function normalise(text: string): string {
 }
 
 /** True when every word of the query is in the title, the summary, the learning, the categories or the educational tag. */
-export function matches(meta: GameMeta, query: string): boolean {
+export function matches(meta: CardMeta, query: string): boolean {
   const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
 /** Three of these games at most: those never played first, then those left aside for the longest time. */
-export function suggest(games: readonly GameModule[], played: Preferences['played'], accepts: (meta: GameMeta) => boolean): GameModule[] {
+export function suggest(games: readonly GameCard[], played: Preferences['played'], accepts: (meta: CardMeta) => boolean): GameCard[] {
   return games
     .filter(({ meta }) => accepts(meta))
     .sort((a, b) => (played[a.meta.id] ?? 0) - (played[b.meta.id] ?? 0) || a.meta.title.localeCompare(b.meta.title, 'fr'))
     .slice(0, 3);
 }
 
+/** True when the game has this label, or when none is asked. */
+export const inCategory = (meta: CardMeta, label: string | null) => label === null || categoryLabels(meta).includes(label);
+
+/** The labels that at least one game has, in display order. */
+export const labelsOf = (games: readonly GameCard[]) => ALL_LABELS.filter((label) => games.some(({ meta }) => inCategory(meta, label)));
+
+/** The game shown at the top of the catalogue: another one each week, the same for everybody, without asking any server. */
+export function pickFeatured(games: readonly GameCard[], now: number): GameCard | undefined {
+  const byId = [...games].sort((a, b) => (a.meta.id < b.meta.id ? -1 : 1));
+  return byId[Math.floor((now / 86_400_000 + 3) / 7) % byId.length]; // weeks start on Monday
+}
+
+export function lastPlayed(games: readonly GameCard[], played: Preferences['played']): GameCard | undefined {
+  const time = ({ meta }: GameCard) => played[meta.id] ?? 0;
+  return games.filter((game) => time(game) > 0).sort((a, b) => time(b) - time(a))[0];
+}
+
 export interface Group {
   id: 'pinned' | 'all' | `category-${string}`;
   title: string;
-  games: GameModule[];
+  games: GameCard[];
 }
 
 export interface Arrangement {
@@ -91,7 +102,7 @@ export interface Arrangement {
 
 /** `starsOf` gives the stars of the player for a game, 0 without any. */
 export function arrange(
-  games: readonly GameModule[],
+  games: readonly GameCard[],
   query: string,
   { pinned, sort, played }: Preferences,
   educationalOnly = false,
@@ -103,10 +114,9 @@ export function arrange(
   const first = pinned.flatMap((id) => found.find(({ meta }) => meta.id === id) ?? []);
   const others = found.filter((game) => !first.includes(game));
 
-  const groups: Group[] = [{ id: 'pinned', title: 'Épinglés', games: first }];
+  const groups: Group[] = [{ id: 'pinned', title: texts.pinned, games: first }];
   if (sort === 'category') {
-    const titles = [...CATEGORIES.map(({ label }) => label), FOR_TWO, UNSORTED];
-    for (const title of titles) {
+    for (const title of ALL_LABELS) {
       const members = others.filter(({ meta }) => categoryLabels(meta).includes(title));
       groups.push({ id: `category-${normalise(title)}`, title, games: members });
     }
@@ -117,4 +127,44 @@ export function arrange(
     groups.push({ id: 'all', title: first.length > 0 ? 'Autres jeux' : 'Tous les jeux', games: others });
   }
   return { groups: groups.filter((group) => group.games.length > 0), count: found.length };
+}
+
+/** One row of the first page. */
+export interface ShelfRow extends Group {
+  /** The label to look for when the row does not show every game, or null. */
+  more: string | null;
+  /** Number of games of the category, shown or not. */
+  total: number;
+}
+
+/** Beyond this, a row is too long to look through with the thumb: the rest is one touch away, in the search. */
+export const ROW_LIMIT = 24;
+/** A category with fewer games shares its row. */
+const ROW_LEAST = 3;
+
+/**
+ * The rows of the first page: the pinned games, then the categories, in the order chosen by the player inside each one. A pinned game
+ * also keeps its place in its categories, so that nothing moves under the finger that pins it.
+ */
+export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number): ShelfRow[] {
+  const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
+  const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
+  const pinned = preferences.pinned.flatMap((id) => sorted.find(({ meta }) => meta.id === id) ?? []);
+  const rows = labelsOf(games).map((label): ShelfRow => {
+    const members = sorted.filter(({ meta }) => inCategory(meta, label));
+    return { id: `category-${normalise(label)}`, title: label, games: members, total: members.length, more: null };
+  });
+  const small = rows.filter(({ total }) => total < ROW_LEAST);
+  if (small.length > 1) {
+    const together = sorted.filter((game) => small.some((row) => row.games.includes(game)));
+    const [first, ...others] = small.map(({ title }) => title);
+    rows.splice(rows.indexOf(small[0]), 1, {
+      id: 'category-together', title: [first, ...others.map((title) => title.toLowerCase())].join(', '), games: together, total: together.length, more: null,
+    });
+  }
+  return [
+    { id: 'pinned' as const, title: texts.pinned, games: pinned, total: pinned.length, more: null },
+    ...rows.filter((row) => small.length < 2 || !small.includes(row)),
+  ].filter(({ total }) => total > 0).map((row) =>
+    row.id === 'pinned' || row.total <= ROW_LIMIT ? row : { ...row, games: row.games.slice(0, ROW_LIMIT), more: row.title });
 }
