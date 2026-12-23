@@ -645,12 +645,12 @@ export function treasureIsland(world: World): Scenery {
       beach(w);
       pier(w, 120, 178);
       pier(w, 21, 58);
-      rocks(w, [[-3.72, 5.2], [-3.72, 6], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25], [-3.3, 4.3], [-3.2, 3.4], [-2.95, 3.7], [-3.15, 2.8]], STONE, 0.55, 0.8, 8);
+      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25]], STONE, 0.55, 0.8, 8);
       rocks(w, [[0.62, 5.3], [3.2, 4.65]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);
       curve(byId.plank.def.path!, 0.9).forEach(([x, y, z], i, all) => {
-        if (y < 0.35 || (y > 1.1 && z > -0.8) || i === all.length - 1) return; // a ball rolls under the high part
+        if (z > -0.8 || i === all.length - 1) return; // a ball rolls under the high part, and boards close the low one
         for (const s of [-1, 1]) {
           w.use('varnish', '5a3a24', i + s);
           w.cylinder(x + s * 0.44, y / 2 - 0.05, z, 0.07, y);
