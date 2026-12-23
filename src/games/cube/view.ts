@@ -1,7 +1,7 @@
 /** What both views share, then the flat one: the six faces laid open, the words and the buttons, drawn in 2D over the scene too. */
 import { type Color, type Renderer, type Theme } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
-import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
+import { drawButton, inkOf } from '../../gl/ivory';
 import { tied } from '../../core/words';
 import { type Box, type Layout, NET } from './layout';
 import { type Cube, FRAMES, inLayers, type Move, PLACES, rotated, type Vec } from './rules';
@@ -176,19 +176,20 @@ function drawTold(r: Renderer, { panel, size, wide }: Layout, told: NonNullable<
   const inner = width - 24;
   const lines = told.lines.flatMap((line, i) => wrapped(r, line, size, inner, 'label').map((text) => ({ text, first: i === 0 })));
   const step = size * 1.24;
-  const head = wide ? size * 2.5 : size * 1.45;
+  const top = told.part >= 0 ? size * 1.3 : 0;
+  const head = wide ? size * 1.2 + top : size * 1.45;
   const chips = told.series.length > 0 ? size * 1.9 : 0;
   const height = wide ? Math.max(panel.height, 16 + head + lines.length * step + chips) : panel.height;
   r.rect(x, panel.y, width, height, ground(theme), { radius: 14 });
   r.rect(x, panel.y, width, height, told.wrong ? theme.error : theme.border, { radius: 14, stroke: told.wrong ? 2.5 : 1.5 });
   // The five parts of a lesson, the ones that are done full.
   const [dotX, dotY] = [x + 17, panel.y + 6 + size * 0.7];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 5 && told.part >= 0; i++) {
     if (i <= told.part) r.circle(dotX + i * 13, dotY, 4.5, i < told.part ? theme.success : theme.accent);
     else r.circle(dotX + i * 13, dotY, 4.5, theme.borderStrong, { stroke: 1.5 });
   }
-  r.text(names[told.part], dotX + 66, dotY, Math.max(13, size * 0.82), theme.textSecondary, { align: 'left', weight: 'label' });
-  if (wide) r.text(told.name, x + 12, panel.y + 6 + size * 1.9, size, theme.text, { align: 'left', weight: 'title' });
+  if (told.part >= 0) r.text(names[told.part], dotX + 66, dotY, Math.max(13, size * 0.82), theme.textSecondary, { align: 'left', weight: 'label' });
+  if (wide) r.text(told.name, x + 12, panel.y + 6 + size * 0.7 + (top * 12) / 13, size, theme.text, { align: 'left', weight: 'title' });
   lines.forEach(({ text, first }, i) => r.text(text, x + 12, panel.y + 10 + head + (i + 0.45) * step, size, first ? theme.text : theme.textSecondary, { align: 'left', weight: 'label' }));
   if (chips === 0) return;
   // What is left of the series, the next turn in front.
@@ -206,12 +207,13 @@ function drawTold(r: Renderer, { panel, size, wide }: Layout, told: NonNullable<
 
 function drawClock(r: Renderer, { panel, wide }: Layout, { time, turns, best }: NonNullable<Shown['clock']>) {
   const { theme } = r;
-  const { x, y, width, height } = panel;
+  const { x, y, width } = panel;
+  const height = wide && !best ? 62 : panel.height;
   r.rect(x, y, width, height, ground(theme), { radius: 14 });
   r.rect(x, y, width, height, theme.border, { radius: 14, stroke: 1.5 });
   if (wide) {
-    r.text(time, x + 14, y + height * 0.36, 34, theme.text, { align: 'left', weight: 'label' });
-    r.text(turns, x + width - 14, y + height * 0.36, 17, theme.text, { align: 'right', weight: 'label' });
+    r.text(time, x + 14, y + 32, 34, theme.text, { align: 'left', weight: 'label' });
+    r.text(turns, x + width - 14, y + 32, 17, theme.text, { align: 'right', weight: 'label' });
     r.text(best, x + 14, y + height * 0.76, 15, theme.textSecondary, { align: 'left', weight: 'label' });
     return;
   }
@@ -232,8 +234,7 @@ export function drawOver(r: Renderer, s: Shown, layout: Layout, eye: Eye, names:
   }
   for (const { id, label, look, box } of s.buttons) {
     const size = layout.wide ? Math.min(20, box.height * 0.3) : 15;
-    if (id === 'undo') drawUndo(r, box, look, s.pressed === id, s.focus === id, size, 16, label);
-    else r.text(label, box.x + box.width / 2, drawButton(r, box, look, s.pressed === id, s.focus === id, id.startsWith('turn:') ? 12 : 16), id.startsWith('turn:') ? size * 1.15 : size, inkOf(r.theme, look), { weight: 'label' });
+    r.text(label, box.x + box.width / 2, drawButton(r, box, look, s.pressed === id, s.focus === id, id.startsWith('turn:') ? 12 : 16), id.startsWith('turn:') ? size * 1.15 : size, inkOf(r.theme, look), { weight: 'label' });
   }
 }
 

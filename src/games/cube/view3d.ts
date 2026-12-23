@@ -63,7 +63,12 @@ export function createView3D(): View3D {
     look = {
       background: dark ? mix(next.background, [0.09, 0.1, 0.16, 1], 0.55) : mix(next.background, [0.93, 0.93, 0.95, 1], 0.5),
       light: [-0.35, 0.8, 0.62],
-      stage: { min: [-3.2, FLOOR - 0.1, -3.2], max: [3.2, 2.3, 3.2] },
+      // Narrow and high: it holds the whole shadow, and leaves the foot of a thing that floats out of the dark corners.
+      stage: { min: [-1, -4.2, -1], max: [1, 4.2, 1] },
+      // The face on the right looks away from the light: a little of it comes back from the side.
+      lamp: { at: [5, 0.6, 1.6], color: dark ? [0.34, 0.36, 0.42] : [0.42, 0.4, 0.38], reach: 12 },
+      // The table has no edge.
+      fog: { near: 3, far: 15 },
       whole: true,
     };
     floor = mix(look.background!, dark ? [0.02, 0.02, 0.05, 1] : [0.72, 0.66, 0.58, 1], dark ? 0.3 : 0.35);

@@ -68,7 +68,8 @@ function tall(free: Box, padded: boolean, told: boolean): Layout {
   const x = Math.max(4, free.x);
   const width = Math.min(VIEW.width - 8, free.width);
   // The page writes nothing over a lesson, which can then start at the top of the screen; else its message has the room over the box.
-  const top = told ? Math.min(0, free.y + 2) : 0;
+  // The flat view has its box alone, and on a low screen the message lies over the top of it.
+  const top = told ? Math.min(0, free.y + 2) : free.height > VIEW.height ? 0 : 36;
   const foot = free.y + free.height;
   const rows = foot - KEY - 4;
   const pads = padded ? 2 * (KEY + GAP) : 0;
