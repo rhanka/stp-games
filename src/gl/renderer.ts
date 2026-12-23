@@ -490,6 +490,7 @@ export class GLRenderer implements Renderer {
 
   private readonly handleRestored = () => {
     this.lastShapes = null;
+    this.sent.length = 0; // of the lost context: they may never end
     this.setup();
     try {
       this.scene?.setup();
