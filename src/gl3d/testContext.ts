@@ -38,7 +38,7 @@ export function fakeContext(broken?: string, refused?: { call: string; when?: (a
 }
 
 /** The renderer of a page on such a context, in a box of the size of `view`, on a screen with two pixels per unit. */
-export function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fakeContext>[1], view = VIEW) {
+export function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fakeContext>[1], view = VIEW, Renderer = SceneRenderer) {
   const { gl, calls, sources } = fakeContext(broken, refused);
   const onSimple = vi.fn();
   const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
@@ -46,7 +46,7 @@ export function setup(scene: boolean, broken?: string, refused?: Parameters<type
   const getContext = vi.fn(() => gl);
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
   const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view, theme: testTheme, reducedMotion: false, scene: scene ? SceneRenderer : undefined, onLost: () => {}, onRestore: () => {}, onSimple,
+    view, theme: testTheme, reducedMotion: false, scene: scene ? Renderer : undefined, onLost: () => {}, onRestore: () => {}, onSimple,
   });
   renderer.resize(view.width, view.height, 2);
   const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));

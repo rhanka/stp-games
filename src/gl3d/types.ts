@@ -181,4 +181,12 @@ export interface Renderer3D {
    * outside any group: its own shadows are kept apart, and only those of the other models are drawn again.
    */
   still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown): void;
+  /**
+   * What stays where it is without being a model outside any group: clouds, the light of the sun, a ground that has two states. A renderer that
+   * keeps a still picture (fluid.ts) draws it there, once for each `state`, on another renderer; the others draw it at once, at each frame, on
+   * this one: a thing may move a little there. Outside any group.
+   */
+  under(state: unknown, draw: (renderer: Renderer3D) => void): void;
+  /** From `begin` on: what `still` shows outside any group is drawn once for many frames, so it may have more triangles. */
+  readonly keeps?: boolean;
 }

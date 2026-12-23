@@ -7,6 +7,7 @@ import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
+import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
@@ -136,7 +137,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
-  const hasSettings = plan.settings.length > 0 || world !== undefined;
+  const hasSettings = plan.settings.length > 0 || world !== undefined || module.scene !== undefined;
   const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
     <main class="g-theme g-start">
@@ -171,6 +172,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {plan.settings.map((option) => (
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
+            {module.scene && <ImageSetting />}
             {world && <SoundChoice />}
           </section>
         )}

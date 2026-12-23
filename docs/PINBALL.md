@@ -390,7 +390,7 @@ why the lot of the engine starts with `still` (section 8).
 
 **The cut.** `kit.ts` reads `r.level` and gives each `Pen` its `cut`: 0 at high and medium, 1 at low, 2 at plain. The pen itself takes two sides out of five
 from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the lower side of the plates, and gives sharp edges to the boxes at 2. A scene asks
-`w.cut` for the rest: at 1, nothing stands outside the frame but the ground, the sea and the sky; at 2, the small things of the floor go too. Never cut: the
+`w.cut` for the rest: at 1, `around`, what stands outside the frame, comes only with a still picture (below), where it is drawn once; at 2, the small things of the floor go too. Never cut: the
 flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball has 28, 17 or 16 sides, those that wait and the
 pearls fewer. The discs of the trail and of the lamps are piles of thin circles: six of 16 sides, four of 12 at 1, three of 10 at 2, each a little stronger, so that
 they give as much light. At plain nothing glows, so the lamps have their full colours there.
@@ -399,6 +399,21 @@ The cut belongs to the level of the device. It is chosen when the models are mad
 down a level, in that very frame: the lights and the size of the picture change there anyway. The level comes back between two rounds only, and the next round makes the
 models of its own cut. `look.set` names the cut, so the renderer frees those of the other one. High and medium share theirs: only the shadows are drawn again.
 `levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
+
+**Sixty pictures per second.** The pinball gives `FluidRenderer`: the steps, and what the picture loses at each, are in [3D_GAMES.md](3D_GAMES.md). Under `high`, `still` and
+the `far` of a scene are in a picture that is kept: clouds and sun, rays of light, kelp, and the sand that the plain level draws apart. The picture has 80,000 triangles at most
+at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000 and 9,500. Shaded pixels for each pixel of the screen, on
+1280 x 800, counted by `src/gl3d/testFill.ts`:
+
+| | Before: opaque, translucent, discs | Now, with one plain copy of the picture |
+| --- | --- | --- |
+| Treasure Island: high | 1.52, 0.12, 0.38 | the same |
+| Treasure Island: low | 1.50, 0.07, 0.38 | 0.05, 0.02, 0.01 |
+| Twenty Thousand Leagues: high | 1.62, 0.65, 0.02 | the same |
+| Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.03, 0.02, 0.02 |
+
+The canvas has 0.41 of these pixels at the fourth step. The ball is drawn between its last two places, and the flippers a little ahead of the physics, so that they rise in the
+frame of the touch. `fluid.test.ts` holds the pixels, the calls, the triangles, the bytes and the objects of a frame, and the same round whatever the frames are.
 
 **The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, and the
 most balls wait (Easy has five). Two balls roll all the time. One goes up the ramp and through its ride; the other stays on the floor, never slower than 26 units/s, so its trail is

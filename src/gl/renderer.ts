@@ -1,4 +1,4 @@
-import type { Level } from '../gl3d/quality';
+import type { ImageChoice, Level } from '../gl3d/quality';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Area, Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
@@ -67,6 +67,9 @@ export interface GLRendererInit {
   scene?: typeof SceneRenderer;
   /** The `level` that the last view of the same round had. */
   level?: Level;
+  /** What the player has chosen for the pictures of a scene, then the name of the game: some renderers keep what they learn for each one. */
+  image?: ImageChoice;
+  name?: string;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;
   /**
@@ -103,6 +106,8 @@ export class GLRenderer implements Renderer {
   top = 0;
   /** What the last `resize` was given. */
   private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas] | null = null;
+  /** Nothing but 2D is shown: the canvas has all its pixels, whatever the scene can afford. */
+  private flat = false;
   /** A recorded scene that waits for the first 2D shapes: when both are those of the last frame, nothing is drawn. */
   private waiting = false;
   /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
@@ -159,7 +164,7 @@ export class GLRenderer implements Renderer {
    */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number, box?: BoxOnCanvas) {
     this.fitted = [cssWidth, cssHeight, pixelRatio, box];
-    const ratio = this.scene?.pixelRatioFor(cssWidth, cssHeight, pixelRatio) ?? pixelRatio;
+    const ratio = (!this.flat && this.scene?.pixelRatioFor(cssWidth, cssHeight, pixelRatio)) || pixelRatio;
     const width = Math.max(1, Math.round(cssWidth * ratio));
     const height = Math.max(1, Math.round(cssHeight * ratio));
     const dots = width / cssWidth;
@@ -195,6 +200,10 @@ export class GLRenderer implements Renderer {
     const { gl, scene } = this;
     if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
+    if (scene && this.flat === solid) {
+      this.flat = !solid;
+      if (this.fitted) this.resize(...this.fitted);
+    }
     if (this.atlas.setFamilies(this.theme)) this.lastShapes = null;
     this.count = 0;
     this.alpha = 1;
@@ -248,6 +257,11 @@ export class GLRenderer implements Renderer {
   /** Call it before the first frame of a round: a scene can only get a better quality there. */
   newRound() {
     if (this.scene?.newRound()) this.followQuality();
+  }
+
+  /** The pictures that the player has chosen. */
+  setImage(image: ImageChoice) {
+    if (this.scene?.setImage(image)) this.followQuality();
   }
 
   /** The quality of the scene, or undefined without one. */

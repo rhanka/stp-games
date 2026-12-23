@@ -8,6 +8,7 @@ import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import { STEP } from '../../core/loop';
 import { createMachine, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
 import { createLamps } from './lamps';
@@ -42,6 +43,9 @@ const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
+/** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
+const BALLS_AT_MOST = 4;
+const LEAP = 2;
 /** Units towards the eye: more than there is of leaves and planks over any ball. */
 const NEARER = 6;
 
@@ -50,6 +54,10 @@ const SIDES = [-1, 1] as const;
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
 export interface View3D {
+  /** Before each update of the round: the ball is drawn on its way from this place to the next one. */
+  before(): void;
+  /** Before a frame: the seconds since the last update. */
+  between(ahead: number): void;
   /** Reads what has just happened: after each update of the round. */
   see(): void;
   update(dt: number): void;
@@ -95,6 +103,23 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     turns: (id) => sim.turns[byId[id].index],
     riding: (rail) => riding(sim, rail),
     left: (goal) => leftOf(round, goal),
+  };
+
+  /** Where each ball was before the last update, and the seconds since that update. */
+  const from = Array.from({ length: BALLS_AT_MOST }, () => ({ ball: null as Ball | null, x: 0, y: 0, z: 0 }));
+  let ahead = STEP;
+  /** The same seconds for the flippers, which never wait for the next update. */
+  let lead = 0;
+  const at = { x: 0, y: 0, z: 0 };
+  /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
+  const glide = (q: Ball) => {
+    const last = from.find(({ ball }) => ball === q);
+    const far = !last || Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) > LEAP;
+    const back = far || calm ? 0 : 1 - ahead / STEP;
+    at.x = q.x - back * (q.x - (last?.x ?? 0));
+    at.y = q.y - back * (q.y - (last?.y ?? 0));
+    at.z = q.z - back * (q.z - (last?.z ?? 0));
+    return at;
   };
 
   // Places used again and again.
@@ -174,6 +199,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     const still = (inner: Renderer3D) => {
       const w = new Pen(inner);
       machine.still(w);
+      if (!cut) scene.around?.(w);
       lamps.still(w);
     };
     return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
@@ -199,20 +225,21 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   }
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
-    const y = q.y + q.r - sunk;
-    sphere(r, q.x, y, q.z, q.r);
+    const { x, y: foot, z } = glide(q);
+    const y = foot + q.r - sunk;
+    sphere(r, x, y, z, q.r);
     // Its shadow says how high it is; on planks, another one says where it touches them.
-    r.shadow(q.x - (kx / ky) * y, 0.045, q.z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
-    r.shadow(q.x, q.rail ? q.y + 0.07 : 0.05, q.z, q.r * 1.9, q.r * 1.9);
+    r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
+    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
     if (shine) {
-      r.shadow(q.x, 0.04, q.z, 1.9, 1.9);
-      halo(r, q.x, y, q.z, 2.4, SHEEN, 0.7 * shine);
+      r.shadow(x, 0.04, z, 1.9, 1.9);
+      halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
     if (q.rail || (q.z < (scene.covered ?? 7) && !q.hole)) {
-      halo(r, q.x, y, q.z, 2, SHEEN, 0.55);
+      halo(r, x, y, z, 2, SHEEN, 0.55);
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;
-      sphere(r, q.x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, q.z + NEARER * Math.cos(pose.pitch) - share * (q.z - MIDDLE), q.r * (1 - share), THROUGH);
+      sphere(r, x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE), q.r * (1 - share), THROUGH);
     }
     if (calm || !q.rail || q.rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.
@@ -223,7 +250,23 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     }
   }
 
+  /** Drawn once when the renderer keeps a still picture. */
+  const around = (inner: Renderer3D) => scene.around!(new Pen(inner));
+  const far = (r: Renderer3D) => scene.far!.draw(r, view);
   return {
+    before() {
+      for (let i = 0; i < from.length; i++) {
+        const last = from[i];
+        const ball = (last.ball = sim.balls[i] ?? null);
+        if (!ball) continue;
+        last.x = ball.x;
+        last.y = ball.y;
+        last.z = ball.z;
+      }
+    },
+    between(seconds) {
+      ahead = lead = seconds;
+    },
     seen({ x, y, width, height }) {
       if (!camera) return null;
       const [cos, sin] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
@@ -318,7 +361,9 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
       r.still('table', bake, made.still);
-      made.machine.draw(r, view, pull ?? 0);
+      if (cut === 1 && r.keeps && scene.around) r.still('around', bake, around);
+      if (scene.far) r.under(scene.far.state(view), far);
+      made.machine.draw(r, view, pull ?? 0, lead);
       made.icon(r);
       made.lamps.draw(r, view, calm, lost);
       r.push();

@@ -8,6 +8,7 @@ import type { Session } from '../core/session';
 import { GLRenderer, type GLRendererInit } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
+import { image } from './image';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import { type Placed, type Size, placeBoard, placeForHands, TOAST } from './placeBoard';
@@ -86,6 +87,8 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
           reducedMotion: motion.matches,
           scene: scene ? session.scene : undefined,
           level: lastRounds.get(session)?.level,
+          image: image.choice.peek(),
+          name: meta.id,
           ...events,
         });
       }, draw);
@@ -195,6 +198,16 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       draw();
     });
 
+    let first = true;
+    const stopImage = effect(() => {
+      const chosen = image.choice.value;
+      if (!first) {
+        renderer.setImage(chosen);
+        draw();
+      }
+      first = false;
+    });
+
     const stopFlat = effect(() => {
       const state = session.state.value;
       flat = 'game' in state && state.game.view?.shown.value === '2d';
@@ -215,6 +228,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       stopFocus();
       stopFrames();
       stopTheme();
+      stopImage();
       stopFlat();
       observer.disconnect();
       window.removeEventListener('resize', fit);

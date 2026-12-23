@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
 import { rulesFor } from '../core/words';
+import { ImageSetting } from './ImageSetting';
 import { MinutesLeft } from './learning/MinutesText';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
@@ -37,6 +38,7 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
           {worldOf(meta.id) && <SoundChoice hideLegend />}
+          {session.scene && <ImageSetting />}
           <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
