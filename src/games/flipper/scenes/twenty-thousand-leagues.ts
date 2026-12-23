@@ -61,7 +61,7 @@ const colors = {
 
 const WHIRL: Place = [-0.5, 9.7];
 const CLAM: Vec3 = [-3.27, 0.02, 5.74];
-const VALVE: Vec3 = [0.97, 1, 1.19];
+const VALVE: Vec3 = [0.88, 1, 1.19];
 const GAUGE: Place = [-0.4, 16.4];
 /** The submarine, bow to the right: the rail of the ride goes along its axis. */
 const SHIP = { x: 0.15, y: 1.95, z: -0.35, turn: -0.27, long: 10, wide: 0.82 } as const;
@@ -364,11 +364,6 @@ function ramp(w: Pen, path: Vec3[]) {
     w.use('brass', BRASS, 2);
     for (const y of [0, 0.36]) w.tube(w.thin(edge).map(([x, up, z]) => [x, up + y, z]), 0.05, 6);
     edge.forEach(([x, y, z], i) => i % 3 === 0 && w.rod([x, y, z], [x, y + 0.36, z], 0.036, 5));
-    path.forEach(([x, y, z], i) => {
-      if (y < 0.35 || (y > 1.1 && z > -0.2) || i % 3) return; // a ball rolls under the high part
-      w.use('steel', IRON, i);
-      w.rod([x + s * 0.42, 0, z], [x + s * 0.42, y - 0.05, z], 0.06, 6);
-    });
   }
 }
 

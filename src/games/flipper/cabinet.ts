@@ -18,13 +18,32 @@ const DARK = hex('16202c');
 const FLAME: Color = [1, 0.72, 0.3, 0.42];
 const GLASS: Color = [0.56, 0.81, 0.85, 0.4];
 
+/** Boards from the floor to the planks of a ramp, wherever the physics has its walls: no ball has room there. Their foot is under the floor. */
+function skirts(w: Pen, { rails }: World, { body, wall: wood }: Scenery['colors']): void {
+  w.use(body, wood, 3);
+  for (const { pts, sides: [left, right, end] } of rails) {
+    if (!end) continue;
+    const step = w.cut ? 2 : 1;
+    for (const side of [left, right]) for (let i = 0; i + 1 < side.length; i += step) {
+      const j = Math.min(side.length - 1, i + step);
+      const [[ax, az], [bx, bz]] = [side[i], side[j]];
+      const [low, high] = [i, j].map((n) => Math.max(0.2, pts[2 * n][1])); // a wall has every second point; a low edge beside the mouth
+      const long = Math.hypot(bx - ax, bz - az);
+      w.at((ax + bx) / 2, (low + high) / 2 - 0.45, (az + bz) / 2, () => w.box(0, 0, 0, long + 0.02, 0.8, 0.1, 0), Math.atan2(az - bz, bx - ax), 0, Math.atan2(high - low, long));
+    }
+    for (let i = 1; i < end.length; i++) w.bar(end[i - 1], end[i], 0, pts[2 * left.length - 2][1] - 0.05, 0.1);
+  }
+}
+
 /** Everything of the machine that never moves. */
-function cabinet(w: Pen, { table }: World, { colors, floor, shoulders: ornaments }: Scenery): void {
+function cabinet(w: Pen, world: World, { colors, floor, shoulders: ornaments }: Scenery): void {
+  const { table } = world;
   const { body, wood, brass } = colors;
   const paint = new Painter(w.cut);
   floor(paint);
   paint.draw(w, 'satin');
   frame(w, body, wood, brass);
+  skirts(w, world, colors);
   wall(w, [[LANE, LANE_TOP], [LANE, 21.4]], 0.55, 0.12, body, wood, { top: brass });
   // Two soft walls that lead the ball to the middle.
   for (const [{ c, r, a }, from] of [[SIDES.left, table.sides.from], [SIDES.right, undefined]] as const) {

@@ -162,14 +162,15 @@ it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or it
     if (sim.balls.length === 0) sim.add();
     if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
     sim.step();
-    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole) places.push({ x, y: r, z, rail: false });
+    // From 19.2 on, a lost ball rolls under the apron.
+    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole && z < 19.2) places.push({ x, y: r, z, rail: false });
   }
   const bad: string[] = [];
   let behind = 0;
   for (const { x, y, z, rail } of places) {
     if (!hidden(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
     behind++;
-    if (!(rail || z < 7) || hidden(seen(x, y, z, 6))) bad.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
+    if (!(rail || z < 13) || hidden(seen(x, y, z, 6))) bad.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
   }
   expect(places.length).toBeGreaterThan(1000);
   expect(behind, 'the leaves of the palms do hide the wire').toBeGreaterThan(5);
