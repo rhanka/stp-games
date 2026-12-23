@@ -25,7 +25,7 @@ export function ChosenPart({ id, value }: { id: string; value: string }) {
   if (phase === 'open' || (phase === 'loading' && !isLate)) return null;
   return (
     <div class="loading">
-      {phase === 'broken' ? <Reload message={texts.broken} /> : <Progress id={`${id}/${value}`} waiting={phase === 'waiting'} online={online} onAsk={ask} words={words} />}
+      {phase === 'broken' ? <Reload message={texts.brokenPart} onAgain={ask} /> : <Progress id={`${id}/${value}`} waiting={phase === 'waiting'} online={online} onAsk={ask} words={words} />}
     </div>
   );
 }

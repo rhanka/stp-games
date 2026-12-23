@@ -30,7 +30,9 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   direction, Home (base view) and V (2D or 3D). A second finger first sends `cancel` for the first one.
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
 - With `meta.fingers: 2`, a second finger plays at the same time, and each event of a pointer carries `finger`, 0 or 1: the first free number
-  when the finger comes down, the same until it leaves. One finger must still be enough. Not for a game with a `view`.
+  when the finger comes down, the same until it leaves. One finger must still be enough. A `view` can then go from 3D to 2D, but never turns.
+  The whole screen feels the thumbs, in 2D too, and positions beside the view are sent as they are. The box of the view stands at the foot of the
+  screen; the button of the view and the messages are at the top: keep there only what may be hidden for some seconds.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
@@ -48,6 +50,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   changes in it is not a new message, and a touch on the board or on the capsule closes it or brings it back. Keep `status` under 100 characters.
 - A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
   then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
+- A game whose round is told in steps gives `chapter`, the name of the step and its count: the capsule shows them with the score, in the place of the
+  name of the game. A `status` that begins with this name is then only for the screen readers. `src/games/flipper/` is an example.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
 - An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
   has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must

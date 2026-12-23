@@ -27,6 +27,7 @@ export const fr = {
   replaced: 'Le site a changé depuis l’ouverture de cette page : ce jeu a besoin de la nouvelle version.',
   full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Vous pouvez retirer un grand jeu à la fin de la liste des jeux.`,
   broken: 'Ce jeu n’a pas pu démarrer. Rechargez la page pour réessayer.',
+  brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessayez, ou rechargez la page.',
 
   // Catalogue
   toDownload: (total: number) => `À télécharger : ${taille(total)}`,
@@ -64,6 +65,7 @@ export const en: Texts = {
   replaced: 'The site has changed since this page was opened: this game needs the new version.',
   full: (missing) => `There is not enough room left on this device: ${size(missing)} are needed. You can remove a large game at the end of the list of games.`,
   broken: 'This game could not start. Reload the page to try again.',
+  brokenPart: 'This choice could not be opened. Try again, or reload the page.',
 
   toDownload: (total) => `To download: ${size(total)}`,
   coming: 'Downloading',

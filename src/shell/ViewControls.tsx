@@ -42,7 +42,7 @@ export function ViewControls({ view, session, turns = true, onView }: ViewContro
   const press = (key: ViewKey) => session.turn({ key, phase: 'down' });
   return (
     // The canvas keeps the focus of a mouse, so that the keys still play.
-    <div class="view-controls" role="group" aria-label={texts.view} onMouseDown={(event) => event.preventDefault()}>
+    <div class={turns ? 'view-controls' : 'view-controls view-alone'} role="group" aria-label={texts.view} onMouseDown={(event) => event.preventDefault()}>
       {turns && (
         <>
           <TurnButton turn="left" label={texts.turnLeft} off={flat} session={session} />

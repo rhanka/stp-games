@@ -19,7 +19,10 @@ import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT } from './view2d';
 
 const VIEW = { width: 360, height: 640 };
-const PITCH = 52 * RAD;
+/** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
+const [LOW, STEEP] = [52, 62];
+/** What stays free over the scenery then, in logical units: the message of the moment is there. */
+const OVER = 56;
 /** The middle of the table lies at the origin of the camera. */
 const MIDDLE = 11;
 /** What stays in view: the near corners of the frame, then the top of the far scenery. */
@@ -121,7 +124,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   };
 
   // Camera and look.
-  const pose: Pose = { yaw: 0, pitch: PITCH, lens: lensFor(0.66, 22, PITCH), scale: 1, x: 0, y: 0 };
+  const pose: Pose = { yaw: 0, pitch: 0, lens: 0, scale: 1, x: 0, y: 0 };
   const shown: Pose = { ...pose };
   const fitted = { x: NaN, y: NaN, width: NaN, height: NaN };
   let camera: ReturnType<typeof createStageCamera> | null = null;
@@ -137,7 +140,16 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     const { x, y, width, height } = r.free;
     if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height) {
       Object.assign(fitted, { x, y, width, height });
-      fitPose(pose, SHOWN, fitted, 1);
+      for (let degrees = LOW; degrees <= STEEP; degrees++) {
+        pose.pitch = degrees * RAD;
+        pose.lens = lensFor(0.66, 22, pose.pitch);
+        fitPose(pose, SHOWN, fitted, 1);
+        const [, high, back] = SHOWN[2];
+        const [cos, sin] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
+        const top = pose.y - (pose.scale * (high * cos - back * sin)) / (1 - pose.lens * (back * cos + high * sin));
+        if (top <= fitted.y + OVER) break;
+      }
+      Object.assign(shown, pose);
       camera ??= createStageCamera(VIEW, pose);
     }
     const ride = calm ? 0 : aboard();
@@ -194,7 +206,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
       halo(r, q.x, y, q.z, 2, SHEEN, 0.55);
       // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
       const share = NEARER * pose.lens;
-      sphere(r, q.x * (1 - share), y + NEARER * Math.sin(PITCH) - share * y, q.z + NEARER * Math.cos(PITCH) - share * (q.z - MIDDLE), q.r * (1 - share), THROUGH);
+      sphere(r, q.x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, q.z + NEARER * Math.cos(pose.pitch) - share * (q.z - MIDDLE), q.r * (1 - share), THROUGH);
     }
     if (calm || !q.rail || q.rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.
@@ -208,7 +220,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   return {
     seen({ x, y, width, height }) {
       if (!camera) return null;
-      const [cos, sin] = [Math.cos(PITCH), Math.sin(PITCH)];
+      const [cos, sin] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
       const [xs, ys]: [number[], number[]] = [[], []];
       for (const u of [x, x + width]) for (const v of [y, y + height]) for (const up of [0, HIGH]) {
         // As in stage.ts. A target may go on beside the table; its frame does not.

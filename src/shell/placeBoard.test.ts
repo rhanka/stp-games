@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { MESSAGE, placeBoard } from './placeBoard';
+import { MESSAGE, placeBoard, placeForHands } from './placeBoard';
 
 // The boards of chess and of draughts, and the buttons of their view as round.css draws them.
 const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
@@ -70,4 +70,20 @@ it('leaves no empty band between the message and the game, on a phone of any hei
       if (above + under >= MESSAGE) expect(above, about).toBeGreaterThanOrEqual(MESSAGE - 1e-9);
     }
   }
+});
+
+it('leaves the near half of the game to the thumbs, on a phone and on a computer', () => {
+  const [view, chip] = [{ width: 360, height: 640 }, { width: 48, height: 72 }];
+  for (const [width, height] of [[336, 556], [388, 831], [744, 940], [1256, 716]]) {
+    const { scale, left, top, controls, message } = placeForHands({ width, height }, view, chip, 12);
+    const about = `${width} x ${height}`;
+    expect(scale, about).toBeCloseTo(Math.min((width + 24) / 360, height / 640), 9);
+    expect(top + 640 * scale, about).toBeCloseTo(height, 9); // at the foot of the stage
+    expect(left, about).toBeGreaterThanOrEqual(-12 - 1e-9);
+    expect(controls, about).toEqual({ at: 'corner', left: width - 48, top: 0 });
+    expect(message.top, about).toBe(0);
+    expect(message.width!, about).toBeLessThanOrEqual(width - 48 - 8); // never over the button
+    if (width > 1000) expect(message.width!, about).toBeLessThan(left); // nor over the table
+  }
+  expect(placeForHands({ width: 336, height: 556 }, view)).toMatchObject({ controls: null, message: { width: 336 } });
 });

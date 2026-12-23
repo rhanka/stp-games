@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
+import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createHands, waits } from './hands';
 import type { TablePart } from './part';
@@ -88,8 +88,10 @@ function create(ctx: GameContext): GameInstance {
   const statusNow = () => {
     if (news.left > 0) return news.text;
     if (!round.told && waits(sim)) return TEXTS.status.ready(total - round.balls + 1, total);
-    return TEXTS.status.step(stepText().name, round.total - round.left.reduce((sum, { count }) => sum + count, 0), round.total);
+    return TEXTS.status.step(stepText().name, doneNow(), round.total);
   };
+  const doneNow = () => round.total - round.left.reduce((sum, { count }) => sum + count, 0);
+  const chapterNow = (): Chapter => ({ name: stepText().name, count: `${doneNow()}/${round.total}` });
   const hintNow = () => {
     if (praise.left > 0) return praise.text;
     const { goal } = stepText();
@@ -99,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(statusNow());
   const hint = signal(hintNow());
   const score = signal<number | null>(0);
+  const chapter = signal(chapterNow());
   const outcome = signal<Outcome | null>(null);
 
   const say = (what: typeof news, text: string, seconds: number) => {
@@ -124,7 +127,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   return {
-    status, score, hint, outcome,
+    status, score, hint, chapter, outcome,
     input(event) {
       if (outcome.peek()) return;
       if (event.type === 'action') hands.key(event.action, event.phase);
@@ -163,9 +166,11 @@ function create(ctx: GameContext): GameInstance {
       status.value = statusNow();
       hint.value = hintNow();
       score.value = round.score;
+      const now = chapterNow();
+      if (now.name !== chapter.peek().name || now.count !== chapter.peek().count) chapter.value = now;
       if (!end || (end.left -= dt) > 0) return;
       if (end.outcome.result === 'won') hint.value = ''; // the end panel says it
-      outcome.value = end.outcome;
+      outcome.value = { ...end.outcome, score: round.score };
     },
     render(r) {
       calm = r.reducedMotion;

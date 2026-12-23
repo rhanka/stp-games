@@ -50,6 +50,21 @@ describe('the camera', () => {
     expect(at(0.36, 0, 18.6)[0] - at(-0.36, 0, 18.6)[0]).toBeGreaterThan(20);
   });
 
+  it('looks from higher up on a tall screen, so that the table takes the height, and leaves room for a message over it', () => {
+    const seen = (free: { x: number; y: number; width: number; height: number }) => {
+      const r = new RecordingRenderer3D({ width: 360, height: 640 });
+      r.free = free;
+      const at = shownAt(record(open().view, r));
+      const [near, far, top] = [at(0, 0.85, 21.9)[1], at(0, 0, 0)[1], at(0, 5, -1.6)[1]];
+      expect(near).toBeLessThanOrEqual(free.y + free.height + 0.01);
+      expect(Math.min(...[-5.62, 5.62].map((x) => at(x, 0.85, 21.9)[0]).map((x) => Math.min(x, free.x + free.width - x)))).toBeGreaterThan(free.x - 0.01);
+      return { long: near - far, over: top - free.y };
+    };
+    const [short, tall] = [seen({ x: 0, y: 84, width: 360, height: 556 }), seen({ x: 0, y: -87, width: 360, height: 727 })];
+    expect(tall.long / short.long).toBeGreaterThan(1.1);
+    expect(tall.over).toBeGreaterThan(40);
+  });
+
   it('moves by four units at most when the table is pushed, then comes back, and never with reduced motion', () => {
     const { view } = open();
     const [lively, calm] = [false, true].map((reducedMotion) => new RecordingRenderer3D({ width: 360, height: 640, reducedMotion }));

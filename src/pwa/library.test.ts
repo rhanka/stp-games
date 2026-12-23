@@ -408,3 +408,16 @@ it('starts a new request rather than follow one that has just been given up', as
   await stopped;
   expect([await a, await b, state('b').phase]).toEqual([false, true, 'ready']);
 });
+
+it.each([['a part', { part: true as const }], ['a large game', { large: true as const }]])('does not say that %s is kept when a file of it could not be stored', async (_, kind) => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const caches = new FakeCaches();
+  const { large: _large, ...rest } = packs[0];
+  const { library } = await setup({ caches, list: [{ ...rest, ...kind, id: 'game/two' }] });
+  caches.refuse = new Error('any other reason');
+  const kept = library.ensure('game/two');
+  await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+  caches.refuse = null; // the mark itself could be stored
+  expect(await kept).toBe(true);
+  expect(caches.paths(base).filter((path) => path.startsWith('kept/'))).toEqual([]);
+});

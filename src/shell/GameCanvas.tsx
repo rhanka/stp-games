@@ -10,7 +10,7 @@ import { readTheme } from '../gl/theme';
 import { dark } from './colorMode';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
-import { type Placed, type Size, placeBoard } from './placeBoard';
+import { type Placed, type Size, placeBoard, placeForHands } from './placeBoard';
 
 interface GameCanvasProps {
   meta: GameMeta;
@@ -29,6 +29,7 @@ interface GameCanvasProps {
  * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
  * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
  * message. A flat board is a card on the painted table of the page: the canvas has the size of the box, or shows only that part.
+ * A game of two fingers has the whole screen in 2D too: a thumb plays from the very edge of it.
  */
 export function GameCanvas({ meta, session, children, controls, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     const buttons = beside.current!;
     const said = band.current!;
     const { view } = meta;
+    const hands = meta.fingers === 2;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let whole: boolean | null = null; // the canvas covers the screen
     let cut = ''; // what hides all of it but the box
@@ -59,13 +61,14 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     };
     const frame = () => {
       // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
-      if (whole === true && !shown.scene) fit();
+      if (whole === true && !covers()) fit();
       else shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
     };
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
     let shown: OpenedView<GLRenderer>;
+    const covers = () => shown.scene || hands;
     try {
       shown = openView(session, (scene, events) => {
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
@@ -92,23 +95,25 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       };
       const row = measure(false);
       const shown = row.width > 0 && row.height > 0;
-      const placed = shown ? placeBoard(stage, view, row, measure(true)) : placeBoard(stage, view);
-      const { controls } = placed;
+      const placed = hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2)
+        : shown ? placeBoard(stage, view, row, measure(true)) : placeBoard(stage, view);
+      const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
-      buttons.classList.toggle('stage-column', controls?.at === 'beside');
+      buttons.classList.toggle('stage-column', controls !== null && controls.at !== 'below');
       if (controls) {
         buttons.style.left = `${controls.left}px`;
         buttons.style.top = `${controls.top}px`;
       }
-      said.style.top = `${placed.message.top}px`;
-      said.style.height = `${placed.message.height}px`;
+      said.style.top = `${message.top}px`;
+      said.style.height = `${message.height}px`;
+      said.style.width = message.width === undefined ? '' : `${message.width}px`;
       return placed;
     };
 
     /** A board seen in 2D is a card on the table, also when its canvas covers the screen. */
     const lay = () => {
-      container.classList.toggle('stage-flat', whole === false || flat);
-      element.style.clipPath = whole && cut ? (flat ? cut : 'inset(0)') : '';
+      container.classList.toggle('stage-flat', !hands && (whole === false || flat));
+      element.style.clipPath = whole && cut && !hands ? (flat ? cut : 'inset(0)') : '';
     };
 
     const fit = () => {
@@ -118,7 +123,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       const { scale } = placed;
       const size = { width: view.width * scale, height: view.height * scale };
       const ratio = window.devicePixelRatio || 1;
-      for (const { style } of shown.scene ? [box] : [box, element]) {
+      for (const { style } of covers() ? [box] : [box, element]) {
         style.width = `${size.width}px`;
         style.height = `${size.height}px`;
       }
@@ -126,8 +131,8 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
         style.left = `${placed.left}px`;
         style.top = `${placed.top}px`;
       }
-      if (whole !== shown.scene) {
-        whole = shown.scene;
+      if (whole !== covers()) {
+        whole = covers();
         container.classList.toggle('stage-solid', whole); // shell.css spreads the canvas
         if (whole) element.style.width = element.style.height = '';
       }
@@ -141,7 +146,8 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
         cut = `inset(${y}px ${screen.width - x - size.width}px ${screen.height - y - size.height}px ${x}px round 0.5rem)`;
         const height = placed.controls?.at === 'below' ? placed.controls.top : free.height;
         renderer.setFree({
-          x: (free.left - game.left) / scale, y: (free.top - game.top) / scale, width: free.width / scale, height: height / scale,
+          x: ((hands ? screen.left : free.left) - game.left) / scale, y: (free.top - game.top) / scale,
+          width: (hands ? screen.width : free.width) / scale, height: height / scale,
         });
       } else {
         renderer.resize(size.width, size.height, ratio);
@@ -149,6 +155,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       lay();
       draw();
     };
+    container.classList.toggle('stage-hands', hands);
     const observer = new ResizeObserver(fit);
     observer.observe(container);
     observer.observe(buttons); // they come and go with the round

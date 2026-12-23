@@ -121,7 +121,8 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 | Pitch, convergence | 52°, 0.66 on a depth of 22: `lensFor(0.66, 22, 52)` = 0.0302, so the eye is 33 units away |
 | Target | (0, 0, 11) |
 | Points that must stay in view | (-5.62, 0.85, 21.9), (5.62, 0.85, 21.9), (0, 5, -1.6): the near corners of the frame and the top of the far scenery |
-| Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 62, 360 x 556 |
+| Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 72, 360 x 556 |
+| Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 56 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 and on a computer |
 
 | On a phone of 360 x 640 (computed) | y | px for one unit | ball |
 | --- | --- | --- | --- |

@@ -304,3 +304,18 @@ it('shows on the card of a large game whether it is on this device', async () =>
   await act(async () => { await screens.library.ensure('grand'); });
   expect(text()).toContain(fr.here);
 });
+
+it('tries a part that does not start again, without loading the page', async () => {
+  loadGame.mockResolvedValue(withStories);
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  loadPart.mockRejectedValueOnce(new Error('faulty'));
+  await pick('Deux');
+  await until(() => expect(text()).toContain(plain(fr.brokenPart)));
+  expect(canPlay()).toBe(false);
+  expect(one('button', fr.reload)).toBeDefined();
+  await press(fr.retry);
+  await until(() => expect(canPlay()).toBe(true));
+  expect(text()).not.toContain(plain(fr.brokenPart));
+  expect(location.reload).not.toHaveBeenCalled();
+});

@@ -75,3 +75,31 @@ it('shows nothing for a game that says nothing', () => {
   message.tell(say(''));
   expect(message.shown.value).toBeNull();
 });
+
+it('stays long enough to be read while two hands keep touching the board', () => {
+  const message = createRoundMessage(true);
+  message.tell(say('Une carte !'));
+  for (let time = 0; time < READ; time += 100) {
+    message.close();
+    expect(message.shown.value).not.toBeNull();
+    vi.advanceTimersByTime(100);
+  }
+  expect(message.shown.value).toBeNull();
+  message.tell(say('Ouvrez les trois serrures du vieux coffre.')); // a long one leaves at a touch, once it was there long enough
+  vi.advanceTimersByTime(READ);
+  expect(message.shown.value).not.toBeNull();
+  message.close();
+  expect(message.shown.value).toBeNull();
+});
+
+it('does not say a help again when only the sentence above it has gone', () => {
+  const message = createRoundMessage();
+  message.tell(say('Tirez, puis lâchez !', undefined, 'Ouvrez le coffre.'));
+  message.tell(say('', undefined, 'Ouvrez le coffre.'));
+  expect(message.shown.value).toMatchObject({ status: '', hint: 'Ouvrez le coffre.' });
+  vi.advanceTimersByTime(READ_LONG);
+  message.tell(say('Dernière balle.', undefined, 'Ouvrez le coffre.'));
+  vi.advanceTimersByTime(READ_LONG);
+  message.tell(say('', undefined, 'Ouvrez le coffre.'));
+  expect(message.shown.value).toBeNull();
+});

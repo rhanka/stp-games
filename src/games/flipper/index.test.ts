@@ -69,9 +69,10 @@ it('gives the same round twice for the same seed and the same gestures', () => {
 it('tells the whole story at the easy level, and says it once', () => {
   // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
   const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
-  expect(game.outcome.value).toEqual({ result: 'won', message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à vous !' });
+  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à vous !' });
   expect(game.hint!.value).toBe('');
   expect(game.status.value).toBe('La croix rouge : 2 sur 2');
+  expect(game.chapter!.value).toEqual({ name: 'La croix rouge', count: '2/2' });
   const text = seen.join('\n');
   // The total of a step stays the same while its goals are reached, and what is said when it is done comes before the next goal.
   for (const sentence of [
@@ -86,7 +87,7 @@ it('says how many balls are left, then where the story stopped', () => {
   });
   const statuses = seen.map((line) => line.split(' | ')[0]);
   expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tirez, puis lâchez !']));
-  expect(game.outcome.value).toEqual({ result: 'lost', message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
+  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
 });
 
 describe('the options', () => {

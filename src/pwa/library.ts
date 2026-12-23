@@ -141,18 +141,23 @@ export function createLibrary() {
     }
   }
 
-  /** Stores a checked file. Without storage, the game still works from the network. */
-  async function store(url: string, response: Response) {
-    if (!device.caches) return;
+  /** Stores a checked file. Without storage, the game still works from the network. False: it is not kept, for a reason that the player need not know. */
+  async function store(url: string, response: Response): Promise<boolean> {
+    if (!device.caches) return false;
     try {
       await (await device.caches.open(gamesCache(device.base))).put(url, response);
+      return true;
     } catch (error) {
       if (error instanceof Error && error.name === 'QuotaExceededError') throw new Failure('full');
       console.warn('This file is not kept on the device.', error);
+      return false;
     }
   }
 
-  /** Asks for one file and stores it, or follows the request that is already under way. The last one that stops waiting ends the request. */
+  /**
+   * Asks for one file and stores it, or follows the request that is already under way. The last one that stops waiting ends the request.
+   * Resolves with `false` or a `Failure` when the file has come but is not kept.
+   */
   async function obtain(file: PackFile, stop: AbortSignal, onBytes: (count: number) => void): Promise<unknown> {
     const [path, , size] = file;
     let work = coming.get(path);
@@ -218,8 +223,8 @@ export function createLibrary() {
     let unstored = false;
     const get = async (file: PackFile) => {
       const refused = await obtain(file, halt.signal, onBytes);
-      if (refused && pack.large) throw refused; // a small game is played without being stored: the worker keeps it
-      if (refused) unstored = true;
+      if (refused instanceof Failure && pack.large) throw refused; // a small game is played without being stored: the worker keeps it
+      if (refused === false || refused instanceof Failure) unstored = true;
     };
     const queue = [...missing];
     const next = async () => {
@@ -236,8 +241,9 @@ export function createLibrary() {
     stop.removeEventListener('abort', onStop);
     stop.throwIfAborted();
     if (failures.length > 0) throw failures[0];
-    // The mark tells the worker to bring what is kept to the next version. A part is played without being stored, like a small game.
-    if (pack.large || (pack.part && !unstored)) await store(keptMark(device.base, pack.id), new Response('')).catch((error: unknown) => {
+    // The mark tells the worker to bring what is kept to the next version: never when a file is missing, which the worker would then ask for,
+    // perhaps without a connection. A part is played without being stored, like a small game.
+    if ((pack.large || pack.part) && !unstored) await store(keptMark(device.base, pack.id), new Response('')).catch((error: unknown) => {
       if (pack.large) throw error;
     });
   }

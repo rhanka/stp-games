@@ -212,6 +212,12 @@ button.g-capsule {
   align-content: end;
 }
 
+/* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
+.stage-hands .stage-message {
+  align-content: start;
+  text-wrap: balance;
+}
+
 .stage-message > .view-news:empty {
   display: none;
 }
@@ -275,6 +281,14 @@ button.g-capsule {
 
 .stage-column .view-switch {
   margin-left: 0;
+}
+
+/* Alone in a corner, one over the other: as narrow as a round button, to leave the top of the scene in sight. */
+.stage-column .view-alone .view-switch {
+  flex-direction: column;
+  gap: .125rem;
+  width: 3rem;
+  height: 4.5rem;
 }
 
 .view-switch > span {

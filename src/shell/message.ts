@@ -17,7 +17,7 @@ export interface RoundMessage {
   /** The message on screen, or null. */
   readonly shown: ReadonlySignal<Told | null>;
   tell(told: Told): void;
-  /** The board was touched: the player has read it. */
+  /** The board was touched: the player has read it. In a `busy` game, only once it has been there long enough. */
   close(): void;
   /** Shows the latest one again. */
   again(): void;
@@ -32,18 +32,22 @@ const kindOf = ({ status, hint }: Told) => `${status}\n${hint}`.replace(/\d+/g, 
 /**
  * The message of the moment, over the scene. It comes when the game says something new, and leaves by itself. A turn that comes back
  * with a sentence already read is shown by the capsule alone. Screen readers do not depend on it: they have the status.
+ * `busy`: the hands never stop touching the board, so that a touch does not say that the message was read.
  */
-export function createRoundMessage(): RoundMessage {
+export function createRoundMessage(busy = false): RoundMessage {
   const shown = signal<Told | null>(null);
   const read = new Set<string>();
   let latest: Told | null = null;
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** When it came, or came back from behind the pause. */
+  let since = 0;
 
   const wait = () => {
     clearTimeout(timer);
     const told = shown.peek();
     if (!told || held) return;
+    since = Date.now();
     timer = setTimeout(() => (shown.value = null), [...told.status, ...told.hint].length > LONG ? READ_LONG : READ);
   };
   const show = (told: Told | null) => {
@@ -60,11 +64,21 @@ export function createRoundMessage(): RoundMessage {
         if (shown.peek()) shown.value = told; // the count, in its place: the time goes on
         return;
       }
+      // The sentence above it has gone, and the capsule says the rest: no news.
+      if (before && !told.status && told.hint === before.hint) {
+        if (shown.peek()) shown.value = told;
+        return;
+      }
       const known = before !== null && before.turn !== told.turn && read.has(kind);
       read.add(kind);
       show(known || !(told.status || told.hint) ? null : told);
     },
-    close: () => show(null),
+    close() {
+      const left = busy && shown.peek() && !held ? READ - (Date.now() - since) : 0;
+      if (left <= 0) return show(null);
+      clearTimeout(timer);
+      timer = setTimeout(() => (shown.value = null), left);
+    },
     again: () => show(latest),
     hold(value) {
       held = value;
