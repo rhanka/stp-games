@@ -41,7 +41,11 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
 });
 
 it('every version after 0.4.0 has its lines, before it reaches main', () => {
-  const versions = existsSync(releases) ? readdirSync(releases).map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file) : [];
+  const files = existsSync(releases) ? readdirSync(releases) : [];
+  // A delivery that waits for its number has its lines already, under the same rules.
+  const waiting = files.filter((file) => /^next-[a-z]+(-[a-z]+)*\.md$/.test(file));
+  for (const file of waiting) expect(() => read(readFileSync(join(releases, file), 'utf8')), file).not.toThrow();
+  const versions = files.filter((file) => !waiting.includes(file)).map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file);
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   // Released by the workflow that did not read these files yet.
   if (version !== '0.4.0') versions.push(version);
