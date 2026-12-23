@@ -19,6 +19,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `drawCard`, `drawBody`, `pushSide`, `drawMark`, `createCast`, `createPose`, only for a game of cards | `../../gl3d/cards/card` |
+| `createMotion`, `cardAt`, `print` | `../../gl3d/cards/motion`, `pick`, `print` |
 | `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
 | `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
 | `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
@@ -321,6 +323,19 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.
 - **Tests**: check `pickSquare` against the drawn shapes at several angles, as `src/games/dames/view3d.test.ts` does.
+
+## Cards in 3D
+
+`src/gl3d/cards/` holds a card of thick board with round corners, and no rule. Only the games of cards load it. The table, the room, the camera and the arc are those of the boards.
+
+- **Card** (`card.ts`): `drawCard(r3, name, pose, draw)` shows a model in its pose. All the cards with one `name` take one call. **A card whose face nobody may know has the name of
+  its back, and a blank face**, so that no angle, shadow or test of the scene gives it away: change the name when it starts to turn, and again once it has turned back.
+- **Shadows** are true ones. `createCast(look)` gives the look of the frame: `add` each card, then `end`, and they are drawn again only when a card has moved. On a device without
+  them, draw a disc of `shadow` under each card.
+- **Print** (`print.ts`): `print` gives a `pen` with the calls of the 2D renderer, and draws flat shapes: one function draws the face in both views, and it stays sharp when a card
+  comes near. `word` needs the outlines of its letters: `node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "abc"`.
+- **Motion** (`motion.ts`): `go(...legs)` leaves from where the card is now, in the air too, and `then` adds a part. No corner goes through the table.
+- **Touch** (`pick.ts`): `cardAt` finds the card under a finger, as it is drawn: lying, tilted or in the air.
 
 ## Toys on a table
 
