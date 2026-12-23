@@ -76,6 +76,8 @@ export interface WorldData {
   blocks: Readonly<Record<Kind, Prop>>;
   /** Carts of `size` columns, for the kinds 1 to 3. Without `belt`, or on a belt. */
   cart(size: number, kind: Kind, belt: boolean): Prop;
+  /** Height of the steps of what moves on the paths, in metres, when it walks instead of rolling. */
+  gait?: number;
   /** What floats, `size` columns long. Its top is a quarter of a metre above the water. */
   float(size: number, dives: boolean): Prop;
   /** Small things on free cells, never in the way: at most a hand high. */

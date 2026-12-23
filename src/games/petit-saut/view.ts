@@ -218,7 +218,8 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       const feet = y - ROW_DEPTH / 2;
       if (block) {
         shadow(x, feet + 5, 34, 24);
-        drawSprite(r, pictures.blocks[block], x, feet);
+        const { behind } = pictures;
+        drawSprite(r, index < 0 ? behind[(column + 1 - index) % behind.length] : pictures.blocks[block], x, feet);
       } else if (column === meadow.spring && pictures.spring) {
         shadow(x, feet + 4, 30, 20);
         drawSprite(r, pictures.spring, x, feet);

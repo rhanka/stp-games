@@ -179,14 +179,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
-  const put = (r3: Renderer3D, { model, shade, glow }: Built, x: number, y: number, z: number, turned = false) => {
+  const put = (r3: Renderer3D, { model, shade, glow }: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow > 0) {
       r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
       r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
     }
     r3.push();
-    r3.translate(x, y, z);
+    r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
     drawModel(r3, model);
     r3.pop();
@@ -352,6 +352,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const z = -index;
     const y = HEIGHTS[lane.kind];
     const backwards = lane.velocity < 0;
+    const { gait = 0 } = data;
     const { items } = lane;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -364,7 +365,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
         const x = itemX(lane, item, world.time) + turn * lane.loop;
         if (Math.abs(x - MIDDLE) > sight + item.size / 2 + 0.35) continue;
         if (item.cargo) {
-          put(r3, built, x, y, z, backwards);
+          // Animals walk with heavy steps, each at its own moment.
+          const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
+          put(r3, built, x, y, z, backwards, step);
         } else {
           drawFloat(r3, built, item, x, z, backwards, still, i);
         }
