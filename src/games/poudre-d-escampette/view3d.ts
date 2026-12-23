@@ -14,7 +14,7 @@ import { type Hour, lookOf, SKIES } from './sky';
 import { MODELS } from './works3d';
 
 /** Metres between two places of the box of the shadows. */
-const STEP = 6;
+const STEP = 12;
 
 export interface Scene {
   readonly eye: Eye;
@@ -89,19 +89,15 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       const s = Math.round(rider.s / STEP) * STEP;
       const x = Math.round(rider.x / STEP) * STEP;
       const y = Math.round(slope.soil(slope.centre(s), s) / 4) * 4;
-      stage.min[0] = x - 34;
-      stage.max[0] = x + 30;
+      stage.min[0] = x - 38;
+      stage.max[0] = x + 34;
       stage.min[1] = y - 34;
       stage.max[1] = y + 16;
-      stage.min[2] = -s - 72;
-      stage.max[2] = -s + 9;
+      stage.min[2] = -s - 78;
+      stage.max[2] = -s + 13;
       look.shadows = (look.shadows + 1) % 1e6;
       if (hour === 'night') light(now);
       r3.begin(eye, look);
-      r3.push();
-      r3.translate(eye.x, eye.y, eye.z);
-      r3.still('far', far, nothing, hour);
-      r3.pop();
       const size = 1 / Math.hypot(direction[0], direction[1], direction[2]);
       if (sky.sun.color[3] > 0) {
         const away = 2300 * size;
@@ -113,6 +109,8 @@ export function createScene(ride: Ride, hour: Hour): Scene {
         twinkle[3] = 0.55 + 0.4 * Math.sin(clock * (1 + chance(i, 3, 3)) * 1.7 + i);
         r3.halo(eye.x + Math.sin(turn) * 2300, eye.y + high * 2300, eye.z - Math.cos(turn) * 2300, 9 + 16 * chance(i, 4, 3) ** 3, twinkle);
       }
+      // From the near to the far: what is hidden is not painted.
+      drawRider(r3, rider, pose, slope);
       land.draw(r3, rider.s);
       drawMoving(r3, now, eye, hour, clock, since, passed);
       if (play) {
@@ -125,7 +123,10 @@ export function createScene(ride: Ride, hour: Hour): Scene {
         }
         mode?.draw?.(r3, play, clock);
       }
-      drawRider(r3, rider, pose, slope);
+      r3.push();
+      r3.translate(eye.x, eye.y, eye.z);
+      r3.still('far', far, nothing, hour);
+      r3.pop();
       powder.draw(r3, eye, sky.flakes, white);
     },
     get triangles() {

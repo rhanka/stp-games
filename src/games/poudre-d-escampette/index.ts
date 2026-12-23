@@ -36,7 +36,6 @@ const meta: GameMeta = {
   energy: 'very-lively',
   // The whole screen: a thumb plays from its very edge.
   fingers: 2,
-  draft: true,
   parts: { option: 'mode', first: 'descente' },
   options: [
     { id: 'mode', label: texts.options.mode, default: 'descente', choices: (['descente', 'libre', 'jour'] as const).map((value) => ({ value, label: texts.modes[value] })) },

@@ -86,6 +86,13 @@ A game must be the same on both sides of a table: same seed, same rows, same cha
 
 ## Games
 
+### Poudre d’escampette
+
+The scene, and the snow in the view from above, have the whole screen. The snow where one can ski takes 45 % of it or more in each view: `field()` is its outline, up to 34 m on each side of the line of the run.
+
+- **Fair play**: the angle from top to bottom is the same upright and flat but for what the width needs; the haze hides the slope at the same distance. The rules never know the shape.
+- **The station**: the card and the button are at the right, the skier stands at the left of them.
+
 ### Petit Saut
 
 | Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |

@@ -34,6 +34,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   // A small fair.
   flipper: 'fanfare',
   course: 'fanfare',
+  'poudre-d-escampette': 'fanfare', // the band of the village waits at the finish
 };
 
 /** `place`: where the round takes place, as the game says it. Without a line of its own, it has the music of the game. */

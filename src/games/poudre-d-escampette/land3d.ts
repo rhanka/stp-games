@@ -135,7 +135,10 @@ export function createLand(slope: Slope, night = false): Land {
     step: (s) => make(s, 1, 4),
     draw(r3, s) {
       const here = Math.floor(s / PIECE);
-      for (let k = here - 1; k <= Math.min(last, here + AHEAD); k++) {
+      for (let i = 0; i <= AHEAD + 1; i++) {
+        // The one behind comes last.
+        const k = i > AHEAD ? here - 1 : here + i;
+        if (k > last) continue;
         const slot = slotOf(k);
         const maker = makers[slot];
         if (maker.k !== k || !maker.done) continue;
