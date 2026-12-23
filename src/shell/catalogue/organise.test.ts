@@ -107,6 +107,11 @@ describe('the first page', () => {
     expect(rows([])).toEqual([]);
   });
 
+  it('gives the escape games a shelf of their own, before the others, even for one game', () => {
+    const some = [...many(3, 'reflexion'), game('b', 'Bac', { categories: ['escape'] }), game('m', 'Mésange', { categories: ['memoire'] }), game('c', 'Canard', { categories: ['calcul'] })];
+    expect(rows(some)).toEqual([['Escape games', 'b'], ['Réflexion', 'r0', 'r1', 'r2'], ['Mémoire, calcul', 'c', 'm']]);
+  });
+
   it('puts the pinned games first, in the order of the player, and leaves them in their category', () => {
     expect(rows(many(3, 'reflexion'), { pinned: ['r2', 'gone', 'r0'] })).toEqual([['Épinglés', 'r2', 'r0'], ['Réflexion', 'r0', 'r1', 'r2']]);
   });

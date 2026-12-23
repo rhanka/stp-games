@@ -29,7 +29,7 @@ export const fr = {
   sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
   otherGames: 'Autres jeux',
   /** In display order. The last two come from the number of players, and from a game without a category. */
-  categories: { reflexion: 'Réflexion', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
+  categories: { escape: 'Escape games', reflexion: 'Réflexion', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
   players: { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' },
   filters: 'Montrer seulement',
   count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
@@ -71,7 +71,7 @@ export const en: Texts = {
   sort: 'Sort by',
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
   otherGames: 'Other games',
-  categories: { reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two', others: 'Others' },
+  categories: { escape: 'Escape rooms', reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two', others: 'Others' },
   players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players' },
   filters: 'Show only',
   count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),

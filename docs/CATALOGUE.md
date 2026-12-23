@@ -95,6 +95,7 @@ The recorded calls need no painter, are smaller than an image, and are sharp on 
 ## Categories
 
 `src/core/categories.ts` holds the list. A game declares `meta.categories`; "À deux" comes from `meta.players` and is never declared.
+A category with fewer than three games shares its shelf with the other small ones, unless it says `alone`: the escape games come first, on a shelf of their own.
 A game without any category is labelled "Autres", on its card, in the search and when the list is sorted by category. Otherwise it
 appears under each of its categories.
 

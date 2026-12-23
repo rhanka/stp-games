@@ -318,7 +318,7 @@ export function narrativeGame(title: Title): GameModule {
       rules: [...texts.rules],
       players: 1,
       view: VIEW,
-      categories: ['reflexion'],
+      categories: [scenario.kind === 'escape' ? 'escape' : 'reflexion'],
       energy: 'calm',
       options: timed ? [{
         id: 'chrono',
