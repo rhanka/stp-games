@@ -326,6 +326,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
+    place: data.id,
     tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
     input,
     update,

@@ -105,6 +105,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
+  place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
