@@ -9,7 +9,8 @@ loaded apart when a round starts with some sound on, and kept offline with the a
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
-| `engine.ts` | The whole of it for the shell: a world, its tension, pause, end, effects |
+| `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
+| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are to leave for the design system |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
 | `shell/sound/worlds.ts` | The world of each game, one line each |

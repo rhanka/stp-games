@@ -1,10 +1,20 @@
 /** Makes the samples of the instruments once each, and keeps them. */
-import { type EffectName, EFFECTS } from './effects';
 import { INSTRUMENTS, type InstrumentId } from './instruments';
 import { RATE } from './synthesis';
 
 /** One sample serves three neighbouring notes: its own pitch, a semitone lower and a semitone higher. */
 const STEP = 3;
+
+/** A short sound, as data. */
+export interface Effect {
+  readonly level: number;
+  /** Set when it has notes, which must agree with the music. A glide passes between them: the notes are those where it starts and where it goes. */
+  readonly tuned?: true | 'glide';
+  /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
+  readonly steps?: readonly number[];
+  /** Its samples, `RATE` for a second. */
+  make(): Float32Array;
+}
 
 export interface Sample {
   readonly buffer: AudioBuffer;
@@ -12,12 +22,12 @@ export interface Sample {
   readonly rate: number;
 }
 
-export interface Samples {
+export interface Samples<Name extends string = string> {
   note(instrument: InstrumentId, pitch: number | null): Sample;
   /** Makes an effect, once: a millisecond or more, so never inside a frame of a round. */
-  makeEffect(name: EffectName): void;
+  makeEffect(name: Name): void;
   /** Undefined as long as it is not made. */
-  effect(name: EffectName): AudioBuffer | undefined;
+  effect(name: Name): AudioBuffer | undefined;
   /** Forgets the notes of the other instruments. */
   keep(instruments: ReadonlySet<InstrumentId>): void;
 }
@@ -40,9 +50,9 @@ export async function inSlices(work: Iterable<unknown>, wanted: () => boolean): 
   }
 }
 
-export function createSamples(context: BaseAudioContext): Samples {
+export function createSamples<Name extends string>(context: BaseAudioContext, effects: Readonly<Record<Name, Effect>>): Samples<Name> {
   const notes = new Map<InstrumentId, Map<number, AudioBuffer>>();
-  const effects = new Map<EffectName, AudioBuffer>();
+  const made = new Map<Name, AudioBuffer>();
 
   const store = (data: Float32Array) => {
     const buffer = context.createBuffer(1, data.length, RATE);
@@ -65,9 +75,9 @@ export function createSamples(context: BaseAudioContext): Samples {
       return { buffer: bufferOf(instrument, root), rate: root === 0 ? 1 : 2 ** ((pitch! - root) / 12) };
     },
     makeEffect(name) {
-      if (!effects.has(name)) effects.set(name, store(EFFECTS[name].make()));
+      if (!made.has(name)) made.set(name, store(effects[name].make()));
     },
-    effect: (name) => effects.get(name),
+    effect: (name) => made.get(name),
     keep(instruments) {
       for (const instrument of [...notes.keys()]) if (!instruments.has(instrument)) notes.delete(instrument);
     },

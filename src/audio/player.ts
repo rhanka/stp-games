@@ -136,8 +136,11 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   return player;
 }
 
+/** Every key that a round can reach. */
+export const turnsOf = ({ turns }: World) => turns;
+
 /** Every sound that a world needs, the first time through the form before the others. */
-export function* notesOf(world: World, turns: readonly number[] = world.turns) {
+export function* notesOf(world: World, turns: readonly number[] = turnsOf(world)) {
   const instruments = Object.fromEntries(Object.entries(world.tracks).map(([name, track]) => [name, track.instrument]));
   for (const transpose of turns) {
     for (const step of transpose === 0 ? [world.opening, ...world.form] : world.form) {

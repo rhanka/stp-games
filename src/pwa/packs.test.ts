@@ -294,7 +294,7 @@ it('keeps the audio engine apart: neither in the page nor among its pictures, wi
   const heard: Bundle = {
     ...bundle,
     'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/engine-aaaaaaaa.js'] },
-    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/worlds-aaaaaaaa.js'] }),
+    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\door.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/worlds-aaaaaaaa.js'] }),
     'assets/worlds-aaaaaaaa.js': chunk(),
   };
   expect(findSound(heard)).toEqual(['assets/worlds-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);

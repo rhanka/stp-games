@@ -149,7 +149,7 @@ const PAINTER = /^assets\/solidPainter-[^/]*\.js$/;
 
 /** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
-  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/door.ts')));
   if (!start) return [];
   const core = findCore(bundle);
   if (core.has(start)) throw new Error(`The page loads the audio engine, in ${start}`);

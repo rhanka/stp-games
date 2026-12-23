@@ -1,6 +1,6 @@
 // Turns what happens in a round into sound: its music, its pauses and its end.
 import { effect } from '@preact/signals';
-import type { WorldId } from '../../audio/engine';
+import type { WorldId } from '../../audio/door';
 import type { GameInstance } from '../../core/contract';
 import type { Session } from '../../core/session';
 import type { Sound } from './sound';

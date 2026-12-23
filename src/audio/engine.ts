@@ -1,48 +1,55 @@
-/** The music and the effects of the site. This module is loaded apart, once a round with some sound is there. */
-import type { Outcome, SoundEffect } from '../core/contract';
-import { EFFECTS, type EffectName } from './effects';
+/** Plays music and effects that it is given: worlds, one at a time, and short sounds over them. */
 import { createMixer, CUT, PAUSE } from './mixer';
-import { createPlayer, notesOf, type Player } from './player';
-import { createSamples, inSlices } from './samples';
-import { type Figure, tonicOf } from './score';
-import { type WorldId, WORLDS } from './worlds';
+import { createPlayer, notesOf, type Player, turnsOf } from './player';
+import { createSamples, type Effect, inSlices } from './samples';
+import { type Figure, tonicOf, type World } from './score';
 
-export type { WorldId } from './worlds';
+export type { Effect } from './samples';
+export type { Figure, World } from './score';
 
-export interface Engine {
+/** The effects of the end of a round without any music: `win`, and `end` for the others. */
+export type Ending = 'win' | 'end';
+
+/** What an engine can play. The effects are made in the order of their table. */
+export interface Sounds<Name extends string, Id extends string> {
+  readonly effects: Readonly<Record<Name | Ending, Effect>>;
+  readonly worlds: Readonly<Record<Id, World>>;
+}
+
+/** `Name` is one of its effects, `Id` one of its worlds. */
+export interface Engine<Name extends string = string, Id extends string = string> {
   /** Prepares the music of a world, from its beginning. It is heard once `go` is called. */
-  open(world: WorldId): void;
+  open(world: Id): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
   go(): void;
   /** A short fade, or a cut when the page itself is leaving, then silence. No timer is left running, and the music keeps its place for the next `go`. */
   rest(cut?: boolean): void;
   /** Ends the music with a short phrase. Without any music, an effect takes its place. */
-  finish(result: Outcome['result']): void;
+  finish(figure: Figure): void;
   /** Leaves the music with a short fade. */
   close(): void;
   /**
    * `after`: seconds to wait, for a sound that must fall together with what is seen. In the first moments of the engine, an effect that is not
-   * made yet is left out: games call this inside a frame, which must not wait for its making.
+   * made yet is left out: rounds call this inside a frame, which must not wait for its making.
    */
-  effect(name: SoundEffect, after?: number): void;
+  effect(name: Name | Ending, after?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
   /** Sounds that play or wait to play. */
   readonly voices: number;
 }
 
-const FIGURE_OF: Readonly<Record<Outcome['result'], Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
 /** Seconds between two identical effects: closer ones would add up to a loud one. */
 const APART = 0.05;
 /** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
 const TIRED = 0.35;
 const REST = 1.2;
 
-export function createEngine(context: BaseAudioContext): Engine {
+export function createEngine<Name extends string, Id extends string>(context: BaseAudioContext, { effects, worlds }: Sounds<Name, Id>): Engine<Name, Id> {
   const mixer = createMixer(context);
-  const samples = createSamples(context);
-  const latest = new Map<EffectName, { at: number; heat: number; count: number }>();
+  const samples = createSamples(context, effects);
+  const latest = new Map<Name | Ending, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
   let going = false;
@@ -59,7 +66,7 @@ export function createEngine(context: BaseAudioContext): Engine {
     player?.close();
     player = null;
   };
-  const effect = (name: EffectName, after = 0) => {
+  const effect = (name: Name | Ending, after = 0) => {
     const buffer = samples.effect(name);
     if (!buffer) return;
     const at = context.currentTime + after;
@@ -67,21 +74,21 @@ export function createEngine(context: BaseAudioContext): Engine {
     if (Math.abs(at - last.at) < APART) return;
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + 1;
     latest.set(name, { at, heat, count: last.count + 1 });
-    const { level, tuned, steps = [0] } = EFFECTS[name];
+    const { level, tuned, steps = [0] }: Effect = effects[name];
     const key = tonic + (player?.transpose ?? 0);
     const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
     mixer.effects.play({ buffer, at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
   };
   /** The effects come first, before any music: the player can touch at once, and two makings never share the time between two frames. */
   const effectsMade = inSlices((function* () {
-    for (const name of Object.keys(EFFECTS) as EffectName[]) yield samples.makeEffect(name);
+    for (const name of Object.keys(effects) as (Name | Ending)[]) yield samples.makeEffect(name);
   })(), () => true);
 
   return {
     open(id) {
       leave();
       mixer.hush(0.4); // the last phrase of the round before
-      const world = WORLDS[id];
+      const world: World = worlds[id];
       const mine = (opening = {});
       const wanted = () => opening === mine;
       const make = function* (turns: readonly number[]) {
@@ -94,7 +101,7 @@ export function createEngine(context: BaseAudioContext): Engine {
         if (!wanted()) return;
         player = createPlayer(context, mixer, samples, world);
         apply();
-        void inSlices(make(world.turns.slice(1)), wanted);
+        void inSlices(make(turnsOf(world).slice(1)), wanted);
       });
     },
     setTension(next) {
@@ -110,14 +117,14 @@ export function createEngine(context: BaseAudioContext): Engine {
       player?.rest();
       mixer.hush(cut ? CUT : PAUSE);
     },
-    finish(result) {
+    finish(figure) {
       if (player) {
-        player.finish(FIGURE_OF[result]);
+        player.finish(figure);
         player = null;
         opening = null;
       } else {
         leave();
-        effect(result === 'won' ? 'win' : 'end');
+        effect(figure === 'won' ? 'win' : 'end');
       }
     },
     close: leave,

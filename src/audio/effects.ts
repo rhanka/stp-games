@@ -1,18 +1,10 @@
 /** The effects: one short sound for each word of `SoundEffect`, and two for the end of a round without music. Those with notes are in C, and move to the key of the music. */
 import type { SoundEffect } from '../core/contract';
+import type { Effect, Ending } from './engine';
 import { frequencyOf } from './notes';
 import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
 
-export type EffectName = SoundEffect | 'win' | 'end';
-
-interface Effect {
-  readonly level: number;
-  /** Set when it has notes, which must agree with the music. A glide passes between them: the notes are those where it starts and where it goes. */
-  readonly tuned?: true | 'glide';
-  /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
-  readonly steps?: readonly number[];
-  make(): Float32Array;
-}
+export type EffectName = SoundEffect | Ending;
 
 const sound = (seconds: number, fillIn: (out: Float32Array) => void) => () => {
   const out = samplesFor(seconds);
