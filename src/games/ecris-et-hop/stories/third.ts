@@ -14,6 +14,11 @@ export const third = ([add, arc, ball, bar,, block, bounce, cone, createToy, don
   );
 
   const toys: Record<string, Toy> = {
+    /** Also for the chick, in start.ts. */
+    crane: createToy(
+      block('ink', -0.4, 0.15, 0, 0.9, 0.3, 0.7, 0.1), block('yellow', -0.4, 0.5, 0, 0.7, 0.5, 0.6, 0.06), block('blue', -0.25, 0.55, 0.02, 0.3, 0.25, 0.6, 0.03), bar('yellow', -0.5, 0.7, 0.5, 1.75, 0, 0.15), rod('ink', 0.5, 1.35, 0, 0.05, 0.6),
+      bar('grey', 0.5, 1.05, 0.5, 0.95, 0, 0.1),
+    ),
     net: createToy(bar('walnut', 0.7, 0.06, 0.1, 0.9, 0, 0.1), range(8, (i) => { const [a, b] = [i, i + 1].map((k) => k * 0.785); return bar('red', -0.25 + Math.cos(a) * 0.45, 1.2 + Math.sin(a) * 0.45, -0.25 + Math.cos(b) * 0.45, 1.2 + Math.sin(b) * 0.45, 0, 0.1); }), range(3, (i) => [bar('white', -0.5 + i * 0.25, 0.8, -0.5 + i * 0.25, 1.6, -0.04, 0.04), bar('white', -0.6, 1 + i * 0.25, 0.15, 1 + i * 0.25, -0.04, 0.04)]).flat()),
     boot: BOOT,
     slipper: createToy(ball('blue', 0, 0.25, 0, 1.4, 0.5, 0.7), ball('cream', 0.3, 0.4, 0, 0.8, 0.35, 0.6), ball('red', -0.4, 0.55, 0, 0.3)),
