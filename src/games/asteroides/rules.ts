@@ -39,9 +39,10 @@ const ASSIST = 0.3;
 export const HOOK_REACH = 1.2;
 /** A press catches a small comet this near. */
 export const GRAB_REACH = 2.6;
-const THROW_REACH = 6.5;
-const THROW_SPEED = 10;
+export const THROW_SPEED = 10;
 const THROW_LIFE = 0.75;
+/** A throw is offered when it touches its target this long before its end, in seconds: the target can still turn a little. */
+const THROW_SPARE = 0.05;
 export const LINE_FIRST = 0.95;
 export const LINE_NEXT = 0.6;
 export const LONGEST = 12;
@@ -51,7 +52,8 @@ const SWING_HITS = 3;
 export const LIGHTHOUSE_REACH = 1.7;
 const UNLOAD_EVERY = 0.1;
 
-const SAFE_START = 4.6;
+/** At the start of a sector, nothing is nearer to the tug than this, whatever the seed. */
+export const SAFE_START = 4.6;
 const SAFE_ARRIVAL = 4;
 export const ANNOUNCE = 1.6;
 const CALM = 0.3;
@@ -88,6 +90,8 @@ export interface Crystal extends Body {
 /** What hangs on the line, from the tug to the end. */
 export interface Link extends Body { what: 'crystal' | 'comet'; kind: CometKind; hits: number }
 export interface Thrown extends Body { what: 'crystal' | 'comet'; kind: CometKind; life: number }
+const reachOf = ({ what }: Link | Thrown): number => (what === 'comet' ? RADII[1] : CRYSTAL_RADIUS);
+export const isCrystal = ({ what }: Link): boolean => what === 'crystal';
 export interface Shot extends Body { life: number; angle: number }
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -139,7 +143,7 @@ export type Phase = 'ready' | 'play' | 'clear' | 'winning' | 'losing' | 'won' | 
 
 /** What the player asks. `index.ts` writes it, the rules read it, and forget a `goal` once it is reached. */
 export interface Helm {
-  /** Place where to go. It can lie beyond an edge: the tug then goes through. */
+  /** Place where to go, moved in place when the tug goes through an edge. It can lie beyond one: the tug then goes through. */
   goal: Point | null;
   /** The finger is still down: the goal is not forgotten. */
   held: boolean;
@@ -225,7 +229,7 @@ function addCrystal(game: Game, x: number, y: number, vx: number, vy: number, wa
   game.crystals.push({ id: game.nextId++, x: wrap(x, WIDTH), y: wrap(y, DEPTH), vx, vy, life: game.rules.melt, wait });
 }
 
-/** A place far from the tug and from the other comets. */
+/** A place far from the tug, always, and from the other comets when there is one. */
 function freePlace(game: Game, size: Size): Point {
   const { random, comets, ship } = game;
   let best: Point = { x: 0, y: 0 };
@@ -237,6 +241,11 @@ function freePlace(game: Game, size: Size): Point {
     if (room > most) [best, most] = [place, room];
     if (room === 0) break;
   }
+  // Too near after all these tries: as far as it takes, straight up or down. Half of the field is deeper than any of these distances.
+  const dx = across(ship.x, best.x, WIDTH);
+  const dy = across(ship.y, best.y, DEPTH);
+  const safe = SAFE_START + RADII[size];
+  if (Math.hypot(dx, dy) < safe) best.y = wrap(ship.y + (dy < 0 ? -1 : 1) * (Math.sqrt(safe * safe - dx * dx) + 0.01), DEPTH);
   return best;
 }
 
@@ -336,26 +345,80 @@ export type LineUse = 'throw' | 'grab' | 'none';
 function comesNearest(game: Game, reach: number, fits: (comet: Comet) => boolean): Comet | null {
   let best: Comet | null = null;
   let least = reach;
-  for (const comet of game.comets) {
+  for (let i = 0; i < game.comets.length; i++) {
+    const comet = game.comets[i];
     if (!fits(comet)) continue;
     const far = distance(game.ship, comet, comet.entering) - radiusOf(comet);
-    if (far < least) [best, least] = [comet, far];
+    if (far >= least) continue;
+    best = comet;
+    least = far;
   }
   return best;
 }
 const canGrab = (comet: Comet) => comet.size === 1 && !comet.entering;
 
+/** Where the end of the line would go: `findThrow` writes it. */
+const aim = { vx: 0, vy: 0 };
+
+/**
+ * Seconds before the end of the line touches this body, thrown to where it will be, or Infinity when it cannot: too far, or still
+ * outside the field. `direct` for a body that the edges do not concern.
+ */
+function flight(game: Game, from: Link, to: Body, radius: number, direct: boolean): number {
+  const current = direct && to === game.smuggler ? undefined : game.sector.current;
+  const dx = wayX(from, to, direct);
+  const dy = wayY(from, to, direct);
+  const vx = to.vx + (current?.[0] ?? 0);
+  const vy = to.vy + (current?.[1] ?? 0);
+  const far = Math.hypot(dx, dy);
+  // Both are at the same place after `time`: |d + v time| = THROW_SPEED time.
+  const a = THROW_SPEED * THROW_SPEED - vx * vx - vy * vy;
+  const b = dx * vx + dy * vy;
+  const time = (b + Math.sqrt(b * b + a * far * far)) / a;
+  if (!(time > 0)) return Infinity;
+  // On the way there, the gap shrinks steadily: they touch before their middles meet.
+  const touch = Math.max(0, time * (1 - (radius + reachOf(from)) / far));
+  if (touch > THROW_LIFE - THROW_SPARE) return Infinity;
+  aim.vx = dx / time + vx;
+  aim.vy = dy / time + vy;
+  if (direct) {
+    const x = from.x + aim.vx * touch;
+    const y = from.y + aim.vy * touch;
+    if (x < 0 || x > WIDTH || y < 0 || y > DEPTH) return Infinity;
+  }
+  return touch;
+}
+
+/** Finds what the end of the line can be thrown at: the smuggler first, then what it touches soonest. The way goes to `aim`. */
+function findThrow(game: Game, from: Link): boolean {
+  const { smuggler, comets } = game;
+  // Once she has dropped everything, she is left alone.
+  if (smuggler && (smuggler.mode !== 'flee' || smuggler.loot > 0) && flight(game, from, smuggler, SMUGGLER_RADIUS, true) < Infinity) return true;
+  let least = Infinity;
+  let vx = 0;
+  let vy = 0;
+  for (let i = 0; i < comets.length; i++) {
+    const time = flight(game, from, comets[i], radiusOf(comets[i]), comets[i].entering);
+    if (time >= least) continue;
+    least = time;
+    ({ vx, vy } = aim);
+  }
+  aim.vx = vx;
+  aim.vy = vy;
+  return least < Infinity;
+}
+
 export function lineUse(game: Game): LineUse {
   if (game.phase !== 'play') return 'none';
   const last = game.line.at(-1);
   if (last?.what !== 'comet' && game.line.length < LONGEST && comesNearest(game, GRAB_REACH, canGrab)) return 'grab';
-  return last && (game.smuggler || comesNearest(game, THROW_REACH, () => true)) ? 'throw' : 'none';
+  return last && findThrow(game, last) ? 'throw' : 'none';
 }
 
-/** Catches the small comet that is near, or throws the end of the line at the nearest comet. */
+/** Catches the small comet that is near, or throws the end of the line at what it can reach. */
 export function useLine(game: Game): LineUse {
   const use = lineUse(game);
-  const { ship, line, events } = game;
+  const { line, events } = game;
   if (use === 'none') {
     if (game.phase === 'play') events.push({ type: 'nothing' });
   } else if (use === 'grab') {
@@ -365,17 +428,20 @@ export function useLine(game: Game): LineUse {
     events.push({ type: 'grabbed', x: comet.x, y: comet.y });
   } else {
     const { what, kind, x, y } = line.pop()!;
-    const target: Body & { entering?: boolean } = game.smuggler && distance(ship, game.smuggler, true) < THROW_REACH
-      ? { ...game.smuggler, entering: true } : comesNearest(game, THROW_REACH, () => true) ?? { ...game.smuggler!, entering: true };
-    const from = { x, y };
-    const time = distance(from, target, target.entering) / THROW_SPEED;
-    const dx = wayX(from, target, target.entering) + target.vx * time;
-    const dy = wayY(from, target, target.entering) + target.vy * time;
-    const far = Math.hypot(dx, dy) || 1;
-    game.thrown.push({ id: game.nextId++, what, kind, x, y, vx: (dx / far) * THROW_SPEED, vy: (dy / far) * THROW_SPEED, life: THROW_LIFE });
+    // `lineUse` has just found the way.
+    game.thrown.push({ id: game.nextId++, what, kind, x, y, vx: aim.vx, vy: aim.vy, life: THROW_LIFE });
     events.push({ type: 'thrown', x, y });
   }
   return use;
+}
+
+/** The first comet nearer than `reach` to the body. With `calm`, those that have just come out of a larger one count too. */
+function firstTouched(comets: readonly Comet[], body: Point, reach: number, share = 1, calm = true): Comet | undefined {
+  for (let i = 0; i < comets.length; i++) {
+    const comet = comets[i];
+    if ((calm || comet.calm === 0) && distance(body, comet, comet.entering) < radiusOf(comet) * share + reach) return comet;
+  }
+  return undefined;
 }
 
 function removeComet(game: Game, comet: Comet) {
@@ -383,7 +449,7 @@ function removeComet(game: Game, comet: Comet) {
   if (at >= 0) game.comets.splice(at, 1);
 }
 
-/** One blow, along `angle`. The pieces fly to both sides. */
+/** One blow, along `angle`. Returns the pieces, which fly to both sides. */
 function crack(game: Game, comet: Comet, angle: number, by: Cause): Comet[] {
   const { random, events } = game;
   const { x, y, kind, size, vx, vy } = comet;
@@ -393,7 +459,7 @@ function crack(game: Game, comet: Comet, angle: number, by: Cause): Comet[] {
     comet.vy -= Math.cos(angle) * 0.4;
     if (comet.hits > 0) {
       events.push({ type: 'dented', x, y, size });
-      return [comet];
+      return [];
     }
     removeComet(game, comet);
     game.score += 10;
@@ -470,12 +536,18 @@ function moveShip(game: Game, helm: Helm, dt: number) {
       ax = ((dx / far) * speed - ship.vx) * 7;
       ay = ((dy / far) * speed - ship.vy) * 7;
       const asked = Math.hypot(ax, ay);
-      if (asked > thrust) [ax, ay] = [(ax / asked) * thrust, (ay / asked) * thrust];
+      if (asked > thrust) {
+        ax = (ax / asked) * thrust;
+        ay = (ay / asked) * thrust;
+      }
       if (far > 0.35) ship.angle += clamp(turnTo(ship.angle, angleOf(dx, dy)), -9 * dt, 9 * dt);
     }
   } else {
     ship.angle += helm.turn * TURN_SPEED * dt;
-    if (helm.thrust) [ax, ay] = [Math.sin(ship.angle) * thrust * 0.75, -Math.cos(ship.angle) * thrust * 0.75];
+    if (helm.thrust) {
+      ax = Math.sin(ship.angle) * thrust * 0.75;
+      ay = -Math.cos(ship.angle) * thrust * 0.75;
+    }
   }
   ship.push = Math.min(1, Math.hypot(ax, ay) / (THRUST * 0.6));
   const { current } = game.sector;
@@ -492,7 +564,10 @@ function moveShip(game: Game, helm: Helm, dt: number) {
   ship.x = wrap(x, WIDTH);
   ship.y = wrap(y, DEPTH);
   // Once through an edge, the place to go is on this side.
-  if (helm.goal) helm.goal = { x: helm.goal.x + ship.x - x, y: helm.goal.y + ship.y - y };
+  if (helm.goal) {
+    helm.goal.x = helm.goal.x + ship.x - x;
+    helm.goal.y = helm.goal.y + ship.y - y;
+  }
   const side: Side | null = x < 0 ? 'right' : x >= WIDTH ? 'left' : y < 0 ? 'bottom' : y >= DEPTH ? 'top' : null;
   if (side) game.events.push({ type: 'crossed', x: ship.x, y: ship.y, side });
 }
@@ -513,7 +588,8 @@ function danger(game: Game, cone: number): number | null {
     if (Math.abs(turnTo(ship.angle, best)) < cone) return best;
     best = null;
   }
-  for (const comet of comets) {
+  for (let i = 0; i < comets.length; i++) {
+    const comet = comets[i];
     const far = distance(ship, comet, comet.entering);
     const gap = far - radiusOf(comet);
     if (gap > FIRE_RANGE) continue;
@@ -522,7 +598,8 @@ function danger(game: Game, cone: number): number | null {
     if (urgency >= least) continue;
     const way = lead(ship, comet, comet.entering);
     if (Math.abs(turnTo(ship.angle, way)) >= cone) continue;
-    [best, least] = [way, urgency];
+    best = way;
+    least = urgency;
   }
   return best;
 }
@@ -573,7 +650,8 @@ const settle = (body: Body) => {
 
 function moveComets(game: Game, dt: number) {
   const { comets } = game;
-  for (const comet of comets) {
+  for (let i = 0; i < comets.length; i++) {
+    const comet = comets[i];
     comet.age += dt;
     comet.calm = Math.max(0, comet.calm - dt);
     move(game, comet, dt, true);
@@ -630,7 +708,7 @@ function moveShots(game: Game, dt: number) {
     shot.life -= dt;
     move(game, shot, dt, false);
     settle(shot);
-    const struck = comets.find((comet) => distance(shot, comet, comet.entering) < radiusOf(comet) + 0.14);
+    const struck = firstTouched(comets, shot, 0.14);
     if (struck) crack(game, struck, shot.angle, 'shot');
     // Busy with a hook, she cannot dodge.
     const caught = !struck && smuggler?.mode === 'work' && distance(shot, smuggler, true) < SMUGGLER_RADIUS + 0.2;
@@ -666,15 +744,15 @@ function moveThrown(game: Game, dt: number) {
     thing.life -= dt;
     move(game, thing, dt, false);
     settle(thing);
-    const r = thing.what === 'comet' ? RADII[1] : CRYSTAL_RADIUS;
+    const r = reachOf(thing);
     const angle = angleOf(thing.vx, thing.vy);
-    const struck = comets.find((comet) => distance(thing, comet, comet.entering) < radiusOf(comet) + r);
+    const struck = firstTouched(comets, thing, r);
     if (struck) {
       const pieces = crack(game, struck, angle, 'throw');
-      // A comet strikes twice as hard: every piece breaks too.
+      // One blow for each: a comet is strong enough to break what it has just split.
       if (thing.what === 'comet') for (const piece of pieces) crack(game, piece, angle, 'throw');
     }
-    const caught = smuggler !== null && distance(thing, smuggler, true) < SMUGGLER_RADIUS + r;
+    const caught = !struck && smuggler !== null && distance(thing, smuggler, true) < SMUGGLER_RADIUS + r;
     if (caught) catchSmuggler(game);
     if (!struck && !caught && thing.life > 0) continue;
     thrown.splice(i, 1);
@@ -717,8 +795,7 @@ function moveLine(game: Game, dt: number) {
   }
   for (let i = 0; i < line.length; i++) {
     const link = line[i];
-    const r = link.what === 'comet' ? RADII[1] : CRYSTAL_RADIUS;
-    const met = comets.find((comet) => comet.calm === 0 && distance(link, comet, comet.entering) < radiusOf(comet) + r * 0.8);
+    const met = firstTouched(comets, link, reachOf(link) * 0.8, 1, false);
     if (!met) continue;
     if (link.what === 'comet') {
       crack(game, met, angleOf(wayX(link, met, met.entering), wayY(link, met, met.entering)), 'swing');
@@ -762,7 +839,7 @@ function guardShip(game: Game, dt: number) {
     }
   }
   if (ship.calm > 0) return;
-  const comet = comets.find((one) => one.calm === 0 && distance(ship, one, one.entering) < radiusOf(one) * 0.92 + SHIP_RADIUS);
+  const comet = firstTouched(comets, ship, SHIP_RADIUS, 0.92, false);
   if (comet) hitShip(game, comet);
 }
 
@@ -792,19 +869,26 @@ function moveSmuggler(game: Game, dt: number) {
   }
   smuggler.time += dt;
   const last = line.at(-1);
-  const prey: Point | undefined = last?.what === 'crystal' ? last
-    : crystals.reduce<Crystal | undefined>((near, one) => (!near || distance(smuggler, one, true) < distance(smuggler, near, true) ? one : near), undefined);
-  let goal: Point = { x: smuggler.way * 30, y: smuggler.y };
+  let prey: Body | undefined = last?.what === 'crystal' ? last : undefined;
+  if (!prey) {
+    for (let i = 0; i < crystals.length; i++) {
+      if (!prey || distance(smuggler, crystals[i], true) < distance(smuggler, prey, true)) prey = crystals[i];
+    }
+  }
+  let goalX = smuggler.way * 30;
+  let goalY = smuggler.y;
   let speed = SMUGGLER_SPEED * 1.25;
   if (smuggler.mode === 'come' && smuggler.time > 16) smuggler.mode = 'flee';
   if (smuggler.mode === 'come') {
     speed = SMUGGLER_SPEED;
-    goal = prey ?? { x: WIDTH / 2 + Math.sin(smuggler.time) * 3, y: DEPTH / 2 + Math.cos(smuggler.time) * 4 };
+    goalX = prey ? prey.x : WIDTH / 2 + Math.sin(smuggler.time) * 3;
+    goalY = prey ? prey.y : DEPTH / 2 + Math.cos(smuggler.time) * 4;
     if (prey && distance(smuggler, prey, true) < 0.8) [smuggler.mode, smuggler.time] = ['work', 0];
   } else if (smuggler.mode === 'work') {
     if (!prey || distance(smuggler, prey, true) > 1.8) [smuggler.mode, smuggler.time] = ['come', 0];
     else {
-      goal = prey;
+      goalX = prey.x;
+      goalY = prey.y;
       if (smuggler.time > SMUGGLER_WORK) {
         if (last === prey) line.pop();
         else crystals.splice(crystals.indexOf(prey as Crystal), 1);
@@ -814,14 +898,15 @@ function moveSmuggler(game: Game, dt: number) {
       }
     }
   }
-  const dx = goal.x - smuggler.x;
-  const dy = goal.y - smuggler.y;
+  const dx = goalX - smuggler.x;
+  const dy = goalY - smuggler.y;
   const far = Math.hypot(dx, dy) || 1;
   const wish = Math.min(speed, far * 4);
   let vx = (dx / far) * wish;
   let vy = (dy / far) * wish;
   if (smuggler.mode !== 'work') {
-    for (const shot of shots) {
+    for (let i = 0; i < shots.length; i++) {
+      const shot = shots[i];
       if (distance(shot, smuggler, true) > 1.7) continue;
       // Aside, along the shorter way.
       const side = Math.sign((smuggler.x - shot.x) * -shot.vy + (smuggler.y - shot.y) * shot.vx) || 1;
@@ -841,12 +926,9 @@ function moveSmuggler(game: Game, dt: number) {
 }
 
 const along = (side: Side) => (side === 'top' || side === 'bottom' ? WIDTH : DEPTH);
-/** Where an arrival comes in, `out` metres outside. */
-export function gate({ side, at }: Pick<Arrival, 'side' | 'at'>, out = 0): Point {
-  if (side === 'top') return { x: at, y: -out };
-  if (side === 'bottom') return { x: at, y: DEPTH + out };
-  return { x: side === 'left' ? -out : WIDTH + out, y: at };
-}
+/** The place at `at` metres along a side, `out` metres outside. */
+export const gateX = (side: Side, at: number, out = 0): number => (side === 'left' ? -out : side === 'right' ? WIDTH + out : at);
+export const gateY = (side: Side, at: number, out = 0): number => (side === 'top' ? -out : side === 'bottom' ? DEPTH + out : at);
 const INWARD: Record<Side, number> = { top: Math.PI, right: -Math.PI / 2, bottom: 0, left: Math.PI / 2 };
 
 function announce(game: Game, side: Side, at: number, delay = 0) {
@@ -861,7 +943,8 @@ function bringComets(game: Game, dt: number) {
     const arrival = arrivals[i];
     arrival.time -= dt;
     if (arrival.time > 0) continue;
-    const { x, y } = gate(arrival, RADII[arrival.size] + 0.1);
+    const x = gateX(arrival.side, arrival.at, RADII[arrival.size] + 0.1);
+    const y = gateY(arrival.side, arrival.at, RADII[arrival.size] + 0.1);
     // It waits outside while the tug is at the gate.
     if (Math.hypot(x - ship.x, y - ship.y) < 2.2 + RADII[arrival.size]) continue;
     arrivals.splice(i, 1);
@@ -869,8 +952,8 @@ function bringComets(game: Game, dt: number) {
   }
   game.nextArrival -= dt;
   let load = 0;
-  for (const { size } of comets) load += size;
-  for (const { size } of arrivals) load += size;
+  for (let i = 0; i < comets.length; i++) load += comets[i].size;
+  for (let i = 0; i < arrivals.length; i++) load += arrivals[i].size;
   if (load === 0) game.nextArrival = Math.min(game.nextArrival, 0.3);
   if (game.nextArrival > 0 || load >= sector.keep * rules.crowd) return;
   game.nextArrival = sector.interval * rules.interval;
@@ -886,8 +969,7 @@ function bringComets(game: Game, dt: number) {
   for (let i = 0; i < 6 && most < SAFE_ARRIVAL; i++) {
     const side = SIDES[Math.floor(random() * 4)];
     const at = (0.1 + random() * 0.8) * along(side);
-    const { x, y } = gate({ side, at });
-    const far = Math.hypot(x - ship.x, y - ship.y);
+    const far = Math.hypot(gateX(side, at) - ship.x, gateY(side, at) - ship.y);
     if (far > most) [best, most] = [{ side, at }, far];
   }
   announce(game, best!.side, best!.at);
@@ -900,7 +982,7 @@ function useLighthouse(game: Game, dt: number) {
     lighthouse.y = sector.lighthouse[1] + Math.sin(game.phaseTime * 0.23) * 3.6;
   }
   game.unload -= dt;
-  const at = line.findLastIndex(({ what }) => what === 'crystal');
+  const at = line.findLastIndex(isCrystal);
   if (at < 0 || distance(ship, lighthouse) > LIGHTHOUSE_REACH) {
     if (game.unload < -0.4) game.row = 0;
     // The whole line counts, even past the goal, but nobody has to come back for the rest of it.
@@ -916,7 +998,7 @@ function useLighthouse(game: Game, dt: number) {
   const points = game.row * 10;
   game.score += points;
   game.events.push({ type: 'delivered', x, y, row: game.row, points });
-  if (game.brought >= sector.goal && !line.some(({ what }) => what === 'crystal')) openWay(game);
+  if (game.brought >= sector.goal && !line.some(isCrystal)) openWay(game);
 }
 
 /** The sector is done. */

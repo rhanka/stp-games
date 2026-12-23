@@ -3,7 +3,7 @@ import { createRandom } from '../../core/random';
 import { STEP } from '../../core/testing';
 import {
   aimAt, type Comet, createGame, createHelm, DEPTH, distance, type Game, type GameEvent, type Helm, isOver, launch, lineUse, LONGEST,
-  RADII, radiusOf, SHIP_RADIUS, stepGame, TOP_SPEED, useLine, WIDTH,
+  RADII, radiusOf, SAFE_START, SHIP_RADIUS, stepGame, TOP_SPEED, useLine, WIDTH,
 } from './rules';
 import { type CometKind, type Level, SECTORS, sectorOf, type Size, type Trip, TRIPS } from './sectors';
 
@@ -38,6 +38,11 @@ function run(game: Game, seconds: number, helm: Helm = quiet(), each?: () => voi
     each?.();
   }
   return told;
+}
+/** Ends the sector: the next one opens. */
+function nextSector(game: Game) {
+  Object.assign(game, { comets: [], phase: 'clear', phaseTime: 99 });
+  stepGame(game, quiet(), STEP);
 }
 const types = (events: GameEvent[]) => events.map(({ type }) => type);
 
@@ -249,6 +254,91 @@ describe('the line', () => {
     expect(game.comets.every(({ size }) => size === 1)).toBe(true);
   });
 
+  it('offers a throw only at something in reach of the end of the line', () => {
+    const game = empty();
+    hangCrystals(game, 1);
+    const [{ x, y }] = game.line;
+    expect(lineUse(game)).toBe('none');
+    // Too far from the end of the line, whatever the tug itself could reach. A throw flies 7.5 m at most.
+    put(game, x, y - 7.9);
+    expect(lineUse(game)).toBe('none');
+    game.comets[0].y = y - 6.6;
+    expect(lineUse(game)).toBe('throw');
+    // It would be gone before the throw arrives.
+    game.comets[0].vy = -3;
+    expect(lineUse(game)).toBe('none');
+    // Still outside the field.
+    game.comets.length = 0;
+    put(game, -1.2, y, 2, 'ice', { entering: true });
+    expect(lineUse(game)).toBe('none');
+    game.comets[0].vx = 3;
+    expect(lineUse(game)).toBe('throw');
+  });
+
+  it('offers the smuggler only when she is in reach, on the field, and has something to drop', () => {
+    const game = empty();
+    hangCrystals(game, 1);
+    const [{ y }] = game.line;
+    const smuggler = { id: 5, x: 5, y: y - 5, vx: 0, vy: 0, mode: 'come', time: 0, loot: 0, way: 1 } as NonNullable<Game['smuggler']>;
+    const use = (init: Partial<typeof smuggler>) => {
+      game.smuggler = { ...smuggler, ...init };
+      return lineUse(game);
+    };
+    expect(use({})).toBe('throw');
+    expect(use({ y: y - 9 })).toBe('none');
+    // She flees off the field, as in the review: nothing is thrown away after her.
+    expect(use({ x: 10.8, mode: 'flee', loot: 1, vx: 4 })).toBe('none');
+    expect(use({ x: 9.6, mode: 'flee', loot: 1, vx: 4 })).toBe('none');
+    expect(use({ mode: 'flee', loot: 1, vx: 4 })).toBe('throw');
+    expect(use({ mode: 'flee', loot: 0 })).toBe('none');
+    // Beyond an edge, she is not the one that the throw would meet on the other side.
+    game.ship.x = game.line[0].x = 0.5;
+    expect(use({ x: 9.5, y })).toBe('none');
+    useLine(game);
+    expect(game.line).toHaveLength(1);
+    expect(types(game.events)).toEqual(['nothing']);
+  });
+
+  it('a throw that is offered goes there: it always meets a comet, on every sector', () => {
+    let offered = 0;
+    let refused = 0;
+    for (const trip of ['proche', 'anneaux', 'large'] as const) for (let index = 0; index < 5; index++) for (let seed = 1; seed <= 30; seed++) {
+      const game = start(seed, 'difficile', trip);
+      for (let i = 0; i < index; i++) nextSector(game);
+      Object.assign(game, { nextSmuggler: Infinity });
+      launch(game);
+      game.ship.calm = 99;
+      run(game, 0.5 + (seed % 7) * 0.4);
+      const what = seed % 2 ? 'crystal' : 'comet';
+      game.line = [{ id: id++, what, kind: 'ice', hits: 3, x: game.ship.x, y: game.ship.y, vx: 0, vy: 0 }];
+      if (lineUse(game) !== 'throw') {
+        refused++;
+        continue;
+      }
+      offered++;
+      useLine(game);
+      const met = run(game, 0.8).some((event) => (event.type === 'cracked' && event.by === 'throw') || event.type === 'dented' || event.type === 'opened');
+      expect(met, `${trip} ${index + 1}, seed ${seed}`).toBe(true);
+    }
+    expect(offered).toBeGreaterThan(300);
+    expect(refused).toBeGreaterThan(20);
+  });
+
+  it('a thrown comet strikes a hollow one once, and nothing else', () => {
+    const game = empty();
+    const hollow = put(game, 5, 8, 2, 'hollow');
+    // One step before it touches both of them: one blow is for one of them.
+    game.thrown.push({ id: 1, what: 'comet', kind: 'ice', x: 5, y: 9.4, vx: 0, vy: -10, life: 0.5 });
+    game.smuggler = { id: 6, x: 5, y: 8.4, vx: 0, vy: 0, mode: 'come', time: 0, loot: 0, way: 1 };
+    const told = types(run(game, 0.3));
+    expect(game.thrown).toHaveLength(0);
+    expect(told.filter((type) => type === 'dented')).toHaveLength(1);
+    expect(told).not.toContain('opened');
+    expect(told).not.toContain('caught');
+    expect(game.comets).toEqual([hollow]);
+    expect(hollow.hits).toBe(1);
+  });
+
   it('a comet on the line cracks what it touches', () => {
     const game = empty();
     game.line.push({ id: 1, what: 'comet', kind: 'ice', hits: 3, x: 5, y: 12.9, vx: 0, vy: 0 });
@@ -339,6 +429,23 @@ describe('sectors', () => {
     const order = Array.from({ length: 15 }, (_, i) => sectorOf('sansfin', i).id);
     expect(new Set(order).size).toBe(15);
     expect(sectorOf('sansfin', 15).keep).toBeGreaterThan(sectorOf('sansfin', 0).keep);
+  });
+
+  it('the start of every sector is safe, for 2,000 seeds', () => {
+    const levels = ['facile', 'moyen', 'difficile'] as const;
+    let nearest = Infinity;
+    for (let seed = 1; seed <= 2000; seed++) {
+      for (const trip of ['proche', 'anneaux', 'large'] as const) {
+        const game = start(seed, levels[seed % 3], trip);
+        for (let index = 0; index < 5; index++) {
+          if (index > 0) nextSector(game);
+          if (game.index !== index || game.phase !== 'ready') throw new Error(`${trip}: sector ${index + 1} did not open`);
+          for (const comet of game.comets) nearest = Math.min(nearest, distance(game.ship, comet) - radiusOf(comet));
+          for (const loose of game.crystals) nearest = Math.min(nearest, distance(game.ship, loose));
+        }
+      }
+    }
+    expect(nearest).toBeGreaterThanOrEqual(SAFE_START);
   });
 
   it('nothing appears on the tug, at the start or later', () => {
