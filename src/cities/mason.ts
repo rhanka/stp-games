@@ -50,7 +50,8 @@ export class Mason {
     [this.material, this.shine, this.seed] = [materialIndex(material), glow, seed];
   }
 
-  private point([x, y, z]: V, [nx, ny, nz]: V, paint: Paint): number {
+  /** Thousands of them while the race goes on: no array is made here nor in `face`, and nothing is left to collect. */
+  private point(p: V, nx: number, ny: number, nz: number, paint: Paint): number {
     if (this.points * MODEL_FLOATS >= this.floats.length) {
       const wider = new Float32Array(this.floats.length * 2);
       wider.set(this.floats);
@@ -60,15 +61,18 @@ export class Mason {
     }
     const { floats, bytes, halves, base } = this;
     const at = this.points * MODEL_FLOATS;
-    [floats[at], floats[at + 1], floats[at + 2]] = [x, y, z];
     const b = at * 4;
-    [bytes[b + 12], bytes[b + 13], bytes[b + 14]] = [nx * 127, ny * 127, nz * 127];
-    [bytes[b + 16], bytes[b + 17], bytes[b + 18]] = [nx * 127, ny * 127, nz * 127];
-    for (let k = 0; k < 3; k++) bytes[b + 20 + k] = Math.round(paint[k] * 255);
-    bytes[b + 23] = -1; // 255: opaque
     const h = at * 2;
-    [halves[h + 12], halves[h + 13], halves[h + 14]] = [half(this.material), half(this.seed), half(this.shine)];
-    [halves[h + 16], halves[h + 17], halves[h + 18]] = [half(x - base[0]), half(y - base[1]), half(z - base[2])];
+    for (let k = 0; k < 3; k++) {
+      floats[at + k] = p[k];
+      bytes[b + 12 + k] = bytes[b + 16 + k] = (k === 0 ? nx : k === 1 ? ny : nz) * 127;
+      bytes[b + 20 + k] = Math.round(paint[k] * 255);
+      halves[h + 16 + k] = half(p[k] - base[k]);
+    }
+    bytes[b + 23] = -1; // 255: opaque
+    halves[h + 12] = half(this.material);
+    halves[h + 13] = half(this.seed);
+    halves[h + 14] = half(this.shine);
     return this.points++;
   }
 
@@ -78,23 +82,29 @@ export class Mason {
       wider.set(this.indices);
       this.indices = wider;
     }
-    [this.indices[this.corners], this.indices[this.corners + 1], this.indices[this.corners + 2]] = [a, b, c];
-    this.corners += 3;
+    this.indices[this.corners++] = a;
+    this.indices[this.corners++] = b;
+    this.indices[this.corners++] = c;
   }
 
   /** A flat face of three or four corners, in order. `out` is on the side that is seen: near enough is good enough. */
   face(paint: Paint, out: V, a: V, b: V, c: V, d?: V): void {
-    const [ux, uy, uz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const e = d ?? a;
-    const [vx, vy, vz] = d ? [d[0] - b[0], d[1] - b[1], d[2] - b[2]] : [e[0] - b[0], e[1] - b[1], e[2] - b[2]];
-    let n = unit(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-    const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
-    if (flip) n = [-n[0], -n[1], -n[2]];
-    const [i, j, k] = [this.point(a, n, paint), this.point(b, n, paint), this.point(c, n, paint)];
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+    const vx = e[0] - b[0], vy = e[1] - b[1], vz = e[2] - b[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const flip = nx * out[0] + ny * out[1] + nz * out[2] < 0;
+    const far = (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1) * (flip ? -1 : 1);
+    nx /= far;
+    ny /= far;
+    nz /= far;
+    const i = this.point(a, nx, ny, nz, paint);
+    const j = this.point(b, nx, ny, nz, paint);
+    const k = this.point(c, nx, ny, nz, paint);
     if (flip) this.corner(i, k, j);
     else this.corner(i, j, k);
     if (d) {
-      const l = this.point(d, n, paint);
+      const l = this.point(d, nx, ny, nz, paint);
       if (flip) this.corner(i, l, k);
       else this.corner(i, k, l);
     }
