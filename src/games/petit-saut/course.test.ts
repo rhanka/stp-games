@@ -45,8 +45,13 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
       ensureRows(world, 200);
       for (const row of world.rows) {
         if (row.kind === 'meadow') continue;
-        const turns = (row.velocity * cycleOf(row)) / row.loop;
-        expect(turns).toBeCloseTo(Math.round(turns), 9);
+        if (row.beat) {
+          const beats = cycleOf(row) / row.beat.period;
+          expect(beats).toBeCloseTo(Math.round(beats), 9);
+        } else {
+          const turns = (row.velocity * cycleOf(row)) / row.loop;
+          expect(turns).toBeCloseTo(Math.round(turns), 9);
+        }
         expect(Math.abs(row.velocity)).toBeLessThanOrEqual(3 * row.haste + 1e-9);
         for (const item of row.items) {
           if (item.dive) expect(cycleOf(row) / item.dive.period).toBeCloseTo(Math.round(cycleOf(row) / item.dive.period), 9);
@@ -94,7 +99,7 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
       })();
       rows.forEach((row, i) => {
         if (row.kind !== 'meadow') {
-          if (row.ice || row.belt || row.items.some(({ dive }) => dive)) seen.special++;
+          if (row.ice || row.belt || row.beat || row.items.some(({ dive }) => dive)) seen.special++;
           return;
         }
         if (row.ice) seen.special++;
@@ -112,11 +117,11 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
     }
     expect(seen.lanterns).toBeGreaterThan(50);
     // Each world has its own rule, and has it often enough to learn it.
-    const { springs = 0, ice = 0, belts = 0, dives = 0 } = course as Course;
-    expect([springs, ice, belts, dives].filter((chance) => chance > 0)).toHaveLength(1);
+    const { springs = 0, ice = 0, belts = 0, dives = 0, turns = 0 } = course as Course;
+    expect([springs, ice, belts, dives, turns].filter((chance) => chance > 0)).toHaveLength(1);
     // Every world has the springs of their chapter.
     expect(seen.springs).toBeGreaterThan(40);
-    expect(seen.special > 40).toBe(ice + belts + dives > 0);
+    expect(seen.special > 40).toBe(ice + belts + dives + turns > 0);
   });
 
   it.each(PACES)('never lands a hero thrown by a spring on a part of the row that cannot go on: %s', (pace) => {

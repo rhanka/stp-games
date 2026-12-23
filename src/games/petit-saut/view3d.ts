@@ -20,7 +20,7 @@ import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
 import {
-  CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Gift, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, sinceDive, type World,
+  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, sinceDive, type World,
 } from './rules';
 import { aloftIn, DIVE_DEPTH, HEIGHTS, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
@@ -63,7 +63,7 @@ const SIGN_BACK = 0.47;
 const SIGN_TEXT = 0.42;
 
 /** Triangles of a giant: the heaviest creature, the puffs of two landings and the dust. */
-const GIANT_LOAD = 8_500;
+const GIANT_LOAD = 9_500;
 /** Toys in the air that keep their details. */
 const NEWEST = 6;
 /** Rows behind the middle of the picture where the toys are out of it. */
@@ -121,7 +121,9 @@ function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | nul
     const model = build(prop, look);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
-    return { model, lean, high, weights: [weightOf(model), weightOf(lean), weightOf(high)], shade: prop.shade, glow: prop.glow ?? 0 };
+    // A pool of light is one more disc.
+    const pool = prop.glow ? 60 : 0;
+    return { model, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
@@ -342,7 +344,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   const drawGround = (r3: Renderer3D, index: number, sight: number) => {
     const row = rowAt(world, index);
-    const special = row.kind !== 'stream' && (row.ice || (row.kind === 'path' && row.belt));
+    const special = isMarked(row);
     const tone = tones.ground[special ? 'special' : row.kind];
     const top = HEIGHTS[row.kind];
     const z = -index;
@@ -373,11 +375,19 @@ export function createView3D(world: World, init: ViewInit): View3D {
         const seed = scatter(index, column);
         if (seed % 4 === 0) r3.box(column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
       }
-    } else if (pattern === 'cobbles') {
+    } else if (pattern === 'cobbles' || pattern === 'returns') {
+      const arrows = pattern === 'returns';
       for (let column = -1; column <= COLUMNS; column++) {
         const seed = scatter(index, column);
-        r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : other);
+        r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
+        if (arrows) continue;
         r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
+      }
+      if (arrows) {
+        // Pairs of arrows, back to back: what comes here goes both ways.
+        for (let x = 1; x < COLUMNS; x += 3) {
+          for (let side = -1; side <= 1; side += 2) for (let step = 0; step < 3; step++) r3.box(x + side * (0.24 + step * 0.11), y + 0.012, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+        }
       }
     } else if (pattern === 'prints') {
       for (let column = -1; column <= COLUMNS; column++) {
@@ -570,6 +580,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const z = -index;
     const y = HEIGHTS[lane.kind];
     const backwards = lane.velocity < 0;
+    const cue = cueOf(lane, world.time);
     const { gait = 0 } = data;
     const { items } = lane;
     for (let i = 0; i < items.length; i++) {
@@ -586,8 +597,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
           put(r3, built, x, y, z, backwards, step);
+          if (cue !== 0) r3.cylinder(x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 0.1 + 0.26 * Math.abs(cue), 0.014, tones.specks.star);
           // A lamp in front shows what comes through the veil, and which way it goes.
-          if (stage.veil > 0.3) r3.cylinder(x + (backwards ? -1 : 1) * (item.size / 2 + 0.3), y + 0.02, z, 0.42, 0.012, tones.glow);
+          if (stage.veil > 0.3) r3.cylinder(x + headingOf(lane, world.time) * (item.size / 2 + 0.3), y + 0.02, z, 0.42, 0.012, tones.glow);
         } else {
           drawFloat(r3, built, item, x, z, backwards, still, i);
         }
@@ -727,7 +739,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const drawAir = (r3: Renderer3D) => {
-    const { count, size, fall, drift } = data.air;
+    const { count, size, fall, drift, long = size } = data.air;
     const { clock } = stage;
     const near = middleRow() - 4;
     for (let i = 0; i < count; i++) {
@@ -738,7 +750,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const across = ((((clock * drift + i * 1.37) % 13) + 13) % 13) - 2.5;
       const along = near + ((((i * 2.71 - near) % 13) + 13) % 13);
       const sway = Math.sin(clock * 1.1 + i * 2.4) * 0.3;
-      r3.box(across + sway, y + 0.3, -along, size, size, size, tones.air);
+      r3.box(across + sway, y + 0.3, -along, size, long, size, tones.air);
     }
     const { height, speed, flap, size: grown } = data.flyer;
     const span = 26;

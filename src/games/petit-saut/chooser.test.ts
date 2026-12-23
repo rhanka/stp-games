@@ -104,7 +104,7 @@ describe('the camp', () => {
     const game = create();
     for (let i = 0; i < HERO_IDS.indexOf('cactus'); i++) press(game, 'right');
     expect(game.status.value).toBe(fr.showing(fr.heroes.cactus.name, false));
-    expect(flat(game).texts()).toEqual(expect.arrayContaining(['15 lanternes, ou étape 12', '0 sur 15', fr.locked]));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining(['15 lanternes, ou étape 13', '0 sur 15', fr.locked]));
     press(game, 'primary');
     expect(game.status.value).toBe(fr.showing(fr.heroes.cactus.name, false));
     // The last hero that was open stays the one who plays.
@@ -141,7 +141,7 @@ describe('the camp', () => {
     // The next one is not open: it says where it is, and the hat that was on stays on.
     press(game, 'right');
     expect(game.status.value).toBe(fr.wearing(fr.hats.bonnet, false));
-    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.byStep(7), fr.locked]));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.byStep(8), fr.locked]));
     press(game, 'primary');
     expect(game.status.value).toBe(fr.wearing(fr.hats.bonnet, false));
     expect(progress.current.hat).toBe('paille');
@@ -187,7 +187,7 @@ describe('the camp', () => {
     const game = create();
     toPage(game, 'house');
     expect(game.status.value).toBe(fr.houseStatus(2, THING_IDS.length));
-    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.things.lit, fr.byStep(6)]));
+    expect(flat(game).texts()).toEqual(expect.arrayContaining([fr.things.lit, fr.byStep(7)]));
     const boxes = () => createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(game).stats().instances;
     const few = boxes();
     openSteps(PATH.length);

@@ -35,6 +35,7 @@ export const MISSIONS: readonly Mission[] = [
   { id: 'rivieres-6', feat: 'rivers', goal: 5, scope: 'outing' },
   { id: 'ciel', feat: 'sky', goal: 6, scope: 'total' },
   { id: 'geant', feat: 'tossed', goal: 25, scope: 'total' },
+  { id: 'demi-tours', feat: 'turns', goal: 8, scope: 'total', world: 'marche' },
   { id: 'balade-8', feat: 'lanterns', goal: 8, scope: 'outing' },
 ];
 export const missionOf = (id: string): Mission | undefined => MISSIONS.find((mission) => mission.id === id);
@@ -57,20 +58,20 @@ export const FIRST_MISSIONS: MissionState = { active: MISSIONS.slice(0, SHOWN).m
 
 export const isDone = ({ counts }: MissionState, id: string): boolean => (counts[id] ?? 0) >= (missionOf(id)?.goal ?? Infinity);
 
-/** Puts the next mission of the list in the place of one of the three. */
-export function change(state: MissionState, place: number): MissionState {
+/** Puts the next mission of the list in the place of one of the three: `canPlay` leaves out those of a world that is still closed. */
+export function change(state: MissionState, place: number, canPlay: (mission: Mission) => boolean = () => true): MissionState {
   const { active, last } = state;
   let next = last;
-  do next = (next + 1) % MISSIONS.length; while (active.includes(MISSIONS[next].id));
+  do next = (next + 1) % MISSIONS.length; while (active.includes(MISSIONS[next].id) || !canPlay(MISSIONS[next]));
   const counts = Object.fromEntries(Object.entries(state.counts).filter(([id]) => id !== active[place]));
   return { ...state, active: active.with(place, MISSIONS[next].id), counts, last: next };
 }
 
 /** Gives new missions in the place of the finished ones. */
-export function renew(state: MissionState): MissionState {
+export function renew(state: MissionState, canPlay?: (mission: Mission) => boolean): MissionState {
   let next = state;
   state.active.forEach((id, place) => {
-    if (isDone(state, id)) next = change(next, place);
+    if (isDone(state, id)) next = change(next, place, canPlay);
   });
   return next;
 }

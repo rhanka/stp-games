@@ -14,7 +14,7 @@ import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, FLIGHT, GIANT, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, isMarked, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
 import { HEADING, HEIGHTS, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
@@ -331,7 +331,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
   };
 
   const drawLane = (lane: Lane, index: number, y: number) => {
-    const special = lane.ice || lane.belt;
+    const special = isMarked(lane);
     const tone = tones.ground[special ? 'special' : lane.kind];
     const drift = (((lane.velocity * world.time * CELL) % 60) + 60) % 60;
     if (lane.kind === 'stream') {
@@ -351,6 +351,12 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         r.poly([x + forward * 8, y - 22, x - forward * 5, y - 32, x - forward * 5, y - 12], tone.other);
       }
     }
+    if (tone.pattern === 'returns') {
+      for (let x = 50; x < VIEW.width; x += 120) {
+        for (let side = -1; side <= 1; side += 2) r.poly([x + side * 26, y - 22, x + side * 11, y - 32, x + side * 11, y - 12], tone.other);
+      }
+    }
+    const cue = cueOf(lane, world.time);
     for (const item of lane.items) {
       const x = screenX(itemX(lane, item, world.time));
       const reach = (item.size * CELL) / 2 + 16;
@@ -358,6 +364,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       const feet = y - ROW_DEPTH / 2;
       if (item.cargo) {
         shadow(x, feet + 5, item.size * CELL, 30);
+        if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
         drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
       } else {
         drawFloat(item, lane, x, feet, index);
@@ -511,7 +518,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         const row = rowAt(world, index);
         const rise = elevation(row);
         const y = frontY(index) - rise;
-        const special = row.kind !== 'stream' && (row.ice || (row.kind === 'path' && row.belt));
+        const special = isMarked(row);
         const tone = tones.ground[special ? 'special' : row.kind];
         r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
         if (tone.pattern === 'patches') {

@@ -12,12 +12,13 @@ import { progress } from './progress';
 import { createWorld, ensureRows } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
+import { openWorlds } from './testing';
 import { createView3D, sightAt } from './view3d';
 import { WORLDS, worldOf } from './worlds';
 
 /** Every test plays the second round of a visit: the heroes were shown already. */
 const reset = () => {
-  progress.erase();
+  openWorlds();
   progress.introduced = true;
 };
 beforeEach(reset);

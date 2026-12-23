@@ -13,9 +13,10 @@ import {
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
+import { openWorlds } from './testing';
 import { worldOf as dataOf, WORLDS } from './worlds';
 
-beforeEach(() => progress.erase());
+beforeEach(openWorlds);
 
 const clear = (blocked: number[] = [], trail = 4, more: Partial<Meadow> = {}): Meadow => ({
   kind: 'meadow', trail, blocks: Array.from({ length: COLUMNS }, (_, i) => (blocked.includes(i) ? 2 : 0)),
@@ -367,7 +368,7 @@ describe('game instance', () => {
 
   it('plays full rounds by keyboard through a long course to a gentle end', () => {
     for (const [rythme, monde] of WORLDS.flatMap(({ id }) => [['calme', id], ['vif', id]] as const)) {
-      progress.erase();
+      openWorlds();
       const game = create(3, { rythme, monde });
       const mirror = createWorld(createRandom(3), rythme, dataOf(monde).course);
       playTo(game, mirror, 70);

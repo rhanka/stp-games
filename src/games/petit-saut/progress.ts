@@ -229,6 +229,8 @@ export function createProgress(storage: () => Storage): ProgressStore {
       return null;
     }
   };
+  /** Not in a world that is still closed. */
+  const canPlay = ({ world }: Mission) => !world || isWorldOpen(current, world);
   const load = (key: string) => attempt((store) => store.getItem(key));
   const read = (): Progress => {
     const first = migrate(load(FIRST_KEY));
@@ -263,10 +265,10 @@ export function createProgress(storage: () => Storage): ProgressStore {
       if (trail !== current.trail && (trail === null || current.trails.includes(trail))) write({ ...latest(), trail });
     },
     change(place) {
-      write({ ...latest(), missions: change(current.missions, place) });
+      write({ ...latest(), missions: change(current.missions, place, canPlay) });
     },
     renew() {
-      const missions = renew(current.missions);
+      const missions = renew(current.missions, canPlay);
       if (missions !== current.missions) write({ ...latest(), missions });
     },
     finishes: (world, feats, before) => advanceMissions(current.missions, world, feats, before).finished.length > 0,

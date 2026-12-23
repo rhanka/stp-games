@@ -17,13 +17,14 @@ import {
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
+import { openWorlds } from './testing';
 import { worldOf, WORLDS } from './worlds';
 
 const { meta } = module;
 const DIRECTIONS: readonly Direction[] = ['up', 'left', 'up', 'right', 'up', 'up', 'down', 'right', 'left'];
 
 beforeEach(() => {
-  progress.erase();
+  openWorlds();
   progress.introduced = true;
 });
 
@@ -245,7 +246,7 @@ describe('the minute of a giant', () => {
   it('waits for the first hop, lasts sixty seconds, and always ends with what has flown', () => {
     for (const { id } of WORLDS) {
       for (let seed = 1; seed <= 4; seed++) {
-        progress.erase();
+        openWorlds();
         progress.introduced = true;
         const game = create(seed, { monde: id });
         expect(game.hint!.value).toBe(fr.giantHint);

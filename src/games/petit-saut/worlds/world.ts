@@ -37,7 +37,7 @@ export interface Ground {
   side: number;
   /** Marks on it: ruts, foam, seams. */
   mark: number;
-  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints' | 'glass';
+  pattern: 'patches' | 'ruts' | 'planks' | 'cobbles' | 'waves' | 'prints' | 'glass' | 'returns';
 }
 
 /** Small things in the air: `fall` and `drift` in metres per second. */
@@ -47,6 +47,8 @@ export interface Air {
   size: number;
   fall: number;
   drift: number;
+  /** Height of a drop of rain, in metres. Default: `size`. */
+  long?: number;
 }
 
 export interface WorldData {
@@ -70,7 +72,7 @@ export interface WorldData {
   };
   /** Dusk, snow or mist: the far rows fade into this colour during a veiled chapter. */
   veil: number;
-  ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice or belt. */ special?: Ground };
+  ground: { meadow: Ground; path: Ground; stream: Ground; /** Ice, belt, or carts with a beat. */ special?: Ground };
   /** Dust under the feet, then water. */
   dust: number;
   /** The bank under a meadow. */

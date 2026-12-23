@@ -81,6 +81,8 @@ export interface Course {
   belts?: number;
   /** Some of what floats dives at a steady rhythm. */
   dives?: number;
+  /** All the carts of some paths go back the way they came, at a steady rhythm. */
+  turns?: number;
 }
 
 export interface Item {
@@ -114,6 +116,15 @@ export interface Gift {
   column: number;
 }
 
+/** How the carts of a path move when they do not simply roll on. The whole path keeps the same beat. */
+export interface Beat {
+  readonly kind: 'turns';
+  /** Seconds between two departures the same way. It divides the cycle of the group. */
+  readonly period: number;
+  /** Seconds of the first departure. */
+  readonly at: number;
+}
+
 export interface Lane {
   kind: 'path' | 'stream';
   /** Columns per second, positive to the right. */
@@ -125,6 +136,7 @@ export interface Lane {
   belt: boolean;
   /** How much faster than at the start its group goes: 1 or a little more. */
   haste: number;
+  beat?: Beat;
 }
 
 export type Row = Meadow | Lane;
@@ -251,9 +263,55 @@ export function rowAt(world: World, index: number): Row {
   return index < 0 ? HEDGE : world.rows[index];
 }
 
+/** Paths whose ground is marked: the rule of the world is seen before the carts are. */
+export const isMarked = (row: Row): boolean => row.kind !== 'stream' && (row.ice || (row.kind === 'path' && (row.belt || row.beat !== undefined)));
+
+/** Seconds of a halt, of the gentle start and stop around it, and of the light that announces a departure. */
+const HALT = 0.5;
+const RAMP = 0.4;
+export const CUE_TIME = 0.8;
+
+/** The way done after `t` seconds of a ride of `time` seconds, from 0 to 1: it starts and stops gently. */
+function ride(t: number, time: number): number {
+  const speed = 1 / (time - RAMP);
+  if (t <= 0) return 0;
+  if (t >= time) return 1;
+  if (t < RAMP) return (speed * t * t) / (2 * RAMP);
+  if (t > time - RAMP) return 1 - (speed * (time - t) ** 2) / (2 * RAMP);
+  return speed * (t - RAMP / 2);
+}
+
+/** Seconds since the last departure the same way. */
+const sinceBeat = ({ period, at }: Beat, time: number): number => (((time - at) % period) + period) % period;
+
+/** Columns that the carts of a lane have gone since the time 0. */
+function wayOf({ velocity, beat }: Lane, time: number): number {
+  if (!beat) return velocity * time;
+  const half = beat.period / 2;
+  const since = sinceBeat(beat, time);
+  return velocity * half * (since < half ? ride(since, half - HALT) : 1 - ride(since - half, half - HALT));
+}
+
+/** Which way the carts go now, or are about to go: 1 to the right. */
+export function headingOf({ velocity, beat }: Lane, time: number): 1 | -1 {
+  const back = beat !== undefined && sinceBeat(beat, time) >= beat.period / 2 - HALT / 2 && sinceBeat(beat, time) < beat.period - HALT / 2;
+  return velocity > 0 !== back ? 1 : -1;
+}
+
+/** The light in front of carts that will set off again: from 0 to 1 before they do, then 0. The sign tells the way. */
+export function cueOf({ velocity, beat }: Lane, time: number): number {
+  if (!beat) return 0;
+  const half = beat.period / 2;
+  const since = sinceBeat(beat, time);
+  const left = half - (since % half);
+  if (left > CUE_TIME) return 0;
+  // In the second half of its beat, the next departure goes forward.
+  return (1 - left / CUE_TIME) * (velocity > 0 === since >= half ? 1 : -1);
+}
+
 /** Centre of an item at a given time, in columns. */
 export function itemX(lane: Lane, item: Item, time: number): number {
-  const along = (item.at + lane.velocity * time) % lane.loop;
+  const along = (item.at + wayOf(lane, time)) % lane.loop;
   return (along < 0 ? along + lane.loop : along) - LANE_MARGIN;
 }
 
@@ -277,8 +335,8 @@ export function depthOf(item: Item, time: number): number {
 
 const dives = (item: Item) => item.dive !== null;
 
-/** The lane has the small rule of its world: ice, a belt, or a back that dives. */
-export const isSpecial = (lane: Lane): boolean => lane.ice || lane.belt || lane.items.some(dives);
+/** The lane has the small rule of its world: ice, a belt, carts with a beat, or a back that dives. */
+export const isSpecial = (lane: Lane): boolean => isMarked(lane) || lane.items.some(dives);
 
 export function cartAt(lane: Lane, x: number, time: number, margin = 0): Item | null {
   const { items } = lane;
@@ -443,6 +501,9 @@ export const LOG_SIZES = [2.5, 3, 3.5] as const;
 /** Seconds between two dives. */
 const DIVE_PERIODS = [6, 8] as const;
 
+/** Seconds between two departures the same way. */
+const TURN_PERIODS = { calme: [12, 8], vif: [8, 6] } as const;
+
 const kindOf = (random: () => number) => (1 + randomInt(random, 3)) as Kind;
 
 interface MeadowInit {
@@ -528,8 +589,9 @@ function makeLane(random: () => number, course: Course, { kind, pace, haste, dir
   const loop = pick(random, crowded ? [16, 18] : [14, 16, 18]);
   const belt = path && random() < (course.belts ?? 0);
   const ice = path && random() < (course.ice ?? 0);
-  // A belt goes at the speed of a stream, because the hero has to leave it in time.
-  const periods: readonly number[] = PERIODS[pace][belt ? 'stream' : kind];
+  const turns = path && course.turns ? random() < course.turns : false;
+  // A belt goes at the speed of a stream, because the hero has to leave it in time. So do carts that catch up a halt.
+  const periods: readonly number[] = PERIODS[pace][belt || turns ? 'stream' : kind];
   const period = gentle ? periods[0] : pick(random, periods);
   const more = !belt && (climb > 0 || loop > 14) && (crowded || random() < level);
   const most = loop > 16 && (crowded || random() < climb) ? 4 : 3;
@@ -549,7 +611,12 @@ function makeLane(random: () => number, course: Course, { kind, pace, haste, dir
     const every = (gentle ? DIVE_PERIODS[1] : pick(random, DIVE_PERIODS)) / haste;
     return { at, size, cargo: path ? kindOf(random) : 0, dive: dives ? { period: every, at: random() * every } : null };
   });
-  return { kind, velocity: ((direction * loop) / period) * haste, loop, items, ice, belt, haste };
+  const lane: Lane = { kind, velocity: ((direction * loop) / period) * haste, loop, items, ice, belt, haste };
+  if (turns) {
+    const every = pick(random, TURN_PERIODS[pace]) / haste;
+    lane.beat = { kind: 'turns', period: every, at: random() * every };
+  }
+  return lane;
 }
 
 /** How many lanes in a row, at most, besides the first one. */
@@ -559,7 +626,7 @@ const PATHS: Readonly<Record<Idea, number>> = { calm: 0.5, river: 0.06, road: 0.
 
 /** The rule of the world: at every occasion in its own chapter, now and then in the others. */
 const courseIn = (course: Course, chapter: Chapter): Course =>
-  !isAbout(chapter, 'twist') ? course : { ...course, ice: course.ice && 1, belts: course.belts && 0.95, dives: course.dives && 0.9 };
+  !isAbout(chapter, 'twist') ? course : { ...course, ice: course.ice && 1, belts: course.belts && 0.95, dives: course.dives && 0.9, turns: course.turns && 0.9 };
 const springsIn = (course: Course, chapter: Chapter) => (isAbout(chapter, 'springs') ? 0.95 : (course.springs ?? 0));
 const lanternsIn = (chapter: Chapter) => (chapter.idea === 'calm' ? 0.6 : 0.34);
 /** Columns left open in a narrow passage: more of them where the hero comes out of the traffic. */
@@ -706,7 +773,7 @@ export type HopResult = 'started' | 'queued' | 'blocked' | 'ignored';
 function isNear(row: Row, x: number, time: number, side: 1 | -1): boolean {
   if (row.kind !== 'path' || row.belt) return false;
   const cart = cartAt(row, x, time, side > 0 ? NEAR.behind : NEAR.before);
-  return cart !== null && (itemX(row, cart, time) - x) * row.velocity * side > 0;
+  return cart !== null && (itemX(row, cart, time) - x) * headingOf(row, time) * side > 0;
 }
 
 /** Asks for one hop. While in the air, the latest request is kept for the landing. Under a kite, it steers by one column. */

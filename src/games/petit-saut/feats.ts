@@ -6,7 +6,7 @@ import { chapterAt, isAbout } from './chapters';
 import { type Lane, rowAt, type World } from './rules';
 
 export const FEAT_IDS = [
-  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives', 'sky', 'tossed',
+  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives', 'turns', 'sky', 'tossed',
 ] as const;
 export type FeatId = (typeof FEAT_IDS)[number];
 export type Feats = Record<FeatId, number>;
@@ -46,6 +46,7 @@ export function createCounter(): Counter {
     if (isAbout(chapter, 'narrow')) feats.narrow++;
     if (isAbout(chapter, 'crowd')) feats.crowd++;
     if (at.kind === 'path' && at.belt) feats.belts++;
+    if (at.kind === 'path' && at.beat) feats[at.beat.kind]++;
     if (at.kind === 'stream' && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
   };
 

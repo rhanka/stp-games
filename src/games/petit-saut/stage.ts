@@ -7,7 +7,7 @@ import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
 import type { TrailId } from './path';
-import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
+import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, headingOf, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
 export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
@@ -98,7 +98,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     moment.waited = still ? 0 : waited;
     moment.end = -1;
     moment.water = false;
-    moment.push = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
+    moment.push = row.kind !== 'meadow' ? headingOf(row, world.time) : 1;
     if (world.giant) {
       // It walks on the bed of a river.
       place.ground = place.under = HEIGHTS[row.kind];

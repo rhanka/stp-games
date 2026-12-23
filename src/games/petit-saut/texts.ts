@@ -21,6 +21,9 @@ export interface Texts {
   looks: { doux: string; pixels: string };
   paces: { calme: string; vif: string };
   worlds: Record<WorldId, string>;
+  /** Label of a world that the path opens, then the help of a round when it is still closed. */
+  worldAt: (name: string, step: number) => string;
+  closedWorld: (step: number) => string;
   blocked: string;
   /** Under a kite: status, and the help when it takes the hero. */
   flying: string;
@@ -117,6 +120,8 @@ export const fr: Texts = {
   looks: { doux: 'Doux', pixels: 'Gros pixels' },
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: names('fr'),
+  worldAt: (name, step) => `${name} (étape ${step})`,
+  closedWorld: (step) => `Ce monde s’ouvre à l’étape ${step} du chemin. Voici le jardin.`,
   blocked: 'Passage fermé : essaie un autre côté.',
   giant: (name) => `${name} : saute partout !`,
   smaller: 'Attention, tu vas rapetisser.',
@@ -178,7 +183,7 @@ export const fr: Texts = {
     frole: 'Frôle 6 fois ce qui roule', glace: 'Village : 5 lanternes sur la glace', droit: '10 rangées sans pas de côté', voile: '15 rangées de nuit ou de brume',
     tapis: 'Port : traverse 8 tapis', chaine: '2 rebonds de suite', etroit: '12 rangées de passage étroit', plongeurs: 'Vallée : 8 rivières à plongeurs',
     chapitres: '2 chapitres en une balade', foule: '12 rangées dans la foule', champignons: 'Jardin : rebondis 10 fois', loin: 'Rangée 40 en une balade',
-    ciel: '6 lanternes en cerf-volant', geant: 'Géant : 25 jouets qui volent', 'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
+    ciel: '6 lanternes en cerf-volant', geant: 'Géant : 25 jouets qui volent', 'demi-tours': 'Marché : 8 rues à demi-tours', 'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
   },
   step: (number, all) => `Étape ${number} sur ${all}`,
   left: (prints) => `encore ${prints}`,
@@ -228,6 +233,8 @@ export const en: Texts = {
   looks: { doux: 'Soft', pixels: 'Big pixels' },
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: names('en'),
+  worldAt: (name, step) => `${name} (step ${step})`,
+  closedWorld: (step) => `This world opens at step ${step}. Here is the garden.`,
   blocked: 'Closed: try another side.',
   giant: (name) => `${name}: hop everywhere!`,
   smaller: 'Careful, you are getting small.',
@@ -285,7 +292,7 @@ export const en: Texts = {
     rivieres: '3 rivers without a stop', balade: '4 lanterns in one outing', rebonds: 'Bounce 6 times', elan: '8 rows without a stop', frole: '6 near misses',
     glace: 'Village: 5 lanterns on the ice', droit: '10 rows without a side step', voile: '15 rows of night or mist', tapis: 'Harbour: cross 8 belts',
     chaine: '2 bounces in a row', etroit: '12 rows of narrow passage', plongeurs: 'Valley: 8 rivers with divers', chapitres: '2 chapters in one outing',
-    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', ciel: '6 lanterns under a kite', geant: 'Giant: 25 toys that fly', 'rivieres-6': '5 rivers without a stop',
+    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', ciel: '6 lanterns under a kite', geant: 'Giant: 25 toys that fly', 'demi-tours': 'Market: 8 streets that turn back', 'rivieres-6': '5 rivers without a stop',
     'balade-8': '8 lanterns in one outing',
   },
   step: (number, all) => `Step ${number} of ${all}`,
