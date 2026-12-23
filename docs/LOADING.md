@@ -51,7 +51,8 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has two: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
+choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -176,13 +177,13 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 | | Size |
 | --- | --- |
 | Page in French, the heavier one, with its scripts, styles and two fonts | 121.3 |
-| The 3D part | 19.8 |
+| The 3D part | 19.7 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
 | Painted pictures in the evening, with the same boxes and parts | 244.9 |
 | All of them once, with their addresses | 350.2 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 29.9 |
-| All the games, with these scripts and the 3D part once | 542.2 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 30.0 |
+| All the games, with these scripts and the 3D part once | 555.0 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -191,29 +192,29 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 29.8 | 18.5 |
+| a-sa-place | 29.7 | 18.4 |
 | aligne-4 | 22.4 | 7.4 |
-| asteroides | 28.3 | 25.6 |
-| bond-par-bond | 24.3 | 12.8 |
-| briques | 11.6 | 9.0 |
-| bulles | 24.0 | 23.1 |
-| cascade | 10.1 | 7.2 |
-| course | 21.5 | 18.8 |
-| dames | 30.5 | 12.9 |
-| demineur | 11.0 | 8.0 |
-| dix-par-boite | 25.0 | 13.5 |
-| echecs | 36.3 | 18.7 |
-| ecris-et-hop | 34.9 | 23.6 |
-| envahisseurs | 26.1 | 23.4 |
+| asteroides | 28.3 | 25.5 |
+| bond-par-bond | 24.3 | 12.7 |
+| briques | 11.7 | 8.9 |
+| bulles | 24.0 | 22.9 |
+| cascade | 10.1 | 7.1 |
+| course | 21.5 | 18.7 |
+| dames | 30.5 | 12.8 |
+| demineur | 11.0 | 7.9 |
+| dix-par-boite | 24.9 | 13.4 |
+| echecs | 38.0; its part: `apprendre` 9.9 | 20.4 |
+| ecris-et-hop | 35.6 | 24.3 |
+| envahisseurs | 26.0 | 23.2 |
 | flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
 | jardin-des-nombres | 8.3 | 5.3 |
-| labyrinthe | 16.3 | 13.8 |
-| mahjong | 17.1 | 15.3 |
-| mot-mystere | 33.2 | 29.6 |
-| paires | 32.6 | 12.5 |
+| labyrinthe | 18.7 | 14.6 |
+| mahjong | 17.1 | 15.1 |
+| mot-mystere | 33.5 | 29.8 |
+| paires | 32.6 | 12.4 |
 | petit-saut | 75.0, for a limit of 80 | 71.4 |
-| reversi | 25.4 | 8.8 |
+| reversi | 25.4 | 8.7 |
 | serpent | 8.9 | 5.9 |
-| solitaire | 39.9 | 18.8 |
-| sudoku | 16.0 | 13.0 |
-| verger | 19.7 | 17.2 |
+| solitaire | 39.8 | 18.6 |
+| sudoku | 15.9 | 12.9 |
+| verger | 19.7 | 17.1 |

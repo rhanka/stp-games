@@ -26,6 +26,11 @@ export interface Box {
 
 export const TAKE_BACK_BUTTON: Box = { x: 212, y: 379, width: 116, height: 48 };
 
+/** The two buttons of a lesson. The one on the right is as easy to reach as the button that it replaces. */
+export const LESSON_BUTTONS: readonly Box[] = [{ x: 0, y: 379, width: 160, height: 48 }, { x: 168, y: 379, width: 160, height: 48 }];
+/** What a lesson says, above the board. */
+export const LESSON_PLATE: Box = { x: 0, y: 0, width: BOARD, height: 38 };
+
 const TILE = 72;
 const TILE_GAP = 6;
 export const PROMOTION_PANEL: Box = { x: 5, y: BOARD_TOP + 94, width: 318, height: 140 };

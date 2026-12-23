@@ -19,7 +19,7 @@ export interface GameWeight {
   id: string;
   weight?: 'light' | 'large';
   /** src/core/contract.ts */
-  parts?: { option: string; first: string };
+  parts?: { option: string; first?: string; only?: readonly string[] };
 }
 
 /**
@@ -77,7 +77,7 @@ export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<str
       if (values.length > 0) throw new Error(`The game ${id} has parts, but does not say which option names them`);
       continue;
     }
-    if (!values.includes(parts.first)) throw new Error(`The game ${id} has no part ${parts.first}`);
+    for (const value of [parts.first, ...(parts.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
     for (const value of values) {
       const start = startOf(bundle, `${id}/parts/${value}`);

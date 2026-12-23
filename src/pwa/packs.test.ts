@@ -93,6 +93,11 @@ it('stops the build for a part that its game carries, that no option names, or t
   expect(() => findPacks(carried, told)).toThrow('The part two of a has no file of its own');
   expect(() => findPacks(withParts, [{ id: 'a' }])).toThrow('The game a has parts, but does not say which option names them');
   expect(() => findPacks(withParts, [{ id: 'a', parts: { option: 'tale', first: 'four' } }])).toThrow('The game a has no part four');
+  // A choice that has a part, among others that have none: nothing comes with the game.
+  const some = [{ id: 'a', parts: { option: 'tale', only: ['two'] } }, { id: 'b' }];
+  expect(findPacks(withParts, some).get('a')).not.toContain('assets/two-aaaaaaaa.js');
+  expect(findPacks(withParts, some).get('a/two')).toContain('assets/two-aaaaaaaa.js');
+  expect(() => findPacks(withParts, [{ id: 'a', parts: { option: 'tale', only: ['four'] } }])).toThrow('The game a has no part four');
   const foreign = { ...withParts, 'assets/two-aaaaaaaa.js': { ...withParts['assets/two-aaaaaaaa.js'], imports: ['assets/b-aaaaaaaa.js'] } };
   expect(() => findPacks(foreign, told)).toThrow('The game a loads the code of the game b');
 });

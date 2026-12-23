@@ -80,7 +80,7 @@ function Character({ id, index }: { id: string; index: number }) {
 export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> & { id: string; plan: StartPlan }) {
   const { level: option, pawns, ranked, waiting } = plan;
   if (!option) return null;
-  if (!pawns) return <Slabs option={option} {...props} />;
+  if (!pawns) return <Slabs option={option} waiting={waiting} {...props} />;
   return (
     <fieldset class="g-level" disabled={waiting}>
       <legend>{waiting ? texts.eachInTurn : option.label}</legend>
@@ -99,10 +99,11 @@ export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> 
   );
 }
 
-function Slabs({ option, ...props }: ChoiceProps) {
+function Slabs({ option, waiting, ...props }: ChoiceProps & { waiting: boolean }) {
+  const lines = option.rungs ? 'g-slabs g-many g-ladder' : option.choices.length > 4 ? 'g-slabs g-many' : 'g-slabs';
   return (
-    <fieldset class={option.choices.length > 4 ? 'g-slabs g-many' : 'g-slabs'}>
-      <legend>{option.label}</legend>
+    <fieldset class={lines} disabled={waiting}>
+      <legend>{waiting ? texts.eachInTurn : option.label}</legend>
       {option.choices.map(({ value, label }) => (
         <label key={value} class="g-choice">
           <Radio option={option} choice={value} {...props} />
