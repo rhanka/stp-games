@@ -15,7 +15,7 @@ function readPng(name: string) {
 }
 
 describe('manifest', () => {
-  it.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])('starts and stays inside %s', (base) => {
+  it.each(['https://family.example/stp-games/', 'https://games.example/'])('starts and stays inside %s', (base) => {
     const url = new URL('manifest.webmanifest', base);
     expect(new URL(manifest.start_url, url).href).toBe(base);
     expect(new URL(manifest.scope, url).href).toBe(base);

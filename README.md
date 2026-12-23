@@ -10,7 +10,7 @@ Small games for the whole family, in one web page. Free and open source. The int
   is downloaded when the player asks, and can be removed. [How games are loaded](docs/LOADING.md).
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
-Play at <https://rhanka.github.io/stp-games/>.
+Play at <https://games.sent-tech.ca>.
 
 ## Run it locally
 

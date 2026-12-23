@@ -1,5 +1,4 @@
 import type { Logger, Plugin } from 'vite';
-import { readMovedTo } from './moved.ts';
 import type { Pack } from './pack.ts';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
@@ -16,7 +15,7 @@ async function sha256(data: Uint8Array): Promise<Uint8Array> {
 
 const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCode(...(await sha256(data))))}`;
 
-/** Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install. */
+/** Hidden files are left out: a host may skip them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
 /** The ergonomics debugger and the drawings behind the painted boxes are published but not stored: every player would download them. */
@@ -84,7 +83,6 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
     apply: 'build',
     configResolved(config) {
       ({ root, logger } = config);
-      readMovedTo(config.env.VITE_MOVED_TO); // a wrong address must stop the build, not break the page
     },
     writeBundle: {
       order: 'post',

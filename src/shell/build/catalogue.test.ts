@@ -10,7 +10,8 @@ import type { Renderer, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
-import { behindBox, describeGames, toCard, withoutBox } from './catalogue';
+import { toCard } from './card';
+import { behindBox, describeGames, withoutBox } from './catalogue';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 

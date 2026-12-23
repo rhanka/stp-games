@@ -1,5 +1,4 @@
 import { canInstall, install, needsManualInstall } from '../pwa/install';
-import { readMovedTo } from '../pwa/moved';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import { bandOf } from './catalogue/bands';
@@ -34,16 +33,6 @@ function UpdateNotice() {
   );
 }
 
-/** Shown on the catalogue only, never during a round or a tutorial. The player follows the link when they want: nothing redirects. */
-function MovedNotice({ address }: { address: string }) {
-  return (
-    <div class="notice">
-      <p>Les jeux ont une nouvelle adresse : <a href={address}>{address}</a>. Si vous avez installé l’application, installez-la de nouveau depuis cette adresse.</p>
-      <p lang="en">The games have a new address: <a href={address}>{address}</a>. If you installed the app, install it again from there.</p>
-    </div>
-  );
-}
-
 function Install() {
   if (canInstall()) return <p class="install"><Button onClick={install}>Installer</Button></p>;
   if (!needsManualInstall()) return null;
@@ -66,15 +55,14 @@ interface AppProps {
 }
 
 /** What there is to say above the shelves, the most urgent first. */
-function Notes({ address, games }: { address: string | null; games: readonly GameCard[] }) {
+function Notes({ games }: Pick<AppProps, 'games'>) {
   const last = lastPlayed(games, preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
       <UpdateNotice />
-      {address && <MovedNotice address={address} />}
       <MinutesLeft />
       <QuietNow />
-      {!address && <Install />}
+      <Install />
       {last && <LastGame key={last.id} meta={last} />}
       {games.length > 0 && (
         <div class="g-quick">
@@ -103,11 +91,10 @@ function showEducational() {
 }
 
 function Catalogue({ games, version }: AppProps) {
-  const movedTo = readMovedTo(import.meta.env.VITE_MOVED_TO);
   return (
     <main class="g-theme g-home">
       <Hero games={games} />
-      <Notes address={movedTo} games={games} />
+      <Notes games={games} />
       {games.length > 0 && <Shelf games={games} />}
       <div class="g-panel g-end">
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}

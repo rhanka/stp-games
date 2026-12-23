@@ -1,8 +1,8 @@
 // Runs when the site is built, never in the page: what the catalogue shows of each game, taken from the games themselves.
 import type { GameModule } from '../../core/contract';
 import type { GameCard } from '../catalogue/card';
-import { existingGames } from '../catalogue/existingGames';
 import type { Picture } from '../catalogue/picture';
+import { toCard } from './card';
 import { recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 
@@ -15,23 +15,6 @@ export interface CatalogueData {
   cards: GameCard[];
   /** What a game draws itself. The page needs it at once only for those that are not in `boxes`. */
   pictures: Record<string, Picture>;
-}
-
-/** The categories, the tag and the energy of an older game come from the shared file; what a game declares wins. */
-export function toCard({ meta }: GameModule): GameCard {
-  const { id, title, summary, learning, players, endless, weight } = meta;
-  const known = existingGames[id];
-  const energy = meta.energy ?? known?.energy;
-  return {
-    meta: {
-      id, title, summary, learning, players,
-      categories: meta.categories ?? known?.categories ?? [],
-      educational: meta.educational ?? known?.educational ?? false,
-      ...(energy && { energy }),
-      ...(endless && { endless }),
-      ...(weight && { weight }),
-    },
-  };
 }
 
 /** Those that a painted box replaces: the page asks for them only when a box cannot be loaded. */

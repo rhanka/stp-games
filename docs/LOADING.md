@@ -64,7 +64,7 @@ A new version can be applied in one tab while another one plays, shows a tutoria
 
 `src/shell/loading/versions.test.ts` applies a version at each moment of a loading, with the real worker and the real library.
 
-What this does not cover: a server that has already deleted the files of the previous version, as GitHub Pages does. A large game that is not yet
+What this does not cover: a server that has already deleted the files of the previous version, as a host may do. A large game that is not yet
 on the device can then not be downloaded from an old page: it says so, and what is common to both versions is not downloaded again.
 The same holds for a small game when the first visit is cut short by a deployment.
 

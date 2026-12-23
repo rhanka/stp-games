@@ -45,7 +45,9 @@ When the end of a round is not reached, the state `end, computed` lays out the u
 
 ## Known defects
 
-[`e2e/known-defects.ts`](../e2e/known-defects.ts) lists the defects of the games already online, by game and by check, with a few words. They stay in every
+A game lists its accepted defects in its own directory, by check, with a few words: `{ "known": { "shrink": "the board keeps 40 % of its surface at the end" } }` in
+`src/games/<id>/checks.json`. The first ones come from the reports of the CI runs 51182217416, 51186868947 and 51189046492 (2D views only), the film of the last one, and for `shrink` and
+`canvas-target` a computation from the size of each board. They stay in every
 report, marked `known`; anything else is `new`, and also a warning of the run. The report names the listed checks that a run did not see: remove the
 line when the defect is repaired. The list works by game and by check, so another defect of the same kind in the same game is shown as known too.
 

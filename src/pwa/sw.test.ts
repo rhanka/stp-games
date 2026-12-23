@@ -23,7 +23,7 @@ describe('file list', () => {
   });
 
   it('leaves the ergonomics debugger out, and takes it from the server', async () => {
-    const base = 'https://rhanka.github.io/stp-games/';
+    const base = 'https://family.example/stp-games/';
     const site = await publish({ ...build, 'assets/ergo-D_x-12ab.js': 'debugger' });
     expect(listOf(site)).toEqual(listOf(await publish(build)));
     const worker = start(site, base);
@@ -52,7 +52,7 @@ describe('version', () => {
   });
 });
 
-describe.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])('worker at %s', (base) => {
+describe.each(['https://family.example/stp-games/', 'https://games.example/'])('worker at %s', (base) => {
   it('answers every file and the page without a connection', async () => {
     const worker = start(await publish(build), base);
     await worker.run('install');
@@ -100,7 +100,7 @@ describe.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])
 });
 
 describe('deployments', () => {
-  const base = 'https://rhanka.github.io/stp-games/';
+  const base = 'https://family.example/stp-games/';
 
   it('applies an update only when asked', async () => {
     const worker = start(await publish(build), base);
@@ -174,7 +174,7 @@ describe('deployments', () => {
 });
 
 describe('games', () => {
-  const base = 'https://rhanka.github.io/stp-games/';
+  const base = 'https://family.example/stp-games/';
   const kept = (id: string) => `${base}kept/${id}`;
   const page = (version: string) => ({ 'index.html': `<head></head>${version}`, 'icons/icon.svg': 'svg' });
   const one: Files = {
@@ -317,7 +317,7 @@ describe('games', () => {
       next.self.registration[state] = null;
     }
     // A page of another site of the same origin does not count.
-    windows.push({ id: 'elsewhere', url: 'https://rhanka.github.io/other/' });
+    windows.push({ id: 'elsewhere', url: 'https://family.example/other/' });
     await next.run('message', { ...script('assets/index-bbbbbbb2.js'), source: windows[0], ports });
     expect(next.caches.paths(base)).not.toContain('assets/small-aaaaaaa1.js');
     expect(answer).toHaveBeenLastCalledWith(true);

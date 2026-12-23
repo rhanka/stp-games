@@ -15,7 +15,8 @@ No game engine, no other runtime dependency, no Python.
 | `src/games/<id>/` | exactly one game lane |
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
-Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file.
+Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file: what its checks have to know goes in its own
+`play.e2e.ts` and `checks.json` ([duration](VISUAL_QA.md#duration), [known defects](ERGONOMICS.md#known-defects)), and what is true of this game only in its own tests.
 The build also runs each game, in Node, to make its card and its picture: importing a game must not need a browser.
 A game must not import another game.
 

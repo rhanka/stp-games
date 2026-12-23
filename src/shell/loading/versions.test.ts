@@ -9,7 +9,7 @@ import type { GameCard } from '../catalogue/card';
 vi.mock('../games', () => ({ loadGame: () => { throw new Error('Given by each tab'); } }));
 const { createOpenings } = await import('./opening');
 
-const base = 'https://rhanka.github.io/stp-games/';
+const base = 'https://family.example/stp-games/';
 const card = (id: string): GameCard => ({ meta: { id, title: id, summary: '', learning: '', players: 1 } });
 
 /** Every file says its version. The model and the shared code of the large game are the same in both. */
@@ -49,7 +49,7 @@ class Browser {
     await next.run('activate');
     this.worker = next; // it answers every tab from now on, the older ones too
   }
-  /** Replaces the files of the server, as GitHub Pages does. */
+  /** Replaces the files of the server, as a host may do. */
   deploy(version: 1 | 2, keep = false) {
     if (!keep) for (const path of Object.keys(this.server)) delete this.server[path];
     Object.assign(this.server, site[version]);

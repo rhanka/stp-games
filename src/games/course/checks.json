@@ -1,0 +1,6 @@
+{
+  "round": {
+    "seconds": 115,
+    "from": "slowest time seen in the CI"
+  }
+}
