@@ -1,12 +1,15 @@
 /** What a scene really draws, as triangles in the world. For tests only. */
 import { testTheme } from '../../../core/testing';
 import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
+import type { Level } from '../../../gl3d/quality';
 import type { View3D } from '../view3d';
 
 /** Three places of three numbers. */
 export type Triangle = readonly number[];
 
-export const openScene = (reducedMotion = false) => new Scene({ view: { width: 360, height: 640 }, theme: testTheme, reducedMotion });
+export const openScene = (level: Level = 'high') => new Scene({ view: { width: 360, height: 640 }, theme: testTheme, reducedMotion: false, level });
+/** Those that draw differently: `medium` draws as `high`. */
+export const DRAWN: readonly Level[] = ['high', 'low', 'plain'];
 
 /** The opaque triangles of one frame, models with their baked places. `only`: names of models. */
 export function drawn(view: View3D, scene = openScene()): Triangle[] {

@@ -2,7 +2,7 @@
 import type { Color } from '../../gl/types';
 import { plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { arcOf, dim, hex, type Pen, veils } from './kit';
+import { arcOf, dim, hex, type Pen, VEIL } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
 import { middle, type Round } from './rules';
@@ -23,11 +23,11 @@ export function arrowAt(world: World, goal: string): Arrow {
   return { x: to.x - 1.3 * dx, z: to.z - 1.3 * dz, dx, dz };
 }
 
-/** Darker than they look: the sun is on them, and too much light would turn them pale. */
-const AMBER = dim(hex('ffe600'), 0.36);
-const GREEN = dim(hex('1fc26a'), 0.4);
-const ORANGE = dim(hex('ffa02a'), 0.45);
-const BLUE = dim(hex('35b2e0'), 0.45);
+/** Darker than they look: the sun is on them, and too much light would turn them pale. Then as they look, for a device without lights. */
+const [SUNNY, BARE] = [true, false].map((sun) => {
+  const paint = (color: string, light: number) => (sun ? dim(hex(color), light) : hex(color));
+  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45) };
+});
 const TICK = hex('fffaf0');
 const GLASS_DARK = hex('2a1710');
 /** An arrow that asks for nothing: it must never call louder than the lit one. */
@@ -35,8 +35,11 @@ const OFF = hex('a07a55');
 
 /** Half-size 1, along -z: the way of the shot. */
 const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -0.95], [-0.42, -0.95], [-0.42, 0.05], [-0.95, 0.05]];
-const DISC = arcOf([0, 0], 1, 0, 342, 19);
+/** Of `count` corners. */
+const disc = (count: number) => arcOf([0, 0], 1, 0, 360 - 360 / count, count - 1);
 const SIZE = 0.34;
+/** Lit glasses, made once for every round: one mesh for the arrows, and its dark edge. */
+const [GLASS, EDGE] = [0.84, 1.2].map((k) => plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0.006));
 
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
@@ -50,9 +53,6 @@ export function createLamps(world: World, round: Round, brass: Color) {
   /** Smaller where two of them are close to each other. */
   const sizes = arrows.map((a) => (arrows.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 0.95) ? 0.23 : SIZE));
   const turns = arrows.map(({ dx, dz }) => Math.atan2(-dx, -dz));
-  // Lit glasses: one mesh for the arrows, one shape for the discs.
-  const [glass, edge] = [0.84, 1.2].map((k) => plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0.006));
-  const veil = veils();
   const halo: [number, number, number, number] = [0, 0, 0, 0];
 
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
@@ -64,10 +64,10 @@ export function createLamps(world: World, round: Round, brass: Color) {
     r.scale(size * HALO, 1, size * HALO);
     r.material('matte');
     r.glow(0.4);
-    r.mesh(veil, 0, 0, 0, halo);
+    r.mesh(VEIL, 0, 0, 0, halo);
     r.pop();
   };
-  const disc = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number) => {
+  const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number) => {
     if (on <= 0.02) return;
     r.push();
     r.glow(LIT * on);
@@ -93,6 +93,7 @@ export function createLamps(world: World, round: Round, brass: Color) {
   return {
     /** Rings of brass, dark rings and dark glasses. */
     still(w: Pen) {
+      const DISC = disc(w.few(20));
       const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color) => {
         const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
         w.at(x, 0, z, () => {
@@ -112,6 +113,7 @@ export function createLamps(world: World, round: Round, brass: Color) {
     /** `lost`: from 0 to 1 once the last ball is gone. */
     draw(r: Renderer3D, view: TableView, calm: boolean, lost: number) {
       const strong = 1 - 0.6 * lost;
+      const { AMBER, GREEN, ORANGE, BLUE } = r.level === 'plain' ? BARE : SUNNY;
       const pulse = calm ? 1 : breath(view.time);
       r.push();
       r.material('matte');
@@ -119,13 +121,13 @@ export function createLamps(world: World, round: Round, brass: Color) {
         const done = round.told || i < round.step;
         // The four of them light in a wave at the end of the story.
         const wave = round.told && !calm ? 0.5 + 0.5 * left(Math.abs(view.told - 0.3 - i * 0.2), 0.3) : 0.8;
-        if (done) disc(r, STORY[i], 0.21, GREEN, wave * strong);
-        else if (i === round.step) disc(r, STORY[i], 0.21, AMBER, pulse * strong);
+        if (done) lit(r, STORY[i], 0.21, GREEN, wave * strong);
+        else if (i === round.step) lit(r, STORY[i], 0.21, AMBER, pulse * strong);
         if (done) tick(r, STORY[i][0], STORY[i][1], 0.1);
       }
       // It blinks slowly in the last two seconds.
-      if (round.save > 0 && !round.told) disc(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong);
-      for (const [id, at] of LANES) disc(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
+      if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong);
+      for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
       for (let i = 0; i < arrows.length; i++) {
         const { id, x, z } = arrows[i];
         const wanted = !round.told && round.wants(id);
@@ -138,9 +140,9 @@ export function createLamps(world: World, round: Round, brass: Color) {
         r.rotateY(turns[i]);
         r.rotateX(-Math.PI / 2);
         r.scale((sizes[i] / SIZE) * (wanted ? 1.25 : 1), (sizes[i] / SIZE) * (wanted ? 1.25 : 1), 1);
-        r.mesh(edge, 0, 0, 0, GLASS_DARK);
+        r.mesh(EDGE, 0, 0, 0, GLASS_DARK);
         r.glow(LIT * on);
-        r.mesh(glass, 0, 0, 0.012, color);
+        r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
         shine(r, x, z, sizes[i], color, on);
       }

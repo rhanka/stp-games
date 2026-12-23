@@ -377,16 +377,33 @@ at most, both in the upper half.
 
 ### 7.6 Budget
 
-| | High | Medium | Low |
+| | High and medium | Low | Plain |
 | --- | --- | --- | --- |
-| Triangles that never move, drawn once per frame | 85,000 to 100,000 (r) | the same | half: see below |
-| Triangles that move | 12,000 | 12,000 | 6,000 |
-| Draw calls | 1 for the still part, 1 for the floor, 30 for the rest | the same | 25 |
-| Shadows | the still part once, when a table opens or a step changes it; ball, flippers and moving parts leave soft discs | the same, 4 taps | soft discs only |
+| Triangles, all of them | 100,000 at most | 45,000 at most | 25,000 at most |
+| Triangles outside the models: balls, lamps, sparks | 12,000 | 6,000 | 4,000 |
+| Draw calls | 40 at most | the same | the same |
+| Shadows | the still part once, when a table opens; what moves, over a copy of it, when it has settled; ball and flippers leave soft discs | soft discs only | soft discs only |
 
-A ball moves in every frame. With the present maps, which are drawn again when any solid moves, a table would cost its triangles twice, sixty times a second. That is
-why the lot of the engine starts with `still` (section 8). In low quality, a table leaves out everything that stands outside the frame, and `kit.ts` halves the sides
-of its tubes and lathes.
+A ball moves in every frame. With maps that are drawn again when any solid moves, a table would cost its triangles twice, sixty times a second. That is
+why the lot of the engine starts with `still` (section 8).
+
+**The cut.** `kit.ts` reads `r.level` and gives each `Pen` its `cut`: 0 at high and medium, 1 at low, 2 at plain. The pen itself takes two sides out of five
+from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the lower side of the plates, and gives sharp edges to the boxes at 2. A scene asks
+`w.cut` for the rest: at 1, nothing stands outside the frame but the ground, the sea and the sky; at 2, the small things of the floor go too. Never cut: the
+flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball keeps 16 sides. At plain nothing
+glows, so the lamps have their full colours there.
+
+The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes only if the renderer itself goes down a
+level, in that very frame: the lights and the size of the picture change there anyway.
+
+Treasure Island in its busiest picture, 360 x 640, software rendering on two cores:
+
+| | High | Medium | Low | Plain |
+| --- | --- | --- | --- | --- |
+| Triangles before the cut | 94,222 | 94,222 | 94,222 | 94,222 |
+| Triangles | 94,222 | 94,222 | 34,036 | 22,900 |
+| One frame, before | 1,197 ms | 912 ms | 395 ms | 68 ms |
+| One frame | 1,183 ms | the same | 325 ms | 37 ms |
 
 ## 8. What the core and the engine lack
 

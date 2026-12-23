@@ -161,7 +161,13 @@ input(event) {
   shows the result by one call, wherever the group is. `bake` comes from `../../gl3d/bake`. This is the way to 100,000 triangles that do not move, and
   to a cart of forty shapes that does. Another `state` draws it again: never for a move. **In a frame with a model, only models throw real shadows, and
   those shadows stay where they are** until a model, `look.stage` or the number `look.shadows` changes: give a `stage`, and call `shadow()` under
-  what moves, which then draws everywhere. `createRecordingRenderer3D` sees every shape of a model.
+  what moves, which then draws everywhere. Show the scenery outside any group: its shadows are kept in maps of their own, and only those of the other
+  models are drawn again. `createRecordingRenderer3D` sees every shape of a model.
+- The renderer lives as long as the page of the game, through every round. Two models with one name are one model: give `look.set` a word for what the names belong
+  to, such as the table and the level. Another word forgets the models and the meshes of before and frees them; the same one keeps them, so a new round makes
+  nothing again. Make a mesh once for the module, not once for each round: ten rounds would leave ten of them.
+- `r3.level` says what the device can afford: `high`, `medium`, `low` or `plain`. Only a scene of many triangles needs it, to draw fewer of them at the last two.
+  It never goes up during a view, and goes down in the frame where the lights and the size of the picture do. Put it in `look.set` when the models depend on it.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
 - Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
@@ -200,7 +206,7 @@ input(event) {
   page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. The last one has the plain colours of the shapes under a soft light. A level goes down by one
   when 30 frames, after the first 10, take more than 19 ms on average, or when 45 in a row take more than 20 ms. For the third one, both
-  limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this.
+  limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this, unless it has tens of thousands of triangles: see `r3.level`.
 - Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
   pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept

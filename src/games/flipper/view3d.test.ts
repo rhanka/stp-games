@@ -7,7 +7,7 @@ import { hex } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
-import { apart, drawn, onFloor, openScene } from './testing/space';
+import { apart, drawn, DRAWN, onFloor, openScene } from './testing/space';
 import { createView3D } from './view3d';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
@@ -80,10 +80,10 @@ const placesOf = (s: Solid): [number, number][] => {
   return Array.from({ length: steps + 1 }, (_, i) => [s.ax + ((s.bx - s.ax) * i) / steps, s.az + ((s.bz - s.az) * i) / steps]);
 };
 
-it.each(TABLE_NAMES)('shows something wherever the ball is stopped: %s', (name) => {
+it.each(DRAWN.flatMap((level) => TABLE_NAMES.map((name) => [level, name] as const)))('shows something wherever the ball is stopped, at the level %s: %s', (level, name) => {
   const { world, sim, view } = open(name);
   // Up to the height where a ramp stops the ball that is under it.
-  const near = onFloor(drawn(view), 0.02, 1.35, 0.4);
+  const near = onFloor(drawn(view, openScene(level)), 0.02, 1.35, 0.4);
   const bare: string[] = [];
   for (const s of world.solids) {
     // The gate of the launcher and what a table hides for now stop nothing that is seen; an upper floor comes with its table.
@@ -98,18 +98,18 @@ it.each(TABLE_NAMES)('shows something wherever the ball is stopped: %s', (name) 
   expect(bare).toEqual([]);
 });
 
-it('stays under the budget, by day and in the evening, for each step of the story', () => {
+it.each([['high', 100_000, 12_000], ['medium', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const)('stays under the budget of the level %s, by day and in the evening, for each step of the story', (level, most, moving) => {
   for (const theme of [testTheme, darkTestTheme]) {
     const { view, round } = open();
-    const r = new RecordingRenderer3D({ width: 360, height: 640, theme });
+    const r = new RecordingRenderer3D({ width: 360, height: 640, theme, level });
     for (let step = 0; step < 4; step++) {
       round.step = step;
       round.told = step === 3;
       record(view, r);
       const { triangles, still, drawCalls } = r.stats();
       expect(drawCalls).toBeLessThanOrEqual(40);
-      expect(triangles).toBeLessThanOrEqual(100_000);
-      expect(triangles - still).toBeLessThanOrEqual(12_000);
+      expect(triangles).toBeLessThanOrEqual(most);
+      expect(triangles - still).toBeLessThanOrEqual(moving);
     }
   }
 });
@@ -123,6 +123,41 @@ it('makes no model again from one frame to the next', () => {
   step(120);
   drawn(view, scene);
   expect(models().filter((model) => !first.includes(model)).length).toBe(0);
+});
+
+it('keeps the same batches and models in ten rounds of one table, and none of those of another table or level', () => {
+  const scene = openScene();
+  const models = () => scene.batches.flatMap(({ model }) => (model ? [model] : []));
+  drawn(open().view, scene);
+  const [first, batches] = [models(), scene.batches.length];
+  for (let seed = 4; seed < 13; seed++) {
+    drawn(open('treasure-island', seed).view, scene);
+    expect(scene.batches.length).toBe(batches);
+    expect(models().every((model, i) => model === first[i])).toBe(true);
+  }
+  expect(scene.dropped).toEqual([]);
+  drawn(createView3D(createRound(compile(TABLES['treasure-island'], 'quick'), 3)), scene);
+  expect(models().some((model) => first.includes(model))).toBe(false);
+  expect(scene.batches.length).toBe(batches);
+  const second = models();
+  drawn(open('alice').view, scene);
+  expect(models().some((model) => second.includes(model))).toBe(false);
+});
+
+it('draws less only in the frame where the device goes down, and never otherwise', () => {
+  const { view, step } = open();
+  const scene = openScene();
+  const count = () => {
+    drawn(view, scene);
+    step(5);
+    return scene.batches.find(({ fixed }) => fixed)!.model!.indices.length / 3;
+  };
+  const full = count();
+  expect([count(), count()]).toEqual([full, full]);
+  scene.level = 'plain';
+  const light = count();
+  expect(light).toBeLessThan(full / 4);
+  expect([count(), count()]).toEqual([light, light]);
 });
 
 it('keeps the ball brighter or darker than what it rolls on', () => {

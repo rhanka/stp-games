@@ -6,6 +6,7 @@ import type { Color } from '../../gl/types';
 import type { Material } from '../../gl3d/materials';
 import { lathe, type Mesh, plate, type Point2 } from '../../gl3d/shapes';
 import { lump, sheet, soup, tube } from '../../gl3d/surfaces';
+import type { Level } from '../../gl3d/quality';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { AXIS, curve, FLIPPER, LOWER, mirror } from './physics';
 import type { Place, Point } from './tables/types';
@@ -47,11 +48,47 @@ export const arcOf = ([x, z]: Place, radius: number, from: number, to: number, s
   return [x + Math.cos(a) * radius, z - Math.sin(a) * radius];
 });
 
+/**
+ * How much of a drawing is left out, section 7.6 of docs/PINBALL.md. 0: nothing. 1, on a weak device: what stands outside the frame, and two
+ * sides out of five. 2, without a graphics card: the small things too, and three sides out of five.
+ */
+export type Cut = 0 | 1 | 2;
+export const cutOf = (level: Level): Cut => (level === 'plain' ? 2 : level === 'low' ? 1 : 0);
+const KEPT = [1, 0.6, 0.4] as const;
+export const fewer = (count: number, cut: Cut, least = 3) => (cut && count > least ? Math.max(least, Math.round(count * KEPT[cut])) : count);
+
+/** A plate without its lower side, which nobody sees, nor the triangles that a cut of 0 leaves as thin as a line. */
+function topOf(mesh: Mesh): Mesh {
+  const { vertices: v, indices } = mesh;
+  const kept: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const corners = [indices[i], indices[i + 1], indices[i + 2]];
+    if (corners.some((at) => v[at * 6 + 5] < -0.5)) continue;
+    const [[a, b, c], [d, e, f]] = [1, 2].map((k) => [0, 1, 2].map((axis) => v[corners[k] * 6 + axis] - v[corners[0] * 6 + axis]));
+    if (Math.hypot(b * f - c * e, c * d - a * f, a * e - b * d) > 1e-9) kept.push(...corners);
+  }
+  return { ...mesh, indices: new Uint16Array(kept) };
+}
+
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
+  readonly cut: Cut;
   private paint: [Material, Color, number, number] = ['satin', [1, 1, 1, 1], 0, 0];
 
-  constructor(readonly r: Renderer3D) {}
+  constructor(readonly r: Renderer3D) {
+    this.cut = cutOf(r.level);
+  }
+
+  /** Fewer sides, steps or things on a weak device, but never under `least`. */
+  few(count: number, least = 3) {
+    return fewer(count, this.cut, least);
+  }
+
+  /** Fewer places of a line, with both its ends. */
+  thin<T>(line: readonly T[], least = 3): readonly T[] {
+    const steps = this.few(line.length - 1, least);
+    return times(steps + 1, (i) => line[Math.round((i * (line.length - 1)) / steps)]);
+  }
 
   use(material: Material, color: Color | string, seed = 0, glow = 0) {
     this.paint = [material, typeof color === 'string' ? hex(color) : color, seed, glow];
@@ -61,7 +98,8 @@ export class Pen {
     const [material, color, seed, glow] = this.paint;
     this.r.material(material, seed);
     this.r.glow(glow);
-    return color;
+    // Without the lights, nothing glows: the colour does it.
+    return glow > 0 && this.cut > 1 ? dim(color, 1 + glow) : color;
   }
 
   /** A group, moved, then turned around y, x and z. */
@@ -88,11 +126,12 @@ export class Pen {
   }
 
   box(x: number, y: number, z: number, width: number, height: number, depth: number, radius?: number) {
-    this.r.box(x, y, z, width, height, depth, this.color, radius);
+    this.r.box(x, y, z, width, height, depth, this.color, this.cut > 1 ? 0 : this.cut ? undefined : radius);
   }
 
   cylinder(x: number, y: number, z: number, radius: number, height: number) {
-    this.r.cylinder(x, y, z, radius, height, this.color);
+    if (this.cut) this.lathe(x, y - height / 2, z, [[radius, 0], [radius, height], [0, height]]);
+    else this.r.cylinder(x, y, z, radius, height, this.color);
   }
 
   sphere(x: number, y: number, z: number, radius: number) {
@@ -104,11 +143,11 @@ export class Pen {
   }
 
   lathe(x: number, y: number, z: number, profile: readonly Point2[], sides = 14) {
-    this.mesh(lathe(profile, sides), x, y, z);
+    this.mesh(lathe(profile, this.few(sides, sides > 24 ? 16 : 5)), x, y, z);
   }
 
   tube(points: readonly Vec3[], radius: number | ((t: number) => number), sides = 6, closed = false) {
-    this.mesh(tube(points, typeof radius === 'number' ? radius : points.map((_, i) => radius(i / (points.length - 1))), sides, closed));
+    this.mesh(tube(points, typeof radius === 'number' ? radius : points.map((_, i) => radius(i / (points.length - 1))), this.few(sides), closed));
   }
 
   rod(from: Vec3, to: Vec3, radius: number, sides = 6) {
@@ -116,16 +155,17 @@ export class Pen {
   }
 
   lump(x: number, y: number, z: number, radius: number, seed: number, sides: number, amount: number) {
-    this.at(x, y, z, () => this.scaled(radius, radius, radius, () => this.mesh(lump(seed, sides, amount))));
+    this.at(x, y, z, () => this.scaled(radius, radius, radius, () => this.mesh(lump(seed, this.few(sides, sides > 16 ? 14 : 5), amount))));
   }
 
   sheet(at: (u: number, v: number) => Vec3, columns: number, rows: number) {
-    this.mesh(sheet(at, columns, rows));
+    this.mesh(sheet(at, this.few(columns, 2), this.few(rows, 2)));
   }
 
   /** An outline of the floor, lying at the height `y` of its middle. */
   slab(outline: readonly Place[], y: number, height: number, bevel: number) {
-    this.at(0, y, 0, () => this.mesh(plate(outline.map(([x, z]) => [x, -z]), height, bevel)), 0, -Math.PI / 2);
+    const made = plate(outline.map(([x, z]) => [x, -z]), height, this.cut > 1 ? 0 : bevel);
+    this.at(0, y, 0, () => this.mesh(this.cut ? topOf(made) : made), 0, -Math.PI / 2);
   }
 
   /** A box from one place of the floor to another, its foot at `y`. */
@@ -138,6 +178,8 @@ export class Pen {
 export class Painter {
   private layers: { color: Color; points: number[]; indices: number[] }[] = [];
 
+  constructor(readonly cut: Cut = 0) {}
+
   private face(color: Color, corners: readonly number[]) {
     let layer = this.layers.at(-1);
     if (layer?.color !== color) this.layers.push((layer = { color, points: [], indices: [] }));
@@ -146,14 +188,21 @@ export class Painter {
     return { indices: layer.indices, first };
   }
 
+  /** Leaves room for some layers. */
+  rise(count: number) {
+    for (let i = 0; i < count; i++) this.layers.push({ color: [0, 0, 0, 1], points: [], indices: [] });
+  }
+
   /** Around a place inside that sees every corner; default: the middle of the corners. */
   fill(corners: readonly Place[], color: Color, from?: Place) {
     const count = corners.length;
+    // Four corners see each other: two triangles are enough.
+    const plain = this.cut > 0 && count < 5 && !from;
     const middle = from ?? [corners.reduce((sum, [x]) => sum + x, 0) / count, corners.reduce((sum, [, z]) => sum + z, 0) / count];
     const area = corners.reduce((sum, [x, z], i) => sum + x * corners[(i + 1) % count][1] - z * corners[(i + 1) % count][0], 0);
-    const { indices, first } = this.face(color, [...middle, ...corners.flat()]);
-    for (let i = 0; i < count; i++) {
-      const [a, b] = [first + 1 + i, first + 1 + ((i + 1) % count)];
+    const { indices, first } = this.face(color, [...(plain ? [] : middle), ...corners.flat()]);
+    for (let i = plain ? 1 : 0; i < (plain ? count - 1 : count); i++) {
+      const [a, b] = plain ? [first + i, first + i + 1] : [first + 1 + i, first + 1 + ((i + 1) % count)];
       indices.push(first, ...(area < 0 ? [a, b] : [b, a]));
     }
   }
@@ -179,21 +228,23 @@ export class Painter {
     }
   }
 
-  circle(x: number, z: number, radius: number, color: Color, sides = 28) {
+  circle(x: number, z: number, radius: number, color: Color, corners = 28) {
+    const sides = fewer(corners, this.cut, 6);
     this.fill(arcOf([x, z], radius, 0, 360 - 360 / sides, sides - 1), color, [x, z]);
   }
 
-  /** One mesh for each run of one colour, a hair above the one before. */
-  draw(w: Pen, material: Material, step = 0.0004, glow = 0) {
+  /** One mesh for each run of one colour, a hair above the one before. `upright`: it is turned to the eye, and takes the light of a floor all the same. */
+  draw(w: Pen, material: Material, step = 0.0004, glow = 0, upright = false) {
     this.layers.forEach(({ color, points, indices }, i) => {
+      if (points.length === 0) return;
       w.use(material, color, 1, glow);
-      w.mesh(soup(points, points.map((_, axis) => (axis % 3 === 1 ? 1 : 0)), indices), 0, i * step, 0);
+      w.mesh(soup(points, points.map((_, axis) => (upright ? -(axis % 3 === 2) : +(axis % 3 === 1))), indices), 0, i * step, 0);
     });
   }
 }
 
 /** A disc of veils on each other, flat, of radius 1: a glow that also shows on a light floor, where a halo adds nothing. `VEILS` times its alpha in the middle. */
-export function veils(): Mesh {
+function veils(): Mesh {
   const points: number[] = [];
   const indices: number[] = [];
   for (let k = 0; k < VEILS; k++) for (let i = 0; i < 16; i++) {
@@ -204,6 +255,8 @@ export function veils(): Mesh {
   return soup(points, points.map((_, axis) => (axis % 3 === 1 ? 1 : 0)), indices);
 }
 export const VEILS = 6;
+/** One for every round and every lamp. */
+export const VEIL = veils();
 
 /** Walls along places, with a round post at each corner. `top`: a line of another colour in their upper side. */
 export function wall(w: Pen, places: readonly Place[], height: number, thick: number, material: Material, color: Color, { top, seed = 1 }: { top?: Color; seed?: number } = {}) {
@@ -219,7 +272,8 @@ export function wall(w: Pen, places: readonly Place[], height: number, thick: nu
 }
 
 /** Part of a ring that stands on the floor, its two upper edges cut. */
-export function ring(w: Pen, [cx, cz]: Place, inner: number, outer: number, height: number, y = 0, steps = 48, bevel = 0.07) {
+export function ring(w: Pen, [cx, cz]: Place, inner: number, outer: number, height: number, y = 0, bevel = 0.07) {
+  const steps = w.few(48);
   const points: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
@@ -258,7 +312,7 @@ export function frame(w: Pen, wood: Color, brass: Color) {
     w.box(x, height + 0.03, near + 0.36, thick * 0.55, 0.05, 0.4);
   }
   w.use('brass', brass, 2);
-  ring(w, [0, 5], 5 + thick / 2 - 0.035, 5 + thick / 2 + 0.035, 0.03, height - 0.008, 48, 0.008);
+  ring(w, [0, 5], 5 + thick / 2 - 0.035, 5 + thick / 2 + 0.035, 0.03, height - 0.008, 0.008);
   w.use('varnish', wood, 9);
   w.box(0, height / 2 - 0.02, near + 0.35, 10 + 2 * thick, height + 0.02, 0.7, 0.08);
 }
@@ -291,7 +345,8 @@ export function sling(w: Pen, side: number, rope: Color, top: Color, line: Color
     const start = angle(order[(i + 2) % 3], place) - Math.PI / 2;
     const turn = (angle(place, order[(i + 1) % 3]) - Math.PI / 2 - start + 2 * TURN) % TURN;
     const bend = turn > Math.PI ? turn - TURN : turn;
-    return times(6, (k) => [place[0] + Math.cos(start + (bend * k) / 5) * 0.15, place[1] + Math.sin(start + (bend * k) / 5) * 0.15]);
+    const steps = w.few(5, 2);
+    return times(steps + 1, (k) => [place[0] + Math.cos(start + (bend * k) / steps) * 0.15, place[1] + Math.sin(start + (bend * k) / steps) * 0.15]);
   });
   w.use('fur', rope, 3);
   for (const y of [0.2, 0.33]) w.tube(loop.map(([x, z]) => [x, y, z]), 0.05, 7, true);
@@ -343,7 +398,7 @@ export function flipper(w: Pen, length: number, body: Color, band: Color, brass:
   const { base, tip } = FLIPPER;
   const outline = (r0: number, r1: number): Place[] => {
     const lean = Math.asin((r0 - r1) / length) / RAD;
-    return [...arcOf([0, 0], r0, 90 - lean, 270 + lean, 9), ...arcOf([length, 0], r1, -90 + lean, 90 - lean, 9)];
+    return [...arcOf([0, 0], r0, 90 - lean, 270 + lean, w.few(9)), ...arcOf([length, 0], r1, -90 + lean, 90 - lean, w.few(9))];
   };
   w.use('rubber', band, 2);
   w.slab(outline(base, tip), 0.26, 0.3, 0.05);
@@ -382,14 +437,15 @@ export function plankRamp(w: Pen, points: readonly Vec3[], wide: number, wood: C
       return [x + nx * out, y, z + nz * out];
     });
     w.use('varnish', dim(wood, 0.6), 7);
-    w.tube(edge.map(([x, y, z]) => [x, y + 0.02, z]), 0.06);
+    w.tube(w.thin(edge).map(([x, y, z]) => [x, y + 0.02, z]), 0.06);
     const posts = edge.filter((_, i) => i % 4 === 0);
     for (const [x, y, z] of posts) w.cylinder(x, y + rail / 2, z, 0.05, rail);
     w.use('fur', rope, 2);
     for (let i = 0; i + 1 < posts.length; i++) {
       const [a, b] = [posts[i], posts[i + 1]];
-      w.tube(times(6, (k) => {
-        const t = k / 5;
+      const steps = w.few(5, 2);
+      w.tube(times(steps + 1, (k) => {
+        const t = k / steps;
         return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + rail - 0.02 - 0.48 * t * (1 - t), lerp(a[2], b[2], t)];
       }), 0.028, 5);
     }
@@ -409,8 +465,8 @@ export function wireRail(w: Pen, path: readonly Point[], color: Color, legs: rea
     return [x + nx * side * gauge, y + 0.12, z + nz * side * gauge];
   }));
   w.use('brass', color, 2);
-  for (const wire of wires) w.tube(wire, 0.036);
-  for (let i = 2; i < points.length; i += 5) {
+  for (const wire of wires) w.tube(w.thin(wire), 0.036);
+  for (let i = 2; i < points.length; i += w.cut > 1 ? 10 : 5) {
     const low = under(i);
     const half = (wire: Vec3): Vec3 => [(wire[0] + low[0]) / 2, low[1] + 0.03, (wire[2] + low[2]) / 2];
     w.tube([wires[0][i], half(wires[0][i]), low, half(wires[1][i]), wires[1][i]], 0.029, 5);
@@ -431,7 +487,7 @@ export function lantern(w: Pen, x: number, y: number, z: number, brass: Color, l
     w.lathe(0, 0, 0, [[0.19, 0], [0.19, 0.05], [0.13, 0.09], [0.13, 0.12]]);
     w.lathe(0, 0, 0, [[0.15, 0.4], [0.16, 0.43], [0.06, 0.53], [0.055, 0.58], [0, 0.59]]);
     for (let i = 0; i < 4; i++) w.cylinder(Math.cos(i * TURN / 4 + 0.6) * 0.125, 0.26, Math.sin(i * TURN / 4 + 0.6) * 0.125, 0.014, 0.3);
-    w.tube(times(9, (i) => [0.13 * Math.cos((i * Math.PI) / 8), 0.5 + 0.2 * Math.sin((i * Math.PI) / 8), 0]), 0.012, 5);
+    w.tube(w.thin(times(9, (i): Vec3 => [0.13 * Math.cos((i * Math.PI) / 8), 0.5 + 0.2 * Math.sin((i * Math.PI) / 8), 0])), 0.012, 5);
     w.use('matte', light, 0, 1.6);
     w.lathe(0, 0, 0, [[0.09, 0.12], [0.105, 0.24], [0.085, 0.38], [0, 0.4]], 12);
   });

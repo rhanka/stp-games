@@ -4,7 +4,7 @@ import { STEP } from '../../../core/testing';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { curve, compile } from '../physics';
 import { createRound } from '../rules';
-import { apart, drawn, onFloor, type Triangle } from '../testing/space';
+import { apart, drawn, DRAWN, onFloor, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
 import { lensFor } from '../../../gl3d/stage';
 import { createView3D } from '../view3d';
@@ -47,11 +47,12 @@ function ride(rail: string) {
 }
 
 describe('the ship that carries the ball', () => {
-  it('keeps her deck under the ball, less than 0.05 away, during the whole crossing', () => {
+  it.each(DRAWN)('keeps her deck under the ball, less than 0.05 away, during the whole crossing: %s', (level) => {
+    const scene = openScene(level);
     const { view, step, ball } = ride('crossing');
     let frames = 0;
     for (let i = 0; i < 12 && ball.rail?.part.id === 'crossing'; i++) {
-      const all = drawn(view).filter((t) => Math.max(t[1], t[4], t[7]) > 1.3 && Math.min(t[2], t[5], t[8]) < -0.5);
+      const all = drawn(view, scene).filter((t) => Math.max(t[1], t[4], t[7]) > 1.3 && Math.min(t[2], t[5], t[8]) < -0.5);
       expect(Math.abs(under(all, ball.x, ball.z, ball.y + 0.2) - ball.y), `at ${ball.x.toFixed(2)}`).toBeLessThan(0.05);
       frames++;
       step(16);
@@ -70,20 +71,21 @@ describe('the ship that carries the ball', () => {
   });
 });
 
-it('lays the gangplank on the floor at its mouth, and under the ball up to the ship', () => {
+it.each(DRAWN)('lays the gangplank on the floor at its mouth, and under the ball up to the ship: %s', (level) => {
   const { view } = open();
-  const all = drawn(view).filter((t) => Math.max(t[0], t[3], t[6]) < -1.5 && Math.min(t[2], t[5], t[8]) < 9.5);
+  const all = drawn(view, openScene(level)).filter((t) => Math.max(t[0], t[3], t[6]) < -1.5 && Math.min(t[2], t[5], t[8]) < 9.5);
   const path = curve(table.parts.plank.path, 0.4);
   expect(under(all.filter((t) => t[1] < 0.2), -2.64, 8.8, 0.3)).toBeLessThan(0.08);
   // The planks have a gap between them: one of two places close to each other is on one.
   for (const [x, y, z] of path.slice(1, -1)) expect(Math.min(...[-0.04, 0.04].map((dz) => Math.abs(under(all, x, z + dz, y + 0.12) - y))), `z ${z.toFixed(1)}`).toBeLessThan(0.1);
 });
 
-it('stands the four stakes exactly where the targets are, and lays them down', () => {
+it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays them down: %s', (level) => {
+  const scene = openScene(level);
   const { view, sim, step } = open();
   const ids = ['stake1', 'stake2', 'stake3', 'stake4'] as const;
   const tops = () => {
-    const all = drawn(view).filter((t) => Math.min(t[1], t[4], t[7]) > 0.55 && Math.max(t[1], t[4], t[7]) < 1.1);
+    const all = drawn(view, scene).filter((t) => Math.min(t[1], t[4], t[7]) > 0.55 && Math.max(t[1], t[4], t[7]) < 1.1);
     return ids.map((id) => {
       const [a, b] = table.parts[id].p;
       return [0.18, 0.5, 0.82].every((k) => all.some((t) => Math.hypot(t[0] - a[0] - (b[0] - a[0]) * k, t[2] - a[1] - (b[1] - a[1]) * k) < 0.13));
@@ -98,9 +100,9 @@ it('stands the four stakes exactly where the targets are, and lays them down', (
   expect(tops()).toEqual([true, false, true, true]);
 });
 
-it('draws nothing in the ways of the ball', () => {
+it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   const { view, sim, round } = open(11);
-  const near = onFloor(drawn(view), 0.12, 0.6, 0.4);
+  const near = onFloor(drawn(view, openScene(level)), 0.12, 0.6, 0.4);
   const first = [...sim.on];
   const random = createRandom(5);
   const seen = new Set<string>();
@@ -124,7 +126,7 @@ it('draws nothing in the ways of the ball', () => {
   expect(wrong).toEqual([]);
 });
 
-it('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye', () => {
+it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
   const { view, sim } = open(11);
   // As the camera of view3d.ts sees them: across, up, and one over the distance, that grows towards the eye.
   const [pitch, turned] = [(52 * Math.PI) / 180, 11];
@@ -135,7 +137,7 @@ it('lets the ball be seen wherever it goes: nothing before it, or its picture ne
     return [x * near, (y * Math.cos(pitch) - (z - turned) * Math.sin(pitch)) * near, 1 / (1 / near - lens * nearer)];
   };
   const cells = new Map<string, number[][]>();
-  for (const t of drawn(view)) {
+  for (const t of drawn(view, openScene(level))) {
     const s = [seen(t[0], t[1], t[2]), seen(t[3], t[4], t[5]), seen(t[6], t[7], t[8])];
     const [x0, x1, y0, y1] = [0, 1].flatMap((axis) => [Math.min(...s.map((p) => p[axis])), Math.max(...s.map((p) => p[axis]))]).map(Math.floor);
     if (x1 < -7 || x0 > 7) continue;

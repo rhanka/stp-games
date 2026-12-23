@@ -6,9 +6,10 @@ import type { Color } from '../../../gl/types';
 import type { Mood } from '../../../gl3d/moods';
 import { lensFor } from '../../../gl3d/stage';
 import { soup } from '../../../gl3d/surfaces';
+import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { arcOf, blend, dice, dim, hex, lerp, Painter, type Pen, plankRamp, RAD, times, TURN, veils, wireRail } from '../kit';
+import { arcOf, blend, type Cut, cutOf, dice, dim, hex, lerp, Painter, type Pen, plankRamp, RAD, times, TURN, VEIL, wireRail } from '../kit';
 import { arch, ENDED, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -49,13 +50,16 @@ const HINGE = 1.9;
 
 // ---------------------------------------------------------------------------------------------------------------- sky, sea, beach
 
-/** Rows of a net over a height: one mesh, with its own light. */
-function field(xs: readonly number[], zs: readonly number[], height: (x: number, z: number) => number, keeps: (x: number, z: number) => boolean) {
+/** Rows of a net over a height: one mesh, with its own light. `fit` moves a place that must not stay where it is. */
+function field(
+  xs: readonly number[], zs: readonly number[], height: (x: number, z: number) => number, keeps: (x: number, z: number) => boolean, fit = (x: number, z: number): Place => [x, z],
+) {
   const points: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
   const e = 0.05;
-  for (const z of zs) for (const x of xs) {
+  for (const row of zs) for (const column of xs) {
+    const [x, z] = fit(column, row);
     points.push(x, height(x, z), z);
     const [a, b] = [(height(x - e, z) - height(x + e, z)) / (2 * e), (height(x, z - e) - height(x, z + e)) / (2 * e)];
     const length = Math.hypot(a, 1, b);
@@ -94,69 +98,84 @@ const CLOUDS = [
 /** Bands that give their own light, on an upright sheet. */
 function sky(w: Pen) {
   const steps = [[0, 'ffd9a0'], [0.18, 'f6a86f'], [0.45, 'd9809a'], [0.8, '5b6bb8'], [1.3, '2f4a94'], [3, '1b2f6e']].map(([t, c]) => [t, hex(c as string)] as [number, Color]);
-  const p = new Painter();
-  const rows = times(201, (i) => (i / 200) ** 1.4 * 3.2 - 0.02);
-  for (let i = 0; i < 200; i++) {
+  const p = new Painter(w.cut);
+  const bands = w.cut ? 64 : 200;
+  const rows = times(bands + 1, (i) => (i / bands) ** 1.4 * 3.2 - 0.02);
+  for (let i = 0; i < bands; i++) {
     const t = (rows[i] + rows[i + 1]) / 2;
     const at = Math.max(0, steps.findLastIndex(([from]) => from <= t));
     const [[from, a], [to, b]] = [steps[at], steps[Math.min(steps.length - 1, at + 1)]];
     const [low, high] = [-skyAt(rows[i]), -skyAt(rows[i + 1]) - 0.02];
     p.fill([[-70, low], [70, low], [70, high], [-70, high]], blend(a, b, to > from ? smooth((t - from) / (to - from)) : 0));
   }
-  w.at(0, 0, FAR, () => p.draw(w, 'matte', 0.0002, 0.72), 0, Math.PI / 2);
-  w.use('matte', 'ffe2b4', 0, 1.1);
+  w.at(0, 0, FAR, () => (w.cut > 1 ? p.draw(w, 'matte', 0.0002, 0, true) : p.draw(w, 'matte', 0.0002, 0.72)), 0, Math.PI / 2);
+  w.use('matte', 'ffe2b4', 0, w.cut > 1 ? 3 : 1.1);
   w.at(SUN.x, SUN.y, FAR + 1, () => w.scaled(0.84, 1.3, 0.01, () => w.lump(0, 0, 0, 1, 1, 32, 0)));
 }
 
-/** All of them in one mesh, on an upright sheet: thin veils on each other, more of them in the middle. */
-const clouds = () => {
+/** All of them in one mesh, on an upright sheet: thin veils on each other, more of them in the middle. Fewer and thicker ones on a weak device. */
+const clouds = (cut: Cut) => {
+  const sides = [32, 20, 14][cut];
   const points: number[] = [];
   const indices: number[] = [];
   for (const [x, t, wide, tall, strength] of CLOUDS) {
     const [y, high] = [skyAt(t), skyAt(t + tall) - skyAt(t)];
-    const veils = Math.round(strength * 16);
+    const veils = Math.max(1, Math.round((strength * 16) / THICK[cut]));
     for (let k = 0; k < veils; k++) {
       const size = Math.sqrt(1 - ((k + 0.5) / veils) ** 1.4);
       const first = points.length / 3;
-      for (let i = 0; i < 32; i++) {
-        const a = (i * TURN) / 32;
+      for (let i = 0; i < sides; i++) {
+        const a = (i * TURN) / sides;
         const along = x + Math.cos(a) * wide * size;
         points.push(along, y + Math.sin(a) * high * size + 0.24 * high * Math.sin(along * 1.7 + x), 0);
         if (i > 1) indices.push(first, first + i - 1, first + i);
       }
     }
   }
-  return soup(points, points.map((_, i) => (i % 3 === 2 ? 1 : 0)), indices);
+  // Without the lights, they take the light of a floor, as the sky does.
+  return soup(points, points.map((_, i) => (i % 3 === (cut > 1 ? 1 : 2) ? 1 : 0)), indices);
 };
+
+const THICK = [1, 2, 4] as const;
+/** Made once for every round, when the first one shows them. */
+const CLOUD: Mesh[] = [];
 
 function sea(w: Pen) {
   const height = (x: number, z: number) => SEA(z) + 0.05 * Math.sin(x * 1.7 + z * 2.3) + 0.035 * Math.sin(x * 3.1 - z * 1.9 + 1);
   const [near, far] = [hex('1f8f96'), hex('2a5f9c')];
-  const rows = between(4.5, -7, 26);
+  const rows = between(4.5, -7, [26, 16, 10][w.cut]);
   for (let j = 0; j + 2 < rows.length; j += 2) {
     w.use('water', blend(near, far, Math.min(1, Math.max(0, (-rows[j + 1] - 0.5) / 4))), 1);
-    w.mesh(field(across(50), rows.slice(j, j + 3), height, (x, z) => Math.hypot(x, z - 5) > 5.42));
+    const wide = across([50, 24, 14][w.cut]);
+    const some = rows.slice(j, j + 3);
+    // With large squares, those that the frame cuts are drawn back to it.
+    w.mesh(w.cut ? field(wide, some, height, (x, z) => Math.hypot(x, z - 5) > 4.6, (x, z) => {
+      const k = Math.max(1, 5.3 / Math.hypot(x, z - 5));
+      return [x * k, 5 + (z - 5) * k];
+    }) : field(wide, some, height, (x, z) => Math.hypot(x, z - 5) > 5.42));
   }
   // Crests.
   const chance = dice(4);
   w.use('matte', hex('f2f7ee'));
-  for (let i = 0; i < 110; i++) {
+  if (!w.cut) for (let i = 0; i < 110; i++) {
     const [x, z] = [chance(-17, 17), chance(-4.6, 3.6)];
     if (Math.hypot(x, z - 5) > 5.85) w.box(x, height(x, z) + 0.012, z, chance(0.15, 0.55), 0.02, 0.045, 0.009);
   }
-  const foam = arcOf([0, 5], 5.72, 12, 168, 64).map(([x, z], i): Vec3 => [x, SEA(z) + 0.05 + 0.02 * Math.sin(i * 1.3), z]);
+  const foam = arcOf([0, 5], 5.72, 12, 168, w.few(64)).map(([x, z], i): Vec3 => [x, SEA(z) + 0.05 + 0.02 * Math.sin(i * 1.3), z]);
   w.tube(foam, (t) => 0.05 + 0.025 * Math.sin(t * 60), 5);
 }
 
 function beach(w: Pen) {
   const height = (x: number, z: number) => -0.12 + 0.05 * Math.sin(x * 1.1 + z * 0.7) + 0.04 * Math.sin(z * 1.9 - x) - 0.65 * Math.max(0, (4.3 - z) / 1.6);
-  const outside = (x: number, z: number) => Math.abs(x) > 5 || z < 5 || z > 21.8;
+  const outside = (x: number, z: number) => w.cut > 0 || Math.abs(x) > 5 || z < 5 || z > 21.8; // large squares go on under the floor
   w.use('earth', hex('b98f5a'), 2);
-  w.mesh(field(across(40), between(4.3, 2.5, 4), height, outside));
+  const wide = across([40, 20, 12][w.cut]);
+  w.mesh(field(wide, between(4.3, 2.5, 4), height, outside));
   w.use('earth', hex('ecca8e'), 2);
-  w.mesh(field(across(40), between(32, 4.3, 42), height, outside));
+  w.mesh(field(wide, between(32, 4.3, [42, 24, 14][w.cut]), height, outside));
   w.use('matte', hex('fbfaf0'));
-  for (const s of [-1, 1]) w.tube(times(60, (i): Vec3 => [s * (5.6 + i * 0.26), 0, 4.05 + 0.18 * Math.sin(i * 0.9 + s) + 0.02 * i]), (t) => 0.06 + 0.02 * Math.sin(t * 40), 5);
+  for (const s of [-1, 1]) w.tube(w.thin(times(60, (i): Vec3 => [s * (5.6 + i * 0.26), 0, 4.05 + 0.18 * Math.sin(i * 0.9 + s) + 0.02 * i])), (t) => 0.06 + 0.02 * Math.sin(t * 40), 5);
+  if (w.cut) return; // all the rest stands outside the frame
 
   const chance = dice(31);
   for (let i = 0; i < 70; i++) {
@@ -212,6 +231,7 @@ function chart(p: Painter) {
     });
   };
   const inside = (places: Place[]) => places.map(([x, z]): Place => [Math.max(-4.96, Math.min(4.96, x)), z]);
+  const least = p.cut > 1;
   p.fill([...arcOf([0, 5], 5, 180, 0, 44), [5, 21.4], [-5, 21.4]], WASH, [0, 8]);
   // Lines of the winds, from the rose.
   const wind = soft(WASH, INK, 0.2);
@@ -222,13 +242,15 @@ function chart(p: Painter) {
   }
   for (let i = 5; i > 0; i--) p.fill(inside(coast(i)), soft(WASH, LAND, 0.1 + (5 - i) * 0.09), CROSS);
   const line = soft(LAND, SEA_INK, 0.45);
-  for (let k = 3; k > 0; k--) p.path(inside(coast(k * 1.1)), 0.035, soft(line, INK, 0.5 - k * 0.1), true, [7 - k, 2 + k]);
+  // The land needs more room than one layer above the shore: its long triangles would mix with those under it.
+  if (least) p.rise(3);
+  else for (let k = 3; k > 0; k--) p.path(inside(coast(k * 1.1)), 0.035, soft(line, INK, 0.5 - k * 0.1), true, [7 - k, 2 + k]);
   p.fill(coast(0), LAND, CROSS);
   p.path(coast(0), 0.075, soft(LAND, INK, 0.75), true);
   // Waves.
   const chance = dice(12);
   const wave = soft(WASH, INK, 0.42);
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < (least ? 0 : 60); i++) {
     const [x, z] = [chance(-4.6, 4.1), chance(2, 21)];
     if (Math.hypot((x + 0.4) / 4.6, (z - 8.6) / 7) < 1.05 || Math.hypot(x + 0.4, z - 16.4) < 1.5) continue;
     p.path(times(7, (k): Place => [x + k * 0.07, z - Math.abs(Math.sin(k * 1.05)) * 0.07]), 0.028, wave);
@@ -326,7 +348,7 @@ function hill(w: Pen) {
     w.use(material, color, seed);
     w.at(x, y, z, () => w.scaled(wide, high, wide, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < w.few(26); i++) {
     const [a, d] = [chance(0, TURN), chance(0.6, 1.18)];
     w.use('leaf', blend(hex('6f8f35'), hex('9db84a'), chance()), i);
     w.at(x + Math.cos(a) * d, d > 0.95 ? chance(0.35, 0.8) : chance(0.95, 1.5), z + Math.sin(a) * d, () => w.scaled(1, 0.6, 1, () => w.lump(0, 0, 0, chance(0.08, 0.2), i + 60, 8, 0.3)));
@@ -344,7 +366,7 @@ function hill(w: Pen) {
 }
 function gold(w: Pen) {
   const chance = dice(3);
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < w.few(48); i++) {
     const [a, d] = [chance(0, TURN), Math.sqrt(chance()) * 0.46];
     w.use('brass', i % 7 ? GOLD : hex('e9eef2'), i);
     w.at(Math.cos(a) * d, 0.04 + 0.3 * Math.max(0, 1 - d / 0.46) + chance(0, 0.05), Math.sin(a) * d * 0.55, () => coin(w), 0, chance(-0.6, 0.6), chance(-0.6, 0.6));
@@ -364,7 +386,7 @@ function pier(w: Pen, from: number, to: number) {
   });
   for (const y of [0.2, 0.42]) {
     w.use('varnish', '8a5a34', y * 9);
-    w.tube(places.map(([x, z]) => [x, y, z]), 0.05);
+    w.tube(w.thin(places).map(([x, z]) => [x, y, z]), 0.05);
   }
 }
 
@@ -389,7 +411,7 @@ function hull(w: Pen) {
       w.sheet((u, v) => side(2 * u - 1, lerp(from, to, way > 0 ? v : 1 - v), way), 18, to - from > 0.3 ? 2 : 1);
     }
     w.use('varnish', '8a5a34', 2);
-    w.tube(times(19, (i) => side(-1 + i / 9, 1.015, way)), 0.042, 5);
+    w.tube(w.thin(times(19, (i) => side(-1 + i / 9, 1.015, way)), 8), 0.042, 5);
   }
   w.use('varnish', '3b2418', 9);
   w.sheet((u, v) => side(-1, v, 1 - 2 * u), 2, 3);
@@ -443,7 +465,7 @@ function sails(w: Pen) {
     w.use('sail', 'f4e6c4', seed);
     w.sheet(at2, 9, 7);
     w.use('fur', 'c9b48a', 2);
-    for (const v of [0.33, 0.62]) w.tube(times(8, (i) => {
+    if (!w.cut) for (const v of [0.33, 0.62]) w.tube(times(8, (i) => {
       const [x, y, z] = at2(i / 7, v);
       return [x, y, z + 0.02];
     }), 0.014, 4);
@@ -586,7 +608,7 @@ const gull = (w: Pen) => {
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
-const PINK: Color = [1, 0.85, 0.77, 0.085];
+const PINK = THICK.map((k): Color => [1, 0.85, 0.77, 0.085 * k]);
 const GLOW: Color = [1, 0.62, 0.28, 0.55];
 const HAZE: Color = [1, 0.6, 0.3, 0.32];
 /** Of the cave: its strength grows. */
@@ -597,7 +619,6 @@ const FOAM: Color = [0.85, 0.95, 0.95, 0.5];
 
 export function treasureIsland(world: World): Scenery {
   const { byId } = world;
-  const [veil, shine] = [clouds(), veils()];
   const path = curve(byId.plank.def.path!, 0.3);
   const hinge = path.findIndex(([, , z]) => z < HINGE);
   const [flat, flap] = [path.slice(0, hinge + 1), path.slice(hinge)];
@@ -623,7 +644,7 @@ export function treasureIsland(world: World): Scenery {
       w.scaled(0.4, 0.56, 0.12, () => w.lump(0, 0, 0, 1, 1, 14, 0));
     }),
     rose: model('rose', (w) => {
-      const p = new Painter();
+      const p = new Painter(w.cut);
       rose(p);
       p.draw(w, 'satin', 0.0003);
     }),
@@ -682,7 +703,8 @@ export function treasureIsland(world: World): Scenery {
       r.push();
       r.material('matte');
       r.glow(0.7);
-      r.mesh(veil, 0, 0, FAR + 0.6, PINK);
+      const cut = cutOf(r.level);
+      r.mesh((CLOUD[cut] ??= clouds(cut)), 0, 0, FAR + 0.6, PINK[cut]);
       r.pop();
       r.halo(SUN.x, SUN.y, FAR + 1.1, 9, GLOW);
       r.halo(SUN.x, SUN.y, FAR + 1.1, 26, HAZE);
@@ -802,7 +824,7 @@ export function treasureIsland(world: World): Scenery {
       r.scale(0.64, 1, 0.98);
       r.material('matte');
       r.glow(0.8);
-      r.mesh(shine, 0, 0, 0, GATE);
+      r.mesh(VEIL, 0, 0, 0, GATE);
       r.pop();
       const flight = since(view, 1);
       if (flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {

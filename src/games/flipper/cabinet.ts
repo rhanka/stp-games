@@ -21,7 +21,7 @@ const GLASS: Color = [0.56, 0.81, 0.85, 0.4];
 /** Everything of the machine that never moves. */
 function cabinet(w: Pen, { table }: World, { colors, floor }: Scenery): void {
   const { wood, brass } = colors;
-  const paint = new Painter();
+  const paint = new Painter(w.cut);
   floor(paint);
   paint.draw(w, 'satin');
   frame(w, wood, brass);
@@ -109,7 +109,10 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   }, 0, Math.PI / 2));
   const coil = model('coil', (w) => {
     w.use('steel', hex('c9ced6'), 1);
-    w.tube(times(66, (i) => [Math.cos(i * 0.72) * 0.17, Math.sin(i * 0.72) * 0.17, 0.08 + i * 0.0137]), 0.028, 5);
+    // Rounder than the rest at the lowest levels: with four corners in a turn, a spring would be a box.
+    const steps = w.cut ? 45 : 65;
+    const step = 65 / steps;
+    w.tube(times(steps + 1, (i) => [Math.cos(i * step * 0.72) * 0.17, Math.sin(i * step * 0.72) * 0.17, 0.08 + i * step * 0.0137]), 0.028, 5);
   });
 
   return {

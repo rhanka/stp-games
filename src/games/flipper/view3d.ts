@@ -8,7 +8,7 @@ import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { createMachine, porthole } from './cabinet';
-import { arcOf, dim, hex, Pen, RAD, veils } from './kit';
+import { arcOf, type Cut, cutOf, dim, fewer, hex, Pen, RAD, VEIL } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball } from './physics';
@@ -33,6 +33,8 @@ const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
 const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
+/** Made once for every round. Rounder than the rest at the lowest levels: it is what the player follows. */
+const BALLS = ([0, 1, 2] as const).map((cut) => lathe(arcOf([0, 0], 1, -90, 90, [18, 12, 8][cut]).map(([x, z]) => [Math.max(0, x), -z] as const), fewer(28, cut, 16)));
 /** Units towards the eye: more than there is of leaves and planks over any ball. */
 const NEARER = 6;
 
@@ -145,8 +147,9 @@ export function createView3D(round: Round): View3D {
     return camera;
   }
 
-  // Models: made at the first frame in 3D.
-  const make = () => {
+  // Models: made at the first frame in 3D. The device can go down one level or two in its first seconds: the picture loses its lights in that very
+  // frame, and that is where the lighter drawing comes. It never changes at another time.
+  const make = (cut: Cut) => {
     const machine = createMachine(world, sim.flippers, scene);
     const lamps = createLamps(world, round, scene.colors.brass);
     const still = (inner: Renderer3D) => {
@@ -154,7 +157,7 @@ export function createView3D(round: Round): View3D {
       machine.still(w);
       lamps.still(w);
     };
-    return { machine, lamps, still, icon: porthole(scene, view), ball: lathe(arcOf([0, 0], 1, -90, 90, 18).map(([x, z]) => [Math.max(0, x), -z] as const), 28), veil: veils() };
+    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut] };
   };
   let made: ReturnType<typeof make> | null = null;
 
@@ -254,10 +257,14 @@ export function createView3D(round: Round): View3D {
     },
     render(r, pull) {
       calm = r.reducedMotion;
-      made ??= make();
-      if (!look || lookFor !== r.theme) {
+      const cut = cutOf(r.level);
+      const again = made?.cut !== cut;
+      if (!made || again) made = make(cut);
+      if (!look || again || lookFor !== r.theme) {
         lookFor = r.theme;
         look = {
+          // Every name of a model belongs to one table, one level of play and one cut.
+          set: `${table.id} ${world.levelName} ${cut}`,
           mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
           lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
         };
@@ -268,7 +275,7 @@ export function createView3D(round: Round): View3D {
       view.told = calm && told >= 0 ? ENDED : told;
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
-      r.still(`table ${table.id}`, bake, made.still);
+      r.still('table', bake, made.still);
       made.machine.draw(r, view, pull ?? 0);
       made.icon(r);
       made.lamps.draw(r, view, calm, lost);
@@ -289,7 +296,7 @@ export function createView3D(round: Round): View3D {
         r.scale(0.62 - 0.045 * i);
         r.material('matte');
         r.glow(0.6);
-        r.mesh(made.veil, 0, 0, 0, glint);
+        r.mesh(VEIL, 0, 0, 0, glint);
         r.pop();
       }
       r.push();

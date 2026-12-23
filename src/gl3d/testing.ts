@@ -5,6 +5,7 @@ import type { Color, Theme } from '../gl/types';
 import type { Shape } from './geometry';
 import { type Batch, INSTANCE_FLOATS, type Model, Scene, type SceneStats, trianglesOf } from './scene';
 import { type Material, MATERIALS } from './materials';
+import type { Level } from './quality';
 import type { Renderer3D, Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
@@ -30,6 +31,8 @@ export interface RecordingRenderer3DInit {
   height?: number;
   reducedMotion?: boolean;
   theme?: Theme;
+  /** What the device can afford. Default: `high`. */
+  level?: Level;
 }
 
 type Rows = ArrayLike<number>;
@@ -59,8 +62,8 @@ export class RecordingRenderer3D extends Scene {
   /** What each model is made of. */
   private readonly made = new Map<Model, readonly Batch[]>();
 
-  constructor({ width = 360, height = 480, reducedMotion = false, theme = testTheme }: RecordingRenderer3DInit = {}) {
-    super({ view: { width, height }, theme, reducedMotion });
+  constructor({ width = 360, height = 480, reducedMotion = false, theme = testTheme, level }: RecordingRenderer3DInit = {}) {
+    super({ view: { width, height }, theme, reducedMotion, level });
   }
 
   /** Runs `render3d` for one new frame, then checks that it chose a camera and closed its groups. */
