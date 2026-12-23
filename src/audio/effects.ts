@@ -114,6 +114,28 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addGlide(out, 420, 840, 0.05, 0.35, 0.14, 0.2);
     }),
   },
+  // A steam engine, far away: two short blows of the same three notes, that rise a little as the steam comes, in a breath of air.
+  whistle: {
+    level: 0.2,
+    tuned: true,
+    make: sound(1.1, (out) => {
+      for (const [from, decay] of [[0, 0.35], [0.24, 0.9]]) {
+        [72, 76, 79].forEach((pitch) => addGlide(out, frequencyOf(pitch - 0.7), frequencyOf(pitch), 0.03, 0.5, decay, from));
+        addNoise(out, { level: 0.22, decay, low: 900, high: 3200, attack: 0.03, from });
+      }
+      addRoom(out, 0.25, 0.5);
+    }),
+  },
+  // A bell of bronze, struck once with a soft hammer.
+  bell: {
+    level: 0.28,
+    tuned: true,
+    make: sound(1.4, (out) => {
+      chime(out, 60, 1, 1.3);
+      chime(out, 67, 0.35, 0.9);
+      addRoom(out, 0.2, 0.6);
+    }),
+  },
   // Two notes that come home: the round is over, and that is all it says.
   end: {
     level: 0.34,
