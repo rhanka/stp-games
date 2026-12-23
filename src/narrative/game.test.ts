@@ -115,11 +115,41 @@ it('says the price of a thing in the hand, then makes every wrong answer past th
   expect(shown()).toContain('Plus de pénalité ici');
   await wrong();
   expect(shown()).toContain('Encore 20 s');
-  for (let i = 0; i < 60 * 21; i++) session.tick(1 / 60);
+  const heard = () => untied(all('p').find((one) => one.getAttribute('role') === 'status' && one.getAttribute('class') === 'visually-hidden')!.textContent);
+  expect(heard()).toBe('Encore 20 s');
+  // The page loaded again: the wait is still there, and so is every answer already tried.
+  const position = JSON.parse(game.saves!.value);
+  expect(position).toMatchObject({ pause: 20, tried: [expect.stringMatching(/^code:answer:/)] });
+  const again = createSession(module);
+  again.start({}, game.saves!.value);
+  const state = again.state.peek() as unknown as { game: typeof game & { table: Table } };
+  expect(state.game.table.pause.peek()).toBe(20);
+  for (let i = 0; i < 60 * 12; i++) session.tick(1 / 60);
   await settle();
-  expect(shown()).toContain('Essayer');
+  expect(heard()).toBe('Encore 10 s'); // not one sentence a second
+  for (let i = 0; i < 60 * 9; i++) session.tick(1 / 60);
+  await settle();
+  expect(heard()).toBe('Essayer');
 });
 
+
+it('tells a search in words when its picture cannot come, and goes on', async () => {
+  let asked = 0;
+  const made = { ...module, later: async () => { asked++; throw new Error('offline'); } };
+  await open({}, undefined, made as unknown as GameModule);
+  await press(name('sortir'));
+  await press('La cour');
+  await press(name('mur'));
+  const { alt } = SAMPLE.play!.moves!.mur as { alt: { fr: string } };
+  expect(shown()).toContain('n’a pas pu arriver');
+  expect(shown()).toContain(alt.fr);
+  const before = asked;
+  await press('Essayer');
+  expect(asked).toBe(before + 1);
+  await press('Continuer');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+  expect(all('button').some((one) => untied(one.textContent) === 'Essayer')).toBe(false);
+});
 
 it('shows the price of a hint before it, and each rung alone', async () => {
   await open();

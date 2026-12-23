@@ -7,7 +7,7 @@ import type { Answer, Paragraph, Scenario, Step } from './format';
 import { type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
 import { drawDark, fieldIn, type Frame, frameIn, type Picture, type Seen, VIEW, WHOLE } from './picture';
-import { act, begin, faultOf, fromPosition, type Offer, offers, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
+import { act, begin, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
 export interface Title {
@@ -86,11 +86,6 @@ export interface Table {
   finish(): void;
 }
 
-/**
- * A wrong answer that costs no minute, because the step has reached its limit or because a clue is missing, makes the player wait a little: to try
- * every combination takes longer than to look. The first tries without all the clues are free of that too.
- */
-const PATIENCE = { seconds: 20, freeTries: 3 };
 const LIGHT = 34;
 /** Seconds between two saved times, when nothing else is saved. */
 const SAVE_EVERY = 5;
@@ -106,8 +101,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const hand = signal<string | null>(null);
   const light = signal({ x: VIEW.width / 2, y: 118 });
   const found = signal<readonly number[]>([]);
-  const pause = signal(0);
-  const tries = new Map<string, Set<string>>(); // different wrong answers that have cost nothing, by step
+  const pause = signal(play.peek().pause);
   const pictures = { ...title.pictures };
   const later = signal<false | 'coming' | 'failed'>(false);
   const bring = async () => {
@@ -136,7 +130,6 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   let unsaved = 0; // seconds that `play` does not know yet
   let time = 0;
   let sinceSave = 0;
-  let waited = 0; // what is left of `pause`, to the frame
   const sound = ctx.sound ?? (() => {});
 
   const now = () => wait(play.peek(), unsaved);
@@ -220,14 +213,16 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     answer(step, answer) {
       if (pause.peek() > 0) return;
       const fault = faultOf(step, answer);
-      const free = tries.get(step.id) ?? new Set();
-      tries.set(step.id, free);
-      const isNew = !free.has(fault) && !play.peek().faults.includes(fault);
+      const { faults, tried } = play.peek();
+      const isNew = !tried.includes(fault) && !faults.includes(fault);
       const { kind, penalty } = change({ type: 'answer', step: step.id, answer });
       if (kind === 'wrong') {
         if (!isNew || penalty > 0 || !play.peek().timed) return;
-        free.add(fault);
-        if (ready(play.peek(), step) || free.size > PATIENCE.freeTries) pause.value = waited = PATIENCE.seconds;
+        const all = [...tried, fault];
+        const waits = ready(play.peek(), step) || all.filter((one) => one.startsWith(`${step.id}:`)).length > PATIENCE.freeTries;
+        pause.value = waits ? PATIENCE.seconds : 0;
+        play.value = { ...play.peek(), tried: all, pause: pause.peek() };
+        save(play.peek()); // a page that is loaded again does not shorten the wait
         return;
       }
       sheet.value = null;
@@ -322,15 +317,12 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     update(dt) {
       time += dt;
       if (ended.peek()) return;
-      if (pause.peek() > 0) {
-        waited -= dt;
-        if (Math.ceil(waited) < pause.peek()) pause.value = Math.max(0, Math.ceil(waited));
-      }
       unsaved += dt;
       sinceSave += dt;
-      showTime(now());
-      if (sinceSave < SAVE_EVERY) return;
       const next = now();
+      showTime(next);
+      pause.value = Math.ceil(next.pause);
+      if (sinceSave < SAVE_EVERY) return;
       play.value = next;
       save(next);
     },
