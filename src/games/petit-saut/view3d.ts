@@ -275,7 +275,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
   /** Row at the target of the camera of an upright box: how far things are drawn, and with which details, never depends on the box. */
   const middleRow = () => nearer - camera.target[2];
-  const firstRow = () => Math.floor(middleRow()) - (filled() ? NEAR.behind : ROWS_BEHIND);
+  const firstRow = () => Math.floor(middleRow() - (filled() ? NEAR.behind : ROWS_BEHIND));
   const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (filled() ? NEAR.ahead : cubes ? LONG_AHEAD : ROWS_AHEAD) + (filled() ? 2 : 1) * HIGH.rows * heightNow()));
 
   const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
