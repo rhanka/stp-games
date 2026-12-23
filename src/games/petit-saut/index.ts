@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
@@ -111,12 +112,13 @@ function create(ctx: GameContext): GameInstance {
     if (at === told || news > 0 || world.flight || world.giant) return;
     told = at;
     const { idea, also } = outline.chapters[at];
-    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
+    help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
   };
 
   const counter = createCounter();
   const status = signal(describe());
-  const hint = signal(chooser ? texts.chooseHint : giants ? texts.giantHint : texts.hint);
+  const help = signal<Words>(chooser ? texts.chooseHint : giants ? texts.giantHint : texts.hint);
+  const hint = computed(() => worded(help.value));
   /** The card of the camp says what the status says. */
   const written = signal(chooser !== null);
   const best = signal(0);
@@ -151,7 +153,7 @@ function create(ctx: GameContext): GameInstance {
     for (const reward of rewards) opened.push(nameOf(texts, reward));
     const told = [...rewards.map((reward) => texts.rewardOpen(nameOf(texts, reward))), ...missions.map(({ id }) => texts.missionDone(texts.missions[id]))];
     if (told.length === 0 || world.end) return;
-    hint.value = told[0];
+    help.value = told[0];
     news = NEWS_TIME;
   }
 
@@ -189,7 +191,7 @@ function create(ctx: GameContext): GameInstance {
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
     ({ hero, hat, trail } = current);
-    hint.value = chooser?.hint ?? (giants ? texts.giantHint : texts.hint);
+    help.value = chooser?.hint ?? (giants ? texts.giantHint : texts.hint);
     status.value = describe();
     written.value = open;
   }
@@ -201,7 +203,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     status.value = describe();
-    hint.value = chooser!.hint;
+    help.value = chooser!.hint;
   }
 
   function hop(direction: Direction): void {
@@ -282,11 +284,11 @@ function create(ctx: GameContext): GameInstance {
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
     if (world.tally.flights !== flights) {
-      hint.value = texts.kite;
+      help.value = texts.kite;
       news = NEWS_TIME;
     }
     if (world.tally.giants !== grown) {
-      hint.value = texts.seed;
+      help.value = texts.seed;
       news = NEWS_TIME;
     }
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));

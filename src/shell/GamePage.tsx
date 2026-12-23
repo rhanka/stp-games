@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
+import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
+import { rulesFor } from '../core/words';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -10,6 +12,8 @@ import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
 import { TimeLeft } from './limits/TimeText';
+import { ChosenPart } from './loading/ChosenPart';
+import { openings } from './loading/opening';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
@@ -36,6 +40,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
+  /** The part that these options need. The round starts once it is there. */
+  const part = partOf(module, options);
+  const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
+  const start = () => {
+    if (isReady) session.start(options);
+  };
 
   const formElement = useRef<HTMLFormElement>(null);
   const given = useRef(takeFocus);
@@ -76,7 +86,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
-          else session.start(options);
+          else start();
         }}
         onLeave={() => setHelp(false)}
       />
@@ -124,7 +134,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         ref={formElement}
         onSubmit={(event) => {
           event.preventDefault();
-          session.start(options);
+          start();
         }}
       >
         <StartScene
@@ -136,6 +146,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             <>
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
+              {part !== undefined && <ChosenPart id={meta.id} value={part} />}
               <TimeLeft meta={played} />
             </>
           )}
@@ -164,14 +175,14 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
             </button>
           )}
-          <button type="submit" class="g-play"><Icon name="play" />{texts.play}</button>
+          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{texts.play}</button>
         </div>
       </form>
       <div class="g-panel g-about-game">
         <p class="g-summary">{meta.summary}</p>
         <GameTags meta={meta} />
         <h2>{texts.rules}</h2>
-        <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

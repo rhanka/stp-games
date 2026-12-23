@@ -214,6 +214,22 @@ button.g-capsule {
   align-content: end;
 }
 
+/* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
+.stage-hands .stage-message {
+  align-content: start;
+}
+
+/* The button of the view is beside it on a phone: two lines still hold the longest message. */
+.stage-hands .stage-message .g-long,
+.stage-hands .stage-message .g-more {
+  padding-inline: .5rem;
+  font-size: .875rem;
+}
+
+.stage-hands .stage-message .g-more {
+  padding-inline: 0;
+}
+
 .stage-message > .view-news:empty {
   display: none;
 }
@@ -241,11 +257,6 @@ button.g-capsule {
 .g-toast .g-more {
   color: var(--st-semantic-game-ivory-textSoft);
   font: 400 .9375rem/1.125rem var(--st-font-sans);
-}
-
-/* The sentence, then its help, in one run of text: it takes no third line. */
-.g-toast > p:not(:only-child) {
-  display: inline;
 }
 
 /* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
@@ -293,6 +304,14 @@ button.g-capsule {
 
 .stage-column .view-switch {
   margin-left: 0;
+}
+
+/* Alone in a corner, one over the other: as narrow as a round button, to leave the top of the scene in sight. */
+.stage-column .view-alone .view-switch {
+  flex-direction: column;
+  gap: .125rem;
+  width: 3rem;
+  height: 4.5rem;
 }
 
 .view-switch > span {

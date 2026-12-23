@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
+import { inputKind } from '../../core/words';
 import { advance, darkTestTheme, createRecordingRenderer, createTestContext, HELP_LIMIT, press, tap, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { PAGES } from './chooser';
@@ -214,6 +215,27 @@ describe('the camp', () => {
     expect(game.written!.value).toBe(false);
   });
 
+  describe('its helps', () => {
+    afterEach(() => void (inputKind.value = 'mouse'));
+
+    it('names no key to a finger, on any page, and names them once one is pressed', () => {
+      const key = /Entrée|Gauche, droite|Bas :|[Ff]lèche|clavier/;
+      inputKind.value = 'touch';
+      const game = create();
+      for (const page of PAGES) {
+        for (const text of [game.hint!.value, ...flat(game).texts()]) expect(text, page).not.toMatch(key);
+        press(game, 'down');
+      }
+      expect(game.hint!.value).toBe(fr.chooseHint[0]);
+      inputKind.value = 'keys';
+      expect(game.hint!.value).toBe(fr.chooseHint[1]);
+      press(game, 'primary');
+      expect(game.hint!.value).toBe(fr.hint[1]);
+      inputKind.value = 'touch';
+      expect(game.hint!.value).toBe(fr.hint[0]);
+    });
+  });
+
   it('is made of the pieces of the theme, by day and in the evening: no blue, no white card, one button of brass', () => {
     openSteps(12);
     for (const theme of [testTheme, darkTestTheme]) {
@@ -343,7 +365,7 @@ describe('the camp', () => {
       for (const page of PAGES) expect(measureText(texts.pages[page], 13.5, { weight: 'bold' }), page).toBeLessThan(VIEW.width / PAGES.length - 6);
       for (const text of [texts.take, texts.locked]) expect(measureText(text, 25, { weight: 'title' })).toBeLessThan(TAKE.width - 28);
       expect(measureText(texts.choose, 19, { weight: 'label' })).toBeLessThan(CHOOSE.width - 56);
-      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint]) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
+      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint].flat()) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
     }
   });
 });

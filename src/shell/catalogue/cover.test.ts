@@ -2,9 +2,8 @@ import { signal } from '@preact/signals';
 import { expect, it, vi } from 'vitest';
 import type { GameContext, GameCover, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createRecordingRenderer } from '../../core/testing';
+import { modules as games } from '../build/modules';
 import { prepareCover } from './cover';
-
-const games = import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true });
 
 /** Counts what it receives; the round ends at the given number of inputs. */
 function setup(cover: GameCover | undefined, endsAt = Infinity) {

@@ -8,8 +8,8 @@ import type { Material } from '../gl3d/materials';
 import { backdropOf, moodOf, shade } from '../gl3d/moods';
 import { WOODS } from '../gl3d/places/table';
 import { RecordingRenderer3D } from '../gl3d/testing';
+import { modules } from './build/modules';
 
-const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 const solid = Object.values(modules).filter(({ meta, create }) =>
   create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
 
@@ -28,10 +28,12 @@ const plain = solid.filter((module) => !inRoom.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
 it('has a room for the boards, and leaves the other games as they were', () => {
-  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
+  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs', 'flipper']);
 });
 
-describe.each(named(inRoom))('%s, in its room', (_, module) => {
+/** The pinball has its own hour and no text: view3d.test.ts measures its ball. */
+const boards = inRoom.filter(({ meta }) => meta.id !== 'flipper');
+describe.each(named(boards))('%s, in its room', (_, module) => {
   describe.each([['light', testTheme], ['dark', darkTestTheme]])('%s theme', (_theme, theme) => {
     const game = () => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } }));
     const mood = () => moodOf(new RecordingRenderer3D({ ...module.meta.view, theme }).record(game()).look);

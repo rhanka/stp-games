@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { signal } from '@preact/signals';
-import { createRoundMessage, READ, READ_LONG, toldBy } from './message';
+import { createRoundMessage, LINE, READ, READ_LONG, toldBy } from './message';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -78,6 +78,29 @@ it('leaves to the scene what the scene writes itself, and shows the sentence aga
   expect(toldBy({ status: game.status }).status).toBe('Tortue : prête à sauter.');
 });
 
+it('leaves to the capsule the step of a round, and shows only what is under it', () => {
+  const chapter = signal({ name: 'Le fortin', count: '2/4' });
+  const game = { status: signal('Le fortin : trois cibles.'), hint: signal('Vise la porte.'), chapter };
+  expect(toldBy(game)).toEqual({ status: '', hint: 'Vise la porte.', turn: undefined });
+  game.status.value = 'Balle sauvée !';
+  expect(toldBy(game).status).toBe('Balle sauvée !');
+  expect(toldBy({ ...game, written: signal(true) }).status).toBe('');
+});
+
+it('keeps in a game of two thumbs the help that is left when the scene writes the sentence itself', () => {
+  const written = signal(false);
+  const game = { status: signal('Tire, puis lâche !'), hint: signal('Vise la porte.'), written };
+  const message = createRoundMessage(true);
+  message.tell(toldBy(game));
+  written.value = true;
+  message.tell(toldBy(game));
+  expect(message.shown.value).toMatchObject({ status: '', hint: 'Vise la porte.' });
+  message.close();
+  expect(message.shown.value).not.toBeNull();
+  vi.advanceTimersByTime(READ);
+  expect(message.shown.value).toBeNull();
+});
+
 it('waits behind the pause', () => {
   const message = createRoundMessage();
   message.tell(say('Touche une carte.'));
@@ -105,6 +128,19 @@ it('says a help that does not fit under its sentence after it, so that a message
   expect(message.shown.value?.status).toContain('31 bulles');
 });
 
+it('shows a sentence and its help together only when each has its own line', () => {
+  const shown = (status: string, hint: string) => {
+    const message = createRoundMessage();
+    message.tell(say(status, undefined, hint));
+    return message.shown.value;
+  };
+  expect(shown('Prairie devant : un endroit sûr.', 'Pause tranquille')).toMatchObject({ status: 'Prairie devant : un endroit sûr.', hint: 'Pause tranquille' });
+  // Short enough for two lines, but not for a line each.
+  expect(shown('Tuile reposée.', 'Une tuile claire a un côté dégagé et rien au-dessus.')).toMatchObject({ status: 'Tuile reposée.', hint: '' });
+  expect(shown('a'.repeat(LINE + 1), 'Pause tranquille')?.hint).toBe('');
+  expect(shown('a'.repeat(LINE), 'b'.repeat(LINE))?.hint).not.toBe('');
+});
+
 it('shows nothing for a game that says nothing, even when it is asked', () => {
   const message = createRoundMessage();
   message.again();
@@ -116,5 +152,33 @@ it('shows nothing for a game that says nothing, even when it is asked', () => {
   message.tell(say('Touche une carte.'));
   message.tell(say(''));
   message.again();
+  expect(message.shown.value).toBeNull();
+});
+
+it('stays long enough to be read while two hands keep touching the board', () => {
+  const message = createRoundMessage(true);
+  message.tell(say('Une carte !'));
+  for (let time = 0; time < READ; time += 100) {
+    message.close();
+    expect(message.shown.value).not.toBeNull();
+    vi.advanceTimersByTime(100);
+  }
+  expect(message.shown.value).toBeNull();
+  message.tell(say('Ouvrez les trois serrures du vieux coffre.')); // a long one leaves at a touch, once it was there long enough
+  vi.advanceTimersByTime(READ);
+  expect(message.shown.value).not.toBeNull();
+  message.close();
+  expect(message.shown.value).toBeNull();
+});
+
+it('does not say a help again when only the sentence above it has gone', () => {
+  const message = createRoundMessage();
+  message.tell(say('Tirez, puis lâchez !', undefined, 'Ouvrez le coffre.'));
+  message.tell(say('', undefined, 'Ouvrez le coffre.'));
+  expect(message.shown.value).toMatchObject({ status: '', hint: 'Ouvrez le coffre.' });
+  vi.advanceTimersByTime(READ_LONG);
+  message.tell(say('Dernière balle.', undefined, 'Ouvrez le coffre.'));
+  vi.advanceTimersByTime(READ_LONG);
+  message.tell(say('', undefined, 'Ouvrez le coffre.'));
   expect(message.shown.value).toBeNull();
 });

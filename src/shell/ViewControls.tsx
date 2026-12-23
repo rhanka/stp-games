@@ -12,12 +12,14 @@ export const TURN_EVERY = 1000 / 6;
 interface ViewControlsProps {
   view: GameView;
   session: Pick<Session, 'turn' | 'keep'>;
+  /** False for a view that never turns: two fingers play. Only the choice of 2D or 3D is then offered. Default: true. */
+  turns?: boolean;
   /** The player has chosen this view for the rounds to come. */
   onView(view: '2d' | '3d'): void;
 }
 
 /** Beside the board of a game whose view turns, and goes from 3D to 2D. Not there where 3D cannot be shown. */
-export function ViewControls({ view, session, onView }: ViewControlsProps) {
+export function ViewControls({ view, session, turns = true, onView }: ViewControlsProps) {
   const choose = useRef(onView);
   choose.current = onView;
   // By a button or by a key: the next rounds open in the same view.
@@ -40,17 +42,21 @@ export function ViewControls({ view, session, onView }: ViewControlsProps) {
   const press = (key: ViewKey) => session.turn({ key, phase: 'down' });
   return (
     // The canvas keeps the focus of a mouse, so that the keys still play.
-    <div class="view-controls" role="group" aria-label={texts.view} onMouseDown={(event) => event.preventDefault()}>
-      <TurnButton turn="left" label={texts.turnLeft} off={flat} session={session} />
-      <TurnButton turn="right" label={texts.turnRight} off={flat} session={session} />
-      <button
-        type="button"
-        class={`g-round view-base${flat || !view.moved.value ? ' view-off' : ''}`}
-        disabled={flat || !view.moved.value}
-        onClick={() => press('base')}
-      >
-        <Icon name="base" /><span class="visually-hidden">{texts.base}</span>
-      </button>
+    <div class={turns ? 'view-controls' : 'view-controls view-alone'} role="group" aria-label={texts.view} onMouseDown={(event) => event.preventDefault()}>
+      {turns && (
+        <>
+          <TurnButton turn="left" label={texts.turnLeft} off={flat} session={session} />
+          <TurnButton turn="right" label={texts.turnRight} off={flat} session={session} />
+          <button
+            type="button"
+            class={`g-round view-base${flat || !view.moved.value ? ' view-off' : ''}`}
+            disabled={flat || !view.moved.value}
+            onClick={() => press('base')}
+          >
+            <Icon name="base" /><span class="visually-hidden">{texts.base}</span>
+          </button>
+        </>
+      )}
       <button type="button" class="g-chip view-switch" aria-label={texts.solid} aria-pressed={!flat} onClick={() => press('switch')}>
         <span class={flat ? 'view-shown' : ''}>2D</span><span class={flat ? '' : 'view-shown'}>3D</span>
       </button>
