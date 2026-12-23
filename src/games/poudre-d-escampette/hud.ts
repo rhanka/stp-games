@@ -10,6 +10,8 @@ import { speedOf } from './rules';
 import { texts } from './texts';
 
 const [WHITE, INK, CORAL, GOLD] = [0xffffff, 0x101b3d, 0xf0443a, 0xffcf3a].map(paint);
+/** White is read on it: 5:1. */
+const BUTTON = paint(0xd32b24);
 const PANEL = withAlpha(INK, 0.74);
 const SHADES = [0x2ea35a, 0x2f7df0, 0xe8383f, 0x15161f].map(paint);
 
@@ -101,7 +103,7 @@ export function drawStation(r: Renderer, layout: Layout, run: Run, runs: number,
   else if (run.stars !== null) for (let i = 0; i < 3; i++) star(r, middle + (i - 1) * 22, top + 77, 9, i < run.stars ? GOLD : withAlpha(WHITE, 0.25));
 
   const shut = missing + run.missing > 0;
-  r.rect(middle - GO.width / 2, bottom - GO.up, GO.width, GO.height, shut ? withAlpha(INK, 0.6) : CORAL, { radius: 27 });
+  r.rect(middle - GO.width / 2, bottom - GO.up, GO.width, GO.height, shut ? withAlpha(INK, 0.6) : BUTTON, { radius: 27 });
   if (shut) lock(r, middle, bottom - GO.up + 27);
   else r.text(texts.go, middle, bottom - GO.up + 28, 22, WHITE, { weight: 'title' });
 }
@@ -145,6 +147,9 @@ export function drawRun(r: Renderer, { width, middle, bottom, top }: Layout, rid
   const grown = r.reducedMotion ? 1 : 1 + 0.5 * Math.exp(-banner.age * 9) * Math.cos(banner.age * 22);
   const size = Math.min(30, (30 * (Math.min(width, 520) - 40)) / Math.max(1, r.measureText(banner.text, 30, { weight: 'title' }))) * grown;
   const y = top + bottom * 0.17 - (r.reducedMotion ? 0 : banner.age * 6);
+  const more = banner.more ? r.measureText(banner.more, 21, { weight: 'title' }) : 0;
+  const wide = Math.max(more, r.measureText(banner.text, size, { weight: 'title' })) + 30;
+  r.rect(middle - wide / 2, y - 23, wide, banner.more ? 66 : 46, withAlpha(INK, 0.55), { radius: 20 });
   say(r, banner.text, middle, y, size, banner.gold ? GOLD : WHITE);
   if (banner.more) say(r, banner.more, middle, y + 27, 21, WHITE);
 }

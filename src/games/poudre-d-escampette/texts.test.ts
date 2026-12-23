@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { frenchFaults } from '../../core/testing';
-import * as modes from './modeTexts';
+import * as modes from './words';
 import type { RunId } from './runs';
 
 it('speaks the French of the site in its parts, and as much in English', () => {

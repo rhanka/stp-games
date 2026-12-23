@@ -6,7 +6,7 @@ import type { Ball, Mode, Play } from '../mode';
 import { save } from '../progress';
 import type { Level, Ride } from '../rules';
 import { planOfRide } from '../runs';
-import { texts } from '../modeTexts';
+import { texts } from '../words';
 import { MODELS } from '../works3d';
 
 /** Metres per second of the ball at the start, then what a kilometre adds, and its most. */

@@ -179,7 +179,9 @@ export function createFlat(): Flat {
 /** From above: skis, coat, hat. `up`: how far its shadow is. */
 export function drawSkier(r: Renderer, hero: HeroId, x: number, y: number, u: number, heading: number, turn: number, fall: number, up: number, edge: number): void {
   const [coat, hat, gear] = COATS[hero];
-  r.circle(x + up + 2, y + up + 3, 0.62 * u, withAlpha(INK, 0.22));
+  // Larger than life, with a dark edge: it is found at once on the snow.
+  u *= 1.5;
+  r.circle(x + up + 2, y + up + 3, 0.7 * u, withAlpha(INK, 0.22));
   if (fall > 0) {
     const size = (0.6 + 0.5 * Math.min(1, fall * 2)) * u;
     r.circle(x, y, size, WHITE);
@@ -196,6 +198,7 @@ export function drawSkier(r: Renderer, hero: HeroId, x: number, y: number, u: nu
     place(side, -0.9, (ax, ay) => place(side, 1, (bx, by) => r.line(ax, ay, bx, by, (hero === 'nox' ? 0.42 : 0.2) * u, gear)));
   }
   place(-0.55, 0.15, (ax, ay) => place(0.55, 0.15, (bx, by) => r.line(ax, ay, bx, by, 0.28 * u, coat)));
+  r.circle(x, y, 0.5 * u + 2, INK);
   r.circle(x, y, 0.5 * u, coat);
   place(edge * 0.2, 0.08, (px, py) => {
     r.circle(px, py, 0.36 * u, hat);

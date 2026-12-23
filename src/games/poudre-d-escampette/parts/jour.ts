@@ -1,7 +1,7 @@
 import type { Mode, Play } from '../mode';
 import { save } from '../progress';
 import { doorsOf, planOfDay } from '../runs';
-import { texts } from '../modeTexts';
+import { texts } from '../words';
 
 /** Seconds that a missed door costs. */
 const LOST = 2;
