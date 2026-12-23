@@ -37,8 +37,8 @@ offline with the app, whole in memory before "Jouer", with the same message and 
 have it in its list, and never waits for it.
 
 The page asks for it early, once its first load is over and the browser is idle (`src/shell/loading/early.ts`): it downloads the part unless the
-device has it, then has its code read without running it. A failure is silent there; the game that needs the part asks again. This download never
-delays a new version.
+device has it, then has its code read without running it. The code is read only once a worker answers the page: before that, at a first visit, it would
+be downloaded a second time. A failure is silent there; the game that needs the part asks again. This download never delays a new version.
 
 The library asks for a file once, whoever needs it at the same time: two games, or a game and the early download, follow the same request.
 The request ends when the last one stops waiting. The worker takes from the caches what the page has already stored.
@@ -47,6 +47,8 @@ The ergonomics debugger ([ERGONOMICS.md](ERGONOMICS.md)) is a file apart: it is 
 counts in no limit.
 
 The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
+
+A page that gives a reload up, because the player went on, stops all its own downloads with it (`window.stop`). What was cut is then asked again: files of games, the 3D part and its early download (still one request for all who wait), scripts, covers and grounds. Fonts are not: a page can do without them.
 
 ## Painted pictures
 

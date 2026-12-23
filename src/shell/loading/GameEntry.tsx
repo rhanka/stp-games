@@ -39,9 +39,10 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   useSettle(opening.phase === 'open' ? null : opening.phase);
 
   // The connection can come back, and the game open, after the player has asked for a reload.
-  useLayoutEffect(() => {
-    if (opening.phase === 'open') stayHere();
-  }, [opening.phase]);
+  // Before the game is drawn, so that nothing it asks for is cut.
+  useLayoutEffect(() => openings.state(meta.id).subscribe(({ phase }) => {
+    if (phase === 'open') stayHere();
+  }), [meta.id]);
 
   if (opening.phase === 'open') return <GamePage module={opening.module} games={games} takeFocus={asked.current} />;
   const ask = () => {

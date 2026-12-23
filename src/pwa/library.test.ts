@@ -37,15 +37,15 @@ const inParts = (content: string, size: number) => new ReadableStream<Uint8Array
   },
 });
 
-async function setup({ caches = new FakeCaches() as FakeCaches | undefined, files = site, storage, list = packs, scene }:
-{ caches?: FakeCaches; files?: Record<string, string>; storage?: Device['storage']; list?: Pack[]; scene?: PackFile[] } = {}) {
+async function setup({ caches = new FakeCaches() as FakeCaches | undefined, files = site, storage, list = packs, scene, stops }:
+{ caches?: FakeCaches; files?: Record<string, string>; storage?: Device['storage']; list?: Pack[]; scene?: PackFile[]; stops?: Device['stops'] } = {}) {
   const served = { ...files };
   const fetch = vi.fn(async (url: string, _init: RequestInit) => {
     const content = served[url.slice(base.length)];
     return content === undefined ? new Response('', { status: 404 }) : new Response(inParts(content, 1000));
   });
   const library = createLibrary();
-  await library.open(list, { base, fetch, caches: caches as unknown as CacheStorage | undefined, storage }, scene);
+  await library.open(list, { base, fetch, caches: caches as unknown as CacheStorage | undefined, storage, stops }, scene);
   const state = (id: string) => library.state(id).peek();
   const paths = () => fetch.mock.calls.map(([url]) => url.slice(base.length)).sort();
   return { library, fetch, served, caches, state, paths };
@@ -57,6 +57,20 @@ it('says that everything is ready without a list, as in npm run dev', async () =
   expect(await library.ensure('small')).toBe(true);
   expect(await library.isReady('small')).toBe(true);
   expect(library.busy.value).toBe(false);
+});
+
+it('asks again for the files that the page itself has cut, a shared one too', async () => {
+  const library = createLibrary();
+  let stops = 0;
+  const fetch = vi.fn(async (url: string) => {
+    if (fetch.mock.calls.length === 3) stops++; // the three files are on their way
+    await Promise.resolve();
+    if (fetch.mock.calls.length <= 3) throw new TypeError('Failed to fetch');
+    return new Response(site[url.slice(base.length)]);
+  });
+  await library.open(packs, { base, fetch, caches: new FakeCaches() as unknown as CacheStorage, stops: () => stops });
+  expect(await library.ensure('big')).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(6);
 });
 
 it('downloads nothing before it is asked, then tells its progress up to the total and keeps the game', async () => {
@@ -259,6 +273,39 @@ it('downloads the 3D part once for the page and the games that ask for it at the
   expect(await library.ensureScene()).toEqual([SOLID]);
   expect(await library.ensure('a')).toBe(true);
   expect(count()).toBe(1);
+});
+
+it.each([[true, 1], [true, 2], [false, 1]])('asks once again for a 3D part that the page has cut (early: %s, cuts: %i)', async (early, cuts) => {
+  let stops = 0;
+  const { library, fetch, arrive, count, state, caches } = await setup3D({ stops: () => stops });
+  const plain = fetch.getMockImplementation()!;
+  let cut = () => {};
+  fetch.mockImplementation((url, init) => (url === SOLID
+    ? Promise.race([plain(url, init), new Promise<Response>((_, reject) => (cut = () => reject(new TypeError('Failed to fetch'))))])
+    : plain(url, init)));
+  const scene = early ? library.ensureScene() : undefined;
+  if (early) await vi.waitFor(() => expect(count()).toBe(1));
+  const games = [library.ensure('a'), library.ensure('b')];
+  for (let turn = 1; turn <= cuts; turn++) {
+    await vi.waitFor(() => expect(count()).toBe(turn));
+    stops++; // as stayHere does, in the same turn as window.stop
+    cut();
+  }
+  await vi.waitFor(() => expect(count()).toBe(cuts + 1));
+  expect([state('a').phase, state('b').phase]).toEqual(['loading', 'loading']);
+  arrive();
+  expect(await Promise.all(games)).toEqual([true, true]);
+  if (early) expect(await scene).toEqual([SOLID]);
+  expect(count()).toBe(cuts + 1);
+  expect(caches!.paths(base)).toContain('assets/solid.js');
+});
+
+it('gives no address to read ahead when the 3D part could not be stored', async () => {
+  const caches = new FakeCaches();
+  caches.refuse = new Error('refused');
+  const { library, arrive } = await setup3D({ caches });
+  arrive();
+  expect(await library.ensureScene()).toEqual([]);
 });
 
 it('does not hold a new version for the early download, and tells the game that joins it what has come', async () => {

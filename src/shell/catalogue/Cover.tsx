@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dark } from '../colorMode';
-import { painted } from '../theme/painted';
+import { painted, useCutPicture } from '../theme/painted';
 import { contextRestored, paint, schedule } from './painter';
 import { loadSparePictures, pictures } from './pictures';
 
@@ -15,14 +15,16 @@ export function Cover({ id, print = false }: { id: string; print?: boolean }) {
   const [failed, setFailed] = useState<string>();
   const box = painted.value?.[`box-${id}`];
   const address = box === failed ? undefined : box;
+  const [asked, wasCut] = useCutPicture();
   const fail = () => {
+    if (wasCut()) return;
     setFailed(address);
     void loadSparePictures();
   };
   return (
     <span class={address ? 'cover cover-painted' : 'cover'} aria-hidden="true">
       {address
-        ? <img key={address} width={132} height={165} alt="" loading="lazy" decoding="async" onLoad={(event) => show(event.currentTarget)} onError={fail} src={address} />
+        ? <img key={`${address} ${asked}`} width={132} height={165} alt="" loading="lazy" decoding="async" onLoad={(event) => show(event.currentTarget)} onError={fail} src={address} />
         : painted.value && <Drawing id={id} print={print} />}
     </span>
   );

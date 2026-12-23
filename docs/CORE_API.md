@@ -196,9 +196,16 @@ input(event) {
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
   goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
   buttons there. A pointer can come from outside the view: test the bounds.
-- Quality: three levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
-  page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The lowest one has no real shadows, no corners
-  and fewer pixels; it keeps the colours, the light and the backdrop. A game does nothing for it.
+- Quality: four levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
+  page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
+  and fewer pixels; it keeps the colours, the light and the backdrop. The last one has the plain colours of the shapes under a soft light. A level goes down by one
+  when 30 frames, after the first 10, take more than 19 ms on average, or when 45 in a row take more than 20 ms. For the third one, both
+  limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this.
+- Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
+  pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
+  that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept
+  for the next ones once 30 more frames have been slower than 20 ms than not. So a good device that had a bad start begins the next
+  round at the level it had.
 - A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing
   in it moves for nothing.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.

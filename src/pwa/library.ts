@@ -23,6 +23,8 @@ export interface Device {
   caches?: Pick<CacheStorage, 'open' | 'match' | 'has'>;
   /** `navigator.storage`, missing in some browsers. */
   storage?: Partial<Pick<StorageManager, 'estimate' | 'persist'>>;
+  /** How many times the page has cut its own downloads: see `stops` in update.ts. */
+  stops?(): number;
 }
 
 /** Downloads at the same time. */
@@ -125,6 +127,20 @@ export function createLibrary() {
     }
   }
 
+  /** Reads one file, once more after a silence, and again each time that the page itself has cut it. */
+  async function insistOn(file: PackFile, stop: AbortSignal, onBytes: (count: number) => void): Promise<Response> {
+    for (let silences = 0; ;) {
+      const stops = device.stops?.();
+      try {
+        return await read(file, stop, onBytes);
+      } catch (error) {
+        if (stop.aborted) throw error;
+        const cut = device.stops?.() !== stops;
+        if (!cut && !(error instanceof Silence && ++silences === 1)) throw error;
+      }
+    }
+  }
+
   /** Stores a checked file. Without storage, the game still works from the network. */
   async function store(url: string, response: Response) {
     if (!device.caches) return;
@@ -149,10 +165,7 @@ export function createLibrary() {
       const run = async () => {
         if (await isStored(file)) return tell(size); // it has just come for another one
         started.stop.signal.throwIfAborted();
-        const response = await read(file, started.stop.signal, tell).catch((error) => {
-          if (error instanceof Silence) return read(file, started.stop.signal, tell); // one new attempt
-          throw error;
-        });
+        const response = await insistOn(file, started.stop.signal, tell);
         return store(address(path), response).catch((error: unknown) => error);
       };
       coming.set(path, started);
@@ -298,16 +311,16 @@ export function createLibrary() {
     },
 
     /**
-     * Downloads the 3D part before any game needs it, unless it is there. Resolves with the addresses of its files, or with none when it
-     * failed: nobody waits for it, and a 3D game, which has the same files in its list, will ask again and say what is wrong. It does not
-     * count as `busy`: a new version does not wait for it.
+     * Downloads the 3D part before any game needs it, unless it is there. Resolves with the addresses of its files, or with none when they
+     * are not all on the device: nobody waits for it, and a 3D game, which has the same files in its list, will ask again and say what is
+     * wrong. It does not count as `busy`: a new version does not wait for it.
      */
     async ensureScene(): Promise<string[]> {
       const { signal: never } = new AbortController();
-      const results = await Promise.allSettled(scene.map(async (file) => {
+      await Promise.allSettled(scene.map(async (file) => {
         if (!(await isStored(file))) await obtain(file, never, () => {});
       }));
-      return results.every(({ status }) => status === 'fulfilled') ? scene.map(([path]) => address(path)) : [];
+      return (await Promise.all(scene.map(isStored))).every(Boolean) ? scene.map(([path]) => address(path)) : [];
     },
 
     /** Stops a download. What is already stored stays, for the next time. */

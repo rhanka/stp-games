@@ -465,6 +465,34 @@ it('goes down one quality when the frames are slow: fewer pixels, then no maps a
   expect(onSimple).not.toHaveBeenCalled();
 });
 
+it('leaves the lights and the materials on a device far too slow, without a word: the third frame has the plain colours', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+  const { calls, canvas, named, onSimple, renderer, sources } = setup(true);
+  const play = () => {
+    calls.length = 0;
+    now += 1500;
+    renderer.frame(flat, (r3) => {
+      r3.begin(camera);
+      r3.box(now, 0, 0, 1, 1, 1, testTheme.accent);
+    });
+    expect(named('drawElementsInstanced').length, 'something is drawn at each frame').toBeGreaterThan(0);
+  };
+  play();
+  play();
+  expect(canvas.width).toBe(200);
+  play();
+  expect(canvas.width).toBe(125);
+  expect(named('bindFramebuffer')).toEqual([]);
+  expect(named('shaderSource').some(({ args }) => String(args[1]).includes('keyColor'))).toBe(false);
+  expect([...sources.values()].at(-1)).toContain('uniform float ambient');
+  play();
+  expect(named('createProgram')).toEqual([]);
+  expect(canvas.width).toBe(125);
+  expect(onSimple).not.toHaveBeenCalled();
+});
+
 it('frees everything at the end of the round', () => {
   for (const broken of [undefined, LIGHTS]) {
     const { named, renderer } = setup(true, broken);
