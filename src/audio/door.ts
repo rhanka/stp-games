@@ -24,7 +24,7 @@ export interface Engine extends Omit<SoundEngine<SoundEffect, WorldId>, 'finish'
 const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
 
 export function createEngine(context: BaseAudioContext): Engine {
-  const engine = createSoundEngine(context, { effects: EFFECTS, worlds: (id) => WORLDS[id] });
+  const engine = createSoundEngine(context, { effects: EFFECTS, worlds: (id: WorldId) => WORLDS[id] });
   const { finish } = engine;
   // The engine itself is given, not a copy: its number of voices is counted when it is read.
   return Object.assign(engine, { finish: (result: Result) => finish(FIGURE_OF[result]) });
