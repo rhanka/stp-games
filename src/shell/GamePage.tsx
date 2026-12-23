@@ -58,6 +58,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     if (isReady) session.start(options);
   };
   const resume = () => (round ? session.start({ ...options, ...round.options }, round.position) : start());
+  const startAgain = () => {
+    saved.forgetRound(meta.id);
+    start();
+  };
   const [asksErase, setAsksErase] = useState(false);
 
   const formElement = useRef<HTMLFormElement>(null);
@@ -193,7 +197,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
             </button>
           )}
-          {round && <button type="button" class="g-round g-main" onClick={start}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
+          {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
           <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{round ? texts.resume : texts.play}</button>
         </div>
       </form>

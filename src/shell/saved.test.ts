@@ -18,6 +18,8 @@ it('keeps the round and the progress of each game, for the next visit', () => {
   store.keepProgress('un', 'best');
   const next = createSaved(() => storage);
   expect([next.of('un'), next.of('deux'), next.of('toString')]).toEqual([{ round: round('a'), progress: 'best' }, { round: round('b') }, {}]);
+  next.forgetRound('un');
+  expect(createSaved(() => storage).of('un')).toEqual({ progress: 'best' });
   next.erase('un');
   expect(createSaved(() => storage).of('un')).toEqual({});
   expect(createSaved(() => storage).of('deux')).toEqual({ round: round('b') });

@@ -130,8 +130,8 @@
       "role": "cote-saule",
       "name": { "fr": "Les gouttes peintes", "en": "The painted drops" },
       "text": {
-        "fr": "Sous la cloche dessinée, quatre gouttes : une grosse, une petite, une petite, une grosse.",
-        "en": "Under a painted bell there are four drops: a big one, a small one, a small one, a big one."
+        "fr": "Sous la cloche dessinée, quatre gouttes : une grosse, une petite, une petite, une grosse. À côté : « Grosse goutte, coup long. Petite goutte, coup court. »",
+        "en": "Under a painted bell there are four drops: a big one, a small one, a small one, a big one. Beside them: “Big drop, long stroke. Small drop, short stroke.”"
       }
     }
   },
@@ -736,8 +736,8 @@
         "picture": "pres-gouttes",
         "text": { "fr": "Tu passes la main sur le bois peint.", "en": "You run your hand over the painted wood." },
         "alt": {
-          "fr": "Une cloche peinte, puis quatre gouttes : grosse, petite, petite, grosse.",
-          "en": "A painted bell, then four drops: big, small, small, big."
+          "fr": "Une cloche peinte, puis quatre gouttes : grosse, petite, petite, grosse. Un long trait sous les grosses, un court sous les petites.",
+          "en": "A painted bell, then four drops: big, small, small, big. A long line under the big ones, a short one under the small ones."
         },
         "sees": "four drops: big, small, small, big",
         "hears": "wood"

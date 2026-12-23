@@ -1,12 +1,12 @@
 /** Turns a scenario and its pictures into a game: all that a title calls. */
-import { computed, signal, type Signal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal, type Signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer } from '../core/contract';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import type { Answer, Paragraph, Scenario, Step } from './format';
 import { type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
 import { drawDark, type Picture, type Seen, VIEW } from './picture';
-import { act, begin, fromPosition, type Offer, offers, type Play, type PlayAction, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
+import { act, begin, faultOf, fromPosition, type Offer, offers, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
 export interface Title {
@@ -19,6 +19,9 @@ export interface Title {
   /** Steps done before the picture of the catalogue: it shows the scene where they lead. */
   cover?: readonly string[];
 }
+
+/** The default export of later.ts: pictures that the round can wait for. */
+export type Later = Title['pictures'];
 
 /** What lies over the scene. */
 export type Sheet =
@@ -52,6 +55,11 @@ export interface Table {
   /** The light of a search, in the units of the picture, and what it has found. */
   readonly light: Signal<{ x: number; y: number }>;
   readonly found: Signal<readonly number[]>;
+  /** The picture of the sheet or of the place is on its way, or could not come. The texts say all that it shows. */
+  readonly lacks: ReadonlySignal<false | 'coming' | 'failed'>;
+  bring(): void;
+  /** Seconds before the next try: see `PATIENCE`. */
+  readonly pause: Signal<number>;
   /** The step whose button has the focus. */
   readonly focus: Signal<string | null>;
   /** The keyboard comes from the scene: one more at each time. */
@@ -73,6 +81,11 @@ export interface Table {
   finish(): void;
 }
 
+/**
+ * A wrong answer that costs no minute, because the step has reached its limit or because a clue is missing, makes the player wait a little: to try
+ * every combination takes longer than to look. The first tries without all the clues are free of that too.
+ */
+const PATIENCE = { seconds: 20, freeTries: 3 };
 const LIGHT = 34;
 /** Seconds between two saved times, when nothing else is saved. */
 const SAVE_EVERY = 5;
@@ -80,12 +93,31 @@ const NIGHT = [0.02, 0.03, 0.06, 1] as const;
 
 export function createRound(title: Title, ctx: GameContext): GameInstance & { table: Table } {
   const scenario = title.scenario as Scenario;
-  const play = signal(ctx.prepared ? fromPosition(scenario, ctx.prepared) : begin(scenario, ctx.options.chrono !== 'non'));
-  const said = signal<Said>({ kind: 'scene', paragraphs: [], gained: [], penalty: 0, turn: 0 });
+  const play = signal(ctx.prepared ? fromPosition(scenario, ctx.prepared, ctx.options.chrono !== 'non') : begin(scenario, ctx.options.chrono !== 'non'));
+  // A position is kept from the first step on: without one, it could not be read.
+  const isAnew = Boolean(ctx.prepared) && play.peek().log.length < 2;
+  const said = signal<Said>({ kind: 'scene', paragraphs: isAnew ? [{ fr: texts.anew, en: texts.anew }] : [], gained: [], penalty: 0, turn: 0 });
   const sheet = signal<Sheet | null>(null);
   const hand = signal<string | null>(null);
   const light = signal({ x: VIEW.width / 2, y: 118 });
   const found = signal<readonly number[]>([]);
+  const pause = signal(0);
+  const tries = new Map<string, Set<string>>(); // different wrong answers that have cost nothing, by step
+  const pictures = { ...title.pictures };
+  const later = signal<false | 'coming' | 'failed'>(false);
+  const bring = async () => {
+    later.value = 'coming';
+    try {
+      Object.assign(pictures, await ctx.later!());
+      later.value = false;
+    } catch {
+      later.value = 'failed';
+    }
+  };
+  const lacks = computed(() => {
+    const key = pictureKey();
+    return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
+  });
   const focus = signal<string | null>(null);
   const called = signal(0);
   const ended = signal(sceneOf(play.peek()).ending !== undefined);
@@ -96,6 +128,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   let unsaved = 0; // seconds that `play` does not know yet
   let time = 0;
   let sinceSave = 0;
+  let waited = 0; // what is left of `pause`, to the frame
   const sound = ctx.sound ?? (() => {});
 
   const now = () => wait(play.peek(), unsaved);
@@ -107,6 +140,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (next.timed) left.value = clockText(timeLeft(next));
   };
   const change = (action: PlayAction): Reply => {
+    if (later.peek() === 'failed') void bring();
     const before = play.peek();
     const { play: next, reply } = act(now(), action);
     const gained = [...truths(next)].filter((id) => !truths(before).has(id) && scenario.facts[id] && scenario.facts[id].type !== 'memory');
@@ -139,8 +173,8 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures: title.pictures, icons: title.icons ?? {}, play, said, sheet, hand, drafts: new Map(), light, found, focus, called, ended, sound,
-    picture: () => title.pictures[pictureKey() ?? ''],
+    scenario, pictures, lacks, bring: () => void bring(), pause, icons: title.icons ?? {}, play, said, sheet, hand, drafts: new Map(), light, found, focus, called, ended, sound,
+    picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
       const gesture = gestureOf(scenario, step);
@@ -176,8 +210,18 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       }
     },
     answer(step, answer) {
-      const { kind } = change({ type: 'answer', step: step.id, answer });
-      if (kind === 'wrong') return;
+      if (pause.peek() > 0) return;
+      const fault = faultOf(step, answer);
+      const free = tries.get(step.id) ?? new Set();
+      tries.set(step.id, free);
+      const isNew = !free.has(fault) && !play.peek().faults.includes(fault);
+      const { kind, penalty } = change({ type: 'answer', step: step.id, answer });
+      if (kind === 'wrong') {
+        if (!isNew || penalty > 0 || !play.peek().timed) return;
+        free.add(fault);
+        if (ready(play.peek(), step) || free.size > PATIENCE.freeTries) pause.value = waited = PATIENCE.seconds;
+        return;
+      }
       sheet.value = null;
       sound('pop', 0.15);
     },
@@ -240,6 +284,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time });
+  if (ctx.later) void bring();
   return {
     table,
     status: computed(() => chapter.value.name),
@@ -263,6 +308,10 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     update(dt) {
       time += dt;
       if (ended.peek()) return;
+      if (pause.peek() > 0) {
+        waited -= dt;
+        if (Math.ceil(waited) < pause.peek()) pause.value = Math.max(0, Math.ceil(waited));
+      }
       unsaved += dt;
       sinceSave += dt;
       showTime(now());

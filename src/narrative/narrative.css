@@ -374,7 +374,7 @@
 
 .n-sheet {
   position: fixed;
-  inset: min(66.67vw, 46dvh, 100dvh - 35rem) 0 0;
+  inset: max(0px, min(66.67vw, 46dvh, 100dvh - 35rem)) 0 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -463,6 +463,16 @@
 
 .n-clues dt {
   font-weight: 700;
+}
+
+.n-aim {
+  color: var(--n-lamp);
+  font-weight: 600;
+}
+
+.n-hand small {
+  color: var(--n-lamp);
+  font-size: inherit;
 }
 
 .n-over {
@@ -767,10 +777,6 @@
     left: auto;
     max-width: 26rem;
     bottom: calc(100% + .5rem);
-  }
-
-  .n-goal {
-    display: none !important;
   }
 
   /* Each button lies over what it names. */

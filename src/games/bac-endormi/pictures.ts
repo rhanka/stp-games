@@ -3,26 +3,26 @@ import type { Color, Renderer } from '../../gl/types';
 import { bend, blend, faded, glow, grain, hanging, ink, lantern, type Lit, oval, planks, ridge, shadeAcross, shadeDown, strand, vignette, water, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
 
-const WIDE = WORLD.right - WORLD.left;
-const EMBER = ink('#ffb765');
-const RIM = ink('#ffcf94');
-const DEEP = ink('#0a101d');
+export const WIDE = WORLD.right - WORLD.left;
+export const EMBER = ink('#ffb765');
+export const RIM = ink('#ffcf94');
+export const DEEP = ink('#0a101d');
 const WOOD = ink('#5d4431');
 const OLD_WOOD = ink('#43352c');
-const IRON = ink('#7f8b9c');
-const DARK = ink('#05070d');
+export const IRON = ink('#7f8b9c');
+export const DARK = ink('#05070d');
 const GRASS = ink('#1d2c26');
 const REED = ink('#33452f');
-const PAPER = ink('#e8d6b0');
+export const PAPER = ink('#e8d6b0');
 
 // 1. The sky, the river and the banks
 
-const DUSK = [[0, ink('#141b38')], [0.3, ink('#2f3560')], [0.55, ink('#7b4c70')], [0.76, ink('#d97f5d')], [0.92, ink('#ffc27b')], [1, ink('#ffd998')]] as const;
+export const DUSK = [[0, ink('#141b38')], [0.3, ink('#2f3560')], [0.55, ink('#7b4c70')], [0.76, ink('#d97f5d')], [0.92, ink('#ffc27b')], [1, ink('#ffd998')]] as const;
 const RIVER = [[0, ink('#e39a68')], [0.1, ink('#a96367')], [0.32, ink('#4c426b')], [0.65, ink('#1f2a4c')], [1, ink('#0c1428')]] as const;
 const NIGHT = [[0, ink('#050a1b')], [0.5, ink('#101c3d')], [0.85, ink('#283561')], [1, ink('#46466f')]] as const;
-const BLACK_WATER = [[0, ink('#2b3057')], [0.2, ink('#161f41')], [1, ink('#040814')]] as const;
+export const BLACK_WATER = [[0, ink('#2b3057')], [0.2, ink('#161f41')], [1, ink('#040814')]] as const;
 
-function sky(r: Renderer, horizon: number, see: Seen, night = false) {
+export function sky(r: Renderer, horizon: number, see: Seen, night = false) {
   shadeDown(r, WORLD.left, WORLD.top, WIDE, horizon - WORLD.top + 1, night ? NIGHT : DUSK, 90);
   for (let i = 0; i < (night ? 110 : 34); i++) {
     const y = WORLD.top + grain(i, 2) ** 1.4 * (horizon - WORLD.top) * (night ? 0.85 : 0.45);
@@ -60,7 +60,7 @@ function bank(r: Renderer, y: number, from = WORLD.left, to = WORLD.right, tone:
   }
 }
 
-function reeds(r: Renderer, x: number, y: number, width: number, height: number, count: number, see: Seen, seed: number) {
+export function reeds(r: Renderer, x: number, y: number, width: number, height: number, count: number, see: Seen, seed: number) {
   oval(r, x + width / 2, y, width * 0.62, 5, [0.03, 0.05, 0.1, 0.55]);
   for (let i = 0; i < count; i++) {
     const at = x + (i / count) * width + grain(i, seed) * 5;
@@ -75,7 +75,7 @@ function reeds(r: Renderer, x: number, y: number, width: number, height: number,
 // 2. Things
 
 /** A duck that swims, from the side. */
-function duck(r: Renderer, x: number, y: number, size: number, see: Seen, left = false) {
+export function duck(r: Renderer, x: number, y: number, size: number, see: Seen, left = false) {
   const way = left ? -1 : 1;
   const top = y + Math.sin(see.time * 1.1 + x) * 0.5 * size;
   oval(r, x, y + 5.5 * size, 11 * size, 1.5 * size, [0.04, 0.06, 0.13, 0.5]);
@@ -91,7 +91,7 @@ function duck(r: Renderer, x: number, y: number, size: number, see: Seen, left =
   r.circle(x + way * 9.6 * size, top - 10.4 * size, 0.8 * size, DARK);
 }
 
-function lily(r: Renderer, x: number, y: number, size: number, open: boolean) {
+export function lily(r: Renderer, x: number, y: number, size: number, open: boolean) {
   oval(r, x, y + 2 * size, 17 * size, 5 * size, [0.03, 0.06, 0.12, 0.5]);
   oval(r, x, y, 16 * size, 5 * size, ink('#2d5a44'));
   oval(r, x - 2 * size, y - 0.7 * size, 13 * size, 3.6 * size, ink('#4b7d59'));
@@ -142,7 +142,7 @@ const COATS: Readonly<Record<Player, readonly [coat: string, hair: string, skin:
 const BRASS = ink('#d8a546');
 
 /** One of the band, against the light, standing or sitting. `y` is the ground. */
-function player(r: Renderer, who: Player, x: number, y: number, size: number, see: Seen, { seated = false, plays = false } = {}) {
+export function player(r: Renderer, who: Player, x: number, y: number, size: number, see: Seen, { seated = false, plays = false } = {}) {
   const [coatInk, hair, skin, tall] = COATS[who];
   const s = size * tall;
   const beat = plays ? Math.sin(see.time * 5 + x) * 0.7 * s : Math.sin(see.time * 1.1 + x) * 0.25 * s;
@@ -234,7 +234,7 @@ function instrument(r: Renderer, who: Player, x: number, neck: number, hip: numb
 }
 
 /** The ferry from the side, `x` and `y` in the middle of its deck. */
-function ferry(r: Renderer, x: number, y: number, size: number, { covered = false, dark = 0.0 } = {}) {
+export function ferry(r: Renderer, x: number, y: number, size: number, { covered = false, dark = 0.0 } = {}) {
   const hull = blend(ink('#7a4b34'), DEEP, dark);
   r.poly([x - 66 * size, y, x + 66 * size, y, x + 56 * size, y + 19 * size, x - 56 * size, y + 19 * size], hull);
   for (let i = 1; i < 4; i++) r.line(x - (66 - i * 2.4) * size, y + i * 4.7 * size, x + (66 - i * 2.4) * size, y + i * 4.7 * size, 0.7 * size, blend(hull, DARK, 0.55));
@@ -259,7 +259,7 @@ function ferry(r: Renderer, x: number, y: number, size: number, { covered = fals
   bell(r, x + 12 * size, y - 38 * size, size * 0.62);
 }
 
-function bell(r: Renderer, x: number, y: number, s: number, swing = 0) {
+export function bell(r: Renderer, x: number, y: number, s: number, swing = 0) {
   const at = (dx: number, dy: number): [number, number] => [x + dx * s * Math.cos(swing) - dy * s * Math.sin(swing), y + dx * s * Math.sin(swing) + dy * s * Math.cos(swing)];
   r.circle(...at(0, 19), 2.6 * s, ink('#6b4312'));
   const side = [[3, 0], [6, 3], [7.5, 10], [11.5, 16.5]] as const;
@@ -285,7 +285,7 @@ function padlock(r: Renderer, x: number, y: number, s: number) {
 function flags(r: Renderer, x: number, y: number, width: number, height: number, see: Seen) {
   ['soleil', 'oiseau', 'feuille', 'vague'].forEach((which, i) => flag(r, which, x, y + i * (height + 2), width, height, see, i));
 }
-const CLOTHS: Readonly<Record<string, string>> = { soleil: '#c8503e', oiseau: '#d9cbb0', feuille: '#3f7f63', vague: '#2f5f93' };
+export const CLOTHS: Readonly<Record<string, string>> = { soleil: '#c8503e', oiseau: '#d9cbb0', feuille: '#3f7f63', vague: '#2f5f93' };
 function flag(r: Renderer, which: string, x: number, y: number, width: number, height: number, see: Seen, order: number) {
   const cloth = ink(CLOTHS[which]);
   const parts = 10;
@@ -297,9 +297,9 @@ function flag(r: Renderer, which: string, x: number, y: number, width: number, h
   sign(r, which, x + width / 2, y + height / 2 + wave(5), height * 0.34, which === 'oiseau' ? ink('#26304d') : ink('#fff0cf'));
 }
 
-const COLOURS = ['#e2574c', '#f0a43a', '#4fae8b', '#5a8fd8', '#c96fb0'];
+export const COLOURS = ['#e2574c', '#f0a43a', '#4fae8b', '#5a8fd8', '#c96fb0'];
 /** Lanterns along a cord. `lit` says how much each one shines. */
-function garland(r: Renderer, from: readonly [number, number], to: readonly [number, number], fall: number, count: number, size: number, lit: (index: number) => number) {
+export function garland(r: Renderer, from: readonly [number, number], to: readonly [number, number], fall: number, count: number, size: number, lit: (index: number) => number) {
   const cord = bend(from, [(from[0] + to[0]) / 2, Math.max(from[1], to[1]) + fall], to, count * 3);
   strand(r, cord, 0.9, ink('#17141d'));
   for (let i = 0; i < count; i++) {
@@ -311,7 +311,7 @@ function garland(r: Renderer, from: readonly [number, number], to: readonly [num
 const OFF = () => 0;
 
 /** The wood of a wall, by the light of a lamp. */
-function wall(r: Renderer, x: number, y: number, boards: Color = ink('#6b4a33')) {
+export function wall(r: Renderer, x: number, y: number, boards: Color = ink('#6b4a33')) {
   planks(r, WORLD.left, WORLD.top, WIDE, 400, boards, 40, true);
   shadeDown(r, WORLD.left, WORLD.top, WIDE, 400, [[0, faded(DARK, 0.75)], [0.5, faded(DARK, 0.25)], [1, faded(DARK, 0.45)]], 40);
   glow(r, x, y, 190, EMBER, 0.42);
@@ -488,9 +488,9 @@ const cabane: Picture = {
     shadeDown(r, 24, 64, 84, 34, [[0, ink('#3a3a66')], [0.6, ink('#a96367')], [1, ink('#ffc27b')]], 14);
     shadeDown(r, 24, 98, 84, 40, [[0, ink('#c98068')], [0.4, ink('#4c426b')], [1, ink('#1f2a4c')]], 14);
     for (let i = 0; i < 9; i++) r.rect(28 + grain(i, 3) * 60, 102 + i * 3.8, 8 + 12 * grain(i, 5), 0.9, ink('#ffd2a0', 0.4));
-    lily(r, 44, 128, 0.62, true);
-    lily(r, 86, 124, 0.6, true);
-    lily(r, 68, 113, 0.5, false);
+    lily(r, 46, 111, 0.5, true);
+    lily(r, 41, 132, 0.62, true);
+    lily(r, 88, 130, 0.95, false);
     r.rect(63.5, 62, 4, 78, ink('#3a2820'));
     r.rect(22, 98, 88, 3, ink('#3a2820'));
     r.rect(14, 140, 104, 6, ink('#7a5539'), { radius: 1 });
@@ -600,7 +600,8 @@ const four: Picture = {
     else {
       strand(r, bend([264, 40], [274, 110], [266, 160]), 1, PAPER);
       r.rect(280, 160, 60, 22, ink('#53392a'), { radius: 2 });
-      ['soleil', 'oiseau', 'feuille', 'vague'].forEach((which, i) => {
+      // In no useful order: the clues give it, never the crate.
+      ['feuille', 'soleil', 'vague', 'oiseau'].forEach((which, i) => {
         r.rect(282 + i * 14, 138 + (i % 2) * 3, 13, 26, ink(CLOTHS[which]), { radius: 2 });
         r.rect(282 + i * 14, 138 + (i % 2) * 3, 4, 26, [1, 0.9, 0.75, 0.18], { radius: 2 });
         sign(r, which, 288.5 + i * 14, 150 + (i % 2) * 3, 4.6, which === 'oiseau' ? ink('#26304d') : ink('#fff0cf'));
@@ -611,279 +612,7 @@ const four: Picture = {
   },
 };
 
-/** On board: the river goes by, crooked as long as the weight is badly shared. */
-function deck(r: Renderer, see: Seen, horizon: number) {
-  const lean = see.has('places') ? 0 : 0.055 + Math.sin(see.time * 0.9) * 0.012;
-  shadeDown(r, WORLD.left, WORLD.top, WIDE, horizon + 90, DUSK.map(([at, color]) => [at * 0.82, color] as const), 80);
-  const line = (x: number, y: number) => y + (x - 180) * lean;
-  const slope = (y: number, high: number, color: Color) => r.poly([WORLD.left, line(WORLD.left, y), WORLD.right, line(WORLD.right, y), WORLD.right, line(WORLD.right, y) + high, WORLD.left, line(WORLD.left, y) + high], color);
-  const hill = (x: number) => 13 + 7 * Math.sin(x * 0.021) + 4 * Math.sin(x * 0.057 + 1) + 1.6 * Math.sin(x * 0.31);
-  for (let x = WORLD.left; x < WORLD.right; x += 5) {
-    r.poly([x, line(x, horizon) - hill(x), x + 5.2, line(x + 5, horizon) - hill(x + 5), x + 5.2, line(x + 5, horizon) + 2, x, line(x, horizon) + 2], ink('#3a2f4e'));
-  }
-  for (let i = 0; i < 40; i++) {
-    const at = i / 40;
-    slope(horizon + i * 3, 3.6, at < 0.2 ? blend(ink('#e39a68'), ink('#4c426b'), at * 5) : blend(ink('#4c426b'), ink('#141d38'), (at - 0.2) / 0.8));
-  }
-  for (let i = 0; i < 46; i++) {
-    const y = horizon + 3 + grain(i, 3) * 80;
-    const x = WORLD.left + ((grain(i, 7) * 660 + see.time * 6) % 660);
-    r.rect(x, line(x, y), 10 + 24 * grain(i, 5), 1, ink('#ffd2a0', 0.12 + 0.2 * grain(i, 9)));
-  }
-}
-
-function boards(r: Renderer, y: number) {
-  planks(r, WORLD.left, y, WIDE, WORLD.bottom - y, ink('#7b5a40'), 13);
-  shadeDown(r, WORLD.left, y, WIDE, WORLD.bottom - y, [[0, faded(DARK, 0.05)], [1, faded(DARK, 0.75)]], 30);
-}
-
-function bench(r: Renderer, x: number, y: number, width: number) {
-  oval(r, x + width / 2, y + 23, width * 0.55, 4, [0, 0, 0, 0.45]);
-  for (const at of [6, width - 13]) r.rect(x + at, y + 6, 7, 17, ink('#3f2c22'));
-  planks(r, x, y, width, 8, ink('#a87a50'), 1);
-  r.line(x, y + 0.4, x + width, y + 0.4, 1, RIM);
-}
-
-const avant: Picture = {
-  spots: {
-    'peser-devant': { x: 22, y: 72, width: 140, height: 62 },
-    places: { x: 96, y: 138, width: 132, height: 44 },
-    gouttes: { x: 252, y: 78, width: 92, height: 84 },
-  },
-  draw(r, see) {
-    deck(r, see, 92);
-    // The rail.
-    for (let i = -4; i < 14; i++) r.rect(i * 44 - 4, 104, 5, 44, ink('#6d4d38'));
-    r.rect(WORLD.left, 100, WIDE, 6, ink('#a67a52'), { radius: 2 });
-    r.line(WORLD.left, 100.6, WORLD.right, 100.6, 1, RIM);
-    boards(r, 146);
-    const settled = see.has('places');
-    bench(r, 20, 152, 96);
-    bench(r, 150, 152, 92);
-    player(r, 'gus', 48, 174, 1.55, see, { seated: true });
-    if (settled) {
-      player(r, 'lili', 90, 174, 1.55, see, { seated: true });
-      player(r, 'rosa', 174, 174, 1.55, see, { seated: true });
-      player(r, 'omar', 216, 174, 1.55, see, { seated: true });
-    } else {
-      player(r, 'lili', 128, 172, 1.55, see);
-      // A crate that slides with the deck.
-      const slide = Math.sin(see.time * 0.9) * 5;
-      planks(r, 196 + slide, 132, 26, 21, ink('#8c6644'), 3);
-    }
-    // The bow, with the painted bell.
-    r.rect(246, 74, 200, 96, ink('#4d3326'));
-    planks(r, 250, 74, 190, 92, ink('#7d5238'), 6);
-    r.line(248, 74, 440, 74, 3.4, ink('#c1925f'));
-    bell(r, 298, 82, 1.25);
-    [[262, 5.5], [284, 3.2], [306, 3.2], [328, 5.5]].forEach(([x, size]) => drop(r, x + 4, 136, size));
-    if (settled) glow(r, 298, 104, 62, EMBER, 0.55);
-    vignette(r, DEEP);
-  },
-};
-
-function drop(r: Renderer, x: number, y: number, size: number) {
-  const blue = ink('#a8d5ee');
-  r.circle(x, y + size * 0.4, size, blue);
-  r.poly([x - size * 0.88, y, x + size * 0.88, y, x, y - size * 1.9], blue);
-  oval(r, x - size * 0.35, y + size * 0.4, size * 0.2, size * 0.42, [1, 1, 1, 0.8]);
-}
-
-const arriere: Picture = {
-  spots: {
-    'peser-derriere': { x: 30, y: 74, width: 158, height: 100 },
-    cloche: { x: 232, y: 58, width: 76, height: 116 },
-  },
-  draw(r, see) {
-    deck(r, see, 92);
-    for (let i = -4; i < 14; i++) r.rect(i * 44 - 4, 104, 5, 44, ink('#6d4d38'));
-    r.rect(WORLD.left, 100, WIDE, 6, ink('#a67a52'), { radius: 2 });
-    r.line(WORLD.left, 100.6, WORLD.right, 100.6, 1, RIM);
-    boards(r, 146);
-    // The gallows of the bell.
-    shadeAcross(r, 316, 20, 13, 158, [[0, ink('#a67a50')], [0.4, ink('#6f4f37')], [1, ink('#2f2222')]], 7);
-    r.rect(236, 34, 92, 9, ink('#7a5539'), { radius: 1 });
-    r.line(236, 34.5, 328, 34.5, 1, RIM);
-    strand(r, [[316, 70], [286, 42]], 6, ink('#5d4431'));
-    const swing = Math.sin(see.time * 1.2) * (see.has('places') ? 0.03 : 0.12);
-    if (see.has('places')) glow(r, 268, 78, 70, EMBER, 0.6);
-    r.line(268, 42, 268, 50, 3, IRON);
-    bell(r, 268, 48, 2.3, swing);
-    strand(r, bend([268 - swing * 40, 94], [270, 124], [266 + swing * 30, 150]), 2.4, ink('#d9b77e'));
-    r.circle(266 + swing * 30, 153, 4, ink('#b58a52'));
-    player(r, 'rosa', see.has('places') ? 72 : 88, 176, 1.75, see);
-    player(r, 'omar', 144, 176, 1.75, see);
-    r.rect(20, 154, 24, 20, ink('#4b372b'), { radius: 2 });
-    for (let i = 0; i < 4; i++) oval(r, 32, 170 - i * 5, 17, 5, blend(ink('#c79c63'), DARK, i % 2 ? 0.12 : 0.35));
-    vignette(r, DEEP);
-  },
-};
-
-/** The surprise: the river is black, then the lanterns answer one another from the ferry to both banks, and small ones rise in the sky. */
-const fete: Picture = {
-  draw(r, see) {
-    const HORIZON = 104;
-    const t = see.time;
-    const since = (start: number, long = 1.2) => Math.min(1, Math.max(0, (t - start) / long));
-    const cords = [
-      { from: [-150, 70], to: [70, 58], count: 11, first: 3.2, way: -1 },
-      { from: [290, 58], to: [510, 72], count: 11, first: 3.2, way: 1 },
-    ] as const;
-    sky(r, HORIZON, see, true);
-    r.circle(300, 24, 13, ink('#f3ead2'));
-    r.circle(294, 21, 12, ink('#0a1430'));
-    ridge(r, HORIZON + 2, 30, 1.4, ink('#0d1430'), HORIZON + 1, 0.05);
-    ridge(r, HORIZON + 2, 15, 4.1, ink('#080d1f'), HORIZON + 1, 0.22);
-    const lights: Lit[] = [{ x: 180, color: EMBER, width: 60, strength: 0.75 * since(1) }];
-    for (const { from, to, count, first, way } of cords) for (let i = 0; i < count; i++) {
-      const order = way > 0 ? i : count - 1 - i;
-      lights.push({ x: from[0] + ((i + 0.7) / count) * (to[0] - from[0]), color: blend(ink(COLOURS[i % 5]), EMBER, 0.35), width: 8, strength: 0.75 * since(first + order * 0.45) });
-    }
-    water(r, HORIZON, BLACK_WATER, ink('#8fa0d8'), t, lights);
-    for (const { from, to, count, first, way } of cords) garland(r, from, to, 20, count, 6.5, (i) => since(first + (way > 0 ? i : count - 1 - i) * 0.45));
-    for (const x of [70, 290]) r.line(x, 112, x, 54, 3, ink('#0a0c16'));
-    // Lanterns that the river carries.
-    for (let i = 0; i < 16; i++) {
-      const lit = since(6 + i * 0.5);
-      if (!lit) continue;
-      const [x, y] = [WORLD.left + ((grain(i, 81) * 660 + t * 2.2) % 660), 122 + grain(i, 82) * 72];
-      const size = 1.6 + ((y - 122) / 72) * 3;
-      glow(r, x, y, size * 8, EMBER, 0.6 * lit);
-      r.rect(x - size, y - size * 2, size * 2, size * 2, faded(ink('#ffe0a0'), lit), { radius: size * 0.3 });
-      r.rect(x - size * 1.5, y, size * 3, size * 0.5, ink('#2a1c18'));
-      r.rect(x - size * 0.7, y + size, size * 1.4, size * 3, [1, 0.75, 0.4, 0.3 * lit], { radius: size * 0.5 });
-    }
-    // Others go up, further and further.
-    for (let i = 0; i < 26; i++) {
-      const rise = t - 8 - i * 0.7;
-      if (rise < 0) continue;
-      const y = 104 - (rise * (4.5 + 3 * grain(i, 91))) % 190;
-      const x = 20 + grain(i, 92) * 320 + Math.sin(t * 0.4 + i) * 7;
-      const size = 1.2 + 2 * grain(i, 93);
-      glow(r, x, y, size * 6, EMBER, 0.5 * Math.min(1, rise / 2));
-      r.poly([x - size, y - size, x + size, y - size, x + size * 0.7, y + size, x - size * 0.7, y + size], faded(ink('#ffd38a'), Math.min(1, rise / 2)));
-    }
-    // The ferry, awake.
-    const y = 150 + Math.sin(t * 0.9) * 1.6;
-    const on = since(1, 1.6);
-    strand(r, bend([-150, 118], [180, 146], [510, 116]), 1.2, ink('#8d6d48'));
-    glow(r, 180, y - 26, 118, EMBER, 0.62 * on);
-    oval(r, 180, y + 22, 84, 6, [0, 0, 0.02, 0.6]);
-    ferry(r, 180, y, 1.22, { dark: 0.35 - 0.3 * on });
-    (['gus', 'rosa', 'omar', 'lili'] as const).forEach((who, i) => player(r, who, [120, 152, 208, 236][i], y - 1, 0.98, see, { plays: t > 2 }));
-    garland(r, [104, y - 74], [256, y - 74], 12, 7, 4.4, (i) => since(1 + i * 0.28));
-    for (const x of [104, 256]) r.line(x, y, x, y - 76, 2, ink('#2a1c18'));
-    // Notes in the air.
-    for (let i = 0; i < 7; i++) {
-      const age = (t * 0.32 + i / 7) % 1;
-      if (t < 2.5) break;
-      const [x, top] = [130 + i * 17 + Math.sin(t + i * 2) * 5, y - 62 - age * 44];
-      const tone = ink('#ffe9bd', Math.sin(age * Math.PI) * 0.9);
-      oval(r, x, top, 2.4, 1.8, tone, -0.4);
-      r.line(x + 2, top, x + 2, top - 8, 0.8, tone);
-      r.line(x + 2, top - 8, x + 5, top - 6, 1.2, tone);
-    }
-    vignette(r, DARK, 0.4);
-  },
-};
-
-// 4. What is looked at closer
-
-function surface(r: Renderer, see: Seen) {
-  shadeDown(r, WORLD.left, WORLD.top, WIDE, WORLD.bottom - WORLD.top, [[0, ink('#8d5a68')], [0.35, ink('#4c426b')], [0.7, ink('#26335a')], [1, ink('#101a33')]]);
-  for (let i = 0; i < 80; i++) {
-    const y = WORLD.top + grain(i, 61) * 380;
-    r.rect(WORLD.left + ((grain(i, 62) * 660 + see.time * 3) % 660), y, 20 + 50 * grain(i, 63), 1.3, ink('#ffd2a0', 0.05 + 0.16 * grain(i, 64)), { radius: 0.6 });
-  }
-}
-
-const closer: Record<string, Picture> = {
-  'pres-canards': {
-    draw(r, see) {
-      surface(r, see);
-      duck(r, 78, 74, 1.5, see);
-      duck(r, 150, 56, 1.15, see, true);
-      duck(r, 182, 112, 1.8, see);
-      // Only its tail: the fourth one.
-      r.poly([240, 100, 263, 82, 261, 108], ink('#3d3a3c'));
-      r.poly([241, 105, 270, 94, 268, 114], ink('#8c8279'));
-      reeds(r, 256, 158, 60, 118, 24, see, 41);
-      reeds(r, 292, 196, 200, 172, 64, see, 45);
-      vignette(r, DEEP);
-    },
-  },
-  'pres-marches': {
-    draw(r, see) {
-      surface(r, see);
-      for (let i = 4; i >= 0; i--) {
-        const under = i > 1;
-        const [y, half] = [36 + i * 21, 74 + i * 11];
-        const top = under ? blend(ink('#a47b54'), ink('#26335a'), 0.42 + i * 0.09) : ink('#b98b5f');
-        r.poly([180 - half, y, 180 + half, y, 180 + half + 9, y + 12, 180 - half - 9, y + 12], top);
-        r.rect(171 - half, y + 12, 2 * half + 18, 6.5, blend(top, DARK, 0.5));
-        r.line(172 - half, y + 12, 188 + half, y + 12, 1.6, under ? [1, 0.85, 0.7, 0.35] : RIM);
-        for (let vein = 0; vein < 5; vein++) r.line(150 - half * 0.5 + vein * 26, y + 2.5 + vein * 1.6, 176 - half * 0.5 + vein * 30, y + 2.5 + vein * 1.6, 0.7, faded(DARK, 0.3));
-      }
-      // The line of the water, over the third step.
-      for (let i = 0; i < 3; i++) strand(r, Array.from({ length: 23 }, (_, at) => [WORLD.left + at * 30, 76 + i * 2 + Math.sin(see.time * 1.1 + at * 0.9 + i) * 1.6] as [number, number]), 1.3 - i * 0.3, [1, 0.88, 0.7, 0.75 - i * 0.2]);
-      vignette(r, DEEP);
-    },
-  },
-  'pres-nenuphars': {
-    draw(r, see) {
-      surface(r, see);
-      lily(r, 92, 112, 2.1, true);
-      lily(r, 262, 108, 2, true);
-      lily(r, 178, 84, 1.8, false);
-      vignette(r, DEEP);
-      r.rect(WORLD.left, -4, WIDE, 9, ink('#3a2820'));
-      for (const x of [-60, 344]) r.rect(x, WORLD.top, 76, 400, ink('#3a2820'));
-    },
-  },
-  'pres-affiche': {
-    draw(r) {
-      wall(r, 180, 60);
-      r.poly([84, 14, 284, 20, 278, 260, 78, 256], [0, 0, 0, 0.5]);
-      r.poly([80, 8, 281, 13, 275, 254, 74, 250], PAPER);
-      for (let i = 0; i < 24; i++) oval(r, 90 + grain(i, 3) * 175, 24 + grain(i, 4) * 200, 4 + 12 * grain(i, 5), 3 + 7 * grain(i, 6), [0.55, 0.38, 0.18, 0.06]);
-      sign(r, 'soleil', 178, 50, 22, ink('#a8422f'));
-      for (let i = 0; i < 3; i++) r.line(126, 79 + i * 5, 230 - i * 16, 80 + i * 5, 1.6, ink('#6a5638', 0.55));
-      sign(r, 'feuille', 177, 105, 15, ink('#35684f'));
-      sign(r, 'vague', 177, 126, 24, ink('#2c5380'));
-      for (const [x, y] of [[88, 14], [273, 19]]) r.circle(x, y, 3.4, IRON);
-      vignette(r, DARK);
-    },
-  },
-  'pres-tronc': {
-    draw(r) {
-      shadeAcross(r, WORLD.left, WORLD.top, WIDE, 400, [[0, ink('#5d4331')], [0.45, ink('#8a6549')], [1, ink('#3a2923')]], 90);
-      for (let i = 0; i < 120; i++) {
-        const x = WORLD.left + grain(i, 101) * WIDE;
-        const y = WORLD.top + grain(i, 102) * 360;
-        const pull = (grain(i, 103) - 0.5) * 16;
-        strand(r, bend([x, y], [x + pull, y + 26], [x - pull * 0.4, y + 56], 6), 1.6 + 2.6 * grain(i, 104), ink('#251815', 0.7), 1);
-        strand(r, bend([x + 3, y], [x + pull + 3, y + 26], [x - pull * 0.4 + 3, y + 56], 6), 0.8, ink('#d1a273', 0.28));
-      }
-      for (const [which, x, y, size] of [['soleil', 0.31 * 360, 0.42 * 240, 21], ['oiseau', 0.66 * 360, 0.46 * 240, 25]] as const) {
-        oval(r, x, y, size * 1.5, size * 1.4, ink('#c39162', 0.75));
-        sign(r, which, x + 1, y + 1.2, size, ink('#f5cf9c'));
-        sign(r, which, x, y, size, ink('#35200f'));
-      }
-      strand(r, bend([146, 104], [172, 98], [194, 106]), 2, ink('#35200f', 0.8), 1);
-    },
-  },
-  'pres-gouttes': {
-    draw(r) {
-      planks(r, WORLD.left, WORLD.top, WIDE, 400, ink('#8a5b3d'), 13);
-      glow(r, 180, 90, 170, EMBER, 0.4);
-      bell(r, 180, 30, 2.3);
-      [[84, 15], [152, 8], [208, 8], [276, 15]].forEach(([x, size]) => drop(r, x, 112, size));
-      vignette(r, DARK);
-    },
-  },
-};
-
-export const pictures: Readonly<Record<string, Picture>> = { 'deux-rives': deuxRives, ponton, saule, cabane, four, avant, arriere, fete, ...closer };
+export const pictures: Readonly<Record<string, Picture>> = { 'deux-rives': deuxRives, ponton, saule, cabane, four };
 
 /** The things of the bag and the flags, as line drawings. */
 export const icons: Readonly<Record<string, string>> = {

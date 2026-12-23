@@ -229,6 +229,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       random: createRandom(roundSeed),
       options,
       prepared,
+      later: module.later,
       progress: progress?.() ?? '',
       sound: sound && ((effect, after) => {
         if (!unseen) sound(effect, after);

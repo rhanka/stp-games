@@ -5,6 +5,7 @@ import type { GameModule } from '../core/contract';
 import { createSession, type Session } from '../core/session';
 import { advance, createRecordingRenderer, createTestContext } from '../core/testing';
 import { all, click, installPage, page } from '../shell/testPage';
+import type { Table } from './game';
 import { SAMPLE } from './testing';
 
 installPage();
@@ -67,6 +68,58 @@ it('says nothing to keep before the first step, then resumes at the same place w
   expect(shown()).toContain(first.game.status.value);
   expect(next.game.chapter!.value.count).toBe('14:55'); // saved every five seconds
 });
+
+it('keeps the clock, and says it, when the saved round cannot be read', async () => {
+  const { game } = await open({ chrono: 'oui' }, 'damaged');
+  expect(game.chapter!.value.count).toBe('15:00');
+  expect(shown()).toContain('ne peut plus être lue');
+  render(null, root);
+  expect((await open({ chrono: 'non' }, 'damaged')).game.chapter!.value.count).toBe('');
+});
+
+it('says the price of a thing in the hand, then makes every wrong answer past the limit wait', async () => {
+  const { session, game } = await open();
+  await press(name('sortir'));
+  await press(name('bois'));
+  await press('Un manche');
+  expect(shown()).toContain('Une erreur coûte 1 min.');
+  await press('Un manche');
+  await press('Le grenier');
+  await press(name('caisse'));
+  await press('Un manche');
+  await press('Un fer');
+  await press('La cour');
+  await press(name('mur'));
+  session.input({ type: 'pointer', phase: 'down', x: 72, y: 120 });
+  await settle();
+  // The light has found all: the keyboard is on the button that goes on.
+  expect(page.focused?.textContent).toBe('Continuer');
+  await press('Continuer');
+  await press('Un levier');
+  await press(name('porte'));
+  for (let i = 0; i < 8; i++) await press('Tourner');
+  await press('La cave');
+  await press(name('ecouter'));
+  session.act(() => (game as typeof game & { table: Table }).table.complete()); // without waiting for the notes
+  await settle();
+  await press(name('code'));
+  expect(shown()).toContain('Une erreur coûte 2 min.');
+  const wrong = async () => {
+    await press('Coups : Suivant');
+    await press('Essayer');
+  };
+  await wrong();
+  await wrong();
+  expect(shown()).toContain('Une erreur coûte 1 min.');
+  await wrong();
+  expect(shown()).toContain('Plus de pénalité ici');
+  await wrong();
+  expect(shown()).toContain('Encore 20 s');
+  for (let i = 0; i < 60 * 21; i++) session.tick(1 / 60);
+  await settle();
+  expect(shown()).toContain('Essayer');
+});
+
 
 it('shows the price of a hint before it, and each rung alone', async () => {
   await open();
