@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { PlayFullRound } from '../../../e2e/play';
+import { unlessEnded } from '../../../e2e/touch';
 
 /**
  * Level 1 is a 6 x 7 rectangle with three kinds of fruit and a small harvest
@@ -33,7 +34,7 @@ const uniquePairs = PAIRS.filter((pair, i) => {
 const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   await choose('2D');
   await start();
-  const won = page.getByRole('heading', { name: 'Gagné', exact: true });
+  const end = page.locator('.end');
   let attempts = 0;
   for (let cycle = 0; cycle < 30 && attempts < 260; cycle++) {
     const offset = (cycle * 17) % uniquePairs.length;
@@ -42,15 +43,16 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
       if (attempts++ >= 260) break;
       const [x1, y1] = centre(c1, r1);
       const [x2, y2] = centre(c2, r2);
-      await tap(x1, y1);
-      await tap(x2, y2);
+      // A long fall can end the round after the last look, and before either tap: the result is judged below.
+      await unlessEnded(tap(x1, y1));
+      await unlessEnded(tap(x2, y2));
       // Let the swap, the gathering and the fall finish before the next pair.
       await page.waitForTimeout(480);
-      if (await won.isVisible().catch(() => false)) break;
+      if (await end.isVisible()) break;
     }
-    if (await won.isVisible().catch(() => false)) break;
+    if (await end.isVisible()) break;
   }
-  await expect(won).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné', exact: true }), 'the round was not won').toBeVisible();
 };
 
 export default play;

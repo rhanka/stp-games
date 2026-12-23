@@ -1,6 +1,7 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
+import { RoundEnded } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
@@ -109,8 +110,11 @@ function png({ width, height, channels, data }: Picture): Buffer {
 
 /** Milliseconds of each command of the browser, and of a frame of the game. */
 export interface Rhythm { query: number; picture: number; touch: number; frame: number }
-/** What can go wrong around the game: only the first touch arrives, one touch in four is lost, or the end is never shown. */
-export type Broken = 'turns' | 'touches' | 'ends';
+/**
+ * What can go wrong around the game: only the first touch arrives, one touch in four is lost, the end is never shown, or the
+ * fifth touch is so slow that the round ends before it.
+ */
+export type Broken = 'turns' | 'touches' | 'ends' | 'late';
 
 /** Plays one round with `play`. The script reads the time with `Date.now`: `setTime` has to set what it returns. */
 export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: number, setTime: (ms: number) => void, broken?: Broken) {
@@ -160,6 +164,9 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
     tap: async (x, y) => {
       pass(rhythm.touch);
       touches++;
+      if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
+      // As the driver does.
+      if (ended()) throw new RoundEnded();
       if (broken === 'turns' && touches > 1) return;
       if (broken === 'touches' && touches % 4 === 0) return;
       if (game!.outcome.value) return;

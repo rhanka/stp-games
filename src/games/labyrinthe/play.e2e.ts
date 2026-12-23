@@ -1,5 +1,6 @@
 import { decodePng } from '../../../e2e/pixels';
 import type { PlayFullRound } from '../../../e2e/play';
+import { unlessEnded } from '../../../e2e/touch';
 import { testTheme } from '../../core/testing';
 import { decide } from './bot';
 import { createEyes } from './eyes';
@@ -63,7 +64,8 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
         waited = press.wait * 1000;
         await page.waitForTimeout(waited);
         const button = padButton(next);
-        await tap((button.x + button.width / 2) / VIEW.width, (button.y + button.height / 2) / VIEW.height);
+        // The round can end between the picture and the touch: the loop then stops at its next look, and the result is judged below.
+        await unlessEnded(tap((button.x + button.width / 2) / VIEW.width, (button.y + button.height / 2) / VIEW.height));
         delay += (Date.now() - waited - seen - delay) * 0.2;
       }
     }

@@ -4,7 +4,7 @@ import { playWithout, type Broken, type Rhythm } from './fakeBrowser';
 import play from './play.e2e';
 
 /** What is wrong in the rules themselves during a test. */
-const wrong = vi.hoisted(() => ({ lights: false, moths: false }));
+const wrong = vi.hoisted(() => ({ lights: false, moths: false, won: false }));
 
 vi.mock('./rules', async (original) => {
   const rules = await original<typeof import('./rules')>();
@@ -15,6 +15,7 @@ vi.mock('./rules', async (original) => {
       const before = [...lights];
       rules.stepWorld(world, dt);
       if (wrong.lights) Object.assign(world, { lights: before, lightsLeft });
+      if (wrong.won && world.phase === 'playing' && world.time > 5) Object.assign(world, { lightsLeft: 0, phase: 'over', phaseTime: 0, result: 'won' });
       // Nobody can escape these moths.
       if (wrong.moths && world.phase === 'playing' && world.time > 5) Object.assign(world, { lives: 0, phase: 'caught', phaseTime: 0, caughtBy: 'keeper' });
     },
@@ -37,7 +38,7 @@ describe('the browser script, against the real rules and without a browser', () 
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
   afterEach(() => {
     vi.useRealTimers();
-    Object.assign(wrong, { lights: false, moths: false });
+    Object.assign(wrong, { lights: false, moths: false, won: false });
   });
 
   it.each([
@@ -51,6 +52,14 @@ describe('the browser script, against the real rules and without a browser', () 
 
   it('wins although one touch in four is lost', async () => {
     expect(await round(RHYTHMS.workstation, SEED, 'touches')).toMatchObject({ error: '', result: 'won' });
+  }, 60_000);
+
+  it.each(['won', 'lost'] as const)('leaves the judgement to the end panel when the round is %s between a look and its touch', async (end) => {
+    wrong[end === 'won' ? 'won' : 'moths'] = true;
+    const { error, result, touches } = await round(RHYTHMS.runner, SEED, 'late');
+    expect({ result, touches }).toEqual({ result: end, touches: 5 });
+    if (end === 'won') expect(error).toBe('');
+    else expect(error).toMatch(/not won$/);
   }, 60_000);
 
   it('fails when the turns are dead after the first one', async () => {
