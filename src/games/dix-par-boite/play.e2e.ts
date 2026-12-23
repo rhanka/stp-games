@@ -23,7 +23,7 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   }
   await until(() => page.locator('.end').isVisible());
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible({ timeout: ANSWER });
-  await expect(page.locator('#end-message')).toContainText(`Tout le monde est servi, ${CUSTOMERS_A_DAY['20']} fois du premier coup.`);
+  await expect(page.locator('#end-message')).toContainText(`Tout le monde est servi : ${CUSTOMERS_A_DAY['20']} étoiles sur ${CUSTOMERS_A_DAY['20']}.`);
 };
 
 export default play;

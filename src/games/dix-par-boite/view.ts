@@ -3,14 +3,14 @@ import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { BOLD, LEFT, outline, rounded } from '../../gl3d/toys/options';
 import { createRoomOf, type Paint, type Room } from '../../gl3d/toys/paints';
-import { type ButtonLook, drawButton, drawFlatPlanks, drawFocus, drawPaper } from '../../gl3d/toys/table';
+import { type ButtonLook, drawButton, drawFlatPlanks, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
 import { CUSTOMERS } from './art';
 import {
   AREAS, BOX_HEIGHT, BOX_WIDTH, BUBBLE, BUTTONS, COUNTER, CUSTOMER, GIVEN_BOXES, GIVEN_CELL, GIVEN_PLACES, GIVEN_SCALE, inBox, PILE, PILE_PLACES, type Place,
   type Target, TRAY_CELL, TRAY_PLACES, TRAY_RECT,
 } from './layout';
-import { BOX, type Form, orderOf, type Result, type State, total } from './rules';
+import { BOX, COUNTED, type Form, orderOf, type Result, type State, total } from './rules';
 import { now, placeOf, placeTaken, type Scene, type Slot } from './scene';
 import { texts } from './texts';
 
@@ -28,6 +28,8 @@ export interface Shown {
   mistake: Result | null;
   /** The ten loose marbles that make a box, framed for a moment. */
   ghost: boolean;
+  /** The order just served gave a star. */
+  star: boolean;
   /** Index in `CUSTOMERS`, and how much of the way to the stall is done, from 0 to 1. */
   customer: number;
   arrival: number;
@@ -68,6 +70,9 @@ export function customerPose({ arrival, joy, doubt, time }: Shown, still: boolea
   return body;
 }
 
+/** The counter is counted: after a wrong answer until something moves, and after two of them until the order is right. */
+const isCounted = ({ mistake, state }: Shown): boolean => mistake !== null || state.misses >= COUNTED;
+
 const roomOf = createRoomOf();
 
 // Over both views --------------------------------------------------------------------------------------------------
@@ -93,15 +98,18 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
   r.poly(tail, room.paper);
   const { ink, quietInk, paints } = room;
   const { said } = shown;
-  const pictured = shown.form === 1 && !mistake;
-  let size = mistake || pictured ? 22 : 28;
+  const counted = isCounted(shown);
+  const pictured = shown.form === 1 && !counted;
+  let size = counted || pictured ? 22 : 28;
   while (size > 14 && r.measureText(said, size, BOLD) > width - 20) size--;
   const centre = x + width / 2;
-  r.text(said, centre, y + (mistake ? 17 : pictured ? 21 : shown.next === '' ? 47 : 38), size, ink, BOLD);
+  r.text(said, centre, y + (counted ? 17 : pictured ? 21 : shown.next === '' ? 47 : 38), size, ink, BOLD);
   const tens = Math.floor(order / BOX);
   const ones = order % BOX;
-  if (mistake) {
+  if (counted) {
     const { counter } = state;
+    // For the player who needs the count, ten loose marbles are a ten.
+    const n = state.misses >= COUNTED ? total(counter) : 0;
     const first = x + 138;
     const second = x + 202;
     const top = y + 38;
@@ -111,10 +119,10 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
     r.text(texts.given, x + 14, top + 40, 13, ink, LEFT);
     r.text(String(tens), first, top + 20, 16, ink, BOLD);
     r.text(String(ones), second, top + 20, 16, ink, BOLD);
-    r.text(String(counter.boxes), first, top + 40, 16, ink, BOLD);
-    r.text(String(counter.loose), second, top + 40, 16, ink, BOLD);
+    r.text(String(n ? Math.floor(n / BOX) : counter.boxes), first, top + 40, 16, ink, BOLD);
+    r.text(String(n ? n % BOX : counter.loose), second, top + 40, 16, ink, BOLD);
     // Ten loose marbles or more: the boxes and the marbles are not the tens and the ones any more, and no column is wrong by itself.
-    if (counter.loose >= BOX) return;
+    if (!mistake || counter.loose >= BOX) return;
     if (counter.boxes !== tens) r.rect(first - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (counter.loose !== ones) r.rect(second - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (mistake === 'reversed') {
@@ -125,31 +133,37 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
   }
   if (pictured) {
     const wide = tens * 22 + ones * 13;
-    let at = centre - wide / 2;
-    for (let i = 0; i < tens; i++, at += 22) drawLittleBox(r, room, at + 10, y + 53, 0.56);
-    for (let i = 0; i < ones; i++, at += 13) {
-      r.circle(at + 6.5, y + 53, 5.6, paints[marblePaint(i)].shade);
-      r.circle(at + 6, y + 52.5, 4.8, paints[marblePaint(i)].face);
+    // Eight boxes and nine marbles are a little smaller, to stay on the paper.
+    const fit = Math.min(1, (width - 20) / wide);
+    let at = centre - (wide * fit) / 2;
+    for (let i = 0; i < tens; i++, at += 22 * fit) drawLittleBox(r, room, at + 10 * fit, y + 53, 0.56 * fit);
+    for (let i = 0; i < ones; i++, at += 13 * fit) {
+      r.circle(at + 6.5 * fit, y + 53, 5.6 * fit, paints[marblePaint(i)].shade);
+      r.circle(at + 6 * fit, y + 52.5, 4.8 * fit, paints[marblePaint(i)].face);
     }
   }
   if (shown.next !== '') r.text(shown.next, centre, y + 78, 13, quietInk);
+  if (shown.star && shown.joy >= 0) drawStar(r, room, x + width - 20, y + height - 15, r.reducedMotion ? 14 : 14 * Math.min(1, shown.joy / 0.25));
 }
 
 function drawBadge(r: Renderer, room: Room, x: number, y: number, label: string): void {
-  r.rect(x - 14, y - 10, 28, 20, room.ink, rounded(10));
-  r.rect(x - 12.4, y - 8.4, 24.8, 16.8, room.paints.yellow.face, rounded(8.4));
+  // A hundred is a little wider.
+  const half = label.length > 2 ? 15.5 : 14;
+  r.rect(x - half, y - 10, 2 * half, 20, room.ink, rounded(10));
+  r.rect(x - half + 1.6, y - 8.4, 2 * half - 3.2, 16.8, room.paints.yellow.face, rounded(8.4));
   r.text(label, x, y, 13, room.ink, BOLD);
 }
 
-/** After a wrong answer, the counter is counted aloud: ten, twenty, and what is left. */
-function drawTally(r: Renderer, room: Room, { state: { counter }, mistake, ghost }: Shown): void {
+/** The counter is counted aloud: ten, twenty, and what is left. */
+function drawTally(r: Renderer, room: Room, shown: Shown): void {
+  const { state: { counter }, ghost } = shown;
   if (ghost) {
     const first = GIVEN_PLACES[0];
     const last = GIVEN_PLACES[9];
     drawFocus(r, room, first.x - 13, first.y - 15, last.x - first.x + 26, last.y - first.y + 26, 8);
     drawBadge(r, room, last.x + 22, (first.y + last.y) / 2, String(BOX));
   }
-  if (!mistake) return;
+  if (!isCounted(shown)) return;
   for (let i = 0; i < counter.boxes; i++) drawBadge(r, room, GIVEN_BOXES[i].x, GIVEN_BOXES[i].y, String((i + 1) * BOX));
   if (counter.loose > 0) {
     const end = GIVEN_PLACES[counter.loose - 1];

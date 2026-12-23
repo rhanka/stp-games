@@ -35,6 +35,8 @@ export interface Texts {
   delivery: (n: number) => string;
   waiting: string;
   hintOpen: string;
+  /** What is on the counter, in tens and ones: short enough to be read with the sentence of the moment. Then the box to open, when marbles are missing. */
+  counted: (n: number, opens: boolean) => string;
   one: string;
   five: string;
   pack: string;
@@ -43,7 +45,8 @@ export interface Texts {
   /** What the arrows of the keyboard point at. Never how many: this is what the player counts. */
   at: Readonly<Record<'pile' | 'boxes' | 'loose', string>>;
   atButton: (name: string) => string;
-  won: (firstTry: number, left: Stock) => string;
+  /** `stars` out of the `orders` served. */
+  won: (stars: number, orders: number, left: Stock) => string;
   tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
 
@@ -58,12 +61,12 @@ const enTens = (n: number) => `${n} ${n === 1 ? 'ten' : 'tens'}`;
 /** What is worth nothing is left out: "1 boîte", never "1 boîte et 0". */
 const both = (parts: readonly string[], and: string) => parts.filter((part) => !/^0( |$)/.test(part)).join(and);
 
-/** `ones` first in the fourth form; in the fifth, one ten stays among the ones. */
+/** `ones` first in the fourth form; in the fifth, one ten stays among the ones. A hundred is ten whole tens. */
 const said = (n: number, form: Form, words: (n: number) => string, marbles: (n: number) => string, ones: (n: number) => string, tens: (n: number) => string, and: string) => {
   const ten = Math.floor(n / 10);
   if (form <= 2) return marbles(n);
   if (form === 3) return words(n);
-  if (form === 4) return both([ones(n % 10), tens(ten)], and);
+  if (form === 4 || n === 100) return both([ones(n % 10), tens(ten)], and);
   return ten === 0 ? ones(n) : both([tens(ten - 1), ones((n % 10) + 10)], and);
 };
 
@@ -75,6 +78,7 @@ export const fr: Texts = {
     'Une boîte contient toujours dix billes.',
     'Mets sur le comptoir le nombre demandé, puis donne.',
     'Il manque des billes seules ? Ouvre une boîte. Le plateau est plein ? Range dix billes.',
+    'Chaque commande vaut une étoile, tant que le jeu ne compte pas les billes pour toi.',
     ['', 'Au clavier : flèches et Entrée pour choisir, Retour arrière pour reprendre.'],
   ],
   optionLevel: 'Nombres',
@@ -103,6 +107,7 @@ export const fr: Texts = {
   delivery: (n) => `Livraison : ${n} billes de plus.`,
   waiting: 'La livraison attend : range 10 billes.',
   hintOpen: 'Pas assez de billes seules ? Une boîte peut s’ouvrir.',
+  counted: (n, opens) => `Comptoir : ${both([frTens(Math.floor(n / 10)), frOnes(n % 10)], ', ')}.${opens ? ' Une boîte peut s’ouvrir.' : ''}`,
   one: '1 bille',
   five: '5 billes',
   pack: 'Ranger 10',
@@ -110,9 +115,9 @@ export const fr: Texts = {
   give: 'Donner',
   at: { pile: 'La pile de boîtes.', boxes: 'Les boîtes du comptoir.', loose: 'Les billes du comptoir.' },
   atButton: (name) => `Bouton ${name}.`,
-  won: (firstTry, { boxes, loose }) => {
+  won: (stars, orders, { boxes, loose }) => {
     const left = boxes * 10 + loose;
-    const how = firstTry === 0 ? 'Tout le monde est servi.' : `Tout le monde est servi, ${firstTry} fois du premier coup.`;
+    const how = stars === 0 ? 'Tout le monde est servi.' : `Tout le monde est servi : ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${orders}.`;
     if (left === 0) return `${how} Il ne te reste plus une bille !`;
     return `${how} Il te reste ${frMarbles(left)}${boxes ? ` : ${both([frBoxes(boxes), String(loose)], ' et ')}` : ''}.`;
   },
@@ -132,6 +137,7 @@ export const en: Texts = {
     'A box always holds ten marbles.',
     'Put the number asked for on the counter, then give.',
     'Not enough loose marbles? Open a box. The tray is full? Pack ten marbles.',
+    'Each order is worth a star, as long as the game does not count the marbles for you.',
     ['', 'Keyboard: arrows and Enter to choose, Backspace to take back.'],
   ],
   optionLevel: 'Numbers',
@@ -160,6 +166,7 @@ export const en: Texts = {
   delivery: (n) => `Delivery: ${n} more marbles.`,
   waiting: 'The delivery waits: pack ten marbles.',
   hintOpen: 'Not enough loose marbles? A box can be opened.',
+  counted: (n, opens) => `Counter: ${both([enTens(Math.floor(n / 10)), enOnes(n % 10)], ', ')}.${opens ? ' A box can be opened.' : ''}`,
   one: '1 marble',
   five: '5 marbles',
   pack: 'Pack 10',
@@ -167,9 +174,9 @@ export const en: Texts = {
   give: 'Give',
   at: { pile: 'The pile of boxes.', boxes: 'The boxes on the counter.', loose: 'The marbles on the counter.' },
   atButton: (name) => `${name} button.`,
-  won: (firstTry, { boxes, loose }) => {
+  won: (stars, orders, { boxes, loose }) => {
     const left = boxes * 10 + loose;
-    const how = firstTry === 0 ? 'Everyone is served.' : `Everyone is served, ${firstTry} ${firstTry === 1 ? 'time' : 'times'} on the first try.`;
+    const how = stars === 0 ? 'Everyone is served.' : `Everyone is served: ${stars} ${stars === 1 ? 'star' : 'stars'} out of ${orders}.`;
     if (left === 0) return `${how} You have no marbles left!`;
     return `${how} You have ${enMarbles(left)} left${boxes ? `: ${both([enBoxes(boxes), String(loose)], ' and ')}` : ''}.`;
   },
