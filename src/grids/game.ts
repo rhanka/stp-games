@@ -171,7 +171,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     const [text, values] = ctx.prepared?.split('|') ?? [];
     this.spot = text ? { ...this.firstPlace(), text } : this.firstPlace();
     this.setUp();
-    if (this.keeps && !this.days) this.rest = (game.series?.[this.level] ?? 1) - 1;
+    this.rest = this.series;
     if (values) this.write([...values].map((sign) => (sign === '.' ? -1 : parseInt(sign, 36))));
     this.solid = createSolidView(game.solid, this.board);
     if (ctx.options.vue === '2d') this.solid.camera.show('2d', true);
@@ -410,6 +410,11 @@ class GridRound<P extends Puzzle> implements GameInstance {
     this.ctx.did?.('won');
   }
 
+  /** How many grids come after the one that is open, in a round that starts with it. */
+  private get series(): number {
+    return this.keeps && !this.days ? (this.game.series?.[this.level] ?? 1) - 1 : 0;
+  }
+
   /** The next grid of the round, once the picture of the last one was seen. False when there is none. */
   private goOn(): boolean {
     const { level, journey: progress, game, spot: { grid } } = this;
@@ -531,6 +536,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
     }
     this.closePanel();
     this.open(this.placeOfStone(index));
+    // The round starts again from there.
+    this.rest = this.series;
     this.sound('card');
   }
 

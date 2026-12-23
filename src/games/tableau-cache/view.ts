@@ -29,6 +29,12 @@ export const blockOf = (columns: number, at: number): 0 | 1 => (((Math.floor((at
 /** Size and step of the numbers of a line, in logical units. Many of them are nearer to each other: they stay on their plate. */
 export const numbersOf = (columns: number, count: number) => (columns > 5 ? { size: 16, step: count > 3 ? 15.8 : 16.4 } : { size: 21, step: count > 2 ? 18.5 : 24 });
 
+/** Of a line that follows its numbers: a hook on the wood, at the end of its plate. The gold is not alone to tell it. */
+export const HOOK = [[-0.42, 0, -0.1, 0.32], [-0.1, 0.32, 0.46, -0.36]] as const;
+function drawHook(r: Renderer, x: number, y: number, size: number): void {
+  for (const [x1, y1, x2, y2] of HOOK) r.line(x + x1 * size, y + y1 * size, x + x2 * size, y + y2 * size, size * 0.27, PLATE);
+}
+
 /** The sign of a brush: a tile, or a cross. */
 export function drawBrush(r: Renderer, value: number, x: number, y: number, size: number): void {
   if (value === TILE) {
@@ -71,6 +77,7 @@ export function drawFlat(r: Renderer, sheet: Sheet<Picture>): void {
     r.rect(x, y + tall - 2, wide, 2, EDGE, roundOf(1));
     if (wrong?.parts?.includes(line)) r.rect(x, y, wide, tall, WRONG, roundOf(4, 3));
     else if (hint?.parts?.includes(line) || lit) r.rect(x, y, wide, tall, woods.mark, roundOf(4, 2.5));
+    if (done) drawHook(r, row ? tray.x + 3 : x + wide / 2, row ? y + tall / 2 : tray.y + 3, 8);
     const numbers = clues[line];
     const count = Math.max(1, numbers.length);
     const { size, step } = numbersOf(columns, count);
