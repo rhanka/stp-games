@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { clear, createRound, drop, evidence, type Help, hop, isDone, isWon, makesSense, pick, piecesOf, start, type State, thoughtOf, wanted, wordsOf, write } from './rules';
-import { accentOf, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
+import { clear, createRound, drop, evidence, type Help, helpful, hop, isDone, isWon, makesSense, pick, piecesOf, rethink, start, type State, thoughtOf, wanted, wordsOf, write } from './rules';
+import { accentOf, bare, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
 
 const LANGS = ['fr', 'en'] as const;
 const LEVELS = ['images', 'libre', 'deux'] as const;
@@ -63,6 +63,64 @@ describe.each(LANGS)('the words in %s', (lang) => {
   });
 });
 
+/**
+ * Cuts a French word in written syllables, as at school: one group of vowels each, the final e too, and a cut between two consonants, double
+ * ones too, but never inside ch, ph, gn, th or a consonant before l or r. It knows the vowels that these words join: "ion", "oi", "au", "ui".
+ */
+function syllables(word: string): string[] {
+  const groups = word.match(/[aeiouyàâéèêëîïôûù]+|[^aeiouyàâéèêëîïôûù]+/g)!;
+  // An é stands alone before another vowel.
+  const parts: string[] = [];
+  let open = '';
+  groups.forEach((group, i) => {
+    if (/^[aeiouyàâéèêëîïôûù]/.test(group)) {
+      open += group;
+      return;
+    }
+    const last = i === groups.length - 1;
+    if (i === 0 || last) {
+      open += group;
+      return;
+    }
+    const whole = /(?:ch|ph|gn|th|[bcdfgptv][lr])$/.exec(group)?.[0] ?? group.slice(-1);
+    parts.push(open + group.slice(0, group.length - whole.length));
+    open = whole;
+  });
+  return [...parts, open];
+}
+
+describe('the pieces of a word', () => {
+  it('cuts a word in written syllables', () => {
+    const cut = (words: string) => words.split(' ').map((word) => syllables(word).join('-')).join(' ');
+    expect(cut('échelle pomme ballon voiture table chimpanzé montagne été sapin école quatre')).toBe('é-chel-le pom-me bal-lon voi-tu-re ta-ble chim-pan-zé mon-ta-gne é-té sa-pin é-co-le qua-tre');
+  });
+
+  it('are its written syllables, for every French word of the list, without an exception', () => {
+    const listed = TRAYS.fr.flatMap(({ helps, appears }) => [...helps, ...appears]);
+    for (const dashed of listed) {
+      // "cha-teau" gets its accent when it appears: the cut is that of château.
+      const { word } = thingOf('fr', joined(partsOf(dashed)))!;
+      expect(partsOf(dashed).map(bare)).toEqual(syllables(word).map(bare));
+    }
+    expect(new Set(listed.map((dashed) => thingOf('fr', joined(partsOf(dashed)))!.word))).toEqual(new Set(THINGS.fr.map(({ word }) => word)));
+  });
+
+  it('are the first sound and the rest of a word in English, and only in English: the skills say so', () => {
+    for (const { helps, appears } of TRAYS.en) {
+      for (const dashed of [...helps, ...appears]) {
+        const [first, rest, ...more] = partsOf(dashed);
+        expect(first, dashed).toMatch(/^[^aeiouy]+$/);
+        expect(rest, dashed).toMatch(/^[aeiou]/);
+        expect(more).toEqual([]);
+      }
+    }
+    const skills = (lang: Lang) => evidence(river('libre', lang)).map(({ skill }) => skill).join(' ');
+    expect(skills('fr')).toContain('syllables');
+    expect(skills('en')).not.toContain('syllable');
+    expect(skills('en')).toContain('first_sound');
+  });
+});
+
 it('draws every thing', () => {
   const drawn = new Set(LANGS.flatMap((lang) => THINGS[lang].map(({ toy }) => toy)));
   expect([...drawn].sort()).toEqual([...TOY_NAMES].sort());
@@ -73,7 +131,7 @@ describe('write', () => {
   it('adds a missing accent, sees a word read backwards, and knows what is not a word', () => {
     expect(write('fr', river, ['cha', 'teau'])).toMatchObject({ kind: 'appears', word: 'château', accentAdded: true });
     expect(write('fr', river, ['ba', 'teau'])).toMatchObject({ kind: 'helps', word: 'bateau', accentAdded: false });
-    expect(write('fr', trayOf('fr', 'mur'), ['é', 'chelle'])).toMatchObject({ kind: 'helps', word: 'échelle', accentAdded: false });
+    expect(write('fr', trayOf('fr', 'mur'), ['é', 'chel', 'le'])).toMatchObject({ kind: 'helps', word: 'échelle', accentAdded: false });
     expect(write('fr', river, ['teau', 'ba'])).toEqual({ kind: 'backwards', word: 'teauba', text: 'teauba', accentAdded: false });
     expect(write('fr', river, ['ba', 'peau']).kind).toBe('nothing');
     expect(write('fr', river, ['peau'])).toMatchObject({ kind: 'real', word: 'peau' });
@@ -210,6 +268,56 @@ describe('a round', () => {
     expect([state.at, thoughtOf(state).thing.word, wanted(state)]).toEqual([0, 'radeau', 'ra-deau']);
   });
 
+  it('thinks of each thing that would help, in turn, and never of another one', () => {
+    for (const lang of LANGS) {
+      for (const level of LEVELS) {
+        for (let seed = 1; seed <= 20; seed++) {
+          let state = start(createRound(createRandom(seed), level, lang));
+          while (!isDone(state)) {
+            const words = helpful(state);
+            expect(words.length).toBeGreaterThan(0);
+            const seen: string[] = [];
+            let now = state;
+            for (let i = 0; i < words.length; i++) {
+              seen.push(wanted(now));
+              expect(thoughtOf(now)).toMatchObject({ pieces: partsOf(wanted(now)).length, others: words.length > 1 });
+              expect(hop(wordOf(now, wanted(now))).answer.kind).toBe('helps');
+              now = rethink(now) ?? now;
+            }
+            expect([...seen].sort()).toEqual([...words].sort());
+            expect(wanted(now)).toBe(wanted(state));
+            state = hop(wordOf(state, wanted(state))).state;
+          }
+          expect(rethink(state)).toBeNull();
+        }
+      }
+    }
+  });
+
+  it('keeps the pieces in place when the new word begins with them, and costs nothing', () => {
+    const wall = start({ ...river().round, trays: [trayOf('fr', 'mur'), trayOf('fr', 'riviere'), trayOf('fr', 'nuit')] });
+    const laid = pick(wall, trayOf('fr', 'mur').pieces.indexOf('cor'))!;
+    const rope = rethink(laid)!;
+    expect([wanted(rope), rope.picked]).toEqual(['cor-de', laid.picked]);
+    const ladder = rethink(rope)!;
+    expect([wanted(ladder), ladder.picked]).toEqual(['é-chel-le', []]);
+    expect({ ...ladder, ideas: {} }).toEqual(wall);
+    // With the most help, the first piece of the new word comes in place of the other one.
+    const late = clear({ ...wall, help: 2, late: 2 });
+    expect([late, rethink(late)!].map((state) => state.picked.map((i) => piecesOf(state)[i]))).toEqual([['é'], ['cor']]);
+    // One way left: nothing else to think of.
+    const second = hop(wordOf(start({ ...wall.round, snails: [2, 1, 1] }), 'cor-de')).state;
+    expect([wanted(second), thoughtOf(second).others, rethink(second)]).toEqual(['é-chel-le', false, null]);
+  });
+
+  it('takes any word that helps, longer or shorter than the one of the thought, and lets the others appear', () => {
+    const rain = start({ ...river().round, trays: [trayOf('fr', 'pluie'), trayOf('fr', 'mur'), trayOf('fr', 'nuit')] });
+    expect([thoughtOf(rain).pieces, hop(wordOf(rain, 'pa-ra-pluie')).answer.kind]).toEqual([2, 'helps']);
+    const wall = start({ ...river().round, trays: [trayOf('fr', 'mur'), trayOf('fr', 'riviere'), trayOf('fr', 'nuit')] });
+    expect([thoughtOf(wall).pieces, hop(wordOf(wall, 'cor-de')).answer.kind, hop(wordOf(wall, 'la-pin')).answer.kind]).toEqual([3, 'helps', 'appears']);
+    expect(hop(wordOf(rethink(wall)!, 'sa-la-de')).answer.kind).toBe('appears');
+  });
+
   it('gives the star of an obstacle passed without a wrong word, by all its snails, and wins with two of them', () => {
     const play = (...words: string[]) => words.reduce((now, word) => hop(clearAll(now, word)).state, river('deux'));
     const stars = (...words: string[]) => play(...words).stars;
@@ -220,9 +328,9 @@ describe('a round', () => {
     for (const wrong of ['ca-deau', 'ba-peau', 'teau-ba']) {
       expect(stars(wrong, 'ba-teau', 'ra-deau')).toBe(0);
       expect(stars('ba-teau', wrong, 'ra-deau')).toBe(0);
-      expect(stars(wrong, 'ba-teau', 'ra-deau', 'cor-de', 'é-chelle')).toBe(1);
+      expect(stars(wrong, 'ba-teau', 'ra-deau', 'cor-de', 'é-chel-le')).toBe(1);
     }
-    expect([isWon(play('ba-teau', 'ra-deau')), isWon(play('ba-teau', 'ra-deau', 'cor-de', 'é-chelle'))]).toEqual([false, true]);
+    expect([isWon(play('ba-teau', 'ra-deau')), isWon(play('ba-teau', 'ra-deau', 'cor-de', 'é-chel-le'))]).toEqual([false, true]);
   });
 
   it('costs nothing the first time for one piece that is a word, then as any wrong word', () => {

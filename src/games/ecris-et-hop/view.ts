@@ -8,7 +8,7 @@ import { drawButton, drawFocus, drawPaper, drawStar } from '../../gl3d/toys/tabl
 import { drawFlatToy, type FlatPose, type Toy } from '../../gl3d/toys/toy';
 import { PLATE, TOYS } from './art';
 import { wordCell, wordPaper } from './garden';
-import { BUTTONS, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { AGAIN, againRect, boxRects, BUTTONS, FRAME, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { BOARD, compose, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
 import { texts } from './texts';
 
@@ -86,6 +86,20 @@ export function boundsOf(toy: Toy): Rect {
   return rect;
 }
 
+/** Beside the bubble, when something else would help too: an arrow that turns. */
+function drawAgain(r: Renderer, { ink, paper, paperEdge }: Room, bubble: Rect): void {
+  const place = againRect(bubble);
+  const [x, y] = [place.x + AGAIN, place.y + AGAIN];
+  r.circle(x, y, AGAIN, paperEdge);
+  r.circle(x, y, AGAIN - 1.5, paper);
+  for (let i = 0; i < 7; i++) {
+    const [from, to] = [-0.5 + i * 0.68, -0.5 + (i + 1) * 0.68];
+    r.line(x + 6.2 * Math.cos(from), y + 6.2 * Math.sin(from), x + 6.2 * Math.cos(to), y + 6.2 * Math.sin(to), 2.4, ink);
+  }
+  tip[0] = x + 1.8; tip[1] = y - 3.4; tip[2] = x + 9.2; tip[3] = y - 7.6; tip[4] = x + 9; tip[5] = y + 0.6;
+  r.poly(tip, ink);
+}
+
 /** Around a thing, so that a white one is as clear as a red one. */
 const EDGE = 1.6;
 const thing: FlatPose = { scale: 1 };
@@ -94,7 +108,8 @@ function drawThought(r: Renderer, room: Room, { thought, used }: Shown): void {
   if (!thought || used) return;
   const { word, toy: name } = thought.thing;
   const { x, bottom, margin, alone, over, line } = THOUGHT;
-  const { x: left, y: top, width, height } = thoughtRect(thought.written ? word : null);
+  const bubble = thoughtRect(thought.written ? word : null);
+  const { x: left, y: top, width, height } = bubble;
   for (let layer = 0; layer < 2; layer++) {
     const color = layer ? room.paper : room.paperEdge;
     const edge = layer ? 0 : 1.5;
@@ -113,6 +128,7 @@ function drawThought(r: Renderer, room: Room, { thought, used }: Shown): void {
   thing.one = undefined;
   drawFlatToy(r, toy, room.paints, footX, footY, thing);
   if (thought.written) r.text(word, x, bottom - margin - line / 2 + 1, SAID, room.ink, { weight: 'bold' });
+  if (thought.others) drawAgain(r, room, bubble);
 }
 
 function drawLabel(r: Renderer, room: Room, shown: Shown): void {
@@ -170,6 +186,9 @@ export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
   if (focus?.kind === 'piece') {
     const { x, y, width, height } = tiles[focus.index];
     drawFocus(r, room, x - width / 2, y - height / 2, width, height, 9);
+  } else if (focus?.kind === 'thought' && shown.thought && !shown.used) {
+    const { x, y, width, height } = thoughtRect(shown.thought.written ? shown.thought.thing.word : null);
+    drawFocus(r, room, x, y, width, height, 18);
   }
 }
 
@@ -193,6 +212,8 @@ function drawDish(r: Renderer, { paints }: Room, x: number, y: number, scale: nu
   if (scale > 0) for (const { rx, ry, drop, paint, tone, points } of DISH) r.poly(arc(points, x, y + drop * scale, rx * scale, ry * scale, 0, 2 * Math.PI), paints[paint][tone]);
 }
 
+const BOX_EDGE = { radius: 10 };
+const BOX_HOLE = { radius: 8 };
 function drawTiles(r: Renderer, room: Room, shown: Shown): void {
   const { paints } = room;
   const { pieces, pressed } = shown;
@@ -200,7 +221,12 @@ function drawTiles(r: Renderer, room: Room, shown: Shown): void {
   r.rect(RAIL.x + 1, RAIL.y + 4, RAIL.width, RAIL.height, room.veil, { radius: 11 });
   r.rect(RAIL.x, RAIL.y, RAIL.width, RAIL.height, paints.walnut.face, { radius: 11 });
   r.rect(RAIL.x + 3, RAIL.y + 3, RAIL.width - 6, RAIL.height - 6, paints.walnut.shade, { radius: 9 });
-  if (onRail(shown).length === 0) for (let i = 0; i < 3; i++) r.rect(RAIL.x + 8 + i * 100, RAIL.y + 7, 96, RAIL.height - 14, paints.wood.shade, { radius: 8, stroke: 2 });
+  const boxes = boxRects(shown.boxes);
+  for (let i = 0; i < boxes.length; i++) {
+    const { x, y, width, height } = boxes[i];
+    r.rect(x, y, width, height, paints.pine.face, BOX_EDGE);
+    r.rect(x + FRAME, y + FRAME, width - 2 * FRAME, height - 2 * FRAME, room.ink, BOX_HOLE);
+  }
   const lit = litTile(shown);
   for (let i = 0; i < pieces.length; i++) {
     const nest = trayRect(i, pieces.length);
