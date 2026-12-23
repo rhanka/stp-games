@@ -351,8 +351,8 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
-  /** Says what the arrows point at, `before` they moved too. Only the keyboard comes here: a finger sees what it touches. */
-  const tellFocus = (side: -1 | 1, before: string | null) => {
+  /** Says what the arrows point at, and what they pointed at `before`. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = (before: string | null) => {
     const [kind, value] = (shown.focus ?? '').split(':');
     const place = Number(value);
     if (kind === 'card') {
@@ -363,6 +363,9 @@ function create(ctx: GameContext): GameInstance {
       const holds = showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
       if (showsNumber(shown, place)) said.value = texts.atStone(place, place === round.state.at + shown.steps ? 'frog' : holds);
       else if (shown.focus !== before) { // at the end of the row, the arrows went nowhere
+        // The side is the way really gone, whatever the key: from the last stone, or from the frog when no stone was pointed at.
+        const from = before?.startsWith('stone:') ? Number(before.slice(6)) : round.state.at + shown.steps;
+        const side = place < from ? -1 : 1;
         const first = texts.atBlank(side, holds, false);
         said.value = first === said.value ? texts.atBlank(side, holds, true) : first;
       }
@@ -392,7 +395,7 @@ function create(ctx: GameContext): GameInstance {
       } else {
         const before = shown.focus;
         moveFocus(event.action);
-        tellFocus(event.action === 'left' ? -1 : 1, before);
+        tellFocus(before);
       }
       return;
     }

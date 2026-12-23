@@ -2,11 +2,11 @@
 import type { Color } from '../../gl/types';
 import { plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { arcOf, dim, hex, type Pen, VEIL } from './kit';
+import { arcOf, cutOf, dim, hex, type Pen, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
 import { middle, type Round } from './rules';
-import type { TableView } from './scenes/types';
+import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
 export const STORY: readonly Place[] = [[-1.3, 14.15], [-0.7, 13.98], [-0.1, 13.98], [0.5, 14.15]];
@@ -30,8 +30,6 @@ const [SUNNY, BARE] = [true, false].map((sun) => {
 });
 const TICK = hex('fffaf0');
 const GLASS_DARK = hex('2a1710');
-/** An arrow that asks for nothing: it must never call louder than the lit one. */
-const OFF = hex('a07a55');
 
 /** Half-size 1, along -z: the way of the shot. */
 const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -0.95], [-0.42, -0.95], [-0.42, 0.05], [-0.95, 0.05]];
@@ -39,13 +37,13 @@ const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -
 const disc = (count: number) => arcOf([0, 0], 1, 0, 360 - 360 / count, count - 1);
 const SIZE = 0.34;
 /** Lit glasses, made once for every round: one mesh for the arrows, and its dark edge. */
-const [GLASS, EDGE] = [0.84, 1.2].map((k) => plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0.006));
+const [GLASS, EDGE] = [0.84, 1.2].map((k) => topOf(plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0)));
 
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
 const HALO = 3.1;
 
-export function createLamps(world: World, round: Round, brass: Color) {
+export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
   const { table, byId } = world;
   /** Every place that the story asks for, once. */
   const ways = [...new Set(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)))].filter((id) => !byId[id].def.floor);
@@ -58,13 +56,14 @@ export function createLamps(world: World, round: Round, brass: Color) {
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
     if (on <= 0.02) return;
     for (let i = 0; i < 3; i++) halo[i] = color[i];
-    halo[3] = 0.12 * on;
+    const { mesh, strong } = VEILS[cutOf(r.level)];
+    halo[3] = 0.12 * on * strong;
     r.push();
     r.translate(x, 0.07, z);
     r.scale(size * HALO, 1, size * HALO);
     r.material('matte');
     r.glow(0.4);
-    r.mesh(VEIL, 0, 0, 0, halo);
+    r.mesh(mesh, 0, 0, 0, halo);
     r.pop();
   };
   const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number) => {
@@ -105,7 +104,7 @@ export function createLamps(world: World, round: Round, brass: Color) {
           w.slab(grown(0.84), 0.028, 0.02, 0.006);
         }, turn);
       };
-      arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], OFF));
+      arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], quiet));
       for (const [x, z] of STORY) ring(DISC, x, z, 0.21, 0, hex('6f757c'));
       for (const [, [x, z]] of LANES) ring(DISC, x, z, 0.19, 0, hex('1d4c5c'));
       ring(DISC, ...SAVER, 0.26, 0, hex('6a3a1c'));
