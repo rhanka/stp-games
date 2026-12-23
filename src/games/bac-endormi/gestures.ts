@@ -1,9 +1,7 @@
-/** What the hand does in this story: each file comes with the game, and no other. */
-import { Beats } from '../../narrative/gestures/Beats';
+/** What the hand does in the first places of this story: each file comes with the game. The others: laterGestures.ts. */
 import { Dials } from '../../narrative/gestures/Dials';
 import { light } from '../../narrative/gestures/light';
-import { Order } from '../../narrative/gestures/Order';
 import { Turn } from '../../narrative/gestures/Turn';
 import type { Gestures } from '../../narrative/parts';
 
-export const gestures: Gestures = { turn: Turn, light, dials: Dials, order: Order, beats: Beats };
+export const gestures: Gestures = { turn: Turn, light, dials: Dials };

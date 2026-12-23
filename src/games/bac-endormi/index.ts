@@ -11,4 +11,4 @@ const learning = {
   en: 'Looking closely, counting what hides, putting two clues together, comparing weights and repeating a rhythm.',
 };
 
-export default narrativeGame({ meta: { id: 'bac-endormi', learning: learning[language] }, scenario, pictures, gestures, icons, cover: [], box });
+export default narrativeGame({ meta: { id: 'bac-endormi', learning: learning[language] }, scenario, pictures, gestures, hasMoreGestures: true, icons, cover: [], box });
