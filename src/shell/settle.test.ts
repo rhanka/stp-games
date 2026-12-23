@@ -23,6 +23,7 @@ const { GamePage } = await import('./GamePage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
 const { fr } = await import('./ratings/texts');
+await (await import('./loadRest')).loadRest(); // the page has asked for it early
 
 const module = (id: string): GameModule => ({
   meta: { id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },

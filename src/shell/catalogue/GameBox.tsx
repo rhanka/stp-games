@@ -7,7 +7,6 @@ import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { gameHref } from '../router';
 import { Icon, Pawn, StarIcon } from '../theme/Icon';
-import { bandOf } from './bands';
 import type { CardMeta } from './card';
 import { Cover } from './Cover';
 import { GameTags } from './GameTags';
@@ -25,7 +24,7 @@ export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: b
   const described = wait === null ? `${id}-more` : `${id}-wait ${id}-more`; // that it is closed comes first
   return (
     <li class="g-spot">
-      <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': bandOf(meta.id) }}>
+      <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': meta.look?.band }}>
         <Cover id={meta.id} print />
         {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
         <h3 id={`${id}-title`}>

@@ -12,7 +12,7 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `engine.ts` | The whole of it for the shell: a world, its tension, pause, end, effects |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
-| `shell/sound/worlds.ts` | The world of each game, one line each |
+| `games/<id>/look.ts` | The world of each game |
 | `shell/sound/settings.ts` | What the player chose |
 | `shell/sound/sound.ts` | Loads the engine, and decides when it can be heard: gestures, pauses, hidden page, calls |
 | `shell/sound/round.ts` | Follows a session: opening, tension, pause, end |
@@ -20,9 +20,9 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 
 ## What a game has
 
-The music of a game is one line of `src/shell/sound/worlds.ts`: its id and a world. A game without a line is silent, and shows no button for the
-sound. The game itself declares nothing.
-A place of a game can have a line of its own, `'petit-saut/marche'`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
+The music of a game is `music` in its `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game without it is silent, and shows no button for the
+sound. The code of the game declares nothing.
+A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
@@ -166,7 +166,7 @@ a modern edition or a recording, and give its title, composer and dates in the t
 ## Add a world
 
 1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
-2. Add its line to `src/audio/worlds/index.ts`, then name it in `src/shell/sound/worlds.ts` for the games that play it.
+2. Add its line to `src/audio/worlds/index.ts`, then name it in the `look.ts` of the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.
    `AUDIO_FILES=<folder> AUDIO_ONLY=<id> npx vitest run src/audio/worlds/record` writes two WAV files: forty seconds of a game that gets lively, has its last lap and is won,

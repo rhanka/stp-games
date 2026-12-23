@@ -4,6 +4,7 @@
  */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
+import { vivify } from '../../gl/vivify';
 import { type Paint, readPaint } from './art/model';
 import type { SpeckColors } from './effects';
 import { COMMON_PAINT } from './worlds/shared';
@@ -47,16 +48,20 @@ export interface Tones {
   heroColor(paint: Paint): (letter: string) => Color;
 }
 
-export function createTones(data: WorldData, theme: Theme): Tones {
+/** What the big pixels add to the colours of a world: each face is one plain colour, so it can be a strong one. */
+const VIVID = 0.3;
+
+export function createTones(data: WorldData, theme: Theme, cubes = false): Tones {
   const { light, ground } = data;
   const dim = theme.dark && !light.night;
-  const far = (color: Color) => (dim ? mix(color, DUSK, 0.36) : color);
+  const strong = (color: Color) => (cubes ? vivify(color, VIVID) : color);
+  const far = (color: Color) => strong(dim ? mix(color, DUSK, 0.36) : color);
   const near = (color: Color) => (dim ? mix(color, DUSK, 0.1) : color);
   const tone = ({ base, other, side, mark, pattern }: Ground): GroundTones => ({
     base: far(rgb(base)), other: far(rgb(other)), side: far(rgb(side)), otherSide: far(mix(rgb(side), rgb(mark), 0.12)), mark: far(rgb(mark)),
     front: far(mix(rgb(base), rgb(light.shadow), 0.35)), pattern,
   });
-  const reader = (paints: readonly Paint[]) => (letter: string) => near(readPaint(paints, letter));
+  const reader = (paints: readonly Paint[]) => (letter: string) => strong(near(readPaint(paints, letter)));
   const drop = rgb(data.drop);
   return {
     sky: dim ? mix(rgb(light.sky), NIGHT, 0.7) : rgb(light.sky),

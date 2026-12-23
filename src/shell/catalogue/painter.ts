@@ -1,17 +1,12 @@
 // Draws every picture with one WebGL context, away from the page, then copies the result: phones keep few contexts alive.
-import { signal } from '@preact/signals';
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { dark } from '../colorMode';
 import { drawPicture, type Picture } from './picture';
+import { contextRestored } from './queue';
 
 /** Beyond this, a small picture costs more than it shows. */
 const MAX_PIXEL_RATIO = 2;
-/** Milliseconds of drawing per frame, so that scrolling stays smooth with many games. */
-const BUDGET = 8;
-
-/** Changes when the context is back after a loss: pictures that could not be drawn can be tried again. */
-export const contextRestored = signal(0);
 
 const source = document.createElement('canvas');
 let shared: GLRenderer | null | undefined;
@@ -65,25 +60,4 @@ export function paint(picture: Picture, target: HTMLCanvasElement, evening = dar
     console.error(error);
     return false;
   }
-}
-
-const queue = new Set<() => void>();
-let frame = 0;
-
-function drain() {
-  const start = performance.now();
-  frame = 0;
-  for (const job of queue) {
-    queue.delete(job);
-    job();
-    if (performance.now() - start > BUDGET) break;
-  }
-  if (queue.size > 0) frame = requestAnimationFrame(drain);
-}
-
-/** Runs the job in one of the next frames. Returns the cancellation. */
-export function schedule(job: () => void): () => void {
-  queue.add(job);
-  frame ||= requestAnimationFrame(drain);
-  return () => queue.delete(job);
 }

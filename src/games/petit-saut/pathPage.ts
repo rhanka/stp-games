@@ -87,7 +87,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
 
   const useTheme = (now: Theme) => {
     theme = now;
-    tones = WORLDS.map((data) => createTones(data, now));
+    tones = WORLDS.map((data) => createTones(data, now, look === 'pixels'));
     decor = WORLDS.map((data, i) => [data.blocks[1], data.blocks[2], data.blocks[3]].map((prop) => {
       const model = build(prop, look);
       paint(model, tones[i].colorOf);

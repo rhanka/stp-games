@@ -3,14 +3,13 @@ import { useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
 import type { CardMeta } from './catalogue/card';
 import { PinButton } from './catalogue/PinButton';
+import { charactersOf, placeOf, worldOf } from './look';
 import { listHref } from './router';
 import { SoundButton } from './sound/SoundControls';
-import { worldOf } from './sound/worlds';
 import { needsLines, type StartPlan } from './startPlan';
 import { texts } from './startTexts';
 import { Icon, Pawn, StarIcon } from './theme/Icon';
 import { groundOf, inThisLight, painted, useCutPicture } from './theme/painted';
-import { charactersOf, placeOf } from './theme/places';
 
 interface SceneProps {
   meta: CardMeta;
@@ -28,17 +27,17 @@ interface SceneProps {
 
 /** The place of a game: the same while it loads and once it is ready, so that nothing jumps. */
 export function StartScene({ meta, onHelp, helpButton, notes, characters = false, voice = false, children }: SceneProps) {
-  const place = placeOf(meta.id);
+  const place = placeOf(meta);
   return (
     <div class="g-scene">
       <div
         class="g-place"
         aria-hidden="true"
-        style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta.id)}`) : undefined }}
+        style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta)}`) : undefined }}
       />
       <div class="g-bar">
         <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
-        {worldOf(meta.id) && <SoundButton voice={voice} />}
+        {worldOf(meta) && <SoundButton voice={voice} />}
         <PinButton meta={meta} wide />
         {onHelp && (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
@@ -65,19 +64,21 @@ function Radio({ option, value, choice, onChange }: ChoiceProps & { choice: stri
   return <input type="radio" name={option.id} value={choice} checked={choice === value} onChange={() => onChange(choice)} />;
 }
 
+type Characters = ReturnType<typeof charactersOf>;
+
 const PAWNS = [['s', 'smile'], ['m', 'calm'], ['l', 'wink']] as const;
 
 /** One of the three characters: painted, or drawn when its picture could not be loaded. */
-function Character({ id, index }: { id: string; index: number }) {
+function Character({ kind, index }: { kind: Characters; index: number }) {
   const [failed, setFailed] = useState<string>();
   const [asked, wasCut] = useCutPicture();
   if (painted.value === null) return null;
-  const address = inThisLight(`level-${charactersOf(id)}-${index + 1}`);
+  const address = inThisLight(`level-${kind}-${index + 1}`);
   return address && address !== failed ? <img key={asked} alt="" src={address} onError={() => wasCut() || setFailed(address)} /> : <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />;
 }
 
 /** The first choice of a game: three characters standing in its place, or slabs one under the other. */
-export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> & { id: string; plan: StartPlan }) {
+export function LevelChoice({ characters, plan, ...props }: Omit<ChoiceProps, 'option'> & { characters: Characters; plan: StartPlan }) {
   const { level: option, pawns, ranked, waiting } = plan;
   if (!option) return null;
   if (!pawns) return <Slabs option={option} waiting={waiting} {...props} />;
@@ -87,7 +88,7 @@ export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> 
       {option.choices.map(({ value, label }, index) => (
         <label key={value} class="g-choice">
           <Radio option={option} choice={value} {...props} />
-          <Character id={id} index={index} />
+          <Character kind={characters} index={index} />
           <span class="g-plate">
             <span>{label}</span>
             {ranked && <span class="g-rank" aria-hidden="true">{Array.from({ length: index + 1 }, (_, star) => <StarIcon key={star} />)}</span>}

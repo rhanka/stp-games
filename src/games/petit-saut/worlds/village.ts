@@ -1,6 +1,6 @@
 /** A village in the snow, at night: a cold moon, warm lamps and windows, sleds on the lanes, floes on the river, and ice. */
 import type { Part } from '../art/model';
-import { long, spread } from './shared';
+import { ball, cubed, long, spread } from './shared';
 import type { Prop, WorldData } from './world';
 
 const sled = (size: number, kind: 1 | 2 | 3): Prop => {
@@ -123,25 +123,17 @@ const sled = (size: number, kind: 1 | 2 | 3): Prop => {
   };
 };
 
-const floe = (size: number): Prop => ({
-  shade: [size, 0.76, 0.1],
-  soft: [
-    ['box', 'i', 0, 0.04, 0, size, 0.24, 0.84],
-    ['box', 'w', -0.02, 0.19, -0.01, size - 0.08, 0.12, 0.76, 0.06],
-    ['box', 'W', size * 0.24, 0.245, 0.12, size * 0.26, 0.02, 0.2], ['box', 'W', -size * 0.26, 0.245, -0.14, size * 0.2, 0.02, 0.16],
-  ],
-  cubes: [
-    long(0, 2, size, `
-      wwwwwwwwwwww
-      iiiiiiiiiiii`),
-    long(3, 3, size, `
-      .wwwwwwwwww.
-      .iiiiiiiiii.`),
-    long(1, 1, size, `
-      ..WW....WWW.
-      ............`),
-  ],
-});
+const floe = (size: number): Prop => cubed([size, 0.76, 0.1], [
+  long(0, 2, size, `
+    wwwwwwwwwwww
+    iiiiiiiiiiii`),
+  long(3, 3, size, `
+    .wwwwwwwwww.
+    .iiiiiiiiii.`),
+  long(1, 1, size, `
+    ..WW....WWW.
+    ............`),
+], 0);
 
 const fir: Prop = {
   shade: [0.84, 0.76, 0.9],
@@ -198,122 +190,96 @@ const fir: Prop = {
   ],
 };
 
-const woodpile: Prop = {
-  shade: [0.86, 0.66, 0.5],
-  soft: [
-    ...[-0.24, 0, 0.24].map((z): Part => ['can', 'b', 0, 0.13, z, 0.13, 0.78, 'x']),
-    ...[-0.12, 0.12].map((z): Part => ['can', 'b', 0, 0.34, z, 0.13, 0.74, 'x']),
-    ['can', 'e', 0, 0.13, 0.24, 0.09, 0.8, 'x'], ['can', 'e', 0, 0.34, 0.12, 0.09, 0.76, 'x'],
-    ['box', 'w', 0, 0.48, 0, 0.7, 0.12, 0.42, 0.06],
-  ],
-  cubes: [
-    [0, 3, `
-      ebbbbbe
-      ebbbbbe`],
-    [2, 2, `
-      bdddddb
-      .......`],
-    [0, 1, `
-      ebbbbbe
-      .......
-      .......`],
-    [0, 1, `
-      .wwwww.
-      .......
-      .......
-      .......`],
-    [2, 2, `
-      .ww.ww.
-      .......
-      .......`],
-  ],
-};
+const woodpile = cubed([0.86, 0.66, 0.5], [
+  [0, 3, `
+    ebbbbbe
+    ebbbbbe`],
+  [2, 2, `
+    bdddddb
+    .......`],
+  [0, 1, `
+    ebbbbbe
+    .......
+    .......`],
+  [0, 1, `
+    .wwwww.
+    .......
+    .......
+    .......`],
+  [2, 2, `
+    .ww.ww.
+    .......
+    .......`],
+], 0);
 
-const well: Prop = {
-  shade: [0.8, 0.74, 0.8],
-  soft: [
-    ['can', 's', 0, 0.17, 0, 0.35, 0.34], ['can', 't', 0, 0.35, 0, 0.36, 0.06], ['can', 'n', 0, 0.375, 0, 0.26, 0.03],
-    ['box', 'd', -0.3, 0.55, 0, 0.07, 0.5, 0.07], ['box', 'd', 0.3, 0.55, 0, 0.07, 0.5, 0.07],
-    ['box', 'r', 0, 0.82, 0, 0.86, 0.12, 0.5, 0.05], ['box', 'w', 0, 0.9, -0.03, 0.8, 0.12, 0.4, 0.06],
-  ],
-  cubes: [
-    [0, 2, `
-      ttttttt
-      sssssss
-      sssssss`],
-    [3, 3, `
-      .ttttt.
-      .sstss.
-      .tssst.`],
-    [0, 1, `
-      ..nnn..
-      .......
-      .......`],
-    [0, 0, `
-      d.....d
-      d.....d
-      .......
-      .......
-      .......`],
-    [0, 2, `
-      rrrrrrr
-      .......
-      .......
-      .......
-      .......
-      .......`],
-    [0, 1, `
-      .wwwww.
-      wwwwwww
-      .......
-      .......
-      .......
-      .......
-      .......`],
-  ],
-};
+const well = cubed([0.8, 0.74, 0.8], [
+  [0, 2, `
+    ttttttt
+    sssssss
+    sssssss`],
+  [3, 3, `
+    .ttttt.
+    .sstss.
+    .tssst.`],
+  [0, 1, `
+    ..nnn..
+    .......
+    .......`],
+  [0, 0, `
+    d.....d
+    d.....d
+    .......
+    .......
+    .......`],
+  [0, 2, `
+    rrrrrrr
+    .......
+    .......
+    .......
+    .......
+    .......`],
+  [0, 1, `
+    .wwwww.
+    wwwwwww
+    .......
+    .......
+    .......
+    .......
+    .......`],
+], 0);
 
-const lamp: Prop = {
-  shade: [0.34, 0.34, 1.1],
-  glow: 1.15,
-  soft: [
-    ['can', 'n', 0, 0.06, 0, 0.17, 0.12], ['box', 'n', 0, 0.55, 0, 0.08, 1, 0.08],
-    ['box', 'y', 0, 1.16, 0, 0.34, 0.32, 0.34, 0.07], ['box', 'M', 0, 1.16, 0, 0.2, 0.26, 0.35],
-    ['box', 'n', 0, 1.35, -0.02, 0.24, 0.07, 0.24], ['box', 'w', 0, 1.41, -0.02, 0.18, 0.07, 0.18],
-  ],
-  cubes: [
-    [0, 0, `
-      .n.
-      .n.
-      .n.
-      .n.
-      .n.
-      .n.
-      nnn`],
-    [1, 1, 'nnn'],
-    [0, 1, `
-      yMy
-      yMy
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...`],
-    [0, 0, `
-      .w.
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...
-      ...`],
-  ],
-};
+const lamp: Prop = { ...cubed([0.34, 0.34, 1.1], [
+  [0, 0, `
+    .n.
+    .n.
+    .n.
+    .n.
+    .n.
+    .n.
+    nnn`],
+  [1, 1, 'nnn'],
+  [0, 1, `
+    yMy
+    yMy
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...`],
+  [0, 0, `
+    .w.
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...
+    ...`],
+], 0), glow: 1.15 };
 
 const drift: Prop = {
   shade: [0.95, 0.8, 0.5],
@@ -342,93 +308,74 @@ const drift: Prop = {
   ],
 };
 
-const fence: Prop = {
-  shade: [0.95, 0.24, 0.6],
-  soft: [
-    ...[-0.36, 0, 0.36].flatMap((x): Part[] => [['box', 'b', x, 0.27, 0.1, 0.12, 0.54, 0.1], ['box', 'w', x, 0.56, 0.1, 0.17, 0.09, 0.15]]),
-    ['box', 'c', 0, 0.2, 0.1, 1, 0.08, 0.05], ['box', 'c', 0, 0.4, 0.1, 1, 0.08, 0.05], ['box', 'w', 0, 0.46, 0.1, 0.98, 0.05, 0.08],
-    ['box', 'w', 0, 0.1, -0.22, 0.96, 0.22, 0.4, 0.1],
-  ],
-  cubes: [
-    [0, 1, `
-      wwwwwwww
-      WWWWWWWW`],
-    [2, 2, `
-      w..ww..w
-      bwwbbwwb
-      bccbbccb
-      b..bb..b
-      bccbbccb`],
-  ],
-};
+const fence = cubed([0.95, 0.24, 0.6], [
+  [0, 1, `
+    wwwwwwww
+    WWWWWWWW`],
+  [2, 2, `
+    w..ww..w
+    bwwbbwwb
+    bccbbccb
+    b..bb..b
+    bccbbccb`],
+], 0);
 
-const cottage: Prop = {
-  shade: [1.9, 1.5, 1.6],
-  glow: 1.7,
-  soft: [
-    ['box', 'c', 0, 0.45, 0, 1.6, 0.9, 1.2], ['box', 'd', 0, 0.06, 0, 1.68, 0.14, 1.28],
-    ['box', 'r', 0, 0.98, 0, 1.84, 0.18, 1.44], ['box', 'w', 0, 1.12, 0, 1.76, 0.22, 1.32, 0.1], ['box', 'w', 0, 1.3, 0, 1.4, 0.24, 0.8, 0.11],
-    ['box', 's', 0.5, 1.5, -0.1, 0.24, 0.4, 0.24], ['box', 'w', 0.5, 1.73, -0.1, 0.28, 0.08, 0.28],
-    ['box', 'y', -0.42, 0.52, 0.6, 0.34, 0.34, 0.04], ['box', 'd', -0.42, 0.52, 0.625, 0.05, 0.34, 0.02], ['box', 'd', -0.42, 0.52, 0.625, 0.34, 0.05, 0.02],
-    ['box', 'r', 0.3, 0.36, 0.6, 0.34, 0.6, 0.05], ['box', 'y', 0.42, 0.38, 0.63, 0.05, 0.05, 0.02],
-  ],
-  cubes: [
-    [0, 4, `
-      .cccccccccccc.
-      .cccccccccccc.
-      .cccccccccccc.
-      .cccccccccccc.
-      .cccccccccccc.
-      .dddddddddddd.`],
-    [5, 5, `
-      ..............
-      ..yyyy...rrr..
-      ..yyyy...rrr..
-      ..yyyy...rrr..
-      .........rrr..
-      ..............`],
-    [0, 5, `
-      rrrrrrrrrrrrrr
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............`],
-    [0, 4, `
-      .wwwwwwwwwwww.
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............`],
-    [0, 2, `
-      ..wwwwwwwwww..
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............`],
-    [0, 0, `
-      .........www..
-      .........sss..
-      .........sss..
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............
-      ..............`],
-  ],
-};
+const cottage: Prop = { ...cubed([1.9, 1.5, 1.6], [
+  [0, 4, `
+    .cccccccccccc.
+    .cccccccccccc.
+    .cccccccccccc.
+    .cccccccccccc.
+    .cccccccccccc.
+    .dddddddddddd.`],
+  [5, 5, `
+    ..............
+    ..yyyy...rrr..
+    ..yyyy...rrr..
+    ..yyyy...rrr..
+    .........rrr..
+    ..............`],
+  [0, 5, `
+    rrrrrrrrrrrrrr
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............`],
+  [0, 4, `
+    .wwwwwwwwwwww.
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............`],
+  [0, 2, `
+    ..wwwwwwwwww..
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............`],
+  [0, 0, `
+    .........www..
+    .........sss..
+    .........sss..
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............
+    ..............`],
+], 0), glow: 1.7 };
 
 const bigFir: Prop = {
   shade: [1.4, 1.2, 1.9],
@@ -512,7 +459,7 @@ const bigFir: Prop = {
 
 export const village: WorldData = {
   id: 'village',
-  course: { ice: 0.35 },
+  course: { ice: 0.35, traps: ['rollers', 'gusts'] },
   texts: {
     fr: {
       name: 'Village sous la neige',
@@ -523,6 +470,7 @@ export const village: WorldData = {
         stream: 'Rivière devant : saute sur la glace.',
         special: 'Verglas devant : de côté, ça glisse !',
       },
+      traps: { rollers: 'Pente : gare aux boules de neige.', gusts: 'Rue du vent : il pousse d’une case.' },
       chapters: { twist: 'Tout en verglas', veil: 'Rafale de neige' },
       giant: 'Chouette géante',
       splash: 'Plouf ! Vite, une boisson chaude.',
@@ -537,6 +485,7 @@ export const village: WorldData = {
         stream: 'River ahead: hop onto a floe.',
         special: 'Ice ahead: a side step slides!',
       },
+      traps: { rollers: 'Slope: mind the snowballs.', gusts: 'Windy street: it pushes you one cell.' },
       chapters: { twist: 'All ice', veil: 'Snow flurry' },
       giant: 'Giant owl',
       splash: 'Splash! Quick, a warm drink.',
@@ -568,6 +517,7 @@ export const village: WorldData = {
   blocks: { 1: fir, 2: woodpile, 3: well },
   cart: sled,
   float: floe,
+  traps: { rollers: ball('wwWwwww', '.wwwWw.') },
   decor: [
     { shade: [0, 0, 0], soft: [['can', 'W', 0, 0.01, 0, 0.15, 0.05], ['can', 'W', 0.13, 0.01, 0.07, 0.08, 0.05]], cubes: [[0, 1, '.WWW.'], [0, 0, 'WWWWW']] },
     {

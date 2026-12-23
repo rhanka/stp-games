@@ -8,6 +8,7 @@ import type { createVoice } from '../voice/voice';
 import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
+import type { GameLook } from './look';
 import type { Words } from './words';
 
 export type { BoxKit, Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
@@ -50,6 +51,8 @@ export interface GameMeta {
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
   hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
+  /** Written by the shell, from src/games/<id>/look.ts. */
+  look?: GameLook;
   draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
@@ -129,7 +132,7 @@ export interface GameInstance {
   written?: ReadonlySignal<boolean>;
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
-  place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
   field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;

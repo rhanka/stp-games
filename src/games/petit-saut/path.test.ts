@@ -12,7 +12,7 @@ import module from './index';
 import { change, FIRST_MISSIONS, MISSIONS, renew, SHOWN } from './missions';
 import { HAT_IDS, PATH, printsOf, stepOf, stepsDone, THING_IDS, TRAIL_IDS } from './path';
 import { progress } from './progress';
-import { createWorld, requestHop, type Row, stepWorld, type World } from './rules';
+import { type Course, createWorld, requestHop, type Row, stepWorld, type World } from './rules';
 import { en, fr } from './texts';
 import { worldOf } from './worlds';
 import { WORLD_IDS } from './worlds/ids';
@@ -79,8 +79,8 @@ describe('missions', () => {
 
 describe('what is counted of an outing', () => {
   /** Hops straight on until the end, with a rest after each landing, and a step aside from time to time. */
-  const outing = (seed: number, world: (typeof WORLD_IDS)[number], rest: number) => {
-    const game = createWorld(createRandom(seed), 'calme', worldOf(world).course);
+  const outing = (seed: number, world: (typeof WORLD_IDS)[number], rest: number, course: Course = worldOf(world).course) => {
+    const game = createWorld(createRandom(seed), 'calme', course);
     const counter = createCounter();
     for (let i = 0; i < 300 && !game.end; i++) {
       requestHop(game, i % 5 === 4 ? (i % 60 < 30 ? 'left' : 'right') : 'up');
@@ -112,9 +112,11 @@ describe('what is counted of an outing', () => {
   });
 
   it('starts a run again after a stop, and counts a row once', () => {
-    expect(Math.max(...SEEDS.map((seed) => outing(seed, 'jardin', 0).feats.springs))).toBeGreaterThan(0);
+    // The springs wait for the obstacles of the garden, further than this blind walk goes.
+    const springy = { ...worldOf('jardin').course, traps: [] };
+    expect(Math.max(...SEEDS.map((seed) => outing(seed, 'jardin', 0, springy).feats.springs))).toBeGreaterThan(0);
     // Only a spring makes two rows out of one hop.
-    const runs = (rest: number) => Math.max(...SEEDS.map((seed) => outing(seed, 'jardin', rest).feats.run));
+    const runs = (rest: number) => Math.max(...SEEDS.map((seed) => outing(seed, 'jardin', rest, springy).feats.run));
     expect(runs(0)).toBeGreaterThan(8);
     expect(runs(1.3)).toBeLessThan(6);
     const world: World = createWorld(createRandom(1), 'calme');

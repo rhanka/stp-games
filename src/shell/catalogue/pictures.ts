@@ -35,6 +35,8 @@ export async function loadShelf(id: string): Promise<void> {
   }
 }
 
+/** What draws the 2D view of a game. */
+export const loadPainter = () => insist(() => import('./painter'));
 /** What draws these boxes, with its own light. */
 export const loadSolidPainter = () => insist(() => import('./solidPainter'));
 
