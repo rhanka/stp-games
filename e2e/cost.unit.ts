@@ -5,7 +5,7 @@ import base from '../playwright.config';
 import visual from '../playwright.visual.config';
 import { COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
 import { ids, shapeOf } from './catalogue';
-import { FIXED, SAMPLE, split } from './selection';
+import { split, WITNESS } from './selection';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 const plain = (count: number): GameShape[] => Array.from({ length: count }, (_, i) => ({ id: `game-${i}`, views: 1, script: false }));
@@ -30,7 +30,7 @@ test('the tests needed once count in the job that runs them', () => {
 
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
   const ofJob = (games: string) => games.split(',').map(shapeOf);
-  const runs = [ids, ...ids.map((id) => [...new Set([id, ...FIXED])])];
+  const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
   for (const run of runs) for (const { games } of split(run.map(shapeOf), steps)) expect(fits(ofJob(games), steps), games).toBe(true);
   const shared = split(ids.map(shapeOf), steps).filter(({ games }) => ofJob(games).some(({ once }) => once));
   expect(shared).toHaveLength(1);
@@ -69,8 +69,8 @@ test('the docs show the sums of the present costs', () => {
   const mixed = Array.from({ length: 200 }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 2 : 1, script: i % 3 === 0 }));
   const steps = stepSeconds(plain(5));
   const expected = [
-    row('Pull request, one game', plain(FIXED.length + 1)),
-    row('Pull request, shared files', [solid, ...plain(FIXED.length + SAMPLE)]),
+    row('Pull request, one game', [...plain(1), shapeOf(WITNESS)]),
+    row('Every game, one view each', plain(20)),
     row('Every game, one view each', plain(200)),
     row('Every game, 40 of them with a 3D view, 67 with a script', mixed),
     `${steps.check} + ${steps.ergonomics} + ${steps.film} = ${playSeconds(plain(5))} s`,

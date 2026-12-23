@@ -13,6 +13,7 @@ import {
   step,
 } from './rules';
 import type { Cell, GameState } from './rules';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const cell = (x: number, y: number): Cell => ({ x, y });
 
@@ -522,3 +523,6 @@ describe('game instance', () => {
   });
 });
 
+it('is lively for the time limits', () => {
+  expect(energyOf(serpent.meta)).toBe('lively');
+});

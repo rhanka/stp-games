@@ -3,7 +3,7 @@ import { ids } from './catalogue';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { fullRounds, otherViews, phone, roundOf } from './games';
-import { FIXED, requested, runsOnce } from './selection';
+import { requested, runsOnce, WITNESS } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
@@ -47,7 +47,7 @@ test.describe('after a swipe', () => {
   test.use(phone);
   test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
   test('a button answers to the first tap', async ({ page }) => {
-    const driver = new Driver(page, 'phone', FIXED[0]);
+    const driver = new Driver(page, 'phone', WITNESS);
     await driver.openFromCatalogue();
     await driver.start();
     await driver.swipe('right');

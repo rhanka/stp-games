@@ -7,6 +7,7 @@ import { DamesGame } from './game';
 import module from './index';
 import { type Move, type State, BLACK, KING, MAN, WHITE, applyMove, createState, initialState, legalMoves, notation, resultOf } from './rules';
 import { BACK_BUTTON, CELL, VIEW, centreOf, squareAt } from './view';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const context = (options: Record<string, string>, seed = 1) => createTestContext({ seed, meta: module.meta, options });
 const DUO = { opponent: 'duo' };
@@ -464,4 +465,8 @@ describe('render', () => {
     // The name of the player at the bottom must not reach the button.
     expect(52 + r.measureText('Vous (blancs)', 15, { weight: 'bold' })).toBeLessThan(BACK_BUTTON.x);
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

@@ -1,8 +1,8 @@
 // The ratings of the player: stars and comment on the page of a game, the invitation after a round, the catalogue.
 import type { Page } from '@playwright/test';
-import playAligne4 from '../src/games/aligne-4/play.e2e';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
+import { fullRounds } from './games';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const star = (page: Page, count: number) => page.getByRole('radio', { name: `${count} ${count === 1 ? 'étoile' : 'étoiles'} sur 5`, exact: true });
@@ -52,7 +52,7 @@ test.describe('ratings on a phone', () => {
     test.setTimeout(180_000);
     const driver = new Driver(page, 'phone', 'aligne-4');
     const invitation = page.locator('.rating-invitation');
-    const play = () => playAligne4({
+    const play = () => fullRounds.get('aligne-4')!({
       page,
       status: driver.status,
       choose: (label) => driver.choose(label),

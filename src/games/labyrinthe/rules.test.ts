@@ -11,6 +11,7 @@ import {
   type Dir, type LevelConfig, type LevelId, type MothKind, type World,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const createGame = (seed: number, options: Record<string, string> = {}) =>
@@ -1026,4 +1027,8 @@ describe('texts', () => {
       expect(texts.lostOutcome(12, 14)).toMatch(/12.*14/);
     }
   });
+});
+
+it('is lively for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('lively');
 });

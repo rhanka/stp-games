@@ -94,7 +94,7 @@ describe('file list', () => {
   });
 
   it('leaves the ergonomics debugger out, and its request to the browser', async () => {
-    const base = 'https://rhanka.github.io/stp-games/';
+    const base = 'https://family.example/stp-games/';
     const site = await publish({ ...build, 'assets/ergo-D_x-12ab.js': 'debugger' });
     expect(listOf(site)).toEqual(listOf(await publish(build)));
     const worker = start(site, base);
@@ -121,7 +121,7 @@ describe('version', () => {
   });
 });
 
-describe.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])('worker at %s', (base) => {
+describe.each(['https://family.example/stp-games/', 'https://games.example/'])('worker at %s', (base) => {
   it('answers every file and the page without a connection', async () => {
     const worker = start(await publish(build), base);
     await worker.run('install');
@@ -168,7 +168,7 @@ describe.each(['https://rhanka.github.io/stp-games/', 'https://games.example/'])
 });
 
 describe('deployments', () => {
-  const base = 'https://rhanka.github.io/stp-games/';
+  const base = 'https://family.example/stp-games/';
 
   it('applies an update only when asked', async () => {
     const worker = start(await publish(build), base);
