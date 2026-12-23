@@ -13,6 +13,9 @@ export interface Brush {
   line(x1: number, z1: number, x2: number, z2: number, width: number, color: Color): void;
   /** Convex. */
   poly(points: readonly number[], color: Color): void;
+  /** As in src/gl/color.ts, but written in the same arrays at each frame: for the colours that change. */
+  mix(from: Color, to: Color, amount: number): Color;
+  withAlpha(color: Color, alpha: number): Color;
 }
 /** Keeps the shapes that a table paints on its floor in 3D, for the flat view: made once, then drawn with each frame. */
 class Tracer extends Painter {

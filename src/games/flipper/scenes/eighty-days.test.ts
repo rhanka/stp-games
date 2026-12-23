@@ -4,19 +4,21 @@ import { contrast } from '../../../gl/color';
 import { moodOf, shade } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { hex } from '../kit';
-import { compile } from '../physics';
-import { createRound } from '../rules';
+import { compile, curve, type LevelName, type Rail } from '../physics';
+import { createRound, riding } from '../rules';
 import table from '../tables/eighty-days';
 import { solidView } from '../testing/parts';
-import { drawn, DRAWN, openScene, type Triangle } from '../testing/space';
+import { drawn, DRAWN, loose, openScene, placed, type Triangle } from '../testing/space';
+import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
+import { day, type Trip, way } from './eighty-days.journey';
 import { COASTS, printAt } from './eighty-days.paint';
 
 /** The places as they were drawn, and how they become letters. */
 const [drawnByHand] = Object.values(import.meta.glob<{ COASTS: unknown[]; letters(land: unknown): unknown }>('../../../../docs/design/pinball/coasts.mjs', { eager: true }));
 
-const open = (reducedMotion = false) => {
-  const round = createRound(compile(table, 'classic'), 3);
+const open = (reducedMotion = false, level: LevelName = 'classic') => {
+  const round = createRound(compile(table, level), 3);
   const view = solidView(round);
   round.save = 99;
   const step = (times = 1) => {
@@ -101,6 +103,50 @@ describe('the light goes round the world', () => {
   });
 });
 
+describe('a story that ends inside the last turn', () => {
+  const trip = (more: Partial<Trip>): Trip => ({ time: 1, step: 3, since: 0, told: -1, age: () => 1e9, left: () => 0, riding: () => undefined, ...more });
+
+  it('goes on from where the planet is to London, in 0.6 s at most, and the calendar with it', () => {
+    for (const began of [0, 0.5, 1, 2, 2.9, 3, 40]) {
+      let last = way(trip({ since: began }));
+      let days = day(trip({ since: began }));
+      for (let told = 0; told < 0.7; told += STEP) {
+        const now = trip({ since: began + told, told });
+        expect(way(now)).toBeGreaterThanOrEqual(last);
+        expect(way(now) - last, `${began} ${told}`).toBeLessThan(0.05);
+        if (days < 80) expect(day(now)).toBeGreaterThanOrEqual(days);
+        [last, days] = [way(now), day(now)];
+        if (told > 0.6) expect([way(now), day(now)]).toEqual([4, 79]);
+      }
+    }
+    expect(day(trip({ since: 3 }))).toBe(80); // then one day is given back
+  });
+
+  it('brings the light with it, and is there at once with reduced motion', () => {
+    const lights = [false, true].map((reducedMotion) => {
+      const { round, view, go, mood } = open(reducedMotion);
+      go(3);
+      for (let i = 0; i < 60; i++) view.update(STEP);
+      const seen = [mood()];
+      round.told = true;
+      round.events.push({ type: 'step', step: 3 }, { type: 'told' }); // as the rules say it
+      view.see();
+      round.events.length = 0;
+      for (let i = 0; i < 60; i++) {
+        seen.push(mood());
+        view.update(STEP);
+      }
+      return seen.map(({ key }) => key.color[0]);
+    });
+    const [lively, calm] = lights;
+    expect(new Set(lively).size).toBeGreaterThan(6);
+    const whole = Math.abs(lively[0] - lively.at(-1)!);
+    for (let i = 1; i < lively.length; i++) expect(Math.abs(lively[i] - lively[i - 1])).toBeLessThan(whole / 4);
+    expect(new Set(calm).size).toBe(1);
+    expect(calm[0]).toBe(lively.at(-1));
+  });
+});
+
 it.each(DRAWN)('stands the three stamps exactly where the targets are, and lays them down: %s', (level) => {
   const scene = openScene(level);
   const { view, sim, step } = open();
@@ -146,6 +192,133 @@ it('takes the ball along in the wagon and on the deck: something of them is alwa
     }
     expect(seen).toBeGreaterThan(frames);
   }
+});
+
+/** Places, not triangles nearby: the middle of the wagon and that of the ball. */
+describe('the wagon', () => {
+  it.each([['calm', false], ['classic', false], ['quick', false], ['classic', true]] as const)('is under its ball in every picture of the ride, from the station to the floor: %s, reduced motion %s', (level, reducedMotion) => {
+    const { sim, view, step } = open(reducedMotion, level);
+    const scene = openScene();
+    scene.reducedMotion = reducedMotion;
+    sim.balls.length = 0;
+    const ball = sim.add({ x: -2.35, z: 5.8 })!;
+    let [rides, last]: [number, Float32Array | null] = [0, null];
+    for (let i = 0; i < 700; i++) {
+      step();
+      const { wagon: [wagon] } = placed(view, scene);
+      if (ball.rail) {
+        rides++;
+        expect(Math.hypot(wagon[3] - ball.x, wagon[11] - ball.z), `${rides}`).toBeLessThan(0.001);
+        expect(wagon[7] - ball.y).toBeCloseTo(0.12, 2); // its floor is at the foot of the ball
+        expect(wagon[5]).toBeGreaterThan(0.8); // it leans, and never turns over
+      }
+      // It comes down for the ball, takes it and goes back: it is never at another place all at once.
+      if (last && !reducedMotion) expect(Math.hypot(wagon[3] - last[3], wagon[7] - last[7], wagon[11] - last[11]), `${i}`).toBeLessThan(0.25);
+      last = wagon;
+    }
+    expect(rides).toBeGreaterThan(230);
+    expect(ball.rail).toBeNull();
+    // Then it waits over the head of a ball that would pass.
+    expect(last![7]).toBeGreaterThan(0.95);
+  });
+});
+
+describe('the bridge of the quay', () => {
+  const ramp = curve(table.parts.quay.path, 0.3);
+  const hinge = ramp.find(([, , z]) => z < 2.35)!;
+  /** How far it stands up, in radians, while a ball rides the train and another one comes `after` some updates, at the speed `v`. */
+  const rides = (after: number, v: number) => {
+    const { sim, view, step } = open();
+    const scene = openScene();
+    const on = (id: string, speed: number) => {
+      const rail: Rail = sim.world.byId[id].rail!;
+      const [[x, y, z]] = rail.pts;
+      return sim.add({ x, y, z, rail, v: speed })!;
+    };
+    sim.balls.length = 0;
+    on('train', 4);
+    const seen: { up: number; quay: number | null; engine: number; steamer: number | null }[] = [];
+    for (let i = 0; i < 440; i++) {
+      if (i === after) on('quay', v);
+      step();
+      const { bridge: [bridge], engine: [engine] } = placed(view, scene);
+      const [quay, steamer] = ['quay', 'steamer'].map((id) => riding(sim, id));
+      seen.push({ up: Math.acos(Math.min(1, bridge[5])), quay: quay ? quay.z : null, engine: engine[3], steamer: steamer ? Math.hypot(steamer.x - 0.3, steamer.z + 1.1) : null });
+    }
+    return seen;
+  };
+
+  it('stands up while the train passes under it, then lies down again', () => {
+    const seen = rides(-1, 0);
+    const passes = seen.filter(({ engine }) => engine > -0.6 && engine < 2.2);
+    expect(passes.length).toBeGreaterThan(10);
+    for (const { up } of passes.slice(0, 20)) expect(up).toBeCloseTo(1.2, 2);
+    expect(seen.at(-1)!.up).toBeCloseTo(0, 3);
+  });
+
+  it('is flat under a second ball, whenever it comes, and moves without a jump', () => {
+    let [over, carried] = [0, 0];
+    // Fast, just enough, and too slow: this one rolls back.
+    for (const [after, v] of [[0, 34], [20, 24], [60, 18], [90, 34], [130, 24], [150, 12], [200, 34], [260, 24], [320, 18]]) {
+      const seen = rides(after, v);
+      seen.forEach(({ up, quay, steamer }, i) => {
+        // The front of the ball too, before it is on the bridge.
+        if (quay !== null && quay < hinge[2] + 0.36) {
+          over++;
+          expect(up, `after ${after} at ${v}: ${quay}`).toBeLessThan(0.001);
+        }
+        if (steamer !== null && steamer < 0.3) {
+          carried++;
+          expect(up, `after ${after} at ${v}, on the deck`).toBeLessThan(0.001);
+        }
+        if (i > 0) expect(Math.abs(up - seen[i - 1].up)).toBeLessThan(0.35);
+      });
+    }
+    expect(over).toBeGreaterThan(60);
+    expect(carried).toBeGreaterThan(60);
+  });
+});
+
+it('keeps the ball on the deck of the steamer, at its place behind the funnel', () => {
+  const { view, step, ball } = ride('steamer');
+  const scene = openScene();
+  let seen = 0;
+  for (; ball.rail?.part.id === 'steamer'; step(), seen++) {
+    const { ship: [m] } = placed(view, scene);
+    const [dx, dz] = [ball.x - m[3], ball.z - m[11]];
+    // Along the ship, then across it.
+    const [along, across] = [m[0] * dx + m[8] * dz, m[2] * dx + m[10] * dz];
+    expect(along).toBeGreaterThan(-1);
+    expect(along).toBeLessThan(0.1);
+    expect(Math.abs(across)).toBeLessThan(0.4);
+    expect(Math.abs(ball.y - m[7])).toBeLessThan(0.15);
+  }
+  expect(seen).toBeGreaterThan(150);
+});
+
+it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of it: a ball in the train, another one on the quay, the trail, the sparks, the lamps, the smoke, the wake, the arrival: %s', (level) => {
+  const r = new RecordingRenderer3D({ width: 360, height: 592, level });
+  const full = { train: 0, wake: 0, told: 0, falls: 0, steamer: 0 };
+  let most = 0;
+  for (const last of [290, 330, 370]) tell(table, solidView, (view, { step, told, since, seconds }, { sim }) => {
+    const { drawCalls } = r.record({ render3d: (r3) => view.render(r3, null) }).stats();
+    most = Math.max(most, drawCalls);
+    const { sparks, discs, lamps, balls } = loose(r);
+    if (since < 8 || sparks < 40 || discs < 8) return;
+    if (step === 1 && seconds < 0.1) full.falls++; // the three stamps still fall, and their prints are there
+    if (riding(sim, 'steamer') && riding(sim, 'train')) full.steamer++;
+    if (!riding(sim, 'train') || !riding(sim, 'quay')) return;
+    // Three balls, each one twice: what covers them lets them be seen.
+    if (balls === 6 && lamps >= 4) full.train++;
+    const halos = r.shapes('halo');
+    // Six puffs over the engine; five behind the sledge, on the snow.
+    const wake = halos.filter(({ position: [x, y], size: [size] }) => x > 6.5 && x < 7 && Math.abs(y - 0.5) < 1e-6 && Math.abs(size - 0.5) < 1e-6).length;
+    const smoke = halos.filter(({ color: [red, green, blue] }) => red === 1 && Math.abs(green - 0.98) < 1e-6 && Math.abs(blue - 0.95) < 1e-6).length;
+    if (wake === 5 && smoke >= 10) full.wake++;
+    if (wake === 5 && told) full.told++;
+  }, 'calm', last);
+  for (const [what, count] of Object.entries(full)) expect(count, what).toBeGreaterThan(3);
+  expect(most).toBeLessThanOrEqual(38);
 });
 
 it('prints each stamp on the passport once it is down, and keeps it', () => {

@@ -252,7 +252,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
           reached[index] = 0;
           const [ball] = sim.balls;
           if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
-        } else if (e.type === 'step') since = 0;
+        } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') {
           told = 0;
           burst(0, 1, 6, 24, AMBER, 6);

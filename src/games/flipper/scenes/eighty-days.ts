@@ -10,7 +10,7 @@ import { along, archOf, arcOf, blend, bulb, clockFace, cloud, crust, dice, dim, 
 import { arch, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
-import { CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
+import { car, CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
 import { date, DAYS, INKS, lining, MAP, onRoute, print, printAt, RIM, seal } from './eighty-days.paint';
 import type { Scenery } from './types';
 
@@ -312,16 +312,16 @@ function engine(w: Pen) {
   w.use('enamel', RED, 1);
   for (const s of [-1, 0, 1]) w.rod([0.56, 0.2, s * 0.2], [0.78, 0.06, s * 0.08], 0.03, 4);
 }
-/** A wagon with low sides: the ball sits in it. */
+/** A wagon with low sides: the ball sits in it. Wider than the ball, and of another colour than the floor: it is seen all around. */
 function wagon(w: Pen) {
-  w.use('enamel', 'a8322a', 2);
-  w.box(0, 0.12, 0, 0.98, 0.07, 0.62, 0.01);
+  w.use('enamel', '2f8f96', 2);
+  w.box(0, 0.12, 0, 1.1, 0.07, 0.94, 0.01);
   for (const s of [-1, 1]) {
-    w.box(s * 0.47, 0.27, 0, 0.05, 0.26, 0.62, 0.01);
-    w.box(0, 0.27, s * 0.3, 0.98, 0.26, 0.05, 0.01);
+    w.box(s * 0.53, 0.27, 0, 0.05, 0.26, 0.94, 0.01);
+    w.box(0, 0.27, s * 0.46, 1.1, 0.26, 0.05, 0.01);
   }
   w.use('brass', BRASS, 1);
-  for (const s of [-1, 1]) w.box(0, 0.41, s * 0.3, 1, 0.03, 0.07, 0);
+  for (const s of [-1, 1]) w.box(0, 0.41, s * 0.46, 1.12, 0.03, 0.07, 0);
 }
 /** Two wheels and their axle. */
 function wheels(w: Pen) {
@@ -518,15 +518,17 @@ export function eightyDays(world: World): Scenery {
     return { id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, turn: Math.atan2(a[1] - b[1], b[0] - a[0]) };
   };
   const stamps = ['stamp1', 'stamp2', 'stamp3'].map((id, n) => ({ ...plateOf(id), show: model(id, stampOf(n)) }));
-  // Two pictures that change with the story: the leaves of the calendar, and the pages where the stamps print.
+  // What changes with the story, in one model: the leaves of the calendar, and the pages where the stamps print.
   let [today, printed] = [1, 0];
-  const painted = (name: string, paint: (p: Painter) => void) => model(name, (w) => {
-    const p = new Painter(w.cut);
-    paint(p);
-    p.draw(w, 'matte', 0.0008, 0.35);
+  const papers = model('papers', (w) => {
+    const painted = (paint: (p: Painter) => void) => {
+      const p = new Painter(w.cut);
+      paint(p);
+      p.draw(w, 'matte', 0.0008, 0.35);
+    };
+    w.at(...CLOCK.at, () => w.at(0, 0.62, 0.15, () => painted((p) => date(p, today)), 0, Math.PI / 2), CLOCK.turn);
+    w.at(0, 0.06, 0, () => painted((p) => stamps.forEach((_, i) => (printed >> i) % 2 && print(p, i))));
   });
-  const leaves = painted('calendar', (p) => date(p, today));
-  const page = painted('page', (p) => stamps.forEach((_, i) => (printed >> i) % 2 && print(p, i)));
   const [bell, porter] = ['gong', 'porter'].map(plateOf);
   // The ends of the left target go the other way.
   bell.turn += Math.PI;
@@ -537,7 +539,7 @@ export function eightyDays(world: World): Scenery {
     SHADES[n]?.(w);
   }) }));
   const WAY = hex('b98a58');
-  /** The bridge at the end of the quay stands up while the train passes. */
+  /** The bridge at the end of the quay stands up while the train passes, but never under a ball. */
   const ramp = curve(byId.quay.def.path!, 0.3);
   const hinge = ramp.findIndex(([, , z]) => z < 2.35);
   const quayLamp = { at: [-0.4, 2.2, 2.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 3.4 };
@@ -679,11 +681,11 @@ export function eightyDays(world: World): Scenery {
       r.pop();
       smoke(r, bx + 1, by + 1.25, bz, time * (1 + sails), sails ? 7 : 4, 0.85);
 
-      // The train: its wheels turn with the way, and the wagon leans to let the ball out.
+      // The train: its wheels turn with the way. The wagon has its ball from the station to the floor, and leans there to let it out.
       const gone = train(view);
       const rides = view.riding('train');
       for (let i = 0; i < 2; i++) {
-        along(TRACK, gone + (i ? 1.14 : 0), at);
+        car(gone, i, at);
         r.push();
         r.translate(at[0], at[1] + 0.16, at[2]);
         r.rotateY(at[3]);
@@ -695,7 +697,8 @@ export function eightyDays(world: World): Scenery {
 
       // The bridge stands up before the engine, and lies down after it.
       const [hx, hy, hz] = ramp[hinge];
-      const up = rides ? smooth(rides.wait / 0.45) : 1 - smooth((view.age('train') - 2) / 0.6);
+      const comes = view.riding('quay');
+      const up = (rides ? smooth(rides.wait / 0.45) : 1 - smooth((view.age('train') - 2) / 0.6)) * (comes ? 1 - smooth(comes.s / 5) : smooth(view.age('quay') * 2 - 2));
       stand(r, show.bridge, hx, hy, hz, 0, 1.2 * up);
 
       // The map: the hand that goes round the pole, the days that have passed, the traveller.
@@ -713,16 +716,10 @@ export function eightyDays(world: World): Scenery {
       const [px, pz] = onRoute(lon);
       stand(r, show.dot, px, 0.07, pz, 0, 0, 0, 2.6);
 
-      // The leaves of the calendar, and the hands of the clock.
-      today = day(view);
+      // The hands of the clock.
       r.push();
       r.translate(...CLOCK.at);
       r.rotateY(CLOCK.turn);
-      r.push();
-      r.translate(0, 0.62, 0.15);
-      r.rotateX(Math.PI / 2);
-      leaves(r, today);
-      r.pop();
       for (let i = 0; i < 2; i++) {
         r.push();
         r.translate(0, 1.66, 0.13);
@@ -732,6 +729,7 @@ export function eightyDays(world: World): Scenery {
       }
       r.pop();
 
+      today = day(view);
       printed = 0;
       for (let i = 0; i < stamps.length; i++) {
         const { id, x, z, turn, show: plate } = stamps[i];
@@ -741,12 +739,7 @@ export function eightyDays(world: World): Scenery {
         const wet = left(view.reached(id), 0.5);
         if (wet > 0) r.halo(printAt(i)[0], 0.1, printAt(i)[1], 1.6 * wet, RING, true);
       }
-      if (printed) {
-        r.push();
-        r.translate(0, 0.06, 0);
-        page(r, printed);
-        r.pop();
-      }
+      papers(r, today + 100 * printed);
 
       for (let i = 0; i < lanterns.length; i++) {
         const { id, x, z, show: lamp } = lanterns[i];

@@ -123,6 +123,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const corners: number[] = [];
   const turned: [number, number] = [0, 0];
   const b: Brush = {
+    mix, withAlpha,
     disc: (x, z, radius, color, stroke) => r.circle(ox + UNIT * x, oy + UNIT * z, UNIT * radius, seen(color), stroke ? { stroke: UNIT * stroke } : undefined),
     line: (x1, z1, x2, z2, width, color) => r.line(ox + UNIT * x1, oy + UNIT * z1, ox + UNIT * x2, oy + UNIT * z2, UNIT * width, seen(color)),
     poly(points, color) {
@@ -374,7 +375,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       }
       for (const e of round.events) {
         if (e.type === 'told') told = 0;
-        if (e.type === 'step') since = 0;
+        if (e.type === 'step' && !round.told) since = 0;
         if (e.type !== 'goal') continue;
         const [x, z] = centre(e.id);
         rings.push({ x, z, age: 0 });
