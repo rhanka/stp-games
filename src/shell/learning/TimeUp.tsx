@@ -11,6 +11,7 @@ import { closedTitle, closureOf, isFromLimits, type Closure } from '../limits/cl
 import { levelOf } from '../limits/limits';
 import { t as limitTexts } from '../limits/texts';
 import { catalogueHref, gameHref } from '../router';
+import { texts as startTexts } from '../startTexts';
 import { openSettings } from './ParentsPage';
 import { learning } from './store';
 import { t } from './texts';
@@ -75,7 +76,7 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
 
   return (
     <main class="page">
-      <p><a class="back" href={catalogueHref}>Tous les jeux</a></p>
+      <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>
       <h1 ref={title} tabIndex={-1}>{said}</h1>
       {stopped && (
         <p class="lead">

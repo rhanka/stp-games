@@ -8,10 +8,11 @@ const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScr
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from seven places only, and from no game, no renderer and no session', () => {
+it('loads files from eight places only, and from no game, no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
+    '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/games.ts', // imports the code of a game

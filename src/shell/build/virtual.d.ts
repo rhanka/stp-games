@@ -14,3 +14,15 @@ declare module 'virtual:pictures' {
   const pictures: Readonly<Record<string, import('../catalogue/picture').Picture>>;
   export default pictures;
 }
+
+/** Written by src/shell/build/languages.ts: all the texts of the shell in one language, and the cards of the games. */
+declare module 'virtual:language-fr' {}
+declare module 'virtual:language-en' {}
+declare module 'virtual:pictures-*' {
+  const pictures: Readonly<Record<string, import('../catalogue/picture').Picture>>;
+  export default pictures;
+}
+declare module 'virtual:spare-pictures-*' {
+  const pictures: Readonly<Record<string, import('../catalogue/picture').Picture>>;
+  export default pictures;
+}

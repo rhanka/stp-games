@@ -4,6 +4,7 @@ import { createTutorial, type Tutorial } from '../core/tutorial';
 import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
 import { GameCanvas } from './GameCanvas';
+import { texts } from './pageTexts';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
 import { placeOf } from './theme/places';
@@ -42,11 +43,11 @@ function RulesScreen({ meta, playLabel, onPlay, onLeave }: HelpActions & { meta:
   useEffect(() => title.current?.focus(), []);
   return (
     <main class="page">
-      <h1 ref={title} tabIndex={-1}>{meta.title} : comment jouer</h1>
+      <h1 ref={title} tabIndex={-1}>{texts.howTo(meta.title)}</h1>
       <ol class="rules rules-only">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ol>
       <div class="actions">
         <Button tone="primary" onClick={onPlay}>{playLabel}</Button>
-        <Button onClick={onLeave}>Fermer</Button>
+        <Button onClick={onLeave}>{texts.close}</Button>
       </div>
     </main>
   );
@@ -72,19 +73,19 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
   }, [index]);
 
   let text: string;
-  if (!step) text = 'C’est tout. Place au jeu !';
+  if (!step) text = texts.allDone;
   else if (blocked !== null) text = blocked;
-  else if (completed) text = 'C’est bien ça !';
-  else if (state.phase === 'ended') text = 'La partie est finie : refaire l’étape, ou continuer ?';
+  else if (completed) text = texts.rightStep;
+  else if (state.phase === 'ended') text = texts.over;
   else text = step.text;
 
-  const position = `Étape ${index + 1} sur ${steps.length}`;
+  const position = texts.stepOf(index + 1, steps.length);
   return (
     <main class="g-theme play">
       <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
       <div class="play-body play-lesson" ref={body}>
         <header class="play-bar">
-          <button type="button" class="g-round" onClick={onLeave}><Icon name="close" /><span class="visually-hidden">Fermer</span></button>
+          <button type="button" class="g-round" onClick={onLeave}><Icon name="close" /><span class="visually-hidden">{texts.close}</span></button>
           <div class="g-capsule">
             <h1 class="g-capsule-name" style={{ '--g-letters': meta.title.length }}>{meta.title}</h1>
             {step && <p class="score">{position}</p>}
@@ -105,7 +106,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
         <div class="end-actions">
           {step ? (
             <>
-              <button key="retry" type="button" class="g-chip" onClick={tutorial.retry}><Icon name="again" />Refaire</button>
+              <button key="retry" type="button" class="g-chip" onClick={tutorial.retry}><Icon name="again" />{texts.retry}</button>
               <button
                 key="next"
                 ref={nextButton}
@@ -116,7 +117,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
                   tutorial.next();
                 }}
               >
-                {index === steps.length - 1 ? 'Terminer' : 'Suivant'}
+                {index === steps.length - 1 ? texts.finish : texts.next}
               </button>
             </>
           ) : (
