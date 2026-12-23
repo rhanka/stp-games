@@ -46,7 +46,7 @@ async function resume(position: string, question: string, control: string) {
   end();
   await settle();
   await settle();
-  expect(all('ol').concat(all('div')).some((one) => (one.getAttribute('class') ?? '').split(' ').includes(control)), control).toBe(true);
+  expect(['ol', 'button'].flatMap((tag) => all(tag)).some((one) => (one.getAttribute('class') ?? '').split(' ').includes(control)), control).toBe(true);
   render(null, page.root as unknown as Element);
 }
 
