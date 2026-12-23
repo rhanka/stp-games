@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { optionApplies } from '../../core/options';
+import { woodsOf } from '../../gl/wood';
 import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { inputKind } from '../../core/words';
 import gameModule, {
   AI_SLICES_PER_UPDATE,
   BOARD_LEFT,
@@ -27,7 +29,7 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
   for (const call of r.calls) {
     if (call.method !== 'rect') continue;
     const [x, y, width, height, , options] = call.args;
-    if (width === CELL_SIZE - 6 && height === CELL_SIZE - 6 && options?.stroke === 3) {
+    if (width === CELL_SIZE - 4 && height === CELL_SIZE - 4 && options?.stroke === 3) {
       return { x: x + width / 2, y: y + height / 2 };
     }
   }
@@ -36,11 +38,14 @@ function cursorCentre(game: ReturnType<typeof gameModule.create>): { x: number; 
 
 /** Runs the game until the human turn comes back, so the next scripted tap lands on a live turn. */
 function awaitHumanTurn(game: ReturnType<typeof gameModule.create>): void {
-  for (let chunk = 0; chunk < 60 && game.status.value !== 'À vous de jouer.' && !game.outcome.value; chunk++) {
+  for (let chunk = 0; chunk < 60 && game.status.value !== 'À toi de jouer.' && !game.outcome.value; chunk++) {
     advance(game, 0.5);
   }
-  expect(game.status.value).toBe('À vous de jouer.');
+  expect(game.status.value).toBe('À toi de jouer.');
 }
+
+/** The light edge of the disc of each player: black, then ivory. */
+const rims = [woodsOf(testTheme).ebony.light, woodsOf(testTheme).ivory.light];
 
 /** The settled board as drawn: one character per square, read back from the rendered discs. */
 function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
@@ -56,7 +61,7 @@ function renderedBoard(game: ReturnType<typeof gameModule.create>): string {
           call.args[0] === centre.x &&
           call.args[1] === centre.y &&
           call.args[2] === 18 &&
-          call.args[3].join(',') === testTheme.pieces[player].join(','),
+          call.args[3].join(',') === rims[player].join(','),
       ),
     );
     signature += owner === undefined ? '.' : String(owner);
@@ -97,6 +102,11 @@ describe('render', () => {
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     const texts = r.texts();
+    inputKind.value = 'keys';
+    game.render(r);
+    texts.push(...r.texts().slice(texts.length).filter((text) => !texts.includes(text)));
+    inputKind.value = 'mouse';
+    expect(texts).toContain('Touche une case marquée pour jouer.');
     expect(texts).toContain('Disque point');
     expect(texts).toContain('Disque losange');
     expect(texts.filter((text) => text === '2')).toHaveLength(2);
@@ -130,7 +140,7 @@ describe('render', () => {
           call.args[0] === centre.x &&
           call.args[1] === centre.y &&
           call.args[2] === 18 &&
-          call.args[3].join(',') === testTheme.pieces[0].join(','),
+          call.args[3].join(',') === rims[0].join(','),
       );
       expect(drawn).toBe(true);
     }
@@ -151,7 +161,7 @@ describe('render', () => {
     expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(1.4);
     const lines = r.calls.filter((call) => call.method === 'line');
     expect(lines.length).toBe(14);
-    expect(lines.every((call) => call.method === 'line' && call.args[5].join(',') === testTheme.borderStrong.join(','))).toBe(true);
+    expect(lines.every((call) => call.method === 'line' && call.args[5].join(',') === woodsOf(testTheme).feltLine.join(','))).toBe(true);
   });
 });
 
@@ -240,7 +250,7 @@ describe('computer opponent', () => {
       // The computer placed a disc and flipped at least one: six discs on the board in total.
       const yours = game.score.value ?? -1;
       expect(yours).toBeLessThan(4);
-      expect(game.status.value).toContain('À vous de jouer');
+      expect(game.status.value).toContain('À toi de jouer');
       expect(game.outcome.value).toBeNull();
     }
   });
@@ -404,7 +414,7 @@ describe('full rounds', () => {
     for (let chunk = 0; chunk < 1200 && !game.outcome.value; chunk++) {
       advance(game, 0.25);
       seen.add(game.status.value);
-      if (game.status.value === 'À vous de jouer.') {
+      if (game.status.value === 'À toi de jouer.') {
         press(game, 'secondary');
         press(game, 'primary');
         seen.add(game.status.value);

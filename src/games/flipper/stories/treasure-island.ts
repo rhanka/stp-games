@@ -3,12 +3,12 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'L’Île au trésor', from: 'D’après Robert Louis Stevenson, 1883',
   steps: {
-    chest: { name: 'Le coffre du marin', goal: 'Ouvre les trois serrures du vieux coffre.', done: 'Une carte ! Elle montre une île et une croix rouge.' },
-    ship: { name: 'Le départ', goal: 'Monte par la passerelle : le navire attend.', done: 'Terre ! Mais l’équipage prépare un mauvais coup.' },
-    fort: { name: 'Le fortin', goal: 'Couche les quatre pieux qui barrent la colline.', done: 'La voie est libre. Où est la croix ?' },
-    cross: { name: 'La croix rouge', goal: ['Creuse sous la croix rouge.', 'Le trou est vide ! Cherche dans la grotte.'] },
+    chest: { name: 'Le coffre du marin', goal: 'Ouvre les trois serrures du vieux coffre.', done: 'Une carte ! Elle montre une île et une croix rouge.' },
+    ship: { name: 'Le départ', goal: 'Monte par la passerelle : le navire attend.', done: 'Terre ! Mais l’équipage prépare un mauvais coup.' },
+    fort: { name: 'Le fortin', goal: 'Couche les quatre pieux qui barrent la colline.', done: 'La voie est libre. Où est la croix ?' },
+    cross: { name: 'La croix rouge', goal: ['Creuse sous la croix rouge.', 'Le trou est vide ! Cherche dans la grotte.'] },
   },
-  told: 'Ben Gunn avait mis le trésor à l’abri. Il est à toi !',
+  told: 'Ben Gunn avait mis le trésor à l’abri. Il est à toi !',
 };
 
 export const EN: Story = {

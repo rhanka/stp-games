@@ -302,3 +302,36 @@ it('prefers a stop at once to one that waits, whatever the order of the policies
   expect(combinePolicies(says(wait), says(null)).spend!('demo', 1, 0)).toBe(wait);
   expect(combinePolicies(says(null), allowAll).spend!('demo', 1, 0)).toBeNull();
 });
+
+it('plays the sounds of the game, except those of the last seconds of a stopped round, which nobody sees', () => {
+  const heard: unknown[] = [];
+  let updates = 0;
+  const module: GameModule = {
+    meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, energy: 'calm', view: { width: 1, height: 1 } },
+    create: (ctx) => ({
+      status: signal(''), score: signal(null), outcome: signal(null), render: () => {}, dispose: () => {},
+      input: () => ctx.sound?.('move', 0.2),
+      update: () => { updates++; ctx.sound?.('hop'); },
+    }),
+  };
+  const session = createSession(module, { policy: { ...allowAll, spend: () => 'Fini' }, sound: (...sound) => heard.push(sound) });
+  session.start({});
+  session.input(press);
+  expect(heard).toEqual([['move', 0.2]]);
+  for (let i = 0; i < 61; i++) session.tick(1 / 60);
+  expect(session.state.value.phase).toBe('stopped');
+  expect(updates).toBeGreaterThan(100);
+  expect(heard.length).toBeLessThanOrEqual(62);
+});
+
+it('numbers the rounds: one more at each start, and not when the game is created again in the same round', () => {
+  const { session } = setup();
+  expect(session.round()).toBe(0);
+  session.start({});
+  session.change({});
+  session.pause();
+  session.resume();
+  expect(session.round()).toBe(1);
+  session.restart();
+  expect(session.round()).toBe(2);
+});

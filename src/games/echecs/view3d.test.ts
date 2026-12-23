@@ -10,6 +10,7 @@ import { pickCell, project } from '../../gl3d/picking';
 import { INSTANCE_FLOATS, Scene as Scene3D, trianglesOf } from '../../gl3d/scene';
 import { solidWork } from '../../gl3d/solid';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { ALARM } from '../../gl3d/places/table';
 import type { Orbit } from '../../gl3d/orbit';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
@@ -17,7 +18,8 @@ import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
-import { CHOSEN_LIFT, HELP_TIME, createView3D } from './view3d';
+import { HELP_TIME } from '../../gl3d/board/seat';
+import { CHOSEN_LIFT, createView3D } from './view3d';
 
 const { meta } = module;
 const SIZE = { columns: 8, rows: 8 };
@@ -996,6 +998,57 @@ describe('camera', () => {
   });
 });
 
+describe('the arrows on a board that the player has turned', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  const at = (game: ChessGame, name: string) => { game.focus = { square: squareFrom(name), onButton: false }; };
+  /** How far the square under the keyboard goes on the picture, for each arrow. */
+  const seenMoves = (game: ChessGame) => Object.keys(ARROWS).map((key) => {
+    at(game, 'd4');
+    const [x, y] = shownCentre(game, 'd4', 0);
+    press(game, key as keyof typeof ARROWS);
+    const [toX, toY] = shownCentre(game, squareName(game.focus!.square), 0);
+    return [toX - x, toY - y];
+  });
+
+  it('go where the player sees them go, from every side and for both players', () => {
+    for (const [fen, bottom] of [[undefined, WHITE], ['4k3/8/8/8/8/8/8/4K2R b - - 0 1', BLACK]] as const) {
+      for (let side = 0; side < 360; side += 90) for (const away of [-30, 0, 30]) {
+        const game = start({ plateau: 'tourne' }, fen);
+        expect(game.bottom).toBe(bottom);
+        turnBy(game.view, side + away);
+        seenMoves(game).forEach(([x, y], i) => {
+          const [across, down] = Object.values(ARROWS)[i];
+          expect([side + away, i, x * across + y * down > Math.abs(x * down + y * across)]).toEqual([side + away, i, true]);
+        });
+      }
+    }
+  });
+
+  it('stay the arrows of the player in 2D, whatever the turn in 3D', () => {
+    const game = start({ vue: '2d' });
+    turnBy(game.view, 90);
+    for (const [key, name] of [['right', 'e4'], ['down', 'd3'], ['left', 'c4'], ['up', 'd5']] as const) {
+      at(game, 'd4');
+      press(game, key);
+      expect(squareName(game.focus!.square)).toBe(name);
+    }
+  });
+
+  it('reach the button under the board by the edge that is at the bottom, and by no other', () => {
+    for (const [yaw, bottom] of [[0, 'd1'], [90, 'h4'], [180, 'd8'], [270, 'a4']] as const) {
+      const game = start();
+      turnBy(game.view, yaw);
+      for (const name of ['d1', 'h4', 'd8', 'a4']) for (const key of ['up', 'left', 'right', 'down'] as const) {
+        at(game, name);
+        press(game, key);
+        expect([yaw, name, key, game.focus!.onButton]).toEqual([yaw, name, key, key === 'down' && name === bottom]);
+      }
+      press(game, 'up');
+      expect(game.focus!.onButton).toBe(false);
+    }
+  });
+});
+
 describe('two players around a board that turns', () => {
   const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
   /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
@@ -1134,7 +1187,7 @@ describe('scene', () => {
     expect(count()).toBe(idle + 16 + 4);
     expect(overlay(game).texts()).toContain('?');
     const check = start({}, '4k3/8/8/8/8/8/4r3/N3K3 w - - 0 1');
-    const red = scene(check).shapes('box').filter(({ color }) => color[0] > 0.8 && color[1] < 0.2);
+    const red = scene(check).shapes('box').filter(({ color }) => ALARM.slice(0, 3).every((part, i) => Math.abs(part - color[i]) < 0.01));
     expect(red).toHaveLength(16);
     const badge = (call: { method: string }) => call.method === 'circle';
     expect(overlay(check).calls.filter(badge).length).toBeGreaterThan(overlay(start({}, '4k3/8/8/8/8/8/4b3/N3K3 w - - 0 1')).calls.filter(badge).length);

@@ -224,7 +224,7 @@ it('shows the page without minutes after a failure of 3D, then the minutes and t
   expect(one('h1').textContent).toBe(fr.timeUp.title.stock);
   await act(() => { learning.give(10); });
   expect(text()).toContain(fr.left(10));
-  expect(text()).toContain('choisissez 3D pour réessayer');
+  expect(text()).toContain('choisis 3D pour réessayer');
   expect(field('2D').checked).toBe(true);
 });
 

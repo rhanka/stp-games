@@ -142,7 +142,7 @@ export const fr: Texts = {
   ideas: {
     calm: 'Pause tranquille', river: 'Grande rivière', road: 'Longue route', springs: 'Rebonds en chaîne', narrow: 'Passage étroit', crowd: 'Il y a foule',
   },
-  chapter: (number, name, also) => `Chapitre ${number}\u00a0: ${name}${also ? ` + ${also}` : ''}`,
+  chapter: (number, name, also) => `Chapitre ${number} : ${name}${also ? ` + ${also}` : ''}`,
   heroes: {
     herisson: { name: 'Hérisson', rest: 'Le hérisson se met en boule.' },
     lapin: { name: 'Lapin', rest: 'Le lapin fait une sieste sur le dos.' },
@@ -188,9 +188,9 @@ export const fr: Texts = {
   pathStatus: (number, left) => `Étape ${number} : encore ${left} empreinte${left > 1 ? 's' : ''}.`,
   houseStatus: (things, all) => `Ta maison a ${things} objet${things > 1 ? 's' : ''} sur ${all}.`,
   pathHint: ['Touche une mission pour la changer.', 'Gauche, droite : une mission. Entrée : la changer.'],
-  missionDone: (name) => `Mission réussie\u00a0: ${name}\u00a0!`,
-  rewardOpen: (name) => `Nouveau\u00a0: ${name}\u00a0!`,
-  nextStep: (name, prints) => `Prochaine étape du chemin\u00a0: ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
+  missionDone: (name) => `Mission réussie : ${name} !`,
+  rewardOpen: (name) => `Nouveau : ${name} !`,
+  nextStep: (name, prints) => `Prochaine étape du chemin : ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
   given: 'Toujours prêt',
   opened: 'Ouvert',
   advance: (done, goal) => `${done} sur ${goal}`,
@@ -200,9 +200,9 @@ export const fr: Texts = {
   outcome: ({ splash, moved, lanterns, record, opened, next }) => [
     splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
     !moved && 'La balade commence à peine.',
-    lanterns > 0 && `Lanternes\u00a0: ${lanterns}.`,
-    record && `Nouveau record ${record}\u00a0!`,
-    opened.length > 0 && `Nouveau\u00a0: ${opened.join(', ')}\u00a0!`,
+    lanterns > 0 && `Lanternes : ${lanterns}.`,
+    record && `Nouveau record ${record} !`,
+    opened.length > 0 && `Nouveau : ${opened.join(', ')} !`,
     next && `${next}.`,
   ].filter(Boolean).join(' '),
 };

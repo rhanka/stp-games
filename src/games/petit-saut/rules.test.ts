@@ -4,7 +4,7 @@ import { allowed, follow, LAST_LIMIT, limitPlay, LONGEST_FRAME } from '../../../
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
-import { worded } from '../../core/words';
+import { tied, worded } from '../../core/words';
 import { GIANT_ROUND, LONGEST_WAIT, ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
@@ -624,6 +624,8 @@ describe('full rounds of the browser test', () => {
         // The runner sees the status late, then the tap lasts some frames.
         for (let i = late(); i > 0; i--) tick();
         expect(game.status.value, `seed ${seed}`).toMatch(when);
+        // The page ties the signs to their word: the browser waits for the same words with other spaces.
+        expect(tied(game.status.value)).toMatch(when);
         statuses.push(game.status.value);
         const at = { x: spot.x * VIEW.width, y: spot.y * VIEW.height };
         session.input({ type: 'pointer', phase: 'down', ...at });

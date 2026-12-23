@@ -425,7 +425,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     r.rect(VIEW.width - 5, y - 34, 4, 44, tones.bank);
     r.rect(0, y - 32, VIEW.width, 1.5, tones.bank);
     for (let i = 0; i < COLUMNS * 2; i++) {
-      const color = i % 3 === 0 ? r.theme.pieces[2] : i % 3 === 1 ? tones.specks.star : r.theme.pieces[3];
+      const color = i % 3 === 0 ? r.theme.vivid[2] : i % 3 === 1 ? tones.specks.star : r.theme.vivid[3];
       r.rect((i + 0.25) * (CELL / 2), y - 31, CELL / 4, 6, color);
       r.rect((i + 0.375) * (CELL / 2), y - 25, CELL / 8, 4, color);
     }

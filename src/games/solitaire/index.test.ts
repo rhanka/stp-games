@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, tap, testTheme } from '../../core/testing';
-import { mix } from '../../gl/color';
+import { contrast, mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { inkOf } from './cards';
+import { woodsOf } from '../../gl/wood';
+import { inkOf, paperOf } from './cards';
 import { createDeal } from './deals';
 import module from './index';
 import { AIM, BUTTON, buttonX, CARD, columnX, foundationX, landingOf, PITCH, placementsOf, positionOf, STOCK, stepsOf, TABLEAU_Y, TOP_Y, upY } from './layout';
@@ -121,7 +122,7 @@ describe('touch', () => {
     game.input({ type: 'pointer', phase: 'down', x, y });
     game.input({ type: 'pointer', phase: 'move', x: x + end.x - home.x, y: y + end.y - home.y });
     const outlines = draw(game).calls.flatMap((call) =>
-      call.method === 'rect' && same(call.args[4], testTheme.accent) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
+      call.method === 'rect' && same(call.args[4], woodsOf(testTheme).mark) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
     for (const target of targets as (typeof to)[]) {
       expect(outlines).toContainEqual({ x: columnX(target.index), width: target.index === to.index ? 4 : 2.5 });
     }
@@ -437,6 +438,25 @@ describe('legibility at 360 x 640', () => {
     expect(new Set(shapes.map((shape) => JSON.stringify(shape))).size).toBe(4);
   });
 
+  it.each([false, true])('shows the sign of each empty foundation on its slot, dark theme: %s', (dark) => {
+    const { shades, feltDark } = woodsOf({ dark });
+    const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+    drawScene(r, sceneOf({ ...crowded(), foundations: [0, 0, 0, 0] }));
+    const slot = mix(feltDark, [0, 0, 0, 1], shades[1][3]);
+    for (const suit of SUITS) {
+      const x = foundationX(suit);
+      const signs = r.calls.filter((call) => {
+        const area = shapeArea(call);
+        return (call.method === 'poly' || call.method === 'circle') && area!.left > x && area!.right < x + CARD.width && area!.top > TOP_Y && area!.bottom < TOP_Y + CARD.height;
+      });
+      expect(signs.length).toBeGreaterThan(0);
+      for (const call of signs) {
+        const color = call.args.find((arg) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part <= 1)) as unknown as Color;
+        expect(contrast(mix(slot, [color[0], color[1], color[2], 1], color[3]), slot)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('stays legible during a round, with the cursor, the hint and every button', () => {
     for (const tirage of ['une', 'trois']) {
       const { game, state } = start(21, { donne: 'gagnable', tirage });
@@ -509,8 +529,8 @@ describe('legibility at 360 x 640', () => {
     expect(contrast(hex(0xffffff), hex(0x767676))).toBeCloseTo(4.54, 1);
     for (const theme of [testTheme, dark]) {
       const name = theme.dark ? 'dark' : 'light';
-      expect(contrast(inkOf(theme, cardOf(1, 5)), theme.raised), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(inkOf(theme, cardOf(0, 5)), theme.raised), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(1, 5)), paperOf(theme)), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(0, 5)), paperOf(theme)), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.textMuted, theme.raised), `quiet button, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.accentText, theme.accent), `strong button, ${name}`).toBeGreaterThanOrEqual(4.5);
     }

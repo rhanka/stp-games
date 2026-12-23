@@ -13,7 +13,7 @@ import { MAX_STATUS, describeEnding, describeHint } from './texts';
 import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 import sheet from '../../shell/theme/games.css?raw';
-import { IVORY } from './view';
+import { IVORY } from '../../gl/ivory';
 
 const { meta } = module;
 // The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.
@@ -585,7 +585,7 @@ describe('render', () => {
         const width = r.measureText(value, size, options);
         const align = options?.align ?? 'center';
         const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
-        const inPanel = game === promotion && align === 'center' && y > PROMOTION_PANEL.y + 38;
+        const inPanel = game === promotion && align === 'center' && y > PROMOTION_PANEL.y + 38 && y < PROMOTION_PANEL.y + PROMOTION_PANEL.height;
         const tile = inPanel ? promotionTile(['Dame', 'Tour', 'Fou', 'Cavalier'].indexOf(value)) : { x: 0, width: meta.view.width };
         expect(left, value).toBeGreaterThanOrEqual(tile.x);
         expect(left + width, value).toBeLessThanOrEqual(tile.x + tile.width);

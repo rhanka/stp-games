@@ -1,5 +1,6 @@
 /** What is written and touched over both views: the crystals to bring, the shield, the hull and the button of the line. */
-import { withAlpha } from '../../gl/color';
+import { mix, withAlpha } from '../../gl/color';
+import { BRASS, EDGE, IVORY } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Controls } from './controls';
 import type { Effects } from './effects';
@@ -15,9 +16,10 @@ const MOST = 12;
 const BOLD = { weight: 'bold' } as const;
 const ROUND = { radius: 14 };
 const PANEL = { radius: 13 };
+const PANEL_RING = { radius: 13, stroke: 2 };
+const ROUND_RING = { radius: 14, stroke: 2 };
 const PLATE = { radius: 4 };
 const PLATE_FACE = { radius: 2.5 };
-const OUTLINE = { radius: 14, stroke: 1.5 };
 const SLIDE = { radius: 12 };
 const KNOB = { stroke: 3 };
 const BANNER = { radius: 18 };
@@ -27,6 +29,36 @@ const SHIELD = [-11, -11, 11, -11, 10, 2, 0, 12, -10, 2];
 /** The hook on the button: a line through these places. */
 const HOOK = Array.from({ length: 7 }, (_, i) => Math.min((i * Math.PI) / 5 - 0.1, 3.2)).map((angle) => ({ x: 1 + Math.cos(angle) * 9, y: 4 + Math.sin(angle) * 9 }));
 
+/** The pieces of docs/design/GAME_THEME.md: panels of ivory in a ring of wood, planks of wood for the hull, brass for what is won or ready. */
+export interface HudColors {
+  ivory: Color;
+  /** Around ivory, and what is missing on it. */
+  ring: Color;
+  ink: Color;
+  /** Of the hull; it always has an outline of ink. */
+  wood: Color;
+  brass: Color;
+  /** Brass that shows on ivory without an outline. */
+  brassDeep: Color;
+  /** Under the names of the moment, over the sky. */
+  board: Color;
+  boardInk: Color;
+  veil: Color;
+  /** Of the button of the line, when there is something to do with it: its edge is brassDeep. */
+  brassPressed: Color;
+  /** Of what is written on the same button when there is nothing to do. */
+  pale: Color;
+}
+
+export function hudColors({ dark }: Pick<Theme, 'dark'>): HudColors {
+  const [ivory, brass] = dark ? [IVORY.evening, BRASS.evening] : [IVORY.day, BRASS.day];
+  return {
+    ivory: mix(ivory.light, ivory.dark, 0.3), ring: ivory.ring, ink: ivory.text, wood: ivory.edge, brass: mix(brass.light, brass.dark, 0.45), brassDeep: brass.edge,
+    board: withAlpha(ivory.text, 0.92), boardInk: ivory.light, veil: withAlpha(ivory.light, 0.35),
+    brassPressed: mix(mix(brass.light, brass.dark, 0.45), brass.edge, 0.25), pale: mix(ivory.text, ivory.light, 0.3),
+  };
+}
+
 export interface Hud {
   /** `show` gives the place on the screen of a place of the field, always in the same object. */
   draw(r: Renderer, controls: Pick<Controls, 'touch' | 'pressed'>, bar: boolean, show: (x: number, y: number) => Point): void;
@@ -34,9 +66,7 @@ export interface Hud {
 
 export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
   let theme: Theme | null = null;
-  let panel: Color;
-  let pill: Color;
-  let veil: Color;
+  let c: HudColors;
   /** Points of the shape being drawn, by length. */
   const diamond = DIAMOND.map(() => 0.5);
   const shield = SHIELD.map(() => 0.5);
@@ -52,25 +82,25 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
     r.poly(points, color);
   }
 
-  /** A crystal: brought when full, on the line with a dot, still to find when it is only an outline. */
+  /** A crystal: brought when full and cut, on the line with a dot, still to find when it is only an outline. */
   function drawDiamond(r: Renderer, x: number, y: number, state: 'brought' | 'towed' | 'missing') {
-    const { theme } = r;
-    drawShape(r, DIAMOND, diamond, x, y, 1, state === 'missing' ? theme.borderStrong : theme.text);
-    drawShape(r, DIAMOND, diamond, x, y, 0.74, state === 'brought' ? theme.pieces[5] : theme.raised);
-    if (state === 'towed') drawShape(r, DIAMOND, diamond, x, y, 0.42, theme.accent);
+    drawShape(r, DIAMOND, diamond, x, y, 1, state === 'missing' ? c.ring : c.ink);
+    drawShape(r, DIAMOND, diamond, x, y, 0.74, state === 'brought' ? c.brass : c.ivory);
+    if (state === 'towed') drawShape(r, DIAMOND, diamond, x, y, 0.42, c.brassDeep);
+    if (state === 'brought') r.line(x - 4, y - 1.5, x + 4, y - 1.5, 1.5, c.ink);
   }
 
   function drawTop(r: Renderer) {
-    const { theme } = r;
     if (written !== game.index) {
       const count = sectorCount(game);
       written = game.index;
       number = count === null ? String(game.index + 1) : `${game.index + 1}/${count}`;
     }
-    r.rect(TOP.x, TOP.y, TOP.width, TOP.height, panel, PANEL);
+    r.rect(TOP.x, TOP.y, TOP.width, TOP.height, c.ivory, PANEL);
+    r.rect(TOP.x, TOP.y, TOP.width, TOP.height, c.ring, PANEL_RING);
     const middle = TOP.y + TOP.height / 2;
-    r.text(number, TOP.x + 27, middle, 16, theme.text, BOLD);
-    r.line(TOP.x + 52, TOP.y + 7, TOP.x + 52, TOP.y + TOP.height - 7, 1.5, theme.borderStrong);
+    r.text(number, TOP.x + 27, middle, 16, c.ink, BOLD);
+    r.line(TOP.x + 52, TOP.y + 7, TOP.x + 52, TOP.y + TOP.height - 7, 1.5, c.ring);
     const goal = Math.min(MOST, game.sector.goal);
     let towed = 0;
     for (let i = 0; i < game.line.length; i++) if (isCrystal(game.line[i])) towed++;
@@ -81,47 +111,49 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
   }
 
   function drawGauge(r: Renderer) {
-    const { theme } = r;
     const { x, y, width, height } = GAUGE;
     const { ship, rules } = game;
-    r.rect(x, y, width, height, panel, ROUND);
-    r.text(texts.shield, x + 42, y + 14, 13, theme.text);
-    r.text(texts.hull, x + 128, y + 14, 13, theme.text);
+    r.rect(x, y, width, height, c.ivory, ROUND);
+    r.rect(x, y, width, height, c.ring, ROUND_RING);
+    r.text(texts.shield, x + 42, y + 14, 13, c.ink, BOLD);
+    r.text(texts.hull, x + 128, y + 14, 13, c.ink, BOLD);
     const cx = x + 42;
     const cy = y + 35;
-    drawShape(r, SHIELD, shield, cx, cy, 1, ship.shield ? theme.accent : theme.borderStrong);
+    drawShape(r, SHIELD, shield, cx, cy, 1, ship.shield ? c.ink : c.ring);
     if (!ship.shield) {
-      drawShape(r, SHIELD, shield, cx, cy, 0.76, theme.raised);
+      drawShape(r, SHIELD, shield, cx, cy, 0.8, c.ivory);
       // It fills up while it comes back.
       const share = Math.min(1, Math.max(0, 1 - ship.recharge / rules.recharge));
-      if (share > 0.05) drawShape(r, SHIELD, shield, cx, cy, 0.76 * share, theme.accent);
+      if (share > 0.05) drawShape(r, SHIELD, shield, cx, cy, 0.8 * share, c.brassDeep);
     } else {
-      r.line(cx - 4, cy - 1, cx - 1, cy + 3, 2.5, theme.accentText);
-      r.line(cx - 1, cy + 3, cx + 5, cy - 5, 2.5, theme.accentText);
+      drawShape(r, SHIELD, shield, cx, cy, 0.8, c.brass);
+      r.line(cx - 4, cy - 1, cx - 1, cy + 3, 2.5, c.ink);
+      r.line(cx - 1, cy + 3, cx + 5, cy - 5, 2.5, c.ink);
     }
     const plate = 20;
     const left = x + 128 - (rules.hull * plate + (rules.hull - 1) * 4) / 2;
     for (let i = 0; i < rules.hull; i++) {
       const px = left + i * (plate + 4);
       const whole = i < ship.hull;
-      r.rect(px, y + 27, plate, 16, whole ? theme.text : theme.borderStrong, PLATE);
-      r.rect(px + 2, y + 29, plate - 4, 12, whole ? theme.pieces[2] : theme.raised, PLATE_FACE);
-      if (!whole) r.line(px + 6, y + 39, px + plate - 6, y + 31, 2, theme.borderStrong);
+      r.rect(px, y + 27, plate, 16, whole ? c.ink : c.ring, PLATE);
+      r.rect(px + 2, y + 29, plate - 4, 12, whole ? c.wood : c.ivory, PLATE_FACE);
+      if (whole) r.line(px + 4.5, y + 35, px + plate - 4.5, y + 35, 1.5, c.ink);
+      else r.line(px + 6, y + 39, px + plate - 6, y + 31, 2, c.ring);
     }
   }
 
   function drawButton(r: Renderer, pressed: boolean) {
-    const { theme } = r;
     const { x, y, width, height } = BUTTON;
     const use = lineUse(game);
+    // A piece of brass on its edge when it can do something, else a flat one of ivory. Same drawing as src/gl/ivory.ts, which makes objects.
     const ready = use !== 'none';
-    const top = pressed ? y + 3 : y;
-    const face = pressed ? theme.inverse : ready ? theme.accent : theme.raised;
-    const ink = pressed ? theme.textInverse : ready ? theme.accentText : theme.textSecondary;
-    r.rect(x, y + 3, width, height - 3, theme.borderStrong, ROUND);
-    r.rect(x, top, width, height - 3, face, ROUND);
-    if (!ready && !pressed) r.rect(x, top, width, height - 3, theme.borderStrong, OUTLINE);
-    const middle = top + (height - 3) / 2;
+    const tall = height - EDGE;
+    const top = ready && !pressed ? y : y + EDGE;
+    if (top === y) r.rect(x, y + EDGE, width, tall, c.brassDeep, ROUND);
+    r.rect(x, top, width, tall, !ready ? c.ivory : pressed ? c.brassPressed : c.brass, ROUND);
+    r.rect(x, top, width, tall, ready ? c.brassDeep : c.ring, ROUND_RING);
+    const ink = ready || pressed ? c.ink : c.pale;
+    const middle = top + tall / 2;
     const left = x + 32;
     if (use === 'throw') {
       // A ball that leaves
@@ -142,23 +174,21 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
     draw(r, { touch, pressed }, bar, show) {
       if (r.theme !== theme) {
         theme = r.theme;
-        panel = withAlpha(theme.raised, 0.94);
-        pill = withAlpha(theme.inverse, 0.9);
-        veil = withAlpha(theme.raised, 0.35);
+        c = hudColors(theme);
       }
       if (bar && touch && game.phase === 'play') {
         const x = touch.from.x + Math.max(-46, Math.min(46, touch.at.x - touch.from.x));
-        r.rect(touch.from.x - 58, touch.from.y - 12, 116, 24, veil, SLIDE);
-        r.circle(x, touch.from.y, 15, theme.raised);
-        r.circle(x, touch.from.y, 15, theme.accent, KNOB);
+        r.rect(touch.from.x - 58, touch.from.y - 12, 116, 24, c.veil, SLIDE);
+        r.circle(x, touch.from.y, 15, c.ivory);
+        r.circle(x, touch.from.y, 15, c.brassDeep, KNOB);
       }
       for (let i = 0; i < fx.labels.length; i++) {
         const { x, y, text, life } = fx.labels[i];
         const at = show(x, y);
         const width = r.measureText(text, 18, BOLD) + 20;
         const height = at.y - 14 - (r.reducedMotion ? 0 : (1 - life) * 22);
-        r.rect(at.x - width / 2, height - 14, width, 28, pill, ROUND);
-        r.text(text, at.x, height, 18, theme.textInverse, BOLD);
+        r.rect(at.x - width / 2, height - 14, width, 28, c.board, ROUND);
+        r.text(text, at.x, height, 18, c.boardInk, BOLD);
       }
       drawTop(r);
       drawGauge(r);
@@ -166,8 +196,8 @@ export function createHud(game: Game, fx: Effects, texts: Texts): Hud {
       const { phase } = game;
       if (phase === 'clear' || phase === 'winning' || phase === 'losing') {
         const width = r.measureText(texts.banners[phase], 24, BOLD) + 44;
-        r.rect((VIEW.width - width) / 2, 48, width, 48, pill, BANNER);
-        r.text(texts.banners[phase], VIEW.width / 2, 72, 24, theme.textInverse, BOLD);
+        r.rect((VIEW.width - width) / 2, 48, width, 48, c.board, BANNER);
+        r.text(texts.banners[phase], VIEW.width / 2, 72, 24, c.boardInk, BOLD);
       }
     },
   };

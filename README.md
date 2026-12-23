@@ -27,6 +27,10 @@ CI also plays the games in a real browser: `npm run e2e`, after `npm run build` 
 `npm run visual` films them for a [visual review](docs/VISUAL_QA.md), whose contact sheet also shows what that checker found.
 The build in `dist/` uses relative paths only, so it can be served from a sub-directory or from a domain root.
 
+## Music and sounds
+
+Music and effects are computed on the device, without any audio file. [docs/MUSIC.md](docs/MUSIC.md) explains the worlds, what a game can add, and the choices of the player.
+
 ## Installation and offline play
 
 - The build writes `dist/sw.js`, a service worker that stores the page and the small games, never the ergonomics debugger.

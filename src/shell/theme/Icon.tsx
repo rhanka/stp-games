@@ -14,8 +14,8 @@ export function placeIcons() {
 }
 
 export type IconName =
-  | 'add' | 'adult' | 'again' | 'az' | 'back' | 'base' | 'check' | 'close' | 'down' | 'games' | 'home' | 'install' | 'leave' | 'next' | 'options'
-  | 'pause' | 'pin' | 'play' | 'recent' | 'rules' | 'search' | 'shapes' | 'share' | 'star' | 'time' | 'turn-left' | 'turn-right' | 'up' | 'help';
+  | 'add' | 'adult' | 'again' | 'az' | 'back' | 'base' | 'check' | 'close' | 'down' | 'effects' | 'games' | 'home' | 'install' | 'leave' | 'music' | 'mute' | 'next' | 'options'
+  | 'pause' | 'pin' | 'play' | 'recent' | 'rules' | 'search' | 'shapes' | 'share' | 'sound' | 'star' | 'time' | 'turn-left' | 'turn-right' | 'up' | 'help';
 
 /** Decorative: the word is beside it, or hidden in the same button. */
 export function Icon({ name }: { name: IconName }) {

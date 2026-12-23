@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'preact/hooks';
 import type { GameInstance, GameMeta } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { tied } from '../core/words';
 import { Capsule } from './Capsule';
 import { MESSAGE_ID } from './components';
 import { EndPanel } from './EndPanel';
@@ -41,6 +40,8 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
     const pauseWhenHidden = () => {
       if (document.hidden) session.pause();
     };
+    // The page can also be frozen or left without having been told hidden before.
+    const { pause } = session;
     const toggle = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code !== 'Escape' && event.code !== 'KeyP') return;
@@ -51,9 +52,13 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
       else session.resume();
     };
     document.addEventListener('visibilitychange', pauseWhenHidden);
+    document.addEventListener('freeze', pause);
+    window.addEventListener('pagehide', pause);
     window.addEventListener('keydown', toggle);
     return () => {
       document.removeEventListener('visibilitychange', pauseWhenHidden);
+      document.removeEventListener('freeze', pause);
+      window.removeEventListener('pagehide', pause);
       window.removeEventListener('keydown', toggle);
     };
   }, [session]);
@@ -119,15 +124,15 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
 /** Letters that one line of the toast holds on the narrowest phone, in the writing of the theme. */
 const ONE_LINE = 30;
 
-/** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. No line starts with a sign of the line before. The status says the same to the screen readers. */
+/** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. The status says the same to the screen readers. */
 function Toast({ message }: { message: RoundMessage }) {
   const told = message.shown.value;
   if (!told) return null;
   const { status, hint } = told;
   return (
     <div class={hint || status.length > ONE_LINE ? 'g-toast g-long' : 'g-toast'} aria-hidden="true">
-      {status && <p>{tied(status)}</p>}
-      {hint && <p class="g-more">{tied(hint)}</p>}
+      {status && <p>{status}</p>}
+      {hint && <p class="g-more">{hint}</p>}
     </div>
   );
 }

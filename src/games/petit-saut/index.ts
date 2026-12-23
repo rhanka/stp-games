@@ -10,6 +10,7 @@ import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, PRINTS, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -77,6 +78,7 @@ function create(ctx: GameContext): GameInstance {
   const former = progress.current.tossed;
   const record = giants ? 0 : progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -119,8 +121,9 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(describe());
   const help = signal<Words>(chooser ? texts.chooseHint : giants ? texts.giantHint : texts.hint);
   const hint = computed(() => worded(help.value));
-  /** The card of the camp says what the status says. */
-  const written = signal(chooser !== null);
+  /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
+  const onCard = () => chooser !== null && chooser.page !== 'house';
+  const written = signal(onCard());
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -195,7 +198,7 @@ function create(ctx: GameContext): GameInstance {
     ({ hero, hat, trail } = current);
     help.value = chooser?.hint ?? (giants ? texts.giantHint : texts.hint);
     status.value = describe();
-    written.value = open;
+    written.value = onCard();
   }
 
   /** What the player answers in the camp: true to play. */
@@ -206,6 +209,7 @@ function create(ctx: GameContext): GameInstance {
     }
     status.value = describe();
     help.value = chooser!.hint;
+    written.value = onCard();
   }
 
   function hop(direction: Direction): void {
@@ -219,6 +223,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
+    ctx.sound?.('tap');
     status.value = texts.blocked;
   }
 
@@ -277,6 +282,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const { landings, lanterns, giants: grown } = world.tally;
     stepWorld(world, dt);
+    listen();
     stage.update(dt);
     news = Math.max(0, news - dt);
     const counted = counter.observe(world, dt);
@@ -311,6 +317,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
+    tension: computed(() => Math.min(1, best.value / 80)),
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.

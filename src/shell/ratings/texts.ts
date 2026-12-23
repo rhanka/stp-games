@@ -9,14 +9,14 @@ export const fr = {
   // Invitation at the end of a round
   rate: 'Noter ce jeu',
   noThanks: 'Non merci',
-  later: 'D’accord. Vous pourrez noter ce jeu sur sa page.',
+  later: 'D’accord. Tu pourras noter ce jeu sur sa page.',
 
   // Editor
   rateTitle: (game: string) => `Noter ${game}`,
   howMany: 'Combien d’étoiles ?',
-  missing: 'Choisissez d’abord de 1 à 5 étoiles.',
+  missing: 'Choisis d’abord de 1 à 5 étoiles.',
   comment: 'Commentaire (facultatif)',
-  personal: 'N’écrivez pas de nom, d’adresse ni d’autre information personnelle.',
+  personal: 'N’écris pas de nom, d’adresse ni d’autre information personnelle.',
   counter: (count: number) => `${count} ${count < 2 ? 'caractère' : 'caractères'} sur ${MAX_COMMENT}`,
   full: `Le commentaire a atteint la limite de ${MAX_COMMENT} caractères.`,
   save: 'Enregistrer',
@@ -35,7 +35,7 @@ export const fr = {
   notKept: 'Ce navigateur n’a pas pu garder ce changement : il sera perdu à la fermeture de la page.',
 
   // Catalogue
-  notErasedHere: 'Vos notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
+  notErasedHere: 'Tes notes ne sont pas effacées ici : chacune se supprime sur la page de son jeu.',
 };
 
 export type Texts = typeof fr;

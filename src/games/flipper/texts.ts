@@ -1,21 +1,23 @@
 /**
  * Every text that all the stories share, in French and in English. Those of one story are in `stories/`. Port of `docs/design/pinball/texts.mjs`, where the sentences with a number are
- * examples and the French still says "vous": here it says "tu", with a no-break space before ":", "!", "?" and ";".
+ * examples and the French is the formal one: here it says "tu".
  * A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
  */
+import type { Words } from '../../core/words';
+
 export type Lang = 'fr' | 'en';
 
 export interface Common {
   readonly title: string;
   readonly summary: string;
   readonly learning: string;
-  readonly rules: readonly string[];
+  readonly rules: readonly Words[];
   /** Labels of the options `table`, `niveau`, `doigts` and `vue`, and of their choices. */
   readonly options: Readonly<Record<'table' | 'niveau' | 'facile' | 'moyen' | 'difficile' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
   /** Launcher, left, right, goal, push. `keys`: the same gesture with the keyboard. */
   readonly tutorial: readonly { readonly text: string; readonly keys?: string }[];
   readonly status: {
-    ready(ball: number, balls: number): string;
+    ready(ball: number, balls: number): Words;
     step(name: string, done: number, of: number): string;
     readonly saved: string;
     /** After a ball is lost: how many are left, with the one that comes. */
@@ -34,18 +36,21 @@ export interface StepText {
 }
 export interface Story { readonly title: string; readonly from: string; readonly steps: Readonly<Record<string, StepText>>; readonly told: string }
 
-export const COMMON_FR: Common = {
+export const fr: Common = {
   title: 'Flipper des histoires',
   summary: 'Une histoire à raconter avec deux flippers et une balle.',
   learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
   rules: [
-    'Tire le lanceur vers le bas, puis lâche.',
-    'Touche la moitié gauche ou la moitié droite : le flipper de ce côté se lève.',
+    ['Tire le lanceur vers le bas, puis lâche.', 'Garde la flèche du bas appuyée, puis lâche : la balle part.'],
+    [
+      'Touche la moitié gauche ou la moitié droite : le flipper de ce côté se lève.',
+      'Flèche gauche ou flèche droite : le flipper de ce côté se lève. Espace lève les deux.',
+    ],
     'La flèche ambre montre le but du moment.',
     'Une balle ne se perd qu’entre les deux flippers.',
     'Quatre étapes, et l’histoire est racontée.',
-    'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
-    'Au clavier, la touche V passe de la 3D à la 2D, sans arrêter la partie.',
+    'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
+    ['', 'Au clavier, la touche V passe de la 3D à la 2D, sans arrêter la partie.'],
   ],
   options: {
     table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
@@ -53,32 +58,35 @@ export const COMMON_FR: Common = {
   },
   tutorial: [
     { text: 'Tire vers le bas, puis lâche.', keys: 'Garde la flèche du bas appuyée, puis lâche.' },
-    { text: 'Touche à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
-    { text: 'Touche à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
-    { text: 'Touche l’écran : la balle part vers la flèche ambre.', keys: 'Appuie sur Espace : elle part vers la flèche ambre.' },
-    { text: 'Glisse vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
+    { text: 'Touche à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
+    { text: 'Touche à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
+    { text: 'Touche l’écran : la balle part vers la flèche ambre.', keys: 'Appuie sur Espace : elle part vers la flèche ambre.' },
+    { text: 'Glisse vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
   ],
   status: {
-    ready: (ball, balls) => `Balle ${ball} sur ${balls}. Tire, puis lâche !`,
-    step: (name, done, of) => `${name} : ${done} sur ${of}`,
-    saved: 'La balle revient !',
+    ready: (ball, balls) => [`Balle ${ball} sur ${balls}. Tire, puis lâche !`, `Balle ${ball} sur ${balls}. Tiens la flèche du bas.`],
+    step: (name, done, of) => `${name} : ${done} sur ${of}`,
+    saved: 'La balle revient !',
     lost: (left) => (left > 1 ? `Il reste ${left} balles.` : 'Dernière balle.'),
   },
-  won: 'L’histoire est racontée !',
-  ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
+  won: 'L’histoire est racontée !',
+  ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
 };
-export const COMMON_EN: Common = {
+export const en: Common = {
   title: 'Storybook Pinball',
   summary: 'A story to tell with two flippers and one ball.',
   learning: 'Aim, wait for the right moment, follow a story to its end.',
   rules: [
-    'Pull the launcher down, then let go.',
-    'Touch the left half or the right half: the flipper on that side rises.',
+    ['Pull the launcher down, then let go.', 'Hold the down arrow, then let go: the ball leaves.'],
+    [
+      'Touch the left half or the right half: the flipper on that side rises.',
+      'Left arrow or right arrow: the flipper on that side rises. Space raises both.',
+    ],
     'The amber arrow shows the goal of the moment.',
     'A ball is lost only between the two flippers.',
     'Four steps, and the story is told.',
     'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
-    'The V key goes from 3D to 2D, without ending the round.',
+    ['', 'The V key goes from 3D to 2D, without ending the round.'],
   ],
   options: {
     table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',
@@ -92,7 +100,7 @@ export const COMMON_EN: Common = {
     { text: 'Swipe up: the table moves a little.', keys: 'Up arrow: the table moves a little.' },
   ],
   status: {
-    ready: (ball, balls) => `Ball ${ball} of ${balls}. Pull, then let go!`,
+    ready: (ball, balls) => [`Ball ${ball} of ${balls}. Pull, then let go!`, `Ball ${ball} of ${balls}. Hold the down arrow.`],
     step: (name, done, of) => `${name}: ${done} of ${of}`,
     saved: 'The ball comes back!',
     lost: (left) => (left > 1 ? `${left} balls left.` : 'Last ball.'),
@@ -101,5 +109,5 @@ export const COMMON_EN: Common = {
   ended: (name) => `The last ball has gone, at the step “${name}”.`,
 };
 
-/** The two languages. The game imports one constant: what no player can read yet is not in the build. */
-export const COMMON: Readonly<Record<Lang, Common>> = { fr: COMMON_FR, en: COMMON_EN };
+/** What the game says. What no player can read yet is not in the build. */
+export const texts: Common = fr;

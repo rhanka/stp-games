@@ -2,8 +2,11 @@ import { effect } from '@preact/signals';
 import { startLoop } from './loop';
 import type { Session } from './session';
 
-/** Runs the frame loop while the round is played, and draws once more the state that ended it. */
-export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: () => void): () => void {
+/**
+ * Runs the frame loop while the round is played, and draws once more the state that ended it. The game goes on without a picture while the
+ * renderer is not `ready` for one.
+ */
+export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: () => void, ready = () => true): () => void {
   const playing = () => session.state.peek().phase === 'playing';
   let stopLoop = () => {};
   let phase: string | null = null;
@@ -16,7 +19,7 @@ export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: ()
     if (next === 'playing') {
       stopLoop = startLoop((elapsed) => {
         session.tick(elapsed);
-        if (playing()) draw();
+        if (playing() && ready()) draw();
         return playing();
       });
     } else if (next === 'ended') {

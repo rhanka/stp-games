@@ -1,4 +1,5 @@
 /** Every text of the game, in two languages with the same keys. A status fits on one line at 360 px: 40 characters or so. */
+import type { Words } from '../../core/words';
 import type { Power } from './rules';
 import type { GiantKind, Level, Night, WaveName } from './waves';
 
@@ -6,7 +7,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { night: string; level: string; view: string };
   nights: Record<Night, string>;
   levels: Record<Level, string>;
@@ -30,7 +31,7 @@ export interface Texts {
   giantOut: Record<GiantKind, string>;
   winning: string;
   losing: string;
-  hints: { move: string; dodge: string; full: string; giant: string };
+  hints: Record<'move' | 'dodge' | 'full' | 'giant', Words>;
   won: (lanterns: number) => string;
   lostRound: (waves: number) => string;
   endless: (waves: number) => string;
@@ -42,13 +43,16 @@ export const fr: Texts = {
   summary: 'Des lampions volants viennent chiper les lumières du port : renvoie-les chez eux en confettis !',
   learning: 'Coordonner le regard et le geste, lire une annonce et anticiper un déplacement.',
   rules: [
-    'Glisse le doigt, ou tiens les flèches : ta charrette roule et tire toute seule.',
+    ['Glisse le doigt : ta charrette roule et tire toute seule.', 'Tiens les flèches : ta charrette roule et tire toute seule.'],
     'Un vaisseau touché éclate en confettis, salue et rentre chez lui.',
     'Un vaisseau qui gonfle va souffler : change de couloir, ou un lampion de ta charrette s’éteint.',
     'Les paravents du quai arrêtent les souffles, mais ils s’effritent.',
     'Ombrelle : deux tirs. Hirondelle : elle tremble, puis plonge. Jumeaux : ils se séparent.',
     'Danseur : il se penche, puis change de colonne. Poussah : lent, mais très solide.',
-    'Tes bons tirs remplissent la jauge. Pleine, glisse vite vers le haut, touche le bouton ou presse Espace : grand bouquet !',
+    [
+      'Tes bons tirs remplissent la jauge. Pleine, glisse vite vers le haut ou touche le bouton : grand bouquet !',
+      'Tes bons tirs remplissent la jauge. Pleine, presse Espace : grand bouquet !',
+    ],
     'Attrape les fusées qui tombent : éventail, ricochet ou pluie pendant dix secondes.',
     'Un géant n’a que quelques points faibles : vise ceux qui s’allument.',
   ],
@@ -81,9 +85,9 @@ export const fr: Texts = {
   winning: 'Le port est tout illuminé !',
   losing: 'Tous les lampions sont partis…',
   hints: {
-    move: 'Glisse le doigt, ou tiens une flèche.',
+    move: ['Glisse le doigt pour rouler.', 'Tiens une flèche pour rouler.'],
     dodge: 'Il gonfle ? Change de couloir.',
-    full: 'Glisse vite vers le haut, ou presse Espace.',
+    full: ['Glisse vite vers le haut : grand bouquet !', 'Presse Espace : grand bouquet !'],
     giant: 'Vise les points qui s’allument.',
   },
   won: (left) => `La fête est sauvée, avec ${left} lampion${left > 1 ? 's' : ''} ! Les visiteurs saluent.`,
@@ -103,13 +107,13 @@ export const en: Texts = {
   summary: 'Flying lanterns come to pinch the lights of the harbour: send them home in confetti!',
   learning: 'Coordinate eye and hand, read a warning and plan a move ahead.',
   rules: [
-    'Slide your finger, or hold the arrows: your cart rolls, and shoots by itself.',
+    ['Slide your finger: your cart rolls, and shoots by itself.', 'Hold the arrows: your cart rolls, and shoots by itself.'],
     'A ship that is hit bursts into confetti, bows and flies home.',
     'A ship that swells is about to blow: change lane, or one lantern of your cart goes out.',
     'The screens on the quay stop the wind, but they crumble.',
     'Parasol: two shots. Swallow: it shakes, then dives. Twins: they split in two.',
     'Dancer: it leans, then changes column. Roly-poly: slow, but very sturdy.',
-    'Good shots fill the gauge. Once full, flick up, touch the button or press Space: grand firework!',
+    ['Good shots fill the gauge. Once full, flick up or touch the button: grand firework!', 'Good shots fill the gauge. Once full, press Space: grand firework!'],
     'Catch the rockets that fall: fan, bounce or rain for ten seconds.',
     'A giant has only a few weak points: aim at those that light up.',
   ],
@@ -142,9 +146,9 @@ export const en: Texts = {
   winning: 'The whole harbour is alight!',
   losing: 'Every lantern is gone…',
   hints: {
-    move: 'Slide your finger, or hold an arrow.',
+    move: ['Slide your finger to roll.', 'Hold an arrow to roll.'],
     dodge: 'It swells? Change lane.',
-    full: 'Flick up, or press Space.',
+    full: ['Flick up: grand firework!', 'Press Space: grand firework!'],
     giant: 'Aim at the points that light up.',
   },
   won: (left) => `The party is saved, with ${left} lantern${left > 1 ? 's' : ''}! The visitors bow.`,

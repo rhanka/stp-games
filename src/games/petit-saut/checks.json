@@ -1,7 +1,7 @@
 {
   "round": {
-    "seconds": 52,
-    "from": "measured: 31 to 52 s in eight full rounds of this script, on a computer busy with other work, opening included"
+    "seconds": 40,
+    "from": "measured: 30 s at most in full rounds on a computer busy with other work, opening included, and a third more for a slower runner"
   },
   "known": {
     "small": "signs of the distance at 11 px",

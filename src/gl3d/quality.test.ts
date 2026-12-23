@@ -9,7 +9,12 @@ function device(kept?: unknown) {
   let now = 1e12;
   return {
     store,
-    open: () => new QualityMeter(store, () => now),
+    /** A new round. */
+    open() {
+      const meter = new QualityMeter(store, () => now);
+      meter.begin();
+      return meter;
+    },
     wait: (milliseconds: number) => { now += milliseconds; },
     kept: () => JSON.parse(values.get(QUALITY_KEY) ?? 'null') as { level: string } | null,
   };
@@ -31,7 +36,7 @@ it('goes down one level after a slow start, tries again, and keeps the level for
   expect(meter.add(19.5)).toBe(true);
   expect(meter.level).toBe('medium');
   expect(run(meter, 1000, 16.7)).toBe(0);
-  expect(phone.open().level).toBe('medium');
+  expect(phone.kept()?.level).toBe('medium');
   expect(run(meter, 1000, 33)).toBe(1);
   expect(meter.level).toBe('low');
   expect(run(meter, 1000, 33)).toBe(0); // 30 images per second are worth the lights
@@ -168,34 +173,201 @@ it('goes down later only after 45 slow frames in a row', () => {
   expect(run(meter, 45, 25)).toBe(1);
 });
 
-it('goes up by one level a day at most, after a fast round, and never during one', () => {
-  const phone = device({ level: 'low', since: 1e12, last: null });
-  const first = phone.open();
-  expect(run(first, 1000, 16)).toBe(0);
-  expect(first.level).toBe('low');
-  first.end();
-  expect(phone.open().level).toBe('low');
-  phone.wait(DAY);
-  const second = phone.open();
-  expect(second.level).toBe('medium');
-  run(second, 1000, 16);
-  second.end();
-  expect(phone.open().level).toBe('medium');
-  phone.wait(DAY);
-  expect(phone.open().level).toBe('high');
-});
-
-it('stays where it is after a round that was not fast, or too short to tell', () => {
-  const phone = device({ level: 'low', since: 0, last: null });
+it('stays where it is after a round that was not fluid, or too short to tell', () => {
+  const phone = device(kept07('low'));
   const slow = phone.open();
   run(slow, 1000, 18.5);
   slow.end();
   expect(phone.open().level).toBe('low');
-  const short = device({ level: 'low', since: 0, last: null });
+  const short = device(kept07('low'));
   const meter = short.open();
   run(meter, 100, 16);
   meter.end();
   expect(short.open().level).toBe('low');
+});
+
+type Level = QualityMeter['level'];
+/** What 0.6.0 to 0.9.0 stored. */
+const kept07 = (level: Level, last: number | null = null, since = 1e12) => ({ level, since, last });
+
+describe('rounds one after the other', () => {
+  const FRAMES = 1800;
+  /** Milliseconds of a frame at each level. */
+  type Speed = Readonly<Record<Level, number>>;
+  const all = (each: number): Speed => ({ plain: each, low: each, medium: each, high: each });
+  const FREE = all(16.7);
+  /** A card with lights is out of reach, the plain colours are not. */
+  const SLOW_PHONE: Speed = { plain: 16.7, low: 16.7, medium: 28, high: 45 };
+
+  /**
+   * Plays a round of `frames`, then waits a minute. Returns the level at its start and at its end, how many times it went down, and the
+   * seconds that the player spent at a level that did not last.
+   */
+  function round(phone: ReturnType<typeof device>, speed: Speed | ((frame: number) => Speed), frames = FRAMES, work?: number) {
+    const meter = phone.open();
+    const start = meter.level;
+    let [falls, time, lost] = [0, 0, 0];
+    for (let i = 0; i < frames; i++) {
+      const before = meter.level;
+      const each = (typeof speed === 'function' ? speed(i) : speed)[before];
+      time += each;
+      if (meter.add(each, work)) {
+        falls++;
+        lost = time / 1000;
+      }
+      expect(levels.indexOf(meter.level), 'never up during a round').toBeLessThanOrEqual(levels.indexOf(before));
+    }
+    meter.end();
+    phone.wait(60_000);
+    return { start, end: meter.level, falls, lost };
+  }
+  const levels: readonly Level[] = ['plain', 'low', 'medium', 'high'];
+  const rounds = (phone: ReturnType<typeof device>, speed: Speed, count: number, work?: number) =>
+    Array.from({ length: count }, () => round(phone, speed, FRAMES, work));
+  /** Numbers of the rounds that the player saw go down, from 1. */
+  const disturbed = (played: readonly { falls: number }[]) => played.flatMap(({ falls }, i) => (falls > 0 ? [i + 1] : []));
+
+  it('a busy computer comes straight back to its best level at the first round after a fluid one', () => {
+    const computer = device();
+    expect(round(computer, all(300))).toMatchObject({ start: 'high', end: 'plain' });
+    expect(round(computer, all(60))).toMatchObject({ start: 'plain', end: 'plain' });
+    expect(round(computer, FREE)).toMatchObject({ start: 'plain', end: 'plain', falls: 0 });
+    for (let i = 0; i < 5; i++) expect(round(computer, FREE)).toMatchObject({ start: 'high', end: 'high', falls: 0 });
+    expect(computer.kept()).toMatchObject({ level: 'high', falls: 0 });
+  });
+
+  it('a computer that gets free in the middle of a round is at its best level in the next one', () => {
+    const computer = device();
+    const busyThenFree = (frame: number) => (frame < 600 ? all(60) : FREE);
+    expect(round(computer, busyThenFree)).toMatchObject({ start: 'high', end: 'plain' });
+    expect(round(computer, FREE)).toMatchObject({ start: 'high', end: 'high', falls: 0 });
+  });
+
+  it('a phone that is slow at every level with lights but the last one is disturbed three times in twenty rounds', () => {
+    const phone = device();
+    const played = rounds(phone, SLOW_PHONE, 20);
+    expect(disturbed(played)).toEqual([1, 2, 8]);
+    expect(played.every(({ end }) => end === 'low')).toBe(true);
+    // Two trials, of less than two seconds each.
+    for (const i of [1, 7]) expect(played[i].lost).toBeLessThan(2);
+    expect([played[1].start, played[7].start]).toEqual(['high', 'medium']);
+    phone.wait(DAY);
+    expect(disturbed(rounds(phone, SLOW_PHONE, 20))).toEqual([1]);
+  });
+
+  it('a phone that can do the second level finds it, and tries the first one once more only', () => {
+    const phone = device();
+    const played = rounds(phone, { ...SLOW_PHONE, medium: 16.7, high: 120 }, 20);
+    expect(disturbed(played)).toEqual([1, 2, 9]);
+    expect(played.map(({ end }) => end)).toEqual([...Array<Level>(7).fill('low'), ...Array<Level>(13).fill('medium')]);
+  });
+
+  it('a phone that gets hot after a minute of its best level does not go up and down at each round', () => {
+    const phone = device();
+    const hot = (from: number) => (frame: number) => (frame < from ? FREE : { ...FREE, high: 30 });
+    const played = Array.from({ length: 20 }, () => round(phone, hot(3600), 5400));
+    expect(disturbed(played)).toEqual([1, 2, 8]);
+    expect(played.at(-1)).toMatchObject({ start: 'medium', end: 'medium' });
+  });
+
+  it('a phone that gets hot every other round neither', () => {
+    const phone = device();
+    const played = Array.from({ length: 20 }, (_, i) => round(phone, i % 2 ? FREE : { ...FREE, high: 30 }));
+    expect(disturbed(played).length).toBeLessThanOrEqual(4);
+  });
+
+  it('a computer that draws without a graphics card keeps the plain colours', () => {
+    const slow = device();
+    expect(disturbed(rounds(slow, { plain: 40, low: 900, medium: 1500, high: 2000 }, 20))).toEqual([1]);
+    expect(slow.open().level).toBe('plain');
+    // Even when its plain colours are fluid.
+    const quick = device();
+    const played = rounds(quick, { plain: 15, low: 900, medium: 1500, high: 2000 }, 20);
+    expect(disturbed(played)).toEqual([1, 2, 8]);
+    expect(played.slice(8).every(({ start }) => start === 'plain')).toBe(true);
+  });
+
+  it('a trial of a level far too slow lasts two frames, or a second and a half', () => {
+    for (const [each, frames] of [[4000, 2], [1000, 2], [300, 5], [150, 8]]) {
+      const phone = device({ ...kept07('plain', 16.7) });
+      const meter = phone.open();
+      expect(meter.level).toBe('high');
+      expect(untilLower(meter, times(50, each))?.frames).toBe(frames);
+      expect(meter.level).toBe('plain');
+    }
+    for (const each of [22, 33.3, 60, 90]) {
+      const meter = device({ ...kept07('low', 16.7) }).open();
+      expect(untilLower(meter, times(500, each))!.seconds).toBeLessThanOrEqual(2);
+      expect(meter.level).toBe('low');
+    }
+  });
+
+  it('30 images per second: the third level stays, without a trial, until the phone shows 60 again', () => {
+    const phone = device();
+    const played = rounds(phone, all(33.3), 20);
+    expect(disturbed(played)).toEqual([1]);
+    expect(played.at(-1)).toMatchObject({ start: 'low', end: 'low' });
+    expect(round(phone, FREE)).toMatchObject({ start: 'low', falls: 0 });
+    expect(round(phone, FREE)).toMatchObject({ start: 'high', end: 'high', falls: 0 });
+    // The work is light: only the battery is saved.
+    const saving = device(kept07('low'));
+    expect(rounds(saving, all(33.3), 3, 9).map(({ start }) => start)).toEqual(['low', 'high', 'high']);
+  });
+
+  it.each<[Level, number | null]>([['plain', 16.7], ['low', 16.7], ['medium', 16.7], ['plain', null], ['low', 30]])(
+    'an entry %s of 0.6.0 to 0.9.0, with %s ms at the last round, is freed', (level, last) => {
+      for (const since of [1e12, 1e12 - 40 * DAY]) {
+        const phone = device(kept07(level, last, since));
+        const played = rounds(phone, FREE, 3);
+        expect(played.map(({ start }) => start)).toEqual(last === 16.7 ? ['high', 'high', 'high'] : [level, 'high', 'high']);
+        expect(disturbed(played)).toEqual([]);
+      }
+    });
+
+  it('an entry of 0.9.0 on a phone truly slow costs two trials, then a day of peace', () => {
+    expect(disturbed(rounds(device(kept07('low', 16.7)), SLOW_PHONE, 20))).toEqual([1, 7]);
+  });
+
+  it('goes up one level at a time once the fall is old', () => {
+    const phone = device();
+    round(phone, all(300));
+    phone.wait(DAY);
+    expect(rounds(phone, FREE, 4).map(({ start }) => start)).toEqual(['plain', 'low', 'medium', 'high']);
+  });
+
+  it('a trial too short to tell is done again, and one that a closed page has cut is not', () => {
+    const phone = device(kept07('low', 16.7));
+    expect(round(phone, FREE, 60)).toMatchObject({ start: 'high' });
+    expect(round(phone, FREE, 60)).toMatchObject({ start: 'high' });
+    phone.open().add(3000); // never ended
+    expect(phone.open().level).toBe('low');
+    // The page is closed after two seconds of a trial that goes well.
+    const good = device(kept07('low', 16.7));
+    run(good.open(), 200, 16.7);
+    expect(good.open().level).toBe('high');
+  });
+
+  it('a view opened again in the same round starts no higher than the last one', () => {
+    const phone = device();
+    const meter = phone.open();
+    expect(untilLower(meter, times(3, 900))).not.toBeNull();
+    expect(meter.level).toBe('plain');
+    meter.end();
+    const again = new QualityMeter(phone.store, () => 1e12, meter.level);
+    expect(again.level).toBe('plain');
+    expect(again.begin()).toBe(true);
+    expect(again.level).toBe('high');
+  });
+
+  it('goes up between two rounds of the same view, also without a storage', () => {
+    const meter = new QualityMeter(null, () => 1e12);
+    meter.begin();
+    expect(run(meter, 100, 30)).toBeGreaterThan(0);
+    run(meter, 600, 16.7);
+    expect(meter.level).not.toBe('high');
+    expect(meter.begin()).toBe(true);
+    expect(meter.level).toBe('high');
+  });
 });
 
 it.each(['{', '[]', '{"level":"best","since":1}', '{"level":"low"}'])('starts high from an unreadable record: %s', (kept) => {

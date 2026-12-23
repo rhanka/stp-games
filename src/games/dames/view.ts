@@ -1,20 +1,22 @@
 /** Layout, hit testing and drawing. No state is changed here. */
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
+import { drawUndo } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawDisc, drawFrame, drawInset, drawMarkBox, drawMarkDot, drawSquare, drawTable, woodsOf } from '../../gl/wood';
 import { drawGround } from '../../gl3d/board/seat';
 import { type Side, WHITE, columnOf, isKing, rowOf, squareAtCell } from './rules';
 
 export const CELL = 33;
 export const VIEW = { width: 336, height: 432 };
 export const BOARD = { x: 3, y: 43, size: CELL * 10 };
-const TOP_BAR_Y = 20;
-const BOTTOM_BAR_Y = 406;
 /** The board of the 3D view, its frame and its pieces, between the two bars, with room under it for the arc. */
 export const SEATED_AREA = { x: 0, y: 36, width: VIEW.width, height: 296 };
 /** The line that says how to turn around the board. */
 export const HELP_Y = 365;
 /** The only button. 48 logical units stay above 44 CSS px down to a scale of 0.92. */
 export const BACK_BUTTON = { x: 215, y: 382, width: 118, height: 48 };
+/** What each player has taken, one above the other as the players are: beside the button, never over what stands on the table. */
+const TAKEN_Y = [BACK_BUTTON.y + 12, BACK_BUTTON.y + 36] as const;
 const PIECE_RADIUS = 13;
 
 export interface Target {
@@ -91,8 +93,6 @@ export interface Palette {
   /** Lightest and darkest theme colours, whatever the mode: white pieces stay light, black ones dark. */
   paper: Color;
   ink: Color;
-  light: Color;
-  dark: Color;
 }
 
 const palettes = new WeakMap<Theme, Palette>();
@@ -110,8 +110,6 @@ function createPalette(theme: Theme): Palette {
   return {
     paper,
     ink,
-    light: mix(paper, ink, theme.dark ? 0.2 : 0.06),
-    dark: mix(mix(paper, ink, theme.dark ? 0.55 : 0.42), theme.accent, 0.2),
   };
 }
 
@@ -125,16 +123,15 @@ function drawCrown(r: Renderer, x: number, y: number, color: Color): void {
 }
 
 /** White pieces carry a ring, black pieces four studs, kings a crown: colour is never the only clue. */
-function drawPiece(r: Renderer, palette: Palette, cell: number, x: number, y: number, radius = PIECE_RADIUS, alpha = 1): void {
+function drawPiece(r: Renderer, cell: number, x: number, y: number, radius = PIECE_RADIUS): void {
   const white = cell > 0;
-  const fill = withAlpha(white ? palette.paper : palette.ink, alpha);
-  const mark = withAlpha(white ? palette.ink : palette.paper, alpha);
-  r.circle(x, y + 1.5, radius, withAlpha(palette.ink, 0.35 * alpha));
-  r.circle(x, y, radius, fill);
-  r.circle(x, y, radius, mark, { stroke: 1.2 });
-  const inner = radius * 0.76;
+  const { ivory, ebony } = woodsOf(r.theme);
+  const tone = white ? ivory : ebony;
+  const { mark } = tone;
+  drawDisc(r, x, y, radius, tone);
+  const inner = radius * 0.66;
   if (white) {
-    r.circle(x, y, inner, withAlpha(palette.ink, 0.55 * alpha), { stroke: 1.2 });
+    r.circle(x, y, inner, tone.edge, { stroke: 1.4 });
   } else {
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) r.circle(x + dx * inner, y + dy * inner, 1.4, mark);
   }
@@ -142,7 +139,7 @@ function drawPiece(r: Renderer, palette: Palette, cell: number, x: number, y: nu
 }
 
 export function drawCross(r: Renderer, palette: Palette, x: number, y: number): void {
-  for (const [width, color] of [[6, palette.paper], [3, r.theme.error]] as const) {
+  for (const [width, color] of [[6, palette.paper], [3, woodsOf(r.theme).alarm]] as const) {
     r.line(x - 6, y - 6, x + 6, y + 6, width, color);
     r.line(x - 6, y + 6, x + 6, y - 6, width, color);
   }
@@ -170,35 +167,22 @@ export function drawQuestion(r: Renderer, palette: Palette, cx: number, cy: numb
   r.text('?', cx, cy, 11 * scale, palette.paper, { weight: 'bold' });
 }
 
-const capturesOf = (bar: PlayerBar) => `Prises : ${bar.captures}`;
+const TAKEN_SIZE = 9;
 
-function drawBar(r: Renderer, palette: Palette, bar: PlayerBar, y: number, room: number): void {
-  const text = capturesOf(bar);
-  drawGround(r, 0, y - 16, 46 + r.measureText(text, 14), 32, room);
-  drawPiece(r, palette, bar.side, 18, y);
-  r.text(text, 38, y, 14, r.theme.text, { align: 'left' });
-}
-
-function drawBackButton(r: Renderer, enabled: boolean): void {
-  const { theme } = r;
-  const { x, y, width, height } = BACK_BUTTON;
-  if (enabled) r.rect(x, y, width, height, theme.accent, { radius: 10 });
-  else r.rect(x, y, width, height, theme.border, { radius: 10, stroke: 1.5 });
-  const color = enabled ? theme.accentText : theme.textMuted;
-  const middle = y + height / 2;
-  r.line(x + 16, middle, x + 28, middle, 2, color);
-  r.line(x + 16, middle, x + 21, middle - 5, 2, color);
-  r.line(x + 16, middle, x + 21, middle + 5, 2, color);
-  r.text('Annuler', x + 38, middle, 15, color, { align: 'left', weight: enabled ? 'bold' : 'normal' });
+/** What a player has taken, once there is something: nothing is written over the table for a zero. */
+function drawTaken(r: Renderer, bar: PlayerBar, y: number, room: number): void {
+  if (bar.captures === 0) return;
+  const text = `Prises : ${bar.captures}`;
+  drawGround(r, 0, y - 11, 38 + r.measureText(text, 14), 22, room);
+  drawPiece(r, bar.side, 14, y, TAKEN_SIZE);
+  r.text(text, 30, y, 14, room > 0.5 ? r.theme.text : woodsOf(r.theme).ink, { align: 'left' });
 }
 
 /** Pieces taken and button: the same over the 2D board and over the 3D one, where each has a ground. `room` is 0 over the 2D board. */
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
-  const palette = paletteOf(r.theme);
-  drawGround(r, BACK_BUTTON.x, BACK_BUTTON.y, BACK_BUTTON.width, BACK_BUTTON.height, room);
-  drawBar(r, palette, scene.top, TOP_BAR_Y, room);
-  drawBar(r, palette, scene.bottom, BOTTOM_BAR_Y, room);
-  drawBackButton(r, scene.canGoBack);
+  drawTaken(r, scene.top, TAKEN_Y[0], room);
+  drawTaken(r, scene.bottom, TAKEN_Y[1], room);
+  drawUndo(r, BACK_BUTTON, scene.canGoBack ? 'ready' : 'flat');
 }
 
 /** The 2D board and all that is on it, but for the piece in hand. */
@@ -211,17 +195,19 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     r.rect(x - CELL / 2, y - CELL / 2, CELL, CELL, color);
   };
 
-  r.clear();
-  // Only a frame: a full sheet would darken the board while it appears over the 3D one.
-  r.rect(BOARD.x - 3, BOARD.y - 3, BOARD.size + 6, BOARD.size + 6, palette.ink, { radius: 4, stroke: 3.5 });
-  r.rect(BOARD.x, BOARD.y, BOARD.size, BOARD.size, palette.light);
+  const woods = woodsOf(theme);
+  drawTable(r);
+  drawFrame(r, BOARD.x, BOARD.y, BOARD.size, BOARD.size, woods.frame, 3, 5);
+  for (let index = 0; index < 100; index++) {
+    const [row, column] = [Math.floor(index / 10), index % 10];
+    drawSquare(r, BOARD.x + column * CELL, BOARD.y + row * CELL, CELL, (row + column) % 2 === 1, index);
+  }
+  drawInset(r, BOARD.x, BOARD.y, BOARD.size, BOARD.size, 2);
   for (let square = 0; square < 50; square++) {
-    fillSquare(square, palette.dark);
-    if (scene.board[square] === 0) {
-      const { x, y } = at(square);
-      // As large as the dot of a possible move allows, in the colour that contrasts most with the square.
-      r.text(String(square + 1), x - CELL / 2 + 2, y - CELL / 2 + 6, 10, palette.ink, { align: 'left' });
-    }
+    if (scene.board[square] !== 0) continue;
+    const { x, y } = at(square);
+    // As large as the dot of a possible move allows, in the colour that contrasts most with the square.
+    r.text(String(square + 1), x - CELL / 2 + 2, y - CELL / 2 + 6, 10, woods.ink, { align: 'left' });
   }
 
   if (scene.lastMove) {
@@ -232,10 +218,10 @@ export function drawFlat(r: Renderer, scene: Scene): void {
   }
   for (const square of scene.mustCapture) {
     const { x, y } = at(square);
-    fillSquare(square, mix(palette.dark, theme.warning, 0.75));
-    drawBrackets(r, x, y, palette.paper);
+    fillSquare(square, woods.brass);
+    drawBrackets(r, x, y, woods.markRim);
   }
-  if (scene.selected !== null) fillSquare(scene.selected, theme.accent);
+  if (scene.selected !== null) fillSquare(scene.selected, woods.mark);
 
   const { moving, dragged } = scene;
   for (let square = 0; square < 50; square++) {
@@ -243,9 +229,12 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     if (cell === 0 || square === moving?.to || square === dragged?.square) continue;
     const { x, y } = at(square);
     const taken = scene.taken.includes(square);
-    drawPiece(r, palette, cell, x, y, PIECE_RADIUS, taken ? 0.45 : 1);
-    if (square === scene.selected) r.circle(x, y, PIECE_RADIUS + 2.5, palette.paper, { stroke: 2 });
-    if (taken) drawCross(r, palette, x, y);
+    drawPiece(r, cell, x, y);
+    if (square === scene.selected) r.circle(x, y, PIECE_RADIUS + 2.5, woods.markRim, { stroke: 2 });
+    if (taken) {
+      r.circle(x, y + 1, PIECE_RADIUS + 2, withAlpha(woods.walnut, 0.55));
+      drawCross(r, palette, x, y);
+    }
   }
 
   for (const { square, victim } of scene.targets) {
@@ -253,18 +242,16 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     if (victim !== null) {
       const jumped = at(victim);
       r.circle(jumped.x, jumped.y, PIECE_RADIUS + 3, palette.paper, { stroke: 3.5 });
-      r.circle(jumped.x, jumped.y, PIECE_RADIUS + 2.4, theme.error, { stroke: 2.2 });
+      r.circle(jumped.x, jumped.y, PIECE_RADIUS + 2.4, woods.alarm, { stroke: 2.2 });
       r.circle(x, y, 11.5, palette.paper, { stroke: 2 });
     }
-    r.circle(x, y, 7.5, palette.paper);
-    r.circle(x, y, 5, theme.accent);
+    drawMarkDot(r, x, y, 6);
   }
 
   if (scene.cursor !== null) {
     const { x, y } = at(scene.cursor);
     const half = CELL / 2;
-    r.rect(x - half - 2, y - half - 2, CELL + 4, CELL + 4, palette.paper, { radius: 6, stroke: 5 });
-    r.rect(x - half - 1, y - half - 1, CELL + 2, CELL + 2, theme.accent, { radius: 5, stroke: 3 });
+    drawMarkBox(r, x - half - 1, y - half - 1, CELL + 2, CELL + 2, 5);
   }
 
   if (scene.mark) {
@@ -277,12 +264,12 @@ export function drawFlat(r: Renderer, scene: Scene): void {
     const to = at(moving.to);
     const t = r.reducedMotion ? 1 : moving.progress * moving.progress * (3 - 2 * moving.progress);
     const lift = 1.5 * Math.sin(Math.PI * t);
-    drawPiece(r, palette, scene.board[moving.to], from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, PIECE_RADIUS + lift);
+    drawPiece(r, scene.board[moving.to], from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, PIECE_RADIUS + lift);
   }
 }
 
 export function drawDragged(r: Renderer, { board, dragged }: Scene): void {
-  if (dragged) drawPiece(r, paletteOf(r.theme), board[dragged.square], dragged.x, dragged.y, PIECE_RADIUS + 3);
+  if (dragged) drawPiece(r, board[dragged.square], dragged.x, dragged.y, PIECE_RADIUS + 3);
 }
 
 /** Name of a side in the plural, used by every message. */
