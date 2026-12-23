@@ -262,11 +262,15 @@ describe('computer opponent', () => {
     expect(boards[2]).not.toBe(boards[0]);
   });
 
-  it('answers within 300 ms at the hardest level, in slices that never stall a frame', () => {
+  // The discs that the player turned are shown first, a little longer in 3D: this wait has its own limit.
+  it.each([['2d', 0.32], ['3d', 0.52]])('answers within 300 ms at the hardest level, in slices that never stall a frame, in %s', (vue, longestTurn) => {
     const game = gameModule.create(
-      createTestContext({ seed: 9, meta: gameModule.meta, options: { vue: '2d', mode: 'ordinateur', niveau: 'difficile' } }),
+      createTestContext({ seed: 9, meta: gameModule.meta, options: { vue, mode: 'ordinateur', niveau: 'difficile' } }),
     );
-    tapCell(game, indexOf(2, 4));
+    // The first legal square, by the keyboard: the same one in both views.
+    press(game, 'primary');
+    expect(game.score.value).toBe(4);
+    let turningSteps = 0;
     // Step update by update: from the first "thinking" status to the computer's
     // flip message must stay inside 300 ms of simulated time.
     let thinkingSteps = -1;
@@ -281,10 +285,14 @@ describe('computer opponent', () => {
       } else if (thinkingSteps >= 0) {
         thinkingSteps++;
         break;
+      } else {
+        turningSteps++;
       }
     }
     expect(thinkingSteps).toBeGreaterThanOrEqual(0);
     expect(thinkingSteps * STEP).toBeLessThanOrEqual(0.3);
+    expect(turningSteps * STEP).toBeGreaterThan(0.2);
+    expect(turningSteps * STEP).toBeLessThanOrEqual(longestTurn);
     expect(game.status.value).toContain('retourne');
     // A handful of search slices per update at most: no single update runs the search.
     expect(AI_SLICES_PER_UPDATE).toBeLessThanOrEqual(8);

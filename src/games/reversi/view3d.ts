@@ -8,6 +8,7 @@ import {
   MARK_GLOW, columnX, createSeatedCamera, drawBoard, drawDot, drawDust, drawFrame, drawRing, drawTable, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
@@ -38,10 +39,12 @@ export const pieceOf = (player: Player): number => player + 1;
 export interface View3D {
   /** What the player turns. The shell and the game read which view is shown from it. */
   readonly camera: Orbit;
-  /** True while discs are still seen moving in the scene. */
+  /** True while discs still move in the scene, if it was shown since the first of them did: a change to 2D does not hurry them. */
   readonly busy: boolean;
   /** Writes where a touch would be on the 2D board, as the board is shown now. Returns false above the horizon. */
   flatten(x: number, y: number, out: { x: number; y: number }): boolean;
+  /** The step between squares for an arrow of the screen, to the right and towards the player, as the board is shown now. */
+  step(across: number, down: number): BoardStep;
   /** Where the middle of a square is seen now. */
   centre(index: number): { x: number; y: number };
   /** True when the event turned the view: the game ignores it. `isFree`: a touch there would play nothing. */
@@ -70,6 +73,8 @@ export function createView3D(sceneNow: () => Scene): View3D {
   const point: MutableVec3 = [0, 0, 0];
   let theme: Theme | null = null;
   let colors: SeatColors;
+  /** The scene was shown since the last move. */
+  let watched = false;
 
   const useTheme = (next: Theme) => {
     if (next === theme) return;
@@ -113,26 +118,32 @@ export function createView3D(sceneNow: () => Scene): View3D {
 
   return {
     camera,
-    get busy() { return !isFlat() && playback.busy; },
+    get busy() { return watched && playback.busy; },
     flatten(x, y, out) {
       if (!pickGround(camera, x, y, point)) return false;
       out.x = BOARD_LEFT + (point[0] + SIDE / 2) * CELL_SIZE;
       out.y = BOARD_TOP + (point[2] + SIDE / 2) * CELL_SIZE;
       return true;
     },
+    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     centre(index) {
       project(camera, xOf(index), 0, zOf(index), point);
       return { x: point[0], y: point[1] };
     },
     input: camera.input,
-    show: playback.push,
+    show(events) {
+      watched = !isFlat();
+      playback.push(events);
+    },
     settle: playback.settle,
     update(dt, reducedMotion) {
       if (reducedMotion) playback.settle();
       else playback.update(dt);
       camera.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
-      if (!isFlat()) help.update(dt);
+      if (isFlat()) return;
+      watched = true;
+      help.update(dt);
     },
     draw(r3) {
       useTheme(r3.theme);

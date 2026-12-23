@@ -212,6 +212,189 @@ describe('touch', () => {
     advance(game, 1.2);
     expect(shownBoard(game)).toEqual([...initialBoard()]);
   });
+
+  it('forgets a touch that a turn or a change of view interrupts', () => {
+    const { index } = legalMoves(initialBoard(), 0)[0];
+    const ways: ((game: Game) => void)[] = [
+      (game) => game.view!.turn({ key: 'left', phase: 'down' }),
+      (game) => game.view!.turn({ key: 'base', phase: 'down' }),
+      (game) => game.view!.turn({ key: 'switch', phase: 'down' }),
+      (game) => game.view!.show('2d'),
+      (game) => { game.view!.show('2d'); game.view!.show('3d'); },
+      (game) => finger(game, 'cancel', 0, 0),
+    ];
+    ways.forEach((interrupt, i) => {
+      const game = start();
+      const { x, y } = seen(game, index);
+      finger(game, 'down', x, y);
+      interrupt(game);
+      advance(game, 1);
+      const at = showsScene(game) ? seen(game, index) : cellCenter(index);
+      finger(game, 'up', at.x, at.y);
+      expect([i, game.score.value]).toEqual([i, 2]);
+      // The next touch counts.
+      tap(game, at.x, at.y);
+      expect([i, game.score.value]).toEqual([i, 4]);
+    });
+  });
+});
+
+describe('the arrows', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  type Arrow = keyof typeof ARROWS;
+  /** The square in the frame of the cursor: nothing else has these boxes before the first move. */
+  const cursor = (game: Game) => {
+    const sides = scene(game).shapes('box').filter(({ color }) => same(color, SIGNAL)).map(({ position }) => position);
+    expect(sides.length).toBeGreaterThan(0);
+    const middle = (axis: 0 | 2) => Math.round(sides.reduce((sum, at) => sum + at[axis], 0) / sides.length + 3.5);
+    return middle(2) * 8 + middle(0);
+  };
+
+  it('go where they point on the screen, from the four sides and between them', () => {
+    for (let yaw = 0; yaw < 360; yaw += 30) {
+      for (const [arrow, [across, down]] of Object.entries(ARROWS)) {
+        const game = start();
+        turnBy(game, yaw);
+        const from = cursor(game);
+        press(game, arrow as Arrow);
+        const [a, b] = [seen(game, from), seen(game, cursor(game))];
+        const along = ((b.x - a.x) * across + (b.y - a.y) * down) / Math.hypot(b.x - a.x, b.y - a.y);
+        expect([yaw, arrow, along > 0.7]).toEqual([yaw, arrow, true]);
+      }
+    }
+  });
+
+  it('go to one square exactly from each side, the opposite arrow comes back, and the move is played there', () => {
+    // Columns then rows, for right and for down.
+    const sides = [[0, [1, 0], [0, 1]], [90, [0, -1], [1, 0]], [180, [-1, 0], [0, -1]], [270, [0, 1], [-1, 0]]] as const;
+    for (const [yaw, right, down] of sides) {
+      const game = start();
+      turnBy(game, yaw);
+      const from = cursor(game);
+      const after = (arrow: Arrow) => { press(game, arrow); return cursor(game); };
+      expect([yaw, after('right'), after('left')]).toEqual([yaw, from + right[1] * 8 + right[0], from]);
+      expect([yaw, after('down'), after('up')]).toEqual([yaw, from + down[1] * 8 + down[0], from]);
+      press(game, 'primary');
+      advance(game, 1.2);
+      expect(shownBoard(game)).toEqual([...boardAfter([from])]);
+    }
+  });
+
+  it('are those of the drawing in 2D, and of the turned board again after it', () => {
+    const game = start();
+    turnBy(game, 180);
+    const from = cursor(game);
+    game.view!.show('2d');
+    press(game, 'right');
+    game.view!.show('3d');
+    expect(cursor(game)).toBe(from + 1);
+    press(game, 'right');
+    expect(cursor(game)).toBe(from);
+  });
+});
+
+describe('a change of view while discs turn over', () => {
+  const change = (game: Game) => game.view!.turn({ key: 'switch', phase: 'down' });
+  /** Steps after the move at which the view changes. A single disc turns for 30 steps in 3D, and the four of `LONG` for 39. */
+  const CHANGES = [[0], [1], [10], [17], [20], [29], [2, 20], [5, 6], [0, 10, 20], [3, 9, 15, 21, 27]];
+  /** The last disc that turns in the scene, whatever is shown: where the 3D view has every disc at rest. */
+  const lies = (game: Game, board: Board) => {
+    game.view!.show('3d');
+    expect(shownBoard(game)).toEqual([...board]);
+    expect(heightsOf(game)).toEqual(heightsOf(start()));
+  };
+  /** Plays `moves`, the last one with these changes of view. Returns the steps until its next turn, or its end. */
+  const last = (moves: readonly number[], changes: readonly number[], options: Record<string, string> = {}, reducedMotion = false) => {
+    const game = start();
+    for (const index of moves.slice(0, -1)) play(game, index);
+    game.view!.show(options.vue === '2d' ? '2d' : '3d');
+    const at = options.vue === '2d' ? cellCenter(moves.at(-1)!) : seen(game, moves.at(-1)!);
+    scene(game, reducedMotion); // the last frame tells the game about the movements
+    tap(game, at.x, at.y);
+    const said = game.status.value;
+    expect(said).toContain('retourné');
+    let steps = 0;
+    for (; steps < 300 && game.status.value === said; steps++) {
+      if (changes.includes(steps)) change(game);
+      expect(game.outcome.value).toBeNull();
+      game.update(STEP);
+    }
+    return { game, steps };
+  };
+
+  it('gives the next turn at the same moment as without it, and all the discs lie then', () => {
+    for (const moves of [LONG.slice(0, 1), LONG]) {
+      const usual = last(moves, []).steps;
+      expect(usual).toBeGreaterThanOrEqual(30);
+      for (const changes of CHANGES) {
+        const { game, steps } = last(moves, changes);
+        expect([changes, steps]).toEqual([changes, usual]);
+        expect(game.status.value).toMatch(/^Au tour/);
+        lies(game, boardAfter(moves));
+      }
+    }
+  });
+
+  it('waits for the scene too when the move began in 2D, which keeps its own time alone', () => {
+    const flat = last(LONG, [], { vue: '2d' });
+    const usual = last(LONG, []).steps;
+    expect(flat.steps).toBeLessThan(usual);
+    lies(flat.game, boardAfter(LONG));
+    for (const changes of [[0], [10], [flat.steps - 1], [0, 5], [3, 8, 13]]) {
+      const { game, steps } = last(LONG, changes, { vue: '2d' });
+      expect([changes, steps]).toEqual([changes, usual]);
+      lies(game, boardAfter(LONG));
+    }
+  });
+
+  it('ends the round once the last disc lies and the view is at its end', () => {
+    const usual = last(SHORT, []);
+    expect(usual.game.outcome.value).not.toBeNull();
+    for (const changes of [...CHANGES, [usual.steps - 1], [usual.steps - 10, usual.steps - 1]]) {
+      const { game, steps } = last(SHORT, changes);
+      expect([changes, steps]).toEqual([changes, usual.steps]);
+      // The shell updates nothing after the outcome.
+      const more = advance(game, 3);
+      expect([changes, game.outcome.value]).toEqual([changes, usual.game.outcome.value]);
+      expect([changes, more <= 31]).toEqual([changes, true]);
+      expect([changes, game.view!.shown.value]).toEqual([changes, changes.length % 2 ? '2d' : '3d']);
+      lies(game, boardAfter(SHORT));
+    }
+  });
+
+  it('lets a camera that comes back arrive before the round ends, but does not wait for a finger that stays', () => {
+    const { steps } = last(SHORT, []);
+    const game = start();
+    for (const index of SHORT.slice(0, -1)) play(game, index);
+    turnBy(game, 120);
+    play(game, SHORT.at(-1)!, 0);
+    advance(game, (steps - 5) * STEP);
+    game.view!.turn({ key: 'base', phase: 'down' });
+    advance(game, 2);
+    expect(game.outcome.value).not.toBeNull();
+    expect(eye(game)).toBe(eye(start()));
+
+    const held = start();
+    for (const index of SHORT.slice(0, -1)) play(held, index);
+    play(held, SHORT.at(-1)!, 0);
+    held.view!.turn({ phase: 'down', x: 180, y: 380 });
+    advance(held, 4);
+    expect(held.outcome.value).not.toBeNull();
+  });
+
+  it('keeps the time of the message with reduced motion, and the discs are at their place at once', () => {
+    for (const moves of [LONG, SHORT]) {
+      const usual = last(moves, [], {}, true).steps;
+      expect(usual * STEP).toBeCloseTo(1.2, 1);
+      for (const changes of [[0], [30], [10, 20], [usual - 1]]) {
+        const { game, steps } = last(moves, changes, {}, true);
+        expect([changes, steps]).toEqual([changes, usual]);
+        expect(shownBoard(game, true)).toEqual([...boardAfter(moves)]);
+        expect([changes, game.view!.shown.value]).toEqual([changes, changes.length === 1 ? '2d' : '3d']);
+        expect(game.outcome.value === null).toBe(moves === LONG);
+      }
+    }
+  });
 });
 
 describe('the discs', () => {

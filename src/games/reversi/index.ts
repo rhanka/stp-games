@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameView, InputEvent, Outcome } from '../../core/contract';
 import type { Renderer } from '../../gl/types';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { isSettled } from '../../gl3d/board/seat';
 import { SceneRenderer } from '../../gl3d/renderer';
 import type { Renderer3D } from '../../gl3d/types';
 import { planMove } from './ai';
@@ -115,6 +116,10 @@ class ReversiGame implements GameInstance {
   private legal: readonly LegalMove[] = NONE;
   private counts: readonly [number, number] = [2, 2];
   private turning: Turning | null = null;
+  /** Of a round that is over, until the shell is told. */
+  private ending: Outcome | null = null;
+  /** A finger is down, and its release will play. */
+  private pressed = false;
   /** What the views read. The same object each time: a frame makes none. */
   private readonly shown: Scene;
   private readonly solid: View3D;
@@ -143,8 +148,14 @@ class ReversiGame implements GameInstance {
     this.view = {
       shown: solid.camera.shown,
       moved: solid.camera.moved,
-      turn: (event) => solid.camera.turn(event),
-      show: (view) => solid.camera.show(view, true),
+      turn: (event) => {
+        if (event.phase === 'down') this.pressed = false;
+        solid.camera.turn(event);
+      },
+      show: (view) => {
+        this.pressed = false;
+        solid.camera.show(view, true);
+      },
     };
   }
 
@@ -260,6 +271,7 @@ class ReversiGame implements GameInstance {
     const resolution = resolveTurn(this.board, opponent(this.animMover));
     if (resolution.kind === 'end') {
       this.phase = 'ended';
+      this.phaseTime = 0;
       const [first, second] = resolution.counts;
       let result: Outcome['result'];
       let message: string;
@@ -282,10 +294,9 @@ class ReversiGame implements GameInstance {
         result = 'draw';
         message = `Match nul : ${first} partout.`;
       }
-      // Set only here, once the last flip animation has run its course.
-      this.outcome.value =
-        outcomeScore === undefined ? { result, message } : { result, score: outcomeScore, message };
+      this.ending = outcomeScore === undefined ? { result, message } : { result, score: outcomeScore, message };
       this.status.value = message;
+      this.giveOutcome();
       return;
     }
     if (resolution.kind === 'pass') {
@@ -299,6 +310,11 @@ class ReversiGame implements GameInstance {
     }
     this.current = resolution.player;
     this.beginTurn();
+  }
+
+  /** Only once the last disc lies and the camera is at its end: nothing moves any more after it. */
+  private giveOutcome(): void {
+    if (isSettled(this.solid.camera, this.phaseTime)) this.outcome.value = this.ending;
   }
 
   private beginTurn(): void {
@@ -406,18 +422,26 @@ class ReversiGame implements GameInstance {
     return indexOf(row, column);
   }
 
-  private moveCursor(dr: number, dc: number): void {
+  /** An arrow goes to the next square on that side of the screen. */
+  private moveCursor(across: number, down: number): void {
     if (!this.isHumanTurn) return;
-    const row = (rowOf(this.cursor) + dr + 8) % 8;
-    const column = (columnOf(this.cursor) + dc + 8) % 8;
+    const { columns, rows } = this.solid.step(across, down);
+    const row = (rowOf(this.cursor) + rows + 8) % 8;
+    const column = (columnOf(this.cursor) + columns + 8) % 8;
     this.cursor = indexOf(row, column);
     this.status.value = this.turnStatus(this.current);
   }
 
   input(event: InputEvent): void {
     if (this.disposed) return;
-    if (this.solid.input(event, this.isFree)) return;
+    if (this.solid.input(event, this.isFree)) {
+      this.pressed = false;
+      return;
+    }
     if (event.type === 'pointer') {
+      // A release plays only what this finger began: a turn or a change of view in between forgets it.
+      const plays = event.phase === 'up' && this.pressed;
+      if (event.phase !== 'move') this.pressed = event.phase === 'down';
       // In 3D, a touch means the place of the board that is seen under it.
       const { touch } = this;
       if (!this.in3D) [touch.x, touch.y] = [event.x, event.y];
@@ -427,7 +451,7 @@ class ReversiGame implements GameInstance {
       if (event.phase === 'down' || event.phase === 'move') {
         const cell = this.cellAt(touch.x, touch.y);
         if (cell !== null && this.isHumanTurn) this.cursor = cell;
-      } else if (event.phase === 'up') {
+      } else if (plays) {
         this.tryHumanMoveAt(touch.x, touch.y);
       }
       return;
@@ -435,16 +459,16 @@ class ReversiGame implements GameInstance {
     if (event.type !== 'action' || event.phase !== 'down') return;
     switch (event.action) {
       case 'up':
-        this.moveCursor(-1, 0);
-        break;
-      case 'down':
-        this.moveCursor(1, 0);
-        break;
-      case 'left':
         this.moveCursor(0, -1);
         break;
-      case 'right':
+      case 'down':
         this.moveCursor(0, 1);
+        break;
+      case 'left':
+        this.moveCursor(-1, 0);
+        break;
+      case 'right':
+        this.moveCursor(1, 0);
         break;
       case 'primary':
         this.tryHumanMove(this.cursor);
@@ -470,7 +494,14 @@ class ReversiGame implements GameInstance {
         this.phaseTime += dt;
         if (this.turning) this.turning.time = this.phaseTime;
         // Under reduced motion the board already draws settled; this wait only holds the message. In 3D, the last disc has to lie down first.
-        if (this.phaseTime >= this.animDuration && !this.solid.busy) this.finishAnimation();
+        if (this.phaseTime < this.animDuration || this.solid.busy) break;
+        // Seen in 2D only, they lie there sooner than in the scene.
+        this.solid.settle();
+        this.finishAnimation();
+        break;
+      case 'ended':
+        this.phaseTime += dt;
+        this.giveOutcome();
         break;
       case 'passing':
         this.phaseTime += dt;
