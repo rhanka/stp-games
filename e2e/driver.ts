@@ -503,7 +503,15 @@ export class Driver {
     throw new Error(`Not reachable with the Tab key: ${what}`);
   }
 
+  /** Without the message of the moment, which lies over the box when the game leaves it no room: it is not a change of the game. */
   private async look(): Promise<Look> {
-    return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
+    const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
+      document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
+      return status.textContent;
+    }, shown ? '' : 'hidden');
+    const status = await showMessage(false);
+    const pixels = decodePng(await this.board.screenshot());
+    await showMessage(true);
+    return { status, pixels };
   }
 }

@@ -54,7 +54,7 @@ export interface Inspection {
 }
 
 /** CSS px left for the canvas by the shell at 360 x 640, during a round. A browser test compares it with the page. */
-export const PHONE_STAGE = { width: 336, height: 493.6 };
+export const PHONE_STAGE = { width: 336, height: 556 };
 
 export const LIMITS = {
   padding: 4, // CSS px

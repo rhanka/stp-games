@@ -42,7 +42,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 
 - `update` stops while the game is paused and as soon as `outcome` is not null. The state that ended the round is
   drawn once, then again only on a resize or a theme change. Set `outcome` after the last animation, not before it.
-- The status area has a constant height: three lines at 360 px, two from 640 px. Keep `status` under 100 characters.
+- The status is always there for the screen readers. The eyes see it for a few seconds over the scene, when its words change; a number that
+  changes in it is not a new message, and a touch on the board or on the capsule closes it or brings it back. Keep `status` under 100 characters.
+- A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
+  then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
 - An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
   has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must
@@ -62,9 +65,9 @@ demand: see [LOADING.md](LOADING.md).
 
 ## Help and tutorial
 
-The shell shows every help text, above the canvas and at a constant height. Do not draw small help texts in the canvas.
+The shell shows every help text, over the scene and against the box of the game. Do not draw small help texts in the canvas.
 
-- `hint`, optional in `GameInstance`, is the help of the moment: "Touche une tuile voisine.", or `''` for none. It appears under the
+- `hint`, optional in `GameInstance`, is the help of the moment: "Touche une tuile voisine.", or `''` for none. It appears with the
   status and is not announced, so `status` must be enough by itself. At most 60 characters, and 100 together with the status.
 - `tutorial`, optional in `GameMeta`, is a list of three to six steps, as data. The shell plays them in the real game behind
   "Comment jouer". Without it, the shell shows `rules`. `src/games/aligne-4/tutorial.ts` is an example.
@@ -180,7 +183,7 @@ input(event) {
 - `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
 - Budget: 40 draw calls and 60,000 triangles. The shapes above use at most 13 draw calls whatever the size of the scene, and
   each different mesh adds one: count triangles and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
-- Whole screen: with a scene, the canvas covers the screen behind the header and the message. The box of `meta.view` keeps its place and its
+- Whole screen: with a scene, the canvas covers the screen behind the bar and the message. The box of `meta.view` keeps its place and its
   size, and so do the texts, the buttons and the pointer. Around it the scene goes on a little, then melts into what is behind it; with `look.whole` it goes on to
   the sides of the screen, as a table does. A side
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom

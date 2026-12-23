@@ -15,7 +15,7 @@ body {
   background: var(--st-semantic-game-room-shade);
 }
 
-body:has(.page, .play) {
+body:has(.page) {
   background: var(--st-semantic-surface-default);
 }
 

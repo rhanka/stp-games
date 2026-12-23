@@ -1,15 +1,21 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, Outcome } from '../core/contract';
 import type { Session, SessionState } from '../core/session';
-import { BarTitle, Button, ButtonLink, Message } from './components';
+import { Capsule } from './Capsule';
+import { Button, ButtonLink, MESSAGE_ID } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
 import { NextRound } from './limits/TimeText';
+import { createRoundMessage, type RoundMessage } from './message';
 import { expireNews, viewNews } from './openView';
 import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { texts } from './roundTexts';
 import { useSettle } from './settle';
+import { Icon } from './theme/Icon';
+import { groundOf } from './theme/painted';
+import { placeOf } from './theme/places';
 import { ViewControls } from './ViewControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
@@ -26,7 +32,7 @@ interface PlayScreenProps {
 
 export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: PlayScreenProps) {
   const { game, phase } = state;
-  const score = game.score.value;
+  const message = useMessage(game, phase !== 'playing');
 
   useEffect(() => {
     const pauseWhenHidden = () => {
@@ -50,29 +56,73 @@ export function PlayScreen({ meta, session, state, minutes, onHelp, onView }: Pl
   }, [session]);
 
   return (
-    <main class="play">
+    <main class="g-theme play">
+      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
-          <BarTitle title={meta.title} />
-          {score !== null && <p class="score">Score : {score}</p>}
-          {phase !== 'ended' && <Button onClick={session.pause}>Pause</Button>}
+          <h1 class="visually-hidden">{meta.title}</h1>
+          {phase !== 'ended' && (
+            <>
+              <button type="button" class="g-round" onClick={session.pause}><Icon name="pause" /><span class="visually-hidden">{texts.pause}</span></button>
+              <Capsule meta={meta} game={game} onAgain={message.again} />
+              <button
+                type="button"
+                class="g-round"
+                onClick={() => {
+                  session.pause();
+                  onHelp();
+                }}
+              >
+                <Icon name="help" /><span class="visually-hidden">{texts.rules}</span>
+              </button>
+            </>
+          )}
         </header>
-        <Message>
+        {/* All that the game says, for the screen readers. The eyes have the message over the scene. */}
+        <div class="visually-hidden" id={MESSAGE_ID}>
           <p class="status" role="status">{game.status}</p>
           {game.hint && <p class="hint">{game.hint}</p>}
-        </Message>
+        </div>
         <RoundNotice minutes={minutes} />
         <GameCanvas
           meta={meta}
           session={session}
           controls={game.view && phase !== 'ended' && <ViewControls view={game.view} session={session} onView={onView} />}
-        >
-          <ViewNews paused={phase === 'paused'} />
-        </GameCanvas>
+          onTouch={message.close}
+          message={(
+            <>
+              <ViewNews paused={phase === 'paused'} />
+              {phase !== 'ended' && <Toast message={message} />}
+            </>
+          )}
+        />
         {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} />}
       </div>
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} onHelp={onHelp} />}
     </main>
+  );
+}
+
+/** What the game says, followed for the time of a round. */
+function useMessage(game: GameInstance, held: boolean): RoundMessage {
+  const message = useMemo(createRoundMessage, [game]);
+  useEffect(() => message.stop, [message]);
+  useEffect(() => message.hold(held), [message, held]);
+  const { status, hint, turn } = game;
+  const told = { status: status.value, hint: hint?.value ?? '', turn: turn?.value };
+  useEffect(() => message.tell(told), [message, told.status, told.hint, told.turn]);
+  return message;
+}
+
+/** The message of the moment. The status says the same to the screen readers. */
+function Toast({ message }: { message: RoundMessage }) {
+  const told = message.shown.value;
+  if (!told) return null;
+  return (
+    <div class="g-toast" aria-hidden="true">
+      {told.status && <p>{told.status}</p>}
+      {told.hint && <p class="g-more">{told.hint}</p>}
+    </div>
   );
 }
 
@@ -82,7 +132,7 @@ function ViewNews({ paused }: { paused: boolean }) {
   useEffect(() => expireNews(paused), [news, paused]);
   // Leaving the round is enough: the next one does not say it again.
   useEffect(() => () => void (viewNews.value = null), []);
-  return <div class="view-news" role="status">{news && <p>{news}</p>}</div>;
+  return <div class="view-news" role="status">{news && <p class="g-toast">{news}</p>}</div>;
 }
 
 function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state' | 'onView'>) {
