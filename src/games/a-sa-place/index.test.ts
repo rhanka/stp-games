@@ -6,11 +6,11 @@ import { approximate } from '../../ergo/approximate';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound, opening, SECONDS } from './fullRound';
 import module, { tutorialOf } from './index';
-import { CLOSE, layOut, LOW, PAPER, SMALLEST, STRIP } from './page';
+import { CLOSE, layOut, layOutPage, LOW, PAPER, SMALLEST, STRIP, TASK, UNDER_TASK } from './page';
 import { CHECK, same, SPOT_RECTS, spotAt, trayRect, VIEW } from './room';
 import { check, createRound, isDone, type Level, LEVELS, missing, pageOf, place, sentencesOf, start, type State } from './rules';
 import { en, fr } from './texts';
-import { CLUES, placeWords, say, type Sentence, type Spot, SPOTS, textOf, the, THINGS } from './words';
+import { CLUES, placeWords, PLAIN_THINGS, say, type Sentence, type Spot, SPOTS, textOf, the, THINGS } from './words';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 1, more: { prepared?: string; did?: (action: string) => void; sound?: (effect: SoundEffect) => void } = {}) =>
@@ -144,6 +144,66 @@ describe('a full round', () => {
     expect(a.status.value).toBe(opening(round('phrase', 7)));
     expect(a.written!.value).toBe(true);
     expect(a.chapter!.value).toEqual({ name: 'Page', count: '1/5' });
+  });
+});
+
+describe('the first line', () => {
+  /** All that is written, in letters as wide as those of the page. */
+  const paper = (game: GameInstance) => {
+    const r = Object.assign(createRecordingRenderer(VIEW), { measureText: (value: string, size: number) => approximate(value, 'normal').width * size });
+    game.render(r);
+    return r.texts().join(' ').replace(/\s/g, ' ');
+  };
+  it.each(LEVELS)('says what to do at level %s before any touch, in the status and on the paper, then comes the text', (level) => {
+    const task = level === 'indices' ? 'Une seule chose : trouve-la, place-la.' : 'Lis et mets chaque chose à sa place.';
+    for (const vue of ['2d', '3d']) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const game = create({ niveau: level, vue }, seed);
+        const text = sentencesOf(round(level, seed)).map((sentence) => textOf(say(sentence, 'fr'))).join(' ');
+        expect(game.status.value).toBe(`${task} Page 1 sur 5. ${text}`);
+        expect(paper(game).startsWith(`${task} ${text}`)).toBe(true);
+      }
+    }
+  });
+
+  it('is over the first page only, but over every page that speaks of one thing', () => {
+    for (const level of LEVELS) {
+      const game = create({ niveau: level }, 2);
+      const seen: boolean[] = [paper(game).startsWith(fr.task) || paper(game).startsWith(fr.only)];
+      for (const { x, y, then } of fullRound(2, level)) {
+        tap(game, x * VIEW.width, y * VIEW.height);
+        if (!then) continue;
+        advance(game, 4);
+        seen.push(paper(game).startsWith(fr.task) || paper(game).startsWith(fr.only));
+      }
+      expect(seen).toEqual([true, ...Array.from({ length: 4 }, () => level === 'indices')]);
+    }
+  });
+
+  it('says which thing comes back when a second one is placed where there is room for one, until the next move', () => {
+    for (const vue of ['2d', '3d']) {
+      const game = create({ niveau: 'indices', vue }, 1);
+      const { things } = pageOf(round('indices', 1));
+      const put = (index: number, spot: Spot) => {
+        tap(game, ...middle(trayRect(index, 3)));
+        tap(game, ...middle(SPOT_RECTS[spot]));
+      };
+      put(0, 'lit:sur');
+      expect(game.status.value).toBe(fr.ready);
+      put(1, 'table:sur');
+      expect(game.status.value).toBe(`${fr.alone(things[0])} ${fr.ready}`);
+      expect(paper(game).startsWith(fr.alone(things[0]))).toBe(true);
+      expect(paper(game)).toContain(fr.check); // the button stays in sight
+      // Back on the tray by hand: nothing to explain.
+      drag(game, middle(SPOT_RECTS['table:sur']), [60, 410]);
+      expect(game.status.value).toBe(fr.back);
+      expect(paper(game).startsWith(fr.only)).toBe(true);
+    }
+    // Two things that change places say nothing of it.
+    const game = create({ niveau: 'phrase' }, 1);
+    putAll(game, round('phrase', 1), ['lit:sur', 'table:sur']);
+    drag(game, middle(SPOT_RECTS['lit:sur']), [middle(SPOT_RECTS['table:sur'])[0], middle(SPOT_RECTS['table:sur'])[1] + 12]);
+    expect(game.status.value).toBe(fr.ready);
   });
 });
 
@@ -617,6 +677,34 @@ describe('layout', () => {
     }
   });
 
+  it('keeps the line over the text on one line, and the text whole under it', () => {
+    const r = { measureText: (value: string, size: number) => approximate(value, 'normal').width * size };
+    for (const line of [fr.task, fr.only, ...PLAIN_THINGS.map(fr.alone), en.task, en.only, ...PLAIN_THINGS.map(en.alone)]) {
+      const { runs, size } = layOut(r, [line], [], TASK, SMALLEST, 0, CLOSE);
+      expect(runs, line).toHaveLength(1);
+      expect(size).toBe(SMALLEST);
+      expect(runs[0].y + size * 0.6).toBeLessThan(UNDER_TASK.y + 1);
+    }
+    for (const level of LEVELS) {
+      for (let seed = 1; seed <= 400; seed++) {
+        for (const { sentences } of createRound(createRandom(seed), level).slice(0, level === 'indices' ? 5 : 1)) {
+          const { task, text } = layOutPage(r, level === 'indices' ? fr.only : fr.task, sentences.map((one) => textOf(say(one, 'fr'))), []);
+          expect(task).not.toBeNull();
+          expect(text.size).toBeGreaterThanOrEqual(SMALLEST);
+          expect(text.runs[0].y - text.line / 2).toBeGreaterThan(UNDER_TASK.y + 1);
+          expect(text.runs[text.runs.length - 1].y + text.line / 2).toBeLessThanOrEqual(PAPER.y + PAPER.height - 2);
+        }
+      }
+    }
+    // Three sentences on four lines: each one still begins its own.
+    const { text: { runs } } = layOutPage(r, fr.task, ['Le grand cadeau est sur la table.', 'Le petit cadeau est sous la table.', 'La toupie n’est pas sous la chaise : elle est dessus.'], []);
+    expect(runs.map(({ sentence }) => sentence)).toEqual([0, 1, 2, 2]);
+    expect(new Set(runs.map(({ y }) => y)).size).toBe(4);
+    // A text of five lines keeps the whole paper.
+    const long = Array.from({ length: 5 }, () => 'Le petit cadeau est à côté de la boîte.');
+    expect(layOutPage(r, fr.task, long, []).task).toBeNull();
+  });
+
   it('underlines the letters that it is told to', () => {
     const r = createRecordingRenderer(VIEW);
     const text = 'Le chat est sur le lit.';
@@ -687,7 +775,7 @@ describe('drawing', () => {
 describe('the words around the texts', () => {
   it('are short, in good French, and never scold', () => {
     expect(frenchFaults(fr)).toEqual([]);
-    const status = [fr.placed, fr.ready, fr.back, fr.first, fr.right, fr.unmoved, fr.missing(1), fr.missing(3), ...THINGS.map(fr.chosen), ...THINGS.map(fr.stays), ...THINGS.map(fr.atThing), ...SPOTS.map(fr.think)];
+    const status = [fr.task, fr.only, ...PLAIN_THINGS.map(fr.alone), fr.placed, fr.ready, fr.back, fr.first, fr.right, fr.unmoved, fr.missing(1), fr.missing(3), ...THINGS.map(fr.chosen), ...THINGS.map(fr.stays), ...THINGS.map(fr.atThing), ...SPOTS.map(fr.think)];
     for (const text of status) expect(text.length, text).toBeLessThanOrEqual(46);
     const hints = [fr.reread, fr.early, fr.story, fr.again, fr.clue, fr.fewer, ...THINGS.map(fr.ends), ...fr.tutorial.flatMap(({ text, keys }) => [text, keys])];
     for (const text of hints) expect(text.length, text).toBeLessThanOrEqual(60);
