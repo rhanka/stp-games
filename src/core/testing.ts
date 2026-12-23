@@ -17,10 +17,11 @@ export interface TestContextInit {
   /** Position of a tutorial step. */
   prepared?: string;
   did?: (action: string) => void;
+  sound?: GameContext['sound'];
 }
 
-export function createTestContext({ seed = 1, meta, options = {}, prepared, did }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];

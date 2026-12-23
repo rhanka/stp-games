@@ -40,6 +40,8 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
     const pauseWhenHidden = () => {
       if (document.hidden) session.pause();
     };
+    // The page can also be frozen or left without having been told hidden before.
+    const { pause } = session;
     const toggle = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code !== 'Escape' && event.code !== 'KeyP') return;
@@ -50,9 +52,13 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
       else session.resume();
     };
     document.addEventListener('visibilitychange', pauseWhenHidden);
+    document.addEventListener('freeze', pause);
+    window.addEventListener('pagehide', pause);
     window.addEventListener('keydown', toggle);
     return () => {
       document.removeEventListener('visibilitychange', pauseWhenHidden);
+      document.removeEventListener('freeze', pause);
+      window.removeEventListener('pagehide', pause);
       window.removeEventListener('keydown', toggle);
     };
   }, [session]);

@@ -10,6 +10,7 @@ import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -69,6 +70,7 @@ function create(ctx: GameContext): GameInstance {
   const wake = () => trail;
   const record = progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -203,6 +205,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
+    ctx.sound?.('tap');
     status.value = texts.blocked;
   }
 
@@ -261,6 +264,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
+    listen();
     stage.update(dt);
     news = Math.max(0, news - dt);
     const counted = counter.observe(world, dt);
@@ -291,6 +295,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
+    tension: computed(() => Math.min(1, best.value / 80)),
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.

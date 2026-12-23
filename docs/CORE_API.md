@@ -265,6 +265,7 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Events** (`events.ts`) are plain data, made once by the game after its rules have accepted an action: `moved`, `captured`,
   `placed`, `promoted`, `turned`, `noted`, `undone`, `refused`, `ended`. They hold no time and no drawing. The game sends those of
   one action together to its `BoardListener`s, in both views: the same round gives the same events in 2D and in 3D.
+- **Sounds** (`sounds.ts`): `soundsOf` makes a listener that plays one sound for each action, when its piece touches the board.
 - **Words of one game** go in `noted`: `{ type: 'noted', what: 'checked', at, hops: true }` in Échecs. The shared layer never reads `what`.
 - **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
   keeps its `yaw` when it moves; `yawOf`, in the third argument of `createPlayback`, gives the first one, for instance half a turn for one side.

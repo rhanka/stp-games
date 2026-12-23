@@ -40,7 +40,7 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
   expect(existsSync(output)).toBe(false);
 });
 
-/** What waits for a version number: next-<id>.md for a new game, next-<name>.md for a change of games that are named in its first line. */
+/** What waits for a version number: next-<id>.md for a new game or a directory of the shell, next-<name>.md for a change of games that are named in its first line. */
 const waiting = (file: string) => /^next-(.+)\.md$/.exec(file)?.[1];
 
 /** Titles of the games, as their texts write them. */
@@ -57,7 +57,7 @@ it('the lines that wait for a version number are ready to take one, and are neve
     const lines = readFileSync(join(releases, file), 'utf8');
     expect(() => read(lines), file).not.toThrow();
     const [change] = lines.split('\n');
-    expect(existsSync(join(root, 'src/games', name)) || titles.some((title) => change.includes(title)), file).toBe(true);
+    expect(['src/games', 'src/shell'].some((home) => existsSync(join(root, home, name))) || titles.some((title) => change.includes(title)), file).toBe(true);
     expect(() => readNotes(releases, `next-${name}`), file).toThrow('Not a version');
   }
 });
