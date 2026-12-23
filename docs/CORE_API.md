@@ -12,13 +12,15 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | Test helpers (test files only) | `../../core/testing` |
 | `Renderer3D`, `Camera`, `SceneLook`, `MutableVec3` | `../../gl3d/types` |
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
-| `pickRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
+| `pickRay`, `eyeRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
 | `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `createOpenSpots`, `projectBadge`, `projectLabel`, `firstSides`, `followSides`, `drawBoard`, `drawTable`, `drawArc`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `seatColors`, `createArc`, `createHelp`, `drawGround`, `isSettled` | `../../gl3d/board/seat` |
 | `seenStep` | `../../gl3d/board/keys` |
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `drawCard`, `drawBody`, `pushSide`, `drawMark`, `createCast`, `createPose`, only for a game of cards | `../../gl3d/cards/card` |
+| `createMotion`, `cardAt`, `print` | `../../gl3d/cards/motion`, `pick`, `print` |
 | `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
 | `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
 | `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
@@ -323,6 +325,21 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.
 - **Tests**: check `pickSquare` against the drawn shapes at several angles, as `src/games/dames/view3d.test.ts` does.
 
+## Cards in 3D
+
+`src/gl3d/cards/` holds a card of thick board with round corners, and no rule. Only the games of cards load it. The table, the room, the camera and the arc are those of the boards.
+
+- **Card** (`card.ts`): `drawCard(r3, name, pose, draw)` shows a model in its pose. All the cards with one `name` take one call. **A card whose face nobody may know has the name of
+  its back, and a blank face**, so that no angle, shadow or test of the scene gives it away: change the name when it starts to turn, and again once it has turned back.
+- **Shadows** are true ones. `createCast(look)` gives the look of the frame: `add` each card, then `end`, and they are drawn again only when a card has moved. On a device without
+  them, draw a disc of `shadow` under each card.
+- **Print** (`print.ts`): `print` gives a `pen` with the calls of the 2D renderer, and draws flat shapes: one function draws the face in both views, and it stays sharp when a card
+  comes near. `word` needs the outlines of its letters: `node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "abc"`.
+- **Motion** (`motion.ts`): `go(...legs)` leaves from where the card is now, in the air too, and `then` adds a part. No corner goes through the table.
+- **Touch** (`pick.ts`): `cardAt` finds the card under a finger, as it is drawn: lying, tilted or in the air. `groundAt` gives the place under the finger at a height, beside the view too.
+- **Around** (`around.ts`): on a wide screen, `drawAround` puts the lamp, the books, the cup and a thing of the game at the sides of the tray, as the things of `drawTable`, and
+  `lookAround` moves the light of the lamp with it. A seated camera is fitted to another part of the view with `fitTo(area)`: call `seatColors` again after it.
+
 ## Toys on a table
 
 `src/gl3d/toys/` gives the look of a game made of wooden and lacquered toys. `src/games/bond-par-bond/` is an example.
@@ -349,7 +366,7 @@ The same job reports texts that are hidden, cramped, too small, too pale or alre
 `?debug=ergo` to the address, before the `#`: see [ERGONOMICS.md](ERGONOMICS.md).
 
 A game can add `src/games/<id>/play.e2e.ts`, which plays a full round to its end. It default-exports a `PlayFullRound`, described in
-`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example. The seed of a test comes from its name, so a run always gets the same
+`e2e/play.ts`; `src/games/aligne-4/play.e2e.ts` is an example, and `src/games/sudoku/play.e2e.ts` one that knows the round from its seed. The seed of a test comes from its name, so a run always gets the same
 rounds; `E2E_SEED=<number>` tries others. A script ends its round in 60 seconds at most; past 20 seconds, `checks.json` beside it says how long it lasts ([VISUAL_QA.md](VISUAL_QA.md#duration)).
 When it has to wait for the game, it limits the time of play and not of the clock, with `e2e/pace.ts`: a slow runner slows the game down. The script still reads the status or picks moves that work for any seed.
 To repeat moves until the end, use `untilEnd`. `tap` and `swipe` only ever touch the canvas: they throw when the round has ended or when something else is there. Time is real:

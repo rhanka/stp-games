@@ -154,14 +154,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 116.8 |
+| Page, with its scripts, styles and two fonts | 117.0 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
 | Painted pictures in the evening, with the same boxes and parts | 236.5 |
 | All of them once, with their addresses | 341.7 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 22.0 |
-| All the games, with these scripts and the 3D part once | 480.6 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 24.3 |
+| All the games, with these scripts and the 3D part once | 489.2 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -171,27 +171,27 @@ The games below are without the 3D part.
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | a-sa-place | 28.3 | 17.1 |
-| aligne-4 | 21.2 | 6.4 |
+| aligne-4 | 21.4 | 6.4 |
 | asteroides | 26.5 | 23.8 |
 | bond-par-bond | 23.3 | 11.9 |
 | briques | 10.9 | 8.3 |
 | bulles | 22.0 | 21.1 |
 | cascade | 9.2 | 6.3 |
-| course | 20.2 | 17.6 |
-| dames | 28.7 | 11.4 |
+| course | 20.3 | 17.6 |
+| dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
-| dix-par-boite | 23.6 | 12.2 |
-| echecs | 34.0 | 16.7 |
-| ecris-et-hop | 29.7 | 18.5 |
-| envahisseurs | 24.5 | 21.9 |
-| flipper | 30.7; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 28.6 |
+| dix-par-boite | 23.7 | 12.2 |
+| echecs | 34.2 | 16.7 |
+| ecris-et-hop | 29.8 | 18.5 |
+| envahisseurs | 24.6 | 21.9 |
+| flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.1 |
 | mot-mystere | 32.5 | 29.0 |
-| paires | 8.0 | 6.0 |
+| paires | 30.6 | 13.9 |
 | petit-saut | 67.0, for a limit of 80 | 65.6 |
-| reversi | 24.2 | 7.8 |
+| reversi | 24.4 | 7.8 |
 | serpent | 7.9 | 5.0 |
 | solitaire | 13.5 | 10.6 |
 | sudoku | 14.6 | 11.7 |

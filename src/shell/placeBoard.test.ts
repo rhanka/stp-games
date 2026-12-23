@@ -68,6 +68,24 @@ it('leaves the room of a tall phone over the board, where the lamp is, and puts 
   expect(wide.left).toBeCloseTo((1256 - 328 * wide.scale) / 2, 6);
 });
 
+it('keeps the message off a board that fills the height of a wide screen, at its left, without a smaller board', () => {
+  for (const view of [...VIEWS, { width: 360, height: 484 }, { width: 360, height: 486 }]) {
+    for (const [width, height] of [[1256, 716], [1342, 684], [1416, 816], [1896, 996]]) {
+      const { scale, left, message, controls } = placeBoard({ width, height }, view, ROW, COLUMN);
+      const about = JSON.stringify({ view, width, height });
+      expect(controls!.at, about).toBe('beside');
+      expect(scale, about).toBeCloseTo(largest({ width, height }, view), 9);
+      expect([message.top, message.height], about).toEqual([0, TOAST]);
+      expect(message.width!, about).toBeCloseTo(left - 8, 9);
+      expect(message.width!, about).toBeGreaterThanOrEqual(296); // two lines, as on a phone of 320 px
+    }
+  }
+  // Too narrow there: it stays over the box. With room above the box, it is there, as on a phone.
+  expect(placeBoard({ width: 1000, height: 684 }, VIEWS[0], ROW, COLUMN).message.width).toBeUndefined();
+  const square = placeBoard({ width: 744, height: 560 }, { width: 360, height: 300 }, ROW, COLUMN);
+  expect(square.message.width).toBeUndefined();
+});
+
 it('leaves no empty band between the message and the game, on a phone of any height', () => {
   for (const view of [...VIEWS, { width: 360, height: 528 }, { width: 336, height: 344 }, { width: 360, height: 640 }]) {
     for (const height of [450, 556, 640, 760, 831, 900]) {

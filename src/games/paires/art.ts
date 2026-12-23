@@ -1,6 +1,11 @@
 import { mix } from '../../gl/color';
-import type { Color, Renderer } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
 import { getFace } from './rules';
+
+/** The colours that a face takes. */
+export type FaceTheme = Pick<Theme, 'pieces' | 'text' | 'background'>;
+/** The 2D renderer, or the print of a card of the 3D view. */
+type Pen = Pick<Renderer, 'circle' | 'rect' | 'line' | 'poly'> & { readonly theme: FaceTheme };
 
 /**
  * Face artwork drawn with renderer primitives only (circles, rectangles,
@@ -9,7 +14,7 @@ import { getFace } from './rules';
  * Shapes differ by silhouette as well as colour; the name is drawn by the
  * caller under the shape.
  */
-export function drawFace(r: Renderer, faceId: string, cx: number, cy: number, u: number): void {
+export function drawFace(r: Pen, faceId: string, cx: number, cy: number, u: number): void {
   const theme = r.theme;
   const def = getFace(faceId);
   const main = theme.pieces[def.colorIndex];
@@ -252,11 +257,6 @@ export function drawFace(r: Renderer, faceId: string, cx: number, cy: number, u:
       circ(0.36, -0.18, 0.07, pale);
       path([[0, -0.48], [0, -0.64]], 0.06, ink);
       path([[0, -0.06], [0, 0.44], [0, 0.58], [0.15, 0.64], [0.26, 0.56]], 0.06, ink);
-      break;
-    }
-    default: {
-      circ(0, 0, 0.45, main);
-      r.text('?', cx, cy, u * 0.9, theme.background, { baseline: 'middle', weight: 'bold' });
       break;
     }
   }

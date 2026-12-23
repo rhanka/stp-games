@@ -8,6 +8,7 @@ import { multiply } from '../matrix';
 import { createOrbit, type Orbit, type OrbitInit } from '../orbit';
 import { pickCell, pickRay, project, projectWith } from '../picking';
 import { ALARM, BEHIND, PLANKS, UNDER, WOODS, drawThings } from '../places/table';
+import type { StageCamera } from '../stage';
 import { type Solid, enterSolid } from '../solid';
 import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
@@ -43,9 +44,11 @@ export interface BoardCamera extends Orbit, Camera {
   /** From the middle to the far side of the board, as the things of the table count it. */
   readonly behind: number;
   /** The base view of the player at the front. */
-  readonly base: Camera;
+  readonly base: StageCamera;
   /** The one of the scene, before it becomes flat. */
   readonly lens: number;
+  /** Fills another part of the view, from now on: what the page leaves free can be wider than the view. Make `seatColors` again after it. */
+  fitTo(area: Area): void;
 }
 
 type ViewSize = { width: number; height: number };
@@ -64,11 +67,12 @@ const CORNER = 0.6;
 
 function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, rim: number, pitch: number, converge: number): BoardCamera {
   const { fit, tallest = TALLEST, behind = size.rows / 2, ...rest } = init;
+  const free = { ...fit };
   // The corners of the frame, on top and at the foot, then the heads of four pieces. Reused at each turn.
   const points: MutableVec3[] = Array.from({ length: 12 }, (_, i) => [0, i < 4 ? 0 : i < 8 ? -THICKNESS : tallest, 0]);
   const orbit = createOrbit({
     view,
-    free: fit,
+    free,
     points(yaw) {
       const shown = rim * (1 - CORNER * Math.sin(2 * yaw) ** 2);
       for (let i = 0; i < points.length; i++) {
@@ -84,9 +88,22 @@ function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, ri
     ...rest,
   });
   // The base view of the player at the front, whatever is shown first.
-  const base = createOrbit({ view, free: fit, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
-  project(base.camera, 0, -THICKNESS, -(behind + BEHIND), foot);
-  return Object.assign(orbit, { views: orbit.camera.views, rim, behind, horizon: foot[1], base: base.camera, lens: base.camera.pose.lens });
+  const base = createOrbit({ view, free, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
+  const camera = Object.assign(orbit, {
+    views: orbit.camera.views, rim, behind, horizon: 0, base: base.camera, lens: base.camera.pose.lens,
+    fitTo(area: Area) {
+      Object.assign(free, area);
+      orbit.update(0, false);
+      base.update(0, true);
+      look();
+    },
+  });
+  const look = () => {
+    project(base.camera, 0, -THICKNESS, -(behind + BEHIND), foot);
+    camera.horizon = foot[1];
+  };
+  look();
+  return camera;
 }
 
 /** The board from above, with parallel lines: every square keeps the same size on the screen, near or far. */
@@ -422,9 +439,10 @@ const TABLE_MOST = 40;
 
 /**
  * The table under the board, and what stands on it. It stays in front of the eye: it is the board that turns on it. Its planks lie
- * across the view, from the wall to under the player.
+ * across the view, from the wall to under the player. `things` draws what stands on it: a game with models of `still` makes one of them too,
+ * for only models throw shadows then.
  */
-export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize): void {
+export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, things = drawThings): void {
   const y = -THICKNESS;
   const { view } = camera.views[0];
   const { pitch, lens, scale, x: middle, y: centre } = camera.camera.pose;
@@ -457,7 +475,7 @@ export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize):
   r3.material('satin');
   if (seated) {
     r3.translate(0, y, 0);
-    drawThings(r3, camera.behind);
+    things(r3, camera.behind);
   }
   r3.pop();
   const wide = size.columns + 2 * SEATED_RIM;

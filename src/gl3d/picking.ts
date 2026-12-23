@@ -25,7 +25,11 @@ function eyeAt({ views }: Camera, x: number, y: number): EyeView | null {
  */
 export function pickRay(camera: Camera, x: number, y: number, start: MutableVec3, along: MutableVec3): boolean {
   const eye = eyeAt(camera, x, y);
-  if (!eye) return false;
+  return eye !== null && eyeRay(eye, x, y, start, along);
+}
+
+/** The same for one eye, beside its area too: a scene goes on under what surrounds the view. */
+export function eyeRay(eye: EyeView, x: number, y: number, start: MutableVec3, along: MutableVec3): boolean {
   multiply(matrix, eye.projection, eye.view);
   if (!invert(inverse, matrix)) return false;
   const clipX = ((x - eye.area.x) / eye.area.width) * 2 - 1;
