@@ -49,6 +49,8 @@ export interface Playing {
 }
 
 export interface Gestures {
+  /** Not a gesture of a step: the row of the weathers, for a story with `play.airs`. */
+  readonly airs?: ComponentType<Props>;
   readonly turn?: ComponentType<SheetProps<'turn'>>;
   readonly listen?: ComponentType<SheetProps<'listen'>>;
   readonly light?: (table: Table, gesture: Search) => Playing;

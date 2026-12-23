@@ -5,7 +5,7 @@ import { createSession } from '../../core/session';
 import { createRecordingRenderer } from '../../core/testing';
 import { VIEW } from '../../narrative/picture';
 import { all, click, installPage, page } from '../../shell/testPage';
-import later from './later';
+import later, { FLOWERS } from './later';
 import { JARS, pictures } from './pictures';
 import data from './scenario.json';
 
@@ -57,9 +57,15 @@ it('draws every room under every weather, and gives no name to a jar before the 
     ({ ...pictures, ...later } as typeof pictures)[key].draw(r, { has: (id) => done.includes(id), time: 60, air });
     return JSON.stringify(r.calls);
   };
-  for (const key of ['entree', 'bocaux', 'atelier']) {
+  for (const key of ['entree', 'bocaux', 'atelier', 'verriere', 'chambre']) {
     const all = [null, ...JARS].map((air) => draw(key, air));
     expect(new Set(all).size, key).toBe(all.length);
   }
   expect(draw('cinq-bocaux', null)).not.toBe(draw('cinq-bocaux', null, ['bocaux']));
+});
+
+it('draws the flowers as the door counts them', () => {
+  const { answer } = data.scenes.flatMap(({ steps = [] }) => steps as { id: string; ask?: { answer: Record<string, string> } }[]).find(({ id }) => id === 'porte-cartes')!.ask!;
+  // Yellow, red, blue: the plate of the cold room gives this order.
+  expect(['yellow', 'red', 'blue'].map((which) => String(FLOWERS.filter((one) => one === which).length))).toEqual(Object.values(answer));
 });

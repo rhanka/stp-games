@@ -12,11 +12,12 @@ export function checkPictures(scenario: Scenario, pictures: Readonly<Record<stri
   const moves: Seen['move'][] = [undefined, { x: 60, y: 90, trail: Array.from({ length: 25 }, (_, i) => [60 + i, 90 - i] as [number, number]), there: false }, { x: 250, y: 100, trail: [[60, 90], [250, 100]], there: true }];
 
   it('brings the gestures of its story, and no other', () => {
-    const needed = scenario.scenes.flatMap(({ steps = [] }) => steps.flatMap((step) => {
+    const needed: string[] = scenario.scenes.flatMap(({ steps = [] }) => steps.flatMap((step) => {
       const gesture = gestureOf(scenario, step);
       if (gesture) return gesture.kind === 'look' ? [] : [gesture.kind === 'search' ? gesture.how ?? 'light' : gesture.kind];
       return (step.ask && controlOf(step.ask, scenario.play?.moves?.[step.id])) ?? [];
     }));
+    if (scenario.play?.airs) needed.push('airs');
     expect(Object.keys(gestures).sort()).toEqual([...new Set(needed)].sort());
   });
 

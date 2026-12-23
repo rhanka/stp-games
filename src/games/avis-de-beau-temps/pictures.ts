@@ -147,6 +147,16 @@ export function jar(r: Renderer, x: number, y: number, s: number, which: Jar, se
 
 // 3. The scenes
 
+/** A fishing boat with its lamp. */
+function boat(r: Renderer, x: number, y: number, s: number) {
+  r.poly([x - 15 * s, y - 5 * s, x + 16 * s, y - 6.5 * s, x + 10 * s, y + 1.5 * s, x - 10 * s, y + 1.5 * s], ink('#8d3d35'));
+  r.line(x - 15 * s, y - 5 * s, x + 16 * s, y - 6.5 * s, 1.6 * s, PAPER);
+  r.rect(x - 8 * s, y - 13 * s, 10 * s, 8 * s, ink('#38636b'), { radius: 1 });
+  r.line(x + 5 * s, y - 6 * s, x + 5 * s, y - 24 * s, 1 * s, ink('#c9a184'));
+  glow(r, x + 5 * s, y - 24 * s, 17 * s, LAMP, 0.7);
+  r.circle(x + 5 * s, y - 24 * s, 1.7 * s, SHINE);
+}
+
 const DOOR = { x: 152, y: 110, width: 60, height: 60 };
 
 /** The cannery on its cape, seen from the path. One window is lit, and the glass room has a cold. */
@@ -159,17 +169,63 @@ const nuit: Picture = {
     glow(r, 338, 40, 90, ink('#dfeaff'), 0.4);
     r.circle(338, 40, 13, ink('#f4f1dc'));
     for (const [dx, dy, size] of [[-4, -3, 3], [4, 3, 2.2], [3, -6, 1.5]]) r.circle(338 + dx, 40 + dy, size, ink('#dcd9c4'));
-    water(r, 158, [[0, ink('#456a8d')], [0.3, ink('#1f3f63')], [1, ink('#0a1830')]], ink('#bcd6ec'), time, [{ x: -30, color: LAMP, width: 5, strength: 0.25 }, { x: 20, color: RED, width: 4, strength: 0.2 }, { x: 338, color: ink('#f4f1dc'), width: 13, strength: 0.42 }]);
+    water(r, 158, [[0, ink('#456a8d')], [0.3, ink('#1f3f63')], [1, ink('#0a1830')]], ink('#bcd6ec'), time, [{ x: 34, color: LAMP, width: 5, strength: 0.5 }, { x: -18, color: LAMP, width: 4, strength: 0.4 }, { x: 6, color: ink('#f4f1dc'), width: 15, strength: 0.3 }]);
     // The village, far away, and its garlands.
     ridge(r, 160, 16, 2.4, ink('#152b47'), 162);
+    for (const [x, y, s] of [[34, 169, 1], [-18, 163, 0.7], [-74, 176, 1.3]]) boat(r, x, y + Math.sin(time * 1.1 + x) * 0.8, s);
     for (let i = 0; i < 11; i++) {
-      const [x, y] = [-20 + i * 8.6, 147 + 5 * Math.sin(i * 1.05) ** 2];
-      if (i < 10) r.rect(x, y - 1, 6.4, 13, ink('#1c3354'));
+      const [x, y] = [322 + i * 9, 140 + 6 * Math.sin(i * 1.05) ** 2];
+      if (i < 10) {
+        r.rect(x, y - 1, 7, 24, ink('#22395a'));
+        r.poly([x - 1, y - 1, x + 3.5, y - 6 - 3 * grain(i, 2), x + 8, y - 1], ink('#2d4a6e'));
+        if (grain(i, 8) > 0.4) r.rect(x + 2, y + 4, 2.4, 3, LAMP);
+      }
       r.circle(x, y, 1, [LAMP, RED, ink('#8bd3a6')][i % 3]);
     }
     // The cape.
     r.poly([60, 166, 96, 158, 330, 156, 420, 168, 520, 180, 520, 320, -40, 320, 22, 196], ink('#1b3233'));
-    r.poly([150, 170, 214, 170, 262, 320, 84, 320], ink('#5a5a4c'));
+    for (let i = 0; i < 90; i++) {
+      const y = 176 + 120 * grain(i, 21) ** 1.4;
+      oval(r, WORLD.left + 120 + grain(i, 22) * 540, y, 14 + (y - 170) * 0.3, 2 + (y - 170) * 0.05, ink(grain(i, 23) > 0.5 ? '#27474a' : '#132628', 0.55));
+    }
+    // The path: slabs that grow as they come near, with the light of the door on them.
+    r.poly([152, 170, 212, 170, 224, 200, 272, 320, 80, 320, 134, 200], ink('#3c4240'));
+    for (let row = 0, y = 176; y < 300; row++) {
+      const high = 5 + row * 2.2;
+      const half = 30 + (y - 170) * 0.46;
+      for (let i = 0; i < 4; i++) {
+        const [x, wide] = [180 + (i - 2) * half * 0.5 + (row % 2) * 3, half * 0.5 - 2.4];
+        r.rect(x, y, wide, high - 1.6, blend(ink('#8b8268'), NIGHT, 0.12 + 0.3 * grain(i + row * 4, 5) + row * 0.035), { radius: 2 });
+        r.line(x + 2, y + 0.8, x + wide - 2, y + 0.8, 0.7, faded(SHINE, 0.3));
+      }
+      y += high;
+    }
+    glow(r, 182, 184, 46, LAMP, 0.35);
+    // The shore: stones, a landing stage, crates, and reeds.
+    for (let i = 0; i < 26; i++) oval(r, 58 - i * 4 + 5 * grain(i, 3), 170 + i * 5.6, 5 + i * 0.36, 3 + i * 0.2, blend(ink('#5d7276'), NIGHT, 0.5 * grain(i, 4)));
+    for (const x of [20, 40, 60]) r.rect(x, 177, 3, 17, ink('#2d211c'));
+    planks(r, 10, 174, 66, 5, ink('#7b5a3e'), 1);
+    for (const [x, y, s] of [[70, 156, 15], [82, 160, 11]]) {
+      planks(r, x, y, s, s, ink('#8c6239'), 3);
+      r.rect(x, y, s, s, ink('#4c3020'), { stroke: 1.2 });
+    }
+    r.line(14, 176, 14, 160, 2, ink('#2d211c'));
+    glow(r, 14, 158, 20, LAMP, 0.6);
+    r.circle(14, 158, 2.4, SHINE);
+    for (let i = 0; i < 44; i++) {
+      const [x, y] = [i % 2 ? 28 + grain(i, 31) * 72 : 268 + grain(i, 31) * 180, 206 + grain(i, 32) * 44];
+      const long = 26 + 26 * grain(i, 33);
+      const top = [x + 5 + 2.5 * Math.sin(time * 0.9 + i), y - long] as const;
+      strand(r, bend([x, y], [x, y - long * 0.6], top, 5), 1.5, ink(i % 3 ? '#3b6a5c' : '#5f8a63'), 0.5);
+      if (i % 3 === 0) oval(r, top[0], top[1], 1.7, 5, ink('#8a5a3a'), 0.1);
+    }
+    // A fence, a net that dries, and floats.
+    for (let i = 0; i < 6; i++) r.rect(322 + i * 24, 164 + i * 1.6, 3.4, 22, ink('#5b4335'));
+    strand(r, [[322, 170], [460, 179]], 2, ink('#7b5a3e'));
+    for (let i = 0; i < 12; i++) {
+      strand(r, bend([324 + i * 6, 170 + i * 0.4], [327 + i * 6, 184], [322 + i * 6, 192]), 0.6, ink('#a9bfb4', 0.6));
+      if (i % 3 === 0) r.circle(326 + i * 6, 171 + i * 0.4, 2.6, i % 2 ? RED : ink('#e0a52f'));
+    }
     for (let i = 0; i < 60; i++) {
       const [x, y] = [WORLD.left + 130 + grain(i, 11) * 520, 178 + grain(i, 12) * 100];
       if (x < 100 || x > 256) strand(r, bend([x, y], [x + 1, y - 5], [x + 4 + 1.5 * Math.sin(time + i), y - 9 - 6 * grain(i, 13)], 4), 0.9, ink('#41685a'), 0.3);

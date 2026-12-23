@@ -10,7 +10,7 @@ import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
 import { VIEW } from './picture';
-import { airsOf, joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
+import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
@@ -20,6 +20,7 @@ const ON = ['ArrowDown', 'ArrowRight'];
 
 function Panel({ table, act }: Props) {
   const { play: { value: play }, sheet: { value: sheet }, ended } = table;
+  const { airs: Airs } = table.gestures;
   const root = useRef<HTMLDivElement>(null);
   /** The button that opened the sheet, to come back to. */
   const opener = useRef<string | null>(null);
@@ -104,7 +105,7 @@ function Panel({ table, act }: Props) {
       </div>
       {!ended.value && (
         <div class="n-foot" inert={opened}>
-          <Airs table={table} act={act} />
+          {Airs && <Airs table={table} act={act} />}
           <Places table={table} act={act} />
           <div class="n-row">
             <Bag table={table} act={act} />
@@ -208,20 +209,6 @@ function Steps({ table, act, open }: Props & { open: Open }) {
       )}
       {others.length > 0 && <ul class="n-steps">{others.map((offer) => <li key={offer.step.id}>{button(offer)}</li>)}</ul>}
     </>
-  );
-}
-
-/** The weathers that the player has: one is open at a time, in every place. */
-function Airs({ table, act }: Props) {
-  const { value: play } = table.play;
-  const own = airsOf(play);
-  if (!own.length) return null;
-  return (
-    <div class="n-airs" role="group" aria-label={texts.airs}>
-      {own.map((id) => (
-        <button key={id} type="button" class="n-air" aria-pressed={play.air === id} onClick={() => act(() => table.air(id))}><Drawing table={table} id={id} />{say(table.scenario.facts[id].name!)}</button>
-      ))}
-    </div>
   );
 }
 
