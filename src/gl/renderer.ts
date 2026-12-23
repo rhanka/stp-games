@@ -84,6 +84,7 @@ export class GLRenderer implements Renderer {
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
   private scale = 1;
+  private alpha = 1;
   private atlas!: GlyphAtlas;
   private scene: SceneRenderer | null = null;
   private program!: WebGLProgram;
@@ -151,6 +152,7 @@ export class GLRenderer implements Renderer {
     gl.uniform1f(this.uniforms.scale, this.scale);
     this.atlas.setFamily(this.theme.fontFamily);
     this.count = 0;
+    this.alpha = 1;
     if (!solid) this.clear();
     draw(this);
     this.flush();
@@ -164,7 +166,15 @@ export class GLRenderer implements Renderer {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  opacity(value: number) {
+    this.alpha = value;
+  }
+
   clear(color: Color = this.theme.background) {
+    if (this.alpha < 1) {
+      this.rect(0, 0, this.width, this.height, color);
+      return;
+    }
     this.count = 0; // everything drawn before is hidden
     this.gl.clearColor(color[0], color[1], color[2], 1);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
@@ -270,7 +280,7 @@ export class GLRenderer implements Renderer {
     data[i++] = color[0];
     data[i++] = color[1];
     data[i++] = color[2];
-    data[i++] = color[3];
+    data[i++] = color[3] * this.alpha;
     data[i] = kind;
   }
 

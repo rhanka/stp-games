@@ -1,7 +1,7 @@
 import { effect, untracked } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import type { GameMeta } from '../core/contract';
+import { type GameMeta, showsScene } from '../core/contract';
 import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
@@ -28,7 +28,16 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
     const container = stage.current!;
     const { view } = meta;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const frame = () => shown.renderer.frame(session.render, shown.scene ? session.render3d : undefined);
+    const game = () => {
+      const state = session.state.peek();
+      return 'game' in state ? state.game : undefined;
+    };
+    /** A flat view costs no scene, even when the player can go to 3D at any time. */
+    const inScene = () => {
+      const current = game();
+      return shown.scene && current !== undefined && showsScene(current);
+    };
+    const frame = () => shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => untracked(frame);
 
@@ -72,6 +81,7 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
       view,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
+      view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },
     });
     const stopInterrupt = session.onInterrupt(input.release);
 
