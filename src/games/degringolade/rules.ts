@@ -327,10 +327,12 @@ function pads(race: Race, track: Track, seat: number, ahead: number): void {
 }
 
 /** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
+/** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
+const BODY = 1.25;
 function walls(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
   const side = sign(kart.d);
-  const edge = sideAt(track, kart.s, side);
+  const edge = sideAt(track, kart.s, side) - BODY;
   if (Math.abs(kart.d) <= edge) return;
   kart.d = side * edge;
   const into = kart.vd * side;

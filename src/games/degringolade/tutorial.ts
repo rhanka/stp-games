@@ -3,7 +3,7 @@ import { VIEW } from './controls';
 import type { Texts } from './texts';
 
 /** Where each scene begins, as a share of the lap: on a straight, with the time to read before the bend. */
-export const SCENES: Readonly<Record<string, number>> = { route: 0.93, virage: 0.09, cube: 0.555 };
+export const SCENES: Readonly<Record<string, number>> = { route: 0.93, virage: 0.14, cube: 0.555 };
 
 export const createSteps = ({ tutorial: t }: Texts): TutorialStep[] => [
   { text: t.steer[0], keys: t.steer[1], start: { prepared: 'route' }, action: 'steer' },

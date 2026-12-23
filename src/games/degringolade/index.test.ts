@@ -65,7 +65,7 @@ describe('degringolade', () => {
     for (const texts of [fr, en]) for (const words of Object.values(texts.hints)) for (const text of words) expect(text.length).toBeLessThanOrEqual(HELP_LIMIT);
     expect(frenchFaults(fr)).toEqual([]);
     expect(fr.credit).toBe(PARIS.credit);
-    expect(fr.state(3, 3, fr.rank(1)).length).toBeLessThanOrEqual(38);
+    expect(fr.state(3, 3).length).toBeLessThanOrEqual(38);
     expect(Object.keys(en)).toEqual(Object.keys(fr));
   });
 });

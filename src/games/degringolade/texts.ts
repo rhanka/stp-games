@@ -26,8 +26,7 @@ export interface Texts {
   go: string;
   last: string;
   turn: string;
-  state(lap: number, laps: number, rank: string): string;
-  lap(lap: number, laps: number): string;
+  state(lap: number, laps: number): string;
   rank(rank: number): string;
   /** What stands beside the large number of the place. */
   ordinal(rank: number): string;
@@ -82,8 +81,7 @@ const fr: Texts = {
   go: 'Fonce !',
   last: 'Dernier tour !',
   turn: 'Demi-tour !',
-  state: (lap, laps, rank) => `Tour ${lap} sur ${laps}, ${rank}`,
-  lap: (lap, laps) => `Tour ${lap}/${laps}`,
+  state: (lap, laps) => `Tour ${lap} sur ${laps}`,
   rank: (rank) => (rank === 1 ? '1er' : `${rank}e`),
   ordinal: (rank) => (rank === 1 ? 'er' : 'e'),
   hints: {
@@ -147,8 +145,7 @@ const en: Texts = {
   go: 'Go!',
   last: 'Last lap!',
   turn: 'Turn around!',
-  state: (lap, laps, rank) => `Lap ${lap} of ${laps}, ${rank}`,
-  lap: (lap, laps) => `Lap ${lap}/${laps}`,
+  state: (lap, laps) => `Lap ${lap} of ${laps}`,
   rank: (rank) => `${rank}${['st', 'nd', 'rd'][rank - 1] ?? 'th'}`,
   ordinal: (rank) => ['st', 'nd', 'rd'][rank - 1] ?? 'th',
   hints: {

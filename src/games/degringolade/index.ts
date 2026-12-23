@@ -3,10 +3,11 @@ import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputE
 import { type Words, worded } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
+import { box } from './box';
 import { trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawRace, drawThumb, placeButtons } from './hud';
+import { drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
@@ -35,7 +36,6 @@ const meta: GameMeta = {
   wide: { height: VIEW.height },
   categories: ['adresse'],
   fingers: 2,
-  draft: true,
   energy: 'lively',
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
@@ -67,12 +67,16 @@ const smooth = (share: number): number => {
 };
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
+/** The scene of the pictures of the catalogue. */
+const FLAT = 'dessin';
+
 function create(ctx: GameContext): GameInstance {
   const { vitesse, tours, pilote, bolide } = ctx.options;
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
   const race = createRace({ circuit: 'paris', level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
   const seat = START;
+  const flat = ctx.prepared === FLAT;
   const lesson = ctx.prepared === undefined ? undefined : SCENES[ctx.prepared];
   const mine = race.karts[seat];
   const track = trackOf(race.circuit);
@@ -222,7 +226,7 @@ function create(ctx: GameContext): GameInstance {
       if (mine.lost > LOST.said) {
         say(texts.turn, 0.2);
       }
-      if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
+      if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lapOf(race, mine), race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
         if (lesson === undefined) {
@@ -238,7 +242,9 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     render(r) {
+      if (flat) return drawFlat(r);
       if (honour >= 0) {
+        if (outcome.value) return; // the panel of the page says it from now on
         drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
         drawCredit(r, free, texts.credit);
         return;
@@ -248,7 +254,7 @@ function create(ctx: GameContext): GameInstance {
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 10);
-      drawRace(r, texts, corner, mine, lapOf(race, mine), race.laps, race.karts.length);
+      drawRace(r, texts, corner, mine, race.karts.length);
       if (mine.finish === null && race.time > CREDITED) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
       if (race.time <= CREDITED) drawCredit(r, free, texts.credit);
@@ -259,7 +265,7 @@ function create(ctx: GameContext): GameInstance {
       const { x, y, r } = wheel.buttons.use;
       return { x: x - r, y: y - r, width: 2 * r, height: 2 * r };
     },
-    render3d(r3) {
+    render3d: flat ? undefined : (r3) => {
       if (!shape.wide) free = r3.free;
       const turn = honour >= 0 ? Math.PI + (r3.reducedMotion ? 0 : 0.42 * Math.sin(honour * 0.7 - 0.6))
         : r3.reducedMotion || race.time > GREET.to ? 0 : Math.PI * (1 - smooth((race.time - GREET.from) / (GREET.to - GREET.from))) - 0.35 * (1 - smooth((race.time - GREET.from + 1.4) / 1.8));
@@ -291,13 +297,10 @@ const module: GameModule = {
   create,
   scene: ScaledRenderer,
   cover: {
-    seed: 4,
-    area: { x: 0, y: 60, size: 336 },
-    play({ press, wait }) {
-      wait(9);
-      press('left');
-      wait(0.1);
-    },
+    box,
+    prepared: FLAT,
+    area: { x: 8, y: 180, size: 320 },
+    play: () => {},
   },
 };
 export default module;

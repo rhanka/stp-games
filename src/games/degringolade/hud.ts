@@ -1,4 +1,4 @@
-/** Over the race: the place, the lap, the gadget. Nothing else, in the corners, on nothing: the road is what one looks at. */
+/** Over the race: the place and the gadget. The page says the lap, once. Nothing else, in the corners, on nothing: the road is what one looks at. */
 import { tied } from '../../core/words';
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
@@ -34,14 +34,13 @@ export function placeButtons(free: Area, buttons: Wheel['buttons'], left: boolea
   buttons.use.y = bottom - 130;
 }
 
-export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, lap: number, laps: number, count: number): void {
+export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, count: number): void {
   const rank = Math.min(count, kart.rank + 1);
   const size = 46;
   const color = rank === 1 ? hex(0xffe14a) : WHITE;
   say(r, `${rank}`, left, top + size * 0.5, size, color, 'left');
   const wide = r.measureText(`${rank}`, size, { weight: 'title' });
   say(r, texts.ordinal(rank), left + wide + 2, top + 13, 17, color, 'left');
-  say(r, texts.lap(lap, laps), left + 1, top + size + 9, 14, withAlpha(WHITE, 0.86), 'left');
 }
 
 /** A small mark on the road under the thumb, hardly there, that takes the colour of the slide. Nothing without a thumb. */
@@ -133,6 +132,23 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
     r.text(line, x + 0.6, y + 0.8, CREDIT.size, withAlpha(INK, 0.8), { align: 'center' });
     r.text(line, x, y, CREDIT.size, WHITE, { align: 'center' });
   });
+}
+
+/** The race in a few flat shapes, for the pictures of the catalogue that have no depth: `cover` in index.ts. */
+export function drawFlat(r: Renderer): void {
+  const [navy, light, pale] = [hex(0x1b2140), hex(0x37e0ff), hex(0xeef1fa)];
+  r.clear(hex(0x3b1270));
+  r.poly([128, 240, 208, 240, 408, 640, -72, 640], hex(0x1d0f38));
+  for (const side of [-1, 1]) r.line(168 + side * 40, 240, 168 + side * 240, 640, 6, side < 0 ? light : CORAL);
+  for (const side of [-1, 1]) {
+    r.rect(168 + side * 92 - 26, 400, 52, 84, hex(0x14111f), { radius: 16 });
+    r.poly([168 + side * 14, 276, 168 + side * 42, 284, 168 + side * 38, 236], navy);
+  }
+  r.rect(100, 370, 136, 84, pale, { radius: 18 });
+  r.circle(168, 316, 46, pale);
+  r.rect(130, 306, 76, 18, light, { radius: 9 });
+  r.rect(72, 356, 192, 20, pale, { radius: 6 });
+  for (const side of [-1, 1]) r.rect(168 + side * 48 - 18, 432, 36, 12, light, { radius: 4 });
 }
 
 /** Over the podium: the place, large, and the time. */
