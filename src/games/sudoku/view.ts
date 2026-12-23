@@ -4,6 +4,7 @@
  * equal symbols, cross beside a repeated one, bold (or filled) for the starting symbols.
  */
 import type { Renderer } from '../../core/contract';
+import { tied } from '../../core/words';
 import { mix } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import type { State } from './game';
@@ -42,7 +43,7 @@ function readable(color: Color, fill: Color, text: Color): Color {
 /** Lines of a text. A lone punctuation mark stays with the word before it. */
 export function wrap(r: Pick<Renderer, 'measureText'>, text: string, size: number, width: number): string[] {
   const lines: string[] = [];
-  for (const word of text.replace(/ (?=[:?!;»])/g, '\u00a0').split(' ')) {
+  for (const word of tied(text).split(' ')) {
     const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
     if (lines.length && r.measureText(longer, size) <= width) lines[lines.length - 1] = longer;
     else lines.push(word);

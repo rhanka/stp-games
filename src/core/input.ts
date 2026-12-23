@@ -1,4 +1,5 @@
 import type { Action, InputEvent, ViewEvent, ViewKey } from './contract';
+import { inputKind } from './words';
 
 /** Physical keys, so that Z, Q, S, D works on an AZERTY keyboard. */
 const KEYS: Readonly<Record<string, Action>> = {
@@ -13,6 +14,18 @@ const KEYS: Readonly<Record<string, Action>> = {
 /** Without Shift. With it, the four directions turn the view. */
 /** Only for a game whose view turns. */
 export const VIEW_KEYS: Readonly<Record<string, ViewKey>> = { Home: 'base', KeyV: 'switch' };
+
+/** Follows what the player uses, on every page. A key counts when it can play or go through the page: the keyboard that a phone shows has none of them. */
+export function followInput(target: Pick<Window, 'addEventListener'> = window) {
+  target.addEventListener('pointerdown', ({ pointerType }) => {
+    inputKind.value = pointerType === 'mouse' ? 'mouse' : 'touch';
+  }, { capture: true });
+  target.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.matches('input:not([type="radio"], [type="checkbox"]), textarea')) return;
+    if (event.code === 'Tab' || KEYS[event.code]) inputKind.value = 'keys';
+  }, { capture: true });
+}
 
 type Direction = Extract<InputEvent, { type: 'swipe' }>['direction'];
 

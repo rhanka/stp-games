@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { planMove } from './ai';
@@ -48,16 +49,17 @@ export function cellCenter(index: number): { x: number; y: number } {
   };
 }
 
-const meta = {
+const meta: GameMeta = {
   id: 'reversi',
   title: 'Reversi',
-  summary: "Placez vos disques, retournez ceux de l'adversaire et terminez avec le plus de disques.",
+  summary: "Place tes disques, retourne ceux de l'adversaire et termine avec le plus de disques.",
   learning: "Anticipation spatiale : prévoir les lignes, les coins et la mobilité de l'adversaire.",
   rules: [
     "Chaque joueur place un disque sur une case vide qui retourne au moins un disque adverse.",
     "Les disques sont retournés en ligne droite : horizontale, verticale ou diagonale.",
     "Si un joueur n'a aucun coup possible, il passe son tour.",
     "La partie se termine quand les deux joueurs sont bloqués : le plus de disques l'emporte.",
+    ['', 'Au clavier : flèches pour viser, Entrée pour jouer, X pour aller au coup légal suivant.'],
   ],
   players: '1-2' as const,
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
@@ -153,7 +155,7 @@ function drawDisc(
 }
 
 class ReversiGame implements GameInstance {
-  readonly status = signal('À vous de jouer.');
+  readonly status = signal('À toi de jouer.');
   readonly score = signal<number | null>(2);
   readonly outcome = signal<Outcome | null>(null);
 
@@ -211,7 +213,7 @@ class ReversiGame implements GameInstance {
 
   private playerLabel(player: Player): string {
     if (!this.versusComputer) return `Joueur ${player + 1}`;
-    return player === 0 ? 'Vous' : 'Ordinateur';
+    return player === 0 ? 'Toi' : 'Ordinateur';
   }
 
   private discLabel(player: Player): string {
@@ -223,12 +225,12 @@ class ReversiGame implements GameInstance {
     if (!this.versusComputer) {
       return `Au tour du Joueur ${player + 1} · ${this.discLabel(player).toLowerCase()}.`;
     }
-    return player === 0 ? 'À vous de jouer.' : "L'ordinateur réfléchit...";
+    return player === 0 ? 'À toi de jouer.' : "L'ordinateur réfléchit...";
   }
 
   private passStatus(passer: Player): string {
     if (!this.versusComputer) return `Joueur ${passer + 1} passe : aucun coup.`;
-    return passer === 0 ? 'Vous passez : aucun coup.' : 'Ordinateur passe : aucun coup.';
+    return passer === 0 ? 'Tu passes : aucun coup.' : 'Ordinateur passe : aucun coup.';
   }
 
   private flipStatus(mover: Player, count: number): string {
@@ -633,14 +635,14 @@ class ReversiGame implements GameInstance {
     }
 
     const hintsY = BOARD_TOP + BOARD_SIZE + 20;
-    r.text('Touchez une case marquée pour jouer.', VIEW_WIDTH / 2, hintsY, 13, theme.textMuted, {
-      align: 'center',
-    });
-    r.text('Flèches + Entrée · X : coup légal suivant.', VIEW_WIDTH / 2, hintsY + 21, 13, theme.textMuted, {
+    r.text(worded(HELP), VIEW_WIDTH / 2, hintsY, 13, theme.textMuted, {
       align: 'center',
     });
   }
 }
+
+/** Under the board. */
+const HELP: Words = ['Touche une case marquée pour jouer.', 'Flèches + Entrée · X : coup légal suivant.'];
 
 const gameModule: GameModule = {
   meta,

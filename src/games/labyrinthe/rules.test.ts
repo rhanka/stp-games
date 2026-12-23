@@ -988,7 +988,7 @@ describe('texts', () => {
     expect(Object.keys(en.mothNames).sort()).toEqual(Object.keys(fr.mothNames).sort());
     for (const texts of [fr, en]) {
       const statuses = [
-        texts.ready,
+        ...texts.ready,
         texts.lightsLeft(0),
         texts.lightsLeft(1),
         texts.lightsLeft(220),

@@ -30,7 +30,7 @@ const meta: GameMeta = {
     'Retourne deux cartes à la fois pour trouver les paires identiques.',
     'Si les cartes sont identiques, tu gagnes la paire et tu rejoues.',
     "Sinon, les cartes se retournent ; à deux joueurs, c'est au tour de l'autre joueur.",
-    'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.',
+    ['', 'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.'],
   ],
   players: '1-2',
   view: VIEW,

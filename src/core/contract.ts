@@ -4,8 +4,9 @@ import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import type { Category } from './categories';
 import type { Energy } from './energy';
+import type { Words } from './words';
 
-export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Words };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 /** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
@@ -28,7 +29,7 @@ export interface GameMeta {
   title: string;                    // French UI title, original name
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
@@ -45,7 +46,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
-  keys?: string;                    // the same gesture with the keyboard, same limits, shown on wide screens
+  keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units
   action?: string;                  // completes the step when the game reports it with `ctx.did`
