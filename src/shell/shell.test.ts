@@ -39,6 +39,7 @@ it('writes the message in the room that the board leaves to it: two lines, and t
   const [, edge] = /padding-bottom: ([.\d]+)rem;/.exec(block('.stage .stage-message'))!;
   expect(16 * (2 * Number(padding) + 2 * Number(line) + Number(edge))).toBeLessThanOrEqual(TOAST);
   expect(block('.g-toast .g-more')).toContain(`/${line}rem `); // the help has the same lines
+  expect(game).not.toMatch(/\.g-toast[^{}]*\{[^}]*display: inline;/); // each on its own line, never in one run of text
   // A short one, in the writing of the theme.
   const [, tall] = /min-height: ([.\d]+)rem;/.exec(/\n\.g-toast \{([^}]*)\}/.exec(game)![1])!;
   expect(16 * (Number(tall) + Number(edge))).toBeLessThanOrEqual(TOAST);
@@ -92,4 +93,13 @@ it('lets the touches through all that is not a button, to a canvas that covers t
 it('moves nothing when the player asks for calm', () => {
   const [still] = css.split('@media (prefers-reduced-motion: no-preference)');
   expect(still).not.toMatch(/(^|\s)(animation|transition)(-[a-z]+)?:/);
+});
+
+it('brings the message of a round from above: under it lies what the game draws at the top of its box', () => {
+  expect(css).toMatch(/\n {2}\.stage-message \.g-toast \{\n {4}animation-name: message-come;/);
+  // At the top of the stage, for two thumbs, it has the gap under the bar and no more.
+  const [, fall] = /--g-fall: -([.\d]+)rem;/.exec(css.slice(css.indexOf('.stage-hands .stage-message {')))!;
+  const [, gap] = /gap: ([.\d]+)rem;/.exec(css.slice(css.indexOf('.play-body {')))!;
+  expect(Number(fall)).toBeLessThanOrEqual(Number(gap));
+  expect(/@keyframes message-come \{\n {2}from \{([^}]*)\}/.exec(css)![1]).toMatch(/translate: 0 var\(--g-fall, -[\d.]+rem\);/);
 });

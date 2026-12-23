@@ -217,6 +217,7 @@ button.g-capsule {
 
 /* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
 .stage-hands .stage-message {
+  --g-fall: -.5rem; /* the bar is right above it: a longer way would pass over the capsule */
   align-content: start;
 }
 
@@ -258,11 +259,6 @@ button.g-capsule {
 .g-toast .g-more {
   color: var(--st-semantic-game-ivory-textSoft);
   font: 400 .9375rem/1.125rem var(--st-font-sans);
-}
-
-/* The sentence, then its help, in one run of text: it takes no third line. */
-.g-toast > p:not(:only-child) {
-  display: inline;
 }
 
 /* 4. The buttons of a view that turns. Every place stays reserved, so that nothing moves when one comes or goes. */
@@ -644,6 +640,11 @@ button.g-capsule {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The box is right under the message: coming from below, it would pass over what the game draws at its top. */
+  .stage-message .g-toast {
+    animation-name: message-come;
+  }
+
   .g-sheet {
     animation: g-come .45s var(--st-semantic-game-motion-easing) backwards;
   }
@@ -658,6 +659,13 @@ button.g-capsule {
 
   .view-controls .view-base {
     transition: opacity 160ms, visibility 160ms;
+  }
+}
+
+@keyframes message-come {
+  from {
+    opacity: 0;
+    translate: 0 var(--g-fall, -1.625rem);
   }
 }
 

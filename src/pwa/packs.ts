@@ -132,20 +132,30 @@ export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures-[^/]*\.js$/;
 
+/** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
+export function findSound(bundle: Bundle): string[] {
+  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+  if (!start) return [];
+  const core = findCore(bundle);
+  if (core.has(start)) throw new Error(`The page loads the audio engine, in ${start}`);
+  return [...reach(bundle, [start], true, core)];
+}
+
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const ofGames = new Set([...packs.values()].flat());
-  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
+  const others = new Set([...packs.values(), findSound(bundle)].flat());
+  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
 }
 
 const KB = 1000;
 /**
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
- * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. `part` is what one choice of a game adds to it.
+ * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. `sound` is the audio engine with all its music, apart
+ * too. `part` is what one choice of a game adds to it.
  */
-export const LIMITS = { core: 130 * KB, scene: 20 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, scene: 20 * KB, sound: 14 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -176,7 +186,7 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>) =>
  */
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
-  scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(),
+  scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -193,7 +203,7 @@ export function checkBudgets(
   }));
   const all = [...lists.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), line('pictures', sum(later))];
+  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), line('sound', sum(sound), LIMITS.sound), line('pictures', sum(later))];
   const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
   if (images.length > 0) {
     // A device shows one light at a time, but keeps both.

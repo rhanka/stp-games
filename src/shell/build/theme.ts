@@ -78,5 +78,7 @@ export function themeFromCss(css: string, dark: boolean): Theme {
     ],
     vivid: vividOf(dark),
     fontFamily: 'sans-serif',
+    titleFamily: 'serif',
+    labelFamily: 'sans-serif',
   };
 }

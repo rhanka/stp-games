@@ -6,7 +6,7 @@ import { MESSAGE_ID } from './components';
 import { EndPanel } from './EndPanel';
 import { GameCanvas } from './GameCanvas';
 import { RoundNotice } from './learning/MinutesText';
-import { createRoundMessage, type RoundMessage } from './message';
+import { createRoundMessage, type RoundMessage, toldBy } from './message';
 import { expireNews, viewNews } from './openView';
 import { PausePanel } from './PausePanel';
 import type { RoundRules } from './roundPolicy';
@@ -40,6 +40,8 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
     const pauseWhenHidden = () => {
       if (document.hidden) session.pause();
     };
+    // The page can also be frozen or left without having been told hidden before.
+    const { pause } = session;
     const toggle = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code !== 'Escape' && event.code !== 'KeyP') return;
@@ -50,9 +52,13 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
       else session.resume();
     };
     document.addEventListener('visibilitychange', pauseWhenHidden);
+    document.addEventListener('freeze', pause);
+    window.addEventListener('pagehide', pause);
     window.addEventListener('keydown', toggle);
     return () => {
       document.removeEventListener('visibilitychange', pauseWhenHidden);
+      document.removeEventListener('freeze', pause);
+      window.removeEventListener('pagehide', pause);
       window.removeEventListener('keydown', toggle);
     };
   }, [session]);
@@ -110,10 +116,7 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
   const message = useMemo(() => createRoundMessage(busy), [game]);
   useEffect(() => message.stop, [message]);
   useEffect(() => message.hold(held), [message, held]);
-  const { status, hint, turn, chapter } = game;
-  // The capsule already says the step of the round.
-  const said = chapter && status.value.startsWith(chapter.value.name) ? '' : status.value;
-  const told = { status: said, hint: hint?.value ?? '', turn: turn?.value };
+  const told = toldBy(game);
   useEffect(() => message.tell(told), [message, told.status, told.hint, told.turn]);
   return message;
 }
@@ -121,14 +124,14 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
 /** Letters that one line of the toast holds on the narrowest phone, in the writing of the theme. */
 const ONE_LINE = 30;
 
-/** The message of the moment. A long one is written smaller, on two lines. The status says the same to the screen readers. */
+/** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. The status says the same to the screen readers. */
 function Toast({ message }: { message: RoundMessage }) {
   const told = message.shown.value;
   if (!told) return null;
   const { status, hint } = told;
   return (
     <div class={hint || status.length > ONE_LINE ? 'g-toast g-long' : 'g-toast'} aria-hidden="true">
-      {status && <p>{status}</p>}{hint && status && ' '}
+      {status && <p>{status}</p>}
       {hint && <p class="g-more">{hint}</p>}
     </div>
   );

@@ -33,7 +33,7 @@ function untilRest({ game, world }: ReturnType<typeof open>, action: Action): nu
   press(game, action);
   let steps = 0;
   for (; !game.atRest!(); steps++) {
-    expect(steps).toBeLessThan(120);
+    expect(steps).toBeLessThan(900);
     game.update(STEP);
   }
   expect(world.hog.hop).toBeNull();
@@ -60,6 +60,13 @@ it('never cuts a slide on ice', () => {
   const round = open(meadow({ ice: true }));
   expect(untilRest(round, 'right')).toBeGreaterThanOrEqual(rules.SLIDE_TIME - 1e-6);
   expect(round.world.hog.x).toBe(6);
+});
+
+it('never cuts a flight under a kite', () => {
+  const round = open(meadow({ gift: { kind: 'kite', column: 4 } }));
+  expect(untilRest(round, 'up')).toBeGreaterThanOrEqual(rules.HOP_TIME + rules.FLIGHT.least - 1e-6);
+  expect(round.world.tally.flights).toBe(1);
+  expect(round.world.hog.row).toBeGreaterThanOrEqual(1 + rules.FLIGHT.rows);
 });
 
 const wide = { at: 7, size: 6, cargo: 0 } as const; // centred on column 4

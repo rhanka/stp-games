@@ -6,10 +6,11 @@ import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
-import { CHOOSE, inside, padAt, VIEW } from './layout';
+import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -69,6 +70,7 @@ function create(ctx: GameContext): GameInstance {
   const wake = () => trail;
   const record = progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -83,6 +85,7 @@ function create(ctx: GameContext): GameInstance {
 
   const describe = (): string => {
     if (chooser) return chooser.status;
+    if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
@@ -95,7 +98,7 @@ function create(ctx: GameContext): GameInstance {
   const tellChapter = () => {
     const { outline } = world;
     const at = chapterAt(outline, world.hog.row);
-    if (at === told || news > 0) return;
+    if (at === told || news > 0 || world.flight) return;
     told = at;
     const { idea, also } = outline.chapters[at];
     help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
@@ -105,6 +108,9 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(describe());
   const help = signal<Words>(chooser ? texts.chooseHint : texts.hint);
   const hint = computed(() => worded(help.value));
+  /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
+  const onCard = () => chooser !== null && chooser.page !== 'house';
+  const written = signal(onCard());
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -118,6 +124,8 @@ function create(ctx: GameContext): GameInstance {
   let fresh = false;
   /** Seconds left for the help about what has just been won. */
   let news = 0;
+  /** The help has told of the kite that carries the hero. */
+  let aloft = false;
   /** What is already written on the device. */
   const kept: { lanterns: number; prints: number; feats: Feats } = { lanterns: 0, prints: 0, feats: { ...counter.feats } };
   const opened: string[] = [];
@@ -155,7 +163,7 @@ function create(ctx: GameContext): GameInstance {
       score: world.best,
       message: texts.outcome({
         splash: world.end?.cause === 'water',
-        rows: world.best,
+        moved: world.best > 0,
         lanterns: world.tally.lanterns,
         record: record > 0 && world.best > record ? words.record : null,
         opened,
@@ -172,6 +180,7 @@ function create(ctx: GameContext): GameInstance {
     ({ hero, hat, trail } = current);
     help.value = chooser?.hint ?? texts.hint;
     status.value = describe();
+    written.value = onCard();
   }
 
   /** What the player answers in the camp: true to play. */
@@ -182,6 +191,7 @@ function create(ctx: GameContext): GameInstance {
     }
     status.value = describe();
     help.value = chooser!.hint;
+    written.value = onCard();
   }
 
   function hop(direction: Direction): void {
@@ -195,6 +205,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
+    ctx.sound?.('tap');
     status.value = texts.blocked;
   }
 
@@ -232,6 +243,7 @@ function create(ctx: GameContext): GameInstance {
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
         else if (canChoose() && inside(CHOOSE, x, y)) choose(true);
+        else if (world.flight) hop(x < (world.flight.aim + 0.5) * CELL ? 'left' : 'right');
         else hop('up');
       } else if (chooser) {
         // The shelf follows the finger: a slide to the left brings the next one.
@@ -252,6 +264,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
+    listen();
     stage.update(dt);
     news = Math.max(0, news - dt);
     const counted = counter.observe(world, dt);
@@ -260,7 +273,13 @@ function create(ctx: GameContext): GameInstance {
     if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
-    camera += (world.hog.row - camera) * (1 - Math.exp(-6 * dt));
+    // From what is seen, not from the moment of the start: the name of a chapter never stays under a kite.
+    if (world.flight && !aloft) {
+      help.value = texts.kite;
+      news = NEWS_TIME;
+    }
+    aloft = world.flight !== null;
+    camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = world.best;
@@ -275,10 +294,13 @@ function create(ctx: GameContext): GameInstance {
     score: computed(() => best.value),
     outcome,
     hint,
+    written,
+    tension: computed(() => Math.min(1, best.value / 80)),
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
-    atRest: () => !fresh && !gesture && !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
+    // Under a kite, the row below the hero can be one.
+    atRest: () => !fresh && !gesture && !world.end && !world.flight && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (chooser) {
@@ -286,7 +308,7 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       if (solid) solid.drawOver(r, pressed);
-      else flat!.draw(r, r.reducedMotion ? world.hog.row : camera, pressed);
+      else flat!.draw(r, r.reducedMotion ? world.flight?.row ?? world.hog.row : camera, pressed);
       if (canChoose()) drawChooseButton(r, texts);
     },
     render3d: solid ? (r3) => (chooser ? chooser.draw3d(r3) : solid.draw(r3)) : undefined,
