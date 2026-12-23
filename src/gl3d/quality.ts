@@ -1,8 +1,10 @@
 /** How much light a device can afford, chosen by the time that its frames really take. */
 
-export type Level = 'high' | 'medium' | 'low';
+export type Level = 'high' | 'medium' | 'low' | 'plain';
 
 export interface Quality {
+  /** Whether the shaders of the lights and of the materials are used. Without them, each shape has its plain colour under a soft light. */
+  lit: boolean;
   /** Comparisons with the shadow map; 0: no map, soft discs instead. */
   taps: 0 | 4 | 8;
   /** Looks at the height map. */
@@ -15,11 +17,14 @@ export interface Quality {
 }
 
 export const QUALITIES: Readonly<Record<Level, Quality>> = {
-  high: { taps: 8, reads: 2, fine: true, window: true, pixelRatio: 2 },
-  medium: { taps: 4, reads: 1, fine: true, window: true, pixelRatio: 1.5 },
-  low: { taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
+  high: { lit: true, taps: 8, reads: 2, fine: true, window: true, pixelRatio: 2 },
+  medium: { lit: true, taps: 4, reads: 1, fine: true, window: true, pixelRatio: 1.5 },
+  low: { lit: true, taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
+  /** For a device without a graphics card, where every lit pixel is worked out by the processor. */
+  plain: { lit: false, taps: 0, reads: 0, fine: false, window: false, pixelRatio: 1.25 },
 };
-const LEVELS: readonly Level[] = ['low', 'medium', 'high'];
+/** From the lightest to the richest. */
+const LEVELS: readonly Level[] = ['plain', 'low', 'medium', 'high'];
 
 /** Pixels of the canvas, at most. */
 const MOST_PIXELS = 1_100_000;
@@ -39,8 +44,13 @@ const TRIAL = 30;
 const TRIAL_LIMIT = 19;
 const SLOW = 20;
 const SLOW_FRAMES = 45;
-/** Longer than this, the game was not running: a pause, another tab. */
+/** Both limits of the last level with lights: a phone that shows 30 images per second keeps them. */
+const SLOW_WITHOUT = 40;
+/** One frame longer than this is a pause, another tab or a hitch. Several in a row are a device far too slow, which must not wait for an average. */
 const GAP = 100;
+/** Milliseconds of such frames in a row that are enough to go down, and what one of them counts at most: so there are always two or more. */
+const STRUGGLE = 500;
+const MOST_OF_ONE = STRUGGLE / 2;
 /** The average of a round that leaves room for more. */
 const FAST = 17.5;
 /** Frames that make an average worth keeping. */
@@ -74,10 +84,10 @@ const LIGHT_WORK = 14;
 
 /**
  * What a frame cost: the time since the last one, or the time of its `work` when the device had finished long before and only waited.
- * Without a measure of the work, a long wait counts as slow.
+ * After a pause too, only the work counts. Without a measure of it, a long wait counts as slow.
  */
 export const costOf = (interval: number, work: number | undefined): number =>
-  work !== undefined && work <= LIGHT_WORK && work < interval ? work : interval;
+  work !== undefined && (work <= LIGHT_WORK || interval > GAP) && work < interval ? work : interval;
 
 /** Milliseconds between two looks at a frame that the graphics card draws. */
 const LOOK_EVERY = 3;
@@ -144,6 +154,7 @@ export class QualityMeter {
   private seen = 0;
   private sum = 0;
   private slow = 0;
+  private struggle = 0;
   private total = 0;
   private frames = 0;
 
@@ -166,20 +177,31 @@ export class QualityMeter {
    * when the level has just gone down.
    */
   add(interval: number, work?: number): boolean {
-    if (!(interval > 0) || interval > GAP) return false;
+    if (!(interval > 0)) return false;
     const milliseconds = costOf(interval, work);
+    if (milliseconds > GAP) {
+      this.struggle += Math.min(milliseconds, MOST_OF_ONE);
+      // Each level costs about half of the one above: at once to the one that can do, instead of one slow trial after the other.
+      return this.struggle >= STRUGGLE && this.lower(milliseconds >= MOST_OF_ONE ? LEVELS.length : 2);
+    }
+    this.struggle = 0;
+    const last = this.level === 'low';
     this.seen++;
     if (this.seen <= WARM_UP) return false;
     this.total += milliseconds;
     this.frames++;
-    this.slow = milliseconds > SLOW ? this.slow + 1 : 0;
+    this.slow = milliseconds > (last ? SLOW_WITHOUT : SLOW) ? this.slow + 1 : 0;
     if (this.seen <= WARM_UP + TRIAL) this.sum += milliseconds;
-    const failed = this.seen === WARM_UP + TRIAL && this.sum / TRIAL > TRIAL_LIMIT;
-    if (!failed && this.slow < SLOW_FRAMES) return false;
-    const lower = LEVELS[LEVELS.indexOf(this.level) - 1];
-    this.slow = 0;
-    if (lower === undefined) return false;
-    Object.assign(this.kept, { level: lower, since: this.now(), last: null });
+    const failed = this.seen === WARM_UP + TRIAL && this.sum / TRIAL > (last ? SLOW_WITHOUT : TRIAL_LIMIT);
+    return (failed || this.slow >= SLOW_FRAMES) && this.lower(1);
+  }
+
+  /** Goes down by some levels, as far as there are any. Returns false at the lowest one. */
+  private lower(steps: number): boolean {
+    const at = LEVELS.indexOf(this.level);
+    this.slow = this.struggle = 0;
+    if (at === 0) return false;
+    Object.assign(this.kept, { level: LEVELS[Math.max(0, at - steps)], since: this.now(), last: null });
     this.seen = this.sum = this.total = this.frames = 0;
     this.save();
     return true;

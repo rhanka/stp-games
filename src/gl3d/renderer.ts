@@ -243,12 +243,16 @@ export class SceneRenderer {
     return mould;
   }
 
-  /** The lights at the level of the device, else the simple rendering. Throws when the device refuses both. */
+  /** The lights at the level of the device, else the simple rendering: when the level or a failure asks for it. Throws when the device refuses both. */
   private setupSolid() {
     const { gl, quality } = this;
     this.failure = undefined;
     this.backdrop = null;
     this.maps = null;
+    if (!quality.lit) {
+      this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
+      return;
+    }
     let solid: Program | null = null;
     let backdrop: Program | null = null;
     try {

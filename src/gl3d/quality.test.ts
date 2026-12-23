@@ -34,7 +34,44 @@ it('goes down one level after a slow start, tries again, and keeps the level for
   expect(phone.open().level).toBe('medium');
   expect(run(meter, 1000, 33)).toBe(1);
   expect(meter.level).toBe('low');
+  expect(run(meter, 1000, 33)).toBe(0); // 30 images per second are worth the lights
+  expect(run(meter, 1000, 50)).toBe(1);
+  expect(meter.level).toBe('plain');
   expect(run(meter, 1000, 50)).toBe(0); // nothing lower
+  expect(run(meter, 1000, 500)).toBe(0);
+});
+
+describe('a device far too slow, such as a computer that draws without a graphics card', () => {
+  it('goes to the lightest level before its third frame, once, and starts there the next time', () => {
+    const computer = device();
+    const meter = computer.open();
+    expect(meter.add(2000)).toBe(false);
+    expect(meter.add(2000)).toBe(true);
+    expect(meter.level).toBe('plain');
+    expect(run(meter, 50, 300)).toBe(0);
+    expect(computer.open().level).toBe('plain');
+  });
+
+  it('goes down by two levels when its frames are only long', () => {
+    const meter = device().open();
+    expect(run(meter, 4, 120)).toBe(0);
+    expect(meter.add(120)).toBe(true);
+    expect(meter.level).toBe('low');
+  });
+
+  it('is not a good one that builds its shaders during its first frame, or that stumbles now and then', () => {
+    const meter = device().open();
+    expect(meter.add(900)).toBe(false);
+    for (let i = 0; i < 300; i++) expect(meter.add(i % 10 < 2 ? 110 : 12)).toBe(false);
+    expect(meter.level).toBe('high');
+  });
+
+  it('is not one that comes back from pauses: its work was short', () => {
+    const meter = device().open();
+    for (let i = 0; i < 20; i++) expect(meter.add(3000, 16)).toBe(false);
+    expect(meter.level).toBe('high');
+    expect(meter.add(3000, 2500) || meter.add(3000, 2500)).toBe(true);
+  });
 });
 
 it('ignores the first frames and the pauses', () => {

@@ -186,9 +186,10 @@ input(event) {
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
   goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
   buttons there. A pointer can come from outside the view: test the bounds.
-- Quality: three levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
-  page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The lowest one has no real shadows, no corners
-  and fewer pixels; it keeps the colours, the light and the backdrop. A game does nothing for it.
+- Quality: four levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
+  page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
+  and fewer pixels; it keeps the colours, the light and the backdrop. The last one, for frames still longer than 40 ms, has the plain colours of the shapes
+  under a soft light. Frames longer than 100 ms in a row go straight down, after half a second of them. A game does nothing for any of this.
 - A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing
   in it moves for nothing.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
