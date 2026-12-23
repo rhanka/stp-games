@@ -1,4 +1,5 @@
 /** The buttons of a canvas: the pieces of ivory and of brass that the page lays around the board, drawn in 2D. The same one takes a move back in every game. */
+import { spoken } from '../core/i18n';
 import { mix, withAlpha } from './color';
 import { roundOf } from './options';
 import type { Color, Renderer, Theme } from './types';
@@ -68,7 +69,7 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
 }
 
 /** The arrow and the word of the button that takes a move back, for a size of the word. */
-const UNDO = 'Annuler';
+const UNDO = spoken({ fr: 'Annuler', en: 'Undo' });
 const ARROW = 12 / 14;
 const AFTER = 7 / 14;
 const BOLD = { weight: 'bold' } as const;

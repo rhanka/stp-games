@@ -22,11 +22,10 @@ import {
   createRun,
   rowOf,
 } from './rules';
-import { fr } from './texts';
+import { texts as T } from './texts';
 import { createPalette, drawBoard, drawButtons, drawHud, type DisplayFruit, type Palette } from './view';
 import { createView3d, type View3D } from './view3d';
 
-const T = fr;
 const SWAP_TIME = 0.16;
 const POP_TIME = 0.2;
 const FALL_TIME = 0.26;
@@ -49,21 +48,10 @@ type PendingInput =
 
 const meta: GameMeta = {
   id: 'verger',
-  title: fr.title,
-  summary: 'Échange les fruits du verger, aligne-les pour les récolter et avance de niveau en niveau.',
-  learning: 'Repérer des alignements, anticiper les chutes et prévoir les effets des fruits spéciaux.',
-  rules: [
-    'Touche un fruit, puis un voisin pour les échanger, ou glisse depuis un fruit vers son voisin.',
-    'Aligne trois fruits pareils ou plus : ils sont récoltés, les autres tombent.',
-    'Quatre en ligne laissent un fruit fléché qui emporte sa ligne ou sa colonne.',
-    'Cinq en ligne laissent une corbeille qui récolte tout un genre de fruit.',
-    'Échanger deux fruits spéciaux les combine : à découvrir !',
-    'Les caisses se brisent quand le fruit dedans est récolté : libère-les toutes pour finir le niveau.',
-    ...fr.rulesOrder,
-    ...fr.rulesRipe,
-    'Chaque niveau a un but affiché en haut et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
-    ['', 'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.'],
-  ],
+  title: T.title,
+  summary: T.summary,
+  learning: T.learning,
+  rules: [...T.rulesFruit, ...T.rulesOrder, ...T.rulesRipe, ...T.rulesEnd],
   players: 1,
   hands: 'one',
   view: VIEW,
@@ -73,16 +61,16 @@ const meta: GameMeta = {
   options: [
     {
       id: 'mode',
-      label: 'Mode',
+      label: T.mode,
       choices: [
-        { value: 'aventure', label: 'Aventure' },
-        { value: 'libre', label: 'Mode libre' },
+        { value: 'aventure', label: T.modes.aventure },
+        { value: 'libre', label: T.modes.libre },
       ],
       default: 'aventure',
     },
     {
       id: 'vue',
-      label: 'Vue',
+      label: T.view,
       choices: [
         { value: '2d', label: '2D' },
         { value: '3d', label: '3D' },
@@ -91,7 +79,7 @@ const meta: GameMeta = {
     },
     {
       id: 'niveau',
-      label: 'Niveau de départ',
+      label: T.firstLevel,
       choices: LEVELS.map((level) => ({ value: String(level.id), label: T.levelLabel(level.id, level.name) })),
       default: '1',
       when: { option: 'mode', value: 'aventure' },

@@ -2,7 +2,12 @@
  * The motions of section 7.4 of docs/PINBALL.md, one pure function for each kind: from the seconds since the event to a pose. They start with the
  * event, in the same frame, and are over by themselves. A view with reduced motion never calls them with less than `ENDED`.
  */
+import type { TableView } from './scenes/types';
+
 export const ENDED = 1e9;
+/** Seconds since the step `n` of a story was done, or -1. */
+export const since = (view: Pick<TableView, 'told' | 'step' | 'since'>, n: number) =>
+  (view.told >= 0 ? (n === 3 ? view.told : ENDED) : view.step > n ? (view.step === n + 1 ? view.since : ENDED) : -1);
 const RAD = Math.PI / 180;
 
 /** Seconds. */

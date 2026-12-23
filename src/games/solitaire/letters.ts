@@ -1,6 +1,6 @@
 /**
  * Outlines of the ranks, for the cards of the 3D view: Gabarito 700, SIL Open Font License 1.1 (docs/design/fonts).
- * Made by: node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "A2345678910VDR"
+ * Made by: node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "A2345678910VDRJQK"
  */
 export const LETTERS: Readonly<Record<string, string>> = {
   A: '`+;?uMua;T;PF;F7; MQFg?Q',
@@ -17,4 +17,7 @@ export const LETTERS: Readonly<Record<string, string>> = {
   V: '_>;+u7uEKSuauL;',
   D: 'a/;/uCuKtRrXn]h`aaX`O]HXBR>K<C; ;GBGKIQNSRSXS^QbKhBi;i',
   R: 'Z/;/uDuJuOsSpWlYgZaY[WVPOZ;M;DL;L;; ;XCXGYJZL^MaLeJgGiCi;i',
+  J: 'V@FEHGMGuSuSNQCO?K<F:@:::5<1?/C,M,P9P9M9J;H',
+  Q: 'gX7U<I:=<4B.L,X.d4n=tIvUt_nfdhXfL_Be7 8X:N@HIFNGFTSTWMXNZXXbRhIj@h:b',
+  K: '^/;/u;u;^Ou`uEX`;O;;Q;;',
 };

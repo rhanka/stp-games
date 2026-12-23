@@ -43,7 +43,7 @@ while the step shows, or null while 2D is shown. A test checks that it holds the
 5. *Budget.* The fullest position of the game stays under the triangles and draw calls of the brief.
 6. `render` never calls `clear` in 3D; light and dark themes both draw.
 
-**Pictures.** "Image", in the settings of a game in 3D and in the sheet of the pause, has three choices, kept on the device for this game alone (`stp-games.image.<game>`):
+**Pictures.** "Image", in the settings of a game in 3D and in the sheet of the pause, has three choices, kept on the device for this game alone (`stp-games.image.<game>`), and called "Pictures", Auto, Beautiful and Smooth in English:
 Auto measures the device, Belle stays on `high`, Fluide stays on `low` or under it. `?debug=images` in the address counts what is really drawn:
 [ERGONOMICS.md](ERGONOMICS.md).
 

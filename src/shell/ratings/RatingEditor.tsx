@@ -64,9 +64,9 @@ export function RatingEditor({ initial, takeFocus = false, onSave, onCancel }: R
           value={comment}
           onInput={(event) => setComment(event.currentTarget.value)}
         />
-        <p class="rating-counter" id={`${id}-counter`}>{texts.counter(comment.length)}</p>
+        <p class="rating-counter" id={`${id}-counter`}>{texts.counter(comment.length, MAX_COMMENT)}</p>
         {/* The counter is not announced at each key, only its end. */}
-        <p class="visually-hidden" role="status">{comment.length >= MAX_COMMENT && texts.full}</p>
+        <p class="visually-hidden" role="status">{comment.length >= MAX_COMMENT && texts.full(MAX_COMMENT)}</p>
       </div>
       <p class="rating-privacy">{texts.privacy}</p>
       <div class="actions">

@@ -1,5 +1,6 @@
 /** Positions in logical units, shared by drawing and pointer input. */
 import { COLUMNS, ROWS } from './rules';
+import { texts } from './texts';
 
 export const VIEW = { width: 360, height: 508 };
 export const CELL = 30;
@@ -14,9 +15,9 @@ const BUTTON_GAP = 6;
 
 /** The instant drop sits at the far end, away from the turn button, to avoid dropping by mistake. */
 export const BUTTONS: readonly Button[] = (
-  [['left', 'Gauche'], ['right', 'Droite'], ['rotate', 'Tourner'], ['down', 'Bas'], ['drop', 'Poser']] as const
-).map(([id, label], i) => ({
-  id, label, x: 8 + i * (BUTTON_WIDTH + BUTTON_GAP), y: 438, width: BUTTON_WIDTH, height: 62,
+  ['left', 'right', 'rotate', 'down', 'drop'] as const
+).map((id, i) => ({
+  id, label: texts.buttons[id], x: 8 + i * (BUTTON_WIDTH + BUTTON_GAP), y: 438, width: BUTTON_WIDTH, height: 62,
 }));
 
 /**

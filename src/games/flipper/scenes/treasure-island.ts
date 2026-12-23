@@ -12,7 +12,7 @@ import { model, plainWalls } from '../cabinet';
 import {
   across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, palm, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
 } from '../kit';
-import { arch, ENDED, left, smooth, squash, tilt } from '../motion';
+import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
 import type { Scenery, TableView } from './types';
@@ -610,8 +610,6 @@ export function treasureIsland(world: World): Scenery {
     const ball = view.riding('crossing');
     return ball ? (ball.x + 2.6) / 4.3 : smooth(1 - view.age('crossing') / 4);
   };
-  /** Seconds since the step `n` was done, or -1. */
-  const since = (view: TableView, n: number) => (view.told >= 0 ? (n === 3 ? view.told : ENDED) : view.step > n ? (view.step === n + 1 ? view.since : ENDED) : -1);
 
   return {
     mood: SUNSET, lamps: [cave], trail: hex('ffa63a'), colors,

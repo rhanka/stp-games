@@ -1,5 +1,5 @@
-/** Every text of the ratings, in French and in English. The shell uses `fr` for now. texts.test.ts compares both. */
-import { MAX_COMMENT } from './store';
+/** Every text of the ratings, in French and in English. texts.test.ts compares both. */
+import { spoken } from '../../core/i18n';
 
 export const fr = {
   mine: 'Ma note',
@@ -17,8 +17,8 @@ export const fr = {
   missing: 'Choisis d’abord de 1 à 5 étoiles.',
   comment: 'Commentaire (facultatif)',
   personal: 'N’écris pas de nom, d’adresse ni d’autre information personnelle.',
-  counter: (count: number) => `${count} ${count < 2 ? 'caractère' : 'caractères'} sur ${MAX_COMMENT}`,
-  full: `Le commentaire a atteint la limite de ${MAX_COMMENT} caractères.`,
+  counter: (count: number, most: number) => `${count} ${count < 2 ? 'caractère' : 'caractères'} sur ${most}`,
+  full: (most: number) => `Le commentaire a atteint la limite de ${most} caractères.`,
   save: 'Enregistrer',
   cancel: 'Annuler',
   privacy:
@@ -54,8 +54,8 @@ export const en: Texts = {
   missing: 'First choose from 1 to 5 stars.',
   comment: 'Comment (optional)',
   personal: 'Do not write a name, an address or any other personal information.',
-  counter: (count) => `${count} of ${MAX_COMMENT} characters`,
-  full: `The comment has reached the limit of ${MAX_COMMENT} characters.`,
+  counter: (count, most) => `${count} of ${most} characters`,
+  full: (most) => `The comment has reached the limit of ${most} characters.`,
   save: 'Save',
   cancel: 'Cancel',
   privacy:
@@ -73,5 +73,4 @@ export const en: Texts = {
   notErasedHere: 'Your ratings are not erased here: delete each one on the page of its game.',
 };
 
-/** The language shown. */
-export const texts: Texts = fr;
+export const texts = spoken({ fr, en });

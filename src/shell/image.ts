@@ -42,8 +42,3 @@ export function imageOf(game: string): ImageStore {
   stores.set(game, known);
   return known;
 }
-
-/** Every text of this choice, in French and in English. The shell uses `fr` for now. image.test.ts compares both. */
-export const fr = { title: 'Image', auto: 'Auto', belle: 'Belle', fluide: 'Fluide' };
-export const en: typeof fr = { title: 'Pictures', auto: 'Auto', belle: 'Beautiful', fluide: 'Smooth' };
-export const texts = fr;

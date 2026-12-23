@@ -7,7 +7,7 @@ import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type M
 import {
   cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
 } from './layout';
-import { fr } from './texts';
+import { texts } from './texts';
 
 export const HEADING: Record<Dir, readonly [number, number]> = {
   up: [0, -1],
@@ -416,7 +416,7 @@ function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null): vo
 /** Wave, lives and bonus timer over the maze, in both views. */
 export function drawHud(r: Renderer, p: Palette, world: World): void {
   const { theme } = r;
-  r.text(fr.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
+  r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
     const cx = VIEW.width - 24 - i * 34;
     const alive = i < world.lives;

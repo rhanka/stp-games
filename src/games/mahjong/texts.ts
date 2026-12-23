@@ -1,7 +1,8 @@
 /**
- * Every sentence of the game, in French and in English. The game shows `fr` for now.
+ * Every sentence of the game, in French and in English.
  * A status fits on one line at 360 px: MAX_STATUS characters at most, with the longest name in it.
  */
+import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Button } from './board';
 import type { LayoutId } from './layouts';
@@ -104,7 +105,7 @@ export const fr: Texts = {
 
 export const en: Texts = {
   title: 'Twin Tiles',
-  summary: 'A mahjong solitaire: take the tiles away two by two until the table is empty.',
+  summary: 'Mahjong solitaire: take the tiles away two by two until the table is empty.',
   learning: 'Observe, compare drawings and foresee what each choice does to the rest.',
   rules: [
     'Touch two tiles with the same drawing to take them away.',
@@ -164,3 +165,5 @@ export function nameOf(texts: Texts, kind: Kind): string {
   const count = Number(digit) as Digit;
   return (family === 'galet' ? texts.pebbles : family === 'roseau' ? texts.reeds : texts.number)(count);
 }
+
+export const texts = spoken({ fr, en });

@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { language, locale } from '../core/i18n.ts';
 
 /** Reads `<commit> <seconds since the epoch>`, the time being the one of the commit. Null when it is unknown. */
 function parseVersion(text: string | undefined): { commit: string; time: number } | null {
@@ -22,7 +23,7 @@ export function versionMeta(...texts: (string | undefined)[]): Plugin {
 /** The version for the player, for example “Version cb3a4ca · 22 déc. 18:04”, in the time zone of the device. */
 export function versionLine(text: string | undefined, timeZone?: string): string {
   const version = parseVersion(text);
-  if (!version) return 'Version développement';
-  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { ...options, timeZone }).format(version.time * 1000);
+  if (!version) return language === 'en' ? 'Development version' : 'Version développement';
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), { ...options, timeZone }).format(version.time * 1000);
   return `Version ${version.commit} · ${format({ day: 'numeric', month: 'short' })} ${format({ hour: '2-digit', minute: '2-digit' })}`;
 }

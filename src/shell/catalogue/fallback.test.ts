@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { all, installPage, page } from '../testPage';
 
 const drawing = { from: 'the game' };
-vi.mock('virtual:spare-pictures', () => ({ default: { serpent: drawing } }));
+vi.mock('virtual:spare-pictures-fr', () => ({ default: { serpent: drawing } }));
 
 installPage();
 const { groundOf, painted } = await import('../theme/painted');

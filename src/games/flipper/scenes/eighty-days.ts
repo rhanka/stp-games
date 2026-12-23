@@ -6,12 +6,13 @@
 import type { Color } from '../../../gl/types';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { model, models, plainWalls } from '../cabinet';
-import { along, archOf, arcOf, blend, bulb, clockFace, cloud, crust, dice, dim, fir, groundOf, hex, hourOf, houses, hull, lantern, lerp, lighthouse, moodsOf, Painter, palm, pane, peak, type Pen, plankRamp, RAD, roof, sideAt, skyOf, smoke, snow, stand, stars, times, tree, TURN, water, waves, wireRail } from '../kit';
+import { along, arcOf, blend, dice, dim, hex, hourOf, hull, lantern, lerp, moodsOf, Painter, palm, pane, type Pen, plankRamp, RAD, sideAt, skyOf, stand, stars, times, TURN, water, waves, wireRail } from '../kit';
 import { arch, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
 import { car, CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
 import { BRASS, date, DAYS, GLOW, INK, INKS, IVORY, lining, MAP, onRoute, print, printAt, RED, RIM, seal, SNOW } from './eighty-days.paint';
+import { archOf, bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, peak, roof, smoke, snow, tree } from './eighty-days.props';
 import type { Scenery, TableView } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------- light

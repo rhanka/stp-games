@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Le Tour du monde en 80 jours', from: 'D’après Jules Verne, 1873',
   steps: {
     wager: { name: 'Le pari', goal: 'Trois tampons sur le passeport, et en route !', done: 'Quatre-vingts jours, pas un de plus.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'En allant vers l’est, ils avaient gagné un jour.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'Around the World in Eighty Days', from: 'After Jules Verne, 1873',
   steps: {
     wager: { name: 'The wager', goal: 'Three stamps on the passport, and off we go!', done: 'Eighty days, and not one more.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'By going east, they had gained a day.',
 };
+
+export const story = spoken({ fr, en });

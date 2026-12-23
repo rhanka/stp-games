@@ -45,5 +45,5 @@ What only the device knows (`kept`, `dismiss`, `receive`) is in `DeviceRatings`.
 
 ## Texts and tests
 
-`texts.ts` holds every text in French and in English; the shell shows French for now. `src/shell/testPage.ts` is a minimal page that
+`texts.ts` holds every text in French and in English. `src/shell/testPage.ts` is a minimal page that
 runs the screens of the shell in the unit tests, without layout or style. `e2e/ratings.spec.ts` checks the rest in a browser.

@@ -4,10 +4,9 @@ import { library } from '../library';
 import { texts } from '../loading/texts';
 import type { CardMeta } from './card';
 import { categoryLabels, FOR_TWO, isEducational } from './organise';
+import { texts as catalogueTexts } from './texts';
 
-const players = { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' } as const;
-
-export const playersOf = (meta: CardMeta) => players[meta.players];
+export const playersOf = (meta: CardMeta) => catalogueTexts.players[meta.players];
 
 /** An open book. Always next to its word. */
 export const EducationalIcon = () => (

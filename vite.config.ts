@@ -4,6 +4,7 @@ import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
 import { gameCatalogue } from './src/shell/build/plugin.ts';
+import { shellLanguages } from './src/shell/build/languages.ts';
 import { leanShaders } from './src/shell/build/shaders.ts';
 import { leanSheets } from './src/shell/build/sheets.ts';
 import { usedVariables } from './src/shell/build/variables.ts';
@@ -24,7 +25,7 @@ const catalogue = gameCatalogue();
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0, // the security policy refuses data: addresses
@@ -32,7 +33,7 @@ export default defineConfig({
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
     // The parts of the pinball need its kit: without this, the bundler cuts the game in two files that compress less well, with the list of all they exchange.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index))|gl3d\/fluid)/ }] } } },
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index))|gl3d\/fluid)[^?]*$/ }] } } },
   },
   preview: { headers: securityHeaders },
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
