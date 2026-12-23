@@ -2,11 +2,13 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
+import type { Spoken } from '../voice/texts';
+import type { createVoice } from '../voice/voice';
 import type { Category } from './categories';
 import type { Energy } from './energy';
 import type { Words } from './words';
 
-export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Words };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Spoken, Words };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 /** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
@@ -105,6 +107,7 @@ export interface GameInstance {
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
   written?: ReadonlySignal<boolean>;
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never the answer
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
@@ -144,4 +147,6 @@ export interface GameModule {
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
+  /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
+  voice?: { readonly create: typeof createVoice; readonly start: Spoken };
 }
