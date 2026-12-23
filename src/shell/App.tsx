@@ -1,3 +1,4 @@
+import { useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
@@ -108,7 +109,8 @@ function Catalogue({ games, version }: AppProps) {
 
 /** Its script comes after the first page. */
 function Parents({ games }: Pick<AppProps, 'games'>) {
-  if (rest.value) return <rest.value.ParentsPage games={games} />;
+  const waited = useRef(rest.peek() === null);
+  if (rest.value) return <rest.value.ParentsPage games={games} waited={waited.current} />;
   return <Awaited load={loadRest}><p><a class="back" href={catalogueHref}>{startTexts.back}</a></p></Awaited>;
 }
 
