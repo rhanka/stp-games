@@ -53,6 +53,8 @@ export interface RectOptions {
 export interface CircleOptions {
   /** When set, draws only a ring of this width, inside the edge. */
   stroke?: number;
+  /** Light in the air: strong in the middle, nothing at the edge. The alpha of the colour is its strength, and can go past 1. One shape, where circles in circles would paint the same pixels twenty times. */
+  halo?: true;
 }
 
 export interface TextOptions {
