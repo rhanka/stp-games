@@ -30,7 +30,7 @@ export type ViewEvent =
   | { key: ViewKey; phase: 'down' | 'up' };
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
-  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
+  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 } // logical units
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 export interface GameMeta {
@@ -44,6 +44,7 @@ export interface GameMeta {
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  fingers?: 2;                      // a second finger plays too; one is always enough
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 

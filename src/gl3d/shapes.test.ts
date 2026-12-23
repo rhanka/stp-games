@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VERTEX_FLOATS } from './geometry';
-import { type Mesh, lathe, plate } from './shapes';
+import { type Mesh, lathe, plate, sheet } from './shapes';
+import type { Vec3 } from './types';
 
 type Point = [number, number, number];
 /** The corners of each triangle in metres, with their normals. */
@@ -51,6 +52,49 @@ describe.each(MESHES)('%s', (_, mesh, expected) => {
     for (const [edge, uses] of edges) expect(edges.get(edge.split('>').reverse().join('>'))).toBe(uses);
     expect(volume(mesh) / expected).toBeGreaterThan(0.985);
     expect(volume(mesh) / expected).toBeLessThan(1.015);
+  });
+});
+
+describe('a sheet', () => {
+  const grid = (height: (x: number, z: number) => number) =>
+    [0, -1, -2, -3].map((z) => [0, 1, 2].map((x): Vec3 => [x, height(x, z), z]));
+
+  it('looks up when its rows go away and its points go to the right, flat or not', () => {
+    const flat = trianglesOf(sheet(grid(() => 5)));
+    expect(flat).toHaveLength(12);
+    for (const [a, b, c] of flat) {
+      expect(cross(minus(b.point, a.point), minus(c.point, a.point))[1]).toBeGreaterThan(0);
+      for (const { point, normal } of [a, b, c]) {
+        expect(point[1]).toBeCloseTo(5, 5);
+        const length = Math.hypot(...normal);
+        normal.forEach((value, axis) => expect(value / length).toBeCloseTo(axis === 1 ? 1 : 0, 5));
+      }
+    }
+  });
+
+  it('shares its points where it bends softly, and keeps a sharp fold sharp', () => {
+    const points = (mesh: Mesh) => mesh.vertices.length / VERTEX_FLOATS;
+    expect(points(sheet(grid((x) => 0.2 * x * x)))).toBe(12);
+    expect(points(sheet(grid((x) => (x > 1 ? 2 : 0))))).toBe(16); // the four points of the fold count twice
+  });
+
+  it('gives a closed tube from rings of points, facing out', () => {
+    const ring = (y: number, radius: number) => Array.from({ length: 24 }, (_, i): Vec3 =>
+      [radius * Math.sin(i * Math.PI / 12), y, radius * Math.cos(i * Math.PI / 12)]);
+    // Rings of no size close both ends.
+    const tube = sheet([ring(0, 0), ring(0, 1), ring(1, 1), ring(2, 1), ring(2, 0)], { closed: true });
+    expect(volume(tube) / (2 * Math.PI)).toBeGreaterThan(0.98);
+    expect(volume(tube) / (2 * Math.PI)).toBeLessThan(1);
+    expect(trianglesOf(tube)).toHaveLength(24 * (1 + 2 + 2 + 1));
+    for (const [a, b, c] of trianglesOf(tube)) {
+      const face = cross(minus(b.point, a.point), minus(c.point, a.point));
+      for (const { normal } of [a, b, c]) expect(dot(face, normal)).toBeGreaterThan(0);
+    }
+  });
+
+  it('refuses more points than an index can count', () => {
+    const row = (z: number) => Array.from({ length: 300 }, (_, x): Vec3 => [x, 0, -z]);
+    expect(() => sheet(Array.from({ length: 300 }, (_, z) => row(z)))).toThrow('too many points');
   });
 });
 

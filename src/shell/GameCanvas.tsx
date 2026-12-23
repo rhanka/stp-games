@@ -141,6 +141,7 @@ export function GameCanvas({ meta, session, children, controls }: GameCanvasProp
       canvas: element,
       box,
       view,
+      fingers: meta.fingers,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
       view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },

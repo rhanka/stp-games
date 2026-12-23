@@ -30,11 +30,27 @@ export function detectSwipe(dx: number, dy: number, seconds: number): Direction 
 /** In CSS px. */
 interface Finger { readonly id: number; x: number; y: number }
 
+/** A finger or a mouse that plays. */
+interface Pointer {
+  readonly id: number;
+  readonly finger: 0 | 1;
+  /** Where and when it was put down, in CSS px and milliseconds. */
+  readonly x: number;
+  readonly y: number;
+  readonly time: number;
+  nowX: number;
+  nowY: number;
+  /** Its latest position in logical units. */
+  at: { x: number; y: number };
+}
+
 export interface InputInit {
   canvas: HTMLCanvasElement;
   /** Element that covers the view of the game, when the canvas is larger. */
   box?: Element;
   view: { width: number; height: number };
+  /** How many fingers play at the same time. With 2, the events of a pointer say which one it is. Default: 1. */
+  fingers?: 1 | 2;
   /** Input is ignored while this returns false. */
   isActive(): boolean;
   send(event: InputEvent): void;
@@ -43,17 +59,17 @@ export interface InputInit {
 }
 
 export interface InputSource {
-  /** Ends held keys and the current pointer, so that nothing stays pressed over a pause. */
+  /** Ends held keys and the current pointers, so that nothing stays pressed over a pause. */
   release(): void;
   dispose(): void;
 }
 
-export function attachInput({ canvas, box: board = canvas, view, isActive, send, view3d }: InputInit): InputSource {
+export function attachInput({ canvas, box: board = canvas, view, fingers = 1, isActive, send, view3d }: InputInit): InputSource {
   const hasView = () => view3d?.isActive() ?? false;
   /** What to do when each key is released. */
   const held = new Map<string, () => void>();
-  let pointer: { id: number; x: number; y: number; nowX: number; nowY: number; time: number } | null = null;
-  let last = { x: 0, y: 0 }; // latest position of the pointer, in logical units
+  /** Those that are down, `fingers` at most. */
+  const pointers: Pointer[] = [];
   /** Two fingers that lead the view together. No finger plays until one of them is lifted. */
   let pair: [Finger, Finger] | null = null;
   const listeners = new AbortController();
@@ -63,10 +79,16 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
     const box = board.getBoundingClientRect();
     return { x: ((clientX - box.left) / box.width) * view.width, y: ((clientY - box.top) / box.height) * view.height };
   };
-  const position = (event: PointerEvent) => {
-    if (pointer) Object.assign(pointer, { nowX: event.clientX, nowY: event.clientY });
-    return (last = logical(event.clientX, event.clientY));
+  const pointerOf = (event: PointerEvent) => pointers.find(({ id }) => id === event.pointerId);
+  const sendPointer = (phase: 'down' | 'move' | 'up' | 'cancel', at: { x: number; y: number }, finger: 0 | 1) =>
+    send(fingers === 2 ? { type: 'pointer', phase, ...at, finger } : { type: 'pointer', phase, ...at });
+  const follow = (pointer: Pointer, event: PointerEvent, phase: 'down' | 'move' | 'up' | 'cancel') => {
+    pointer.nowX = event.clientX;
+    pointer.nowY = event.clientY;
+    pointer.at = logical(event.clientX, event.clientY);
+    sendPointer(phase, pointer.at, pointer.finger);
   };
+  const forget = (pointer: Pointer) => void pointers.splice(pointers.indexOf(pointer), 1);
   const sendPair = ([a, b]: [Finger, Finger], phase: 'down' | 'move' | 'up' | 'cancel') =>
     view3d?.send({ phase, ...logical((a.x + b.x) / 2, (a.y + b.y) / 2) });
   const endPair = (phase: 'up' | 'cancel') => {
@@ -76,10 +98,9 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
     sendPair(fingers, phase);
   };
 
-  const endPointer = () => {
-    if (!pointer) return;
-    pointer = null;
-    send({ type: 'pointer', phase: 'cancel', ...last });
+  const endPointer = (pointer: Pointer) => {
+    forget(pointer);
+    sendPointer('cancel', pointer.at, pointer.finger);
   };
 
   const capture = (event: PointerEvent) => {
@@ -93,7 +114,7 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
   const release = () => {
     for (const end of held.values()) end();
     held.clear();
-    endPointer();
+    for (const pointer of [...pointers]) endPointer(pointer);
     endPair('cancel');
   };
 
@@ -123,13 +144,15 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
 
   canvas.addEventListener('pointerdown', (event) => {
     // The same pointer pressed again: its release was lost.
-    if (pointer?.id === event.pointerId) endPointer();
+    const known = pointerOf(event);
+    if (known) endPointer(known);
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
     if (!isActive() || pair) return;
-    if (pointer) {
+    if (pointers.length === fingers) {
       if (!hasView() || event.pointerType === 'mouse') return;
-      const first = { id: pointer.id, x: pointer.nowX, y: pointer.nowY };
-      endPointer(); // a piece in hand goes home
+      const [held] = pointers;
+      const first = { id: held.id, x: held.nowX, y: held.nowY };
+      endPointer(held); // a piece in hand goes home
       capture(event);
       pair = [first, { id: event.pointerId, x: event.clientX, y: event.clientY }];
       sendPair(pair, 'down');
@@ -142,8 +165,11 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
     }
     if (event.button !== 0) return;
     capture(event);
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, nowX: event.clientX, nowY: event.clientY, time: event.timeStamp };
-    send({ type: 'pointer', phase: 'down', ...position(event) });
+    const finger = pointers.some((other) => other.finger === 0) ? 1 : 0;
+    const start = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    const pointer: Pointer = { id: event.pointerId, finger, ...start, nowX: start.x, nowY: start.y, at: { x: 0, y: 0 } };
+    pointers.push(pointer);
+    follow(pointer, event, 'down');
   }, { signal });
 
   canvas.addEventListener('pointermove', (event) => {
@@ -156,26 +182,27 @@ export function attachInput({ canvas, box: board = canvas, view, isActive, send,
       sendPair(pair, 'move');
       return;
     }
-    if (pointer ? pointer.id === event.pointerId : event.pointerType === 'mouse') {
-      send({ type: 'pointer', phase: 'move', ...position(event) });
-    }
+    const pointer = pointerOf(event);
+    if (pointer) follow(pointer, event, 'move');
+    else if (pointers.length === 0 && event.pointerType === 'mouse') sendPointer('move', logical(event.clientX, event.clientY), 0);
   }, { signal });
 
   canvas.addEventListener('pointerup', (event) => {
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('up');
-    if (pointer?.id !== event.pointerId) return;
-    const start = pointer;
-    pointer = null;
-    send({ type: 'pointer', phase: 'up', ...position(event) });
-    const direction = detectSwipe(event.clientX - start.x, event.clientY - start.y, (event.timeStamp - start.time) / 1000);
+    const pointer = pointerOf(event);
+    if (!pointer) return;
+    forget(pointer);
+    follow(pointer, event, 'up');
+    const direction = detectSwipe(event.clientX - pointer.x, event.clientY - pointer.y, (event.timeStamp - pointer.time) / 1000);
     if (direction) send({ type: 'swipe', direction });
   }, { signal });
 
   canvas.addEventListener('pointercancel', (event) => {
     if (pair?.some(({ id }) => id === event.pointerId)) endPair('cancel');
-    if (pointer?.id !== event.pointerId) return;
-    pointer = null;
-    send({ type: 'pointer', phase: 'cancel', ...position(event) });
+    const pointer = pointerOf(event);
+    if (!pointer) return;
+    forget(pointer);
+    follow(pointer, event, 'cancel');
   }, { signal });
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });

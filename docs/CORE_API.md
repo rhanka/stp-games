@@ -18,7 +18,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
-| `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
+| `EVENING`, `DAY`, `GOLDEN`, `FETE`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
+| `lathe`, `plate`, `sheet`, `Mesh` | `../../gl3d/shapes` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
 ## Input
@@ -29,6 +30,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - In a game with a `view`, while its scene can be shown, some inputs go to `view.turn` and never to `input`: two fingers, Shift with a
   direction, Home (base view) and V (2D or 3D). A second finger first sends `cancel` for the first one.
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
+- With `meta.fingers: 2`, a second finger plays at the same time, and each event of a pointer carries `finger`, 0 or 1: the first free number
+  when the finger comes down, the same until it leaves. One finger must still be enough. Not for a game with a `view`.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
@@ -146,7 +149,8 @@ input(event) {
   Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
 - Shapes of your own: `r3.mesh(mesh, x, y, z, color)` draws a `Mesh` of `../../gl3d/shapes` with its own origin at that place.
   `lathe(profile, sides)` turns a profile of `[radius, height]` around the y axis, up one side: a stem, a cup, a lamp. `plate(outline, depth, bevel)`
-  gives a thickness to a flat outline, as for the horse of Échecs. Make each mesh once, never in `render3d`: all its copies in a frame then cost
+  gives a thickness to a flat outline, as for the horse of Échecs. `sheet(rows)` bends a surface through a grid of points, seen from above when the
+  rows go away and their points go to the right; with `closed`, rings of points give a tube. Make each mesh once, never in `render3d`: all its copies in a frame then cost
   one draw call. `createSolid` knows their exact volume, for the touch.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
@@ -154,9 +158,9 @@ input(event) {
 - Materials: `r3.material('wood', seed)` holds for the shapes that follow in the group, down to its groups. The names and what they are for are
   in `../../gl3d/materials`. The default, `satin`, only adds a soft highlight. `seed` shifts the grain: make it from the place of the thing.
   `r3.glow(0.3)` adds light to a thing, for instance for 150 ms when it is hit.
-- Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
-  the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the three
-  others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
+- Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN`, `FETE` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
+  the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the four
+  others give deeper colours, and `FETE` is noon outside, for a game with bright colours of its own. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
   measure a contrast in a test. A look without a mood stays `NEUTRAL`.
 - A room: `look.follows` keeps the lights around the eye when the player turns the scene, as when a board turns on its table. `look.lamp` is
   one lamp in the scene (`at`, `color`, `reach` in metres). A thing that glows by more than 0.5 throws no shadow.
