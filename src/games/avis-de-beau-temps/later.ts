@@ -1,5 +1,5 @@
 /** The other rooms of the cannery, loaded while the round goes. */
-import type { Renderer } from '../../gl/types';
+import type { Color, Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
