@@ -103,6 +103,19 @@ it('asks again for the cleanup when it was refused, at most once a minute, until
   }
 });
 
+it('names to the worker what the page has loaded before it, and says nothing without a worker', async () => {
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ name: 'https://games.example/assets/shelf.js' }] });
+  const controller = new FakeWorker();
+  const { keepSeenBoxes } = await import('./update');
+  vi.stubGlobal('navigator', {});
+  keepSeenBoxes();
+  vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
+  keepSeenBoxes();
+  vi.stubGlobal('navigator', { serviceWorker: { controller } });
+  keepSeenBoxes();
+  expect(controller.postMessage.mock.calls).toEqual([[{ seen: ['https://games.example/assets/shelf.js'] }]]);
+});
+
 const neverReady = () => Object.assign(new FakeRegistration(), { installing: new FakeWorker(), update: vi.fn(async () => {}) });
 it.each<[string, object]>([
   ['no worker', {}],

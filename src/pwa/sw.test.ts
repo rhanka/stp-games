@@ -223,6 +223,12 @@ describe('games', () => {
     expect(boxes()).toEqual([]);
     expect(await worker.request(base + shelf('cartes'))).toBe('cards');
     expect(boxes()).toEqual([shelf('cartes')]);
+    // Those that the page had shown before this worker came: the page names all that it has loaded.
+    const early = start(await publish({ ...one, ...drawn }, template, games('aaaaaaa1')), base);
+    await early.run('install');
+    await early.run('message', { data: { seen: [base, `${base}assets/huge-aaaaaaa1.js`, base + shelf('calcul')] } });
+    expect(boxes(early)).toEqual([shelf('calcul')]);
+    expect(early.caches.paths(base)).not.toContain('assets/huge-aaaaaaa1.js');
     await worker.run('message', { data: 'boxes' });
     expect(boxes()).toEqual([shelf('calcul'), shelf('cartes')]);
     // Without a connection from here on.

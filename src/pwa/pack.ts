@@ -16,6 +16,8 @@ export interface PackList {
   files: PackFile[];
   /** The places of the files of the 3D part, which every 3D game has among its own. */
   scene?: number[];
+  /** The places of the files that the page also asks for by itself, without any game: the painter of the boxes can share one with games. */
+  own?: number[];
   games: (Omit<Pack, 'files'> & { files: number[] })[];
 }
 
@@ -31,6 +33,13 @@ export function readScene(text: string | undefined): PackFile[] {
   if (!text) return [];
   const { files, scene = [] } = JSON.parse(text) as PackList;
   return scene.map((place) => files[place]);
+}
+
+/** The files of the games that the page also asks for by itself: they do not say that a game was opened. */
+export function readOwn(text: string | undefined): PackFile[] {
+  if (!text) return [];
+  const { files, own = [] } = JSON.parse(text) as PackList;
+  return own.map((place) => files[place]);
 }
 
 /** Name shared by every cache of the site at this address. Other sites can share the same origin. */
