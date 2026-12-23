@@ -69,8 +69,8 @@ const day = (start: number, events: string, numbers: readonly number[]): Day =>
 const EVENTS = { 20: 'ODODODODODODODODODO', 50: 'OODODODODODODODODO', 100: 'OODODODODODODODO' } as const;
 export const LEVELS: Readonly<Record<Level, Rule>> = {
   20: {
-    start: [14, 19], first: [3, 8], last: [11, 19], delivery: [6, 14], most: 30, events: EVENTS[20], opens: [2, 5], form: 1, hardest: 3,
-    spare: day(15, EVENTS[20], [4, 11, 6, 13, 7, 6, 8, 6, 9, 7, 10, 14, 13, 14, 15, 9, 14, 9, 18]),
+    start: [14, 19], first: [3, 8], last: [11, 19], end: [20, 20], delivery: [6, 14], most: 30, events: EVENTS[20], opens: [2, 5], form: 1, hardest: 3,
+    spare: day(15, EVENTS[20], [4, 11, 6, 13, 7, 6, 8, 6, 9, 7, 10, 14, 13, 14, 15, 9, 14, 11, 20]),
   },
   50: {
     start: [31, 49], first: [11, 19], last: [42, 49], end: [46, 50], delivery: [13, 49], most: 69, events: EVENTS[50], opens: [3, 6], form: 2, hardest: 4,
@@ -137,7 +137,7 @@ function drawDay(random: () => number, { start, delivery, most, events, ...rule 
   return day(from, events, numbers);
 }
 
-/** No number is asked for twice, and the first customer can be served without opening a box. The worst seed known needs less than 45 draws. */
+/** No number is asked for twice, and the first customer can be served without opening a box. The worst of 50,000 seeds needs 935 random numbers, some fifty draws. */
 export function makeDay(random: () => number, level: Level): Day {
   const rule = LEVELS[level];
   for (let draw = 0; draw < DRAWS; draw++) {

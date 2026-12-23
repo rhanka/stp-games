@@ -131,6 +131,8 @@ describe('mistakes', () => {
     expect(answer('49,26,2,8')).toBe(fr.ones);
     expect(answer('49,26,3,1')).toBe('Tu donnes 31. On veut 26.');
     expect(answer('49,26,0,0')).toBe(fr.order);
+    expect(answer('49,20,0,2')).toBe('2 unités, sans boîte. On veut 20.');
+    expect(answer('49,10,0,1')).toBe('1 unité, sans boîte. On veut 10.');
   });
 
   it('frames the column that is wrong, and none when ten loose marbles or more hide the tens', () => {
@@ -145,6 +147,13 @@ describe('mistakes', () => {
     expect(framed('49,26,2,8')).toBe(1);
     expect(framed('49,26,3,1')).toBe(2);
     expect(framed('39,26,1,9', 'open', 'five', 'one', 'one', 'one')).toBe(0); // 27: one marble too many, and the box is right
+  });
+
+  it('shows tens and ones in the table from the first wrong answer, also with ten loose marbles or more', () => {
+    const game = create({}, 1, '34,14,0,0');
+    touch(game, 'open', 'five', 'five', 'one', 'one', 'one', 'give');
+    expect(game.status.value).toBe('Tu donnes 13. On veut 14.');
+    expect(said(game, 16).filter((text) => /^\d+$/.test(text))).toEqual(['1', '4', '1', '3']);
   });
 
   it('accepts another mix, and frames the ten marbles that make a box', () => {
@@ -382,7 +391,7 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
     const mixes = [...Array.from({ length: 100 }, (_, i) => stockOf(i + 1))];
     const statuses = [
       t.order, t.tens, t.ones, t.packed, t.opened, t.cannotPack, t.cannotOpen, t.noBox, t.fewMarbles, t.trayFull, t.counterFull, t.takenBack, t.waiting, t.delivery(98), ...Object.values(t.at), ...[t.one, t.five, t.pack, t.open, t.give].map(t.atButton),
-      t.reversed(62, 26), t.reversed(1, 10), t.other(109, 100), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
+      t.reversed(62, 26), t.reversed(1, 10), t.reversed(2, 20), t.reversed(5, 50), t.other(109, 100), ...mixes.map((mix) => t.exact(mix, mix.boxes * 10 + mix.loose)),
       t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 8, loose: 19 }, 99), t.otherWay({ boxes: 9, loose: 10 }, 100), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);

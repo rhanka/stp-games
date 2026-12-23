@@ -108,8 +108,8 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
   const ones = order % BOX;
   if (counted) {
     const { counter } = state;
-    // For the player who needs the count, ten loose marbles are a ten.
-    const n = state.misses >= COUNTED ? total(counter) : 0;
+    // In the table, ten loose marbles are a ten.
+    const n = total(counter);
     const first = x + 138;
     const second = x + 202;
     const top = y + 38;
@@ -119,9 +119,9 @@ function drawBubble(r: Renderer, room: Room, shown: Shown): void {
     r.text(texts.given, x + 14, top + 40, 13, ink, LEFT);
     r.text(String(tens), first, top + 20, 16, ink, BOLD);
     r.text(String(ones), second, top + 20, 16, ink, BOLD);
-    r.text(String(n ? Math.floor(n / BOX) : counter.boxes), first, top + 40, 16, ink, BOLD);
-    r.text(String(n ? n % BOX : counter.loose), second, top + 40, 16, ink, BOLD);
-    // Ten loose marbles or more: the boxes and the marbles are not the tens and the ones any more, and no column is wrong by itself.
+    r.text(String(Math.floor(n / BOX)), first, top + 40, 16, ink, BOLD);
+    r.text(String(n % BOX), second, top + 40, 16, ink, BOLD);
+    // Ten loose marbles or more: the boxes and the marbles of the counter are not the tens and the ones any more, and no column is wrong by itself.
     if (!mistake || counter.loose >= BOX) return;
     if (counter.boxes !== tens) r.rect(first - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
     if (counter.loose !== ones) r.rect(second - 22, top - 9, 44, 59, paints.red.face, outline(8, 3));
