@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { worded, type Words } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
@@ -9,6 +10,7 @@ import { CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -68,6 +70,7 @@ function create(ctx: GameContext): GameInstance {
   const wake = () => trail;
   const record = progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -97,12 +100,13 @@ function create(ctx: GameContext): GameInstance {
     if (at === told || news > 0) return;
     told = at;
     const { idea, also } = outline.chapters[at];
-    hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
+    help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
   };
 
   const counter = createCounter();
   const status = signal(describe());
-  const hint = signal(chooser ? texts.chooseHint : texts.hint);
+  const help = signal<Words>(chooser ? texts.chooseHint : texts.hint);
+  const hint = computed(() => worded(help.value));
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -134,7 +138,7 @@ function create(ctx: GameContext): GameInstance {
     for (const reward of rewards) opened.push(nameOf(texts, reward));
     const told = [...rewards.map((reward) => texts.rewardOpen(nameOf(texts, reward))), ...missions.map(({ id }) => texts.missionDone(texts.missions[id]))];
     if (told.length === 0 || world.end) return;
-    hint.value = told[0];
+    help.value = told[0];
     news = NEWS_TIME;
   }
 
@@ -168,7 +172,7 @@ function create(ctx: GameContext): GameInstance {
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
     ({ hero, hat, trail } = current);
-    hint.value = chooser?.hint ?? texts.hint;
+    help.value = chooser?.hint ?? texts.hint;
     status.value = describe();
   }
 
@@ -179,7 +183,7 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     status.value = describe();
-    hint.value = chooser!.hint;
+    help.value = chooser!.hint;
   }
 
   function hop(direction: Direction): void {
@@ -193,6 +197,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
+    ctx.sound?.('tap');
     status.value = texts.blocked;
   }
 
@@ -250,6 +255,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const { landings, lanterns } = world.tally;
     stepWorld(world, dt);
+    listen();
     stage.update(dt);
     news = Math.max(0, news - dt);
     const counted = counter.observe(world, dt);
@@ -273,6 +279,7 @@ function create(ctx: GameContext): GameInstance {
     score: computed(() => best.value),
     outcome,
     hint,
+    tension: computed(() => Math.min(1, best.value / 80)),
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.

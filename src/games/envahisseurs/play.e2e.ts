@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { allowed, ANSWER, follow, gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
+import { tied } from '../../core/words';
 import { CHOICES, planOf } from './fullRound';
 
 /** In 3D, one tap for each wave, during its announcement. The first wave has to be cleared, and the score is known in advance. */
@@ -16,7 +17,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   const look = limitPlay(await gameClock(page), allowed(plan.seconds));
   const until = (come: () => Promise<boolean>) => follow(look, come, (milliseconds) => page.waitForTimeout(milliseconds));
   for (const { x, y, status: announcement } of plan.taps) {
-    await until(async () => (await status.textContent())?.trim() === announcement);
+    await until(async () => (await status.textContent())?.trim() === tied(announcement));
     await tap(x, y);
   }
   await until(() => page.locator('.end').isVisible());

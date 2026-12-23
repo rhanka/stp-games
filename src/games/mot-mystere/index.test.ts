@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { worded } from '../../core/words';
 import module, { END_DELAY } from './index';
 import { ALPHABET, createRound, MAX_MISTAKES, type Mode, type RoundState } from './rules';
 import { fr } from './texts';
@@ -168,7 +169,7 @@ describe('guessing by touch', () => {
     game.input(pointer('up', b.x, b.y));
     advance(game, 0.5);
     expect(game.status.value).toBe(before);
-    expect(renderedText(game)).toContain(fr.keysHint);
+    expect(renderedText(game)).toContain(worded(fr.keysHint));
     game.dispose();
   });
 

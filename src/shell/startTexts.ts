@@ -6,7 +6,7 @@ export const fr = {
   settings: 'Réglages',
   // Under the picture of a part: nothing done yet, or what was done
   untold: 'À découvrir',
-  best: (score: number) => `Record : ${score}`,
+  best: (score: number) => `Record : ${score}`,
   wonAt: (level: string) => `Réussi, niveau ${level}.`,
   needsConnection: 'Connexion nécessaire',
   eachInTurn: 'Chacun son tour',

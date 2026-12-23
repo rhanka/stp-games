@@ -78,6 +78,12 @@ The library downloads four files at a time at most, checks each one, and stores 
 
 A page that gives a reload up, because the player went on, stops all its own downloads with it (`window.stop`). What was cut is then asked again: files of games, the 3D part and its early download (still one request for all who wait), scripts, covers and grounds. Fonts are not: a page can do without them.
 
+## The sound
+
+The audio engine, with all its music, is one script that no game has in its list. The page asks for it when a round starts with some sound on, never before,
+and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
+visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
+
 ## Painted pictures
 
 The pictures of [the design](design/PICTURES.md) are in `src/shell/theme/pictures/`. None is in the first load: `catalogue/pictures.ts` asks for the
@@ -98,7 +104,7 @@ sets, which `style-src 'self'` allows too.
 A new version can be applied in one tab while another one plays, shows a tutorial or loads a game. That tab loses nothing:
 
 1. **A round and a tutorial need no file.** All the code of a game is in memory before its page is complete, and neither the games nor the
-   renderers can load anything (`src/pwa/lazy.test.ts`).
+   renderers can load anything (`src/pwa/lazy.test.ts`). The sound may still be on its way: nothing in a round depends on it.
 2. **A game being loaded, or chosen later in an old tab, finds the files of its version.** Applying a version deletes nothing. The new worker
    answers the old tab from the caches of the old version. Older files go only when a page asks for it 10 seconds after its start,
    is the only window of the site, shows the version of the worker, and no other version is on its way. A page that was refused asks again
@@ -129,6 +135,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
 | The 3D part, which the games in 3D share | 20 kB |
+| The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
@@ -147,15 +154,17 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 110.7 |
-| The 3D part | 19.1 |
-| Painted pictures by day, with the 22 boxes and the two parts | 273.3 |
-| Painted pictures in the evening, with the same boxes and parts | 279.7 |
-| All of them once, with their addresses | 407.6 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.2 |
-| All the games, with these scripts and the 3D part once | 389.2 |
+| Page, with its scripts, styles and two fonts | 114.1 |
+| The 3D part | 19.4 |
+| The sound, engine and music | 10.5 |
+| Painted pictures by day, with the 23 boxes and the two parts | 280.3 |
+| Painted pictures in the evening, with the same boxes and parts | 286.7 |
+| All of them once, with their addresses | 414.7 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 14.6 |
+| All the games, with these scripts and the 3D part once | 407.2 |
 
-The painted pictures of the evening are 0.3 kB under their limit: the picture of a third table does not fit without a lighter picture elsewhere, or another limit.
+The painted pictures are over their limit, so the build stops, until the lighter ones of the branch `edu-dix` are here: with them, the same boxes and parts weigh 214.1 kB by day and
+222.2 kB in the evening. The other sizes above and below were measured with these lighter pictures.
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -165,24 +174,25 @@ The games below are without the 3D part.
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | aligne-4 | 3.7 | 3.5 |
-| asteroides | 24.9 | 23.5 |
+| asteroides | 25.4 | 24.0 |
+| bond-par-bond | 19.9 | 15.3 |
 | briques | 9.5 | 8.1 |
-| bulles | 21.8 | 21.0 |
+| bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
-| course | 18.8 | 17.4 |
-| dames | 24.9 | 11.3 |
+| course | 18.9 | 17.5 |
+| dames | 25.5 | 11.4 |
 | demineur | 7.2 | 7.1 |
-| echecs | 30.3 | 16.8 |
-| envahisseurs | 23.0 | 21.6 |
-| flipper | 30.1; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.5 | 28.0 |
-| jardin-des-nombres | 4.5 | 4.4 |
-| labyrinthe | 13.9 | 12.5 |
-| mahjong | 14.8 | 14.1 |
-| mot-mystere | 29.6 | 28.8 |
+| echecs | 30.9 | 16.9 |
+| envahisseurs | 23.1 | 21.7 |
+| flipper | 30.6; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 28.4 |
+| jardin-des-nombres | 4.6 | 4.5 |
+| labyrinthe | 14.0 | 12.6 |
+| mahjong | 14.9 | 14.1 |
+| mot-mystere | 29.7 | 28.9 |
 | paires | 5.9 | 5.8 |
-| petit-saut | 52.4, for a limit of 80 | 51.0 |
-| reversi | 5.5 | 5.4 |
-| serpent | 4.7 | 4.6 |
+| petit-saut | 52.6, for a limit of 80 | 51.2 |
+| reversi | 5.6 | 5.5 |
+| serpent | 4.8 | 4.6 |
 | solitaire | 10.5 | 10.4 |
 | sudoku | 11.6 | 11.5 |
 | verger | 17.0 | 15.6 |

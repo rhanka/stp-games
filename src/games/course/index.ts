@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
@@ -77,7 +78,7 @@ function create(ctx: GameContext): GameInstance {
   const flat = createView(race, texts);
   const solid = vue === '3d' ? createView3D(race, texts) : null;
   const status = signal(texts.ready);
-  const hint = signal(texts.hint);
+  const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);
   let notice = 0;
   let cheer = 0;
@@ -108,7 +109,7 @@ function create(ctx: GameContext): GameInstance {
         status.value = text;
         notice = NOTICE_TIME;
       }
-      if (race.phase !== 'countdown') hint.value = '';
+      hint.value = race.phase === 'countdown' ? worded(texts.hint) : '';
       if (race.phase === 'race' && notice === 0) {
         status.value = texts.state(lapOf(player), LAPS, texts.rank(player.rank), race.karts.length);
       }

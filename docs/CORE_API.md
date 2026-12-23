@@ -18,6 +18,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
+| `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
+| `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
+| `createTableCamera`, `settingOf`, `layOn`, `drawTable`, `drawFlatPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
 | `EVENING`, `DAY`, `GOLDEN`, `NEUTRAL`, `shade` | `../../gl3d/moods` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
@@ -88,7 +92,7 @@ The shell shows every help text, over the scene and against the box of the game.
 | Field of a step | Use |
 | --- | --- |
 | `text` | One French sentence, 60 characters at most |
-| `keys` | The same gesture with the keyboard, same limits, shown on wide screens only |
+| `keys` | The same gesture with the keyboard, same limits, shown on a wide screen that was not touched last |
 | `start` | New game: `options`, `seed` (1 by default) and `prepared`. Without it, the current game goes on |
 | `target` | Rectangle outlined over the canvas, in logical units. In 3D, `target3d(target)` of the game says where this place is seen now; the outline follows it at each frame. Without it, the rectangle is the same in both views. A game made of parts can answer with the place of the part that is played, in both views |
 | `action` | Completes the step when the game reports it. Without it, the player reads and presses "Suivant" |
@@ -181,7 +185,7 @@ input(event) {
   to, such as the table and the level. Another word forgets the models and the meshes of before and frees them; the same one keeps them, so a new round makes
   nothing again. Make a mesh once for the module, not once for each round: ten rounds would leave ten of them.
 - `r3.level` says what the device can afford: `high`, `medium`, `low` or `plain`. Only a scene of many triangles needs it, to draw fewer of them at the last two.
-  It never goes up during a view, and goes down in the frame where the lights and the size of the picture do. Put it in `look.set` when the models depend on it.
+  It goes down in the frame where the lights and the size of the picture do, and goes up only before the first frame of a round, in the same view. Put it in `look.set` when the models depend on it.
 - The edges of a box are cut by 3 centimetres or less, so that they catch the light. A radius rounds them, `0` keeps them sharp; very thin
   boxes and pieces of ground stay sharp by themselves.
 - Triangles per shape: box 44 (12 when sharp), rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
@@ -216,11 +220,15 @@ input(event) {
   of the `area` of a camera that lies inside the view stays sharp. A plain `rect` as wide as the view that touches its top or its bottom
   goes on to the sides of the screen. `r3.free` is what the page leaves, in the units of the view: a game may place its camera and its
   buttons there. A pointer can come from outside the view: test the bounds.
-- Quality: four levels, chosen by the time that frames take on the device and kept there. When frames come slowly, what counts is the work of the
+- Quality: four levels, chosen by the time that frames take and kept on the device. When frames come slowly, what counts is the work of the
   page and of the graphics card on one of them: a phone that holds 30 images per second to save its battery keeps its level. The third one has no real shadows, no corners
   and fewer pixels; it keeps the colours, the light and the backdrop. The last one has the plain colours of the shapes under a soft light. A level goes down by one
   when 30 frames, after the first 10, take more than 19 ms on average, or when 45 in a row take more than 20 ms. For the third one, both
   limits are 40 ms, so a phone that shows 30 images per second keeps its lights. A game does nothing for any of this, unless it has tens of thousands of triangles: see `r3.level`.
+- Quality that comes back: it goes up only when a round begins, never during one. After a round whose last frames took less than 17.5 ms on
+  average, the next one tries the level that the device had before a fall of the same day, or else the level above. A trial that fails goes
+  back within a second or two (two frames, when each takes longer), and the wait grows: a trial at the next round after the first fall, after
+  five more rounds after the second one, then once a day. A level that holds for three rounds clears the count. What 0.6.0 to 0.9.0 stored counts as one recent fall.
 - Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
   pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept
@@ -255,6 +263,7 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
 - **Events** (`events.ts`) are plain data, made once by the game after its rules have accepted an action: `moved`, `captured`,
   `placed`, `promoted`, `turned`, `noted`, `undone`, `refused`, `ended`. They hold no time and no drawing. The game sends those of
   one action together to its `BoardListener`s, in both views: the same round gives the same events in 2D and in 3D.
+- **Sounds** (`sounds.ts`): `soundsOf` makes a listener that plays one sound for each action, when its piece touches the board.
 - **Words of one game** go in `noted`: `{ type: 'noted', what: 'checked', at, hops: true }` in Échecs. The shared layer never reads `what`.
 - **Direction**: `turned` with `into` turns a disc over, as in Reversi; with `yaw` it pivots a piece. Several in a row overlap. A piece
   keeps its `yaw` when it moves; `yawOf`, in the third argument of `createPlayback`, gives the first one, for instance half a turn for one side.
@@ -306,6 +315,20 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.
 - **Tests**: check `pickSquare` against the drawn shapes at several angles, as `src/games/dames/view3d.test.ts` does.
+
+## Toys on a table
+
+`src/gl3d/toys/` gives the look of a game made of wooden and lacquered toys. `src/games/bond-par-bond/` is an example.
+
+- A toy is data: `createToy(ball('red', 0, 0.2, 0, 0.4), rod('brass', 0, 0.6, 0, 0.05, 0.8))`. `drawToy` gives it volumes, `drawFlatToy` draws the same
+  one from the front in the 2D view. Move, turn or squash the group around it.
+- `createTableCamera` puts the origin of the table at a place of the screen, with so many logical units for one metre there.
+- Lay the touch areas out in logical units, once for both views. `layOn(camera, rect, height)` tells where such a rectangle lies on the
+  table: a thing drawn there is under the finger. Call it when the game is created.
+- `settingOf(camera, width, top, back)` says where the table is: give it to `createRoomOf`, for the light of the house (`room.look`), and to `drawTable`, which
+  goes on to the sides and to the foot of any screen, with the lamp, the books and the cup behind the toys. The lacquers stay the same in the evening: the light changes.
+- `drawToy` gives each part its material (`MATTER`). `drawButton` is a piece of ivory, or of brass with `tone: 'main'`, in the colours of the page; `dim` lays it flat.
+- `room.ink` on `room.paper` keeps 7:1 in both themes. The front of a thing is away from the light: write on a white one that glows a little (`r3.glow(0.35)`), or on `drawPaper`. `drawHand` shows a gesture to a child who cannot read.
 
 ## Browser check
 

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GameOption } from '../core/contract';
+import { frenchFaults } from '../core/testing';
 import { needsLines, levelRank, planStart } from './startPlan';
 import { en, fr } from './startTexts';
 
@@ -82,5 +83,5 @@ it('gives several lines to many choices and to long words', () => {
 it('has the same texts in both languages', () => {
   expect(Object.keys(en)).toEqual(Object.keys(fr));
   for (const text of [...Object.values(fr), ...Object.values(en)].map((text) => (typeof text === 'string' ? text : text('7' as never)))) expect(text).toMatch(/\S/);
-  for (const text of [fr.best(7), fr.wonAt('x')]) expect(text).not.toMatch(/ [:!?;]/); // the space before is a no-break one
+  expect(frenchFaults([fr.best(7), fr.wonAt('x')])).toEqual([]);
 });

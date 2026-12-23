@@ -56,7 +56,7 @@ Limits, checked by the studio for each file and to add to `src/pwa/packs.ts` as 
   three characters. The sheet makes the place as wide as the scene and hangs it from the foot of the choice: characters and shadows meet from 320 to 430 wide, whatever the height. It has 160 more above a screen
   of 640, for tall phones. A character is one third of the scene wide, and its file ends at the foot of its stand.
 - *Characters*: `men` for Échecs. `pawns` for every other game with three levels: small, medium, large with a crown, so the size says the level without a word. Two players: all three in full light.
-- *Garden* for Petit Saut, Serpent, Tout Roule, Le jardin des nombres, Le mot mystère, Labyrinthe de lucioles, La cueillette and Bond par bond. *Table* for the others. A game with a place of its own (a harbour, a lagoon, space)
+- *Garden* for Petit Saut, Serpent, Tout Roule, Le jardin des nombres, Le mot mystère, Labyrinthe de lucioles and La cueillette. *Table* for the others. A game with a place of its own (a harbour, a lagoon, space)
   may bring one `place-` file of 18 kB at most.
 - *Stars*: 84, 104 and 84 wide, full or hollow, and one hidden sentence: "2 étoiles sur 3" / "2 stars out of 3".
 

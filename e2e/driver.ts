@@ -26,6 +26,10 @@ const SWIPE_STEP = 16;
 const SWIPE_HOLD = 100;
 /** Milliseconds for one generic input and the look at its effect. Slow CI runners were measured at 2 to 3 seconds. */
 const INPUT_LIMIT = 4000;
+/** The longest time that expectDrawn can take, in milliseconds. A slow runner took 6.2 s for one look: there is room for three. */
+export const DRAWN_LIMIT = 24_000;
+/** Milliseconds. A look at the canvas that took longer is written in the log, even when the canvas is drawn. */
+const SLOW_LOOK = 10_000;
 /** Milliseconds for one DevTools command, as for the actions of Playwright. */
 const DEVTOOLS_LIMIT = 10_000;
 /** Milliseconds for the pause to show after its press: many frames, even drawn in software. */
@@ -200,9 +204,34 @@ export class Driver {
     }
   }
 
+  /**
+   * Looks until something is drawn, within DRAWN_LIMIT. The end of the time can cut the last look. When that one lasted more than every
+   * look before it, it was stuck, which says nothing about the canvas, and the failure says so. If not, the canvas is blank.
+   */
   async expectDrawn() {
-    // A share of 0.5 % is already a few small shapes. Without the message: its shadow on a blank canvas is not a drawing.
-    await expect.poll(async () => drawnShare((await this.look('without the message')).pixels), { message: 'the canvas is blank' }).toBeGreaterThan(0.005);
+    const start = Date.now();
+    const inSeconds = (milliseconds: number) => `${(milliseconds / 1000).toFixed(1)} s`;
+    let looks = 0;
+    let longest = 0;
+    for (;;) {
+      const asked = Date.now();
+      const failure = () => {
+        const last = Date.now() - asked;
+        if (last > longest) return `the look at the canvas is too slow: not done after ${inSeconds(last)}, with ${looks} done before it`;
+        return `the canvas is blank: seen ${looks} times in ${inSeconds(asked - start)}`;
+      };
+      const left = start + DRAWN_LIMIT - asked;
+      if (left <= 0) throw new Error(failure());
+      // Without the message: its shadow on a blank canvas is not a drawing. No other limit: that of Playwright would not say what was slow.
+      const { pixels } = await within(left, this.look('without the message', 0), failure);
+      longest = Math.max(longest, Date.now() - asked);
+      // A share of 0.5 % is already a few small shapes.
+      if (drawnShare(pixels) > 0.005) break;
+      looks++;
+      await this.page.waitForTimeout(250);
+    }
+    const name = `${this.device} › ${this.id}${this.view ? ` in ${this.view}` : ''}`;
+    if (longest > SLOW_LOOK) console.log(`${name}: slow look at the canvas ${inSeconds(longest)}`);
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
@@ -563,15 +592,16 @@ export class Driver {
   /**
    * The status and the box of the game. The message lies beside the box on a phone, but its shadow falls on it, and it goes over it on a wide
    * screen: the comparisons of pixels that it would disturb ask for a box without it, and say why. All else sees it.
+   * `timeout` is for each step, in milliseconds, 0 for none: that of the configuration by default.
    */
-  private async look(message: 'as it is' | 'without the message' = 'as it is'): Promise<Look> {
+  private async look(message: 'as it is' | 'without the message' = 'as it is', timeout?: number): Promise<Look> {
     if (message === 'as it is') return { status: await this.status.textContent(), pixels: decodePng(await this.board.screenshot()) };
     const showMessage = (shown: boolean) => this.status.evaluate((status, visibility) => {
       document.querySelector<HTMLElement>('.stage-message')!.style.visibility = visibility;
       return status.textContent;
-    }, shown ? '' : 'hidden');
+    }, shown ? '' : 'hidden', { timeout });
     const status = await showMessage(false);
-    const pixels = decodePng(await this.board.screenshot());
+    const pixels = decodePng(await this.board.screenshot({ timeout }));
     await showMessage(true);
     return { status, pixels };
   }

@@ -40,7 +40,7 @@ export interface GameMeta {
   title: string;                    // French UI title, original name
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  rules: Words[];                   // short French rules; Words: src/core/words.ts, see Help
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
@@ -60,7 +60,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
-  keys?: string;                    // the same gesture with the keyboard, same limits, shown on wide screens
+  keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units of the 2D view
   action?: string;                  // completes the step when the game reports it with `ctx.did`
@@ -85,6 +85,7 @@ export interface GameContext {
   options: Readonly<Record<string, string>>;
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
+  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -102,6 +103,7 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -172,11 +174,18 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - "Comment jouer", on the game page and in the pause panel, plays `meta.tutorial` in the real game, or shows the rules when there
   is none. It is never forced, one gesture leaves it, it is not a round for the `SessionPolicy`, and nothing is stored.
 - Help texts belong to the shell: `hint` for a round, `tutorial` for the explanation. A game does not draw them in its canvas.
+- A touch screen never speaks of the keyboard. A text that names keys is a pair, `[touch, keys]` (`Words`, in `src/core/words.ts`): `worded(pair)`
+  gives the words of the last kind of input, touch by default on a touch screen. Call it at each step, since the player can change. In
+  `meta.rules`, `['', 'Au clavier : …']` is a rule for the keyboard only. `src/shell/helpWords.test.ts` looks for keys in all that a touch screen shows.
+- No line starts with `:`, `;`, `!` or `?`: write normal spaces, the page makes them non-breaking. A game that cuts a text into lines in its canvas calls `tied` first.
+  No other source holds a no-break space.
+- The French says "tu". `helpWords.test.ts` checks it, the signs and the keys for every game, with `frenchFaults` of `src/core/testing.ts`: a game needs no check of its own.
 
 ## Quality bar
 
 - Playable by touch alone and by keyboard alone, at 360 x 640 and on desktop. Touch targets at least 44 CSS px.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
+- Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
 - Original names, art, sounds and layouts. No third-party brand in code or UI.
 - Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
 - `npm run check` passes (types, unit tests, build).

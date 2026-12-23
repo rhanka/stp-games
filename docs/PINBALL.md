@@ -391,13 +391,24 @@ why the lot of the engine starts with `still` (section 8).
 **The cut.** `kit.ts` reads `r.level` and gives each `Pen` its `cut`: 0 at high and medium, 1 at low, 2 at plain. The pen itself takes two sides out of five
 from its tubes, lathes, lumps and sheets at 1 and three at 2, leaves out the lower side of the plates, and gives sharp edges to the boxes at 2. A scene asks
 `w.cut` for the rest: at 1, nothing stands outside the frame but the ground, the sea and the sky; at 2, the small things of the floor go too. Never cut: the
-flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball keeps 16 sides. At plain nothing
-glows, so the lamps have their full colours there.
+flippers, the arrows, the lamps, the targets, and the outline of what the ball meets, which the tests check at each level. The ball has 28, 17 or 16 sides, those that wait and the
+pearls fewer. At plain nothing glows, so the lamps have their full colours there.
 
-The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes only if the renderer itself goes down a
-level, in that very frame: the lights and the size of the picture change there anyway.
+The cut belongs to the level of the device. It is chosen when the models are made, at the first frame of a round, and it changes in a round only if the renderer itself goes
+down a level, in that very frame: the lights and the size of the picture change there anyway. The level comes back between two rounds only, and the next round makes the
+models of its own cut. `look.set` names the cut, so the renderer frees those of the other one. High and medium share theirs: only the shadows are drawn again.
+`levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
 
-Treasure Island in its busiest picture, 360 x 640, software rendering on two cores:
+**The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, two
+balls roll all the time, one goes up the ramp and through its ride, the other keeps the bumpers busy, and the most balls wait (Easy has five). `view3d.test.ts` draws every update of
+it at each level, and compares the worst picture with the limits. The size of the screen and the theme change nothing in these counts. The worst pictures:
+
+| | All triangles | Outside the models | Draw calls |
+| --- | --- | --- | --- |
+| Treasure Island: high, low, plain | 94,977, 35,856, 24,486 | 9,392, 5,026, 3,610 | 36 |
+| Twenty Thousand Leagues: high, low, plain | 97,910, 44,242, 23,976 | 8,386, 5,434, 3,750 | 39, 37, 39 |
+
+Treasure Island in one still picture, before two balls were counted, 360 x 640, software rendering on two cores:
 
 | | High | Medium | Low | Plain |
 | --- | --- | --- | --- | --- |
@@ -593,14 +604,16 @@ salon, seen through the large window, with a warm light that follows it. During 
 **Light.** Two lights speak: cold from the surface, warm from the salon. Everything the ball can touch has a warm or a bright colour on a blue floor; the haze begins
 at the far wall. The lamps of the scene are the salon and the pearl; jellyfish only glow. The first step has the clear light of `before`.
 
-**Sounds, for later.** `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
+**Sounds.** `dive` when the ball goes under with the ship, at the top of the ramp; `splash` when an arm is pushed back: `sounds` in the part. The rest is that of every table.
+For later: `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
 rises; behind, the hum of the engines, then nothing but bubbles.
 
 **As built**, against the lines above. Everything had the same blue in the first pictures: the sand is now light, the ship dark iron with ribs of copper, and the floor goes from the
 turquoise of the shallows to the dark blue around the whirlpool. The plates are a round dome of iron at (-0.25, 4.6), knocked from every side: the ball stayed behind the flat piece of
 hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
-depth, in 3D and in 2D: the lagoon, the wonders, the deep. With reduced motion the dive has no middle: the light changes once. 91,000 to 101,700 triangles in the bench at the highest
-level, and less than the limit in every picture of the tests. 14.5 kB of the 15 of a table.
+depth, in 3D and in 2D: the lagoon, the wonders, the deep. Both views ask `twenty-thousand-leagues.dive.ts` for it, so the needle and the blue go down together during the ride, and up
+together at the end; a test follows both through a whole story. A shut shell shows nothing of its pearl in either view. With reduced motion the dive has no middle: the light changes
+once. 97,910 triangles in the worst picture, in front of the arms, after the far corals, the fish and the beads were made lighter: 7.6 tells how it is found. 14.7 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,

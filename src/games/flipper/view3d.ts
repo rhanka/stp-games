@@ -167,7 +167,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   }
 
   // Models: made at the first frame in 3D. The device can go down one level or two in its first seconds: the picture loses its lights in that very
-  // frame, and that is where the lighter drawing comes. It never changes at another time.
+  // frame, and that is where the lighter drawing comes. It comes back before the first frame of a later round, which makes its own models.
   const make = (cut: Cut) => {
     const machine = createMachine(world, sim.flippers, scene);
     const lamps = createLamps(world, round, scene.colors);

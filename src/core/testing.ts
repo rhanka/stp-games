@@ -5,6 +5,7 @@ import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
+import { tied } from './words';
 
 export { STEP };
 
@@ -16,10 +17,11 @@ export interface TestContextInit {
   /** Position of a tutorial step. */
   prepared?: string;
   did?: (action: string) => void;
+  sound?: GameContext['sound'];
 }
 
-export function createTestContext({ seed = 1, meta, options = {}, prepared, did }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
@@ -110,8 +112,20 @@ export interface RecordingRendererInit {
   reducedMotion?: boolean;
 }
 
+const copies = new WeakMap<object, object>();
+/** The values of an object now. The same copy comes back as long as they do not change: a test can still tell a new object from a kept one. */
+function valuesOf<T extends object>(options: T): T {
+  const last = copies.get(options) as T | undefined;
+  const keys = Object.keys(options) as (keyof T)[];
+  if (last && keys.length === Object.keys(last).length && keys.every((key) => last[key] === options[key])) return last;
+  const copy = { ...options };
+  copies.set(options, copy);
+  return copy;
+}
+
 /**
- * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon.
+ * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon. Options are copied: a game may
+ * write the same object again for the next call.
  * Pass `meta.view` as `init` to get the size of a game.
  */
 export function createRecordingRenderer(init: RecordingRendererInit = {}): RecordingRenderer {
@@ -138,12 +152,12 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
     rect(...args) {
       const [x, y, width, height, color, options] = args;
       check('rect', [x, y, ...color, options?.rotation ?? 0], [width, height, options?.radius ?? 0, options?.stroke ?? 0]);
-      calls.push({ method: 'rect', args });
+      calls.push({ method: 'rect', args: options ? [x, y, width, height, color, valuesOf(options)] : args });
     },
     circle(...args) {
       const [cx, cy, radius, color, options] = args;
       check('circle', [cx, cy, ...color], [radius, options?.stroke ?? 0]);
-      calls.push({ method: 'circle', args });
+      calls.push({ method: 'circle', args: options ? [cx, cy, radius, color, valuesOf(options)] : args });
     },
     line(...args) {
       const [x1, y1, x2, y2, width, color] = args;
@@ -157,9 +171,9 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'poly', args: [[...points], color] });
     },
     text(...args) {
-      const [, x, y, size, color] = args;
+      const [value, x, y, size, color, options] = args;
       check('text', [x, y, ...color], [size]);
-      calls.push({ method: 'text', args });
+      calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
       return [...value].length * size * (options?.weight === 'bold' ? 0.6 : 0.55);
@@ -192,6 +206,36 @@ export function tap(game: GameInstance, x: number, y: number): void {
   game.input({ type: 'pointer', phase: 'down', x, y });
   game.input({ type: 'pointer', phase: 'up', x, y });
 }
+
+/** A key, by its name. The arrows drawn on a screen or on a table are not keys: "touche une flèche du bas", "the amber arrow". */
+export const KEYS = {
+  fr: /Entrée|Espace|[Cc]lavier|Retour arrière|(?<!\p{L})(?:Maj|X)(?!\p{L})|[Tt]ouches? (?:fléchée|Début|[A-Z](?!\p{L}))|(?<!touche les |sens des )flèches(?! opposées)|[Tt]iens (?:une|les) flèche|Flèche|une flèche ou|(?<!une )flèche (?:gauche|droite|du )|La flèche du bas/u,
+  en: /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber )arrows?(?! point)|Arrows)\b/,
+};
+
+/**
+ * Every string of a value, however deep, and whether only a player with a keyboard reads it: the second side of a pair of src/core/words.ts,
+ * known by its keys, and all that is called `keys`. A function says nothing: give an example of what it returns.
+ */
+export function sentencesOf(value: unknown, names: RegExp = KEYS.fr, keys = false): { text: string; keys: boolean }[] {
+  if (typeof value === 'string') return [{ text: value, keys }];
+  if (Array.isArray(value)) {
+    const pair = value.length === 2 && value.every((side) => typeof side === 'string') && names.test(value[1]);
+    return value.flatMap((one, side) => sentencesOf(one, names, keys || (pair && side === 1)));
+  }
+  return value && typeof value === 'object' ? Object.entries(value).flatMap(([name, one]) => sentencesOf(one, names, keys || name === 'keys')) : [];
+}
+
+const FORMAL = /(?<!\p{L})(?:vous|votre|vos|êtes|(?:re)?dites|(?:re)?faites|(?!(?:chez|assez|nez)(?!\p{L}))\p{L}+ez)(?!\p{L})/iu;
+const LOOSE = /(?<!\u00a0)[:!?;»]|«(?!\u00a0)/;
+
+/**
+ * The French that a player must not read: "vous", unless the game is `formal`; a sign that stays apart from its word, or stuck to it, once
+ * the page has set the spaces; a space that does not break, since the page alone sets them; a key outside the texts for the keyboard.
+ */
+export const frenchFaults = (texts: unknown, { formal = false } = {}): string[] => sentencesOf(texts)
+  .filter(({ text, keys }) => (!formal && FORMAL.test(text)) || /[\u00a0\u202f]/.test(text) || LOOSE.test(tied(text)) || (!keys && KEYS.fr.test(text)))
+  .map(({ text }) => text);
 
 /** Longest French text of a tutorial step or of a hint. */
 export const HELP_LIMIT = 60;
@@ -291,4 +335,32 @@ export function checkTutorial(module: GameModule): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * Draws the same picture three times and returns the objects that only the last one gave to the renderer: colours, options, points.
+ * A frame loop should make none. It works with both renderers.
+ */
+export function freshObjects<R extends object>(renderer: R, draw: (renderer: R) => void): string[] {
+  const known = new Set<unknown>();
+  let found: string[] = [];
+  const watched = new Proxy(renderer, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        for (const arg of args) {
+          if (typeof arg !== 'object' || arg === null || known.has(arg)) continue;
+          known.add(arg);
+          found.push(`${String(name)}: ${JSON.stringify(arg)}`);
+        }
+        return value.apply(target, args) as unknown;
+      };
+    },
+  });
+  for (let frame = 0; frame < 3; frame++) {
+    found = [];
+    draw(watched);
+  }
+  return found;
 }
