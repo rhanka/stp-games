@@ -1,0 +1,995 @@
+# Storybook pinball
+
+Ten tables, ten stories free of rights, one machine. Written on 22 December 2026. The look, the materials and the limits of motion come from
+[3D_DIRECTION.md](3D_DIRECTION.md); the lots for the developers are in [PINBALL_BUILD.md](PINBALL_BUILD.md).
+
+| Treasure Island, at sunset | Twenty Thousand Leagues, under water |
+| --- | --- |
+| ![A wooden table on a beach: parchment map on the floor, gangplank to a schooner, hill with a glowing cave, barrels, brass wire](design/pinball/treasure-island.jpg) | ![A steel table on the sea floor: the submarine behind the arch, squid arms, corals, jellyfish, a clam with its pearl](design/pinball/twenty-thousand-leagues.jpg) |
+
+**Where the truth is.** `docs/design/pinball/` holds a reference that runs in Node without any dependency. Where this text and the code differ, the code is right.
+The game ports it to TypeScript and does not invent it again.
+
+| File | What it holds |
+| --- | --- |
+| `physics.mjs` | ball, flippers, solids, rails, holes, zones; levels; lower third |
+| `trace.mjs`, `trace.json` | twelve rounds, gesture by gesture, with the fingerprint of every position: the port plays them again |
+| `rules.mjs` | steps, goals, points, balls |
+| `tables/*.mjs` | the ten tables as data; `plans/*.svg` shows them, drawn from this data by `plan.mjs` |
+| `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
+| `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
+| `check.mjs`, `robot.mjs` | the validator and its three players |
+| `pictures/*.mjs` | the two pictures: shapes, colours and lights of the two complete tables, and the shapes that all tables share (`kit.mjs`) |
+
+(r) means read on the pictures, (m) measured by the validator, (computed) computed from the numbers. Nothing ran on a phone: speed on a phone is *unverified*.
+
+## 1. The game in short
+
+1. **A story in four steps.** Each step lights its goals and an amber arrow on the floor leads to them. When a step is done, something big moves: a ship sails, a
+   page turns, a gun fires. After the fourth step the story is told and the round is won, in one to four minutes.
+2. **The same physics for everybody.** Ball, walls, slopes and kicks are the same in the ten tables and at every level. A level only plays the same film slower,
+   makes the flippers longer, bends a good shot towards its goal, and gives back a ball lost too early.
+3. **A ball is lost only between the flippers**, where the player could do something. There is no outer lane: down the sides, a ledge always leads the ball to a
+   flipper.
+4. **One finger is enough, two are welcome.** A six-year-old tells a story at the calm level in every round tried (m); an adult who plays well finds the quick level
+   hard.
+5. **The ball is the brightest thing** and is never hidden, except inside a toy that carries it, and then the toy is what the player looks at.
+
+**What it refuses.** Nothing that looks like gambling: no coin, credit, jackpot, bonus wheel or flashing of the whole screen. No score with zeros to impress: a round
+ends between 300 and 1,200 points. No pressure to play again: no countdown, no "one more ball", no streak, no ranking, no sad music. No punishment: pushing the table
+is allowed and never blocks the flippers.
+
+## 2. A round
+
+### 2.1 Options
+
+`meta.id` is `flipper`. The names are proposals: no register was searched, so a conflict with an existing name is *unverified*.
+
+| Option | Choices | Note |
+| --- | --- | --- |
+| `table` | the ten stories, default `ile-au-tresor` | big pictures, one per story |
+| `niveau` | `tranquille` Calm, `classique` Classic (default), `vif` Quick | see 4.4 |
+| `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
+| `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
+
+### 2.2 Controls
+
+`meta.fingers = 2`. Every pointer event says which finger it is.
+
+| Gesture | Effect |
+| --- | --- |
+| A finger down in the left or the right half (x under or over 180) | the flipper of that side rises at once, on `down`, and stays up while the finger stays |
+| The finger slides over the middle by more than 12 px | it changes sides: a single finger can play everything |
+| Two fingers | both flippers, each with its own finger |
+| The ball waits on the launcher: touch anywhere, pull down, let go | the spring follows the finger, 150 px for a full pull; a simple tap is worth 0.8. This touch raises no flipper |
+| Swipe, or the key up | a push of the whole table, 3.2 units/s in that direction, once every 0.7 s. Never punished. A swipe down does nothing |
+
+| Key | Effect |
+| --- | --- |
+| Left, right | flippers |
+| Down, held on the launcher | the pull grows to its full value in 1 s; let go to launch |
+| Primary (Space, Enter) | launches with 0.8; once the ball plays, both flippers |
+
+A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at calm (computed). The game may add nothing to that: `input` sets `hold`, and the next
+`update` moves the flipper. No animation is waited for.
+
+### 2.3 From launch to end
+
+- A new ball lies on the launcher. Any pull sends it to the table (m). A soft pull brings it in by the right, a strong one all the way round, down the left lane.
+- During the first `save` seconds after it has left the launcher, a lost ball comes back for free: 20, 10 or 8 s with the level. The lamp between the flippers is lit
+  during that time.
+- A step begins at the very update where the last goal of the step before was reached. The set piece that goes with it plays behind the ball: the game never stops,
+  and nothing solid ever appears under a ball or less than one unit from it (`sim.clear`).
+- The last goal tells the story: the flippers still answer, the ball can no longer be lost, the finale lasts 1.6 s, then `outcome` is `won`.
+- When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
+
+`status` is `Balle 2 sur 3. Tirez, puis lâchez !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
+
+### 2.4 Points
+
+| Part | Points | | Part | Points |
+| --- | --- | --- | --- | --- |
+| bumper, spot, lane, turn of a spinner | 1 | | a goal of the step | 10 |
+| target, drop target, door | 2 | | a step done | 50 |
+| hole | 3 | | the story told | 200 |
+| rail, at its end | 5 | | each ball left at the end | 50 |
+
+The score says how much of the story was told, not how long the ball turned among the bumpers.
+
+## 3. Space and camera
+
+### 3.1 The table
+
+One unit is a tenth of the width of the table: x to the right, z towards the player, y up. A unit is drawn as one metre of `src/gl3d`.
+
+| Thing | Place and size |
+| --- | --- |
+| Playfield | x from -5 to 5, z from 0 to 21.4; its far end is a half circle of radius 5 around (0, 5) |
+| Ball | radius 0.36, larger than a real one (0.26) because it is read on a phone |
+| Flippers | pivots at x -3.15 and 2.35, z 18.6; 28° under the horizontal at rest, 27° above when pushed |
+| Lane of the launcher | x from 4.2 to 5 |
+| Heights | walls and shoulders 0.40 to 0.55; frame 0.85; bumpers 1.0 to 1.2; ramps up to 2.0; scenery behind the far end up to 5 |
+
+The upper two thirds change with the table. The lower third is the same everywhere, so that a hand that knows one table knows the ten.
+
+### 3.2 Camera
+
+The stage camera of the direction, family "tray", with its own numbers: the table leans, the player sits.
+
+| Value | |
+| --- | --- |
+| Pitch, convergence | 52°, 0.66 on a depth of 22: `lensFor(0.66, 22, 52)` = 0.0302, so the eye is 33 units away |
+| Target | (0, 0, 11) |
+| Points that must stay in view | (-5.62, 0.85, 21.9), (5.62, 0.85, 21.9), (0, 5, -1.6): the near corners of the frame and the top of the far scenery |
+| Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 62, 360 x 556 |
+
+| On a phone of 360 x 640 (computed) | y | px for one unit | ball |
+| --- | --- | --- | --- |
+| Far end, z 0 | 181 | 20.6 | 15 px |
+| Row of goals, z 6.4 | 277 | 22.9 | 16.5 px |
+| Middle, z 11 | 360 | 24.9 | 18 px |
+| Flippers, z 18.6 | 533 | 29.0 | 21 px; a flipper is 65 px long |
+
+**Why it reads as 3D at first sight.** The far edge is two thirds of the near one; ramps cross above the ball and drop their shadow on the floor; the scenery stands
+up behind the arch, five units high, against a sky; the frame shows its thickness on three sides. *Test*: `measureDepth` gives a convergence of 0.66 ± 0.02; the
+frame shows 9 px of side or more at the near corners, a bumper 16 or more; the playfield takes the whole width; in the first second after a launch the ball rises by
+14 units and passes under a ramp.
+
+**The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
+back 200 ms before the ball is free. Never with reduced motion.
+
+### 3.3 2D view
+
+The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 66 + 26 z, a ball of 19 px. Same colours as the 3D floor, flat
+shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
+same arrow. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
+
+## 4. Physics
+
+### 4.1 Guarantees
+
+| Guarantee | How | Checked |
+| --- | --- | --- |
+| Reproducible: same seed, same gestures, same round on every device | fixed step of 1/60 s cut in 8; only `+ - * /`, `sqrt`, `floor`, `round`, `min`, `max`, `abs`, `imul`, which give the same bits everywhere. No `Math.sin`: `sincos` is a polynomial | `trace.json` holds twelve recorded rounds with the fingerprint of every position; the port must find the same |
+| No wall is ever jumped | speed is held under 60 units/s: 0.125 unit in a substep, a third of the radius | 4,000 balls at 60 units/s in every direction: 0 out (m) |
+| Stable on a slow phone | after a stall the core slows the game down instead of jumping; an update never depends on the time of a frame | one update costs 1 µs on the workstation (m); even a hundred times that would be 0.6 % of a frame |
+| No ball ever stays | layout rules of 5.4; slings that tire; a small push after 3 s at rest as a last resort | the last resort never served in the rounds of section 6 (m) |
+
+### 4.2 Values
+
+| Value | | Value | |
+| --- | --- | --- | --- |
+| Pull towards the player | 16 units/s² | Kick of a bumper | 17 units/s, ± 10 % from the seed |
+| Drag | 0.08 /s | Kick of a sling | 11, from an impact of 3 |
+| Bounce: wood, rubber, metal, target | 0.42, 0.68, 0.50, 0.45 | Slings tire | each kick in a row is 28 % weaker; the row ends after 2.5 s without one. A bumper never tires: no ball may rest on it |
+| Under 0.8 units/s against a wall | no bounce: the ball rolls | Flipper | 900 rad/s², 15.5 rad/s at most; bounce 0.28 |
+
+A shot leaves a flipper at 35 units/s in the middle of the range, 44 for one in ten (m). The ramps ask for 25 to 29 (m): a shot from the last third of the flipper
+climbs, a weak one rolls back, and it rolls back for real, because a rail keeps energy: one unit of height costs 110.
+
+### 4.3 Parts
+
+| Kind | What the ball meets | Counts when |
+| --- | --- | --- |
+| `bumper` | a round thing that always kicks | hit |
+| `target` | a plate that tilts; `kick` throws the ball back; `lets` and `way` make it a flap: a ball smaller than `lets` goes in, any ball gets out | hit |
+| `drop` | a plate that lies down when it is hit. A group stands up again together after `back` seconds | hit |
+| `door` | a target that opens when its goal is done, and shows a hole | hit |
+| `lane` | a line on the floor between two walls | passed upwards; `both` for either way |
+| `spinner` | a wheel over a lane: it takes 0.16 turn per second for each unit/s of the ball, 9 at most, and slows down by its own weight | passed; each turn gives a point |
+| `spot` | a disc on the floor; `size` changes the ball | rolled over |
+| `hole` | catches the ball, holds it `hold` seconds, throws it `out` or sends it `to` a rail | caught |
+| `zone` | `pull` to its middle, `swirl` around it, or `wind` | never |
+| `rail` | ramp, wire, tunnel, flight or ride: the ball follows a line in space | arrived at the end |
+
+A rail with `ride` carries the ball in so many seconds whatever its speed: a ship, a train, a carpet. With `fork`, the flipper held at the end chooses among three
+ways. With `swap`, the ramp changes for another one after each ride. With `lands: 1` it ends on the second floor.
+
+### 4.4 Levels
+
+| | Calm | Classic | Quick |
+| --- | --- | --- | --- |
+| Pace: the same film, slower | 0.74 | 0.90 | 1 |
+| Length of the flippers; gap between them | 2.42; 0.86 | 2.24; 1.18 | 2.14; 1.36 |
+| Help: most degrees by which a shot bends towards a lit goal | 10° | 5° | 0° |
+| A lost ball comes back during | 20 s | 10 s | 8 s |
+| Balls | 5 | 3 | 3 |
+| Times a target must be hit | first number of `count` | second | third |
+
+The help never changes the speed and never helps a shot that misses by more than its angle: the player keeps the merit. It is written in the rules of the game, in
+one sentence: "At the calm level, a good shot bends a little towards its goal."
+
+## 5. A table is data
+
+### 5.1 Format
+
+```js
+export default {
+  id: 'ile-au-tresor',
+  sides: { left: 'chest', right: 'goat' },          // names of the two side targets; `from: 196` starts the left wall lower
+  walls: [{ p: [[x, z], ...], of?, id?, floor?, off? }],   // chains of capsules, 0.06 of radius; with an id, a step can switch them
+  arcs: [{ c: [x, z], r, a: [from, to], of?, floor? }],    // degrees, 0 to the right, 90 far
+  parts: { helm: { kind: 'spinner', p: [[x, z], [x, z]], aim: [x, z] }, ... },
+  groups: [{ id: 'fort', ids: ['stake1', ...], back: 8 }],
+  floors: [{}, { pull: 7 }],                        // a second floor, with its own weight
+  flippers: [{ side, at, len, base, tip, rest, floor }],   // more flippers, moved with the others
+  story: [ ...steps ],
+};
+```
+
+Every part may have `floor`, `off` (absent at the start) and `aim` (where to shoot when its middle is hidden). Rails have `path`, a smooth line through points [x, y,
+z]; `mouth`, the line where the ball enters; `wide`, the inner width; `solid`, the height under which the ramp is a wall for the floor; `max`, the speed at which it
+lets the ball down; `out`, `spread`, `to`, `ride`, `fork`, `swap`, `lands`.
+
+### 5.2 Story
+
+```js
+{ id: 'fort', goals: [{ id: 'stake1' }, { id: 'crossing', by: 'plank', count: [1, 2, 3] }],
+  inOrder?, on: [...], off: [...], keep: ['fort'], feel: { pull: 0.78, drag: 0.12 }, size: 0.44, gust: { ids: ['west', 'east'], every: 5 } }
+```
+
+`by` is the part that leads to a goal that no shot reaches directly. `count` is a number, or one for each level. `keep` holds a group of drop targets down. `feel`
+and `size` change the ball for the step, `gust` makes zones take turns.
+
+### 5.3 Lower third
+
+Fixed, in `LOWER` and `SIDES`: two ledges that lead the ball to the flippers, two slings, two lanes, two soft walls whose feet are closed by the side targets. The
+left one is a goal of the story. The right one throws the ball back at 20 units/s towards the middle.
+
+### 5.4 Layout rules
+
+Learned by trying; the validator proves them.
+
+1. A gap between two faces is closed, or 0.9 wide at least. The ball is 0.72.
+2. Every ledge slopes, and leads to a free way. A corner that looks up holds a ball.
+3. Goals are seen from the tips of the flippers under 11 to 25° from the axis. A ramp has a mouth of 1.5 to 1.75 and an inner width of 1 to 1.1.
+4. The way to a hole passes a ball away from the mouths beside it.
+5. A hole or a rail throws the ball to a flipper or to a wall, never between the flippers.
+6. The bumpers are at the far end: they give rest and points, never danger.
+7. Nothing solid enters the lane of the launcher: a rail wall that passed its edge by 0.04 stopped balls there.
+8. Nothing under a ramp counts for the story: the player could not see it.
+9. A ball that changes its size can be anywhere when it changes: every closed room has a flap, never a plain door.
+
+## 6. The validator
+
+`node docs/design/pinball/check.mjs` proves for each table what a player would otherwise find out.
+
+| Check | What it proves | How |
+| --- | --- | --- |
+| `data` | every name exists, every goal has a shape that can count | reads the table |
+| `launch` | whatever the pull, the ball leaves the lane, then comes to the flippers | 21 pulls, at each step and each level |
+| `rain` | no place keeps a ball | a ball is put down at rest every 0.125 unit wherever it has room, for every state of the doors, targets and walls: about 5,000 drops for each state. Each must come back to the flippers by itself in less than 60 s |
+| `reach` | every goal can be reached from a flipper | the ball comes to a flipper in eight usual ways; a press is tried at every 1/60 s; the longest row of presses that reach the goal is the time that the player has |
+| `rounds` | a story can be told, a round has the right length, no ball stops | three robots play with the errors of a human hand (0.06, 0.035 and 0.015 s) and aim at a goal one time in ten, one in two, or nearly always |
+
+Limits: 100 ms to reach a goal at calm, 33 at classic; 9 stories told in 10 at calm, 1 in 2 for the child and 3 in 4 for the adult at classic; a median round of 45 s
+to 5 min; no ball kept, no ball stopped.
+
+**Result of 22 December 2026** (m): 24 rounds for each player and level, stories told and median length of a round. 239,000 drops, none kept; 1440 rounds, no ball
+stopped; median scores from 448 to 826.
+
+| Table | Calm child | Calm adult | Classic child | Classic adult | Quick adult | Quick fan | Shortest time to reach a goal: calm, classic |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
+| Twenty Thousand Leagues | 100 %, 110 s | 100 %, 73 s | 67 %, 140 s | 79 %, 99 s | 46 %, 111 s | 67 %, 97 s | 167, 50 ms |
+| Eighty Days | 100 %, 100 s | 100 %, 97 s | 88 %, 140 s | 88 %, 106 s | 71 %, 161 s | 79 %, 107 s | 150, 67 ms |
+| The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
+| The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
+| The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
+| The Nine Worlds | 100 %, 91 s | 100 %, 82 s | 75 %, 135 s | 96 %, 94 s | 67 %, 106 s | 96 %, 99 s | 167, 67 ms |
+| From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
+| Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
+| The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
+
+**What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
+table that a robot tells half as often as the others needs an easier step before anybody plays it.
+
+## 7. The view in 3D, shared by the ten tables
+
+### 7.1 One frame, ten scenes
+
+The shared code owns the cabinet, the lower third, the lamps, the ball, the camera and every motion that belongs to a kind of part. A table only draws its own
+things, and never computes an animation:
+
+```ts
+interface TableScene {
+  look: SceneLook;                                         // hour, sky, lamps, haze: one constant
+  floor(r: Renderer): void;                                // the picture of the floor, painted once by the 2D renderer on 10 x 21.4
+  still(r3: Renderer3D): void;                             // everything that never moves, baked once
+  draw(r3: Renderer3D, view: TableView): void;             // targets, doors, bumpers, the toy
+}
+interface TableView {
+  time: number;                                            // seconds, stopped by a pause
+  step: number; since: number; told: number;               // step shown, seconds since it began, 0 to 1 during the finale
+  part(id: string): { up: number; hit: number; lit: 'off' | 'todo' | 'done'; turn: number };
+  ball: { x: number; y: number; z: number; on: string | null } | null;   // `on`: the rail that carries it
+  feel(id: string): void;                                  // applies the pose of the kind (7.4) to the current group
+}
+```
+
+`up` goes from 1 (there) to 0 (gone or lying), already eased; `hit` is 1 at the impact and falls to 0; `turn` is the angle of a spinner. The view compares `sim.on`
+with what it shows and reads the events of the round: it never changes the round.
+
+### 7.2 Cabinet
+
+Shapes, sizes and segments are in `pictures/kit.mjs`; each table changes the colours, and one ornament on each shoulder.
+
+| Thing | Size | Material |
+| --- | --- | --- |
+| Floor | the outline of the playfield, flat, one picture of 640 x 1370 px; the lamps are drawn over it | lacquer: `enamel` with a gloss of 0.34 |
+| Frame | 0.85 high, 0.62 thick, edges cut by 0.07; a brass line in its top; brass corners with a screw on the near side | varnish, iron, stone or ivory |
+| Shoulders | 0.44 high, from the frame to the line that the ball follows, brass tube of 0.06 on the edge | as the frame, one tone lighter |
+| Slings | three turned posts of 0.5, two ropes at 0.20 and 0.33, an enamel plate at 0.56 with an inlaid line | rope, varnish, enamel |
+| Flippers | rubber band 0.30 high, enamel body 0.44, inlaid line, brass cap | rubber, enamel, brass |
+| Apron | two sloping plates, the balls in reserve on the left in a brass groove, a porthole with the picture of the step on the right | varnish, brass, enamel |
+| Launcher | a coil that shortens with the pull, a turned knob | steel, brass |
+| Ball | polished steel `c4cad4`, 28 x 18 | steel |
+
+### 7.3 Lamps in the floor
+
+A lamp is a brass ring, a dark glass ring and a coloured glass: the dark ring keeps it readable on a light floor. Lit, it gives `glow` 0.62 and a halo of 2.5 times
+its radius on the floor, never a real light.
+
+| Lamp | Where | States |
+| --- | --- | --- |
+| Arrow, 0.34 long side | 1.3 unit in front of each goal of the step, on the line from the flippers; `arrowAt` computes it, a table may move it | amber `ffc400` to do, breathing between 70 and 100 % in 1.2 s; off for a goal that comes later in the order; it turns green `5fd08a` for 400 ms, then goes out |
+| Story, four discs of 0.21 | (-1.3, 14.15), (-0.7, 13.98), (-0.1, 13.98), (0.5, 14.15) | green done, amber present, grey `d9e2ea` to come |
+| Ball saver, 0.26 | (-0.4, 20.35), between the flippers | orange `ff9a4a` while a lost ball comes back; it blinks three times in the last 2 s, slowly (0.5 s) |
+| Lanes, 0.19 | (-3.77, 14.75), (2.97, 14.75) | a short light when the ball passes |
+
+Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done
+shows a tick on the plate of its goal.
+
+### 7.4 Motion of each kind
+
+All motions start at the event, in the same frame. They are visual: the physics is already further. With reduced motion, everything is drawn at its end, and the
+halos and sparks are left out.
+
+| Event | Motion | Time | With |
+| --- | --- | --- | --- |
+| Flipper | follows the physics, no smoothing | | |
+| `bumper` hit | squashed to 0.86 of its height and 1.07 of its width, then 1.06, then 1; `glow` 0.3 | 160 ms | 4 sparks in its colour |
+| Sling | its rope bends inwards by 0.18 and comes back | 90 ms | the plate glows 0.2 |
+| `target` | tilts back by 8° and returns with one swing | 140 ms | 4 sparks |
+| `drop` | lies down backwards; stands up again with a small overshoot (1.05) | 120 ms; 240 ms | dust: 3 discs |
+| `door` | shakes twice by 4°; opens as the table says when its goal is done | 200 ms; 500 ms | 10 sparks when it opens |
+| `lane`, `spot` | its lamp runs in the direction of the ball | 250 ms | |
+| `spinner` | turns by the angle of the physics | | a click for each turn, later |
+| `hole` | the ball sinks by 0.3; before it leaves, the edge glows for 200 ms | 120 ms | |
+| `rail` | small lamps run along it ahead of the ball | 300 ms | |
+| A goal is reached | its lamp turns green, a tick is drawn on it | 200 ms | 10 sparks |
+| A step is done | the set piece of the table, at the far end | 1 to 2.5 s | then the new arrows light one after the other, every 90 ms |
+| Told | the finale of the table; all lamps of the story light in a wave | 1.6 s | 24 sparks; the camera steps back by 4 % |
+| Lost | lamps go down to 40 % | 600 ms | nothing else |
+| Push | the whole table, camera included, moves by 4 px in that direction and comes back | 180 ms | scenery on the frame trembles for 300 ms |
+
+**The ball** leaves a trail only above 22 units/s: 8 discs over 120 ms, amber in warm tables, cyan in cold ones. On a ramp it is lit by the lamps it passes. Its soft
+shadow on the floor stays under it while it climbs: it says how high it is.
+
+**What a set piece may not do:** hide the part of the floor below z 9, change the light of the lower third, move the floor, or last after the ball comes back to the
+flippers.
+
+### 7.5 Light
+
+Each table has its own hour, which belongs to its story: sunset, deep sea, night of lamps. So the pinball is an exception to the rule "light theme by day, dark theme
+in the evening": the theme only changes the exposure, 1.12 in light and 1 in dark, and the texts. One key light with shadows, one sky, one rim, and two small lamps
+at most, both in the upper half.
+
+### 7.6 Budget
+
+| | High | Medium | Low |
+| --- | --- | --- | --- |
+| Triangles that never move, drawn once per frame | 85,000 to 100,000 (r) | the same | half: see below |
+| Triangles that move | 12,000 | 12,000 | 6,000 |
+| Draw calls | 1 for the still part, 1 for the floor, 30 for the rest | the same | 25 |
+| Shadows | the still part once, when a table opens or a step changes it; ball, flippers and moving parts leave soft discs | the same, 4 taps | soft discs only |
+
+A ball moves in every frame. With the present maps, which are drawn again when any solid moves, a table would cost its triangles twice, sixty times a second. That is
+why the lot of the engine starts with `still` (section 8). In low quality, a table leaves out everything that stands outside the frame, and `kit.ts` halves the sides
+of its tubes and lathes.
+
+## 8. What the core and the engine lack
+
+The core needs nothing: `fingers`, the fixed step, `swipe` and `draft` are there.
+
+| Addition to `src/gl3d` | Interface | Who else needs it | Effort |
+| --- | --- | --- | --- |
+| Still scenery | `still(key: string, draw: () => void)` in `Renderer3D`. `draw` runs only when `key` changes. Opaque shapes are written in one buffer, in place: position, normal, colour, material, seed. The same program draws them: the rows of the matrix and the size become constant attributes (`vertexAttrib4f`), so a table is one call. Its shadows and heights are drawn once in the maps of `shadows.ts`; while `still` is used, moving shapes receive shadows but cast soft discs only | rooms, tracks and gardens of every 3D game | 250 lines and their tests |
+| Picture | `pictures(set)` and `picture(...)`: lot 8 of the direction, brief in section 2 of `3D_GAMES.md`. The pinball adds one need: a picture on a mesh, with the place on the floor as its coordinates | cards, boards | built by the cards lane; 40 lines more |
+| Light effects | `spark`, `halo`, trail: lot 9 of the direction | every game | 150 lines |
+| Second lamp | `SceneLook.lamps`, two at most, instead of `lamp` | rooms with a lamp and a fire | 20 lines |
+| Shapes | `tube(points, radius, sides)`, `lump(seed, size, detail, amount)` in `shapes.ts`: they are in `pictures/kit.mjs` and `pictures/render.mjs` | plants, rocks, ropes | 80 lines |
+| Materials | `sail` { gloss 0, leaf 0.95, grain fine }, `rubber` { gloss 0.16, sharpness 26 }, `glass` { gloss 1, sharpness 300 }: three of the five free slots | ships, wheels, windows | 10 lines |
+
+Materials of the pictures that have no slot of their own: lacquer is `enamel`; rope is `straw`; rock is `stone`; iron is `steel` with a darker colour; jelly and wet
+skin are `skin` and `ceramic` with a little `glow`.
+
+## 9. The stories are free of rights
+
+All links read on 22 December 2026. This is the reading of a designer, not the advice of a lawyer.
+
+| Where | Rule today | Source |
+| --- | --- | --- |
+| Canada | life of the author and 70 years after the end of the year of the death. The term was 50 years until 30 December 2022, and what was free then stays free: every author who died in 1971 or before | [Guide of the Canadian Intellectual Property Office](https://ised-isde.canada.ca/site/canadian-intellectual-property-office/en/guide-copyright) |
+| European Union | life of the author and 70 years: every author who died in 1955 or before | [Directive 2006/116/EC, article 1](https://eur-lex.europa.eu/eli/dir/2006/116/oj/eng) |
+| United States | every work published there before 1 January 1931 | [Copyright Office, circular 15A](https://www.copyright.gov/circs/circ15a.pdf) |
+
+| Table | Text, first published | Author, died | Canada | EU | USA |
+| --- | --- | --- | --- | --- | --- |
+| Treasure Island | [Treasure Island](https://www.gutenberg.org/ebooks/120), 1883 | [R. L. Stevenson](https://catalogue.bnf.fr/ark:/12148/cb11925554s), 1894 | free | free | free |
+| Twenty Thousand Leagues | [Vingt mille lieues sous les mers](https://www.gutenberg.org/ebooks/54873), 1870 | [Jules Verne](https://catalogue.bnf.fr/ark:/12148/cb11928016k), 1905 | free | free | free |
+| Eighty Days | [Le Tour du monde en quatre-vingts jours](https://www.gutenberg.org/ebooks/46541), 1872 to 1873 | the same | free | free | free |
+| From the Earth to the Moon | [De la Terre à la Lune](https://www.gutenberg.org/ebooks/799), 1865 | the same | free | free | free |
+| The Odyssey | [Leconte de Lisle's prose](https://www.gutenberg.org/ebooks/14286), 1867; [Butler's](https://www.gutenberg.org/ebooks/1727), 1900 | Homer; the translators, 1894 and 1902 | free | free | free |
+| The Thousand and One Nights | [Les Mille et Une Nuits](https://www.gutenberg.org/ebooks/15371), 1704 to 1717 | [Antoine Galland](https://catalogue.bnf.fr/ark:/12148/cb11903946c), 1715 | free | free | free |
+| The Book of Tales | [Contes](https://www.gutenberg.org/ebooks/20972), 1697; Kinder- und Hausmärchen, 1812 | [Charles Perrault](https://catalogue.bnf.fr/ark:/12148/cb119192165), 1703; [Jacob](https://catalogue.bnf.fr/ark:/12148/cb11905931t) and [Wilhelm Grimm](https://catalogue.bnf.fr/ark:/12148/cb125242634), 1863 and 1859 | free | free | free |
+| The Nine Worlds | [The Younger Edda](https://www.gutenberg.org/ebooks/18947), translation of 1880 | Snorri Sturluson, 1241; R. B. Anderson, 1936 | free | free | free |
+| Alice | [Alice's Adventures in Wonderland](https://www.gutenberg.org/ebooks/11), 1865 | [Lewis Carroll](https://data.bnf.fr/fr/11885918/lewis_carroll/), 1898; pictures of [John Tenniel](https://catalogue.bnf.fr/ark:/12148/cb11926193t), 1914 | free | free | free |
+| The Jungle Book | [The Jungle Book](https://www.gutenberg.org/ebooks/236), 1894 | [Rudyard Kipling](https://catalogue.bnf.fr/ark:/12148/cb13091505s), 1936 | free since 1987 | free since 2007 | free |
+
+Canada and EU: from the year of death and the rules above. USA: every page of Project Gutenberg linked in the second column says "Public domain in the USA." Where a
+page does not give the year of publication, it comes from general knowledge; none is near a limit.
+
+Every sentence of the game is our own, in both languages: no translation is quoted, no picture is copied.
+
+**Later versions that are still protected.** Nothing of them may appear, not even as a nod.
+
+| Table | Belongs to a later version | What the book gives instead |
+| --- | --- | --- |
+| Treasure Island | the "Arr" and the growl of the [film of 1950](https://www.smithsonianmag.com/smart-news/film-version-treasure-island-gave-us-our-image-pirates-180967149/); every pirate of later films and parks | the apple barrel, the stockade, the goat, the cave |
+| Twenty Thousand Leagues | the [submarine of the film of 1954](https://www.waltdisney.org/blog/20000-leagues-under-sea-70-whale-tale-harper-goffs-influence): ridge of spikes, bulging eyes, ornate iron. Also the English [translation of F. P. Walter](https://www.gutenberg.org/ebooks/2488), marked "Copyrighted" although it is on a free site | a smooth spindle of steel with a platform, a pilot's cage, a lantern |
+| Eighty Days | the [balloon](https://en.wikipedia.org/wiki/Around_the_World_in_80_Days_(1956_film)), which comes from the film of 1956 | trains, steamers, an elephant, a sledge with a sail |
+| The Odyssey | modern translations; monsters of games and films | winds in a bag, a rock before a cave, twelve axes |
+| The Thousand and One Nights | the blue genie, the names and the clothes of the film of 1992 | three words that open a rock, a carpet, a great egg |
+| The Book of Tales | the names of the [seven dwarfs](https://en.wikipedia.org/wiki/Seven_Dwarfs), the dresses and the songs of films | pebbles, a bobbin, a pumpkin, four musicians |
+| The Nine Worlds | the heroes of comics and games; the English [text of A. G. Brodeur](https://www.gutenberg.org/files/73533/73533-h/73533-h.htm), 1916: free in the USA, perhaps protected in the European Union until 2041 (year of his death *unverified*) | a hammer with a short handle, a horse with eight legs |
+| From the Earth to the Moon | the Moon with a face hit by a rocket (film of 1902); the red and white chequered rocket of a comic | a gun cast in the ground, a shell with a window |
+| Alice | the talking doorknob, the striped cat and the songs of the film of 1951 | the little door, the bottle, the cake, hoops made of soldiers |
+| The Jungle Book | [King Louie](https://en.wikipedia.org/wiki/King_Louie), the songs, the hypnotic villain of the film of 1967. In the book the monkeys [have no king](https://en.wikipedia.org/wiki/Bandar-log), and the python is a friend | the same |
+
+Not verified: registers of trade marks for the names of the tables and of the game; a page of a public library for the German text of Grimm, whose dates of death are
+those of the French national library.
+
+## 10. The tables
+
+**How to read a plan.** It is drawn from the data. A number in a black circle is the step in which the part is a goal. Blue ribbon: ramp; blue line: wire or flight;
+pink dots: ride; red disc: bumper; yellow disc: spot; dark disc: hole; orange bar: target; brown bar: drop target; purple bar: door; dashed line: lane.
+
+Places are (x, z), or (x, y, z) when the height matters. Colours are sRGB. The light of each table is in `lights.mjs`, in the fields of `Mood`. In the texts, the
+sentence in italics is said when the step is done.
+
+### 10.1 L’Île au trésor · Treasure Island
+
+<img src="design/pinball/plans/treasure-island.svg" width="270" align="right" alt="Plan of the table Treasure Island">
+
+A map on parchment, laid on a beach at sunset. A ship carries the ball over the sea, and the treasure is not where the cross says. **Complete: ready to build.**
+Shapes: `pictures/treasure-island.mjs`.
+
+**The toy: the ship that carries the ball.** The gangplank climbs on the left to a schooner that lies beyond the arch, sails up. When the ball comes on deck, she
+heels by 4° under its weight, the gangplank lifts by 20° in 300 ms, and she sails 4.3 units to the right during the 3 s of the ride, on the same curve as the ball.
+Her sails fill, three discs of foam open at her bow. She leaves the ball at the top of a brass wire that winds once around the palms of the hill and comes down to
+the right flipper. Then she sails back empty in 4 s.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `chest` | **Le coffre du marin.** Ouvrez les trois serrures du vieux coffre. *Une carte ! Elle montre une île et une croix rouge.* | **The seaman’s chest.** Open the three locks of the old chest. *A map! It shows an island and a red cross.* |
+| 2 `ship` | **Le départ.** Montez par la passerelle : le navire attend. *Terre ! Mais l’équipage prépare un mauvais coup.* | **Setting sail.** Go up the gangplank: the ship is waiting. *Land! But the crew is up to no good.* |
+| 3 `fort` | **Le fortin.** Couchez les quatre pieux qui barrent la colline. *La voie est libre. Où est la croix ?* | **The stockade.** Lay down the four stakes that bar the hill. *The way is clear. Where is the cross?* |
+| 4 `cross` | **La croix rouge.** Creusez sous la croix rouge. / Le trou est vide ! Cherchez dans la grotte. *Ben Gunn avait mis le trésor à l’abri. Il est à vous !* | **The red cross.** Dig under the red cross. / The hole is empty! Look in the cave. *Ben Gunn had moved the treasure to safety. It is yours!* |
+
+| When | What moves |
+| --- | --- |
+| Each lock of the chest | the lid jumps by 6° in 140 ms and one lock falls open |
+| Step 1 done | the lid opens to 55° in 500 ms, the rolled map rises by 0.8 and unrolls; the dashes of the route light up on the floor, from the chest to the gangplank, in 900 ms |
+| Step 2 done | at the end of the crossing the cave starts to glow (0 to 0.45 in 600 ms); three gulls leave the hill |
+| Each stake | three posts fall back by 82° in 120 ms, a little dust; the rope between them goes slack |
+| Step 3 done | the wind rose of the floor turns once in 1.2 s and stops on the red cross, which lights up |
+| The pit | sand jumps (8 discs), one single coin lies at the bottom |
+| Told | the 60 coins of the cave slide out by 0.4, the goat jumps twice, the flag goes up on the ship |
+
+**Scene.** 86,000 triangles in all (r).
+
+| Thing | Place | Size, shape | Colour and material | Triangles |
+| --- | --- | --- | --- | --- |
+| Sea | behind the arch, bends down with the distance | round, to z -14 | `1f8f96` to `2a5f9c`, water | 5,700 |
+| Beach | all around the frame | dunes of 0.1, two crates, a coil of rope, a rowing boat, starfish | `ecca8e`, earth | 9,000 |
+| Floor | | chart: sea `74aaa4`, land, ink `5a3418`, red cross `b0281e` at (-0.4, 10.9), wind rose at (-0.4, 16.4), a whale, a sea serpent | `e2c48d`, lacquer | 1,000 |
+| Frame | | see 7.2 | varnish `4a2b1e`, brass `dba94e` | 2,000 |
+| Pier | inner side of the arch, two pieces | posts of 0.085, 0.48 high, rails at 0.20 and 0.42, rings of rope | varnish `7a4b2a` | 4,100 |
+| Gangplank | on `plank` | planks of 1.12 x 0.08 every 0.3, each with its own tone, rope rails at 0.42, legs | wood `9a6236`, rope `e6d3a4` | 5,700 |
+| Schooner, moves | (-1.55, 0.5, -1.55) | 4.7 long, 1.35 wide, two masts, sails up to 4.8 | sail `f4e6c4`, varnish, a red flag | 4,100 |
+| Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 0.95 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
+| Cave | (1.72, 5.6) | mouth of 0.66 x 1.06 between nine stones, 60 coins | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
+| Fort, moves | on the four `stake` | three posts for each, 0.95 to 1.03 high, two ropes | turned `9a6a3c` | 800 |
+| Barrels of apples, move | the three `barrel` | 0.62 wide, 1.0 high, hoops, red apples | wood `b9793a`, brass | 10,600: half is enough |
+| Brass wire | on `wire` | two wires of 0.036, 0.6 apart, ties, four legs | brass `e0ac52` | 4,000 |
+| Sea chest, moves | on `chest` | 1.42 x 0.60 x 0.74, bands, three locks, coins, a rolled map | varnish `8a4a26`, brass | 1,900 |
+| Ben Gunn's goat, moves | (3.72, 12.32) | 1.2 high on its rock, red collar | fur `efe6d6` | 1,500 |
+| Helm, moves | (-4.5, 0.62, 6.4) | wheel of 0.36, eight handles to 0.47 | varnish `8a4a26` | 600 |
+| Parrot | (3.2, 0.42, 7.3), on a post | 0.8 high; it turns its head to the ball twice a round | fur `2f9e4f`, `d8402c`, `2f6fd0` | 1,200 |
+| Lower third | | slings `1f5560`, flippers `b52f24` with a band `f3e6cc`, a storm lantern on each shoulder at (-4.6, 14.1) and (3.82, 14.1) | shoulders `6b3f28` | 9,100 |
+
+**Light.** The sun is low on the left, behind the sails: long shadows fall to the right and towards the player, the edges of the wood are orange, the shade is blue.
+The cave is the only lamp. The lanterns glow and have a halo, but light nothing.
+
+**Sounds, for later.** `lock` iron that springs; `gangplank` planks that rattle faster with the ball; `sail` canvas that fills; `stake` wood on sand; `gold` five or
+six coins, not a shower; behind, small waves and one gull from time to time.
+
+**Traps.** The sails must stay behind z -0.8, or they hide the barrels. Red is for the flippers and the cross: nothing else on the floor is red. The coins are part
+of the still scenery until the finale.
+
+### 10.2 Vingt mille lieues sous les mers · Twenty Thousand Leagues Under the Seas
+
+<img src="design/pinball/plans/twenty-thousand-leagues.svg" width="270" align="right" alt="Plan of the table Twenty Thousand Leagues">
+
+The table lies on the sea floor, beside the submarine. The ball goes in through the hatch, crosses the lit salon, and comes out in another world, where it falls
+slowly. **Complete: ready to build.** Shapes: `pictures/twenty-thousand-leagues.mjs`.
+
+**The toy: the dive.** The first step plays in the shallows: the light of a lagoon, the usual weight. When the ball enters the hatch, it rolls for 2.6 s through the
+salon, seen through the large window, with a warm light that follows it. During these 2.6 s the whole scene sinks: the light goes from `before` to `mood` of
+`lights.mjs`, the haze closes in, 12 columns of bubbles rise. When the ball comes out of the lock, everything is deep under water, and stays so: weight 0.78, drag
+0.12 more, a wake of bubbles instead of a trail. The player feels the story in the fingers.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `monster` | **Le monstre des mers.** Frappez ses écailles : est-ce un animal ? / C’est du fer ! Entrez par l’écoutille. *Le Nautilus plonge. Regardez par la vitre !* | **The sea monster.** Knock on its scales: is it an animal? / It is iron! Go in through the hatch. *The Nautilus dives. Look through the window!* |
+| 2 `wonders` | **Le jardin sous la mer.** Voyez le corail, l’Atlantide et la perle. *Une ombre passe devant la lanterne…* | **The garden under the sea.** See the coral, Atlantis and the pearl. *A shadow passes in front of the lantern…* |
+| 3 `squid` | **Les bras du poulpe.** Repoussez les quatre bras. *Il lâche prise. Mais la mer se met à tourner.* | **The arms of the squid.** Push back the four arms. *It lets go. But the sea begins to turn.* |
+| 4 `maelstrom` | **Le Maelstrom.** Laissez-vous prendre par le tourbillon. *Revenu à l’air libre, vous seul pouvez tout raconter.* | **The Maelstrom.** Let the whirlpool take you. *Back in the open air, only you can tell it all.* |
+
+| When | What moves |
+| --- | --- |
+| A knock on the plates | the ring of iron: a wave of light runs along the rivets in 400 ms; at the last one a plate slides open, and an eye of light looks out |
+| Step 1 done | the dive, above |
+| The coral | the polyps open one after the other, 40 ms each |
+| The clam | shakes, then opens from 12 to 54° in 700 ms; the pearl lights the floor around it |
+| Step 2 done | the lantern of the submarine turns to the left in 1 s and shows the arms of the squid, which were only shapes in the haze |
+| Each arm | bends away by 25° in 160 ms, then slides back behind the reef in 600 ms |
+| Step 3 done | the light of the surface starts to turn; the sand of the floor draws a spiral of nine arcs, one every 90 ms |
+| The whirlpool | the ball circles faster and lower for 2.4 s, drawn in the middle of nine turning arcs, and falls |
+| Told | bubbles rise everywhere, the light comes back from above in 1.6 s, the ball floats up into daylight |
+
+**Scene.** 100,000 triangles in all (r): the most of the ten.
+
+| Thing | Place | Size, shape | Colour and material | Triangles |
+| --- | --- | --- | --- | --- |
+| Sea floor | all around | low dunes, darker with the distance | `4f8f86` to `1c5a66`, earth | 3,900 |
+| Floor | | blue enamel chart: route in brass, a depth gauge, the whirlpool at (-0.5, 9.7), a net of light | `0d4a63`, lacquer | 1,000 |
+| Frame | | with 58 rivets of 0.06 | iron `17404c`, brass `dba94e` | 4,600 |
+| Submarine | (0.15, 1.95, -0.35), turned by 15° | a smooth cigar of 9.6 x 1.36, plates and lines of rivets, a platform, a pilot's cage, a lantern, side planes, a spur, a propeller with four blades; an oval window of 2 x 1 on the salon | steel | 9,700 |
+| Ramp to the hatch | on `hatch` | steel plates, brass rails, a small light every 0.9 | `6f97a3` | 4,500 |
+| Glass tube of the lock | on `lock` | five thin rods and a brass ring every 0.96, bubbles inside | glass `bfeef0` | 5,600 |
+| Reef | (-4, 5) to (-3.5, 9) and along the arch | rocks of 0.5 with corals of 0.6 | stone `5f7f86`; `ff7a6a` `ffb04a` `e85a9a` `b57ae8` | 9,700 |
+| Gate of Atlantis | (-4.46, 6.4) | two columns of 1.0 and a lintel; three more in ruins outside | stone `c9cbb4` | 2,200 |
+| Jellyfish, move | the three `jelly` | bell of 0.62, 1.1 high, eight arms that lag behind | `ff5fae` `7a8cff` `36e0e8`, glow 0.35, halo | 4,500 |
+| Plates, move | on `plates` | a piece of hull of 1.44 with 14 rivets | `8fb3bd` | 1,000 |
+| Clam and pearl, move | (-3.1, 6.05) | shells of 1.1 with ribs, violet lip, pearl of 0.24 | ceramic `f4d9d8`, `f7f2ea` | 4,500 |
+| Coral tree, moves | on `coral` | six trees on rocks | five warm tones | 4,400 |
+| Sea anemone, moves | on `anemone` | three, with 28 arms each | `7fbf5a`, tips `eaff9a` | 5,100 |
+| Arms of the squid, move | over the arch at the left and in the middle, outside at the far left | tubes from 0.36 to 0.05, suckers | skin `b5483f`, `ffd9c0` | 7,900 |
+| Kelp, fish, corals outside | | nine plants of 2 to 5.6, a shoal of 34 | leaf, steel `9fd4d8` | 11,700 |
+| Lower third | | slings `b5483f`, flippers `f06a1f` with an inlay `ffc45a`, corals on the shoulders | iron | 11,700 |
+
+**Light.** Two lights speak: cold from the surface, warm from the salon. Everything the ball can touch has a warm or a bright colour on a blue floor; the haze begins
+at the far wall. The lamps of the scene are the salon and the pearl; jellyfish only glow. The first step has the clear light of `before`.
+
+**Sounds, for later.** `hull` iron struck under water; `airlock` water that rises in a pipe; `polyp` tiny bells; `clam` stone on stone; `whirl` a low breath that
+rises; behind, the hum of the engines, then nothing but bubbles.
+
+**Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
+1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,
+and the arms of the whirlpool on the floor stay at half strength: without it, it would be the darkest thing. The wall of the ramp must not pass x 4.2: the launcher
+is behind it.
+
+### 10.3 Le Tour du monde en 80 jours · Around the World in Eighty Days
+
+<img src="design/pinball/plans/eighty-days.svg" width="270" align="right" alt="Plan of the table Around the World in Eighty Days">
+
+A clear morning, a world map on the floor, and behind the arch the cinema of 1872: a long painted canvas that unrolls between two rollers.
+
+**The toy: two carriers and a panorama.** The ball falls in the station and leaves in the tender of a small train that runs all around the far end for 4 s. The ramp
+of the quay leads to a paddle steamer that crosses behind the arch in 3 s. At each step the canvas scrolls by one picture in 1.6 s: London in the mist, a river with
+palms and domes, an ocean with a white mountain, a plain under snow, London again. On the station, a calendar with flaps goes 1, 24, 57, 80 with the *story*, never
+with the clock: nobody is ever late. At the very end it turns back by one flap: 79. The day was gained.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `wager` | **Le pari.** Trois tampons sur le passeport, et en route ! *Quatre-vingts jours, pas un de plus.* | **The wager.** Three stamps on the passport, and off we go! *Eighty days, and not one more.* |
+| 2 `india` | **L’Inde.** Prenez le train, sonnez le gong, suivez l’éléphant. *La voie ferrée s’arrête là : voici la mer.* | **India.** Take the train, ring the gong, follow the elephant. *The railway stops here: this is the sea.* |
+| 3 `ocean` | **L’océan et la neige.** Embarquez sur le vapeur, puis prenez le traîneau. *Un jour de retard ? Recomptez bien…* | **The ocean and the snow.** Board the steamer, then take the sledge. *One day late? Count again…* |
+| 4 `london` | **Londres.** Vite, à la gare ! On vous attend au club. *En allant vers l’est, ils avaient gagné un jour.* | **London.** Quick, to the station! They wait at the club. *By going east, they had gained a day.* |
+
+| When | What moves |
+| --- | --- |
+| A stamp | falls flat; the same stamp is printed on the open passport of the floor (-0.6, 7.6), in 160 ms, slightly askew |
+| The train | leaves with three puffs of steam, leans by 4° in the curves, the wheels turn with the way; the signal behind it falls |
+| The gong | swings by 12° three times, a ring of light opens on it |
+| The elephant | lifts its trunk by 25° in 500 ms when the ball passes |
+| The steamer | the paddles turn, it pitches by 2°, a wake of 6 discs |
+| The sledge | slides 0.8 along the snow and comes back |
+| Told | the calendar turns back to 79 with a click, the train whistles steam, the canvas shows the club at night with its windows lit |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | a travelling trunk: straps over the corners, a label on each shoulder | varnish `5a2a1c`, leather `8a5a34`, brass |
+| Floor | | world map; the route is a dotted line whose dots light up as the story goes on | paper `ead9b4`, sea `9cc3bf`, route `b3261e` |
+| Panorama, moves | z -2.2, between rollers of 4.6 at x -5.2 and 5.2 | canvas of 10 x 4, five pictures of 512 x 256 px in the picture of the game | cloth |
+| Station | (-2.35, 5.8) | iron and glass roof of 1.5 x 0.9, calendar of 0.7 on its front | iron `2f4a45`, glass |
+| Train, moves; its trestle | on `train` | engine 0.95, tender 0.9 where the ball sits, one coach; rails on posts every 0.8 | enamel `1f5a43`, wheels `a8231c`, brass dome |
+| Quay ramp | on `quay` | planks with iron bollards and a rope | wood `9a7350` |
+| Paddle steamer, moves | on `steamer` | 2.6 long, black hull, one funnel, two paddle boxes | `23282c`, cream `f0e4c8`, `c8452f` |
+| Stamps, move | three `stamp` | oval plates of 0.52 with a ship, a camel, a temple | enamel `b3261e`, `27548a`, `2f7a45` |
+| Lanterns, move | three `lantern` | a gas lamp, a paper lantern, an oil lamp on the same round foot | glow `ffe2a0`, brass |
+| Elephant, moves | (-5.9, 4.6), outside the lane | 1.6 high, carved, with a cloth of felt | wood `7a6450`, `b3261e` |
+| Gong, moves | on `gong` | bronze disc of 0.95 in a red frame | brass, `a8231c` |
+| Porter, moves | on `porter` | a luggage trolley with three trunks; it rolls 0.3 forward in 80 ms and sends the ball back | varnish, brass |
+| Snow and sledge, move | (5.9, 5) | slope of 1.2, sledge with a small sail | `f4f7fa`, wood |
+
+**Light.** Clear sun from the right, blue morning shade, no lamp. **Sounds, for later.** `steam`, `rail-joint` in the rhythm of the train, `gong` long and low,
+`paddle`, `flap` of the calendar, one bell of a clock for the end.
+
+**Traps.** No balloon: it is not in the book. People of the countries crossed are not shown as decoration: only places, animals and vehicles are. The canvas moves
+only between two steps.
+
+### 10.4 L’Odyssée · The Odyssey
+
+<img src="design/pinball/plans/odyssey.svg" width="270" align="right" alt="Plan of the table The Odyssey">
+
+White stone at noon, a mosaic sea on the floor, a real blue sea behind. The wind pushes the ball, and one sees it come.
+
+**The toy: a wind that can be seen.** Once the bag is open, two winds take turns every 5 s: 4 units/s² to the right, then to the left, over the middle of the table.
+24 white strokes fly in the direction of the wind at 6 units/s, 0.1 above the floor; the cypresses, the sail of the raft and the ribbons of the bag lean by 8° the
+same way. 400 ms before a change everything stands straight: the player learns to wait, then to aim beside the goal. It is a quarter of the weight of the ball:
+enough to miss, never enough to lose.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `winds` | **Le sac des vents.** Ouvrez le sac où dorment les vents. *Les vents sont lâchés ! Ils poussent la balle.* | **The bag of winds.** Open the bag where the winds sleep. *The winds are loose! They push the ball.* |
+| 2 `cyclops` | **La grotte du Cyclope.** Poussez le rocher, puis entrez et ressortez vite. *Libre ! Ne lui dites pas votre nom.* | **The Cyclops’ cave.** Push the rock away, go in, and out again fast. *Free! Do not tell him your name.* |
+| 3 `strait` | **Le détroit.** Prenez le radeau, puis passez entre les rochers. *Voici Ithaque. Personne ne vous reconnaît…* | **The strait.** Take the raft, then pass between the rocks. *Here is Ithaca. Nobody knows you…* |
+| 4 `axes` | **Les douze haches.** Une flèche, à travers les douze haches. *Ulysse est chez lui, et son chien l’a reconnu.* | **The twelve axes.** One arrow, through the twelve axes. *Odysseus is home, and his dog knew him.* |
+
+| When | What moves |
+| --- | --- |
+| The bag | swells by 15 % at each hit; at the last one its silver cord falls and four ribbons of air fly over the table in 1.2 s |
+| The rock | an eye opens above it, ivory with an amber iris, and follows the ball; the rock rolls aside by 1.4 in 700 ms, the eye closes |
+| The cave | the ball rests 1.6 s beside a small fire; six sheep walk out, one of them carries the ball |
+| The strait | on the left a whirl of foam turns, on the right six long necks bend by 10° towards the ball, then look away |
+| The axes | they ring one after the other, 40 ms apart, each leans by 6° |
+| Told | the gate of the palace opens, the dog stands up and wags his tail, the sun goes down to gold in 1.6 s |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | white painted wood with a Greek key inlaid; an olive branch on each shoulder | `f1ead9`, inlay `b5522b` |
+| Floor | | mosaic: small squares in four blues, a black ship, a compass with four winds | `2a6f9e` `4f9cc0`, ochre `d9a45a` |
+| Sea and islands | behind the arch | three rows of waves that slide by 0.2, two rocks, a white palace on a cape at (3.2, -2.4), 3.5 high | water, stone |
+| Cave of the Cyclops, moves | (0.05, 4.4) | hill of 2.6 x 2.2, round rock of 1.9 in front, eye of 0.55 at height 1.6 | stone `9a8f80`, leaf |
+| Sirens, move | three `siren` | an ivory shell on a round foot, with a lyre of gold on top; the strings shake when they are hit | ceramic, brass |
+| Raft and its ramp | on `raft` | logs tied with rope, a mast with a square sail at the top of the ramp | wood `b08a5a`, sail |
+| Strait, moves | (-4.5, 6.4) | whirl of foam of 0.8; a rock with six necks of 0.9 | `2f7f86`, skin `7a9a6a` |
+| Axes, move | six on each side between the two walls of the row, 0.7 apart | double axes of 0.55 on posts of olive wood, rings in line over the ball | brass, turned |
+| Bag of winds, moves | on `bag` | leather bag of 1.3 with a silver cord | `8a5a3a`, steel |
+| Argos the dog, moves | on `dog` | lying, 1.2 long; he lifts his head and sends the ball back | fur `b8a48a` |
+
+**Light.** Noon from the right, white stone sends light back under everything; one lamp, the fire of the cave. **Sounds, for later.** `wind` two breaths that differ,
+`lyre` three notes, `stone-roll`, `axe` twelve small bells that rise, waves behind.
+
+**Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The wind changes its *drawing* first, its force 400 ms later. The row of axes hides the
+ball under rings: they are open at the top.
+
+### 10.5 Les Mille et Une Nuits · The Thousand and One Nights
+
+<img src="design/pinball/plans/arabian-nights.svg" width="270" align="right" alt="Plan of the table The Thousand and One Nights">
+
+A night of lamps: indigo, turquoise tiles and gold. The rock opens for the one who touches the three signs in the right order, and the player steers a flying carpet.
+
+**The toy: the carpet that the player steers.** From the terrace the ball boards a carpet that flies a loop of 3.6 s above the far end. While it flies, the flippers
+do nothing else: hold the left one and the carpet banks left, hold the right one and it banks right, hold none and it flies on. Three wires wait, each with a lit
+tower: the left flipper, the jars, the right flipper. The tower chosen now is the only one that shines, and the bank (14° in 200 ms) says the same thing. A child who
+touches nothing still arrives somewhere good.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `sesame` | **Les trois signes.** D’abord la lune. / Puis l’étoile. / Enfin le soleil. *Le rocher a frémi. Dites-lui le mot !* | **The three signs.** First the moon. / Then the star. / At last the sun. *The rock has stirred. Say the word!* |
+| 2 `cave` | **Sésame, ouvre-toi.** Frappez le rocher, entrez, puis prenez la lampe. *Frottez la lampe : un tapis se déroule.* | **Open, sesame.** Knock on the rock, go in, then take the lamp. *Rub the lamp: a carpet unrolls.* |
+| 3 `carpet` | **Le tapis volant.** Montez à la terrasse : à gauche, à droite, il obéit. *Quelle est cette grande coupole blanche ?* | **The flying carpet.** Go up to the terrace: left or right, it obeys. *What is this great white dome?* |
+| 4 `roc` | **L’œuf de l’oiseau Roc.** Frappez doucement l’œuf : on répond, dedans. *La suite ? À la mille et deuxième nuit.* | **The egg of the Roc.** Knock gently on the egg: something answers. *The rest? On night one thousand and two.* |
+
+| When | What moves |
+| --- | --- |
+| The moon, the star, the sun | each sign lights and rises by 0.1; a wrong order puts nothing out: the sign simply waits |
+| Step 1 done | the rock trembles (0.03, 400 ms) and a line of gold appears around it |
+| The rock | slides up by 0.9 in 700 ms; gold light falls on the floor |
+| The lamp | rocks by 10°; at the last hit a ribbon of turquoise smoke rises and unrolls the carpet on the terrace |
+| Step 3 done | the white dome in the nest, until then in the shade, takes the moonlight |
+| Each knock on the egg | a crack of light, three in all; the egg shakes twice, as if it answered |
+| Told | the shell opens, a chick bigger than the ball looks out, and the shadow of a very large wing passes over the table in 700 ms |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | dark walnut with stars of mother-of-pearl; a pierced lantern on each shoulder, which throws dots of light painted on the floor | `3a2430`, `e9dcc3`, brass |
+| Floor | | tiles: eight-pointed stars and crosses | `123a5c` `1f7f86` `e0b04a` |
+| City | behind the arch, three rows | domes, terraces, two towers, 40 lit windows; crescent and stars in the sky | `2a1f4a` to `4a2f5a`, glow `ffc766` |
+| Cave, moves | (-1.35, 4.3) | rock of 2.2 x 2.4, a slab in front, heaps of gold | stone `8a6f57`, brass |
+| Moon and sun arches, move | over the two lanes | crescent of 0.9 in silver, disc of 0.8 with 12 rays in gold | steel, brass |
+| Terrace | on `terrace` | white stairs edged with blue tiles, a flat roof on top | `efe6d6`, `1f7f86` |
+| Carpet, moves | on `carpet` | cloth of 1.5 x 1.0 in 12 x 8 pieces, two waves of 0.06, fringe; the ball sinks in it by 0.1 | cloth `a3242f`, gold |
+| Three towers and their wires | ends of the loop | 1.2 high, one lamp each | `efe6d6`, brass wire |
+| Oil jars, move | three `jar` | 0.62 wide, 1.1 high; the lid jumps by 0.12; in one of them two eyes blink | `c4703c`, glaze `1f7f86` |
+| Lamp, moves | on `lamp` | 1.3 long, engraved | brass |
+| Monkey, moves | on `monkey` | sits on the wall and throws the ball back, as the monkeys of Sindbad throw coconuts | fur `6b4a34` |
+| Egg and nest, move | (-2.75, 9.9) | dome of 0.8, 1.2 high, in twigs | ceramic `f4ead6`, straw |
+
+**Light.** Moon from the right, blue; the warm lights are the terrace, the cave and the windows. **Sounds, for later.** `sign` three notes, `stone-door`, `carpet`
+cloth in the wind, `lid`, `crack`, crickets behind.
+
+**Traps.** No spirit comes out of the lamp: smoke only. The princess of the tale has her own name in Galland and does not appear. No letters are drawn on the tiles
+or the carpet.
+
+### 10.6 Le Livre des contes · The Book of Tales
+
+<img src="design/pinball/plans/tales.svg" width="270" align="right" alt="Plan of the table The Book of Tales">
+
+The table is an open pop-up book. Everything behind the playfield is cut out of thick paper, white on its edge, and each step turns a page.
+
+**The toy: the page that turns.** When a step is done, the paper scenery folds down from the back to the front in 300 ms, a page as wide as the table sweeps from
+right to left above the far third in 900 ms, bent like real paper, and the next scenery unfolds in 420 ms with one small swing of 4°. The page stays beyond z 5.5 and
+higher than 2: the ball is never lost from sight in the lower part, and the game goes on. Four pages: a forest by moonlight, a small house, a palace at midnight, a
+cottage with a lit window.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `pebbles` | **Les cailloux blancs.** Suivez les cinq cailloux du Petit Poucet. *Le chemin mène à une maison. On tourne la page…* | **The white pebbles.** Follow the five pebbles of Little Thumb. *The path leads to a house. Turn the page…* |
+| 2 `wolf` | **Chez la grand-mère.** Tirez la chevillette, puis chassez le loup du lit. *Il court encore. On tourne la page…* | **At grandmother’s.** Lift the latch, then chase the wolf from the bed. *He is still running. Turn the page…* |
+| 3 `ball` | **Le bal.** Frappez la citrouille, puis montez au palais. *Minuit ! On tourne la page…* | **The ball.** Strike the pumpkin, then go up to the palace. *Midnight! Turn the page…* |
+| 4 `band` | **Les musiciens de Brême.** Réveillez l’âne, le chien, le chat et le coq. *Ils chantèrent si fort que le livre se referma.* | **The Bremen musicians.** Wake the donkey, the dog, the cat and the rooster. *They sang so loud that the book closed itself.* |
+
+| When | What moves |
+| --- | --- |
+| A pebble | shines like a small moon, and the next tree of the path lights up |
+| The latch | the bobbin falls, the door opens inside in 500 ms |
+| The bed | two ears and a nightcap; the wolf jumps out, runs along the back of the scenery in 1.2 s and is gone |
+| The pumpkin | swells by 10 % at each hit; at the last one it opens in eight ribs and is a coach |
+| The staircase | the carpet unrolls under the ball; a glass slipper stays on the seventh step |
+| Each musician | hops from the table to the window, 500 ms: the donkey below, the dog on him, the cat, the rooster on top, whatever the order of the hits |
+| Told | the four sing: the window shakes, robbers run away as shadows, and the book closes by 12° and opens again |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | a book cover: leather, gilt corners, the edge of 200 pages seen under the frame; a ribbon as a bookmark hangs over the near side | `7a2a2a`, brass, paper `f3e8cf` |
+| Floor | | double page in ink and wash: a path, a wood, a border of ivy | paper `f0e2c4`, ink `4a3a2a` |
+| Scenery of each page, moves | three rows at z -0.3, -1.1 and -2, hinged at their foot | plates of 0.05 with white edges, up to 4.5 high | forest `2f5a45` `1f3f3a`; house `c98a4a`; palace `7a8fc0` `f2e6c8`; cottage `8a4a34` |
+| Page, moves | above z 0 to 5.5 | sheet of 10 x 6 in 16 x 6 pieces | cloth without grain |
+| Pebbles | five `pebble` | white stones of 0.3 in the middle of a pale disc | ceramic, glow 0.4 |
+| House, moves | the wall `house` | walls of paper of 0.9, door with a bobbin, bed with a red cover inside | `d9a45a`, `b3261e` |
+| Staircase | on `stairs` | twelve paper steps with a carpet | `f4ecdc`, cloth `a3242f` |
+| Mushrooms, move | three `mush` | cap of 0.62 with dots; it sinks and springs back | `c8352a`, `f6eee0` |
+| Pumpkin, moves | on `pumpkin` | 1.1 wide, eight ribs | enamel `e07a22`, leaf |
+| Seven-league boots, move | on `boots` | one of the two kicks by 35° in 90 ms and sends the ball back | leather `6a3b22`, brass buckle |
+| Musicians, move | `donkey` `hound` `cat` `rooster` | flat figures of 0.65, asleep on a step until they are hit | paper, four tones |
+
+**Light.** A reading lamp above: warm in the middle, dark around, as in a bedroom. The moon and the windows of the scenery are cut out and lit from behind. **Sounds,
+for later.** `page` paper that turns, `latch`, `pebble` a drop, one voice for each animal, all four together at the end.
+
+**Traps.** The dwarfs, fairies and princesses of films have names and dresses of their own: none here. The wolf is chased, not killed. A paper figure hit by the ball
+hops; it never tears.
+
+### 10.7 Les Neuf Mondes · The Nine Worlds
+
+<img src="design/pinball/plans/norse-myths.svg" width="270" align="right" alt="Plan of the table The Nine Worlds">
+
+Winter night under the northern lights, a great ash that carries nine small worlds, and a third flipper that is a hammer.
+
+**The toy: the hammer.** A short-handled hammer turns on the left wall at (-3.6, 8.75). It answers to the left flipper: same finger, same instant. The rainbow bridge
+ends just above it, at 2.5 units/s: the ball arrives slowly, in front of the hammer, always at the same place. One strike and it crosses the table to the runes or to
+the serpent. It is the only shot of the ten tables that can be prepared in peace: a present for beginners and a precise tool for the others. A strike lights the head
+for 120 ms.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
+| 2 `rainbow` | **Le pont arc-en-ciel.** Passez le pont, puis suivez Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge, then follow eight-legged Sleipnir. *The sea heaves: something turns over in it…* |
+| 3 `serpent` | **Le serpent du monde.** Repoussez ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
+| 4 `ash` | **Le puits sous le frêne.** Semez le loup, puis buvez au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
+
+| When | What moves |
+| --- | --- |
+| A rune | the stone sinks; its picture stays on the floor, in light |
+| Step 1 done | the bridge lights up, one colour after the other, seven times 60 ms |
+| The bridge | the colour under the ball is brighter; each one gives a glow to the ball |
+| The horse | eight legs gallop on the spot for 1 s, snow flies |
+| Step 2 done | two coils of the serpent come up through the ice, 500 ms, the ice cracks around them; far away the head turns |
+| A coil | bends back, sinks by a third; under the ice a shadow slides from one coil to the other |
+| Step 3 done | the coils sink, the hole freezes again in 800 ms, snow begins to fall |
+| The wolf | only two eyes, and a shadow on the wall that runs beside the ball |
+| Told | the nine worlds light up one after the other, 90 ms apart, and the lights of the sky unfold down to the table |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | carved oak with an interlace, iron corners; a drinking horn on each shoulder | `2e2a2c`, iron, brass |
+| Floor | | ice with blue depths, an interlace in gold around it | `dfe9ee`, `2f4a5e`, `d3a94a` |
+| Fjord | behind the arch | two rows of mountains, black water, three curtains of light of 10 x 3 that sway by 0.3 in 6 s | `1f3344`, glow `5fe0a8` `8a7ae0`, translucent |
+| Ash tree | (0.35, 3.7) | trunk of 0.95, roots, crown up to 5.2; nine glass globes of 0.3, each with its own tiny world | wood `6a5a4a`, leaf, glass |
+| Well | (0.35, 5.15) | ring of stones between two roots, blue light | stone, glow `4fa8ff` |
+| Hammer, moves | the third flipper | head of 0.62 x 0.42 x 0.42, handle of 1.3 | iron `5a6470`, brass bands, leather |
+| Rune stones, move | three `rune` | 0.65 wide, 0.9 high, with a picture: a hammer, a horse, a wave | stone `7a8590`, glow `7fe0ff` |
+| Rainbow bridge | on `bifrost` | seven strips of glass, lit from below | glass, seven soft colours |
+| Serpent, moves | `coil1`, `coil2`, head at (4.4, -1.6) | arches of 0.45, scales; head of 1.2 | `2f6f5a`, eyes `ffd24a` |
+| Frost giants, move | three `giant` | heads of ice; the brows go down when they are hit | `bfe0ea`, translucent rim |
+| Anvil | on `anvil` | iron block on a stump, embers beside it | iron, glow `ff8a2a` |
+| Thor's goat, moves | on `goat` | lowers its horns and sends the ball back | fur `d9d2c6` |
+
+**Light.** Cold and green from above, one warm point at the anvil, one blue at the well. **Sounds, for later.** `hammer` a clear strike, `ice` a crack that travels,
+`bridge` seven notes, `horn`, wind behind.
+
+**Traps.** No runic letters: several of them have been taken over by hate groups; pictures say more to a child anyway. The hammer is the one of the texts, short in
+the handle: not the square block and the leather strap of comics and films. The ice is light: lamps need their dark ring here more than anywhere.
+
+### 10.8 De la Terre à la Lune · From the Earth to the Moon
+
+<img src="design/pinball/plans/earth-to-moon.svg" width="270" align="right" alt="Plan of the table From the Earth to the Moon">
+
+Four furnaces, a gun as long as a street, and a Moon that comes down to meet the ball. Up there, everything falls slowly.
+
+**The toy: a second floor with its own weight.** The great gun swallows the ball for 3 s: three rings light up from the bottom to the mouth, then a flash and a ring
+of smoke. The camera steps back by 6 %; the ball climbs 4.9 units high in 1 s, while the Moon, until then a disc in the sky, comes down in 600 ms and becomes a round
+floor 2.6 above the far end, with three craters, two small flippers and a weight of 7 instead of 16. The usual buttons move the small flippers. When the ball rolls
+off the lower edge, a wire brings it back to Earth and the Moon goes up again in 800 ms.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `club` | **Les quatre fourneaux.** Coulez le canon : ouvrez les quatre fourneaux. *Le canon refroidit. Il est long comme une rue.* | **The four furnaces.** Cast the great gun: open the four furnaces. *The gun cools down. It is as long as a street.* |
+| 2 `gun` | **Feu !.** Réglez la lunette sur la Lune. / Entrez dans le canon ! *Partis ! Tout devient léger.* | **Fire!.** Point the telescope at the Moon. / Go into the gun! *Off they go! Everything turns light.* |
+| 3 `moon` | **Autour de la Lune.** Touchez les trois cratères : là-haut, tout flotte. *La Terre vous rappelle.* | **Around the Moon.** Touch the three craters: up there, all floats. *The Earth calls you back.* |
+| 4 `return` | **Le retour.** Suivez la comète, puis la grande tour. *Tombés dans la mer, ils jouaient aux dominos.* | **The return.** Follow the comet, then the great tower. *Fallen into the sea, they were playing dominoes.* |
+
+| When | What moves |
+| --- | --- |
+| A furnace | its door falls, white metal runs in a groove of the floor to the gun, 600 ms |
+| Step 1 done | the mould breaks open: the gun shines, dark red, then black in 2 s |
+| The telescope | turns by 20° towards the Moon, its small lens lights up |
+| The gun | see above |
+| A crater | a soft ring of dust, which falls slowly (900 ms) |
+| Step 3 done | the Earth rises behind the edge of the Moon, blue, 1 s |
+| The comet, the tower | a trail of light along the lane; the lamp of the lighthouse turns once |
+| Told | the shell floats on the sea behind the arch with a flag on it, the hatch opens, and three small lamps are lit inside |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | boiler plates with rivets; a pressure gauge on each shoulder, whose needle follows the pull of the launcher | iron `3a3f47`, brass |
+| Floor | | drawing of an engineer: the gun in section, orbits, numbers without meaning left out | blue `1b3350`, white lines |
+| Hill and sea | behind the arch | a crowd of tents and flags in shadow, the sea, a lighthouse at (-4.6, -0.6), 3 high | `141a26`, windows lit |
+| The Moon, moves | in the sky at (0, 4.6, -3), then at (0, 2.6, 3) | disc of 3.3, 0.25 thick, craters in relief, two brass flippers | stone `d8d4c8`, brass |
+| Great gun | walls of `gun`, mouth at (-0.4, 6.2) | ring of cast iron of 1.9, three rings of light inside | iron `4a4640`, glow `ff7a2a` |
+| Furnaces, move | four `forge` | brick, an iron door of 0.62, light behind it | `8a4a34`, iron, glow |
+| Globes, move | three `globe` | lamps of glass on brass feet, a filament inside | glass, glow `ffd27a` |
+| Telescope, moves | on `telescope` | brass tube of 1.3 on a tripod | brass, varnish |
+| Sailor, moves | on `sailor` | in a rowing boat; he pushes the ball back with an oar | cloth `27405a`, wood |
+| Comet arch | over the right lane | seven strips of light behind a star | glass, steel |
+
+**Light.** The Moon itself is the key light: when it comes down, the shadows shorten (direction from (0, 0.72, -0.69) to (0, 0.95, -0.3) in 600 ms); drawn again once
+at the end of the move, as a new `still` key. **Sounds, for later.** `furnace`, `ring` three times rising, `gun` deep and round, never sharp, `crater` a soft drum,
+silence on the Moon.
+
+**Traps.** The three seconds in the gun are part of the story, not a countdown: rings, no numbers. While the Moon is down it hides the far third of the table:
+allowed only because the single ball is on it. No face on the Moon, no rocket: a shell and a gun.
+
+### 10.9 Alice au pays des merveilles · Alice in Wonderland
+
+<img src="design/pinball/plans/alice.svg" width="270" align="right" alt="Plan of the table Alice in Wonderland">
+
+A golden afternoon in a garden with a will of its own. The ball is Alice: it drinks and shrinks, it eats and grows.
+
+**The toy: a ball that changes size.** Over the bottle, the radius goes from 0.36 to 0.25 in 0.22 s: the ball becomes quick and light to the eye, and passes *under*
+the little door of the garden wall, against which every normal ball bounces. Over the cake, it grows to 0.44: it hits wider, knocks the cards down, and no longer
+fits through the door. Speeds and weight stay the same, so the hands do not have to learn again. Three bubbles rise when it drinks, three crumbs fall when it eats,
+and its shadow changes with it.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `burrow` | **Le lapin pressé.** Suivez le lapin, puis tombez dans le terrier. *En bas, une porte bien trop petite.* | **The hurried rabbit.** Follow the rabbit, then fall down its hole. *Below, a door that is much too small.* |
+| 2 `door` | **La petite porte.** Buvez : vous rapetissez. / Passez la petite porte. / Mangez : vous grandissez. *Vous voilà dans le jardin de la Reine.* | **The little door.** Drink: you shrink. / Go through the little door. / Eat: you grow. *Here you are, in the Queen’s garden.* |
+| 3 `croquet` | **Le croquet.** Passez sous les trois arceaux. Ils bougent un peu. *La Reine crie. Les cartes arrivent !* | **Croquet.** Go under the three hoops. They move a little. *The Queen shouts. The cards are coming!* |
+| 4 `cards` | **Un jeu de cartes.** Vous êtes si grand : renversez les quatre cartes. *Ce n’étaient que des cartes, et un long rêve d’été.* | **A pack of cards.** You are so big now: knock the four cards over. *They were only cards, and one long summer dream.* |
+
+| When | What moves |
+| --- | --- |
+| The rabbit | crosses the lane in front of the ball with his watch, 700 ms, and is gone behind a bush |
+| The burrow | along the ramp, inside the roots, a chair, a map, a jar and a clock float past the ball, slowly |
+| The bottle, the cake | sink by 0.2 while the ball is over them |
+| The little door | opens like a flap, for the small ball only, 200 ms; for the others, the knob shakes |
+| The garden | the ball rests 1.6 s among flowers that turn towards it |
+| Step 2 done | roses go from white to half red, painted from top to bottom in 1.2 s |
+| A hoop | the card soldier who makes the hoop looks under his arm; hoops drift by 0.15 to each side in 3 s, their lines of the data do not move |
+| A card | falls back like a real card, with a turn in the air, 300 ms |
+| Told | the whole pack rises in a whirl, 24 cards, and comes down as leaves in 1.6 s |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | white garden wood with climbing roses; a teacup on each shoulder | `f3ece0`, leaf, `d9435f` |
+| Floor | | mown lawn in two greens, a path of tiles, daisies | `7fae4a` `6a9a3e`, `e8dcc0` |
+| Garden | behind the arch | clipped hedges, three rose trees, a long table with a cloth, a tree with a door in it | leaf, `d9435f`, cloth |
+| Garden wall and little door, move | walls of `garden` | brick of 0.9, door of 1.8 x 0.7, golden key on a nail | `b56a4a`, `3f7a5a`, brass |
+| Burrow | on `burrow` | a tunnel of roots open at the top, four floating things | wood `5a4030` |
+| Cups, move | three `cup` | porcelain, tea that ripples, saucer of 0.62 | ceramic `f7f2ea`, `5a8fc0`, `c8566a` |
+| Bottle and cake, move | beside their spots, 0.8 behind them | bottle of 1.0 with a drop on its label; cake of 0.6 with currants | glass `8fd0b0`, `d9a45a` |
+| Hoops, move | three `hoop` | card soldiers bent double, 1.0 wide, 0.95 high | `fbf7ee`, `c8352a`, `2a2a30` |
+| Cards, move | four `card` | soldiers of 0.65 x 1.0 with 2, 5, 7 and 9 pips | the same |
+| Clock | on `clock` | pocket watch of 1.1 leaning on the wall; its hand jumps back when it is hit | brass, ceramic |
+| Hedgehog, moves | on `hedgehog` | rolls up and sends the ball back | fur `8a6a4a` |
+
+**Light.** Sun of the late afternoon from the left, grass that sends green light back, no lamp. **Sounds, for later.** `drink`, `bite`, `flap`, `cup` on its saucer,
+`card` paper that falls, a wood pigeon behind.
+
+**Traps.** Alice is not drawn, nor the Queen, nor the Cat: the player is Alice. If a cat is added one day, take the tabby of the first pictures, not the striped one
+of a film. The view must say why a ball bounced on the door: the knob shakes and the arrow of the bottle lights up again.
+
+### 10.10 Le Livre de la jungle · The Jungle Book
+
+<img src="design/pinball/plans/jungle-book.svg" width="270" align="right" alt="Plan of the table The Jungle Book">
+
+The end of the day after the rain: wet leaves, warm mist, ruins full of laughter. The ramp is alive.
+
+**The toy: Kaa, the ramp that turns its head.** The ramp is the back of a python: the ball rolls between two ridges of scales, and the skin glows under it. At the
+top, Kaa decides: the first ball leaves by the left wire, the next one by the right, and so on. After each ride he turns his head in 600 ms towards the side he will
+choose next, so one can always read it before shooting. He is a friend here, as in the book: he brings the ball back from the monkeys.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `council` | **Le Rocher du Conseil.** Présentez-vous aux trois loups. *La meute vous adopte. Qui rit, là-haut ?* | **The Council Rock.** Show yourself to the three wolves. *The pack takes you in. Who laughs up there?* |
+| 2 `monkeys` | **La cité des singes.** Les singes vous lancent : Kaa vous ramènera. *Il vous faut la fleur rouge des hommes.* | **The city of the monkeys.** The monkeys toss you: Kaa will bring you back. *You need the red flower of men.* |
+| 3 `flower` | **La fleur rouge.** Prenez une braise dans le pot. / Allumez la première torche. / Allumez la deuxième. / Et la troisième. *Deux yeux brillent. C’est Shere Khan.* | **The red flower.** Take an ember from the pot. / Light the first torch. / Light the second one. / And the third. *Two eyes shine. It is Shere Khan.* |
+| 4 `tiger` | **Shere Khan.** Il craint le feu : faites-le reculer. *La jungle connaît votre nom, maintenant.* | **Shere Khan.** He fears fire: make him step back. *The jungle knows your name now.* |
+
+| When | What moves |
+| --- | --- |
+| A wolf | bows, then lies down; its eyes stay lit |
+| The city | a monkey catches the ball in the well of the ruins; four monkeys throw it to each other along `toss`, each arm swings with the curve, 4.2 s, then one of them drops it |
+| Kaa | see above |
+| The pot | shakes by 6°, embers jump |
+| A torch | is lit in 200 ms: three cones of flame that dance, light on the floor; the other torches still smoke |
+| Step 3 done | the leaves at (0.25, 8.3) move, two eyes, then the tiger steps out in 500 ms |
+| The tiger | steps back by 0.5 at each hit, growls without teeth; the torches flare up |
+| Told | he turns, jumps over the far wall in 700 ms, and the wolves on the rock lift their heads |
+
+| Thing | Place | Size, shape | Colour and material |
+| --- | --- | --- | --- |
+| Frame, shoulders | | bamboo tied with rope on carved teak; a fern on each shoulder | `a08a4a`, `5a3a22` |
+| Floor | | beaten earth, leaves, footprints of the animals that lead to their goals | `8a6a44`, `4a6a34` |
+| Ruined city | behind the arch and around `lairs` | arches, a broken dome, roots over the stones, 3.5 high | stone `9a9a84`, leaf |
+| Trees | outside, both sides | five trunks with creepers, large leaves in front, kept under x -5.6 and over 5.6 | leaf `2f6a3a` `7fae4a` |
+| Council Rock, wolves, move | (-0.9, 6.4) | flat rock of 1.8, three wolves of 0.7 | stone, fur `7a8088` `9a8a78` `5f6470` |
+| Kaa, moves | on `kaaL` and `kaaR` | body from 0.62 to 0.45 thick, pattern of diamonds, head of 0.9 | `b08a34`, `4a5a2a`, eyes amber |
+| Monkeys, move | at the four high points of `toss` | 0.7 high, long arms | fur `8a7a6a` |
+| Lotus, move | three `lotus` | flower of 0.62; its petals close when it is hit | `f09ab8`, leaf |
+| Torches, move | three `torch` | bamboo of 1.2 behind the spot | `a08a4a`, glow `ff7a1e` |
+| Fire pot, moves | on `pot` | clay pot of 0.9 with embers | `8a4a34`, glow |
+| Baloo, moves | on `bear` | sits against the wall; his paw sends the ball back | fur `6a4a34` |
+| Shere Khan, moves | on `tiger` | 1.4 wide, low on his paws | fur `e08a34`, stripes `2a1f1a` |
+| River | under the right lane | running water, two stones | water `4f8f86` |
+
+**Light.** Low sun from the right through the leaves, green shade; the pot is the lamp, and the torches glow. **Sounds, for later.** `scale` a dry slide, `chatter`
+monkeys, `flame`, `growl` low and short, frogs and drops behind.
+
+**Traps.** The monkeys have no king, Kaa is not a villain and nobody sings: those come from a film of 1967. The tiger is chased with fire and light, never burnt.
+Leaves around the frame must not cover the lanes.
+
+## 11. Distance from known tables
+
+Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
+come from our own data, and the lower third is ours too, since it has no outer lanes.
+
+| Story | Known tables, and what makes them known | How ours differs |
+| --- | --- | --- |
+| Treasure Island | [Black Rose](https://www.ipdb.org/machine.cgi?id=313) (1992): a cannon under the floor, letters that sink ships, a plank. [Pirates of the Caribbean](https://www.ipdb.org/machine.cgi?id=5163) (2006): a ship that sinks, a chest. [Its successor](https://www.ipdb.org/machine.cgi?id=6492) (2018): a small floor on a rocking ship | no fight and no cannon: the ship is a ride that carries the ball over the sea; the chest opens a map; the end is the empty hole of the novel |
+| Twenty Thousand Leagues | [Verne's World](https://pinside.com/pinball/machine/vernes-world) (1996): three flippers, two ramps, four balls. "Secrets of the Deep" (video game, by its name only) | one ball; the weight of the ball changes for good after the dive |
+| Eighty Days | the same Verne's World | carriers and a painted panorama |
+| The Odyssey | none found (partial search) | a wind that is seen |
+| The Thousand and One Nights | [Tales of the Arabian Nights](https://www.ipdb.org/machine.cgi?id=3824) (1996): a lamp that spins, a genie, magnets, a spiral ramp | no genie, no lamp that spins, no magnet: signs in order, a carpet steered with the flippers |
+| The Book of Tales | [Cinderella](https://pinside.com/pinball/machine/cinderella) (1948, search result) | pages that turn |
+| The Nine Worlds | [Legends of Valhalla](https://americanpinball.com/games/legends-of-valhalla/): a hammer as a toy with a magnet, three steel ramps, six balls | the hammer is a flipper that the player swings; no magnet, one ball |
+| From the Earth to the Moon | [Rocket III](https://pinside.com/pinball/machine/rocket-iii/ratings) (1967, two floors), [Lunar Shot](https://pinside.com/pinball/machine/lunar-shot/details), [Apollo 13](https://pinside.com/pinball/machine/apollo-13/details) (search results): the space of rockets | a gun of 1865, and a second floor with its own weight |
+| Alice | [Alice's Adventures in Wonderland](https://www.joblo.com/alices-adventures-in-wonderland-dutch-pinball/) (2024): four flippers, two of them on an upper floor, an arm that takes the ball. [Alice in Wonderland](https://www.kineticist.com/games/pinball/alice-in-wonderland-1948) (1948, search result) | the ball itself shrinks and grows |
+| The Jungle Book | none found (partial search) | a ramp that turns its head |
+
+If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.
