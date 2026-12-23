@@ -57,7 +57,7 @@ describe('3D view', () => {
         reset();
         const game = create(seed, vue);
         const story: unknown[] = [];
-        play(game, 60, () => story.push(game.status.value, game.score.value));
+        play(game, 250, () => story.push(game.status.value, game.score.value));
         return { story, outcome: game.outcome.value };
       });
       expect(rounds[1]).toEqual(rounds[0]);
@@ -142,6 +142,7 @@ describe('3D view', () => {
 
   it.each(['pixels', 'doux'])('stays within the budget during whole rounds, at both paces: %s', (aspect) => {
     let most = 0;
+    let where = '';
     for (const monde of WORLDS.map(({ id }) => id)) {
       for (let seed = 1; seed <= 6; seed++) {
         const game = create(seed, '3d', { monde, aspect, rythme: seed % 2 ? 'calme' : 'vif' });
@@ -151,11 +152,13 @@ describe('3D view', () => {
           if (frame++ % 10 !== 0) return;
           const { drawCalls, triangles } = r3.record(game).stats();
           expect(drawCalls).toBeLessThan(200);
-          most = Math.max(most, triangles);
+          if (triangles <= most) return;
+          most = triangles;
+          where = `${monde}, seed ${seed}, row ${game.score.value}, ${frame} pictures: ${game.status.value}`;
         });
       }
     }
-    expect(most).toBeLessThan(aspect === 'doux' ? 49_000 : 33_000);
+    expect(most, where).toBeLessThan(aspect === 'doux' ? 49_000 : 33_000);
     expect(most).toBeGreaterThan(5_000);
   });
 
@@ -163,7 +166,7 @@ describe('3D view', () => {
     const causes = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       const game = create(seed);
-      for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
+      for (let i = 0; i < 30_000 && !ENDINGS.includes(game.status.value); i++) {
         if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
         game.update(STEP);
       }
@@ -184,10 +187,12 @@ describe('3D view', () => {
         const story: unknown[] = [];
         play(game, 30, () => story.push(game.status.value, game.score.value));
         const r3 = scene(create(5, '3d', { monde, aspect }), true);
-        return { story, shapes: r3.shapes(), camera: r3.camera!.views[0].view.join() };
+        return { story, shapes: r3.shapes(), camera: r3.camera!.views[0].view };
       });
       expect(cubes.story).toEqual(soft.story);
-      expect(cubes.camera).toBe(soft.camera);
+      // The big pixels are seen the same way, from further through a longer lens: only the last but one number, the distance, differs.
+      expect(cubes.camera.filter((_, i) => i !== 14)).toEqual(soft.camera.filter((_, i) => i !== 14));
+      expect(cubes.camera[14]).toBeLessThan(soft.camera[14] * 1.9);
       expect(cubes.shapes.some(({ shape }) => shape === 'roundedBox' || shape === 'sphere' || shape === 'cone')).toBe(false);
       expect(cubes.shapes.filter(({ shape, radius }) => shape === 'box' && radius !== 0), 'cut edges in the big pixels').toEqual([]);
       expect(soft.shapes.some(({ shape }) => shape === 'sphere')).toBe(true);
@@ -236,8 +241,13 @@ describe('3D view', () => {
 
   it('draws the buttons and the milestones over the scene, without a clear', () => {
     const game = create(2);
+    // The long lens shows two rows less: the first milestone comes with the second hop.
+    for (let hop = 0; hop < 2; hop++) {
+      press(game, 'up');
+      advance(game, 0.3);
+    }
     const r = createRecordingRenderer(meta.view);
-    scene(game);
+    scene(game, true);
     game.render(r);
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
     expect(r.texts()).toContain('10');
