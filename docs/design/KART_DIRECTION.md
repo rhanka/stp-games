@@ -4,7 +4,8 @@ The direction of the racing game that replaces `src/games/course/`. Two leads wo
 from. The build plan is in [KART_PLAN.md](KART_PLAN.md), the page for the owner, in French, in [KART_SCENARIO_FR.md](KART_SCENARIO_FR.md).
 
 How to read the numbers. **(m)** is measured by the reference model in [kart/model](kart/model): 420 lines of rules, fixed step of 1/60 s, seeded, driven by scripted thumbs. `node
-docs/design/kart/model/measure.mjs` prints all of them again in twenty seconds. **(e)** is an estimate. No person has played this yet: every sentence about fun is a bet, and the plan says how to lose
+docs/design/kart/model/measure.mjs` prints those of sections 4, 6, 10 and 11 again in twenty seconds; those on Tintamarre and on a notch at 48 px come from the same model with two or three constants changed.
+**(e)** is an estimate. No person has played this yet: every sentence about fun is a bet, and the plan says how to lose
 it cheaply.
 
 ## 1. The promise
