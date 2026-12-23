@@ -1,5 +1,6 @@
 // Looks for the run of CI that already played the games of a release, on the very same tree, for release.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
-// COMMIT: the commit to release. GAMES: the games that must have been played whole; empty for every game. SHORT: those for which the short check is enough. SITE: what scripts/site.mjs says of the build
+// COMMIT: the commit to release. GAMES: the games that must have been played whole; empty for every game. SHORT: those for which the short check is enough.
+// BASE: the last published version; empty when there is none: then the unit tests of every game are needed. SITE: what scripts/site.mjs says of the build
 // to release; without it, on a computer, the builds are not compared. Writes the address of the run in the output `run`, or nothing, on any doubt: then the
 // release checks everything itself, with the whole catalogue. docs/RELEASE.md says what is trusted.
 import { execFileSync } from 'node:child_process';
@@ -7,6 +8,7 @@ import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
 import { changesOf } from './changes.ts';
 import { type Change, playedBy, requested, trusted } from './selection.ts';
+import { readGraph, testedBy } from './units.ts';
 
 /** What is read from the API of GitHub. */
 export interface Run {
@@ -59,6 +61,8 @@ export interface Wanted {
   games: readonly string[];
   /** To be played whole, or by the short check. */
   short: readonly string[];
+  /** The games that need their unit tests since the last published version, and that the changes of the pull request do not ask for. */
+  untested: readonly string[];
   /** Null: not compared. */
   site: string | null;
   /** What the commit changes in its first parent. Null: unknown. */
@@ -142,6 +146,7 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
   if (!wanted.changes) return `what #${pull.number} changes cannot be read`;
   const doubtful = wanted.changes.find((change) => !trusted(change));
   if (doubtful) return `#${pull.number} changes how the games are chosen, played or proved: ${doubtful.file}`;
+  if (wanted.untested.length > 0) return `#${pull.number} did not run the unit tests of ${wanted.untested.join(', ')}`;
 
   const own = (run: Run) => run.repository.full_name === wanted.repository && run.head_repository?.full_name === wanted.repository && run.path === CI;
   const runs = github.runs(pull.head.sha).filter((run) => own(run) && run.head_sha === pull.head.sha && run.event === 'pull_request' && run.head_branch === pull.head.ref);
@@ -186,13 +191,15 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   if (first.pull !== pull.number) return `tested #${first.pull}`;
   const merge = github.commit(first.commit);
   if (!merge.verification.verified || merge.parents.length !== 2 || merge.parents[1].sha !== run.head_sha) return `${first.commit} is not the merge that GitHub made of ${run.head_sha}`;
+  // Its unit tests were chosen by comparison with that parent.
+  if (merge.parents[0].sha !== wanted.parents[0]) return `tested on another commit of main, ${merge.parents[0].sha}`;
   if (merge.tree.sha !== wanted.tree) return `tested another tree, ${merge.tree.sha}`;
   if (wanted.site !== null && logs.some((log) => siteOf(log) !== wanted.site)) return 'did not play the same build';
   return { run, tested: first.commit };
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT: commit = '', GAMES, SHORT, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const { COMMIT: commit = '', GAMES, SHORT, BASE, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
   const github = gitHub((path) => execFileSync('gh', ['api', `repos/${repository}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
   let tree = 'unknown';
   let proof: Proof | string;
@@ -205,13 +212,17 @@ if (process.argv[1] === import.meta.filename) {
     const [header] = execFileSync('git', ['cat-file', 'commit', commit], { encoding: 'utf8' }).split('\n\n');
     tree = /^tree ([0-9a-f]{40})$/m.exec(header)![1];
     const parents = [...header.matchAll(/^parent ([0-9a-f]{40})$/gm)].map(([, sha]) => sha);
-    proof = decide({ commit, tree, parents, repository, games, short, site: SITE || null, changes: changesOf(parents[0], commit) }, github);
+    const changes = changesOf(parents[0], commit);
+    const graph = readGraph();
+    const run = testedBy(ids, changes, graph).games;
+    const untested = testedBy(ids, changesOf(BASE, commit), graph).games.filter((id) => !run.includes(id));
+    proof = decide({ commit, tree, parents, repository, games, short, untested, site: SITE || null, changes }, github);
   } catch (error) {
     proof = String(error).split('\n')[0];
   }
   const run = typeof proof === 'string' ? null : proof.run;
   const text = typeof proof === 'string' ? `This release checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
-    : `CI already checked this very tree: the types, the unit tests and ${games.length} games whole, ${short.length} by the short check.\n\n${[
+    : `CI already checked this very tree: the types, the unit tests of what has changed and ${games.length} games whole, ${short.length} by the short check.\n\n${[
       '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${proof.run.html_url}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
       `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${SITE ? `\`${SITE}\`` : 'not compared'} |`,
     ].join('\n')}`;

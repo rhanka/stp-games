@@ -128,6 +128,7 @@ jobs:
           COMMIT: ${{ needs.build.outputs.commit }}
           GAMES: ${{ steps.changed.outputs.games }}
           SHORT: ${{ steps.changed.outputs.short }}
+          BASE: ${{ steps.published.outputs.base }}
           SITE: ${{ needs.build.outputs.site }}
       # After the proof, never before: what a release plays itself is the whole catalogue.
       - id: plan

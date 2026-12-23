@@ -87,7 +87,7 @@ export interface Users {
 
 /** The files of e2e/ that play every game of a run. The other `*.spec.ts` run once. Without their directory here, or this file would seem to use them. */
 export const PLAYERS = ['games.spec.ts', 'short.spec.ts', 'ergonomics.spec.ts', 'visual/visual.qa.ts'].map((file) => `e2e/${file}`);
-const CHOOSERS = ['plan.ts', 'proof.ts', 'published.ts'].map((file) => `e2e/${file}`);
+const CHOOSERS = ['plan.ts', 'units.ts', 'proof.ts', 'published.ts'].map((file) => `e2e/${file}`);
 
 export function usersOf(graph: Graph, ids: readonly string[]): Users {
   const files = [...graph.uses.keys()];

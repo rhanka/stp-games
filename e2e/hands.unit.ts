@@ -10,7 +10,7 @@ import { createSession } from '../src/core/session';
 import { createRecordingRenderer, STEP } from '../src/core/testing';
 import { INSTANCE_FLOATS } from '../src/gl3d/scene';
 import { RecordingRenderer3D } from '../src/gl3d/testing';
-import { ids } from './catalogue';
+import { tested } from './catalogue';
 
 const ROUNDS = 12;
 /** Gestures of a round that has no end before. */
@@ -41,7 +41,7 @@ async function load(id: string): Promise<GameModule> {
   return withParts(module, (value) => loaded.get(value));
 }
 const modules = new Map<string, GameModule>();
-for (const id of ids) modules.set(id, await load(id));
+for (const id of tested) modules.set(id, await load(id));
 
 /** The options by default, then each other choice alone. */
 const waysOf = ({ meta: { options = [] } }: GameModule): Record<string, string>[] => [
@@ -230,7 +230,7 @@ function listenToErrors() {
 }
 afterEach(() => void vi.restoreAllMocks());
 
-test.each(ids)('%s goes on when a finger leaves after a key', (id) => {
+test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module);
@@ -242,7 +242,7 @@ test.each(ids)('%s goes on when a finger leaves after a key', (id) => {
   if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
 }, TIME);
 
-test.each(ids.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
+test.each(tested.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));

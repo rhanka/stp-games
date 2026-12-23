@@ -30,12 +30,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # HEAD and the commits that it merges.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # On a pull request, the unit tests of a game run when a file that they use changes; all the others always run.
+      - id: units
+        run: node e2e/units.ts
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - run: npm run check
+        env:
+          TEST_GAMES: ${{ steps.units.outputs.games }}
 
   # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
   plan:

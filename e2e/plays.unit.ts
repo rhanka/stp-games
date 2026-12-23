@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, tap as touch } from '../src/core/testing';
-import { ids, LONG_ROUNDS, scriptOf } from './catalogue';
+import { ids, LONG_ROUNDS, scriptOf, tested } from './catalogue';
 import { COST } from './cost';
 import type { FullRound, PlayFullRound } from './play';
 import { WITNESS } from './selection';
@@ -76,10 +76,14 @@ afterEach(() => void vi.useRealTimers());
 
 /** The scripts of the educational games and of the witness, whose round every pull request plays: they know the round from its seed, and never wait for anything that moves by itself. */
 const known: [id: string, game: GameModule, script: PlayFullRound][] = [];
-for (const id of ids.filter((one) => existsSync(scriptOf(one)))) {
+for (const id of tested.filter((one) => existsSync(scriptOf(one)))) {
   const { default: game } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
   if (game.meta.educational || id === WITNESS) known.push([id, game, ((await import(`../src/games/${id}/play.e2e.ts`)) as { default: PlayFullRound }).default]);
 }
+
+test('every script to play is here, unless only some games are tested', () => {
+  expect(known.length > 0 || tested.length < ids.length).toBe(true);
+});
 
 test.each(known)('the script of %s', async (id, game, script) => {
   let longest = 0;

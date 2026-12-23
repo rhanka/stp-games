@@ -34,6 +34,9 @@ export const played = toPlay(process.env, ids, viewsOf);
 /** What all the jobs of this run play together, whole or by the short check: a test run once that goes through the games follows it. Without E2E_RUN, every game. */
 export const inRun = requested(process.env.E2E_RUN, ids) ?? ids;
 
+/** The games whose unit tests run: see units.ts. */
+export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
+
 /** The files of the game check. All of them but games.spec.ts run once, whatever the games: a new one needs no edit. */
 export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && (file === 'games.spec.ts' || !PLAYERS.includes(`e2e/${file}`))).sort();
 

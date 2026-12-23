@@ -8,7 +8,7 @@ const sha = (letter: string) => letter.repeat(40);
 const [commit, base, head, merge, tree, other] = ['c', 'b', 'a', 'e', 'd', 'f'].map(sha);
 const site = '1'.repeat(64);
 const repository = 'rhanka/stp-games';
-const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], short: [], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
+const wanted: Wanted = { commit, tree, parents: [base, head], repository, games: ['paires', 'petit-saut', 'serpent'], short: [], untested: [], site, changes: [{ file: 'src/games/serpent/view.ts' }, { file: 'docs/releases/0.2.2.md' }] };
 
 const run: Run = {
   id: 1, html_url: `https://github.com/${repository}/actions/runs/1`, path: '.github/workflows/ci.yml', event: 'pull_request', head_branch: 'feature',
@@ -51,8 +51,12 @@ test('a run of main proves nothing by itself: it may have been asked for some ga
 test('trees are compared, not commits: main that moved after the test, or a merge changed by hand, proves nothing', () => {
   expect(proof({ merge: { tree: { sha: other } } })).toContain('tested another tree');
   expect(proof({}, { tree: other })).toContain('tested another tree');
-  // Another base with the same tree in the end is the same thing to test.
-  expect(proof({ merge: { parents: [{ sha: other }, { sha: head }] } })).toBe(1);
+  // The same tree in the end, but the unit tests were chosen by comparison with another commit.
+  expect(proof({ merge: { parents: [{ sha: other }, { sha: head }] } })).toContain('another commit of main');
+});
+
+test('the unit tests of a game that changed in an earlier pull request are not proved by this one', () => {
+  expect(proof({}, { untested: ['paires'] })).toContain('did not run the unit tests of paires');
 });
 
 test('the tested commit is the merge that GitHub made of this pull request', () => {

@@ -43,7 +43,8 @@ test.each([
 });
 
 test('only a pull request is compared, and a run on main goes to its end', () => {
-  expect(jobs.get('plan')).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+  for (const id of ['plan', 'check']) expect(jobs.get(id), id).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+  expect(jobs.get('check')).toContain('- run: npm run check\n        env:\n          TEST_GAMES: ${{ steps.units.outputs.games }}\n');
   expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n");
 });
 
@@ -59,6 +60,8 @@ test('a release is signed only after every part of its browser check, or a proof
     expect(parts.get('proof')).toContain(line.replace('@', '$'));
   }
   expect(parts.get('check')).toContain('- run: npm run check\n');
+  expect(release).not.toContain('TEST_GAMES'); // the unit tests of every game
+  expect(proof).toMatch(/- id: proof\n {8}run: node e2e\/proof\.ts\n {8}env:\n(?: {10}.*\n)*? {10}BASE: \$\{\{ steps\.published\.outputs\.base \}\}\n/);
   expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.proof.outputs.shards) }}');
   for (const id of ['archive', 'browser']) expect(parts.get(id), id).toContain('artifact-ids: ${{ needs.build.outputs.artifact }}');
   // A condition such as always() lets a job run after a failure: each one is written here.
@@ -181,7 +184,7 @@ test('the short check of the archive has its tests, and the browser never waits 
 
 test('what the workflows run to choose or to prove is known as such: a change of it plays every game', () => {
   const run = new Set([...(ci + release).matchAll(/node (e2e\/[\w/-]+\.ts)/g)].map(([, file]) => file));
-  expect([...run].sort()).toEqual(expect.arrayContaining(['e2e/plan.ts', 'e2e/proof.ts', 'e2e/published.ts']));
+  expect([...run].sort()).toEqual(expect.arrayContaining(['e2e/plan.ts', 'e2e/proof.ts', 'e2e/published.ts', 'e2e/units.ts']));
   const { choosing } = readUsers(ids);
   expect([...run].filter((file) => !choosing.has(file))).toEqual(['e2e/visual/make-sheet.ts']); // it only reports
 });

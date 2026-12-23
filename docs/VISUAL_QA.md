@@ -40,9 +40,12 @@ What is proved where:
 
 | Step | Types, unit tests, build | Games in the browser |
 | --- | --- | --- |
-| Pull request, required to merge | all | by the table above |
+| Pull request, required to merge | types, build and shared unit tests: all; unit tests of the games: those that the change reaches | by the table above |
 | CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
-| Release | all, by the run of its pull request for the same tree, or by itself | by that run, what the table above asks for since the last published version; without such a proof, all, whole; always one game from the archive ([RELEASE.md](RELEASE.md)) |
+| Release | by the run of its pull request for the same tree, when it ran the unit tests of every game that changed since the last published version; or all, by itself | by that run, what the table above asks for since the last published version; without such a proof, all, whole; always one game from the archive ([RELEASE.md](RELEASE.md)) |
+
+The unit tests of a game are those of its directory, with its cases in `e2e/hands.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
+through all of them, a dependency, a configuration or what chooses. `TEST_GAMES=serpent npm run check` does the same on a computer.
 
 So two kinds of defects are seen by the run of `main` alone, after the merge or the next night, and no more before the release: one that a game causes in another without any import, and one that a file behind every game causes
 late in the round of a game that only had the short check. Look at that run: when a game is red, its summary begins with its name and its failed tests (`e2e/red-reporter.ts`), and an annotation gives them too.
