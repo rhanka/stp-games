@@ -1177,11 +1177,25 @@ a.g-slab:active,
 }
 
 .g-view {
+  position: relative;
   width: 100%;
   aspect-ratio: 9 / 4;
   border-radius: .8125rem;
   background: var(--st-semantic-game-room-shade);
   overflow: hidden;
+}
+
+/* The picture lies in a frame of wood, as a flat board does. */
+.g-view::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--st-semantic-game-frame-edge),
+    inset 0 0 0 3.5px var(--st-semantic-game-frame-face),
+    inset 0 0 0 4.5px var(--st-semantic-game-frame-light),
+    inset 0 6px 5px var(--st-semantic-game-frame-shade);
+  content: "";
 }
 
 .g-view img {

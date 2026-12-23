@@ -143,7 +143,7 @@ back 200 ms before the ball is free. Never with reduced motion.
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
 shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
-same arrow. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
+same arrow. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
 ## 4. Physics
 
