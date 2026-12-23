@@ -201,9 +201,10 @@ function drawTold(r: Renderer, layout: Pick<Layout, 'panel' | 'wide' | 'low' | '
     const chips = told.series.length > 0 ? size * 1.9 : 0;
     return { size, titles, lines, step, top, head, chips, height: wide ? 16 + head + lines.length * step + chips : panel.height };
   };
-  // The largest letters whose lines have room in the column.
+  // The largest letters whose lines have room in the column, each measured with the weight that it is written in.
   let set = laid(layout.size);
-  while (wide && set.size > LEAST && (set.height > panel.height || [...set.titles, ...set.lines.map(({ text }) => text)].some((text) => r.measureText(text, set.size, { weight: 'title' }) > inner))) set = laid(set.size - 0.5);
+  const isOver = (text: string, weight: Weight) => r.measureText(text, set.size, { weight }) > inner;
+  while (wide && set.size > LEAST && (set.height > panel.height || set.titles.some((text) => isOver(text, 'title')) || set.lines.some(({ text }) => isOver(text, 'label')))) set = laid(set.size - 0.5);
   const { size, titles, lines, step, top, head, chips, height } = set;
   r.rect(x, panel.y, width, height, ground(theme), { radius: 14 });
   r.rect(x, panel.y, width, height, told.wrong ? theme.error : theme.border, { radius: 14, stroke: told.wrong ? 2.5 : 1.5 });
