@@ -36,6 +36,8 @@ export interface Seen {
   has(id: string): boolean;
   /** Seconds since the scene opened. Reduced motion: a time when all that moves has settled. */
   readonly time: number;
+  /** The open weather: src/narrative/format.ts, `airs`. */
+  readonly air?: string | null;
   /** The thing that the hand moves or throws: where it is, and the way behind it. */
   readonly move?: { readonly x: number; readonly y: number; readonly trail: readonly (readonly [number, number])[]; readonly there: boolean };
 }

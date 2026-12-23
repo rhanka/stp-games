@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../core/random';
 import { check } from './check';
-import draft from './drafts/avis-de-beau-temps.json';
+import draft from '../games/avis-de-beau-temps/scenario.json';
 import type { Scenario } from './format';
 import { act, airsOf, begin, fromPosition, joins, offers, places, type Play, type PlayAction, sceneOf, shownOf, toPosition, truths } from './rules';
 

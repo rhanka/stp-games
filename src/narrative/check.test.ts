@@ -53,8 +53,8 @@ const question = (more: Loose) => ({
   ...more,
 });
 
-/** Every title is here by its directory, and the stories that wait for their pictures. The list may be empty. */
-const scenarios = import.meta.glob<Scenario>(['../games/*/scenario.json', './drafts/*.json'], { import: 'default', eager: true });
+/** Every title is here by its directory. The list may be empty. */
+const scenarios = import.meta.glob<Scenario>('../games/*/scenario.json', { import: 'default', eager: true });
 test(`the scenarios of the games pass, ${Object.keys(scenarios).length} today`, () => {
   for (const [file, scenario] of Object.entries(scenarios)) {
     const { errors, warnings, facts } = check(scenario);

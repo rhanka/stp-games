@@ -10,7 +10,7 @@ import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
 import { VIEW } from './picture';
-import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
+import { airsOf, joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
@@ -104,6 +104,7 @@ function Panel({ table, act }: Props) {
       </div>
       {!ended.value && (
         <div class="n-foot" inert={opened}>
+          <Airs table={table} act={act} />
           <Places table={table} act={act} />
           <div class="n-row">
             <Bag table={table} act={act} />
@@ -207,6 +208,20 @@ function Steps({ table, act, open }: Props & { open: Open }) {
       )}
       {others.length > 0 && <ul class="n-steps">{others.map((offer) => <li key={offer.step.id}>{button(offer)}</li>)}</ul>}
     </>
+  );
+}
+
+/** The weathers that the player has: one is open at a time, in every place. */
+function Airs({ table, act }: Props) {
+  const { value: play } = table.play;
+  const own = airsOf(play);
+  if (!own.length) return null;
+  return (
+    <div class="n-airs" role="group" aria-label={texts.airs}>
+      {own.map((id) => (
+        <button key={id} type="button" class="n-air" aria-pressed={play.air === id} onClick={() => act(() => table.air(id))}><Drawing table={table} id={id} />{say(table.scenario.facts[id].name!)}</button>
+      ))}
+    </div>
   );
 }
 
@@ -464,7 +479,7 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   const { paragraphs, gained } = isLook ? table.said.value : { paragraphs: [], gained: [] };
   return (
     <>
-      {'alt' in gesture && <p class={lacks || !isLook ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>}
+      {'alt' in gesture && <p class={lacks || !isLook || !table.picture() ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>}
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
       {gained.length > 0 && <div class="n-gains">{gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}</div>}

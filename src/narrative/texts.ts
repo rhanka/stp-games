@@ -8,6 +8,7 @@ const minutes = (count: number) => `${count} min`;
 
 const fr = {
   places: 'Lieux',
+  airs: 'Temps à ouvrir',
   notebook: 'Carnet',
   help: 'Aide',
   close: 'Fermer',
@@ -78,6 +79,7 @@ export type EngineTexts = typeof fr;
 
 const en: EngineTexts = {
   places: 'Places',
+  airs: 'Weathers to open',
   notebook: 'Notebook',
   help: 'Hints',
   close: 'Close',

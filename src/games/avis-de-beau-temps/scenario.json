@@ -1,0 +1,2922 @@
+{
+  "format": 1,
+  "id": "avis-de-beau-temps",
+  "version": 1,
+  "kind": "escape",
+  "title": {
+    "fr": "Avis de beau temps",
+    "en": "Fair Weather Warning"
+  },
+  "goal": {
+    "fr": "Mets le bon temps dans le lanceur avant 6 h.",
+    "en": "Put the right weather in the launcher before 6 a.m."
+  },
+  "age": 10,
+  "minutes": 60,
+  "players": 1,
+  "people": [
+    {
+      "id": "barnabe",
+      "name": {
+        "fr": "Barnabé",
+        "en": "Barnabé"
+      },
+      "text": {
+        "fr": "Le petit nuage de la maison. Il boude au plafond de la verrière.",
+        "en": "The small cloud of the house. He is sulking under the glass roof."
+      },
+      "says": [
+        {
+          "fr": "Snif. Je ne boude pas. Je réfléchis en l’air.",
+          "en": "Sniff. I am not sulking. I am thinking high up."
+        },
+        {
+          "when": [
+            "aveu"
+          ],
+          "fr": "Dépêche-toi, ça gronde là-dedans. Je serre les dents. Enfin, si j’en avais.",
+          "en": "Hurry up, it is rumbling in here. I am clenching my teeth. Well, if I had any."
+        },
+        {
+          "when": [
+            "sortir-orage"
+          ],
+          "fr": "Regarde ! Je passe la porte ! Et je la repasse !",
+          "en": "Look! I fit through the door! And back again!"
+        }
+      ]
+    },
+    {
+      "id": "isa",
+      "name": {
+        "fr": "Isa Barre",
+        "en": "Isa Barre"
+      },
+      "text": {
+        "fr": "La patronne. Elle dort, et elle a mis des bouchons.",
+        "en": "The boss. She is asleep, with earplugs in."
+      }
+    }
+  ],
+  "quests": [
+    {
+      "id": "trier",
+      "name": {
+        "fr": "Savoir quel bocal est lequel",
+        "en": "Find out which jar is which"
+      },
+      "text": {
+        "fr": "Les étiquettes sont par terre.",
+        "en": "The labels are on the floor."
+      },
+      "done": [
+        "bocaux"
+      ]
+    },
+    {
+      "id": "ouvrir",
+      "name": {
+        "fr": "Entrer dans la salle des cartes",
+        "en": "Get into the map room"
+      },
+      "text": {
+        "fr": "On y règle le lanceur.",
+        "en": "That is where the launcher is set."
+      },
+      "start": [
+        "bocaux"
+      ],
+      "done": [
+        "porte-cartes"
+      ]
+    },
+    {
+      "id": "douter",
+      "name": {
+        "fr": "Comprendre ce qui cloche dans le bulletin",
+        "en": "Find out what is wrong with the bulletin"
+      },
+      "text": {
+        "fr": "Il s’est trompé partout, ou presque.",
+        "en": "It was wrong everywhere, or almost."
+      },
+      "start": [
+        "porte-cartes"
+      ],
+      "done": [
+        "comprendre"
+      ]
+    },
+    {
+      "id": "soulager",
+      "name": {
+        "fr": "Soulager Barnabé avant 6 h",
+        "en": "Help Barnabé before 6 a.m."
+      },
+      "text": {
+        "fr": "Il ne tiendra pas plus longtemps.",
+        "en": "He will not hold any longer."
+      },
+      "start": [
+        "comprendre"
+      ],
+      "done": [
+        "sortir-orage"
+      ]
+    },
+    {
+      "id": "regler",
+      "name": {
+        "fr": "Régler le lanceur, puis tirer le levier",
+        "en": "Set the launcher, then pull the lever"
+      },
+      "text": {
+        "fr": "Le village se marie dehors.",
+        "en": "The village wedding is outdoors."
+      },
+      "start": [
+        "sortir-orage"
+      ],
+      "done": [
+        "lancer"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "garde",
+      "title": {
+        "fr": "La première garde",
+        "en": "The First Watch"
+      }
+    },
+    {
+      "id": "maison",
+      "title": {
+        "fr": "La conserverie",
+        "en": "The Cannery"
+      },
+      "roam": true
+    },
+    {
+      "id": "aube",
+      "title": {
+        "fr": "Six heures",
+        "en": "Six O’Clock"
+      }
+    }
+  ],
+  "start": "nuit",
+  "facts": {
+    "brume": {
+      "type": "memory",
+      "name": {
+        "fr": "Brume",
+        "en": "Fog"
+      }
+    },
+    "vent": {
+      "type": "memory",
+      "name": {
+        "fr": "Vent",
+        "en": "Wind"
+      }
+    },
+    "gel": {
+      "type": "memory",
+      "name": {
+        "fr": "Gel",
+        "en": "Frost"
+      }
+    },
+    "averse": {
+      "type": "memory",
+      "name": {
+        "fr": "Averse",
+        "en": "Shower"
+      }
+    },
+    "soleil": {
+      "type": "memory",
+      "name": {
+        "fr": "Plein soleil",
+        "en": "Bright sun"
+      }
+    },
+    "consigne": {
+      "type": "clue",
+      "name": {
+        "fr": "La consigne de nuit",
+        "en": "The night rules"
+      },
+      "text": {
+        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes. »",
+        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks.”"
+      },
+      "decor": true
+    },
+    "faire-part": {
+      "type": "clue",
+      "name": {
+        "fr": "Le faire-part",
+        "en": "The invitation"
+      },
+      "text": {
+        "fr": "« À 10 h, on se marie sur la place. À 11 h, la photo. À midi, les cerfs-volants des enfants. » Au dos, une page blanche qui sent le citron.",
+        "en": "“At 10, we get married on the square. At 11, the photo. At noon, the children’s kites.” The back is blank and smells of lemon."
+      }
+    },
+    "mot-au-citron": {
+      "type": "clue",
+      "name": {
+        "fr": "Le mot au citron",
+        "en": "The lemon note"
+      },
+      "text": {
+        "fr": "Au soleil, l’encre brunit : « Pour la photo, notre rêve : un arc-en-ciel. Mais on n’ose pas demander. »",
+        "en": "In the sun, the ink turns brown: “For the photo, our dream is a rainbow. But we dare not ask.”"
+      }
+    },
+    "mines-des-bocaux": {
+      "type": "clue",
+      "name": {
+        "fr": "Les manières des bocaux",
+        "en": "How the jars behave"
+      },
+      "text": {
+        "fr": "Le premier ronfle. Le deuxième transpire. Le troisième colle à son couvercle. Le quatrième se balance tout seul. Le cinquième est emballé dans un torchon.",
+        "en": "The first one snores. The second one sweats. The third one sticks to its lid. The fourth one rocks by itself. The fifth one is wrapped in a tea towel."
+      }
+    },
+    "registre": {
+      "type": "clue",
+      "name": {
+        "fr": "Le registre d’Isa",
+        "en": "Isa’s register"
+      },
+      "text": {
+        "fr": "« L’averse se retient, jamais tout à fait. Le gel serre ce qu’il touche. La brume se lève toujours la dernière. Le vent ne tient pas en place. Le soleil : à couvrir, sinon il réveille les autres. »",
+        "en": "“Shower holds back, never completely. Frost grips what it touches. Fog is always the last to get up. Wind cannot keep still. Sun: cover it, or it wakes the others.”"
+      }
+    },
+    "dessin-vitre": {
+      "type": "clue",
+      "name": {
+        "fr": "Le dessin sur la vitre",
+        "en": "The drawing on the pane"
+      },
+      "text": {
+        "fr": "La buée montre un trait de doigt. Vu d’ici, il part de la vis en haut à gauche, va en haut à droite, puis au milieu, en bas à gauche, et finit en bas à droite.",
+        "en": "The mist shows a finger line. Seen from here, it starts at the top left screw, goes to the top right, then the middle, the bottom left, and ends at the bottom right."
+      }
+    },
+    "bottes-dehors": {
+      "type": "clue",
+      "name": {
+        "fr": "Les bottes dans l’herbe",
+        "en": "The boots in the grass"
+      },
+      "text": {
+        "fr": "Des empreintes de bottes, juste derrière la vitre, et dehors. Le bout des bottes est tourné vers la maison.",
+        "en": "Boot prints, right behind the pane, and outside. The toes point towards the house."
+      }
+    },
+    "moufles": {
+      "type": "thing",
+      "name": {
+        "fr": "Les moufles",
+        "en": "The mittens"
+      },
+      "text": {
+        "fr": "Des moufles épaisses comme des oreillers.",
+        "en": "Mittens as thick as pillows."
+      }
+    },
+    "plaque-givree": {
+      "type": "clue",
+      "name": {
+        "fr": "La plaque sous le givre",
+        "en": "The plate under the frost"
+      },
+      "text": {
+        "fr": "« Porte des cartes. Compter les fleurs après la pluie : d’abord les jaunes, ensuite les rouges, enfin les bleues. »",
+        "en": "“Map room door. Count the flowers after the rain: first the yellow ones, then the red ones, last the blue ones.”"
+      }
+    },
+    "demi-calque-gauche": {
+      "type": "thing",
+      "name": {
+        "fr": "Une moitié de calque",
+        "en": "Half a tracing sheet"
+      },
+      "text": {
+        "fr": "Du papier transparent, déchiré à droite. On y voit la moitié d’un village.",
+        "en": "See-through paper, torn on the right. It shows half a village."
+      }
+    },
+    "demi-calque-droite": {
+      "type": "thing",
+      "name": {
+        "fr": "Un papier d’emballage",
+        "en": "A piece of wrapping"
+      },
+      "text": {
+        "fr": "Du papier transparent, déchiré à gauche. Il emballait des sardines.",
+        "en": "See-through paper, torn on the left. It was wrapped round some sardines."
+      }
+    },
+    "calque": {
+      "type": "thing",
+      "name": {
+        "fr": "Le calque entier",
+        "en": "The whole tracing sheet"
+      },
+      "text": {
+        "fr": "Des toits, une côte, un phare et un rocher, dessinés à l’encre.",
+        "en": "Roofs, a coast, a lighthouse and a rock, drawn in ink."
+      }
+    },
+    "parapluie": {
+      "type": "thing",
+      "name": {
+        "fr": "Le parapluie",
+        "en": "The umbrella"
+      },
+      "text": {
+        "fr": "Un grand parapluie, avec des sardines dessus.",
+        "en": "A big umbrella, with sardines on it."
+      }
+    },
+    "fleurs": {
+      "type": "clue",
+      "name": {
+        "fr": "Les fleurs après la pluie",
+        "en": "The flowers after the rain"
+      },
+      "text": {
+        "fr": "Mouillées, elles s’ouvrent toutes : quatre bleues, deux jaunes, cinq rouges.",
+        "en": "Once wet, they all open: four blue, two yellow, five red."
+      }
+    },
+    "vieille-carte": {
+      "type": "clue",
+      "name": {
+        "fr": "La carte des vents",
+        "en": "The wind map"
+      },
+      "text": {
+        "fr": "Elle a trente ans. Le village y est à l’ouest du cap. Un phare et un rocher y sont aussi.",
+        "en": "It is thirty years old. It shows the village west of the cape. A lighthouse and a rock are there too."
+      }
+    },
+    "photo-demenagement": {
+      "type": "clue",
+      "name": {
+        "fr": "La photo derrière les cartes",
+        "en": "The photo behind the maps"
+      },
+      "text": {
+        "fr": "Des maisons sur des charrettes, une fanfare, un maire en bottes. « Le village déménage ! Le phare et le rocher, eux, sont restés. »",
+        "en": "Houses on carts, a band, a mayor in boots. “The village is moving! The lighthouse and the rock are staying.”"
+      }
+    },
+    "village-a-l-est": {
+      "type": "clue",
+      "name": {
+        "fr": "Où est le village",
+        "en": "Where the village is"
+      },
+      "text": {
+        "fr": "Une fois le calque posé, le village tombe à l’est du cap. À l’ouest, il ne reste que de l’herbe, puis la mer.",
+        "en": "With the sheet in place, the village falls east of the cape. In the west there is only grass, then the sea."
+      }
+    },
+    "bulletin": {
+      "type": "clue",
+      "name": {
+        "fr": "Le bulletin d’hier",
+        "en": "Yesterday’s bulletin"
+      },
+      "text": {
+        "fr": "« Matin : brume. Midi : grand vent. Soir : gel. Nuit : orage sur le village. »",
+        "en": "“Morning: fog. Noon: strong wind. Evening: frost. Night: thunderstorm over the village.”"
+      }
+    },
+    "releve": {
+      "type": "clue",
+      "name": {
+        "fr": "Le relevé d’hier",
+        "en": "Yesterday’s record"
+      },
+      "text": {
+        "fr": "« Matin : clair. Midi : pas un souffle. Soir : doux. À 23 h, l’aiguille saute sur “tonnerre”, tout près. À 23 h 05, plus rien : ciel vide. »",
+        "en": "“Morning: clear. Noon: not a breath. Evening: mild. At 11 p.m. the needle jumps to ‘thunder’, very near. At 11:05, nothing: empty sky.”"
+      }
+    },
+    "orage-disparu": {
+      "type": "clue",
+      "name": {
+        "fr": "Le mot juste",
+        "en": "The right word"
+      },
+      "text": {
+        "fr": "L’orage est bien venu hier soir. Puis il a disparu en cinq minutes, au-dessus de la conserverie.",
+        "en": "The storm did come last night. Then it vanished in five minutes, above the cannery."
+      }
+    },
+    "barnabe-coince": {
+      "type": "clue",
+      "name": {
+        "fr": "Barnabé et la porte",
+        "en": "Barnabé and the door"
+      },
+      "text": {
+        "fr": "Il bouche toute la porte du toit. Hier, il y passait en sifflant. Son ventre gronde, et il dit que c’est la faim.",
+        "en": "He fills the whole door to the roof. Yesterday he went through it whistling. His belly rumbles, and he says he is hungry."
+      }
+    },
+    "eternue-au-soleil": {
+      "type": "clue",
+      "name": {
+        "fr": "Ce qui fait éternuer Barnabé",
+        "en": "What makes Barnabé sneeze"
+      },
+      "text": {
+        "fr": "« Un rayon de soleil dans l’œil, et atchoum ! Tout ce que j’ai avalé ressort. »",
+        "en": "“One ray of sun in my eye, and achoo! Everything I have swallowed comes out.”"
+      },
+      "by": "barnabe"
+    },
+    "chant-des-girouettes": {
+      "type": "clue",
+      "name": {
+        "fr": "Le chant des girouettes",
+        "en": "The song of the weathercocks"
+      },
+      "text": {
+        "fr": "Quand le vent passe : grave, aigu, moyen, moyen, aigu.",
+        "en": "When the wind goes by: low, high, middle, middle, high."
+      }
+    },
+    "bocal-vide": {
+      "type": "thing",
+      "name": {
+        "fr": "Le bocal du lanceur",
+        "en": "The jar from the launcher"
+      },
+      "text": {
+        "fr": "Il est vide. Sur le bouchon : « Pour plus tard. Signé : B. »",
+        "en": "It is empty. On the lid: “For later. Signed: B.”"
+      }
+    },
+    "lunettes": {
+      "type": "thing",
+      "name": {
+        "fr": "Les lunettes noires",
+        "en": "The dark glasses"
+      },
+      "text": {
+        "fr": "Celles d’Isa. Elle les met pour dire bonjour au soleil.",
+        "en": "Isa’s. She wears them to say hello to the sun."
+      }
+    },
+    "bocal-orage": {
+      "type": "thing",
+      "name": {
+        "fr": "Le bocal d’orage",
+        "en": "The storm jar"
+      },
+      "text": {
+        "fr": "Il gronde, il saute, il fait des étincelles. Tiens-le bien.",
+        "en": "It rumbles, it jumps, it sparks. Hold it tight."
+      }
+    },
+    "ile-aux-oiseaux": {
+      "type": "clue",
+      "name": {
+        "fr": "L’île aux oiseaux",
+        "en": "Bird island"
+      },
+      "text": {
+        "fr": "Par la longue-vue, au nord : une île blanche d’oiseaux endormis.",
+        "en": "Through the telescope, to the north: an island white with sleeping birds."
+      }
+    },
+    "lampes-des-pecheurs": {
+      "type": "clue",
+      "name": {
+        "fr": "Les lampes au sud",
+        "en": "The lamps in the south"
+      },
+      "text": {
+        "fr": "Au sud, douze petites lampes : les pêcheurs rentrent pour le mariage.",
+        "en": "In the south, twelve small lamps: the fishermen are coming home for the wedding."
+      }
+    },
+    "regle-du-ciel": {
+      "type": "clue",
+      "name": {
+        "fr": "L’affiche du ciel",
+        "en": "The sky poster"
+      },
+      "text": {
+        "fr": "« Un arc-en-ciel ? Une averse, juste après le soleil. Un cerf-volant ? Du vent, et rien d’autre. »",
+        "en": "“A rainbow? A shower, just after the sun. A kite? Wind, and nothing else.”"
+      }
+    }
+  },
+  "bag": [
+    {
+      "id": "recoller",
+      "label": {
+        "fr": "Recoller le calque",
+        "en": "Mend the tracing sheet"
+      },
+      "uses": [
+        "demi-calque-gauche",
+        "demi-calque-droite"
+      ],
+      "gives": [
+        "calque"
+      ],
+      "reply": [
+        {
+          "fr": "Les deux bords déchirés se répondent. Le village est entier, et il sent un peu la sardine.",
+          "en": "The two torn edges match. The village is whole, and it smells a little of sardines."
+        }
+      ],
+      "wrong": {
+        "fr": "Ces deux-là n’ont rien à se dire. Regarde leurs bords.",
+        "en": "Those two have nothing in common. Look at their edges."
+      },
+      "hints": [
+        {
+          "fr": "Il faut une chose de l’atelier et une chose de la chambre froide.",
+          "en": "You need one thing from the workshop and one from the cold room."
+        },
+        {
+          "fr": "Deux papiers transparents, déchirés chacun d’un côté.",
+          "en": "Two see-through papers, each torn on one side."
+        },
+        {
+          "fr": "Mets ensemble la moitié de calque et le papier d’emballage : c’est la même feuille.",
+          "en": "Put the half tracing sheet and the wrapping together: they are the same sheet."
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "nuit",
+      "chapter": "garde",
+      "picture": "nuit",
+      "alt": {
+        "fr": "Une vieille conserverie au bout d’un cap, la nuit. Une seule fenêtre est allumée.",
+        "en": "An old cannery at the end of a cape, at night. One window is lit."
+      },
+      "text": [
+        {
+          "fr": "Ici, on ne met plus de sardines en boîte. On met la météo en bocaux. À 6 h, le lanceur en ouvre un au-dessus du village : voilà le temps du jour.",
+          "en": "No more tinned sardines here. They put weather in jars. At 6 a.m. the launcher opens one above the village, and that is the weather of the day."
+        },
+        {
+          "fr": "C’est ta première garde. Isa est partie dormir : « Tout est étiqueté, tu ne peux pas te tromper. » Et puis, dans la verrière : « A… a… ATCHOUM ! »",
+          "en": "This is your first watch. Isa has gone to bed: “Everything is labelled, you cannot go wrong.” And then, from the glass room: “A… a… ACHOO!”"
+        }
+      ],
+      "steps": [
+        {
+          "id": "courir-voir",
+          "label": {
+            "fr": "Courir voir",
+            "en": "Run and see"
+          },
+          "to": "entree"
+        }
+      ]
+    },
+    {
+      "id": "entree",
+      "chapter": "maison",
+      "name": {
+        "fr": "L’entrée",
+        "en": "The hall"
+      },
+      "picture": "entree",
+      "alt": {
+        "fr": "Un couloir carrelé, un tableau d’alerte rouge, des patères et une boîte aux lettres.",
+        "en": "A tiled hall, a red alarm board, coat hooks and a letter box."
+      },
+      "text": [
+        {
+          "unless": [
+            "bocaux"
+          ],
+          "fr": "Clac ! La maison s’est verrouillée, comme à chaque alerte. Le tableau clignote : « Bocal inconnu dans le lanceur. »",
+          "en": "Clunk! The house has locked itself, as in every alarm. The board flashes: “Unknown jar in the launcher.”"
+        },
+        {
+          "when": [
+            "bocaux"
+          ],
+          "unless": [
+            "sortir-orage"
+          ],
+          "fr": "Le tableau clignote toujours. Dehors, sur la place du village, on a déjà accroché les guirlandes.",
+          "en": "The board is still flashing. Outside, on the village square, the garlands are already up."
+        },
+        {
+          "when": [
+            "sortir-orage"
+          ],
+          "fr": "Le tableau ne clignote plus. Il est écrit : « Bocal connu. Bravo. Vite. »",
+          "en": "The board has stopped flashing. It says: “Jar known. Well done. Hurry.”"
+        },
+        {
+          "air": "vent",
+          "fr": "Les manteaux se disent au revoir en agitant les manches.",
+          "en": "The coats wave goodbye with their sleeves."
+        },
+        {
+          "air": "averse",
+          "fr": "Il pleut dans les bottes. Elles étaient sèches depuis 1987.",
+          "en": "It is raining into the boots. They had been dry since 1987."
+        }
+      ],
+      "steps": [
+        {
+          "id": "lire-consigne",
+          "label": {
+            "fr": "La consigne de nuit",
+            "en": "The night rules"
+          },
+          "gives": [
+            "consigne"
+          ]
+        },
+        {
+          "id": "lire-faire-part",
+          "label": {
+            "fr": "La boîte aux lettres",
+            "en": "The letter box"
+          },
+          "gives": [
+            "faire-part"
+          ]
+        },
+        {
+          "id": "chauffer-faire-part",
+          "label": {
+            "fr": "Le dos du faire-part",
+            "en": "The back of the invitation"
+          },
+          "needs": [
+            "faire-part"
+          ],
+          "air": "soleil",
+          "gives": [
+            "mot-au-citron"
+          ],
+          "still": {
+            "fr": "Rien d’écrit au dos. Mais cette odeur de citron…",
+            "en": "Nothing is written on the back. But that smell of lemon…"
+          }
+        },
+        {
+          "id": "porte-cartes",
+          "label": {
+            "fr": "La porte des cartes",
+            "en": "The map room door"
+          },
+          "needs": [
+            "bocaux"
+          ],
+          "locked": {
+            "fr": "Trois molettes, et un tableau d’alerte qui dit : « D’abord les bocaux ! »",
+            "en": "Three dials, and an alarm board that says: “Jars first!”"
+          },
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Trois molettes, et une abeille gravée dessus.",
+              "en": "Three dials, with a bee engraved above them."
+            },
+            "slots": [
+              {
+                "id": "molette-1",
+                "label": {
+                  "fr": "Première",
+                  "en": "First"
+                }
+              },
+              {
+                "id": "molette-2",
+                "label": {
+                  "fr": "Deuxième",
+                  "en": "Second"
+                }
+              },
+              {
+                "id": "molette-3",
+                "label": {
+                  "fr": "Troisième",
+                  "en": "Third"
+                }
+              }
+            ],
+            "options": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
+            "answer": {
+              "molette-1": "2",
+              "molette-2": "5",
+              "molette-3": "4"
+            },
+            "from": [
+              "fleurs",
+              "plaque-givree"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "fleurs",
+                  "plaque-givree"
+                ],
+                "is": {
+                  "molette-1": "2",
+                  "molette-2": "5",
+                  "molette-3": "4"
+                },
+                "text": {
+                  "fr": "Une molette résiste. Les bonnes fleurs, dans l’ordre de la plaque ?",
+                  "en": "One dial resists. The right flowers, in the order of the plate?"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Clic, clic, clic. La porte s’ouvre sur une odeur de vieux papier et de grand large.",
+              "en": "Click, click, click. The door opens on a smell of old paper and open sea."
+            }
+          ],
+          "wrong": {
+            "fr": "La porte ne bouge pas. L’abeille a l’air déçue.",
+            "en": "The door does not move. The bee looks disappointed."
+          },
+          "hints": [
+            {
+              "fr": "Il faut trois nombres, et l’ordre pour les mettre.",
+              "en": "You need three numbers, and the order to set them in."
+            },
+            {
+              "fr": "L’abeille aime les fleurs, et les fleurs de la verrière aiment la pluie. L’ordre est gravé dans la chambre froide, sous le givre.",
+              "en": "The bee likes flowers, and the flowers in the glass room like rain. The order is engraved in the cold room, under the frost."
+            },
+            {
+              "fr": "Mets 2, 5 et 4 : deux jaunes, cinq rouges, quatre bleues.",
+              "en": "Set 2, 5 and 4: two yellow, five red, four blue."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bocaux-salle",
+      "chapter": "maison",
+      "name": {
+        "fr": "La salle des bocaux",
+        "en": "The jar room"
+      },
+      "picture": "bocaux",
+      "alt": {
+        "fr": "Une grande étagère avec cinq bocaux sans étiquette. Au fond, une porte ronde et givrée.",
+        "en": "A big shelf with five jars and no labels. At the back, a round frosty door."
+      },
+      "text": [
+        {
+          "unless": [
+            "bocaux"
+          ],
+          "fr": "Cinq bocaux, cinq places vides pour leurs noms. On ne sait plus qui est qui, et ils ont l’air de trouver ça drôle.",
+          "en": "Five jars, five empty places for their names. Nobody knows who is who, and they seem to find it funny."
+        },
+        {
+          "when": [
+            "bocaux"
+          ],
+          "fr": "Les bocaux ont retrouvé leurs noms. Tu peux en ouvrir un : toute la maison prendra son temps. Et tu peux changer d’avis.",
+          "en": "The jars have their names back. You can open one: the whole house will take its weather. And you can change your mind."
+        },
+        {
+          "air": "brume",
+          "fr": "On ne voit plus l’étagère. On l’entend ronfler.",
+          "en": "You cannot see the shelf any more. You can hear it snore."
+        },
+        {
+          "air": "soleil",
+          "fr": "Les autres bocaux râlent : « La lumière ! »",
+          "en": "The other jars grumble: “The light!”"
+        }
+      ],
+      "steps": [
+        {
+          "id": "voir-bocaux",
+          "label": {
+            "fr": "Observer les bocaux",
+            "en": "Watch the jars"
+          },
+          "gives": [
+            "mines-des-bocaux"
+          ]
+        },
+        {
+          "id": "bocaux",
+          "label": {
+            "fr": "Remettre les noms",
+            "en": "Put the names back"
+          },
+          "needs": [
+            "voir-bocaux"
+          ],
+          "ask": {
+            "look": "plan",
+            "once": true,
+            "text": {
+              "fr": "Quel temps dort dans quel bocal ?",
+              "en": "Which weather sleeps in which jar?"
+            },
+            "slots": [
+              {
+                "id": "ronfleur",
+                "label": {
+                  "fr": "Il ronfle",
+                  "en": "It snores"
+                }
+              },
+              {
+                "id": "transpirant",
+                "label": {
+                  "fr": "Il transpire",
+                  "en": "It sweats"
+                }
+              },
+              {
+                "id": "collant",
+                "label": {
+                  "fr": "Il colle",
+                  "en": "It sticks"
+                }
+              },
+              {
+                "id": "remuant",
+                "label": {
+                  "fr": "Il se balance",
+                  "en": "It rocks"
+                }
+              },
+              {
+                "id": "emballe",
+                "label": {
+                  "fr": "Il est emballé",
+                  "en": "It is wrapped"
+                }
+              }
+            ],
+            "options": [
+              "temps-gel",
+              "temps-soleil",
+              "temps-averse",
+              "temps-brume",
+              "temps-vent"
+            ],
+            "words": {
+              "temps-gel": {
+                "fr": "Gel",
+                "en": "Frost"
+              },
+              "temps-soleil": {
+                "fr": "Plein soleil",
+                "en": "Bright sun"
+              },
+              "temps-averse": {
+                "fr": "Averse",
+                "en": "Shower"
+              },
+              "temps-brume": {
+                "fr": "Brume",
+                "en": "Fog"
+              },
+              "temps-vent": {
+                "fr": "Vent",
+                "en": "Wind"
+              }
+            },
+            "answer": {
+              "ronfleur": "temps-brume",
+              "transpirant": "temps-averse",
+              "collant": "temps-gel",
+              "remuant": "temps-vent",
+              "emballe": "temps-soleil"
+            },
+            "from": [
+              "mines-des-bocaux",
+              "registre"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "mines-des-bocaux",
+                  "registre"
+                ],
+                "is": {
+                  "ronfleur": "temps-brume"
+                },
+                "text": {
+                  "fr": "Le ronfleur ouvre un œil : « Pas moi. » Qui se lève toujours le dernier ?",
+                  "en": "The snorer opens one eye: “Not me.” Who is always the last to get up?"
+                }
+              },
+              {
+                "clues": [
+                  "mines-des-bocaux",
+                  "registre"
+                ],
+                "is": {
+                  "transpirant": "temps-averse"
+                },
+                "text": {
+                  "fr": "Celui qui transpire secoue la tête. Qui a du mal à se retenir ?",
+                  "en": "The sweating one shakes its head. Who finds it hard to hold back?"
+                }
+              },
+              {
+                "clues": [
+                  "mines-des-bocaux",
+                  "registre"
+                ],
+                "is": {
+                  "collant": "temps-gel"
+                },
+                "text": {
+                  "fr": "Le couvercle collé ne veut pas de ce nom. Qui serre ce qu’il touche ?",
+                  "en": "The stuck lid does not want that name. Who grips what it touches?"
+                }
+              },
+              {
+                "clues": [
+                  "mines-des-bocaux",
+                  "registre"
+                ],
+                "is": {
+                  "emballe": "temps-soleil"
+                },
+                "text": {
+                  "fr": "Le torchon glisse un peu. Lequel faut-il couvrir ?",
+                  "en": "The tea towel slips a little. Which one has to be covered?"
+                }
+              }
+            ]
+          },
+          "gives": [
+            "brume",
+            "vent"
+          ],
+          "reply": [
+            {
+              "fr": "Chaque étiquette se colle toute seule, avec un petit soupir. La brume et le vent sautent dans ta poche. Les trois autres restent accrochés : ils sont délicats à prendre.",
+              "en": "Each label sticks itself on, with a little sigh. Fog and wind jump into your pocket. The other three stay on their hooks: they are tricky to hold."
+            }
+          ],
+          "wrong": {
+            "fr": "Les bocaux gloussent. Au moins deux n’ont pas leur nom.",
+            "en": "The jars giggle. At least two have the wrong name."
+          },
+          "hints": [
+            {
+              "fr": "Il faut savoir comment chaque bocal se tient, et ce qu’Isa écrit de chaque temps.",
+              "en": "You need to know how each jar behaves, and what Isa writes about each weather."
+            },
+            {
+              "fr": "Le registre est dans l’atelier. « Se lève la dernière » : elle dort beaucoup.",
+              "en": "The register is in the workshop. “Last to get up”: it sleeps a lot."
+            },
+            {
+              "fr": "Il ronfle : brume. Il transpire : averse. Il colle : gel. Il se balance : vent. Il est emballé : soleil.",
+              "en": "It snores: fog. It sweats: shower. It sticks: frost. It rocks: wind. It is wrapped: sun."
+            }
+          ]
+        },
+        {
+          "id": "porte-froide",
+          "label": {
+            "fr": "La porte givrée",
+            "en": "The frosty door"
+          },
+          "needs": [
+            "bocaux"
+          ],
+          "locked": {
+            "fr": "Cinq grosses vis luisent dans le givre. Une petite voix dit : « D’abord les bocaux ! »",
+            "en": "Five big screws shine in the frost. A small voice says: “Jars first!”"
+          },
+          "ask": {
+            "look": "trace",
+            "once": true,
+            "text": {
+              "fr": "Cinq vis, comme sur un dé. Relie-les avec le doigt.",
+              "en": "Five screws, as on a die. Join them with your finger."
+            },
+            "slots": [
+              {
+                "id": "vis-1"
+              },
+              {
+                "id": "vis-2"
+              },
+              {
+                "id": "vis-3"
+              },
+              {
+                "id": "vis-4"
+              },
+              {
+                "id": "vis-5"
+              }
+            ],
+            "options": [
+              "haut-gauche",
+              "haut-droite",
+              "milieu",
+              "bas-gauche",
+              "bas-droite"
+            ],
+            "words": {
+              "haut-gauche": {
+                "fr": "en haut à gauche",
+                "en": "top left"
+              },
+              "haut-droite": {
+                "fr": "en haut à droite",
+                "en": "top right"
+              },
+              "milieu": {
+                "fr": "au milieu",
+                "en": "middle"
+              },
+              "bas-gauche": {
+                "fr": "en bas à gauche",
+                "en": "bottom left"
+              },
+              "bas-droite": {
+                "fr": "en bas à droite",
+                "en": "bottom right"
+              }
+            },
+            "answer": {
+              "vis-1": "haut-droite",
+              "vis-2": "haut-gauche",
+              "vis-3": "milieu",
+              "vis-4": "bas-droite",
+              "vis-5": "bas-gauche"
+            },
+            "from": [
+              "dessin-vitre",
+              "bottes-dehors"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "dessin-vitre"
+                ],
+                "is": {
+                  "vis-3": "milieu"
+                },
+                "text": {
+                  "fr": "Le givre craque, puis se referme. Le trait de la vitre passait par le milieu en troisième.",
+                  "en": "The frost cracks, then closes. The line on the pane went through the middle third."
+                }
+              },
+              {
+                "clues": [
+                  "dessin-vitre",
+                  "bottes-dehors"
+                ],
+                "is": {
+                  "vis-1": "haut-droite",
+                  "vis-2": "haut-gauche",
+                  "vis-4": "bas-droite",
+                  "vis-5": "bas-gauche"
+                },
+                "text": {
+                  "fr": "La porte hésite. De quel côté de la vitre était le doigt ?",
+                  "en": "The door hesitates. On which side of the pane was the finger?"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Le givre s’écarte comme un rideau. La porte s’ouvre, et ton nez devient froid.",
+              "en": "The frost opens like a curtain. So does the door, and your nose goes cold."
+            }
+          ],
+          "wrong": {
+            "fr": "Le givre se referme sur ton trait.",
+            "en": "The frost closes over your line."
+          },
+          "hints": [
+            {
+              "fr": "Il faut un dessin fait au doigt, et savoir d’où on l’a fait.",
+              "en": "You need a drawing made with a finger, and where it was made from."
+            },
+            {
+              "fr": "Dans la verrière, une vitre propre se couvre de buée avec la brume. Et regarde qui se tenait derrière.",
+              "en": "In the glass room, a clean pane mists over in the fog. And look who was standing behind it."
+            },
+            {
+              "fr": "On a dessiné de dehors : la gauche et la droite s’échangent. En haut à droite, en haut à gauche, milieu, en bas à droite, en bas à gauche.",
+              "en": "It was drawn from outside: left and right swap. Top right, top left, middle, bottom right, bottom left."
+            }
+          ]
+        },
+        {
+          "id": "prendre-gel",
+          "label": {
+            "fr": "Décrocher le gel",
+            "en": "Take down the frost"
+          },
+          "needs": [
+            "bocaux"
+          ],
+          "uses": [
+            "moufles"
+          ],
+          "gives": [
+            "gel"
+          ],
+          "reply": [
+            {
+              "fr": "Avec les moufles, il se laisse faire. Il ronronne même un peu, dans le genre glaçon.",
+              "en": "With the mittens on, it lets you. It even purrs a little, in an icy way."
+            }
+          ],
+          "wrong": {
+            "fr": "Aïe ! Il colle aux doigts. Il faut quelque chose de très chaud entre lui et toi.",
+            "en": "Ouch! It sticks to your fingers. You need something very warm between it and you."
+          },
+          "hints": [
+            {
+              "fr": "Il faut de quoi ne pas se geler les mains.",
+              "en": "You need something to keep your hands from freezing."
+            },
+            {
+              "fr": "Là où il fait froid, quelqu’un a laissé de quoi avoir chaud.",
+              "en": "Where it is cold, somebody has left something warm."
+            },
+            {
+              "fr": "Prends les moufles dans la chambre froide, puis décroche le gel avec.",
+              "en": "Take the mittens from the cold room, then use them to take down the frost."
+            }
+          ]
+        },
+        {
+          "id": "prendre-averse",
+          "label": {
+            "fr": "Décrocher l’averse",
+            "en": "Take down the shower"
+          },
+          "needs": [
+            "bocaux"
+          ],
+          "uses": [
+            "parapluie"
+          ],
+          "gives": [
+            "averse"
+          ],
+          "reply": [
+            {
+              "fr": "Elle éclate de rire et t’arrose. Mais tu avais le parapluie. Une à zéro.",
+              "en": "It bursts out laughing and soaks you. But you had the umbrella. One nil."
+            }
+          ],
+          "wrong": {
+            "fr": "Splash ! Te voilà trempé, et elle n’a pas bougé de son crochet.",
+            "en": "Splash! You are soaked, and it is still on its hook."
+          },
+          "hints": [
+            {
+              "fr": "Il faut de quoi rester au sec.",
+              "en": "You need something to stay dry."
+            },
+            {
+              "fr": "Dans la verrière, il y en a un, trop haut. Une flaque, ça ne porte personne. Sauf quand il gèle.",
+              "en": "There is one in the glass room, too high up. A puddle holds nobody. Except when it freezes."
+            },
+            {
+              "fr": "Ouvre le gel, monte sur la glace dans la verrière, prends le parapluie, puis décroche l’averse.",
+              "en": "Open the frost, climb on the ice in the glass room, take the umbrella, then take down the shower."
+            }
+          ]
+        },
+        {
+          "id": "prendre-soleil",
+          "label": {
+            "fr": "Décrocher le soleil",
+            "en": "Take down the sun"
+          },
+          "needs": [
+            "bocaux"
+          ],
+          "uses": [
+            "lunettes"
+          ],
+          "gives": [
+            "soleil"
+          ],
+          "reply": [
+            {
+              "fr": "Tu soulèves le torchon. Derrière les verres noirs, il te fait un clin d’œil.",
+              "en": "You lift the tea towel. Behind the dark glasses, you see it wink at you."
+            }
+          ],
+          "wrong": {
+            "fr": "Trop fort ! Tu vois des petits ronds verts partout. Le torchon retombe.",
+            "en": "Too bright! You see little green circles everywhere. The tea towel falls back."
+          },
+          "hints": [
+            {
+              "fr": "Il faut de quoi le regarder en face.",
+              "en": "You need something to look it in the face."
+            },
+            {
+              "fr": "Isa salue le soleil chaque matin, du haut de la maison.",
+              "en": "Isa greets the sun every morning, from the top of the house."
+            },
+            {
+              "fr": "Les lunettes noires sont sur le toit, près du lanceur. Prends-les, puis décroche le soleil.",
+              "en": "The dark glasses are on the roof, near the launcher. Take them, then take down the sun."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier",
+      "chapter": "maison",
+      "name": {
+        "fr": "L’atelier des étiquettes",
+        "en": "The label workshop"
+      },
+      "picture": "atelier",
+      "alt": {
+        "fr": "Une presse, des pots de colle, et des milliers d’étiquettes par terre.",
+        "en": "A press, pots of glue, and thousands of labels on the floor."
+      },
+      "text": [
+        {
+          "unless": [
+            "soulever-etiquettes"
+          ],
+          "fr": "Des étiquettes jusqu’aux chevilles. « Crachin du mardi. » « Petit gris. » « Ciel de rentrée. » Impossible de voir le plancher.",
+          "en": "Labels up to your ankles. “Tuesday drizzle.” “Light grey.” “Back-to-school sky.” You cannot see the floor."
+        },
+        {
+          "when": [
+            "soulever-etiquettes"
+          ],
+          "fr": "Le vent a fait le ménage : toutes les étiquettes sont dans un coin, en boule.",
+          "en": "The wind has tidied up: all the labels are in a corner, in a ball."
+        },
+        {
+          "air": "averse",
+          "fr": "La colle se réveille. Ne t’assieds nulle part.",
+          "en": "The glue is waking up. Do not sit anywhere."
+        },
+        {
+          "air": "brume",
+          "fr": "Quelque part, la presse soupire.",
+          "en": "Somewhere, the press sighs."
+        }
+      ],
+      "steps": [
+        {
+          "id": "lire-registre",
+          "label": {
+            "fr": "Le registre d’Isa",
+            "en": "Isa’s register"
+          },
+          "gives": [
+            "registre"
+          ]
+        },
+        {
+          "id": "soulever-etiquettes",
+          "label": {
+            "fr": "Le tas d’étiquettes",
+            "en": "The heap of labels"
+          },
+          "air": "vent",
+          "gives": [
+            "demi-calque-gauche"
+          ],
+          "reply": [
+            {
+              "fr": "Le vent entre, et toutes les étiquettes s’envolent. Dessous, sur le plancher, il y avait une feuille transparente. Enfin, la moitié.",
+              "en": "The wind comes in and all the labels take off. Under them, on the floor, there was a see-through sheet. Well, half of it."
+            }
+          ],
+          "still": {
+            "fr": "Un tas énorme. Tu en ramasses dix, il en retombe vingt.",
+            "en": "A huge heap. You pick up ten, and twenty fall back."
+          }
+        },
+        {
+          "id": "voir-affiche",
+          "label": {
+            "fr": "L’affiche du ciel",
+            "en": "The sky poster"
+          },
+          "gives": [
+            "regle-du-ciel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "verriere",
+      "chapter": "maison",
+      "name": {
+        "fr": "La verrière",
+        "en": "The glass room"
+      },
+      "picture": "verriere",
+      "alt": {
+        "fr": "Un toit de verre, des fleurs fermées, une flaque, et un gros nuage gris devant la porte du toit.",
+        "en": "A glass roof, closed flowers, a puddle, and a big grey cloud in front of the door to the roof."
+      },
+      "text": [
+        {
+          "unless": [
+            "comprendre"
+          ],
+          "fr": "Barnabé boude au plafond, devant la porte du toit. Il pleut dessous, et la flaque grandit.",
+          "en": "Barnabé is sulking under the ceiling, in front of the door to the roof. It rains below him, and the puddle grows."
+        },
+        {
+          "when": [
+            "comprendre"
+          ],
+          "unless": [
+            "sortir-orage"
+          ],
+          "fr": "Barnabé s’est poussé contre le mur. Il gronde, il s’excuse, il gronde encore.",
+          "en": "Barnabé has squeezed himself against the wall. He rumbles, says sorry, and rumbles again."
+        },
+        {
+          "when": [
+            "sortir-orage"
+          ],
+          "fr": "Barnabé est redevenu tout petit. Il fait des ronds dans l’air.",
+          "en": "Barnabé is quite small again. He is drawing circles in the air."
+        },
+        {
+          "air": "brume",
+          "fr": "Les vitres se couvrent de buée.",
+          "en": "The panes mist over."
+        },
+        {
+          "air": "vent",
+          "fr": "Là-haut, sur le toit, quelque chose chante.",
+          "en": "Up on the roof, something is singing."
+        },
+        {
+          "air": "gel",
+          "fr": "La flaque craque : c’est une vraie patinoire.",
+          "en": "The puddle cracks: it is a real ice rink."
+        },
+        {
+          "air": "averse",
+          "fr": "Les fleurs lèvent la tête.",
+          "en": "The flowers lift their heads."
+        },
+        {
+          "air": "soleil",
+          "fr": "Tout brille. Barnabé plisse les yeux.",
+          "en": "Everything shines. Barnabé squints."
+        }
+      ],
+      "steps": [
+        {
+          "id": "parler-barnabe",
+          "label": {
+            "fr": "Parler à Barnabé",
+            "en": "Talk to Barnabé"
+          },
+          "with": "barnabe",
+          "gives": [
+            "eternue-au-soleil"
+          ],
+          "reply": [
+            {
+              "by": "barnabe",
+              "fr": "Les étiquettes ? C’est mon rhume. Un rayon de soleil dans l’œil, et atchoum ! Tout ce que j’ai avalé ressort. C’est très gênant.",
+              "en": "The labels? I have a cold. One ray of sun in my eye, and achoo! Everything I have swallowed comes out. It is very embarrassing."
+            }
+          ]
+        },
+        {
+          "id": "voir-porte-toit",
+          "label": {
+            "fr": "Barnabé et la porte",
+            "en": "Barnabé and the door"
+          },
+          "gives": [
+            "barnabe-coince"
+          ]
+        },
+        {
+          "id": "voir-vitre",
+          "label": {
+            "fr": "La vitre embuée",
+            "en": "The misty pane"
+          },
+          "air": "brume",
+          "gives": [
+            "dessin-vitre"
+          ],
+          "still": {
+            "fr": "Cette vitre est très propre. Presque trop. À jour frisant, on dirait qu’un doigt y est passé.",
+            "en": "This pane is very clean. Almost too clean. In a slanting light, it looks as if a finger has been there."
+          }
+        },
+        {
+          "id": "voir-bottes",
+          "label": {
+            "fr": "Derrière la vitre",
+            "en": "Behind the pane"
+          },
+          "gives": [
+            "bottes-dehors"
+          ]
+        },
+        {
+          "id": "monter-sur-la-glace",
+          "label": {
+            "fr": "Le haut de l’armoire",
+            "en": "The top of the cupboard"
+          },
+          "air": "gel",
+          "gives": [
+            "parapluie"
+          ],
+          "reply": [
+            {
+              "fr": "La flaque gelée te porte. Un pas, une glissade, une main sur l’armoire : tu as le parapluie !",
+              "en": "The frozen puddle holds you. One step, one slide, a hand on the cupboard: you have the umbrella!"
+            }
+          ],
+          "still": {
+            "fr": "Un parapluie, tout en haut de l’armoire. Dessous, la flaque : on y perd ses bottes.",
+            "en": "An umbrella, on the very top of the cupboard. Below it, the puddle: it swallows your boots."
+          }
+        },
+        {
+          "id": "compter-fleurs",
+          "label": {
+            "fr": "Les fleurs ouvertes",
+            "en": "The open flowers"
+          },
+          "air": "averse",
+          "gives": [
+            "fleurs"
+          ],
+          "still": {
+            "fr": "Les fleurs sont fermées. Elles tirent la langue, comme quand on a soif.",
+            "en": "The flowers are closed. They stick out their tongues, as if they were thirsty."
+          }
+        },
+        {
+          "id": "ecouter-girouettes",
+          "label": {
+            "fr": "Écouter le toit",
+            "en": "Listen to the roof"
+          },
+          "air": "vent",
+          "gives": [
+            "chant-des-girouettes"
+          ],
+          "still": {
+            "fr": "Pas un bruit là-haut. Les girouettes dorment.",
+            "en": "Not a sound up there. The weathercocks are asleep."
+          }
+        },
+        {
+          "id": "porte-toit",
+          "label": {
+            "fr": "La porte du toit",
+            "en": "The door to the roof"
+          },
+          "needs": [
+            "comprendre"
+          ],
+          "locked": {
+            "fr": "Barnabé bouche toute la porte. On pousse, on s’enfonce, on ressort mouillé.",
+            "en": "Barnabé fills the whole door. You push, you sink in, you come out wet."
+          },
+          "ask": {
+            "look": "beats",
+            "text": {
+              "fr": "Trois tubes de cuivre pendent près de la serrure.",
+              "en": "Three copper tubes hang by the lock."
+            },
+            "slots": [
+              {
+                "id": "note-1"
+              },
+              {
+                "id": "note-2"
+              },
+              {
+                "id": "note-3"
+              },
+              {
+                "id": "note-4"
+              },
+              {
+                "id": "note-5"
+              }
+            ],
+            "options": [
+              "grave",
+              "moyen",
+              "aigu"
+            ],
+            "words": {
+              "grave": {
+                "fr": "Grave",
+                "en": "Low"
+              },
+              "moyen": {
+                "fr": "Moyen",
+                "en": "Middle"
+              },
+              "aigu": {
+                "fr": "Aigu",
+                "en": "High"
+              }
+            },
+            "answer": {
+              "note-1": "grave",
+              "note-2": "aigu",
+              "note-3": "moyen",
+              "note-4": "moyen",
+              "note-5": "aigu"
+            },
+            "from": [
+              "chant-des-girouettes"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "chant-des-girouettes"
+                ],
+                "is": {
+                  "note-1": "grave",
+                  "note-2": "aigu",
+                  "note-3": "moyen",
+                  "note-4": "moyen",
+                  "note-5": "aigu"
+                },
+                "text": {
+                  "fr": "La serrure fait la grimace. Les girouettes ne chantaient pas comme ça.",
+                  "en": "The lock makes a face. That is not how the weathercocks sang."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "La serrure chante la dernière note avec toi, un peu faux. La porte du toit s’ouvre.",
+              "en": "The lock sings the last note with you, slightly off key. The door to the roof opens."
+            }
+          ],
+          "wrong": {
+            "fr": "La serrure n’aime pas cet air-là.",
+            "en": "The lock does not like that tune."
+          },
+          "hints": [
+            {
+              "fr": "Il faut entendre un air qui vient du toit.",
+              "en": "You need to hear a tune that comes from the roof."
+            },
+            {
+              "fr": "Les girouettes ne chantent que si quelque chose les fait tourner. Écoute-les d’ici.",
+              "en": "The weathercocks sing only if something makes them turn. Listen to them from here."
+            },
+            {
+              "fr": "Joue : grave, aigu, moyen, moyen, aigu. C’est leur chant.",
+              "en": "Play: low, high, middle, middle, high. That is their song."
+            }
+          ]
+        },
+        {
+          "id": "sortir-orage",
+          "label": {
+            "fr": "Tendre un bocal à Barnabé",
+            "en": "Hold out a jar to Barnabé"
+          },
+          "needs": [
+            "comprendre"
+          ],
+          "air": "soleil",
+          "uses": [
+            "bocal-vide"
+          ],
+          "gives": [
+            "bocal-orage"
+          ],
+          "reply": [
+            {
+              "fr": "Un rayon dans l’œil. « A… a… » Tu ouvres le bocal. « ATCHOUM ! » L’orage entre d’un coup, avec trois éclairs et une vieille chaussette. Tu refermes.",
+              "en": "A ray in his eye. “A… a…” You open the jar. “ACHOO!” The storm goes in all at once, with three flashes and an old sock. You close the lid."
+            }
+          ],
+          "wrong": {
+            "fr": "Non : il faut quelque chose de vide, qui se ferme bien.",
+            "en": "No: it has to be something empty that closes well."
+          },
+          "hints": [
+            {
+              "fr": "Il faut un bocal vide, et de quoi faire éternuer un nuage.",
+              "en": "You need an empty jar, and something to make a cloud sneeze."
+            },
+            {
+              "fr": "Barnabé t’a dit ce qui lui chatouille l’œil. Et le bocal inconnu, tu l’as regardé ?",
+              "en": "Barnabé told you what tickles his eye. And the unknown jar, have you looked at it?"
+            },
+            {
+              "fr": "Ouvre le plein soleil, puis tends à Barnabé le bocal vide du lanceur.",
+              "en": "Open the bright sun, then hold out the empty jar from the launcher to Barnabé."
+            }
+          ],
+          "still": {
+            "fr": "Barnabé serre les dents : « Je me retiens trop bien. Il me faudrait un truc qui chatouille. »",
+            "en": "Barnabé clenches his teeth: “I am holding back too well. I need something that tickles.”"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chambre-froide",
+      "chapter": "maison",
+      "name": {
+        "fr": "La chambre froide",
+        "en": "The cold room"
+      },
+      "needs": [
+        "porte-froide"
+      ],
+      "picture": "chambre",
+      "alt": {
+        "fr": "Une pièce blanche de givre, des crochets, une caisse de sardines et une plaque gelée.",
+        "en": "A room white with frost, hooks, a crate of sardines and a frozen plate."
+      },
+      "text": [
+        {
+          "fr": "C’est ici que dormaient les sardines. Il en reste une caisse, pour les souvenirs.",
+          "en": "This is where the sardines used to sleep. One crate is left, for old times’ sake."
+        },
+        {
+          "air": "gel",
+          "fr": "Avec le gel ouvert, la pièce se sent enfin chez elle.",
+          "en": "With the frost open, the room feels at home at last."
+        },
+        {
+          "air": "soleil",
+          "fr": "Le givre dit qu’il revient tout de suite.",
+          "en": "The frost says it will be right back."
+        },
+        {
+          "air": "brume",
+          "fr": "On se croirait dans un verre de lait.",
+          "en": "It is like being inside a glass of milk."
+        }
+      ],
+      "steps": [
+        {
+          "id": "prendre-moufles",
+          "label": {
+            "fr": "Les moufles au crochet",
+            "en": "The mittens on the hook"
+          },
+          "gives": [
+            "moufles"
+          ]
+        },
+        {
+          "id": "frotter-plaque",
+          "label": {
+            "fr": "La plaque givrée",
+            "en": "The frosty plate"
+          },
+          "gives": [
+            "plaque-givree"
+          ]
+        },
+        {
+          "id": "fouiller-caisse",
+          "label": {
+            "fr": "La caisse de sardines",
+            "en": "The crate of sardines"
+          },
+          "gives": [
+            "demi-calque-droite"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cartes",
+      "chapter": "maison",
+      "name": {
+        "fr": "La salle des cartes",
+        "en": "The map room"
+      },
+      "needs": [
+        "porte-cartes"
+      ],
+      "picture": "cartes",
+      "alt": {
+        "fr": "Des murs couverts de cartes, une grande carte des vents, un pupitre et une aiguille qui dort.",
+        "en": "Walls covered in maps, a big wind map, a desk and a sleeping needle."
+      },
+      "text": [
+        {
+          "unless": [
+            "comprendre"
+          ],
+          "fr": "Des cartes partout, même au plafond. Sur le pupitre, le bulletin d’hier et le relevé de l’aiguille.",
+          "en": "Maps everywhere, even on the ceiling. On the desk, yesterday’s bulletin and the record of the needle."
+        },
+        {
+          "when": [
+            "comprendre"
+          ],
+          "fr": "Les cartes t’attendent. L’aiguille, elle, montre la verrière et ne bouge plus.",
+          "en": "The maps are waiting for you. The needle points to the glass room and will not move."
+        },
+        {
+          "air": "vent",
+          "fr": "Toutes les cartes se soulèvent, comme des jupes.",
+          "en": "All the maps lift, like skirts."
+        },
+        {
+          "air": "averse",
+          "fr": "Les cartes n’aiment pas ça du tout.",
+          "en": "The maps do not like this at all."
+        }
+      ],
+      "steps": [
+        {
+          "id": "voir-carte",
+          "label": {
+            "fr": "La carte des vents",
+            "en": "The wind map"
+          },
+          "gives": [
+            "vieille-carte"
+          ]
+        },
+        {
+          "id": "soulever-cartes",
+          "label": {
+            "fr": "Derrière les cartes",
+            "en": "Behind the maps"
+          },
+          "air": "vent",
+          "gives": [
+            "photo-demenagement"
+          ],
+          "still": {
+            "fr": "Les cartes sont clouées en haut et lourdes en bas. Quelque chose dépasse derrière.",
+            "en": "The maps are nailed at the top and heavy at the bottom. Something sticks out behind."
+          }
+        },
+        {
+          "id": "lire-bulletin",
+          "label": {
+            "fr": "Le bulletin d’hier",
+            "en": "Yesterday’s bulletin"
+          },
+          "gives": [
+            "bulletin"
+          ]
+        },
+        {
+          "id": "lire-releve",
+          "label": {
+            "fr": "Le relevé de l’aiguille",
+            "en": "The record of the needle"
+          },
+          "gives": [
+            "releve"
+          ]
+        },
+        {
+          "id": "mot-juste",
+          "label": {
+            "fr": "Corriger le bulletin",
+            "en": "Correct the bulletin"
+          },
+          "needs": [
+            "lire-bulletin"
+          ],
+          "ask": {
+            "look": "pick",
+            "text": {
+              "fr": "Un seul mot du bulletin disait vrai. Lequel ?",
+              "en": "Only one word of the bulletin was true. Which one?"
+            },
+            "slots": [
+              {
+                "id": "mot"
+              }
+            ],
+            "options": [
+              "mot-brume",
+              "mot-vent",
+              "mot-gel",
+              "mot-orage"
+            ],
+            "words": {
+              "mot-brume": {
+                "fr": "Brume",
+                "en": "Fog"
+              },
+              "mot-vent": {
+                "fr": "Vent",
+                "en": "Wind"
+              },
+              "mot-gel": {
+                "fr": "Gel",
+                "en": "Frost"
+              },
+              "mot-orage": {
+                "fr": "Orage",
+                "en": "Thunderstorm"
+              }
+            },
+            "answer": {
+              "mot": "mot-orage"
+            },
+            "from": [
+              "bulletin",
+              "releve"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "bulletin",
+                  "releve"
+                ],
+                "not": {
+                  "mot": [
+                    "mot-brume"
+                  ]
+                },
+                "text": {
+                  "fr": "Le relevé dit : « Matin : clair. » Pas de brume.",
+                  "en": "The record says: “Morning: clear.” No fog."
+                }
+              },
+              {
+                "clues": [
+                  "bulletin",
+                  "releve"
+                ],
+                "not": {
+                  "mot": [
+                    "mot-vent"
+                  ]
+                },
+                "text": {
+                  "fr": "Le relevé dit : « Pas un souffle. »",
+                  "en": "The record says: “Not a breath.”"
+                }
+              },
+              {
+                "clues": [
+                  "bulletin",
+                  "releve"
+                ],
+                "not": {
+                  "mot": [
+                    "mot-gel"
+                  ]
+                },
+                "text": {
+                  "fr": "Le relevé dit : « Soir : doux. »",
+                  "en": "The record says: “Evening: mild.”"
+                }
+              }
+            ]
+          },
+          "gives": [
+            "orage-disparu"
+          ],
+          "wrong": {
+            "fr": "Relis : ce mot-là s’est trompé aussi.",
+            "en": "Read again: that word was wrong too."
+          },
+          "hints": [
+            {
+              "fr": "Il faut comparer deux papiers du pupitre.",
+              "en": "You need to compare two papers on the desk."
+            },
+            {
+              "fr": "Heure par heure : ce qui était annoncé, et ce que l’aiguille a senti.",
+              "en": "Hour by hour: what was announced, and what the needle felt."
+            },
+            {
+              "fr": "C’est « orage » : à 23 h, l’aiguille a senti le tonnerre.",
+              "en": "It is “thunderstorm”: at 11 p.m. the needle felt thunder."
+            }
+          ]
+        },
+        {
+          "id": "comprendre",
+          "label": {
+            "fr": "Où est passé l’orage ?",
+            "en": "Where did the storm go?"
+          },
+          "needs": [
+            "mot-juste"
+          ],
+          "to": "aveu",
+          "ask": {
+            "look": "sentence",
+            "text": {
+              "fr": "Cette nuit, {qui} a {quoi} l’orage {pourquoi}.",
+              "en": "Last night, {qui} {quoi} the storm {pourquoi}."
+            },
+            "slots": [
+              {
+                "id": "qui",
+                "options": [
+                  "c-est-isa",
+                  "c-est-barnabe",
+                  "c-est-le-maire"
+                ]
+              },
+              {
+                "id": "quoi",
+                "options": [
+                  "mis-en-bocal",
+                  "avale",
+                  "chasse"
+                ]
+              },
+              {
+                "id": "pourquoi",
+                "options": [
+                  "pour-dormir",
+                  "pour-le-mariage",
+                  "pour-les-fleurs"
+                ]
+              }
+            ],
+            "words": {
+              "c-est-isa": {
+                "fr": "Isa",
+                "en": "Isa"
+              },
+              "c-est-barnabe": {
+                "fr": "Barnabé",
+                "en": "Barnabé"
+              },
+              "c-est-le-maire": {
+                "fr": "le maire",
+                "en": "the mayor"
+              },
+              "mis-en-bocal": {
+                "fr": "mis en bocal",
+                "en": "put in a jar"
+              },
+              "avale": {
+                "fr": "avalé",
+                "en": "swallowed"
+              },
+              "chasse": {
+                "fr": "chassé",
+                "en": "chased away"
+              },
+              "pour-dormir": {
+                "fr": "pour dormir",
+                "en": "to get some sleep"
+              },
+              "pour-le-mariage": {
+                "fr": "pour sauver le mariage",
+                "en": "to save the wedding"
+              },
+              "pour-les-fleurs": {
+                "fr": "pour arroser les fleurs",
+                "en": "to water the flowers"
+              }
+            },
+            "answer": {
+              "qui": "c-est-barnabe",
+              "quoi": "avale",
+              "pourquoi": "pour-le-mariage"
+            },
+            "from": [
+              "orage-disparu",
+              "barnabe-coince",
+              "eternue-au-soleil",
+              "faire-part"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "orage-disparu",
+                  "barnabe-coince"
+                ],
+                "is": {
+                  "qui": "c-est-barnabe"
+                },
+                "text": {
+                  "fr": "Quelqu’un ne passe plus une porte où il passait hier. Et son ventre gronde.",
+                  "en": "Somebody no longer fits through a door that was fine yesterday. And his belly rumbles."
+                }
+              },
+              {
+                "clues": [
+                  "barnabe-coince",
+                  "eternue-au-soleil"
+                ],
+                "is": {
+                  "quoi": "avale"
+                },
+                "text": {
+                  "fr": "Tout ce qu’il quoi ? Il te l’a dit lui-même.",
+                  "en": "Everything he has what? He told you himself."
+                }
+              },
+              {
+                "clues": [
+                  "faire-part"
+                ],
+                "is": {
+                  "pourquoi": "pour-le-mariage"
+                },
+                "text": {
+                  "fr": "Relis le bulletin : un orage sur le village, la veille d’une fête dehors…",
+                  "en": "Read the bulletin again: a storm over the village, the night before an outdoor party…"
+                }
+              }
+            ]
+          },
+          "wrong": {
+            "fr": "La phrase ne tient pas debout. L’aiguille soupire.",
+            "en": "The sentence does not hold up. The needle sighs."
+          },
+          "hints": [
+            {
+              "fr": "Il faut savoir qui a changé depuis hier, et ce que le village fête.",
+              "en": "You need to know who has changed since yesterday, and what the village is celebrating."
+            },
+            {
+              "fr": "Un orage entier, ça prend de la place. Regarde bien la porte du toit.",
+              "en": "A whole storm takes up room. Look carefully at the door to the roof."
+            },
+            {
+              "fr": "Barnabé a avalé l’orage pour sauver le mariage : voilà pourquoi il ne passe plus la porte.",
+              "en": "Barnabé swallowed the storm to save the wedding: that is why he no longer fits through the door."
+            }
+          ]
+        },
+        {
+          "id": "poser-calque",
+          "label": {
+            "fr": "Poser une feuille sur la carte",
+            "en": "Lay a sheet on the map"
+          },
+          "needs": [
+            "voir-carte"
+          ],
+          "uses": [
+            "calque"
+          ],
+          "reply": [
+            {
+              "fr": "Le calque glisse sur la vieille carte. Pour l’instant, le phare est dans la mer et le village sur le rocher.",
+              "en": "The sheet slides over the old map. For now, the lighthouse is in the sea and the village is on the rock."
+            }
+          ],
+          "wrong": {
+            "fr": "Il faut une feuille à travers laquelle on voit la carte.",
+            "en": "You need a sheet that lets you see the map through it."
+          },
+          "hints": [
+            {
+              "fr": "Il faut une feuille transparente entière.",
+              "en": "You need a whole see-through sheet."
+            },
+            {
+              "fr": "Elle est en deux morceaux : un sous les étiquettes, un autour des sardines.",
+              "en": "It is in two pieces: one under the labels, one round the sardines."
+            },
+            {
+              "fr": "Recolle les deux morceaux dans ton sac, puis pose le calque sur la carte des vents.",
+              "en": "Put the two pieces together in your bag, then lay the tracing sheet on the wind map."
+            }
+          ]
+        },
+        {
+          "id": "aligner-calque",
+          "label": {
+            "fr": "Ajuster le calque",
+            "en": "Adjust the sheet"
+          },
+          "needs": [
+            "poser-calque"
+          ],
+          "ask": {
+            "look": "overlay",
+            "text": {
+              "fr": "Fais glisser et tourner la feuille.",
+              "en": "Slide the sheet and turn it."
+            },
+            "slots": [
+              {
+                "id": "glisse",
+                "options": [
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5",
+                  "6",
+                  "7"
+                ],
+                "label": {
+                  "fr": "De gauche à droite",
+                  "en": "Left to right"
+                }
+              },
+              {
+                "id": "monte",
+                "options": [
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5"
+                ],
+                "label": {
+                  "fr": "De haut en bas",
+                  "en": "Top to bottom"
+                }
+              },
+              {
+                "id": "tourne",
+                "options": [
+                  "tour-0",
+                  "tour-1",
+                  "tour-2",
+                  "tour-3"
+                ],
+                "label": {
+                  "fr": "Tourné",
+                  "en": "Turned"
+                }
+              }
+            ],
+            "words": {
+              "tour-0": {
+                "fr": "droit",
+                "en": "upright"
+              },
+              "tour-1": {
+                "fr": "un quart de tour",
+                "en": "a quarter turn"
+              },
+              "tour-2": {
+                "fr": "un demi-tour",
+                "en": "half a turn"
+              },
+              "tour-3": {
+                "fr": "trois quarts de tour",
+                "en": "three quarters of a turn"
+              }
+            },
+            "answer": {
+              "glisse": "5",
+              "monte": "2",
+              "tourne": "tour-1"
+            },
+            "from": [
+              "vieille-carte",
+              "photo-demenagement"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "vieille-carte",
+                  "photo-demenagement"
+                ],
+                "is": {
+                  "tourne": "tour-1"
+                },
+                "text": {
+                  "fr": "Le phare et le rocher ne sont pas dans ce sens-là. Tourne encore.",
+                  "en": "The lighthouse and the rock do not lie that way. Turn it again."
+                }
+              },
+              {
+                "clues": [
+                  "vieille-carte",
+                  "photo-demenagement"
+                ],
+                "is": {
+                  "glisse": "5",
+                  "monte": "2"
+                },
+                "text": {
+                  "fr": "Le phare n’est pas sur le phare. Eux n’ont pas déménagé.",
+                  "en": "The lighthouse is not on the lighthouse. Those two have not moved house."
+                }
+              }
+            ]
+          },
+          "gives": [
+            "village-a-l-est"
+          ],
+          "wrong": {
+            "fr": "Deux dessins, deux phares. Il en faut un seul.",
+            "en": "Two drawings, two lighthouses. There should be only one."
+          },
+          "hints": [
+            {
+              "fr": "Il faut savoir ce qui n’a pas bougé en trente ans.",
+              "en": "You need to know what has not moved in thirty years."
+            },
+            {
+              "fr": "Derrière les cartes, une photo le dit. Il faut du vent pour les soulever.",
+              "en": "A photo behind the maps tells you. It takes wind to lift them."
+            },
+            {
+              "fr": "Tourne la feuille d’un quart de tour, puis mets le phare sur le phare : cinquième cran, deuxième ligne.",
+              "en": "Turn the sheet a quarter turn, then put the lighthouse on the lighthouse: fifth notch, second row."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aveu",
+      "chapter": "maison",
+      "name": {
+        "fr": "L’aveu",
+        "en": "The confession"
+      },
+      "needs": [
+        "comprendre"
+      ],
+      "picture": "aveu",
+      "alt": {
+        "fr": "Un nuage énorme et penaud. Des éclairs passent sous son ventre.",
+        "en": "A huge, sheepish cloud. Lightning flickers under his belly."
+      },
+      "text": [
+        {
+          "by": "barnabe",
+          "fr": "Bon. D’accord. Je l’ai mangé. Il arrivait droit sur le village, avec des grêlons gros comme des brioches. Alors j’ai ouvert la bouche.",
+          "en": "All right. Fine. I ate it. It was heading straight for the village, with hailstones as big as buns. So I opened my mouth."
+        },
+        {
+          "by": "barnabe",
+          "fr": "J’ai mis un bocal dans le lanceur, pour le ranger. Mais je ne passe plus la porte. Et je crois que je ne tiendrai que jusqu’à 6 h.",
+          "en": "I put a jar in the launcher to store it. But I no longer fit through the door. And I think I can only hold on until 6."
+        }
+      ],
+      "steps": [
+        {
+          "id": "promettre",
+          "label": {
+            "fr": "« On va t’aider. »",
+            "en": "“We will help you.”"
+          },
+          "to": "verriere"
+        }
+      ]
+    },
+    {
+      "id": "toit",
+      "chapter": "maison",
+      "name": {
+        "fr": "Le toit du lanceur",
+        "en": "The launcher roof"
+      },
+      "needs": [
+        "porte-toit"
+      ],
+      "picture": "toit",
+      "alt": {
+        "fr": "Une terrasse au-dessus de la mer. Un grand lanceur de cuivre, des girouettes et une longue-vue.",
+        "en": "A terrace above the sea. A big copper launcher, weathercocks and a telescope."
+      },
+      "text": [
+        {
+          "unless": [
+            "charger-orage"
+          ],
+          "fr": "La mer respire tout autour. Le lanceur ressemble à une trompette qui aurait avalé une horloge.",
+          "en": "The sea is breathing all around. The launcher looks like a trumpet that has swallowed a clock."
+        },
+        {
+          "when": [
+            "charger-orage"
+          ],
+          "fr": "Le lanceur ronronne. Le ciel pâlit déjà.",
+          "en": "The launcher is purring. The sky is already turning pale."
+        },
+        {
+          "air": "vent",
+          "fr": "Les girouettes chantent en chœur, et presque juste.",
+          "en": "The weathercocks sing together, and almost in tune."
+        },
+        {
+          "air": "gel",
+          "fr": "La rambarde a mis ses dentelles.",
+          "en": "The railing has put on its lace."
+        }
+      ],
+      "steps": [
+        {
+          "id": "prendre-bocal",
+          "label": {
+            "fr": "Le bocal inconnu",
+            "en": "The unknown jar"
+          },
+          "gives": [
+            "bocal-vide"
+          ]
+        },
+        {
+          "id": "prendre-lunettes",
+          "label": {
+            "fr": "La chaise d’Isa",
+            "en": "Isa’s chair"
+          },
+          "gives": [
+            "lunettes"
+          ]
+        },
+        {
+          "id": "regarder-nord",
+          "label": {
+            "fr": "La longue-vue, au nord",
+            "en": "The telescope, to the north"
+          },
+          "gives": [
+            "ile-aux-oiseaux"
+          ]
+        },
+        {
+          "id": "regarder-sud",
+          "label": {
+            "fr": "La longue-vue, au sud",
+            "en": "The telescope, to the south"
+          },
+          "gives": [
+            "lampes-des-pecheurs"
+          ]
+        },
+        {
+          "id": "charger-orage",
+          "label": {
+            "fr": "Le chargeur du lanceur",
+            "en": "The launcher’s loader"
+          },
+          "needs": [
+            "prendre-bocal"
+          ],
+          "uses": [
+            "bocal-orage"
+          ],
+          "reply": [
+            {
+              "fr": "Le bocal gronde, le lanceur avale. Deux tubes s’allument : un pour l’orage, un pour le temps du mariage.",
+              "en": "The jar rumbles, the launcher swallows it. Two tubes light up: one for the storm, one for the wedding weather."
+            }
+          ],
+          "wrong": {
+            "fr": "Le lanceur recrache poliment. Il attend un bocal bien plein.",
+            "en": "The launcher spits it out politely. It wants a jar that is really full."
+          },
+          "hints": [
+            {
+              "fr": "Il faut un bocal plein de ce que Barnabé garde pour lui.",
+              "en": "You need a jar full of what Barnabé is keeping to himself."
+            },
+            {
+              "fr": "Le bocal du lanceur était vide. Il ne l’est pas resté.",
+              "en": "The jar from the launcher was empty. It did not stay so."
+            },
+            {
+              "fr": "Fais éternuer Barnabé dans le bocal vide, puis mets le bocal d’orage dans le chargeur.",
+              "en": "Make Barnabé sneeze into the empty jar, then put the storm jar in the loader."
+            }
+          ]
+        },
+        {
+          "id": "viser",
+          "label": {
+            "fr": "Tourner les deux tubes",
+            "en": "Turn the two tubes"
+          },
+          "needs": [
+            "charger-orage"
+          ],
+          "ask": {
+            "look": "plan",
+            "once": true,
+            "text": {
+              "fr": "Vers où lancer l’orage, et vers où le beau temps ?",
+              "en": "Which way for the storm, and which way for the fine weather?"
+            },
+            "slots": [
+              {
+                "id": "tube-orage",
+                "label": {
+                  "fr": "L’orage",
+                  "en": "The storm"
+                }
+              },
+              {
+                "id": "tube-mariage",
+                "label": {
+                  "fr": "Le mariage",
+                  "en": "The wedding"
+                }
+              }
+            ],
+            "options": [
+              "cote-nord",
+              "cote-est",
+              "cote-sud",
+              "cote-ouest"
+            ],
+            "words": {
+              "cote-nord": {
+                "fr": "Au nord",
+                "en": "North"
+              },
+              "cote-est": {
+                "fr": "À l’est",
+                "en": "East"
+              },
+              "cote-sud": {
+                "fr": "Au sud",
+                "en": "South"
+              },
+              "cote-ouest": {
+                "fr": "À l’ouest",
+                "en": "West"
+              }
+            },
+            "answer": {
+              "tube-orage": "cote-ouest",
+              "tube-mariage": "cote-est"
+            },
+            "from": [
+              "ile-aux-oiseaux",
+              "lampes-des-pecheurs",
+              "village-a-l-est"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "village-a-l-est"
+                ],
+                "is": {
+                  "tube-mariage": "cote-est"
+                },
+                "text": {
+                  "fr": "Le beau temps partirait sur personne. Où est le village, aujourd’hui ?",
+                  "en": "The fine weather would fall on nobody. Where is the village today?"
+                }
+              },
+              {
+                "clues": [
+                  "ile-aux-oiseaux"
+                ],
+                "not": {
+                  "tube-orage": [
+                    "cote-nord"
+                  ]
+                },
+                "text": {
+                  "fr": "Et les oiseaux ? Ils dorment, eux.",
+                  "en": "What about the birds? They are asleep."
+                }
+              },
+              {
+                "clues": [
+                  "lampes-des-pecheurs"
+                ],
+                "not": {
+                  "tube-orage": [
+                    "cote-sud"
+                  ]
+                },
+                "text": {
+                  "fr": "Douze lampes rentrent par là. Pas d’orage sur les pêcheurs !",
+                  "en": "Twelve lamps are coming home that way. No storm on the fishermen!"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Les tubes tournent en grinçant. L’orage ira gronder tout seul, au large, où il ne vexera personne.",
+              "en": "The tubes creak round. The storm will go and rumble alone, far out at sea, where it can upset nobody."
+            }
+          ],
+          "wrong": {
+            "fr": "Le lanceur fait non, très lentement.",
+            "en": "The launcher shakes its head, very slowly."
+          },
+          "hints": [
+            {
+              "fr": "Il faut savoir où est le village, et qui est dehors cette nuit.",
+              "en": "You need to know where the village is, and who is out tonight."
+            },
+            {
+              "fr": "La longue-vue montre deux côtés. Le calque, sur la vieille carte, montre les deux autres.",
+              "en": "The telescope shows two sides. The sheet on the old map shows the other two."
+            },
+            {
+              "fr": "L’orage à l’ouest, où il n’y a plus que la mer. Le mariage à l’est, où est le village.",
+              "en": "The storm to the west, where only the sea is left. The wedding to the east, where the village is."
+            }
+          ]
+        },
+        {
+          "id": "programme",
+          "label": {
+            "fr": "Le cadran du matin",
+            "en": "The morning dial"
+          },
+          "needs": [
+            "viser"
+          ],
+          "ask": {
+            "look": "plan",
+            "once": true,
+            "text": {
+              "fr": "Trois heures, trois temps. Que faut-il au mariage ?",
+              "en": "Three hours, three weathers. What does the wedding need?"
+            },
+            "slots": [
+              {
+                "id": "a-10-h",
+                "label": {
+                  "fr": "10 h",
+                  "en": "10 a.m."
+                }
+              },
+              {
+                "id": "a-11-h",
+                "label": {
+                  "fr": "11 h",
+                  "en": "11 a.m."
+                }
+              },
+              {
+                "id": "a-midi",
+                "label": {
+                  "fr": "Midi",
+                  "en": "Noon"
+                }
+              }
+            ],
+            "options": [
+              "mettre-brume",
+              "mettre-vent",
+              "mettre-gel",
+              "mettre-averse",
+              "mettre-soleil"
+            ],
+            "words": {
+              "mettre-brume": {
+                "fr": "Brume",
+                "en": "Fog"
+              },
+              "mettre-vent": {
+                "fr": "Vent",
+                "en": "Wind"
+              },
+              "mettre-gel": {
+                "fr": "Gel",
+                "en": "Frost"
+              },
+              "mettre-averse": {
+                "fr": "Averse",
+                "en": "Shower"
+              },
+              "mettre-soleil": {
+                "fr": "Plein soleil",
+                "en": "Bright sun"
+              }
+            },
+            "answer": {
+              "a-10-h": "mettre-soleil",
+              "a-11-h": "mettre-averse",
+              "a-midi": "mettre-vent"
+            },
+            "from": [
+              "faire-part",
+              "mot-au-citron",
+              "regle-du-ciel"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "faire-part",
+                  "regle-du-ciel"
+                ],
+                "is": {
+                  "a-midi": "mettre-vent"
+                },
+                "text": {
+                  "fr": "Les cerfs-volants restent par terre. Que dit l’affiche ?",
+                  "en": "The kites stay on the ground. What does the poster say?"
+                }
+              },
+              {
+                "clues": [
+                  "mot-au-citron",
+                  "regle-du-ciel"
+                ],
+                "is": {
+                  "a-11-h": "mettre-averse"
+                },
+                "text": {
+                  "fr": "Pas d’arc-en-ciel sur la photo. Et ils n’oseront pas le dire.",
+                  "en": "No rainbow in the photo. And they will not dare to say so."
+                }
+              },
+              {
+                "clues": [
+                  "mot-au-citron",
+                  "regle-du-ciel"
+                ],
+                "is": {
+                  "a-10-h": "mettre-soleil"
+                },
+                "text": {
+                  "fr": "Un arc-en-ciel demande autre chose, juste avant.",
+                  "en": "A rainbow needs something else, just before."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Le cadran se cale : soleil, petite averse, brise. Quelque part, un photographe ne se doute de rien.",
+              "en": "The dial settles: sun, a small shower, a breeze. Somewhere, a photographer suspects nothing."
+            }
+          ],
+          "wrong": {
+            "fr": "Le cadran revient à zéro. Les mariés méritent mieux.",
+            "en": "The dial goes back to zero. The couple deserve better."
+          },
+          "hints": [
+            {
+              "fr": "Il faut le programme de la fête, et le rêve que personne n’ose dire.",
+              "en": "You need the programme of the party, and the dream that nobody dares to tell."
+            },
+            {
+              "fr": "Le faire-part sent le citron. Certaines encres ne se montrent qu’au soleil. L’affiche du ciel fait le reste.",
+              "en": "The invitation smells of lemon. Some inks show only in the sun. The sky poster does the rest."
+            },
+            {
+              "fr": "Soleil à 10 h, averse à 11 h pour l’arc-en-ciel, vent à midi pour les cerfs-volants.",
+              "en": "Sun at 10, a shower at 11 for the rainbow, wind at noon for the kites."
+            }
+          ]
+        },
+        {
+          "id": "lancer",
+          "label": {
+            "fr": "Tirer le grand levier",
+            "en": "Pull the big lever"
+          },
+          "needs": [
+            "programme"
+          ],
+          "to": "matin"
+        }
+      ]
+    },
+    {
+      "id": "matin",
+      "chapter": "aube",
+      "name": {
+        "fr": "Le plus beau temps du monde",
+        "en": "The Best Weather in the World"
+      },
+      "picture": "matin",
+      "alt": {
+        "fr": "Un village en fête sous un arc-en-ciel, des cerfs-volants, et un petit nuage avec un nœud papillon.",
+        "en": "A village party under a rainbow, kites, and a small cloud with a bow tie."
+      },
+      "text": [
+        {
+          "fr": "Pouf. Au large, l’orage gronde tout seul, ravi. À 10 h, grand soleil. À 11 h, trois gouttes et un arc-en-ciel. À midi, vingt cerfs-volants.",
+          "en": "Puff. Far out at sea, the storm rumbles to itself, delighted. At 10, bright sun. At 11, three drops and a rainbow. At noon, twenty kites."
+        },
+        {
+          "fr": "Isa se réveille : « Alors, cette garde ? Rien à signaler ? » Sur la photo de mariage, il y a un petit nuage avec un nœud papillon.",
+          "en": "Isa wakes up: “So, how was the watch? Anything to report?” In the wedding photo, there is a small cloud with a bow tie."
+        }
+      ],
+      "ending": "success"
+    }
+  ],
+  "play": {
+    "format": 1,
+    "airs": [
+      "brume",
+      "vent",
+      "gel",
+      "averse",
+      "soleil"
+    ],
+    "clock": {
+      "start": "countdown",
+      "minutes": 60,
+      "penalty": {
+        "answer": 1,
+        "object": 1,
+        "pair": 1
+      },
+      "hint": [
+        0,
+        1,
+        3
+      ],
+      "most": 5,
+      "end": {
+        "inTime": {
+          "fr": "6 h pile. Le village ne saura jamais.",
+          "en": "Six o’clock sharp. The village will never know."
+        },
+        "over": {
+          "fr": "Le village a eu un peu de retard, et il a cru que c’était la mariée.",
+          "en": "The village ran a little late, and blamed the bride."
+        }
+      }
+    },
+    "page": [
+      "aveu"
+    ],
+    "rest": {
+      "scene": "chambre-froide",
+      "text": {
+        "fr": "Un bon moment pour une pause : le froid conserve tout.",
+        "en": "A good moment for a break: the cold keeps everything."
+      }
+    },
+    "moves": {
+      "voir-bocaux": {
+        "kind": "look",
+        "picture": "cinq-bocaux",
+        "alt": {
+          "fr": "Cinq bocaux côte à côte : des Z au-dessus du premier, des gouttes sur le deuxième, du blanc au couvercle du troisième, le quatrième penché, le cinquième dans un torchon.",
+          "en": "Five jars side by side: Zs above the first, drops on the second, white on the lid of the third, the fourth leaning, the fifth in a tea towel."
+        }
+      },
+      "voir-vitre": {
+        "kind": "look",
+        "picture": "vitre",
+        "alt": {
+          "fr": "Une vitre pleine de buée. Un trait de doigt relie cinq vis : il commence par un rond et finit par une flèche.",
+          "en": "A misty pane. A finger line joins five screws: it begins with a circle and ends with an arrow."
+        }
+      },
+      "voir-bottes": {
+        "kind": "look",
+        "picture": "bottes",
+        "alt": {
+          "fr": "De l’herbe mouillée derrière la vitre, et deux empreintes de bottes tournées vers toi.",
+          "en": "Wet grass behind the pane, and two boot prints turned towards you."
+        }
+      },
+      "compter-fleurs": {
+        "kind": "look",
+        "picture": "fleurs-ouvertes",
+        "alt": {
+          "fr": "Des fleurs ouvertes : quatre bleues, deux jaunes, cinq rouges.",
+          "en": "Open flowers: four blue, two yellow, five red."
+        }
+      },
+      "voir-carte": {
+        "kind": "look",
+        "picture": "carte-des-vents",
+        "alt": {
+          "fr": "Une vieille carte : un cap, un village à l’ouest, un phare et un rocher.",
+          "en": "An old map: a cape, a village in the west, a lighthouse and a rock."
+        }
+      },
+      "soulever-cartes": {
+        "kind": "look",
+        "picture": "photo",
+        "alt": {
+          "fr": "Une photo jaunie : des maisons sur des charrettes, un phare et un rocher derrière.",
+          "en": "A yellowed photo: houses on carts, with a lighthouse and a rock behind."
+        }
+      },
+      "ecouter-girouettes": {
+        "kind": "listen",
+        "text": {
+          "fr": "Le vent tourne autour du toit.",
+          "en": "The wind goes round the roof."
+        },
+        "notes": [
+          "low",
+          "high",
+          "middle",
+          "middle",
+          "high"
+        ]
+      },
+      "frotter-plaque": {
+        "kind": "move",
+        "how": "wipe",
+        "text": {
+          "fr": "Frotte le givre avec ta manche.",
+          "en": "Rub the frost with your sleeve."
+        },
+        "picture": "plaque",
+        "alt": {
+          "fr": "Une plaque de cuivre sous le givre, avec trois fleurs : une jaune, une rouge, une bleue.",
+          "en": "A copper plate under the frost, with three flowers: a yellow one, a red one, a blue one."
+        },
+        "finds": [
+          {
+            "x": 25,
+            "y": 50,
+            "name": {
+              "fr": "la fleur jaune",
+              "en": "the yellow flower"
+            }
+          },
+          {
+            "x": 50,
+            "y": 50,
+            "name": {
+              "fr": "la fleur rouge",
+              "en": "the red flower"
+            }
+          },
+          {
+            "x": 75,
+            "y": 50,
+            "name": {
+              "fr": "la fleur bleue",
+              "en": "the blue flower"
+            }
+          }
+        ]
+      },
+      "porte-toit": {
+        "kind": "code",
+        "right": "answer",
+        "tones": [
+          "low",
+          "middle",
+          "high"
+        ]
+      },
+      "lancer": {
+        "kind": "set",
+        "text": {
+          "fr": "Trois tours de manivelle, et on ne respire plus.",
+          "en": "Three turns of the crank, and hold your breath."
+        },
+        "right": {
+          "turns": 3
+        }
+      }
+    }
+  }
+}

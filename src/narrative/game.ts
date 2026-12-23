@@ -97,6 +97,8 @@ export interface Table {
   rung(step: Step): void;
   go(scene: string): void;
   back(): void;
+  /** Opens a weather, or closes the one that is open. */
+  air(id: string): void;
   sound: NonNullable<GameContext['sound']>;
   finish(): void;
 }
@@ -302,6 +304,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       change({ type: 'go', scene });
     },
     back: () => void change({ type: 'back' }),
+    air: (id) => void change({ type: 'air', air: play.peek().air === id ? null : id }),
     finish() {
       if (outcome.peek() || !ended.peek()) return;
       const result: Result = resultOf(play.peek());
@@ -333,7 +336,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (near && near.distance < 16) table.touch(near.offer);
   };
 
-  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, move: inPicture()?.seen?.() });
+  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
   if (ctx.later) void bring();
   return {
     table,

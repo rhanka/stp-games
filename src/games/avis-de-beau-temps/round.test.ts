@@ -1,0 +1,65 @@
+// The first act by the buttons of the page: the jars get their names, then the first weathers open and close.
+import { h, render } from 'preact';
+import { expect, it } from 'vitest';
+import { createSession } from '../../core/session';
+import { createRecordingRenderer } from '../../core/testing';
+import { VIEW } from '../../narrative/picture';
+import { all, click, installPage, page } from '../../shell/testPage';
+import later from './later';
+import { JARS, pictures } from './pictures';
+import data from './scenario.json';
+
+installPage();
+const { default: game } = await import('./index');
+const untied = (text: string) => text.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ');
+const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
+
+it('names the jars, then opens one weather at a time in the whole house', async () => {
+  const session = createSession({ ...game, later: async () => later });
+  session.start({});
+  const { value: state } = session.state;
+  if (state.phase !== 'playing') throw new Error(state.phase);
+  render(h(state.game.panel!, { act: session.act }), page.root as unknown as Element);
+  await settle();
+  const buttons = (name: string) => all('button').filter((button) => untied(button.getAttribute('aria-label') ?? button.textContent).startsWith(name));
+  const press = async (...names: string[]) => {
+    for (const name of names) {
+      if (!buttons(name).length) throw new Error(`No "${name}" in: ${untied(page.root.textContent)}`);
+      click(buttons(name).at(-1)!);
+      await settle();
+    }
+  };
+  await press('Courir voir');
+  expect(buttons('Brume')).toHaveLength(0);
+  await press('L’atelier des étiquettes', 'Le registre d’Isa', 'Le tas d’étiquettes');
+  expect(untied(page.root.textContent)).toContain('il en retombe vingt');
+  await press('La salle des bocaux', 'Observer les bocaux', 'Continuer', 'Remettre les noms');
+  const { slots, answer, words } = data.scenes.flatMap(({ steps = [] }) => steps as { id: string; ask?: { slots: { id: string; label: { fr: string } }[]; answer: Record<string, string>; words: Record<string, { fr: string }> } }[]).find(({ id }) => id === 'bocaux')!.ask!;
+  for (const { id } of slots) await press(words[answer[id]].fr);
+  await press('Essayer');
+  expect(untied(page.root.textContent)).toContain('dans ta poche');
+
+  await press('Brume');
+  expect(untied(page.root.textContent)).toContain('On l’entend ronfler');
+  expect(buttons('Brume')[0].getAttribute('aria-pressed')).toBe('true');
+  await press('Vent');
+  expect(buttons('Brume')[0].getAttribute('aria-pressed')).toBe('false');
+  await press('L’atelier des étiquettes', 'Le tas d’étiquettes');
+  expect(untied(page.root.textContent)).toContain('toutes les étiquettes s’envolent');
+  await press('Vent');
+  expect(buttons('Vent')[0].getAttribute('aria-pressed')).toBe('false');
+  render(null, page.root as unknown as Element);
+});
+
+it('draws every room under every weather, and gives no name to a jar before the player does', () => {
+  const draw = (key: string, air: string | null, done: readonly string[] = []) => {
+    const r = createRecordingRenderer(VIEW);
+    ({ ...pictures, ...later } as typeof pictures)[key].draw(r, { has: (id) => done.includes(id), time: 60, air });
+    return JSON.stringify(r.calls);
+  };
+  for (const key of ['entree', 'bocaux', 'atelier']) {
+    const all = [null, ...JARS].map((air) => draw(key, air));
+    expect(new Set(all).size, key).toBe(all.length);
+  }
+  expect(draw('cinq-bocaux', null)).not.toBe(draw('cinq-bocaux', null, ['bocaux']));
+});
