@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, tap } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module from './index';
@@ -118,7 +118,7 @@ describe('mistakes', () => {
     touch(game, 'give');
     expect(game.status.value).toBe(fr.ones);
     touch(game, 'one', 'give');
-    expect(game.status.value).toBe('Exact : 2 boîtes et 3 billes, 23 !');
+    expect(game.status.value).toBe('Exact : 2 boîtes et 3 billes, 23 !');
   });
 
   it('says which column is wrong, or the number given', () => {
@@ -136,7 +136,7 @@ describe('mistakes', () => {
   it('accepts another mix, and frames the ten marbles that make a box', () => {
     const game = create({}, 1, '34,14,0,0');
     touch(game, 'open', 'five', 'five', 'one', 'one', 'one', 'one', 'give');
-    expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
+    expect(game.status.value).toBe('Exact : 14 billes, ou 1 boîte et 4.');
     expect(said(game, 13)).toContain('10');
     advance(game, 5);
     expect(game.status.value).toBe(fr.order);
@@ -171,7 +171,7 @@ describe('mistakes', () => {
     touch(game, 'pack');
     expect(game.status.value).toBe(fr.packed);
     advance(game, 1);
-    expect(game.status.value).toBe('Livraison : 9 billes de plus.');
+    expect(game.status.value).toBe('Livraison : 9 billes de plus.');
     advance(game, 2);
     expect(game.status.value).toBe(fr.order);
   });
@@ -274,20 +274,18 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
       t.otherWay({ boxes: 0, loose: 19 }, 19), t.otherWay({ boxes: 3, loose: 17 }, 47), t.otherWay({ boxes: 0, loose: 10 }, 10), t.otherWay({ boxes: 1, loose: 10 }, 20),
     ];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
-    for (const help of [t.hintOpen, ...t.tutorial, ...t.tutorialKeys]) expect(help.length, help).toBeLessThanOrEqual(60);
+    for (const help of [t.hintOpen, ...sentencesOf(t.tutorial).map(({ text }) => text)]) expect(help.length, help).toBeLessThanOrEqual(60);
     expect(Object.keys(t)).toEqual(Object.keys(fr));
-    if (t === fr) {
-      expect(frenchFaults([{ ...t, tutorialKeys: [] }, statuses, t.won(4, stockOf(17)), t.won(0, stockOf(0))])).toEqual([]);
-      expect(frenchFaults(t.tutorialKeys, true)).toEqual([]);
-    }
+    // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.
+    if (t === fr) expect(frenchFaults([statuses, t.won(4, stockOf(17)), t.won(0, stockOf(0))])).toEqual([]);
   }
   expect([1, 2, 3, 4, 5].map((form) => fr.orderSaid(26, form as 1))).toEqual(['26 billes', '26 billes', 'vingt-six', '6 unités et 2 dizaines', '1 dizaine et 16 unités']);
   expect([1, 2, 3, 4, 5].map((form) => en.orderSaid(26, form as 1))).toEqual(['26 marbles', '26 marbles', 'twenty-six', '6 ones and 2 tens', '1 ten and 16 ones']);
   // Nothing left over: the box alone.
-  expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
+  expect(fr.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exact : 10 billes, ou 1 boîte.');
   expect(en.otherWay({ boxes: 0, loose: 10 }, 10)).toBe('Exactly: 10 marbles, or 1 box.');
-  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes\u00a0: 2 boîtes\.$/);
-  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
+  expect(fr.won(4, { boxes: 2, loose: 0 })).toMatch(/20 billes : 2 boîtes\.$/);
+  expect(fr.won(4, { boxes: 1, loose: 7 })).toBe('Tout le monde est servi, 4 fois du premier coup. Il te reste 17 billes : 1 boîte et 7.');
   expect(en.won(1, { boxes: 0, loose: 0 })).toBe('Everyone is served, 1 time on the first try. You have no marbles left!');
 });
 

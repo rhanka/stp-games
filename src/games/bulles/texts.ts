@@ -1,4 +1,5 @@
 /** Every text of the game, twice, with the same keys. French is in use. A status has 45 characters at most and a tip 55, for the shell. */
+import type { Words } from '../../core/words';
 import type { Difficulty, Failure, Mode } from './rules';
 
 /** Names of the six creatures, singular then plural. */
@@ -8,7 +9,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { mode: string; stage: string; level: string; view: string };
   modes: Record<Mode, string>;
   levels: Record<Difficulty, string>;
@@ -64,7 +65,7 @@ export const fr: Texts = {
     'Vide le récif avant ton panier, sans laisser de bulle sous la ligne d’écume.',
     'Sans fin : le récif descend d’un rang tous les quelques tirs, puis de plus en plus souvent.',
     'Au niveau Facile, Lontra choisit des bulles utiles.',
-    'Au clavier : flèches gauche et droite pour viser, Entrée pour tirer, X ou bas pour échanger.',
+    ['', 'Au clavier : flèches gauche et droite pour viser, Entrée pour tirer, X ou bas pour échanger.'],
   ],
   options: { mode: 'Partie', stage: 'Escale', level: 'Niveau', view: 'Vue' },
   modes: { voyage: 'Voyage, 5 récifs', sansfin: 'Sans fin' },
@@ -161,7 +162,7 @@ export const en: Texts = {
     'Empty the reef before your basket, and leave no bubble below the line of foam.',
     'Endless: the reef comes down by one row every few shots, then more and more often.',
     'On the Easy level, Lontra chooses useful bubbles.',
-    'On a keyboard: left and right arrows to aim, Enter to shoot, X or down to exchange.',
+    ['', 'On a keyboard: left and right arrows to aim, Enter to shoot, X or down to exchange.'],
   ],
   options: { mode: 'Game', stage: 'Stop', level: 'Level', view: 'View' },
   modes: { voyage: 'Voyage, 5 reefs', sansfin: 'Endless' },

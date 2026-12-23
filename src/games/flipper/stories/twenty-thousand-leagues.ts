@@ -3,12 +3,12 @@ import type { Story } from '../texts';
 export const FR: Story = {
   title: 'Vingt mille lieues sous les mers', from: 'D’après Jules Verne, 1870',
   steps: {
-    monster: { name: 'Le monstre des mers', goal: ['Frappe ses écailles : est-ce un animal ?', 'C’est du fer ! Entre par l’écoutille.'], done: 'Le Nautilus plonge. Regarde par la vitre !' },
+    monster: { name: 'Le monstre des mers', goal: ['Frappe ses écailles : est-ce un animal ?', 'C’est du fer ! Entre par l’écoutille.'], done: 'Le Nautilus plonge. Regarde par la vitre !' },
     wonders: { name: 'Le jardin sous la mer', goal: 'Va voir le corail, l’Atlantide et la perle.', done: 'Une ombre passe devant la lanterne…' },
     squid: { name: 'Les bras du poulpe', goal: 'Repousse les quatre bras.', done: 'Il lâche prise. Mais la mer se met à tourner.' },
     maelstrom: { name: 'Le Maelstrom', goal: 'Laisse-toi prendre par le tourbillon.' },
   },
-  told: 'Te revoilà à l’air libre : à toi de tout raconter !',
+  told: 'Te revoilà à l’air libre : à toi de tout raconter !',
 };
 
 export const EN: Story = {

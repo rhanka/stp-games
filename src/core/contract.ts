@@ -4,8 +4,9 @@ import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import type { Category } from './categories';
 import type { Energy } from './energy';
+import type { Words } from './words';
 
-export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D };
+export type { Category, Energy, ReadonlySignal, Renderer, Renderer3D, Words };
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary';
 /** Turns the eye around the scene, comes back to the base view, or goes from 3D to 2D and back. */
@@ -24,12 +25,15 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
+/** Every sound doubles something visible: nothing is told by the sound alone. */
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step';
+
 export interface GameMeta {
   id: string;                       // equals the directory name
   title: string;                    // French UI title, original name
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
-  rules: string[];                  // short French rules
+  rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   options?: GameOption[];
@@ -49,7 +53,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 /** One step of the tutorial, played in the real game. */
 export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
-  keys?: string;                    // the same gesture with the keyboard, same limits, shown on wide screens
+  keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
   target?: Rect;                    // what to point at, in logical units
   action?: string;                  // completes the step when the game reports it with `ctx.did`
@@ -75,6 +79,7 @@ export interface GameContext {
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
+  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -97,6 +102,7 @@ export interface GameInstance {
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture

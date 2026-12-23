@@ -193,3 +193,12 @@ it('checks a declared tutorial', () => {
     'step 1, previous steps played: no tap on the target and no swipe reports "jump"',
   ]);
 });
+
+it('is one round for the view, whatever its steps create', () => {
+  const tutorial = createTutorial(setup().module)!;
+  const round = tutorial.session.round();
+  for (let i = 0; i < 3; i++) tutorial.next();
+  tutorial.retry();
+  expect(tutorial.session.round()).toBe(round);
+  tutorial.stop();
+});

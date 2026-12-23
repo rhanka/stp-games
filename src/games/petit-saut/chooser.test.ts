@@ -304,7 +304,7 @@ describe('the camp', () => {
       for (const page of PAGES) expect(measureText(texts.pages[page], 13.5, { weight: 'bold' }), page).toBeLessThan(VIEW.width / PAGES.length - 6);
       for (const text of [texts.take, texts.locked]) expect(measureText(text, 20, { weight: 'bold' })).toBeLessThan(TAKE.width - 20);
       expect(measureText(texts.choose, 18, { weight: 'bold' })).toBeLessThan(CHOOSE.width - 48);
-      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint]) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
+      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint].flat()) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
     }
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
 import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
+import { rulesFor } from '../core/words';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -17,6 +18,10 @@ import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
 import { useSettle } from './settle';
+import { followPage, followRound } from './sound/round';
+import { sound } from './sound/sound';
+import { SoundChoice } from './sound/SoundControls';
+import { worldOf } from './sound/worlds';
 import { createStartForm } from './startForm';
 import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
@@ -35,10 +40,13 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
   const form = useMemo(() => createStartForm(meta), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
-  const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
+  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect }), [module, rules]);
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
+  const world = worldOf(meta.id);
+  useEffect(() => world && followRound(session, world, sound), [session, world]);
+  useEffect(() => followPage(sound), []);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
   const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
@@ -126,6 +134,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
+  const hasSettings = plan.settings.length > 0 || world !== undefined;
   const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
     <main class="g-theme g-start">
@@ -153,16 +162,17 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           <LevelChoice id={meta.id} plan={plan} {...choose(plan.level)} />
           {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
         </StartScene>
-        {plan.settings.length > 0 && (
+        {hasSettings && (
           <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
             <h2>{texts.settings}</h2>
             {plan.settings.map((option) => (
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
+            {world && <SoundChoice />}
           </section>
         )}
         <div class="g-dock">
-          {plan.settings.length > 0 && (
+          {hasSettings && (
             <button
               type="button"
               class="g-round g-main"
@@ -181,7 +191,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <p class="g-summary">{meta.summary}</p>
         <GameTags meta={meta} />
         <h2>{texts.rules}</h2>
-        <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

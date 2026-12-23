@@ -2,17 +2,18 @@
  * Bond par bond: a frog crosses a pond of numbered stones with cards that say how many stones she hops. The player says where
  * she will land, then sees where she does. Nothing can be lost: a card can always be taken back, and a crossing always has a way.
  */
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { createTouch } from '../../core/touch';
+import { worded, type Words } from '../../core/words';
 import { approach } from '../../gl3d/camera';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { cardRect, firstStone, inside, RESTART, stoneAt, stoneX, UNDO, VIEW, VISIBLE } from './layout';
 import {
-  BANDS, cardsLeft, createRound, type Crossing, hasMissed, hop, isCrossed, type Level, type Round, roundOf, startCrossing, undo,
+  BANDS, berriesLeft, cardsLeft, createRound, type Crossing, hasMissed, hop, isCrossed, type Level, type Round, roundOf, startCrossing, undo,
 } from './rules';
 import { texts } from './texts';
-import { createShown, render2d, renderOver, type Target } from './view';
+import { createShown, render2d, renderOver, showsBerry, showsNumber, type Target } from './view';
 import { createView3D } from './view3d';
 
 export const HOP_TIME = 0.24;
@@ -50,15 +51,15 @@ const meta: GameMeta = {
   ],
   tutorial: [
     {
-      text: texts.tutorial[0], keys: texts.tutorialKeys[0], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0|' },
+      ...texts.tutorial[0], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0|' },
       target: cardRect(1, 4), action: 'card',
     },
     {
-      text: texts.tutorial[1], keys: texts.tutorialKeys[1], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0|1' },
+      ...texts.tutorial[1], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0|1' },
       target: { x: stoneX(5, 2) - 23, y: 130, width: 46, height: 160 }, action: 'land',
     },
     {
-      text: texts.tutorial[2], keys: texts.tutorialKeys[2], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0,1|' },
+      ...texts.tutorial[2], start: { options: { niveau: 'b' }, prepared: '10|2,3,1,4|5|0,1|' },
       target: cardRect(2, 4),
     },
   ],
@@ -85,7 +86,10 @@ function create(ctx: GameContext): GameInstance {
   shown.frogAt = round.state.at;
   shown.scroll = shown.base = firstStone(round.state.at, round.state.crossing.length);
 
-  const status = signal(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : level === 'a' ? texts.start : texts.plan);
+  // A step of the tutorial can start with every berry eaten: there is then no berry to count to.
+  const plans = level !== 'a' && berriesLeft(round.state).length > 0;
+  const said = signal<Words>(shown.chosen >= 0 ? texts.chosen(round.state.crossing.hand[shown.chosen]) : plans ? texts.plan : texts.start);
+  const status = computed(() => worded(said.value));
   const outcome = signal<Outcome | null>(null);
   const score = signal(0);
 
@@ -143,14 +147,14 @@ function create(ctx: GameContext): GameInstance {
     shown.scroll = -VISIBLE;
     shown.base = 0;
     if (shown.focus !== null) shown.focus = `card:${left()[0]}`;
-    status.value = texts.crossing(round.index + 1, round.crossings.length);
+    said.value = texts.crossing(round.index + 1, round.crossings.length);
   };
 
   /** The frog is on her stone: says what happened, and lights what can be done. */
   const land = (exact: boolean, ate: boolean) => {
     const { state } = round;
     if (exact) {
-      status.value = ate ? `${texts.exact(state.at)} ${texts.berry}` : texts.exact(state.at);
+      said.value = ate ? `${texts.exact(state.at)} ${texts.berry}` : texts.exact(state.at);
       shown.spark = 0;
       shown.sparkStone = state.at;
       if (!landedOnce) landedOnce = true;
@@ -160,10 +164,13 @@ function create(ctx: GameContext): GameInstance {
       shown.sparkStone = state.at;
     }
     if (isCrossed(state)) finishCrossing();
-    else if (hasMissed(state)) {
-      shown.called = true;
-      status.value = texts.missed(state.crossing.berries.length - state.eaten.length);
-    }
+    else callBack();
+  };
+
+  /** Calls "go back" as long as a berry is out of reach, after a hop as after a step back. */
+  const callBack = () => {
+    shown.called = hasMissed(round.state);
+    if (shown.called) said.value = texts.missed(berriesLeft(round.state).length);
   };
 
   const count = (exact: boolean) => {
@@ -188,7 +195,7 @@ function create(ctx: GameContext): GameInstance {
         mark('rise', state.at + shown.steps + 1);
       }
       reach(1);
-      status.value = texts.beyond;
+      said.value = texts.beyond;
       return;
     }
     if (level === 'a') {
@@ -196,12 +203,12 @@ function create(ctx: GameContext): GameInstance {
       if (stone !== here + 1) {
         slips++;
         mark('rise', here + 1);
-        status.value = texts.nextStone(here);
+        said.value = texts.nextStone(here);
         return;
       }
       shown.steps++;
       const last = shown.steps === hand()[card];
-      if (!last) status.value = texts.stepByStep;
+      if (!last) said.value = texts.stepByStep;
       travel([stone], HOP_TIME, () => {
         if (!last) return;
         const before = round.state;
@@ -216,7 +223,7 @@ function create(ctx: GameContext): GameInstance {
     const result = hop(state, card, stone);
     if (result.kind === 'too-far') {
       reach(Math.sign(hand()[card]));
-      status.value = texts.tooFar;
+      said.value = texts.tooFar;
       release();
       return;
     }
@@ -224,10 +231,10 @@ function create(ctx: GameContext): GameInstance {
     const ate = result.state.eaten.length > state.eaten.length;
     if (result.kind === 'start-counted') {
       mark('sink', state.at);
-      status.value = texts.startCounted(state.at);
+      said.value = texts.startCounted(state.at);
     } else if (result.kind === 'other') {
       mark('ripple', stone);
-      status.value = texts.off(result.state.at);
+      said.value = texts.off(result.state.at);
     }
     shown.counts = state.help === 2;
     round.state = result.state;
@@ -246,24 +253,23 @@ function create(ctx: GameContext): GameInstance {
 
   const choose = (card: number) => {
     if (round.state.played.includes(card)) {
-      status.value = texts.start;
+      said.value = texts.start;
       return;
     }
     const same = shown.chosen === card;
     if (shown.steps > 0) goBack(false);
     release();
     if (same) {
-      status.value = texts.start;
+      said.value = texts.start;
       return;
     }
     shown.chosen = card;
     choseOnce = true;
-    status.value = level === 'a' ? texts.stepByStep : texts.chosen(hand()[card]);
+    said.value = level === 'a' ? texts.stepByStep : texts.chosen(hand()[card]);
     ctx.did?.('card');
   };
 
   const goBack = (all: boolean) => {
-    shown.called = false;
     shown.mark = 'none';
     const midway = shown.steps > 0;
     if (all) round.state = startCrossing(round.state.crossing, round.state.help, round.state.streak);
@@ -272,7 +278,8 @@ function create(ctx: GameContext): GameInstance {
     if (at !== shown.frogAt) backs++;
     release();
     if (at !== shown.frogAt) travel([at], BACK_TIME, () => {});
-    status.value = shown.path.length > 0 && duration > 0 ? texts.undone(at) : texts.start;
+    said.value = shown.path.length > 0 && duration > 0 ? texts.undone(at) : texts.start;
+    callBack();
   };
 
   const act = (target: Target) => {
@@ -281,7 +288,7 @@ function create(ctx: GameContext): GameInstance {
     else if (kind === 'undo') goBack(false);
     else if (kind === 'restart') goBack(true);
     else if (shown.chosen >= 0) point(Number(value));
-    else status.value = shown.called ? status.value : texts.start;
+    else if (!shown.called) said.value = texts.start;
   };
 
   /** Ends what moves. Returns true when a stone may have changed its place under the finger. */
@@ -344,6 +351,24 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
+  /** Says what the arrows point at, `before` they moved too. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = (side: -1 | 1, before: string | null) => {
+    const [kind, value] = (shown.focus ?? '').split(':');
+    const place = Number(value);
+    if (kind === 'card') {
+      const cards = left();
+      // Its place too: two cards can have the same number, and a status that stays the same is not read again.
+      if (cards.includes(place)) said.value = texts.atCard(hand()[place], cards.indexOf(place) + 1, cards.length);
+    } else if (kind === 'stone') {
+      const holds = showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
+      if (showsNumber(shown, place)) said.value = texts.atStone(place, place === round.state.at + shown.steps ? 'frog' : holds);
+      else if (shown.focus !== before) { // at the end of the row, the arrows went nowhere
+        const first = texts.atBlank(side, holds, false);
+        said.value = first === said.value ? texts.atBlank(side, holds, true) : first;
+      }
+    } else if (kind === 'undo' || kind === 'restart') said.value = texts.atButton(texts[kind]);
+  };
+
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action' || event.phase === 'down') shown.handShows = false;
@@ -362,9 +387,13 @@ function create(ctx: GameContext): GameInstance {
       } else if (event.action === 'secondary') {
         if (shown.chosen >= 0 && shown.steps === 0) {
           release();
-          status.value = texts.start;
+          said.value = texts.start;
         } else goBack(false);
-      } else moveFocus(event.action);
+      } else {
+        const before = shown.focus;
+        moveFocus(event.action);
+        tellFocus(event.action === 'left' ? -1 : 1, before);
+      }
       return;
     }
     if (event.phase === 'down') {

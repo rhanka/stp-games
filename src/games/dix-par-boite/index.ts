@@ -48,10 +48,10 @@ const meta: GameMeta = {
     { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
   tutorial: [
-    { text: texts.tutorial[0], keys: texts.tutorialKeys[0], start: { prepared: '35,12,0,0' }, target: AREAS.pile, action: 'box' },
-    { text: texts.tutorial[1], keys: texts.tutorialKeys[1], start: { prepared: '35,12,1,0' }, target: BUTTONS.one, action: 'two' },
-    { text: texts.tutorial[2], keys: texts.tutorialKeys[2], start: { prepared: '35,12,1,2' }, target: BUTTONS.give, action: 'give' },
-    { text: texts.tutorial[3], keys: texts.tutorialKeys[3], start: { prepared: '23,5,0,0' }, target: BUTTONS.open, action: 'open' },
+    { ...texts.tutorial[0], start: { prepared: '35,12,0,0' }, target: AREAS.pile, action: 'box' },
+    { ...texts.tutorial[1], start: { prepared: '35,12,1,0' }, target: BUTTONS.one, action: 'two' },
+    { ...texts.tutorial[2], start: { prepared: '35,12,1,2' }, target: BUTTONS.give, action: 'give' },
+    { ...texts.tutorial[3], start: { prepared: '23,5,0,0' }, target: BUTTONS.open, action: 'open' },
   ],
 };
 

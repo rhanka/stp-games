@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
+import { rulesFor } from '../core/words';
 import { MinutesLeft } from './learning/MinutesText';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
 import { useSettle } from './settle';
+import { SoundChoice } from './sound/SoundControls';
+import { worldOf } from './sound/worlds';
 import { Icon, Pawn } from './theme/Icon';
 
 interface PausePanelProps {
@@ -32,12 +35,13 @@ export function PausePanel({ meta, session, minutes, onHelp }: PausePanelProps) 
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
+          {worldOf(meta.id) && <SoundChoice hideLegend />}
           <button type="button" class="g-slab" onClick={session.restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
           <details>
             <summary class="g-slab"><Icon name="rules" />{texts.ruleList}</summary>
-            <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+            <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
           </details>
         </div>
       </section>
