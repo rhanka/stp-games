@@ -1,7 +1,7 @@
 {
   "round": {
-    "seconds": 60,
-    "from": "estimate: more than the 45 s after which a slow runner was cut (CI run 51226892963), opening included; then 10 s for the hops as a giant"
+    "seconds": 52,
+    "from": "measured: 31 to 52 s in eight full rounds of this script, on a computer busy with other work, opening included"
   },
   "known": {
     "small": "signs of the distance at 11 px",
