@@ -293,7 +293,10 @@ export class Driver {
    * pixels most of the time of the check. Blank everywhere: the game did not draw at its new size.
    */
   async expectPartsDrawn(where: string) {
-    const { x, y, width, height } = (await this.board.boundingBox())!;
+    await this.expectDrawnIn((await this.board.boundingBox())!, where);
+  }
+
+  private async expectDrawnIn({ x, y, width, height }: Box, where: string) {
     const spots = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75], [0.5, 0.15], [0.5, 0.85], [0.15, 0.5], [0.85, 0.5]];
     for (const [across, down] of spots) {
       const clip = { x: x + across * width - PART / 2, y: y + down * height - PART / 2, width: PART, height: PART };
@@ -590,6 +593,62 @@ export class Driver {
     expect(board.left >= -1 && board.top >= -1 && board.right <= width + 1 && board.bottom <= height + 1, `${shown} is whole on the screen`).toBe(true);
     expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown} has the proportions of the game`).toBeLessThan(0.02);
     expect(board.width >= stage.width * 0.9 || board.height >= stage.height - AROUND_BOARD, `${shown} is as large as it can be`).toBe(true);
+  }
+
+  /**
+   * The same for a story. Its picture is whole across the screen and covers its stage, which can cut a little of its height; its texts have all the rest,
+   * under it on an upright screen.
+   */
+  async expectStoryFits(where: string, view: { width: number; height: number }) {
+    const { board, stage, panel } = await this.page.evaluate(() => {
+      const box = (selector: string) => {
+        const { left, top, right, bottom, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return { left, top, right, bottom, width, height };
+      };
+      return { board: box('.stage .board'), stage: box('.stage'), panel: box('.n-panel') };
+    });
+    const { width, height } = this.page.viewportSize()!;
+    const told = (box: { width: number; height: number }) => `${Math.round(box.width)} x ${Math.round(box.height)}`;
+    const shown = `${where}: the picture of ${told(board)} on a stage of ${told(stage)}, with texts on ${told(panel)}`;
+    for (const [name, box] of [['stage', stage], ['panel of the texts', panel]] as const) {
+      expect(box.left >= -1 && box.top >= -1 && box.right <= width + 1 && box.bottom <= height + 1, `${shown}: the ${name} is whole on the screen`).toBe(true);
+      expect(box.width, `${shown}: the ${name} is as wide as the screen`).toBeGreaterThanOrEqual(width * 0.9);
+    }
+    expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown}: the picture has its proportions`).toBeLessThan(0.02);
+    expect(board.left <= stage.left + 1 && board.right >= stage.right - 1 && board.top <= stage.top + 1 && board.bottom >= stage.bottom - 1, `${shown}: the picture covers its stage`).toBe(true);
+    expect(stage.height >= board.height * 0.75, `${shown}: most of the picture shows`).toBe(true);
+    expect(panel.top >= stage.bottom - 1, `${shown}: the texts are under the picture`).toBe(true);
+    expect(panel.height, `${shown}: the texts have their room`).toBeGreaterThanOrEqual(height * 0.4);
+  }
+
+  /** The picture of a story is drawn, without what the page writes over it, which would pass for a drawing. */
+  async expectSceneDrawn(where: string) {
+    const over = (visibility: '' | 'hidden') => this.page.evaluate((value) => {
+      for (const element of document.querySelectorAll<HTMLElement>('.play-bar, .n-panel')) element.style.visibility = value;
+    }, visibility);
+    await over('hidden');
+    try {
+      await this.expectDrawnIn((await this.page.locator('.stage').boundingBox())!, where);
+    } finally {
+      await over('');
+    }
+  }
+
+  /** A story tells its first scene, then answers to a touch on the first thing to do: other words, or a sheet. Nothing but the player changes them. */
+  async expectStoryAnswers() {
+    const words = this.page.locator('.n-panel .n-words');
+    const sheet = this.page.locator('.n-panel .n-sheet');
+    const step = this.page.locator('.n-panel .n-step.n-open').first();
+    await expect(words, 'the first scene has its words').toHaveText(/\S/);
+    await expect(step, 'the first scene has something to do').toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    const before = await words.allInnerTexts();
+    this.actions.push(`“${await step.innerText()}”`);
+    await settled(this.page);
+    await step.tap();
+    await expect(async () => {
+      if ((await sheet.count()) === 0) expect(await words.allInnerTexts(), 'the story says the same after a touch').not.toEqual(before);
+    }).toPass({ timeout: PAUSE_LIMIT });
   }
 
   async hasEnded() {
