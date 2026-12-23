@@ -19,5 +19,10 @@ it('ties the punctuation of every text of the page, also one cut in two by a val
   expect(texts()).toEqual(['Serpent\u00a0: comment jouer', 'Prêt\u00a0?', 'Bords fermés\u00a0: glisse\u00a0!', '12']);
   await show('Fini !');
   expect(texts()[1]).toBe('Fini\u00a0!');
+  // A signal writes its new value by itself, without a render.
+  for (const [said, shown] of [['Vague 1 : prêt ?', 'Vague 1\u00a0: prêt\u00a0?'], ['Gagné !', 'Gagné\u00a0!'], ['', ''], ['Encore !', 'Encore\u00a0!']]) {
+    await act(() => { told.value = said; });
+    expect(texts()[2]).toBe(shown);
+  }
   options.vnode = before;
 });
