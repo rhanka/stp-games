@@ -134,7 +134,7 @@ function create(ctx: GameContext): GameInstance {
 
   const conclude = (): Outcome => {
     const { word, clue, sentence } = state.entry;
-    const detail = ` ${texts.clueLabel} : ${clue} ${texts.sentenceLabel} : ${sentence}`;
+    const detail = ` ${texts.clueLabel} ${clue} ${texts.sentenceLabel} ${sentence}`;
     if (state.mode === 'ordonner') {
       return { result: 'won', score: scoreOf(state), message: `${texts.wonOrderMessage(word)}${detail}` };
     }

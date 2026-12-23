@@ -7,8 +7,8 @@ import { toldBy, TWO_LINES } from './message';
 
 const LANGUAGES = ['fr', 'en'] as const;
 
-/** What only one of the two languages writes. Small words, so that nearly every sentence has one of them. */
-const FRENCH = /[àâçèéêëîïôùûœ«»]|(?<![\p{L}’'])(?:l|d|j|n|s|t|qu|c)’|(?<![\p{L}-])(?:le|la|les|une|des|du|et|est|dans|sur|avec|pour|pas|ton|tes|tu|toi|au|aux|ou|en|par|puis|sans|deux|trois|encore|joueur|partie|niveau|vue|facile|moyen|difficile|annuler|indice|jouer|coup|carte|cartes)(?![\p{L}-])/iu;
+/** What only one of the two languages writes. Small words, and the space before a sign, so that nearly every sentence has one of them. */
+const FRENCH = /\p{L}[ \u00a0\u202f][:;!?](?=\s|$)|[àâçèéêëîïôùûœ«»]|(?<![\p{L}’'])(?:l|d|j|n|s|t|qu|c)’|(?<![\p{L}-])(?:le|la|les|une|des|du|et|est|dans|sur|avec|pour|pas|ton|tes|tu|toi|au|aux|ou|en|par|puis|sans|deux|trois|encore|joueur|partie|niveau|vue|facile|moyen|difficile|annuler|indice|jouer|coup|carte|cartes)(?![\p{L}-])/iu;
 const ENGLISH = /(?<![\p{L}-])(?:the|and|you|your|with|of|is|are|to|for|from|this|that|it|in|then|two|three|player|level|view|easy|medium|hard|undo|hint|play|move|card|cards)(?![\p{L}-])/iu;
 const FOREIGN = { fr: ENGLISH, en: FRENCH };
 
@@ -103,8 +103,8 @@ const shape = (value: unknown): unknown =>
   Array.isArray(value) ? value.map(shape) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, shape((value as Record<string, unknown>)[key])])) : typeof value;
 
 it('tells the two languages apart', () => {
-  for (const text of ['À toi de jouer.', 'Touche une carte.', 'Plus de paire : mélange ou annule.', 'Niveau', 'L’ordinateur gagne']) expect(text).toMatch(FRENCH);
-  for (const text of ['Your turn.', 'Tap a card or the stock.', 'No pair left: shuffle or undo.', 'Level', 'The computer wins']) {
+  for (const text of ['À toi de jouer.', 'Touche une carte.', 'Plus de paire : mélange ou annule.', 'Niveau', 'L’ordinateur gagne', 'Clue : a shop']) expect(text).toMatch(FRENCH);
+  for (const text of ['Your turn.', 'Clue: a place for the shop.', 'Tap a card or the stock.', 'No pair left: shuffle or undo.', 'Level', 'The computer wins']) {
     expect(text).toMatch(ENGLISH);
     expect(text).not.toMatch(FRENCH);
   }

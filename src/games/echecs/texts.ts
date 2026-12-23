@@ -114,7 +114,7 @@ export const en: typeof fr = {
     'The Undo button takes back the last move. Against the computer, it takes back your last move and the reply.',
   ],
   opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players' },
-  level: { label: 'Level of the computer', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   side: { label: 'Your pieces', white: 'White (plays first)', black: 'Black', chance: 'Surprise me' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
   view: 'View',

@@ -167,7 +167,7 @@ const en: LearningTexts = {
 
   settings: {
     title: 'Parent settings',
-    intro: 'Two helps, each of which works alone: the educational mode, and time limits for the lively games.',
+    intro: 'Two kinds of help. Each one works on its own: the educational mode, and time limits for the lively games.',
     mode: 'Educational mode',
     modeIntro: 'The educational mode keeps the educational games always open. The other games use minutes, earned by playing educational games or given by an adult.',
     question: 'To open the settings',
@@ -193,7 +193,7 @@ const en: LearningTexts = {
     setCode: 'Use this code',
     badCode: 'The code must have exactly 4 digits.',
     dropCode: 'Go back to the calculation',
-    limits: 'A help, not a lock',
+    limits: 'A helping hand, not a lock',
     limitsText: [
       'An older child can solve the calculation.',
       'Clearing the browser data, or using another browser, resets everything: the educational mode and the time limits are then off.',
