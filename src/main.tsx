@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { followInput } from './core/input';
 import { followInstall } from './pwa/install';
 import { language } from './core/i18n';
-import { readEarly, readPacks } from './pwa/pack';
+import { readEarly, readPacks, readRest } from './pwa/pack';
 import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
@@ -38,7 +38,7 @@ if (packs) {
     caches: window.caches,
     storage: navigator.storage,
     stops: () => stops.peek(),
-  }, readEarly(meta('packs')));
+  }, readEarly(meta('packs')), readRest(meta('packs')));
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
