@@ -40,7 +40,7 @@ export const COST = {
  * script for petit-saut, the time of the round in the rules or in the unit tests for the others (e2e/plays.unit.ts for the educational games).
  */
 export const LONG_ROUNDS: Record<string, number> = {
-  'bond-par-bond': 45, course: 115, 'dix-par-boite': 60, envahisseurs: 35, labyrinthe: 90, 'petit-saut': 40, verger: 30,
+  'bond-par-bond': 45, course: 115, 'dix-par-boite': 60, 'ecris-et-hop': 60, envahisseurs: 35, labyrinthe: 90, 'petit-saut': 40, verger: 30,
 };
 export const LONG_ROUND = 200;
 

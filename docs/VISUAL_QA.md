@@ -100,7 +100,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Full round of the kart race | 105 | 115 |
 | Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 50, 40, 30 |
-| Full round of Bond par bond, Dix par boîte: estimates from `e2e/plays.unit.ts`, not timed in the CI yet | | 45, 60 |
+| Full round of Bond par bond, Dix par boîte, Écris, et hop !: estimates from `e2e/plays.unit.ts`, not timed in the CI yet | | 45, 60, 60 |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
@@ -125,7 +125,7 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
 
-The 22 games of December 2026 take 18 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
+The 23 games of December 2026 take 19 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
 
 The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
 At the usual costs, 200 games with one view take about 18 minutes.
@@ -138,7 +138,7 @@ The jobs are small enough for each step to end before its limit on a slow runner
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
-3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 22 games take
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 23 games take
 5 jobs, the longest one with 328 s of tests, or 525 s on a slow runner.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.

@@ -1,0 +1,361 @@
+/**
+ * Écris, et hop ! : pieces of words make things, and the right things get a snail past six obstacles. A wrong word shows what was
+ * really written; nothing is lost, and every thing written is in the garden of the end.
+ */
+import { signal } from '@preact/signals';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { TOYS } from './art';
+import { BUTTONS, railRects, rowsOf, SAID, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
+import { type Answer, clear, createRound, drop, hop, isDone, type Level, MOST, outlined, pick, piecesOf, type Round, start, type State } from './rules';
+import { PASS, POP, type Shown } from './stage';
+import { texts } from './texts';
+import { onRail, READING, render2d, renderOver } from './view';
+import { createView3D } from './view3d';
+import { accentOf, joined, type Lang, type ObstacleId, partsOf, thingOf, trayOf } from './words';
+
+/** Seconds: the snail and its obstacle come in; the garden before the end. */
+const ENTER = 0.55;
+const LAST = 2;
+/** A word goes back to the tray after this long, when it made something. */
+const WORD = 0.3;
+/** After the first piece of the tutorial, the next step does not wait for ever. */
+const SECOND_PIECE = 2;
+
+const parseLevel = (value: string | undefined): Level => (value === 'images' || value === 'deux' ? value : 'libre');
+
+const meta: GameMeta = {
+  id: 'ecris-et-hop',
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: [...texts.rules],
+  players: 1,
+  view: VIEW,
+  categories: ['reflexion'],
+  // The word is the tool: nothing gets the snail past an obstacle but a word that is read, or written, piece by piece.
+  educational: true,
+  energy: 'calm',
+  options: [
+    { id: 'niveau', label: texts.optionLevel, choices: (['images', 'libre', 'deux'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'libre' },
+    { id: 'langue', label: texts.optionLang, choices: (['fr', 'en'] as const).map((value) => ({ value, label: texts.langs[value] })), default: 'fr' },
+    { id: 'vue', label: texts.optionView, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
+  ],
+  tutorial: [
+    { text: texts.tutorial[0], keys: texts.tutorialKeys[0], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' }, target: trayRect(1, 8), action: 'word' },
+    { text: texts.tutorial[1], keys: texts.tutorialKeys[1], start: { options: { langue: 'fr' }, prepared: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' }, target: BUTTONS.go, action: 'hop' },
+    { text: texts.tutorial[2], keys: texts.tutorialKeys[2], start: { options: { langue: 'fr' }, prepared: 'mur|cor,é,sa,pin,chelle,de,la|0' }, target: trayRect(1, 7), action: 'again' },
+  ],
+};
+
+/** A position of the tutorial: "obstacle|pieces in the order of the screen|pieces already picked". */
+function prepare(text: string, lang: Lang): State {
+  const [obstacle, pieces, picked] = text.split('|');
+  const one = (id: ObstacleId) => trayOf(lang, id);
+  const round: Round = { lang, level: 'libre', trays: [{ ...one(obstacle as ObstacleId), pieces: pieces.split(',') }, one('nuit')], shown: [[], []], snails: [1, 1] };
+  return { ...start(round), picked: picked === '0' ? [] : picked.split(',').map(Number) };
+}
+
+function create(ctx: GameContext): GameInstance {
+  const lang: Lang = ctx.options.langue === 'en' ? 'en' : 'fr';
+  const first = ctx.prepared ? prepare(ctx.prepared, lang) : start(createRound(ctx.random, parseLevel(ctx.options.niveau), lang));
+  const places = () => Array.from({ length: 9 }, () => ({ x: 0, y: 0, width: 0, height: 0, set: 0 }));
+  /** Where each tile must go now. */
+  const goals = places();
+  const shown: Shown = {
+    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, outline: [], pieces: [], tiles: places(), goals,
+    focus: null, pressed: null, used: null, passing: 0, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
+  };
+  const status = signal(texts.obstacles[first.round.trays[0].obstacle]);
+  const outcome = signal<Outcome | null>(null);
+  const hint = signal('');
+  /** The round after the snail has gone past. */
+  let next: State | null = null;
+  /** Said after the accent. */
+  let later = '';
+  let laterIn = 0;
+  let second = -1;
+
+  // The tiles ------------------------------------------------------------------------------------------------------
+
+  const aim = () => {
+    const { pieces } = shown;
+    const word = onRail(shown);
+    pieces.forEach((_, i) => {
+      const { x, y, width, height } = trayRect(i, pieces.length);
+      Object.assign(goals[i], { x: x + width / 2, y: y + height / 2, width, height, set: 0 });
+    });
+    railRects(word.map((i) => pieces[i])).forEach(({ x, y, width, height }, k) => Object.assign(goals[word[k]], { x: x + width / 2, y: y + height / 2, width, height, set: 1 }));
+  };
+  const land = () => shown.tiles.forEach((tile, i) => Object.assign(tile, goals[i]));
+  /** After any change of the round. */
+  const refresh = () => {
+    const { state } = shown;
+    const done = isDone(state);
+    shown.outline = done ? [] : outlined(state).map((word) => TOYS[thingOf(lang, joined(partsOf(word)))!.toy]);
+    const pieces = done ? [] : piecesOf(state);
+    const other = pieces.length !== shown.pieces.length || pieces.some((piece, i) => piece !== shown.pieces[i]);
+    shown.pieces = pieces;
+    aim();
+    if (other) land();
+    hint.value = !done && state.misses > 0 && !shown.used ? texts.hint : '';
+  };
+
+  // The round ------------------------------------------------------------------------------------------------------
+
+  /** After the snail has gone past: the next one, the next obstacle, or the garden. */
+  const proceed = () => {
+    if (!next) return;
+    const same = next.at === shown.state.at;
+    const { used } = shown;
+    shown.state = next;
+    next = null;
+    shown.used = null;
+    shown.passing = 0;
+    shown.label = shown.echo = null;
+    later = '';
+    shown.focus = null;
+    if (same) {
+      // A thing already used stays there, for the second snail to see.
+      if (used) shown.standing.push({ thing: used, spot: shown.standing.length, age: 1, hop: -1 });
+      shown.entering = 0.4;
+      status.value = texts.second;
+    } else {
+      shown.standing = [];
+      shown.entering = 0;
+      shown.obstacle = isDone(shown.state) ? null : shown.state.round.trays[shown.state.at].obstacle;
+      status.value = shown.obstacle ? texts.obstacles[shown.obstacle] : texts.arrived;
+    }
+    refresh();
+  };
+
+  const react = (answer: Answer, picked: readonly number[]) => {
+    const { kind, word, text, thing, accentAdded } = answer;
+    if (kind === 'empty') {
+      status.value = texts.empty;
+      return;
+    }
+    shown.echo = { picked, kind: kind === 'nothing' || kind === 'backwards' ? kind : 'word', age: 0 };
+    const label = (where: 'thing' | 'cloud' | Shown['standing'][number]) => {
+      const at = accentAdded ? [...word].findIndex((letter, i) => letter !== text[i]) : -1;
+      const mark = at < 0 ? -1 : textWidth(text.slice(0, at), SAID) + textWidth(text[at], SAID) / 2;
+      shown.label = { word, plain: text, mark, accent: at < 0 ? '' : accentOf(word[at]), where, age: 0 };
+    };
+    if (kind === 'helps' && thing) {
+      shown.used = thing;
+      shown.passing = 0;
+      label('thing');
+      status.value = texts.helps(thing, lang);
+      ctx.did?.('hop');
+      return;
+    }
+    shown.doubt = 0;
+    if (kind === 'appears' && thing) {
+      const one = { thing, spot: shown.standing.length, age: 0, hop: -1 };
+      shown.standing.push(one);
+      label(one);
+      status.value = texts.appears(thing, lang);
+      if (accentAdded) {
+        later = status.value;
+        laterIn = 2.4;
+        status.value = texts.accent(word);
+      }
+    } else if (kind === 'again' && thing) {
+      const one = shown.standing.find((standing) => standing.thing === thing);
+      if (one) {
+        one.hop = 0;
+        label(one);
+      }
+      status.value = texts.again;
+    } else if (kind === 'real' || kind === 'rare') {
+      label('cloud');
+      status.value = texts[kind];
+    } else {
+      shown.smoke = 0;
+      status.value = kind === 'backwards' ? texts.backwards : texts.nothing;
+    }
+  };
+
+  const act = (target: Target) => {
+    const { state } = shown;
+    if (target.kind === 'go') {
+      const { picked } = state;
+      const { state: after, answer } = hop(state);
+      if (answer.kind === 'helps') {
+        next = after;
+        shown.state = { ...state, picked: [] };
+      } else shown.state = after;
+      react(answer, picked);
+    } else if (target.kind === 'clear') {
+      if (state.picked.length === 0) status.value = texts.empty;
+      shown.state = clear(state);
+    } else {
+      const slot = target.kind === 'slot' ? target.index : state.picked.indexOf(target.index);
+      const after = slot >= 0 ? drop(state, slot) : pick(state, target.index);
+      if (!after) {
+        if (state.picked.length >= MOST) status.value = texts.full;
+        return;
+      }
+      shown.state = after;
+      const { obstacle } = shown;
+      if (obstacle) status.value = texts.obstacles[obstacle];
+      if (slot < 0) {
+        const action = obstacle === 'mur' ? 'again' : 'word';
+        if (after.picked.length > 1) ctx.did?.(action);
+        else second = SECOND_PIECE;
+      }
+    }
+    refresh();
+  };
+
+  /** Ends what moves. True when a touch does nothing else than that. */
+  const settle = (): boolean => {
+    if (shown.used) {
+      if (shown.passing > POP + 0.15) proceed();
+      return true;
+    }
+    if (!shown.obstacle) return true;
+    shown.entering = 1;
+    shown.label = null;
+    if (later) {
+      status.value = later;
+      later = '';
+    }
+    if (shown.echo) {
+      shown.echo = null;
+      aim();
+    }
+    land();
+    return false;
+  };
+
+  // Input ----------------------------------------------------------------------------------------------------------
+
+  const wordNow = () => shown.state.picked.map((i) => shown.pieces[i]);
+  const find = (x: number, y: number) => targetAt(x, y, shown.pieces.length, wordNow());
+  let from = { x: 0, y: 0 };
+  const release = () => { shown.pressed = null; };
+
+  const move = (action: 'up' | 'down' | 'left' | 'right') => {
+    const rows = rowsOf(shown.pieces.length);
+    if (!shown.focus) {
+      shown.focus = rows[0][0];
+      return;
+    }
+    const row = rows.findIndex((targets) => targets.some((target) => same(target, shown.focus)));
+    const column = rows[row].findIndex((target) => same(target, shown.focus));
+    if (action === 'left' || action === 'right') {
+      const { length } = rows[row];
+      shown.focus = rows[row][(column + (action === 'left' ? length - 1 : 1)) % length];
+      return;
+    }
+    const other = rows[row + (action === 'up' ? -1 : 1)];
+    if (other) shown.focus = other[Math.round((column * (other.length - 1)) / Math.max(1, rows[row].length - 1))];
+  };
+
+  const input = (event: InputEvent) => {
+    if (outcome.value || event.type === 'swipe') return;
+    if (event.type === 'action') {
+      if (event.phase === 'up' || settle()) return;
+      if (event.action === 'primary') act((shown.focus ??= { kind: 'piece', index: 0 }));
+      else if (event.action === 'secondary') {
+        const { length } = shown.state.picked;
+        if (length > 0) act({ kind: 'slot', index: length - 1 });
+        else status.value = texts.empty;
+      } else move(event.action);
+      return;
+    }
+    if (event.phase === 'down') {
+      shown.focus = null;
+      from = event;
+      shown.pressed = settle() ? null : find(event.x, event.y);
+    } else if (event.phase === 'cancel') release();
+    else if (shown.pressed) {
+      // A small slide is still a touch.
+      const stays = Math.hypot(event.x - from.x, event.y - from.y) <= 12 || same(find(event.x, event.y), shown.pressed);
+      if (event.phase === 'move') {
+        if (!stays) release();
+        return;
+      }
+      const target = shown.pressed;
+      release();
+      if (stays) act(target);
+    }
+  };
+
+  const update = (dt: number) => {
+    if (outcome.value) return;
+    shown.time += dt;
+    const { tiles, label, echo, standing } = shown;
+    const near = 1 - Math.exp(-dt * 22);
+    for (let i = 0; i < shown.pieces.length; i++) {
+      const [tile, goal] = [tiles[i], goals[i]];
+      tile.x += (goal.x - tile.x) * near;
+      tile.y += (goal.y - tile.y) * near;
+      tile.width += (goal.width - tile.width) * near;
+      tile.height += (goal.height - tile.height) * near;
+      tile.set += (goal.set - tile.set) * near;
+    }
+    if (shown.entering < 1) shown.entering = Math.min(1, shown.entering + dt / ENTER);
+    if (label) label.age += dt;
+    if (shown.doubt >= 0) shown.doubt += dt;
+    if (shown.smoke >= 0) shown.smoke += dt;
+    for (let i = 0; i < standing.length; i++) {
+      standing[i].age += dt;
+      if (standing[i].hop >= 0) standing[i].hop += dt;
+    }
+    if (echo) {
+      echo.age += dt;
+      if (echo.age > (echo.kind === 'word' ? WORD : echo.kind === 'nothing' ? echo.picked.length * READING + 0.2 : 1.5)) {
+        shown.echo = null;
+        aim();
+      }
+    }
+    if (later && (laterIn -= dt) <= 0) {
+      status.value = later;
+      later = '';
+    }
+    if (second > 0 && (second -= dt) <= 0) ctx.did?.(shown.obstacle === 'mur' ? 'again' : 'word');
+    if (shown.used) {
+      shown.passing += dt;
+      if (shown.passing >= PASS) proceed();
+    } else if (!shown.obstacle) {
+      shown.garden += dt;
+      if (shown.garden >= LAST) outcome.value = { result: 'won', message: texts.won(shown.state.written.map(({ word }) => word)) };
+    }
+  };
+
+  refresh();
+  land();
+  const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
+  return {
+    status,
+    score: signal(null),
+    outcome,
+    hint,
+    input,
+    update,
+    render: view3d ? (r) => renderOver(r, shown) : (r) => render2d(r, shown),
+    render3d: view3d ? (r3) => view3d.draw(r3) : undefined,
+    dispose: release,
+  };
+}
+
+const module: GameModule = {
+  meta,
+  create,
+  cover: {
+    seed: 11,
+    area: { x: 3, y: 48, size: 330 },
+    play({ tap, wait }) {
+      // "ba", "teau": the boat, with the snail on it.
+      for (const index of [0, 2]) {
+        const { x, y, width, height } = trayRect(index, 6);
+        tap(x + width / 2, y + height / 2);
+      }
+      wait(0.3);
+      tap(BUTTONS.go.x + 40, BUTTONS.go.y + 20);
+      wait(1.2);
+    },
+  },
+};
+export default module;
