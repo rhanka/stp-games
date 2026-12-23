@@ -1,4 +1,9 @@
-/** What the camp shows on its last two pages. It comes just after the game, which plays without it. */
-import { HOUSE, HOUSE_PAINT } from './art/house';
+/** The other worlds, in the order of the game page: the path goes through all of them. They come just after the game, and are kept offline with it. */
+import { marche } from './worlds/marche';
+import { port } from './worlds/port';
+import { vallee } from './worlds/vallee';
+import { village } from './worlds/village';
+import type { WorldData } from './worlds/world';
 
-export default { things: HOUSE, paint: HOUSE_PAINT };
+const others: readonly WorldData[] = [village, port, vallee, marche];
+export default others;

@@ -334,8 +334,6 @@ export const vallee: WorldData = {
   course: { dives: 0.5, traps: ['jets', 'leaps'] },
   texts: {
     fr: {
-      name: 'Vallée d’avant',
-      record: 'dans la vallée',
       ahead: {
         meadow: 'Clairière devant : un endroit sûr.',
         path: 'Piste devant : évite les géants.',
@@ -346,11 +344,8 @@ export const vallee: WorldData = {
       chapters: { twist: 'Dos qui plongent', veil: 'Poussière du volcan' },
       giant: 'Long-cou géant',
       splash: 'Plouf ! Les nageurs te font signe.',
-      twist: 'Dans la vallée, certains dos plongent un instant. Des bulles préviennent : change de place.',
     },
     en: {
-      name: 'Valley of long ago',
-      record: 'in the valley',
       ahead: {
         meadow: 'Clearing ahead: a safe place.',
         path: 'Trail ahead: keep clear of the giants.',
@@ -361,7 +356,6 @@ export const vallee: WorldData = {
       chapters: { twist: 'Diving backs', veil: 'Volcano dust' },
       giant: 'Giant long-neck',
       splash: 'Splash! The swimmers wave at you.',
-      twist: 'In the valley, some backs dive for a moment. Bubbles tell you first: change places.',
     },
   },
   light: {

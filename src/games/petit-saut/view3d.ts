@@ -29,7 +29,7 @@ import {
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, LEAP, type Trap, type TrapKind } from './traps';
+import { BRIM, leapAt, type Trap, type TrapKind } from './traps';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
@@ -458,7 +458,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     for (let i = 0; i < row.items.length; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
-      if (built) sum += built.weights[level] * 0.8;
+      if (built) sum += built.weights[level] * (row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
     }
     return sum + Math.max(0, (MARKS[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0) - USUAL);
   };
@@ -774,7 +774,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawLamp(r3, item, x, y, z, way, 1);
         } else {
           if (trap?.kind === 'bridges') {
-            drawBridge(r3, built, item, x, z);
+            drawBridge(r3, built, item, x, z, still);
+            drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
           } else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
@@ -794,11 +795,11 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   /** Two leaves that swing up around their outer ends, and shiver before they do. */
-  const drawBridge = (r3: Renderer3D, { model, shade }: Built, item: Item, x: number, z: number) => {
+  const drawBridge = (r3: Renderer3D, { model, shade }: Built, item: Item, x: number, z: number, still: boolean) => {
     const { time } = world;
     const left = untilDive(item, time);
     const depth = depthOf(item, time);
-    const angle = 1.3 * depth + (left > 0 && left < DIVE.warn ? 0.05 + 0.04 * Math.sin(time * 26) : 0);
+    const angle = 1.3 * depth + (left > 0 && left < DIVE.warn ? 0.09 + (still ? 0 : 0.07 * Math.sin(time * 26)) : 0);
     if (depth < 0.5) cast(r3, x, HEIGHTS.stream, z, item.size, shade[1], shade[2]);
     for (let side = -1; side <= 1; side += 2) {
       r3.box(x + side * (item.size / 2 + 0.06), 0.3, z, 0.16, 0.6, 0.94, tones.bank);
@@ -830,8 +831,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
         const act = actionOf(trap, cell.at, time);
         // It waits for whoever stands in it.
         const held = hog.row === index && Math.round(hog.x) === column;
-        const shut = held || act < 0 ? 0 : Math.min(1, act * 8, (1 - act) * 8);
-        const shiver = !held && (act < 0 ? omenOf(trap, cell.at, time) > 0 : act > 0.7) ? 0.1 * Math.sin(time * 22) : 0;
+        const shut = held || act < 0 ? 0 : Math.min(1, act * 20, (1 - act) * 20);
+        const shiver = !held && (act < 0 ? omenOf(trap, cell.at, time) > 0 : act > 0.7) && !still ? 0.1 * Math.sin(time * 22) : 0;
         for (let side = -1; side <= 1; side += 2) r3.box(column + side * 0.47, y + 0.45, z, 0.1, 0.9, 0.16, tones.bank);
         r3.push();
         r3.translate(column - 0.42, y, z);
@@ -878,13 +879,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   /** Rings where it will pass, the first one bubbling, then the fish over them. */
   const drawLeap = (r3: Renderer3D, trap: Trap, y: number, z: number) => {
-    const { cells, way, hot } = trap;
+    const { cells, way } = trap;
     const { time } = world;
     const [{ at }] = cells;
     const omen = omenOf(trap, at, time);
-    // The steps between two cells are in the time of the lane.
-    const all = hot + cells[LEAP.columns - 1].at - at;
-    const t = sinceStart(trap, at, time) / all;
     if (omen > 0) {
       for (let i = 0; i < cells.length; i++) {
         const size = (i === 0 ? 0.85 : 0.6) * omen;
@@ -893,8 +891,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
       // Its fin comes up first.
       r3.box(cells[0].column - way * 0.5, y + 0.1 + 0.3 * omen, z, 0.35, 0.3, 0.1, tones.colorOf('z'));
     }
-    if (t >= 1) return;
-    const x = cells[0].column - way * 0.6 + way * t * (LEAP.columns - 1 + 1.2);
+    const leap = leapAt(trap, time);
+    if (!leap) return;
+    const { column: x, done: t } = leap;
     r3.push();
     r3.translate(x, y + 0.1 + 1.1 * Math.sin(Math.PI * t), z);
     if (way < 0) r3.rotateY(Math.PI);
@@ -928,6 +927,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       // It goes out with a back that dives.
       drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depth);
     }
+    drawBubbles(r3, item, x, z);
+  };
+
+  const drawBubbles = (r3: Renderer3D, item: Item, x: number, z: number) => {
     if (!item.dive) return;
     // Bubbles all around before it goes: seen without colours, and long enough to leave.
     const left = untilDive(item, world.time);

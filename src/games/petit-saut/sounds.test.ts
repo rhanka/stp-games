@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press, STEP } from '../../core/testing';
-import module from './index';
 import { progress } from './progress';
 import { ensureRows, FLIGHT, GIANT, type Meadow, type World } from './rules';
 import { createSounds } from './sounds';
+import { module } from './testing';
 import { fr } from './texts';
 
 /** The world of the last round: a seed waits too far away for a hero that hops without looking. */

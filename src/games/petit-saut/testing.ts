@@ -1,10 +1,16 @@
 /** Only for the tests. */
-import { furniture } from './art/furniture';
+import type { GameModule } from '../../core/contract';
+import { withParts } from '../../core/parts';
+import game from './index';
 import later from './later';
 import { PATH } from './path';
 import { progress } from './progress';
+import { addWorlds } from './worlds/known';
 
-furniture.art = later;
+addWorlds(later);
+
+/** The game with the worlds that the shell gives it. */
+export const module: GameModule = withParts(game, (value) => later.find(({ id }) => id === value));
 
 /** The device of someone who has walked the whole path: every world is open. */
 export function openWorlds(): void {

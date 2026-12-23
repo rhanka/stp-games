@@ -2,14 +2,14 @@
 import type { Color, Renderer } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { HAT_PAINT, HATS, wearing } from './art/hats';
-import { furniture } from './art/furniture';
+import { HOUSE, HOUSE_PAINT } from './art/house';
 import { drawModel, type Model, paint, type Paint } from './art/model';
 import { build, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, type Twin } from './art/twin';
 import { PATH, type Reward, type TrailId } from './path';
 import type { Tones } from './tones';
 import { drawTrail, drawTrail3D } from './trails';
 import { drawSprite, type Painted, pictureOf } from './view';
-import { worldOf } from './worlds';
+import { knownWorld } from './worlds/known';
 
 /** Specks that stand for a trail. */
 const SPECKS = 7;
@@ -36,9 +36,9 @@ export function drawFlatWake(r: Renderer, id: TrailId, x: number, y: number, siz
 }
 
 const paintOf = (reward: Reward): Paint =>
-  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? furniture.art!.paint : reward.type === 'world' ? worldOf(reward.id).paint : {};
+  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? HOUSE_PAINT : reward.type === 'world' ? knownWorld(reward.id).paint : {};
 const twinOf = (reward: Reward): Twin | null =>
-  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? furniture.art!.things[reward.id] : reward.type === 'world' ? worldOf(reward.id).blocks[3] : null;
+  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? HOUSE[reward.id] : reward.type === 'world' ? knownWorld(reward.id).blocks[3] : null;
 
 /** Size that fits a thing on a stone of the path. */
 function sizeOf(reward: Reward): number {
@@ -46,11 +46,11 @@ function sizeOf(reward: Reward): number {
   if (reward.type === 'hero') return 0.62;
   if (reward.type !== 'thing') return 0.6;
   let most = 0.5;
-  for (const [, , x, , z, a] of furniture.art!.things[reward.id].soft) most = Math.max(most, Math.abs(x) + a / 2, Math.abs(z) + a / 2);
+  for (const [, , x, , z, a] of HOUSE[reward.id].soft) most = Math.max(most, Math.abs(x) + a / 2, Math.abs(z) + a / 2);
   return Math.min(0.9, 0.42 / most);
 }
 /** What hangs on a wall has its middle at the height of the hook. */
-const liftOf = (reward: Reward): number => (reward.type === 'thing' && furniture.art!.things[reward.id].at[1] > 0.6 ? 0.3 : 0);
+const liftOf = (reward: Reward): number => (reward.type === 'thing' && HOUSE[reward.id].at[1] > 0.6 ? 0.3 : 0);
 
 interface Gift {
   model: Model | null;
@@ -63,6 +63,8 @@ interface Gift {
 export interface Gifts {
   /** Call it when the theme changes: everything is painted again. */
   retone(tones: Tones): void;
+  /** Everything is made again: a world has come, with its things. */
+  forget(): void;
   /** The reward of a step of the path, on the origin of the group. Dark until the step is reached. */
   draw3d(r3: Renderer3D, step: number, open: boolean, turn: number, clock: number): void;
   draw(r: Renderer, step: number, open: boolean, x: number, y: number, cube: number, clock: number): void;
@@ -94,13 +96,15 @@ export function createGifts(look: Look): Gifts {
       tones = next;
       gifts.length = 0;
     },
+    forget() {
+      gifts.length = 0;
+    },
     draw3d(r3, step, open, turn, clock) {
       const { reward } = PATH[step];
       if (reward.type === 'trail') {
         drawWake(r3, reward.id, 0.55, clock, open ? null : tones.shade);
         return;
       }
-      if (reward.type === 'thing' && !furniture.art) return;
       const { model, rig, size, lift } = find(step, open, false);
       r3.push();
       r3.translate(0, lift, 0);
@@ -113,7 +117,7 @@ export function createGifts(look: Look): Gifts {
     draw(r, step, open, x, y, cube, clock) {
       const { reward } = PATH[step];
       if (reward.type === 'trail') drawFlatWake(r, reward.id, x, y, cube * 7, clock, open ? null : tones.shade);
-      else if (reward.type !== 'thing' || furniture.art) drawSprite(r, find(step, open, true).picture!, x, y, cube);
+      else drawSprite(r, find(step, open, true).picture!, x, y, cube);
     },
   };
 }

@@ -6,13 +6,12 @@ import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { HERO_AREA } from './fullRound';
-import module from './index';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { createWorld, ensureRows } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
-import { openWorlds } from './testing';
+import { module, openWorlds } from './testing';
 import { createView3D, sightAt } from './view3d';
 import { WORLDS, worldOf } from './worlds';
 

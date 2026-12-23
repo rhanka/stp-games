@@ -6,7 +6,6 @@ import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { tied, worded } from '../../core/words';
 import { GIANT_ROUND, LONGEST_WAIT, ROUNDS } from './fullRound';
-import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
 import {
@@ -15,7 +14,7 @@ import {
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
-import { openWorlds } from './testing';
+import { module, openWorlds } from './testing';
 import { worldOf as dataOf, WORLDS } from './worlds';
 import { energyOf } from '../../shell/catalogue/organise';
 

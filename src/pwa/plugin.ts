@@ -110,7 +110,9 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
         logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), findStories(bundle as unknown as Bundle), findPainter(bundle as unknown as Bundle), rest)}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
-        await writeServiceWorker(this.fs, template, dir, packs, later);
+        // What a small game shows later is kept from the start, also when it is what its parts are made of.
+        const small = games.filter(({ weight }) => weight !== 'large').map(({ id }) => id);
+        await writeServiceWorker(this.fs, template, dir, packs, [...later, ...[...findLaters(bundle as unknown as Bundle, small).values()].flat()]);
       },
     },
   };
