@@ -26,62 +26,61 @@ beforeEach(() => progress.erase());
 const soft = ({ batches }: RecordingRenderer3D) =>
   batches.filter(({ shape, count }) => count > 0 && ['bevelBox', 'roundedBox', 'sphere', 'cone'].includes(shape)).map(({ shape }) => shape);
 
+/** One test for each look and each world: all of them in one would be longer with each new world. */
+const PLACES = LOOKS.flatMap((look) => WORLDS.map((data) => [look, data.id, data] as const));
+
 describe('the triangle budget', () => {
-  it.each(LOOKS)('holds 400 rows away, veiled chapters included: %s', (look) => {
+  it.each(PLACES)('holds 400 rows away, veiled chapters included: %s, %s', (look, _, data) => {
     let veiled = 0;
-    for (const data of WORLDS) {
-      for (let seed = 1; seed <= 4; seed++) {
-        const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
-        ensureRows(world, 430);
-        const stage = createStage(world, () => 'herisson', () => 'bulles');
-        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
-        const r3 = createRecordingRenderer3D(meta.view);
-        for (let row = 5; row < 400; row += 5) {
-          world.hog.row = row;
-          world.time = row * 1.7;
-          for (let i = 0; i < 40; i++) {
-            stage.update(0.1);
-            view.follow(0.1);
-          }
-          if (stage.veil > 0.99) veiled++;
-          const { triangles, drawCalls } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
-          expect(triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(COURSE[look]);
-          expect(drawCalls).toBeLessThan(200);
-          if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} row ${row}`).toEqual([]);
+    for (let seed = 1; seed <= 4; seed++) {
+      const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
+      ensureRows(world, 430);
+      const stage = createStage(world, () => 'herisson', () => 'bulles');
+      const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      for (let row = 5; row < 400; row += 5) {
+        world.hog.row = row;
+        world.time = row * 1.7;
+        for (let i = 0; i < 40; i++) {
+          stage.update(0.1);
+          view.follow(0.1);
         }
+        if (stage.veil > 0.99) veiled++;
+        const { triangles, drawCalls } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
+        expect(triangles, `${data.id} ${seed} row ${row}`).toBeLessThan(COURSE[look]);
+        expect(drawCalls).toBeLessThan(200);
+        if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} row ${row}`).toEqual([]);
       }
     }
-    expect(veiled).toBeGreaterThan(20);
+    expect(veiled).toBeGreaterThan(5);
   });
 
-  it.each(LOOKS)('holds under a kite, from the hop to the landing: %s', (look) => {
+  it.each(PLACES)('holds under a kite, from the hop to the landing: %s, %s', (look, _, data) => {
     let landings = 0;
-    for (const data of WORLDS) {
-      for (let seed = 1; seed <= 4; seed++) {
-        const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
-        ensureRows(world, 60);
-        const stage = createStage(world, () => 'herisson', () => 'bulles');
-        const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
-        const r3 = createRecordingRenderer3D(meta.view);
-        const at = world.rows.findIndex((row) => row.kind === 'meadow' && row.gift?.kind === 'kite');
-        const row = world.rows[at];
-        if (row?.kind !== 'meadow' || !row.gift) throw new Error(`${data.id} ${seed}: no kite`);
-        // The hero comes from the side, over a cell made free.
-        world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
-        world.hog.row = world.best = at;
-        world.hog.x = row.gift.column === 0 ? 1 : row.gift.column - 1;
-        for (let i = 0; i < 40; i++) view.follow(0.1);
-        requestHop(world, row.gift.column === 0 ? 'left' : 'right');
-        for (let i = 0; i < 60 || world.flight; i++) {
-          stepWorld(world, STEP);
-          stage.update(STEP);
-          view.follow(STEP);
-          if (i % 10 !== 0) continue;
-          if (world.flight?.landing) landings++;
-          const { triangles } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
-          expect(triangles, `${data.id} ${seed} step ${i}`).toBeLessThan(COURSE[look]);
-          if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} step ${i}`).toEqual([]);
-        }
+    for (let seed = 1; seed <= 4; seed++) {
+      const world = createWorld(createRandom(seed), seed % 2 ? 'calme' : 'vif', data.course);
+      ensureRows(world, 60);
+      const stage = createStage(world, () => 'herisson', () => 'bulles');
+      const view = createView3D(world, { data, look, hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0 });
+      const r3 = createRecordingRenderer3D(meta.view);
+      const at = world.rows.findIndex((row) => row.kind === 'meadow' && row.gift?.kind === 'kite');
+      const row = world.rows[at];
+      if (row?.kind !== 'meadow' || !row.gift) throw new Error(`${data.id} ${seed}: no kite`);
+      // The hero comes from the side, over a cell made free.
+      world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
+      world.hog.row = world.best = at;
+      world.hog.x = row.gift.column === 0 ? 1 : row.gift.column - 1;
+      for (let i = 0; i < 40; i++) view.follow(0.1);
+      requestHop(world, row.gift.column === 0 ? 'left' : 'right');
+      for (let i = 0; i < 60 || world.flight; i++) {
+        stepWorld(world, STEP);
+        stage.update(STEP);
+        view.follow(STEP);
+        if (i % 10 !== 0) continue;
+        if (world.flight?.landing) landings++;
+        const { triangles } = r3.record({ render3d: view.draw } as unknown as GameInstance).stats();
+        expect(triangles, `${data.id} ${seed} step ${i}`).toBeLessThan(COURSE[look]);
+        if (look === 'pixels') expect(soft(r3), `${data.id} ${seed} step ${i}`).toEqual([]);
       }
     }
     expect(landings).toBeGreaterThan(20);
