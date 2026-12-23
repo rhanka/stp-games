@@ -1,5 +1,5 @@
 /** Plays a scenario: pure functions, without a page, a renderer, a clock of its own or chance. */
-import { isTimed, priceOf, rankOf, type Result } from './clock';
+import { clockOf, isTimed, rankOf, type Result } from './clock';
 import type { Answer, Condition, Fact, Paragraph, Question, Quest, Rule, Scenario, Scene, Step, Text } from './format';
 
 export interface Play {
@@ -105,9 +105,12 @@ export const told = (play: Play, person: string): Paragraph | null =>
 
 const isRoam = (play: Play) => indexOf(play.scenario).roams.has(sceneOf(play).chapter);
 
-/** The places where the player can go, the current one included. */
+/** Fills the page: left by its own step only. */
+const isPage = ({ scenario }: Play, id: string) => scenario.play?.page?.includes(id) ?? false;
+/** The places where the player can go, the current one included. None from a place that fills the page, and never back to it. */
 export const places = (play: Play): readonly Scene[] =>
-  (isRoam(play) ? play.scenario.scenes.filter(({ chapter, needs }) => chapter === sceneOf(play).chapter && holds(needs, truths(play))) : []);
+  (isRoam(play) && !isPage(play, play.at) ? play.scenario.scenes.filter(({ id, chapter, needs, steps }) => chapter === sceneOf(play).chapter && holds(needs, truths(play))
+    && !(isPage(play, id) && steps?.some((step) => step.to && truths(play).has(step.id)))) : []);
 
 /** Another answer of the same choice closes this one. */
 const isAnswered = (play: Play, { id, choice }: Step) =>
@@ -152,27 +155,34 @@ export const isRight = (ask: Question, answer: Answer): boolean =>
 // 4. The time
 
 export const paidHints = ({ scenario, rungs }: Play): number =>
-  Object.values(rungs).reduce((sum, count) => sum + priceOf(scenario).hints.slice(0, count).filter((price) => price > 0).length, 0);
+  Object.values(rungs).reduce((sum, count) => sum + clockOf(scenario).hint.slice(0, count).filter((price) => price > 0).length, 0);
 
-/** In minutes. A repeated mistake is one mistake. */
+/** In minutes. A repeated mistake is one mistake, and a step never costs more than its `most`. */
 export function penalties({ scenario, rungs, faults, timed }: Play): number {
   if (!timed) return 0;
-  const price = priceOf(scenario);
-  return faults.reduce((sum, fault) => sum + (fault.startsWith('+') ? price.mismatch : price.wrong), 0)
-    + Object.values(rungs).reduce((sum, count) => sum + price.hints.slice(0, count).reduce((a, b) => a + b, 0), 0);
+  const { penalty, hint, most = Infinity } = clockOf(scenario);
+  const costs = new Map<string, number>();
+  const add = (step: string, minutes: number) => costs.set(step, (costs.get(step) ?? 0) + minutes);
+  for (const fault of faults) {
+    const [step, kind] = fault.split(':');
+    add(step, penalty[kind as keyof typeof penalty] ?? 0);
+  }
+  for (const [step, count] of Object.entries(rungs)) add(step, hint.slice(0, count).reduce((a, b) => a + b, 0));
+  return [...costs.values()].reduce((sum, cost) => sum + Math.min(most, cost), 0);
 }
 /** Seconds left, below zero once the length announced has passed: the round goes on. */
-export const timeLeft = (play: Play): number => play.scenario.minutes * 60 - play.seconds - penalties(play) * 60;
+export const timeLeft = (play: Play): number => clockOf(play.scenario).minutes * 60 - play.seconds - penalties(play) * 60;
 
-/** The clock runs until the ending. */
-export const wait = (play: Play, seconds: number): Play => (sceneOf(play).ending ? play : { ...play, seconds: play.seconds + seconds });
+/** The clock runs until the ending, except where the scenario stops it. */
+export const wait = (play: Play, seconds: number): Play =>
+  (sceneOf(play).ending || clockOf(play.scenario).stops?.includes(`scene:${play.at}`) ? play : { ...play, seconds: play.seconds + seconds });
 
 export function resultOf(play: Play): Result {
   const cost = penalties(play);
   const hints = Object.values(play.rungs).reduce((sum, count) => sum + count, 0);
   return {
     seconds: Math.round(play.seconds), penalties: cost, hints,
-    rank: play.timed ? rankOf(play.seconds + cost * 60, play.scenario.minutes, paidHints(play)) : null,
+    rank: play.timed ? rankOf(play.seconds + cost * 60, clockOf(play.scenario).minutes, paidHints(play)) : null,
   };
 }
 
@@ -225,7 +235,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
     if (step) return finish(step);
     // A part of the right things is no mistake.
     if (joins(play).some(({ uses }) => things.every((id) => uses!.includes(id)))) return nothing();
-    return wrong(`+${[...things].sort().join('+')}`, joins(play).find(({ uses }) => uses!.some((id) => things.includes(id)))?.wrong);
+    return wrong(`bag:pair:${[...things].sort().join('+')}`, joins(play).find(({ uses }) => uses!.some((id) => things.includes(id)))?.wrong);
   }
 
   const offer = offers(play).find(({ step }) => step.id === action.step) ?? joins(play).filter(({ id }) => id === action.step).map((step): Offer => ({ step, state: 'open' }))[0];
@@ -242,7 +252,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
   if (action.type === 'bring') {
     if (!step.uses || !action.things.length || !action.things.every((id) => known(play, 'thing').includes(id))) return nothing();
     if (!step.uses.every((id) => action.things.includes(id)) && action.things.every((id) => step.uses!.includes(id))) return nothing(step.wrong);
-    return same(step.uses, action.things) ? finish(step) : wrong(`${step.id}:${[...action.things].sort().join('+')}`, step.wrong);
+    return same(step.uses, action.things) ? finish(step) : wrong(`${step.id}:object:${[...action.things].sort().join('+')}`, step.wrong);
   }
   const { ask } = step;
   if (!ask || !ask.slots.every((slot) => optionsOf(play, ask, slot).includes(action.answer[slot.id]))) return nothing();
@@ -250,7 +260,9 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
   if (isRight(ask, action.answer)) return finish(step);
   // The first clue that this answer contradicts, among those that the player has.
   const rule = ask.rules?.find((one) => holds(one.clues, truths(play)) && broken(ask, one, action.answer));
-  return wrong(`${step.id}:${ask.slots.map(({ id }) => action.answer[id]).join(',')}`, rule?.text ?? step.wrong);
+  // Nobody pays for a puzzle with a part missing. The page says that one is.
+  if (!ready(play, step)) return answer(play, 'wrong', says(rule?.text ?? step.wrong));
+  return wrong(`${step.id}:answer:${ask.slots.map(({ id }) => action.answer[id]).join(',')}`, rule?.text ?? step.wrong);
 }
 
 // 6. To save
@@ -288,6 +300,6 @@ export function fromPosition(scenario: Scenario, text: string): Play {
     rungs: Object.fromEntries(rungs),
     role: scenario.roles?.some(({ id }) => id === data.role) ? (data.role as string) : null,
     seconds: typeof data.seconds === 'number' && data.seconds > 0 ? data.seconds : 0,
-    faults: [...new Set(strings(data.faults))],
+    faults: [...new Set(strings(data.faults))].filter((fault) => /^[a-z0-9-]+:(answer|object|pair):/.test(fault)),
   };
 }

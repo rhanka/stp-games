@@ -6,9 +6,13 @@
 | --- | --- |
 | `format.ts` | the types of a scenario |
 | `rules.ts` | what is true, what can be done, one action, the saved position |
+| `moves.ts` | from the gestures of a scenario to those of the page |
 | `clock.ts` | the price of a mistake, the ranks, the result |
 | `check.ts` | the proof that a scenario can be finished, and that its length is the one announced |
 | `texts.ts` | the sentences of the engine, in both languages |
+| `game.ts` | `narrativeGame`: a scenario and its pictures become a game |
+| `Panel.tsx`, `narrative.css` | the texts and the controls, over the picture or under it |
+| `picture.ts`, `paint.ts` | what a title draws, and shared tools: skies, water, planks, lights |
 
 The kind `adventure` is in the format and in the proof of the scenario. Its rooms and the proof of its walk are not written yet.
 
@@ -43,8 +47,7 @@ interface Scenario {
   title: Text;
   goal: Text;                    // one sentence that stays on screen
   age: number;                   // from this age
-  minutes: number;               // the length announced, 15 to 90 with a clock: the clock counts down from it
-  clock?: { start: 'on' | 'off'; wrong: number; mismatch: number; hints: [number, number, number] }; // prices in minutes: see "The clock"
+  minutes: number;               // the length announced
   players: 1 | '1-2';
   credit?: Text;                 // for an adaptation: the source text, its author and why it may be used
   roles?: { id: string; name: Text; text: Text }[];
@@ -55,6 +58,7 @@ interface Scenario {
   facts: Record<string, Fact>;
   bag?: Step[];                  // steps done inside the bag: put two objects together
   scenes: Scene[];
+  play?: Staging;                // clock, gestures, break: see "The part play"
 }
 
 interface Fact {
@@ -93,7 +97,6 @@ interface Step {
   choice?: string;               // the steps with this name are answers to one question: doing one hides the others
   uses?: string[];               // things to bring from the bag; two or more for a step of the bag. With `with`: a present, not a puzzle
   ask?: Question;
-  gesture?: Gesture;             // what the hand does before the step counts: see "Gestures"
   reply?: Paragraph[];           // told once it is done; by default, the texts of what it gives
   gives?: string[];              // facts
   to?: string;                   // goes to this scene, and does not come back
@@ -176,20 +179,41 @@ A step of the first escape game, with its question (shortened):
 A lock takes several slots, options of its own for each slot, and other right answers in `also`. An option that is a fact is offered only once the player
 knows it, so the list of options never tells what remains to be found.
 
-### Gestures
+### The part `play`
 
-A step without a question can ask for a gesture. The step counts at the end of it. A gesture has no price and hides nothing that is needed, so
-the proof does not depend on it. Each one is played with a finger, and with the keyboard.
+What the screen adds to the texts. The proof of the way does not depend on it.
 
-| Kind | The player | Data |
+```ts
+interface Staging {
+  format: 1;
+  clock?: {
+    start: 'countdown' | 'none';  // the first choice on the page of the game; the other one stays beside it
+    minutes: number;
+    stops?: string[];             // `scene:<id>`: time does not count there
+    penalty: { answer: number; object: number; pair: number };
+    hint: [number, number, number];
+    most?: number;                // of one step, hints included
+    end?: { inTime: Text; over: Text }; // one sentence for the end, instead of a rank
+  };
+  page?: string[];                // places left by their own step only, and not entered again
+  rest?: { scene: string; text: Text }; // a good moment for a break
+  moves?: Record<string, Move>;   // what the hand does, by step
+}
+```
+
+A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and `hears` are notes for the people who draw and build: the build drops them.
+
+| `kind` | Played by the page today | With |
 | --- | --- | --- |
-| `look` | looks closer at a picture on the whole sheet | `picture`, `alt` |
-| `turn` | turns a wheel, a crank or a key | `turns`, 1 to 6 |
-| `search` | moves a light over a dark picture until each thing has been seen | `picture`, `alt`, `finds`: `x` and `y` from 0 to 100, and a name |
-| `listen` | listens to a sequence, which is also shown | `notes`: `long`, `short`, `rest` |
+| `combine` | one thing of the bag, then another, or a place of the picture | the step itself |
+| `set` | a wheel, a crank or a key turned with the finger | `right: { turns }`, 1 to 6 |
+| `set` and `code` with `right: 'answer'` | the slots of the question: see "Six looks" | the step itself |
+| `look` | a picture on the whole sheet | `picture`, `alt` |
+| `move` | a light over a dark picture, until each thing has been seen | `picture`, `alt`, `finds`: `x` and `y` from 0 to 100, and a name |
+| `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `rest` |
 
-A step with `uses` can only have a `turn`: the thing is fitted, then the mechanism is turned. Putting two things together is a step of the `bag`: the page never lists
-these steps, the player finds them by touching one thing, then another.
+A move without these members is played with the plain control: one button. So a scenario can name a gesture that is not drawn yet. Each gesture works with a finger and with the
+keyboard, and has no price. After a thing is brought, only a mechanism to turn.
 
 ## The clock
 
@@ -197,15 +221,16 @@ The owner decided it on 23 December 2026: an escape game lasts from 15 to 90 min
 `investigation`. A story has no clock.
 
 - The player chooses on the page of the game: with the clock, whose length is written on the choice, or without. `clock.start` gives the first choice. From
-  age 13 it is `on`.
-- The clock counts down from `minutes`. It stops with the round: pause, hidden page, closed page. At zero **nothing is lost**: it counts up, and the time over counts in the result.
-- A mistake costs `wrong` minutes, two things that do not go together `mismatch`, and each rung of a hint its own price in `hints`; the first one is usually free. A price is
+  age 13 it is `countdown`.
+- The clock counts down from `clock.minutes`. It stops with the round: pause, hidden page, closed page. At zero **nothing is lost**: it counts up, and the time over counts in the result.
+- `penalty` has the price of a wrong answer, of a thing that does not fit a step, and of two things that do not go together; `hint` that of each rung, the first one usually free. A step
+  never costs more than `most`: one bad puzzle does not ruin an evening. A price is
   written before the player pays it, and the minutes are shown when they are added.
-- **The same mistake counts once.** A touch that tries nothing, a locked step and a part of the right things cost nothing.
+- **The same mistake counts once.** A touch that tries nothing, a locked step, a part of the right things and an answer while a clue is missing cost nothing.
 - At the end: time, penalties, hints and a rank. Comet: within 60 % of the length, without a paid hint. Compass: within the length. Lantern: within one and a half
-  times. Anchor: everybody else who finished. The best result stays on the device.
+  times. Anchor: everybody else who finished. A scenario with `clock.end` says its own sentence instead. The best result stays on the device.
 - Without the clock, the game is the same and nothing costs anything.
-- Without `clock`, a scenario has the prices of its age: 1, 1 and 0-1-2 minutes below 13, 2, 1 and 0-2-4 from 13. A title of the site gives its own.
+- Without `play.clock`, a scenario has the prices of its age: an answer costs 1 minute, the hints 0-1-2, a step 4 at most below 13; 2, 0-1-3 and 8 from 13. A title of the site gives its own.
 
 **The length is proven too.** `check` measures the shortest way, with only the steps that the ending needs, and a slow and normal one: everything is read and done, with one
 mistake for two puzzles. Both must fit the length announced, and the slow one must fill at least half of it. The reading speeds are design values: no player has been timed.
@@ -279,16 +304,21 @@ The scenario never holds a coordinate, a colour or a file name. It holds keys.
 | --- | --- | --- |
 | **Text** | in the scenario, shown by the page as real text: it can be enlarged, selected and read by a screen reader | the check refuses it |
 | **Picture**, 2D | `pictures.ts` of the title: a function per key, drawn with the shared renderer. It asks which facts are true, so a mended thing looks mended | the page shows its text only |
-| **Spots** | the same entry gives the touch area of each step, at least 44 CSS px. For 3D, it is projected | the steps are buttons under the picture: **they always are**, so nobody hunts for pixels |
-| **Sound** | `sound` on a clue. `sounds.ts` of the title computes it, as `src/audio/` does: no file | the text of the clue, which is mandatory |
+| **Spots** | the same entry gives the touch area of each step, in units of a view of 360 x 240, inside `SAFE`. On a wide screen the button of the step is there, with its name; on an upright one the buttons are under the picture | the step is a button beside the others |
+| **Icon** | `icons` of the title: the path of a 24 x 24 drawing, for a thing or an option | its name only |
+| **Sound** | `sound` on a clue is in the format. The page does not play it yet; the gestures use the effects of the shell | the text of the clue, which is mandatory |
 
 ```ts
 interface Picture {
   draw(r: Renderer, see: Seen): void;
-  spots?: Record<string, Area>;                  // by step, in reading order
+  spots?: Record<string, Rect>;                  // by step, in reading order
 }
-interface Seen { has(id: string): boolean; time: number; focus: string | null }
+interface Seen { has(id: string): boolean; time: number } // seconds since the scene opened; 60 with reduced motion
 ```
+
+**A title** is a directory of `src/games/`: `scenario.json`, `pictures.ts`, and an `index.ts` that calls `narrativeGame`. The line `import scenario from './scenario.json' with { type: 'json' };`
+is read by the build: the page then loads the story in one language, before the code of the game (`src/shell/build/stories.ts`, `src/shell/games.ts`). Both languages are kept offline and count in
+the weight of the game.
 
 **Languages.** The state holds ids, never a sentence, so a saved position is resumed in either language.
 

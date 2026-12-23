@@ -100,7 +100,8 @@ describe('the clock', () => {
 
   it('counts one mistake once, says its price at once, and another one again', () => {
     const cellar = run(bag(), { type: 'join', things: ['fer', 'manche'] }, go('cour'), { type: 'bring', step: 'porte', things: ['levier'] }, go('cave'));
-    const first = act(cellar, code('1', '1'));
+    expect(act(cellar, code('1', '1')).reply, 'a clue is missing').toMatchObject({ kind: 'wrong', penalty: 0 });
+    const first = act(run(cellar, touch('ecouter'), go('cour'), touch('mur'), go('cave')), code('1', '1'));
     expect(first.reply.penalty).toBe(2);
     const again = act(first.play, code('1', '1'));
     expect(again.reply).toMatchObject({ kind: 'wrong', penalty: 0 });
@@ -110,7 +111,7 @@ describe('the clock', () => {
   it('charges a thing that does not fit, and nothing for an empty hand', () => {
     const play = run(bag(), go('cour'));
     expect(act(play, touch('porte')).reply).toMatchObject({ kind: 'nothing', penalty: 0 });
-    expect(act(play, { type: 'bring', step: 'porte', things: ['fer'] }).reply).toMatchObject({ kind: 'wrong', penalty: 2 });
+    expect(act(play, { type: 'bring', step: 'porte', things: ['fer'] }).reply).toMatchObject({ kind: 'wrong', penalty: 1 });
   });
 
   it('charges the hints, rung by rung', () => {

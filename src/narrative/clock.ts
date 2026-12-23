@@ -1,10 +1,11 @@
 /** The time of a round, what costs minutes, and the rank at its end. Nothing here can stop a round. */
 import type { Clock, Scenario } from './format';
 
-const YOUNG: Clock = { start: 'on', wrong: 1, mismatch: 1, hints: [0, 1, 2] };
-const OLDER: Clock = { start: 'on', wrong: 2, mismatch: 1, hints: [0, 2, 4] };
+const YOUNG = { start: 'countdown', penalty: { answer: 1, object: 1, pair: 1 }, hint: [0, 1, 2], most: 4 } as const;
+const OLDER = { start: 'countdown', penalty: { answer: 2, object: 1, pair: 1 }, hint: [0, 1, 3], most: 8 } as const;
 
-export const priceOf = ({ clock, age }: Pick<Scenario, 'clock' | 'age'>): Clock => clock ?? (age >= 13 ? OLDER : YOUNG);
+/** That of the scenario, or the one of its age. */
+export const clockOf = ({ play, age, minutes }: Pick<Scenario, 'play' | 'age' | 'minutes'>): Clock => play?.clock ?? { ...(age >= 13 ? OLDER : YOUNG), minutes };
 
 /** A story or an adventure is never timed. */
 export const isTimed = ({ kind }: Pick<Scenario, 'kind'>): boolean => kind === 'escape' || kind === 'investigation';

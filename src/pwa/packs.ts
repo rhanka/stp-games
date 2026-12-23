@@ -103,7 +103,9 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
   const lists = new Map(games.map(({ id }) => {
     const start = startOf(bundle, `${id}/index`);
     if (!start || core.has(start)) throw new Error(`The game ${id} has no file of its own in the build`);
-    return [id, [...reach(bundle, [start], true, core)]];
+    // The page loads the story before the game: src/shell/games.ts. Both languages are kept.
+    const stories = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}`));
+    return [id, [...reach(bundle, [...stories, start], true, core)]];
   }));
   const firsts = new Set(games.map(({ id, parts }) => `${id}/${parts?.first}`));
   for (const [name, files] of findParts(bundle, games)) {

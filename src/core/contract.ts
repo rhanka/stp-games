@@ -1,4 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals';
+import type { ComponentType } from 'preact';
 import type { Renderer } from '../gl/types';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
@@ -78,7 +79,8 @@ export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
-  prepared?: string;                // tutorial only: position to start from
+  prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
+  progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
 }
@@ -97,6 +99,9 @@ export interface GameView {
 
 /** The step of a round, all the time on screen: "Le fortin", 26 characters at most, and "2/4". A new object only when one of them changes. */
 export interface Chapter { readonly name: string; readonly count: string }
+
+/** `act` runs what a control of the panel does, as an input of the game: only during the round. */
+export interface PanelProps { act(run: () => void): void }
 
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
@@ -117,6 +122,9 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep. The shell keeps the latest one on the device
+  progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most. The shell keeps it until the player erases it
+  panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
   dispose(): void;
 }
 
@@ -130,6 +138,7 @@ export interface CoverRound {
 export interface GameCover {
   seed?: number;
   options?: Readonly<Record<string, string>>; // others keep their default
+  prepared?: string;                // position shown, given to `create` as `ctx.prepared`. `play` starts from there
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
 }
@@ -144,4 +153,6 @@ export interface GameModule {
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
+  /** What the page of the game says of the progress that the device keeps: one sentence, or '' for nothing. */
+  kept?(progress: string): string;
 }

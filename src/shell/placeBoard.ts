@@ -88,6 +88,19 @@ export function placeBoard(stage: Size, view: Size, row: Size | null = null, col
   }
 }
 
+/** Of the height of the view, what a wide screen may leave out above and below: the bar and the texts are there. */
+const SEEN = 0.8;
+
+/**
+ * For a game with a panel: the picture fills the stage, and its middle always shows. On a very wide screen, the drawing goes on at its sides.
+ * The game writes nothing over it: the band of the message is under the box.
+ */
+export function placeForPanel(stage: Size, view: Size): Placed {
+  const scale = Math.min(Math.max(stage.width / view.width, stage.height / view.height), stage.height / (view.height * SEEN));
+  const top = (stage.height - view.height * scale) / 2;
+  return { scale, left: (stage.width - view.width * scale) / 2, top, controls: null, message: { top: top + view.height * scale, height: TOAST } };
+}
+
 /**
  * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
  * `edge` more on each side. Nothing of the page lies under a thumb nor over the near half of the game: the button of the view is in the corner

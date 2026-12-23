@@ -7,6 +7,7 @@ import { gameCatalogue } from './src/shell/build/plugin.ts';
 import { shellLanguages } from './src/shell/build/languages.ts';
 import { leanShaders } from './src/shell/build/shaders.ts';
 import { leanSheets } from './src/shell/build/sheets.ts';
+import { stories } from './src/shell/build/stories.ts';
 import { usedVariables } from './src/shell/build/variables.ts';
 
 /** Commit and time of the commit, never the present time: the same commit gives the same build. */
@@ -25,7 +26,7 @@ const catalogue = gameCatalogue();
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0, // the security policy refuses data: addresses

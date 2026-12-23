@@ -59,7 +59,7 @@ test(`the scenarios of the games pass, ${Object.keys(scenarios).length} today`, 
   for (const [file, scenario] of Object.entries(scenarios)) {
     const { errors, warnings, facts } = check(scenario);
     assert.deepEqual({ errors, warnings }, { errors: [], warnings: [] }, file);
-    if (scenario.kind === 'escape') assert.ok(scenario.clock && facts.time, `${file}: an escape game has a clock`);
+    if (scenario.kind === 'escape') assert.ok(scenario.play?.clock && facts.time, `${file}: an escape game has a clock`);
   }
 });
 

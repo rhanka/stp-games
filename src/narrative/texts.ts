@@ -1,4 +1,5 @@
 /** The sentences of the engine itself, in both languages, and the list of those of a scenario. */
+import type { Words } from '../core/words';
 import { language, type Translated } from '../core/i18n';
 import type { Paragraph, Scenario, Step, Text } from './format';
 import type { RankId } from './clock';
@@ -23,6 +24,14 @@ const fr = {
   penaltyTold: (count: number) => `Pénalité : ${minutes(count)}.`,
   // Mistakes
   mismatch: 'Ces deux-là ne vont pas ensemble.',
+  gotThing: 'Dans ton sac',
+  gotClue: 'Dans ton carnet',
+  things: 'Choses de ton sac',
+  spots: 'Ce que tu vois',
+  done: 'fait',
+  locked: 'fermé',
+  answer: 'Ta réponse',
+  choose: 'À choisir',
   almost: 'Il manque encore quelque chose.',
   noUse: 'Rien à faire avec ça ici.',
   already: 'Tu l’as déjà fait.',
@@ -35,9 +44,11 @@ const fr = {
   more: 'Suivant',
   less: 'Précédent',
   costs: (count: number) => `Une erreur coûte ${minutes(count)}.`,
+  freeTry: 'Un essai est gratuit pour l’instant.',
   erase: 'Effacer',
   stroke: (count: number, all: number) => `Coup ${count} sur ${all}`,
   // Gestures
+  turnText: 'Tourne le mécanisme avec le doigt.',
   turnMore: 'Tourner',
   turned: (count: number, all: number) => `${count} sur ${all}`,
   found: (count: number, all: number) => `Trouvé : ${count} sur ${all}`,
@@ -63,7 +74,7 @@ const fr = {
   result: (time: string, cost: number, hints: number) => `Temps : ${time}. Pénalités : ${minutes(cost)}. Aides : ${hints}.`,
   calmResult: (hints: number) => `Partie sans chrono. Aides : ${hints}.`,
   rank: (name: string) => `Rang ${name}`,
-  best: 'Ton meilleur résultat',
+  best: (told: string) => `Ton meilleur résultat : ${told}`,
   ranks: { comet: 'Comète', compass: 'Boussole', lantern: 'Lanterne', anchor: 'Ancre' } as Record<RankId, string>,
   finished: 'Histoire terminée.',
   // The page of the game
@@ -73,7 +84,8 @@ const fr = {
     'Touche une chose de ton sac, puis une autre chose ou un endroit, pour les utiliser ensemble.',
     'Avec le chrono, une erreur et certaines aides coûtent des minutes. À zéro, la partie continue.',
     'Bloqué ? L’aide avance par étapes : ce qu’il faut, un coup de pouce, puis la solution.',
-  ] as readonly string[],
+    ['', 'Au clavier : les flèches vont d’un bouton à l’autre, Entrée le presse, Retour arrière ferme.'],
+  ] as readonly Words[],
 };
 
 export type EngineTexts = typeof fr;
@@ -94,6 +106,14 @@ const en: EngineTexts = {
   penalty: (count) => `+ ${minutes(count)}`,
   penaltyTold: (count) => `Penalty: ${minutes(count)}.`,
   mismatch: 'These two do not go together.',
+  gotThing: 'In your bag',
+  gotClue: 'In your notebook',
+  things: 'Things in your bag',
+  spots: 'What you see',
+  done: 'done',
+  locked: 'locked',
+  answer: 'Your answer',
+  choose: 'To choose',
   almost: 'Something is still missing.',
   noUse: 'Nothing to do with that here.',
   already: 'You have already done it.',
@@ -105,8 +125,10 @@ const en: EngineTexts = {
   more: 'Next',
   less: 'Previous',
   costs: (count) => `A mistake costs ${minutes(count)}.`,
+  freeTry: 'A try is free for now.',
   erase: 'Erase',
   stroke: (count, all) => `Stroke ${count} of ${all}`,
+  turnText: 'Turn the mechanism with your finger.',
   turnMore: 'Turn',
   turned: (count, all) => `${count} of ${all}`,
   found: (count, all) => `Found: ${count} of ${all}`,
@@ -129,7 +151,7 @@ const en: EngineTexts = {
   result: (time, cost, hints) => `Time: ${time}. Penalties: ${minutes(cost)}. Hints: ${hints}.`,
   calmResult: (hints) => `Played without the clock. Hints: ${hints}.`,
   rank: (name) => `${name} rank`,
-  best: 'Your best result',
+  best: (told) => `Your best result: ${told}`,
   ranks: { comet: 'Comet', compass: 'Compass', lantern: 'Lantern', anchor: 'Anchor' },
   finished: 'The story is over.',
   length: (count, age) => `About ${minutes(count)}, from age ${age}.`,
@@ -138,6 +160,7 @@ const en: EngineTexts = {
     'Touch a thing in your bag, then another thing or a spot, to use them together.',
     'With the clock, a mistake and some hints cost minutes. At zero, the game goes on.',
     'Stuck? Hints come step by step: what you need, a nudge, then the solution.',
+    ['', 'With the keyboard: the arrows go from one button to the next, Enter presses it, Backspace closes.'],
   ],
 };
 
@@ -160,12 +183,7 @@ export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
     all(`${one.id}.reply`, one.reply);
     add(`${one.id}.wrong`, one.wrong);
     all(`${one.id}.hints`, one.hints);
-    const { gesture, ask } = one;
-    if (gesture) {
-      add(`${one.id}.gesture`, gesture.text);
-      if ('alt' in gesture) add(`${one.id}.gesture.alt`, gesture.alt);
-      if (gesture.kind === 'search') gesture.finds.forEach(({ name }, at) => add(`${one.id}.find.${at}`, name));
-    }
+    const { ask } = one;
     if (!ask) return;
     add(`${one.id}.ask`, ask.text);
     ask.slots?.forEach((slot) => add(`${one.id}.slot.${slot.id}`, slot.label));
@@ -193,6 +211,15 @@ export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
     all(`${scene.id}.hints`, scene.hints);
     Object.entries(scene.closed ?? {}).forEach(([door, text]) => add(`${scene.id}.closed.${door}`, text));
     scene.steps?.forEach(step);
+  }
+  const { rest, clock, moves } = scenario.play ?? {};
+  add('play.rest', rest?.text);
+  add('play.end.inTime', clock?.end?.inTime);
+  add('play.end.over', clock?.end?.over);
+  for (const [id, move] of Object.entries(moves ?? {})) {
+    add(`${id}.gesture`, move.text);
+    add(`${id}.gesture.alt`, move.alt);
+    move.finds?.forEach(({ name }, at) => add(`${id}.find.${at}`, name));
   }
   return found;
 }

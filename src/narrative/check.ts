@@ -3,8 +3,9 @@
  * the length announced is the real one. It reads the conditions with the functions that play them. docs/NARRATIVE.md gives the reasoning.
  */
 import { LANGUAGES } from '../core/i18n';
-import { isTimed, priceOf } from './clock';
+import { clockOf, isTimed } from './clock';
 import type { Answer, Condition, Paragraph, Question, Rule, Scenario, Scene, Step } from './format';
+import { gestureOf, turnsOf } from './moves';
 import { broken, holds, isPuzzle, shownOf as shown } from './rules';
 import { textsOf } from './texts';
 
@@ -386,24 +387,33 @@ function checkStructure(scenario: Scenario, errors: string[]) {
       if (!step.wrong) errors.push(`${step.id}: a puzzle needs a reply to a wrong try`);
     }
     if (!step.to && !step.reply && !list(step.gives).some((id) => scenario.facts?.[id]?.text)) errors.push(`${step.id}: nothing is told once it is done`);
-    if (step.gesture) checkGesture(step, errors);
     if (step.ask) checkQuestion(step.id, step.ask, seen, errors);
   }
   for (const step of list(scenario.bag)) if (list(step.uses).length < 2) errors.push(`${step.id}: a step of the bag puts two things together`);
+  checkStaging(scenario, steps, seen, errors);
   return steps;
 }
 
-function checkGesture({ id, gesture, uses, ask }: Step, errors: string[]) {
-  if (!gesture) return;
-  if (!['look', 'turn', 'search', 'listen'].includes(gesture.kind)) errors.push(`${id}: unknown gesture`);
-  if (ask) errors.push(`${id}: a question has no gesture`);
-  if (gesture.kind === 'turn' && !(gesture.turns >= 1 && gesture.turns <= 6)) errors.push(`${id}: one to six turns`);
-  if (gesture.kind === 'listen' && !(gesture.notes.length >= 1 && gesture.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);
-  if (gesture.kind === 'search') {
-    if (!gesture.finds.length) errors.push(`${id}: nothing to find`);
-    if (gesture.finds.some(({ x, y }) => !(x >= 5 && x <= 95 && y >= 5 && y <= 95))) errors.push(`${id}: a thing to find is out of the picture`);
+function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step[], seen: ReadonlyMap<string, string>, errors: string[]) {
+  if (!play) return;
+  if (play.format !== 1) errors.push('play: format 1 is the only one');
+  for (const id of [...list(play.page), ...(play.rest ? [play.rest.scene] : [])]) if (seen.get(id) !== 'scene') errors.push(`play: "${id}" is not a scene`);
+  for (const id of list(play.page)) {
+    const scene = scenes.find((one) => one.id === id);
+    if (!scene?.steps?.some(({ to, needs }) => to && !needs)) errors.push(`${id}: a place that fills the page needs a step that leaves it, always open`);
+    if (!chapters.some((chapter) => chapter.id === scene?.chapter && chapter.roam)) errors.push(`${id}: only a place of a roam chapter fills the page`);
   }
-  if (uses && gesture.kind !== 'turn') errors.push(`${id}: after a thing is brought, only a mechanism to turn`);
+  for (const [id, move] of Object.entries(play.moves ?? {})) {
+    const step = steps.find((one) => one.id === id);
+    const turns = turnsOf(move);
+    if (!step) errors.push(`play: "${id}" is not a step`);
+    if (!['combine', 'set', 'code', 'look', 'move', 'listen'].includes(move.kind)) errors.push(`${id}: unknown kind of move`);
+    if (move.picture && !move.alt) errors.push(`${id}: a picture needs its words`);
+    if (turns !== null && !(turns >= 1 && turns <= 6)) errors.push(`${id}: one to six turns`);
+    if (move.notes && !(move.notes.length >= 1 && move.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);
+    if (move.finds && (!move.finds.length || move.finds.some(({ x, y }) => !(x >= 5 && x <= 95 && y >= 5 && y <= 95)))) errors.push(`${id}: a thing to find is missing or out of the picture`);
+    if (step?.uses && (move.picture || move.notes)) errors.push(`${id}: after a thing is brought, only a mechanism to turn`);
+  }
 }
 
 function checkQuestion(id: string, ask: Question, seen: ReadonlyMap<string, string>, errors: string[]): void {
@@ -489,7 +499,7 @@ function lengths(m: Model, start: Start) {
   const measure = (steps: readonly Step[], scenes: readonly Scene[], pace: typeof QUICK) => {
     const read = [
       ...scenes.flatMap(({ text }) => text),
-      ...steps.flatMap((step) => [step.label, ...(step.gesture ? [step.gesture.text] : []), ...(step.ask ? [step.ask.text] : []),
+      ...steps.flatMap((step) => [step.label, ...list([gestureOf(m.scenario, step)?.text].filter((text) => text !== undefined)), ...(step.ask ? [step.ask.text] : []),
         ...(step.reply ?? list(step.gives).flatMap((id) => m.facts[id].text ?? []))]),
     ];
     const count = Math.max(...LANGUAGES.map((language) => read.reduce((sum, text) => sum + words(text[language]), 0)));
@@ -500,17 +510,19 @@ function lengths(m: Model, start: Start) {
   const needed = all.filter(({ id }) => !spared.has(id));
   const ways = new Set([start.at, ...m.steps.filter(({ step }) => !spared.has(step.id)).flatMap(({ step, scene }) => [...(scene ? [scene.id] : []), ...(step.to ? [step.to] : [])])]);
   const quick = measure(needed, m.scenario.scenes.filter(({ id }) => ways.has(id)), QUICK);
-  const mistakes = Math.ceil(all.filter(isPuzzle).length / 2) * priceOf(m.scenario).wrong;
+  const mistakes = Math.ceil(all.filter(isPuzzle).length / 2) * clockOf(m.scenario).penalty.answer;
   return { needed: needed.length, quick: Math.round(quick * 10) / 10, slow: Math.round((measure(all, m.scenario.scenes, slow) + mistakes) * 10) / 10 };
 }
 
-function checkLength({ minutes, clock }: Scenario, { quick, slow }: NonNullable<Facts['time']>, errors: string[]) {
+function checkLength(scenario: Scenario, { quick, slow }: NonNullable<Facts['time']>, errors: string[]) {
+  const { minutes, penalty, hint, most } = clockOf(scenario);
   if (minutes < LENGTHS.least || minutes > LENGTHS.most) errors.push(`minutes: from ${LENGTHS.least} to ${LENGTHS.most} with a clock`);
   if (quick > minutes) errors.push(`minutes: the shortest way takes ${quick}, more than the ${minutes} announced`);
   if (slow > minutes) errors.push(`minutes: a slow way takes ${slow}, more than the ${minutes} announced`);
   if (slow < minutes * FILLED) errors.push(`minutes: a slow way takes ${slow}, less than half of the ${minutes} announced`);
-  const prices = clock ? [clock.wrong, clock.mismatch, ...clock.hints] : [];
-  if (prices.length !== 5 || prices.some((price) => !Number.isInteger(price) || price < 0)) errors.push('clock: a price is a whole number of minutes, with three for the hints');
+  const prices = [penalty.answer, penalty.object, penalty.pair, ...hint, ...(most === undefined ? [] : [most])];
+  if (hint.length !== 3 || prices.some((price) => !Number.isInteger(price) || price < 0)) errors.push('clock: a price is a whole number of minutes, with three for the hints');
+  if (most !== undefined && hint.reduce((sum, price) => sum + price, 0) > most) errors.push('clock: to ask for everything costs more than the most of a step');
 }
 
 export interface Facts {
@@ -636,7 +648,7 @@ export function check(scenario: Scenario): { errors: string[]; warnings: string[
   };
   if (isTimed(scenario)) {
     facts.time = lengths(m, start);
-    if (scenario.clock) checkLength(scenario, facts.time, errors);
+    if (scenario.play?.clock) checkLength(scenario, facts.time, errors);
   }
   if (scenario.kind === 'story') {
     const { count: ways_, short, long, loop } = paths(m, start);

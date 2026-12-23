@@ -18,11 +18,9 @@ export interface Scenario {
   title: Text;
   goal: Text;
   age: number;
-  /** Length announced to the player, and what the clock counts down from. */
+  /** Length announced to the player. */
   minutes: number;
   players: 1 | '1-2';
-  /** The minutes that a mistake or a hint costs. Without it, those of the age: `priceOf` in clock.ts. */
-  clock?: Clock;
   credit?: Text;
   roles?: Named[];
   people?: (Named & { says?: Paragraph[] })[];
@@ -32,17 +30,59 @@ export interface Scenario {
   facts: Record<string, Fact>;
   bag?: Step[];
   scenes: Scene[];
+  play?: Staging;
+}
+
+/** How the scenario is played: what the screen adds to its texts. */
+export interface Staging {
+  format: 1;
+  clock?: Clock;
+  /** Places that fill the page: the player leaves them by their own step only, and does not come back. */
+  page?: string[];
+  /** A good moment for a break, and what is said there. */
+  rest?: { scene: string; text: Text };
+  /** What the hand does, by step. */
+  moves?: Record<string, Move>;
 }
 
 export interface Clock {
-  /** Whether the clock is chosen when the page of the game opens. */
-  start: 'on' | 'off';
-  /** Minutes for a wrong answer, or a thing that does not fit a step. */
-  wrong: number;
-  /** Minutes for two things of the bag that do not go together. */
-  mismatch: number;
+  /** `none`: the page of the game opens on the mode without the clock. */
+  start: 'countdown' | 'none';
+  /** What the clock counts down from. */
+  minutes: number;
+  /** Where time does not count: `scene:<id>`. It never counts in a pause, on a hidden page and at the ending. */
+  stops?: readonly string[];
+  /** Minutes for a wrong answer, for a thing that does not fit a step, and for two things that do not go together. */
+  penalty: { readonly answer: number; readonly object: number; readonly pair: number };
   /** Minutes for each rung of a hint. */
-  hints: readonly [number, number, number];
+  hint: readonly [number, number, number];
+  /** The most that one step can cost, hints included. */
+  most?: number;
+  /** One sentence for the end, instead of a rank. */
+  end?: { readonly inTime: Text; readonly over: Text };
+}
+
+/**
+ * What the hand does before a step counts. `gesture`, `parts`, `right`, `sees` and `hears` can be notes for who builds; the page uses the
+ * members below them. A move without any of these is played with the plain control: the slots of the question, or one button.
+ */
+export interface Move {
+  kind: 'combine' | 'set' | 'code' | 'look' | 'move' | 'listen';
+  gesture?: string;
+  parts?: string[];
+  /** For `set`: `{ turns }`, one to six turns of a wheel, a crank or a key. */
+  right?: unknown;
+  sees?: string;
+  hears?: string;
+  /** Said during the gesture. */
+  text?: Text;
+  /** For `look` and `move`: what is seen closer. */
+  picture?: string;
+  alt?: Text;
+  /** For `move`: what the light must find in the picture. `x` and `y` go from 0 to 100. */
+  finds?: { x: number; y: number; name: Text }[];
+  /** For `listen`: the sequence, which is also shown. */
+  notes?: ('long' | 'short' | 'rest')[];
 }
 
 export interface Quest extends Named { readonly start?: Condition; readonly done: Condition }
@@ -87,8 +127,6 @@ export interface Step {
   choice?: string;
   uses?: string[];
   ask?: Question;
-  /** What the hand does before the step counts. It hides nothing that is needed and costs nothing: the proof does not depend on it. */
-  gesture?: Gesture;
   reply?: Paragraph[];
   gives?: string[];
   to?: string;
@@ -98,16 +136,6 @@ export interface Step {
 }
 
 export type Sign = 'leaf' | 'star' | 'boat' | 'key' | 'moon' | 'fish' | 'bell' | 'cloud';
-
-export type Gesture =
-  /** Look closer: a picture on the whole sheet. */
-  | { readonly kind: 'look'; readonly text: Text; readonly picture: string; readonly alt: Text }
-  /** Turn a wheel, a crank or a key, so many times. */
-  | { readonly kind: 'turn'; readonly text: Text; readonly turns: number }
-  /** Move a light, or a hand, over a picture until each hidden thing has been seen. `x` and `y` go from 0 to 100. */
-  | { readonly kind: 'search'; readonly text: Text; readonly picture: string; readonly alt: Text; readonly finds: readonly { readonly x: number; readonly y: number; readonly name: Text }[] }
-  /** Listen to a sequence, which is also shown. */
-  | { readonly kind: 'listen'; readonly text: Text; readonly notes: readonly ('long' | 'short' | 'rest')[] };
 
 export type Look = 'dials' | 'pick' | 'order' | 'beats' | 'sentence' | 'plan';
 

@@ -13,7 +13,6 @@ export const SAMPLE: Scenario = {
   age: 9,
   minutes: 15,
   players: '1-2',
-  clock: { start: 'on', wrong: 2, mismatch: 1, hints: [0, 1, 3] },
   roles: [
     { id: 'guet', name: t('Le guet', 'The watch'), text: t('Tu regardes.', 'You look.') },
     { id: 'main', name: t('La main', 'The hand'), text: t('Tu fais.', 'You do.') },
@@ -43,12 +42,10 @@ export const SAMPLE: Scenario = {
       text: [{ ...t('La porte est fermée.', 'The door is shut.'), unless: ['porte'] }, { ...t('La porte est ouverte.', 'The door is open.'), when: ['porte'] }],
       steps: [
         { id: 'bois', label: t('Le bois', 'The wood'), gives: ['manche'] },
-        { id: 'mur', label: t('Le mur', 'The wall'), gives: ['trois-lunes'], gesture: {
-          kind: 'search', text: t('Cherche dans le noir.', 'Search in the dark.'), picture: 'cour', alt: t('Un mur.', 'A wall.'),
-          finds: [{ x: 20, y: 50, name: t('Une lune', 'A moon') }] } },
+        { id: 'mur', label: t('Le mur', 'The wall'), gives: ['trois-lunes'], },
         { id: 'saluer', label: t('Saluer Nour', 'Greet Nour'), with: 'nour', choice: 'salut', gives: ['poli'], reply: [t('Elle sourit.', 'She smiles.')] },
         { id: 'se-taire', label: t('Ne rien dire', 'Say nothing'), with: 'nour', choice: 'salut', reply: [t('Elle attend.', 'She waits.')] },
-        { id: 'porte', label: t('La porte', 'The door'), uses: ['levier'], gesture: { kind: 'turn', text: t('Pousse le levier.', 'Push the lever.'), turns: 2 },
+        { id: 'porte', label: t('La porte', 'The door'), uses: ['levier'],
           reply: [t('La porte cède.', 'The door gives way.')], wrong: t('Il faut un levier.', 'You need a lever.'),
           hints: [t('Il faut un levier.', 'You need a lever.'), t('Regarde ton sac.', 'Look in your bag.'), t('Assemble le fer et le manche.', 'Put the iron and the handle together.')] },
         { id: 'monter', label: t('Monter', 'Go up'), needs: ['code'], locked: t('La grille est fermée.', 'The gate is shut.'), to: 'sommet' },
@@ -57,7 +54,7 @@ export const SAMPLE: Scenario = {
     {
       id: 'cave', chapter: 'dehors', name: t('La cave', 'The cellar'), needs: ['porte'], text: [t('Il fait noir.', 'It is dark.')],
       steps: [
-        { id: 'ecouter', label: t('Écouter', 'Listen'), gives: ['deux-coups'], gesture: { kind: 'listen', text: t('Écoute.', 'Listen.'), notes: ['long', 'long'] } },
+        { id: 'ecouter', label: t('Écouter', 'Listen'), gives: ['deux-coups'] },
         { id: 'code', label: t('La serrure', 'The lock'), reply: [t('Clac.', 'Clack.')], wrong: t('Rien ne bouge.', 'Nothing moves.'),
           hints: [t('Il faut deux nombres.', 'You need two numbers.'), t('Des lunes et des coups.', 'Moons and strokes.'), t('Mets 3 et 2.', 'Set 3 and 2.')],
           ask: {
@@ -74,4 +71,15 @@ export const SAMPLE: Scenario = {
     { id: 'sommet', chapter: 'fin', name: t('Le sommet', 'The top'), picture: 'cour', alt: t('Le ciel.', 'The sky.'),
       text: [t('La cloche sonne.', 'The bell rings.'), { ...t('Nour te salue.', 'Nour waves at you.'), when: ['poli'] } as Paragraph], ending: 'success' },
   ],
+  play: {
+    format: 1,
+    clock: { start: 'countdown', minutes: 15, penalty: { answer: 2, object: 1, pair: 1 }, hint: [0, 1, 3], most: 5 },
+    rest: { scene: 'cave', text: t('Un bon moment pour une pause.', 'A good moment for a break.') },
+    moves: {
+      mur: { kind: 'move', text: t('Cherche dans le noir.', 'Search in the dark.'), picture: 'cour', alt: t('Un mur.', 'A wall.'), finds: [{ x: 20, y: 50, name: t('Une lune', 'A moon') }] },
+      porte: { kind: 'set', text: t('Pousse le levier.', 'Push the lever.'), right: { turns: 2 } },
+      ecouter: { kind: 'listen', text: t('Écoute.', 'Listen.'), notes: ['long', 'long'] },
+      code: { kind: 'code', gesture: 'turn two wheels', parts: ['2 wheels'], right: 'answer' },
+    },
+  },
 };

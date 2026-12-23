@@ -33,6 +33,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - Arrows and the physical W, A, S, D keys (Z, Q, S, D on AZERTY) send the four directions. Enter and Space send `primary`.
   Backspace, X and the right mouse button send `secondary`. Key auto-repeat is filtered out.
 - Escape and P belong to the shell (pause).
+- An element with `data-own-keys` keeps its keys: the panel of a narrative game moves its own focus.
 - In a game with a `view`, while its scene can be shown, some inputs go to `view.turn` and never to `input`: two fingers, Shift with a
   direction, Home (base view) and V (2D or 3D). A second finger first sends `cancel` for the first one.
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
@@ -91,6 +92,8 @@ What only one choice of an option needs goes to a part: `parts: { option: 'table
 default of the option; it comes with the game, and the tutorial and the cover use it. In a test, `withParts(module, get)` of
 `src/core/parts.ts` gives a game its parts, and `src/shell/build/modules.ts` has every game with all of them.
 `src/games/flipper/` is an example.
+
+The story of a narrative game, `scenario.json`, comes in the language of the page, before the code of the game: see [NARRATIVE.md](NARRATIVE.md).
 
 ## Help and tutorial
 
