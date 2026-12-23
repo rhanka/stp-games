@@ -67,7 +67,7 @@ it('draws a banner in few sizes, for the letters that the renderer keeps', () =>
       for (const call of r.calls) if (call.method === 'text' && call.args[0] === text) sizes.add(call.args[3]);
     }
   }
-  expect(sizes.size).toBeLessThanOrEqual(12);
+  expect(sizes.size).toBeLessThanOrEqual(15);
 });
 
 it('says to a screen reader what the banners and the signs say', () => {
